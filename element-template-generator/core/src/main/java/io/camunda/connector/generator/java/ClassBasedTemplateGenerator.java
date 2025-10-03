@@ -30,6 +30,7 @@ import io.camunda.connector.generator.api.GeneratorConfiguration.ConnectorMode;
 import io.camunda.connector.generator.api.GeneratorConfiguration.GenerationFeature;
 import io.camunda.connector.generator.dsl.*;
 import io.camunda.connector.generator.java.annotation.ElementTemplate;
+import io.camunda.connector.generator.java.processor.TemplatePropertyAnnotationProcessor;
 import io.camunda.connector.generator.java.util.*;
 import io.camunda.connector.generator.java.util.TemplateGenerationContext.Outbound;
 import io.camunda.connector.util.reflection.ReflectionUtil;
@@ -115,12 +116,17 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
               + " must implement OutboundConnectorFunction, InboundConnectorExecutable or OutboundConnectorProvider");
     }
 
+<<<<<<< HEAD
     Arrays.stream(template.extensionProperties())
         .map(extensionProperty ->
             HiddenProperty.builder()
                 .binding(new PropertyBinding.ZeebeProperty(extensionProperty.name()))
                 .value(extensionProperty.value()))
         .forEach(properties::add);
+=======
+    List<PropertyBuilder> extensionProperties = generateExtensionProperties(template);
+    properties.addAll(extensionProperties);
+>>>>>>> 87f2569c (other(element-template): add condition to ExtensionProperty annotation (#5506))
 
     final List<PropertyGroup> mergedGroups = new ArrayList<>();
 
@@ -258,5 +264,18 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
               template.defaultResultVariable(), template.defaultResultExpression()));
     }
     return newGroups;
+  }
+
+  private List<PropertyBuilder> generateExtensionProperties(ElementTemplate template) {
+    return Arrays.stream(template.extensionProperties())
+        .map(
+            extensionProperty ->
+                HiddenProperty.builder()
+                    .binding(new PropertyBinding.ZeebeProperty(extensionProperty.name()))
+                    .value(extensionProperty.value())
+                    .condition(
+                        TemplatePropertyAnnotationProcessor.buildCondition(
+                            extensionProperty.condition())))
+        .toList();
   }
 }
