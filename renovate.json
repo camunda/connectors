@@ -175,6 +175,16 @@
         "org.apache.maven.plugins:maven-surefire-plugin"
       ],
       "enabled": false
+    },
+    {
+      "description": "Disable major version updates to prevent breaking transitive dependency compatibility with langchain4j.",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "matchPackageNames": [
+        "org.opensearch.client:opensearch-java"
+      ],
+      "enabled": false
     }
   ],
   "baseBranchPatterns": [
