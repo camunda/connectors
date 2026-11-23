@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.api.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,9 @@ class AgentLifecycleListenerTest {
 
     assertThat(observer).isSameAs(AgentJobObserver.NOOP);
     assertThat(observer.onToolDiscoveryDispatched(new ToolDiscoveryDispatched(List.of()))).isNull();
-    assertThat(observer.onAgentResponseCreated(null)).isNull();
+    assertThat(
+            observer.onAgentResponseCreated(
+                new AgentResponseCreated(1, List.of(), null, AgentMetrics.empty())))
+        .isNull();
   }
 }

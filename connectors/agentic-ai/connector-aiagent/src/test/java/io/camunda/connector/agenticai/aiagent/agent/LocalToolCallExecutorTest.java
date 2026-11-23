@@ -127,9 +127,11 @@ class LocalToolCallExecutorTest {
     assertThat(entries)
         .containsExactly(
             new ToolCallBatch.Entry(
-                executions.get(0).toolCallResult(), ArrivedResultDocuments.none(), List.of()),
+                    executions.get(0).toolCallResult(), ArrivedResultDocuments.none(), List.of())
+                .withStartedAt(executions.get(0).startedAt()),
             new ToolCallBatch.Entry(
-                executions.get(1).toolCallResult(), ArrivedResultDocuments.none(), List.of()));
+                    executions.get(1).toolCallResult(), ArrivedResultDocuments.none(), List.of())
+                .withStartedAt(executions.get(1).startedAt()));
   }
 
   @Test
@@ -148,7 +150,8 @@ class LocalToolCallExecutorTest {
             new ToolCallBatch.Entry(
                 execution.toolCallResult(),
                 ArrivedResultDocuments.none(),
-                List.of(new ToolCallEffect.AddDocumentContent(KNOWN_ID))));
+                List.of(new ToolCallEffect.AddDocumentContent(KNOWN_ID)),
+                execution.startedAt()));
   }
 
   @Test
@@ -253,7 +256,8 @@ class LocalToolCallExecutorTest {
                             DocumentReferenceXmlTag.from(external, "runtime-1", "getWeather")
                                 .toXml()),
                         DocumentContent.documentContent(external))),
-                List.of()));
+                List.of(),
+                execution.startedAt()));
   }
 
   @Test
@@ -412,7 +416,8 @@ class LocalToolCallExecutorTest {
                         AgentDocument.of(
                             document, AgentDocumentOrigin.toolCall("getWeather", "runtime-1"))),
                     List.of()),
-                List.of()));
+                List.of(),
+                now));
   }
 
   @Test
@@ -439,6 +444,7 @@ class LocalToolCallExecutorTest {
                     .completedAt(now)
                     .build(),
                 ArrivedResultDocuments.none(),
-                List.of()));
+                List.of(),
+                now));
   }
 }
