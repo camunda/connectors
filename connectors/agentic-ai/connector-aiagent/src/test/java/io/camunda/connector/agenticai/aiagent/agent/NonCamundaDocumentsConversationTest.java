@@ -75,6 +75,7 @@ class NonCamundaDocumentsConversationTest {
           castToNonNull(null), castToNonNull(null), castToNonNull(null), null, null, null, null);
 
   private AgentConversationTurnInputComposerImpl composer;
+  private DocumentFlows documentFlows;
 
   @BeforeEach
   void setUp() {
@@ -82,11 +83,8 @@ class NonCamundaDocumentsConversationTest {
     when(gatewayToolHandlers.transformToolCallResults(any(), any()))
         .thenAnswer(invocation -> invocation.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
-    composer =
-        new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers,
-            new ToolCallResultsInputBuilder(),
-            TestDocuments.objectHandleRenderer());
+    composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+    documentFlows = TestDocuments.documentFlows(gatewayToolHandlers);
   }
 
   private static PreviousConversation firstTurn() {
@@ -120,7 +118,9 @@ class NonCamundaDocumentsConversationTest {
 
   private TurnInput assemble(CompositionResult result) {
     assertThat(result).isInstanceOf(CompositionResult.Ready.class);
-    return composer.assemble((CompositionResult.Ready) result);
+    return composer.assemble(
+        (CompositionResult.Ready) result,
+        documentFlows.of(((CompositionResult.Ready) result).agentContext()));
   }
 
   private void assertFailsWith(Runnable composition, String message) {
@@ -134,14 +134,22 @@ class NonCamundaDocumentsConversationTest {
   @Test
   void anExternalDocumentOfTheUserPromptFailsTheJob() {
     assertFailsWith(
-        () -> composer.resolve(CONFIG, TRACKED, firstTurn(), prompt("Read it", EXTERNAL)),
+        () ->
+            composer.resolve(
+                CONFIG,
+                TRACKED,
+                documentFlows.of(TRACKED),
+                firstTurn(),
+                prompt("Read it", EXTERNAL)),
         PREFIX + "the user prompt contains an external document.");
   }
 
   @Test
   void anInlineDocumentOfTheUserPromptFailsTheJob() {
     assertFailsWith(
-        () -> composer.resolve(CONFIG, TRACKED, firstTurn(), prompt("Read it", INLINE)),
+        () ->
+            composer.resolve(
+                CONFIG, TRACKED, documentFlows.of(TRACKED), firstTurn(), prompt("Read it", INLINE)),
         PREFIX + "the user prompt contains an inline document.");
   }
 
@@ -150,14 +158,25 @@ class NonCamundaDocumentsConversationTest {
     final var camunda = TestDocuments.createDocument("data", "data.txt");
 
     assertFailsWith(
-        () -> composer.resolve(CONFIG, TRACKED, firstTurn(), prompt("Read it", camunda, EXTERNAL)),
+        () ->
+            composer.resolve(
+                CONFIG,
+                TRACKED,
+                documentFlows.of(TRACKED),
+                firstTurn(),
+                prompt("Read it", camunda, EXTERNAL)),
         PREFIX + "the user prompt contains an external document.");
   }
 
   @Test
   void withoutTheDocumentsFeatureTheDocumentsOfTheUserPromptStayDocuments() {
     final var result =
-        composer.resolve(CONFIG, UNTRACKED, firstTurn(), prompt("Read them", EXTERNAL, INLINE));
+        composer.resolve(
+            CONFIG,
+            UNTRACKED,
+            documentFlows.of(UNTRACKED),
+            firstTurn(),
+            prompt("Read them", EXTERNAL, INLINE));
 
     final var input = assemble(result);
     assertThat(input.documents()).isEmpty();
@@ -180,7 +199,11 @@ class NonCamundaDocumentsConversationTest {
     assertFailsWith(
         () ->
             composer.resolve(
-                CONFIG, TRACKED, afterToolCalls(), results(weather(EXTERNAL), dateTime())),
+                CONFIG,
+                TRACKED,
+                documentFlows.of(TRACKED),
+                afterToolCalls(),
+                results(weather(EXTERNAL), dateTime())),
         PREFIX + "the result of the tool 'getWeather' contains an external document.");
   }
 
@@ -191,14 +214,24 @@ class NonCamundaDocumentsConversationTest {
     assertFailsWith(
         () ->
             composer.resolve(
-                CONFIG, TRACKED, afterToolCalls(), results(weather(nested), dateTime())),
+                CONFIG,
+                TRACKED,
+                documentFlows.of(TRACKED),
+                afterToolCalls(),
+                results(weather(nested), dateTime())),
         PREFIX + "the result of the tool 'getWeather' contains an inline document.");
   }
 
   @Test
   void aDocumentThatIsNotACamundaDocumentFailsTheJobAlsoWhileResultsAreMissing() {
     assertFailsWith(
-        () -> composer.resolve(CONFIG, TRACKED, afterToolCalls(), results(weather(EXTERNAL))),
+        () ->
+            composer.resolve(
+                CONFIG,
+                TRACKED,
+                documentFlows.of(TRACKED),
+                afterToolCalls(),
+                results(weather(EXTERNAL))),
         PREFIX + "the result of the tool 'getWeather' contains an external document.");
   }
 
@@ -222,6 +255,7 @@ class NonCamundaDocumentsConversationTest {
         composer.resolve(
             CONFIG,
             UNTRACKED,
+            documentFlows.of(UNTRACKED),
             afterToolCalls(),
             results(weather(Map.of("file", EXTERNAL)), dateTime()));
 
@@ -250,6 +284,7 @@ class NonCamundaDocumentsConversationTest {
             composer.resolve(
                 CONFIG,
                 TRACKED,
+                documentFlows.of(TRACKED),
                 firstTurn(),
                 AgentInput.from(
                     new UserPromptConfiguration("", List.of()),
@@ -267,6 +302,7 @@ class NonCamundaDocumentsConversationTest {
             composer.resolve(
                 CONFIG,
                 TRACKED,
+                documentFlows.of(TRACKED),
                 firstTurn(),
                 AgentInput.from(
                     new UserPromptConfiguration("", List.of()),
@@ -284,6 +320,7 @@ class NonCamundaDocumentsConversationTest {
         composer.resolve(
             CONFIG,
             UNTRACKED,
+            documentFlows.of(UNTRACKED),
             firstTurn(),
             AgentInput.from(
                 new UserPromptConfiguration("", List.of()),
@@ -300,9 +337,7 @@ class NonCamundaDocumentsConversationTest {
                 assertThat(message.content())
                     .containsExactly(
                         objectContent(content),
-                        textContent(
-                            AgentConversationTurnInputComposerImpl
-                                .UNTRACKED_EVENT_DOCUMENTS_PREAMBLE),
+                        textContent(UntrackedDocumentFlow.EVENT_DOCUMENTS_PREAMBLE),
                         textContent(DocumentReferenceXmlTag.from(EXTERNAL, null, null).toXml()),
                         DocumentContent.documentContent(EXTERNAL)));
   }

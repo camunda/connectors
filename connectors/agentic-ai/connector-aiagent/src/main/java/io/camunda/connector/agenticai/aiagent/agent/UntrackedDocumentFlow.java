@@ -1,0 +1,90 @@
+/*
+ * Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH
+ * under one or more contributor license agreements. Licensed under a proprietary license.
+ * See the License.txt file for more information. You may not use this file
+ * except in compliance with the proprietary license.
+ */
+package io.camunda.connector.agenticai.aiagent.agent;
+
+import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+
+import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
+import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
+import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
+import io.camunda.connector.agenticai.aiagent.model.AgentContext;
+import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
+import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
+import io.camunda.connector.api.document.DocumentFactory;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The document flow of an agent instance that does not track its documents, the behavior of the
+ * first release: a document is the {@link DocumentContent} it entered the conversation with, next
+ * to its XML tag, and no document is registered. The documents of a process tool result are the
+ * ones its gateway tool handler extracts, or the generic walker finds when it has none (see {@link
+ * ToolCallResultDocumentExtractor}).
+ */
+final class UntrackedDocumentFlow implements DocumentFlow {
+
+  static final String EVENT_DOCUMENTS_PREAMBLE =
+      "Documents extracted from event data (<doc /> tag + content pair):";
+
+  private final ToolCallResultDocumentExtractor documentExtractor;
+  private final ToolCallResultsInputBuilder toolCallResultsInputBuilder;
+
+  UntrackedDocumentFlow(
+      ToolCallResultDocumentExtractor documentExtractor,
+      ToolCallResultsInputBuilder toolCallResultsInputBuilder) {
+    this.documentExtractor = documentExtractor;
+    this.toolCallResultsInputBuilder = toolCallResultsInputBuilder;
+  }
+
+  /** The documents as content. */
+  @Override
+  public MessageDocuments userPromptDocuments(UserPrompt userPrompt, MessageId messageId) {
+    return new MessageDocuments(
+        userPrompt.documents().stream().<Content>map(DocumentContent::documentContent).toList(),
+        List.of());
+  }
+
+  /** The preamble followed by the tag and the content of each document the extractor finds. */
+  @Override
+  public MessageDocuments eventDocuments(ToolCallResult event, MessageId messageId) {
+    final var eventDocuments = documentExtractor.extractDocuments(List.of(event));
+    if (eventDocuments.isEmpty()) {
+      return new MessageDocuments(List.of(), List.of());
+    }
+    final var content = new ArrayList<Content>();
+    content.add(textContent(EVENT_DOCUMENTS_PREAMBLE));
+    content.addAll(ToolCallResultsInputBuilder.documentPairs(eventDocuments));
+    return new MessageDocuments(content, List.of());
+  }
+
+  /** The documents of the entry are the ones its gateway tool handler or the walker extracts. */
+  @Override
+  public ToolCallBatch.Entry processToolCallEntry(ToolCallResult result) {
+    return ToolCallBatch.Entry.from(result, documentExtractor);
+  }
+
+  /** The documents of the entry are the ones the generic walker finds. */
+  @Override
+  public ToolCallBatch.Entry runtimeToolCallEntry(
+      ToolCallResultContent result, List<ToolCallEffect> effects) {
+    return ToolCallBatch.Entry.from(result, effects);
+  }
+
+  @Override
+  public TurnInput toolCallResultsInput(AgentContext agentContext, ToolCallBatch batch) {
+    return toolCallResultsInputBuilder.inputWithDocumentMessage(batch);
+  }
+
+  @Override
+  public ConversationSnapshot expand(
+      ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
+    return window;
+  }
+}

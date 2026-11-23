@@ -1315,7 +1315,7 @@ class AgentInstanceHistoryMapperTest {
               TestDocuments.documentExpander()
                   .expand(
                       new ConversationSnapshot(List.of(message), List.of()),
-                      new DocumentHandling.Tracked(AgentDocuments.empty()),
+                      AgentDocuments.empty(),
                       TestDocuments.documentFactory())
                   .messages()
                   .getFirst();

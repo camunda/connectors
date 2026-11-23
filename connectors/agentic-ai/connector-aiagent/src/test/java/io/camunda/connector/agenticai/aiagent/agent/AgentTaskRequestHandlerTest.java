@@ -41,7 +41,6 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModelRegistry;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversation;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn;
-import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistry;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationContext;
@@ -112,9 +111,7 @@ class AgentTaskRequestHandlerTest {
           TestObjectMapperSupplier.INSTANCE,
           new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
 
-  @Spy private ToolCallResultsInputBuilder resultsInputBuilder = new ToolCallResultsInputBuilder();
-
-  @Spy private DocumentExpander documentExpander = TestDocuments.documentExpander();
+  private final DocumentFlows documentFlows = TestDocuments.documentFlows();
 
   @Mock private AgentTaskExecutionContext agentExecutionContext;
 
@@ -135,8 +132,8 @@ class AgentTaskRequestHandlerTest {
             agentInstanceClient,
             runtimeTools,
             new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE)),
-            new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer()),
-            documentExpander);
+            new LocalToolCallExecutor(runtimeTools),
+            documentFlows);
     doReturn(new InProcessConversationStore())
         .when(conversationStoreRegistry)
         .getConversationStore(eq(agentExecutionContext), any(AgentContext.class));
@@ -291,7 +288,7 @@ class AgentTaskRequestHandlerTest {
 
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(INITIAL_AGENT_CONTEXT, List.of()));
-    when(agentInputComposer.resolve(any(), any(), any(), any()))
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenReturn(new CompositionResult.NoInput());
 
     assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
@@ -451,17 +448,19 @@ class AgentTaskRequestHandlerTest {
    * composer does.
    */
   private void mockProceed(Message... inputMessages) {
-    when(agentInputComposer.resolve(any(), any(), any(), any()))
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenAnswer(invocation ->
             CompositionResult.Ready.of(
                 invocation.getArgument(1, AgentContext.class), ToolCallBatch.of(List.of())));
     lenient()
-        .when(agentInputComposer.assemble(any()))
+        .when(agentInputComposer.assemble(any(), any()))
         .thenAnswer(invocation -> {
           final var ready = invocation.getArgument(0, CompositionResult.Ready.class);
           return ready.toolCallBatch().toolCalls().isEmpty()
               ? new TurnInput(List.of(inputMessages))
-              : resultsInputBuilder.build(ready.agentContext(), ready.toolCallBatch());
+              : invocation
+                  .getArgument(1, DocumentFlow.class)
+                  .toolCallResultsInput(ready.agentContext(), ready.toolCallBatch());
         });
   }
 

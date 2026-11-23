@@ -29,7 +29,6 @@ import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput;
 import io.camunda.connector.agenticai.aiagent.conversation.PreviousConversation;
 import io.camunda.connector.agenticai.aiagent.conversation.TurnReconstructor;
-import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistry;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -81,7 +80,7 @@ public abstract class BaseAgentRequestHandler<
   private final RuntimeTools runtimeTools;
   private final ToolCallAdmission toolCallAdmission;
   private final LocalToolCallExecutor localToolCallExecutor;
-  private final DocumentExpander documentExpander;
+  private final DocumentFlows documentFlows;
 
   public BaseAgentRequestHandler(
       AgentInitializer agentInitializer,
@@ -94,7 +93,7 @@ public abstract class BaseAgentRequestHandler<
       RuntimeTools runtimeTools,
       ToolCallAdmission toolCallAdmission,
       LocalToolCallExecutor localToolCallExecutor,
-      DocumentExpander documentExpander) {
+      DocumentFlows documentFlows) {
     this.agentInitializer = agentInitializer;
     this.conversationStoreRegistry = conversationStoreRegistry;
     this.agentInputComposer = agentInputComposer;
@@ -105,7 +104,7 @@ public abstract class BaseAgentRequestHandler<
     this.runtimeTools = runtimeTools;
     this.toolCallAdmission = toolCallAdmission;
     this.localToolCallExecutor = localToolCallExecutor;
-    this.documentExpander = documentExpander;
+    this.documentFlows = documentFlows;
   }
 
   @Override
@@ -136,6 +135,8 @@ public abstract class BaseAgentRequestHandler<
     final var store =
         conversationStoreRegistry.getConversationStore(executionContext, agentContext);
 
+    // the documents feature of an instance never changes: its document flow is resolved once
+    final var documentFlow = documentFlows.of(agentContext);
     try (var session = store.createSession(executionContext, agentContext)) {
       // AgentConfiguration#toolDefinitions() becomes the authoritative current tool list for the
       // rest of this invocation once populated here: the durable tool definitions of the
@@ -157,7 +158,7 @@ public abstract class BaseAgentRequestHandler<
 
       LOGGER.trace("Composing turn input from history and invocation state");
       return switch (agentInputComposer.resolve(
-          configuration, agentContext, previousConversation, agentInput)) {
+          configuration, agentContext, documentFlow, previousConversation, agentInput)) {
         case CompositionResult.Deferred(var arrivedResults) -> {
           LOGGER.debug("No input ready to add, completing job without agent response");
           reportArrivedToolCallResults(
@@ -171,10 +172,11 @@ public abstract class BaseAgentRequestHandler<
         case CompositionResult.Ready ready -> {
           // before the local tool calls are executed: a job at the limit executes no tool
           throwIfLimitsReached(agentContext.metrics(), configuration);
-          final var input = answerLocalToolCalls(executionContext, ready);
+          final var input = answerLocalToolCalls(executionContext, ready, documentFlow);
           yield proceed(
               executionContext,
               input.applyTo(agentContext),
+              documentFlow,
               configuration,
               previousConversation,
               input.messages(),
@@ -260,6 +262,7 @@ public abstract class BaseAgentRequestHandler<
   private R proceed(
       final C executionContext,
       final AgentContext agentContext,
+      final DocumentFlow documentFlow,
       final AgentConfiguration agentConfiguration,
       final PreviousConversation previousConversation,
       final List<Message> inputMessages,
@@ -288,7 +291,12 @@ public abstract class BaseAgentRequestHandler<
     try (final var chatModel = chatModelRegistry.resolve(agentConfiguration.chatModel())) {
       updatedConversation =
           driveContinuationLoop(
-              executionContext, agentConfiguration, conversation, chatModel, agentInstanceKey);
+              executionContext,
+              agentConfiguration,
+              documentFlow,
+              conversation,
+              chatModel,
+              agentInstanceKey);
     }
 
     LOGGER.debug("Storing conversation messages to session");
@@ -335,6 +343,7 @@ public abstract class BaseAgentRequestHandler<
   private AgentConversation driveContinuationLoop(
       C executionContext,
       AgentConfiguration agentConfiguration,
+      DocumentFlow documentFlow,
       AgentConversation conversation,
       ChatModel chatModel,
       @Nullable AgentInstanceKey agentInstanceKey) {
@@ -342,7 +351,8 @@ public abstract class BaseAgentRequestHandler<
     NextStep nextStep;
     do {
       final var response =
-          callModel(executionContext, agentConfiguration, workingConversation, chatModel);
+          callModel(
+              executionContext, agentConfiguration, documentFlow, workingConversation, chatModel);
       workingConversation = response.conversation();
       final var currentTurn = workingConversation.currentTurn();
       nextStep = nextStep(response.chatResult(), currentTurn);
@@ -362,7 +372,11 @@ public abstract class BaseAgentRequestHandler<
         case LOCAL_TOOL_CALL_RESULTS ->
             workingConversation =
                 addLocalToolCallResults(
-                    executionContext, agentConfiguration, workingConversation, agentInstanceKey);
+                    executionContext,
+                    agentConfiguration,
+                    documentFlow,
+                    workingConversation,
+                    agentInstanceKey);
         case STOP -> {
           if (currentTurn.hasLocalToolCalls()) {
             LOGGER.debug(
@@ -389,15 +403,16 @@ public abstract class BaseAgentRequestHandler<
   private ModelResponse callModel(
       C executionContext,
       AgentConfiguration agentConfiguration,
+      DocumentFlow documentFlow,
       AgentConversation conversation,
       ChatModel chatModel) {
     LOGGER.debug(
         "Sending turn (iterationKey={}) to the model", conversation.currentTurn().iterationKey());
 
     final var snapshot =
-        documentExpander.expand(
+        documentFlow.expand(
             conversation.window(agentConfiguration.contextWindowSize()),
-            conversation.persistedContext().documentHandling(),
+            conversation.persistedContext(),
             executionContext.documentFactory());
     final var chatResult = executeChatModel(chatModel, executionContext, snapshot);
 
@@ -436,6 +451,7 @@ public abstract class BaseAgentRequestHandler<
   private AgentConversation addLocalToolCallResults(
       C executionContext,
       AgentConfiguration agentConfiguration,
+      DocumentFlow documentFlow,
       AgentConversation conversation,
       @Nullable AgentInstanceKey agentInstanceKey) {
     final var currentTurn = conversation.currentTurn();
@@ -450,7 +466,8 @@ public abstract class BaseAgentRequestHandler<
         answerLocalToolCalls(
             executionContext,
             CompositionResult.Ready.of(
-                conversation.persistedContext(), ToolCallBatch.of(currentTurn.toolCalls())));
+                conversation.persistedContext(), ToolCallBatch.of(currentTurn.toolCalls())),
+            documentFlow);
     final var nextConversation =
         conversation.nextRuntimeToolRound(input.messages(), input::applyTo);
     // the previous turn is the one whose tool calls these results belong to
@@ -467,11 +484,14 @@ public abstract class BaseAgentRequestHandler<
 
   /** The input of the next turn, with the results of the local tool calls of the batch. */
   private TurnInput answerLocalToolCalls(
-      AgentExecutionContext executionContext, CompositionResult.Ready ready) {
+      AgentExecutionContext executionContext,
+      CompositionResult.Ready ready,
+      DocumentFlow documentFlow) {
     return agentInputComposer.assemble(
         ready.withResults(
             localToolCallExecutor.execute(
-                executionContext, ready.agentContext(), ready.unansweredToolCalls())));
+                executionContext, ready.agentContext(), documentFlow, ready.unansweredToolCalls())),
+        documentFlow);
   }
 
   /**

@@ -194,9 +194,9 @@ High-frequency traps (detail behind each link):
   [`agentic-loop.md`](docs/architecture/agentic-loop.md#job-completion--the-heart-of-the-distributed-loop).
 - **Events have `id = null`**: tool-call results without an id are event results.
   [`agentic-loop.md`](docs/architecture/agentic-loop.md#event-handling).
-- **Agent instance features gate behavior per instance**: never add one to an existing context. Resolve
-  `AgentContext.documentHandling()` (`Untracked` or `Tracked`) as
-  [Decide a mode once per step](docs/implementation-rules.md#code-design) says. Gate a new public format or persisted
+- **Agent instance features gate behavior per instance**: never add one to an existing context. The request
+  handler resolves the `DocumentFlow` of the instance once per job (`DocumentFlows.of`), and the steps call it instead
+  of matching `AgentContext.documentHandling()`. Gate a new public format or persisted
   state on an agent instance feature and keep the legacy path covered by `LegacyDocumentConversationTest`; tool call admission is the
   one exception. [`data-model.md`](aiagent-model/docs/data-model.md), [ADR 016](docs/adr/016-runtime-tools.md),
   [ADR 018](docs/adr/018-document-flow.md).

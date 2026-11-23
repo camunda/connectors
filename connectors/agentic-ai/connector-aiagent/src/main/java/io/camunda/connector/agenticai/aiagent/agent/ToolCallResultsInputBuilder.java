@@ -10,7 +10,6 @@ import static io.camunda.connector.agenticai.aiagent.model.message.content.TextC
 
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
-import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
@@ -18,9 +17,7 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentIdColl
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
-import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
@@ -44,17 +41,19 @@ import java.util.stream.Stream;
  * {@link TurnInput}, in call order, which {@link TurnInput#applyTo} adds to the agent context. It
  * is the one place that checks that an effect names a known document.
  *
- * <p>An agent instance that tracks its documents shows a document as its handle inside the tool
- * result and reports it in the {@link TurnInput} to be registered in its documents. For every
- * document whose content a result asks for, the builder appends the sentence "The content of {ref}
- * follows in the next message." to that result. The content follows in a message of its own. A
- * request always adds the content, also when an earlier turn added it. When several results of the
- * batch ask for the same document, the message holds the document once. It lists the documents in
- * the order of their first request.
+ * <p>An agent instance that tracks its documents ({@link #inputWithDocumentHandles}) shows a
+ * document as its handle inside the tool result and reports it in the {@link TurnInput} to be
+ * registered in its documents. For every document whose content a result asks for, the builder
+ * appends the sentence "The content of {ref} follows in the next message." to that result. The
+ * content follows in a message of its own. A request always adds the content, also when an earlier
+ * turn added it. When several results of the batch ask for the same document, the message holds the
+ * document once. It lists the documents in the order of their first request.
  *
- * <p>An agent instance that does not track its documents keeps the document in a message of its
- * own, next to its tag. Such an instance gives no document an id, so a result of it must ask
- * nothing of the agent.
+ * <p>An agent instance that does not track its documents ({@link #inputWithDocumentMessage}) keeps
+ * the document in a message of its own, next to its tag. Such an instance gives no document an id,
+ * so a result of it must ask nothing of the agent.
+ *
+ * <p>The {@link DocumentFlow} of the agent instance chooses the method.
  */
 public class ToolCallResultsInputBuilder {
 
@@ -70,33 +69,21 @@ public class ToolCallResultsInputBuilder {
   }
 
   /**
-   * Builds the input of the turn that follows the batch.
+   * The input of the turn that follows the batch, for an agent instance that tracks its documents.
+   * The effects are applied in the order of the entries. An entry sees the documents of the agent
+   * and its own documents only, never the ones of another entry. The content of a document that
+   * several entries ask for is added once, in the order of the first request. The response
+   * documents are selected in call order.
    *
+   * @param documents the documents of the agent as of the start of the batch
    * @throws IllegalStateException if a call of the batch has no result
-   * @throws UnsupportedDocumentReferenceException if a result of an agent instance that tracks its
-   *     documents holds a document that is not a Camunda document
    * @throws IllegalArgumentException if an effect of a result names a document that is neither
-   *     known to {@code agentContext} as of the start of the batch nor returned by the result, or
-   *     if a result of an agent instance that does not track its documents has the effect {@link
-   *     ToolCallEffect.AddDocumentContent} or {@link ToolCallEffect.SelectResponseDocument}
+   *     known to {@code documents} nor returned by the result
    * @throws AgentDocumentIdCollisionException if a document of a result that has an effect gets the
    *     id of a different document that the agent knows
    */
-  public TurnInput build(AgentContext agentContext, ToolCallBatch batch) {
+  public TurnInput inputWithDocumentHandles(AgentDocuments documents, ToolCallBatch batch) {
     final var entries = batch.entriesInCallOrder();
-    return switch (agentContext.documentHandling()) {
-      case DocumentHandling.Tracked tracked -> trackedInput(tracked.documents(), entries);
-      case DocumentHandling.Untracked ignored -> buildWithDocumentMessage(entries);
-    };
-  }
-
-  /**
-   * The input for an agent instance that tracks its documents. The effects are applied in the order
-   * of the entries. An entry sees the documents of the agent and its own documents only, never the
-   * ones of another entry. The content of a document that several entries ask for is added once, in
-   * the order of the first request. The response documents are selected in call order.
-   */
-  private TurnInput trackedInput(AgentDocuments documents, List<ToolCallBatch.Entry> entries) {
     final var results = new ArrayList<ToolCallResultContent>();
     final var delivered = new LinkedHashSet<AgentDocumentId>();
     final var responseDocuments = new ArrayList<ResponseDocumentSelection>();
@@ -132,6 +119,42 @@ public class ToolCallResultsInputBuilder {
     final var newDocuments = new ArrayList<AgentDocument>();
     entries.forEach(entry -> newDocuments.addAll(newDocumentsOf(entry)));
     return new TurnInput(messages, newDocuments, List.copyOf(responseDocuments));
+  }
+
+  /**
+   * The input of the turn that follows the batch, for an agent instance that does not track its
+   * documents: the tool call result message, followed by a message with the tag and the content of
+   * each document of the results.
+   *
+   * @throws IllegalStateException if a call of the batch has no result
+   * @throws IllegalArgumentException if a result has the effect {@link
+   *     ToolCallEffect.AddDocumentContent} or {@link ToolCallEffect.SelectResponseDocument}
+   */
+  public TurnInput inputWithDocumentMessage(ToolCallBatch batch) {
+    final var entries = batch.entriesInCallOrder();
+    for (final var entry : entries) {
+      for (final var effect : entry.effects()) {
+        switch (effect) {
+          case ToolCallEffect.AddDocumentContent ignored -> throw documentIdNotSupported(entry);
+          case ToolCallEffect.SelectResponseDocument ignored -> throw documentIdNotSupported(entry);
+        }
+      }
+    }
+    final var messages = new ArrayList<Message>();
+    messages.add(toolCallResultMessage(entries.stream().map(ToolCallBatch.Entry::result).toList()));
+
+    final var documentGroups =
+        entries.stream()
+            .filter(entry -> !entry.documents().isEmpty())
+            .map(entry ->
+                new ToolCallResultDocumentExtractor.ToolCallDocuments(
+                    entry.result().id(), entry.result().name(), entry.documents()))
+            .toList();
+    if (!documentGroups.isEmpty()) {
+      messages.add(
+          toolCallDocumentsMessage(TOOL_CALL_DOCUMENTS_PREAMBLE, documentPairs(documentGroups)));
+    }
+    return new TurnInput(messages);
   }
 
   /**
@@ -211,32 +234,6 @@ public class ToolCallResultsInputBuilder {
     return new IllegalArgumentException(
         "The runtime tool '%s' refers to a document by its id, which an agent instance that does not track its documents does not support"
             .formatted(entry.result().name()));
-  }
-
-  private static TurnInput buildWithDocumentMessage(List<ToolCallBatch.Entry> entries) {
-    for (final var entry : entries) {
-      for (final var effect : entry.effects()) {
-        switch (effect) {
-          case ToolCallEffect.AddDocumentContent ignored -> throw documentIdNotSupported(entry);
-          case ToolCallEffect.SelectResponseDocument ignored -> throw documentIdNotSupported(entry);
-        }
-      }
-    }
-    final var messages = new ArrayList<Message>();
-    messages.add(toolCallResultMessage(entries.stream().map(ToolCallBatch.Entry::result).toList()));
-
-    final var documentGroups =
-        entries.stream()
-            .filter(entry -> !entry.documents().isEmpty())
-            .map(entry ->
-                new ToolCallResultDocumentExtractor.ToolCallDocuments(
-                    entry.result().id(), entry.result().name(), entry.documents()))
-            .toList();
-    if (!documentGroups.isEmpty()) {
-      messages.add(
-          toolCallDocumentsMessage(TOOL_CALL_DOCUMENTS_PREAMBLE, documentPairs(documentGroups)));
-    }
-    return new TurnInput(messages);
   }
 
   private static ToolCallResultMessage toolCallResultMessage(List<ToolCallResultContent> results) {

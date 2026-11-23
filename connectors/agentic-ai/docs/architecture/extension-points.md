@@ -161,7 +161,8 @@ behavior of [ADR-004](../adr/004-document-handling-in-tool-call-results.md): the
 `UserMessage` with native `DocumentContent` blocks so LLMs can interpret them. Design rationale:
 [ADR 018](../adr/018-document-flow.md), which extends [ADR 004](../adr/004-document-handling-in-tool-call-results.md).
 The documents of the result of a runtime tool ([Add a runtime tool](#add-a-runtime-tool)), in a batch of local tool calls only or in a mixed one, are collected from its
-content with the renderer for an instance with the feature (`LocalToolCallExecutor`) and with `ContentTreeDocumentWalker` for one without it, and are handled the same way. They are returned
+content with the renderer for an instance with the feature and with `ContentTreeDocumentWalker` for one without it
+(`DocumentFlow.runtimeToolCallEntry`, which `LocalToolCallExecutor` calls), and are handled the same way. They are returned
 after all calls of the message ran, in the order of the calls and together with the documents of the process results, in the
 `TurnInput` that `ToolCallResultsInputBuilder` builds, which the composer and the request handler's rounds of local tool call
 results share, and `TurnInput.applyTo` registers them; the result of a call that failed has none. The same builder applies the effects of the
@@ -210,7 +211,7 @@ window together with the tool results. A document parameter never adds content.
 **Returning documents: `c8__return_document`.** The model calls the tool once per document with `key`, `document` (a
 handle) and an optional `description`. The tool returns the effect `SelectResponseDocument`
 (`ToolCallEffect.selectResponseDocument`). An invalid key, a missing parameter or an unknown document gives an error result.
-`ToolCallResultsInputBuilder.build` returns the selections in call order in `TurnInput.responseDocuments()`, and the
+`ToolCallResultsInputBuilder.inputWithDocumentHandles` returns the selections in call order in `TurnInput.responseDocuments()`, and the
 caller adds them to `AgentContext.responseDocuments` with `TurnInput.applyTo`. The builder fails the job for a selection
 of a document that the agent does not know when the batch starts and that the result does not return. A key that is
 already used replaces its selection. The selections stay for the lifetime of the agent instance, so every final response carries all of them as `responseDocuments`
@@ -270,9 +271,11 @@ evicted assistant message are not tracked, and handles the model writes in the f
 content type is not sniffed from the bytes for documents of unknown type. The follow-ups that close these limits are
 listed in [ADR 018](../adr/018-document-flow.md).
 
-Only for an instance without the `documents` feature, `ToolCallResultDocumentExtractor` is the entrypoint, called from
-`AgentConversationTurnInputComposerImpl` for each process tool call result, before `ToolCallResultsInputBuilder` builds the `ToolCallResultMessage`. For each result it asks the registry which handler manages
-the tool name (`GatewayToolHandlerRegistry.handlerForToolDefinition`) and either:
+Only for an instance without the `documents` feature, `ToolCallResultDocumentExtractor` is the entrypoint, called by
+the document flow of the instance (`UntrackedDocumentFlow`) for each process tool call result, also a cancelled one, and
+for each event, before `ToolCallResultsInputBuilder` builds the `ToolCallResultMessage`. The flow uses the
+`ToolCallResultDocumentExtractor` bean, so a replacement takes effect. For each result it asks the registry which
+handler manages the tool name (`GatewayToolHandlerRegistry.handlerForToolDefinition`) and either:
 
 - delegates to that handler's `extractDocuments(ToolCallResult)` (called only for an instance without the `documents`
   feature; an instance with it finds the documents of a result the way it renders them as handles) — handlers walk their own typed

@@ -7,6 +7,9 @@
 package io.camunda.connector.agenticai.testutil;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import io.camunda.connector.agenticai.aiagent.agent.DocumentFlows;
+import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultDocumentExtractor;
+import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
@@ -17,6 +20,8 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.document.DocumentFactory;
@@ -25,6 +30,7 @@ import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 
 public final class TestDocuments {
@@ -58,6 +64,23 @@ public final class TestDocuments {
 
   public static ObjectHandleRenderer objectHandleRenderer() {
     return new ObjectHandleRenderer(TestObjectMapperSupplier.INSTANCE);
+  }
+
+  /**
+   * The document flows of the auto-configuration, with the gateway tool handlers that extract the
+   * documents of an agent instance that does not track its documents.
+   */
+  public static DocumentFlows documentFlows(GatewayToolHandlerRegistry gatewayToolHandlers) {
+    return new DocumentFlows(
+        objectHandleRenderer(),
+        new ToolCallResultDocumentExtractor(gatewayToolHandlers),
+        new ToolCallResultsInputBuilder(),
+        documentExpander());
+  }
+
+  /** The document flows of the auto-configuration, without gateway tool handlers. */
+  public static DocumentFlows documentFlows() {
+    return documentFlows(new GatewayToolHandlerRegistryImpl(List.of()));
   }
 
   public static DocumentExpander documentExpander() {

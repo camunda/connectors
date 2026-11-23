@@ -64,9 +64,10 @@ connector runtime rejects (see the schema versions under
 derived from the `documents` feature and not persisted: `Untracked`, or `Tracked(AgentDocuments)`.
 `DocumentHandling.canOffer(ToolDefinition)` decides whether the instance can be offered a tool: an `Untracked` instance
 takes no document, so it is offered no tool with a document parameter. `RuntimeTools`, the request handler and the
-`DocumentParameterResolver` ask it. The composer, the
-tool call results input builder, the document expander, the history mapper and the agent instance client match both
-variants exhaustively; none of them reads the feature or takes a `boolean`.
+`DocumentParameterResolver` ask it. The request handler resolves the `DocumentFlow` of the instance once per job
+(`DocumentFlows.of` in `connector-aiagent`) and the composer, the local tool call executor, the input of the tool call
+results and the expansion before the model call use it. The history mapper matches the variants of the
+`HistoryDocuments` of the job. None of them reads the feature or takes a `boolean`.
 
 ## Document type naming
 
@@ -133,7 +134,7 @@ that tracks its documents: the `AgentDocumentId` and a `delivery`, `reference` o
 `metadata`). The file name, content type and size the model reads are those of the agent document of the
 id: `AgentDocumentHandle.of(agentDocuments, id)` builds the handle the model sees. A document that is a whole tool result is
 persisted as such a block, which is rendered as its handle (`ToolCallResultContent.withDocumentsAsReferences`).
-`DocumentExpander.expand` expands it before a request is built (see [Conversation Memory](../../connector-aiagent/docs/conversation-memory.md#agentconversation-conversationsnapshot--messagewindowfilter)): in a user message to the handle text and, with the
+`DocumentExpander.expand` expands it before a request is built, for an agent instance with the `documents` feature (see [Conversation Memory](../../connector-aiagent/docs/conversation-memory.md#agentconversation-conversationsnapshot--messagewindowfilter)): in a user message to the handle text and, with the
 delivery `content`, the document content; in a tool result to the handle text of the document. Only the agent sets the block.
 
 `DocumentContent` and `AgentDocumentContent` follow one rule: a new document is a `DocumentContent` (the live document of

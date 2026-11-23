@@ -11,7 +11,6 @@ import static io.camunda.connector.agenticai.aiagent.model.message.content.TextC
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.*;
 
-import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -50,8 +49,6 @@ import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 
 class AgentConversationTest {
-
-  private static final DocumentExpander DOCUMENT_EXPANDER = TestDocuments.documentExpander();
 
   private static final AgentContext BASE_CONTEXT =
       AgentContext.builder()
@@ -187,11 +184,9 @@ class AgentConversationTest {
   }
 
   private static List<Message> windowedForTheModel(AgentConversation conv, int size) {
-    return DOCUMENT_EXPANDER
-        .expand(
-            conv.window(size),
-            conv.persistedContext().documentHandling(),
-            TestDocuments.documentFactory())
+    return TestDocuments.documentFlows()
+        .of(conv.persistedContext())
+        .expand(conv.window(size), conv.persistedContext(), TestDocuments.documentFactory())
         .messages();
   }
 

@@ -70,6 +70,7 @@ class LegacyDocumentConversationTest {
       new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
 
   private AgentConversationTurnInputComposerImpl composer;
+  private DocumentFlows documentFlows;
 
   private AgentContext loadContext() throws IOException {
     try (var in = getClass().getResourceAsStream(FIXTURE)) {
@@ -119,8 +120,11 @@ class LegacyDocumentConversationTest {
       AgentContext context,
       PreviousConversation previous,
       AgentInput input) {
+    final var documentFlow = documentFlows.of(context);
     return composer.assemble(
-        (CompositionResult.Ready) composer.resolve(configuration, context, previous, input));
+        (CompositionResult.Ready)
+            composer.resolve(configuration, context, documentFlow, previous, input),
+        documentFlow);
   }
 
   @org.junit.jupiter.api.BeforeEach
@@ -129,11 +133,8 @@ class LegacyDocumentConversationTest {
     when(gatewayToolHandlers.transformToolCallResults(any(), any()))
         .thenAnswer(invocation -> invocation.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
-    composer =
-        new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers,
-            new ToolCallResultsInputBuilder(),
-            TestDocuments.objectHandleRenderer());
+    composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+    documentFlows = TestDocuments.documentFlows(gatewayToolHandlers);
   }
 
   @Test
@@ -177,7 +178,7 @@ class LegacyDocumentConversationTest {
     assertThat(event.content())
         .containsExactly(
             ObjectContent.objectContent(Map.of("attachment", eventDocument)),
-            textContent(AgentConversationTurnInputComposerImpl.UNTRACKED_EVENT_DOCUMENTS_PREAMBLE),
+            textContent(UntrackedDocumentFlow.EVENT_DOCUMENTS_PREAMBLE),
             textContent(legacyTag("", eventDocument)),
             DocumentContent.documentContent(eventDocument));
     assertThat(event.content())
@@ -250,10 +251,11 @@ class LegacyDocumentConversationTest {
     final var conversation =
         AgentConversation.rehydrate(configuration, context, previous, null, nextTurn.messages());
     final var snapshot =
-        TestDocuments.documentExpander()
+        TestDocuments.documentFlows()
+            .of(conversation.persistedContext())
             .expand(
                 conversation.window(100),
-                conversation.persistedContext().documentHandling(),
+                conversation.persistedContext(),
                 TestDocuments.documentFactory())
             .messages();
 
@@ -296,10 +298,11 @@ class LegacyDocumentConversationTest {
             List.of(TestMessagesFixture.userMessage("Next")));
 
     final var snapshot =
-        TestDocuments.documentExpander()
+        TestDocuments.documentFlows()
+            .of(conversation.persistedContext())
             .expand(
                 conversation.window(100),
-                conversation.persistedContext().documentHandling(),
+                conversation.persistedContext(),
                 TestDocuments.documentFactory())
             .messages();
 
