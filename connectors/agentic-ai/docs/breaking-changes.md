@@ -330,6 +330,9 @@ applies it to its persisted context, and the next round continues with the conte
   needs no text of its own for it. An error result has no effects. A result holds a document as the `Document` of the connector SDK:
   an `AgentDocument` or an `AgentDocumentContent` block in a result, and an effect that names a document neither known to
   the agent nor returned by the result, fail the job.
+  A tool with a document parameter is offered only to an agent instance with the `documents` feature, and
+  `RuntimeTool.isEnabled` is not called for any other instance. A tool without a document parameter that returns one of
+  the two effects returns `false` from `isEnabled` for an instance without the feature.
   The runtime tool SPI is marked `@Experimental` in 8.11 and may change in a minor release. A
   rejected call gets an error result from the agent, and a call of a runtime tool that is not enabled when it is
   executed gets an error result from `RuntimeTools`; neither goes to the process.
@@ -393,7 +396,8 @@ applies it to its persisted context, and the next round continues with the conte
   the format described above.
 - New in the libraries: the persisted document state (`AgentDocuments`, `AgentDocument`, the sealed `AgentDocumentOrigin`,
   persisted with the discriminator `type`: `user_message`, `event` or `tool_call`, the sealed `DocumentHandling` of an
-  agent instance, `Untracked` or `Tracked`, and `ResponseDocumentSelection`, a document selected for the final
+  agent instance, `Untracked` or `Tracked`, which decides with `canOffer(ToolDefinition)` whether a tool with a
+  document parameter can be offered, and `ResponseDocumentSelection`, a document selected for the final
   response) is in `aiagent.model.document` of `aiagent-model`, which depends on the
   `jackson-datatype-document` library of the connector SDK for the document reference, and the runtime tool SPI (`RuntimeTool`, `RuntimeToolCall`,
   `RuntimeToolContext`, `RuntimeToolResult`, `ToolCallEffect`, `RuntimeToolException`) are in `aiagent.api.tool` of `aiagent-api`. A

@@ -182,6 +182,36 @@ class RuntimeToolsTest {
   }
 
   @Test
+  void aToolWithADocumentParameterIsEnabledOnlyForAnAgentThatTracksItsDocuments() {
+    final var asked = new AtomicInteger();
+    final var upload =
+        StubRuntimeTool.of(
+                ToolDefinition.runtime(
+                    "acme_upload",
+                    null,
+                    Map.of(
+                        "type",
+                        "object",
+                        "properties",
+                        Map.of("doc", DocumentParameter.documentSchema("The file")))),
+                (context, call) -> RuntimeToolResult.success("uploaded"))
+            .enabledWhen(context -> asked.incrementAndGet() > 0);
+    final var uploading = toolsOf(upload);
+    final var untracked = AgentContext.empty().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS));
+
+    assertThat(uploading.enabledDefinitions(PLAIN, untracked)).isEmpty();
+    assertThat(
+            uploading.execute(
+                PLAIN, untracked, List.of(runtimeCall("u1", "acme_upload", Map.of()))))
+        .singleElement()
+        .satisfies(execution ->
+            assertThat(text(execution)).isEqualTo("The tool 'acme_upload' is not available."));
+    assertThat(asked).hasValue(0);
+    assertThat(names(uploading.enabledDefinitions(PLAIN, NEW_INSTANCE)))
+        .containsExactly("acme_upload");
+  }
+
+  @Test
   void keepsTheRegistrationOrderOfTheEnabledTools() {
     final var ordered =
         toolsOf(
@@ -966,32 +996,5 @@ class RuntimeToolsTest {
           assertThat(execution.result()).isEqualTo(RuntimeToolResult.error(UNKNOWN_FILE));
         });
     assertThat(runs).hasValue(0);
-  }
-
-  @Test
-  void anAgentInstanceWithoutTheDocumentsFeatureHandsTheArgumentsAsTheModelSentThem() {
-    final var received = new ArrayList<Object>();
-    final var tool =
-        StubRuntimeTool.of(
-            definitionOf(
-                "c8__read_file", Map.of("file", DocumentParameter.documentSchema("The file"))),
-            (context, call) -> {
-              received.add(call.arguments());
-              return RuntimeToolResult.success("read");
-            });
-
-    final var call = runtimeCall("r1", "c8__read_file", Map.of("file", "bogus"));
-
-    final var executions =
-        toolsOf(tool)
-            .execute(
-                WITH_MEMORY,
-                AgentContext.empty().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS)),
-                List.of(call));
-
-    assertThat(executions)
-        .extracting(RuntimeToolExecution::call, RuntimeToolExecution::result)
-        .containsExactly(tuple(call, RuntimeToolResult.success("read")));
-    assertThat(received).containsExactly(Map.of("file", "bogus"));
   }
 }

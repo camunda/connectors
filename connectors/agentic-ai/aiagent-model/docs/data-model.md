@@ -61,7 +61,10 @@ connector runtime rejects (see the schema versions under
 [ToolCallResultContent](#toolcallresultcontent-persisted-tool-call-result-content)).
 
 **Document handling.** `AgentContext.documentHandling()` is the sealed `DocumentHandling` of the agent instance,
-derived from the `documents` feature and not persisted: `Untracked`, or `Tracked(AgentDocuments)`. The composer, the
+derived from the `documents` feature and not persisted: `Untracked`, or `Tracked(AgentDocuments)`.
+`DocumentHandling.canOffer(ToolDefinition)` decides whether the instance can be offered a tool: an `Untracked` instance
+takes no document, so it is offered no tool with a document parameter. `RuntimeTools`, the request handler and the
+`DocumentParameterResolver` ask it. The composer, the
 tool call results input builder, the document expander, the history mapper and the agent instance client match both
 variants exhaustively; none of them reads the feature or takes a `boolean`.
 

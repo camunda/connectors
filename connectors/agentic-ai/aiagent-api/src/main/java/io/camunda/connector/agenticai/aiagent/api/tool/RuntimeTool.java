@@ -66,10 +66,12 @@ public interface RuntimeTool {
    * request, so a change shows the model a different set of tools and invalidates the prompt cache
    * of the provider.
    *
-   * <p>Return {@code false} for an agent instance that does not track its documents (see {@link
-   * RuntimeToolContext#agentContext()}) when the tool has a document parameter or returns the
-   * effect {@link ToolCallEffect.AddDocumentContent} or {@link
-   * ToolCallEffect.SelectResponseDocument}. Otherwise the job fails.
+   * <p>A tool with a document parameter is offered only to an agent instance that tracks its
+   * documents; for any other instance the agent does not call this method. Return {@code false} for
+   * an agent instance that does not track its documents (see {@link
+   * RuntimeToolContext#agentContext()}) when the tool returns the effect {@link
+   * ToolCallEffect.AddDocumentContent} or {@link ToolCallEffect.SelectResponseDocument}. Otherwise
+   * the job fails.
    */
   default boolean isEnabled(RuntimeToolContext context) {
     return true;

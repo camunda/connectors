@@ -193,8 +193,8 @@ public abstract class BaseAgentRequestHandler<
 
   /**
    * @throws ConnectorException if a tool of the process has the name of an enabled runtime tool, or
-   *     with code {@code DOCUMENT_PARAMETER_SCHEMA_INVALID} if the agent instance does not track
-   *     its documents and a tool takes a document
+   *     with code {@code DOCUMENT_PARAMETER_SCHEMA_INVALID} if the agent instance cannot be offered
+   *     a tool of the process because it takes a document (see {@link DocumentHandling#canOffer})
    */
   private List<ToolDefinition> toolDefinitions(
       AgentExecutionContext executionContext, AgentContext agentContext) {
@@ -213,32 +213,19 @@ public abstract class BaseAgentRequestHandler<
               "Tool name conflict: the tool '%s' of the process has the name of a runtime tool of the AI Agent. Rename the tool in the process."
                   .formatted(name));
         });
-    final var toolDefinitions =
-        Stream.concat(processToolDefinitions.stream(), runtimeToolDefinitions.stream()).toList();
-    switch (agentContext.documentHandling()) {
-      case DocumentHandling.Tracked ignored -> {}
-      case DocumentHandling.Untracked ignored ->
-          toolDefinitions.forEach(BaseAgentRequestHandler::requireNoDocumentParameter);
-    }
-    return toolDefinitions;
-  }
-
-  /** A tool takes a document only when the agent instance tracks its documents. */
-  private static void requireNoDocumentParameter(ToolDefinition toolDefinition) {
-    final var documentParameters = toolDefinition.documentParameters();
-    if (documentParameters.isEmpty()) {
-      return;
-    }
-    throw new ConnectorException(
-        AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID,
-        switch (toolDefinition.kind()) {
-          case PROCESS ->
+    final var documentHandling = agentContext.documentHandling();
+    processToolDefinitions.stream()
+        .filter(definition -> !documentHandling.canOffer(definition))
+        .findFirst()
+        .ifPresent(definition -> {
+          throw new ConnectorException(
+              AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID,
               "Invalid tool '%s'. Parameter '%s': The type 'document' requires an agent instance with document reference support."
-                  .formatted(toolDefinition.name(), parameterName(documentParameters.getFirst()));
-          case RUNTIME ->
-              "Invalid tool '%s': The tool takes a document, which requires an agent instance with document reference support."
-                  .formatted(toolDefinition.name());
+                  .formatted(
+                      definition.name(),
+                      parameterName(definition.documentParameters().getFirst())));
         });
+    return Stream.concat(processToolDefinitions.stream(), runtimeToolDefinitions.stream()).toList();
   }
 
   /** The name of the tool parameter that holds the document parameter. */

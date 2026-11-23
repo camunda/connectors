@@ -1644,26 +1644,25 @@ class AgentSubProcessRequestHandlerTest {
   }
 
   @Test
-  void failsWhenAnEnabledRuntimeToolTakesADocumentAndTheAgentDoesNotTrackItsDocuments() {
+  void offersNoRuntimeToolThatTakesADocumentToAnAgentThatDoesNotTrackItsDocuments() {
     UPLOAD_ENABLED.set(true);
+    mockSystemPrompt();
+    mockProceed(USER_MESSAGE);
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(
             new ReadyToConverse(
                 INITIAL_AGENT_CONTEXT.withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS)),
                 List.of()));
+    mockChatModelExecution(assistantMessage("done"));
+    mockResponseHandler();
 
-    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
-        .isInstanceOfSatisfying(
-            ConnectorException.class,
-            e -> {
-              assertThat(e.getErrorCode())
-                  .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID);
-              assertThat(e.getMessage())
-                  .isEqualTo(
-                      "Invalid tool 'acme_upload': The tool takes a document, which requires an agent instance with document reference support.");
-            });
+    requestHandler.handleRequest(agentExecutionContext);
 
-    verifyNoInteractions(chatModelRegistry, chatModel, agentInputComposer);
+    assertThat(toolDefinitionsOfTheAgentInstanceHistory())
+        .filteredOn(tool -> tool.kind() == ToolKind.RUNTIME)
+        .extracting(ToolDefinition::name)
+        .contains("acme_lookup")
+        .doesNotContain("acme_upload", LoadDocumentTool.NAME, ReturnDocumentTool.NAME);
   }
 
   @Test

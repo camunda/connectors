@@ -23,6 +23,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -48,7 +49,11 @@ import org.slf4j.LoggerFactory;
 /**
  * The runtime tools registered as beans: offers the enabled ones to the model and executes their
  * calls, the one place a {@link RuntimeTool} is called. An agent instance created without the
- * runtime tools feature (see {@code AgentFeatures#RUNTIME_TOOLS}) has none.
+ * runtime tools feature (see {@code AgentFeatures#RUNTIME_TOOLS}) has none. A tool with a document
+ * parameter is enabled only for an agent instance that can be offered it (see {@link
+ * DocumentHandling#canOffer}), an instance that tracks its documents, and then only when its {@link
+ * RuntimeTool#isEnabled} says so; for any other instance {@link RuntimeTool#isEnabled} is not
+ * called.
  */
 public class RuntimeTools {
 
@@ -97,7 +102,7 @@ public class RuntimeTools {
     }
     final var context = new RuntimeToolContextImpl(executionContext, agentContext);
     return registrationsByName.values().stream()
-        .filter(registration -> registration.tool().isEnabled(context))
+        .filter(registration -> isEnabled(registration, context))
         .map(Registration::definition)
         .toList();
   }
@@ -141,7 +146,12 @@ public class RuntimeTools {
       return Optional.empty();
     }
     return Optional.ofNullable(registrationsByName.get(name))
-        .filter(registration -> registration.tool().isEnabled(context));
+        .filter(registration -> isEnabled(registration, context));
+  }
+
+  private static boolean isEnabled(Registration registration, RuntimeToolContext context) {
+    return context.agentContext().documentHandling().canOffer(registration.definition())
+        && registration.tool().isEnabled(context);
   }
 
   private RuntimeToolResult callTool(
