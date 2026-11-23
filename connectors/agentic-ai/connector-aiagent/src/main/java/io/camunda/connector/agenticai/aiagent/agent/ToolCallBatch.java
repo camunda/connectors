@@ -49,7 +49,8 @@ public record ToolCallBatch(List<ToolCall> toolCalls, Map<String, Entry> entries
 
   /**
    * A batch of the calls of an assistant message. A rejected call has its result from the start:
-   * its rejection, decided when the call was admitted. Every other call is unanswered.
+   * its rejection, decided when the call was admitted. A rejection is a text of the agent and holds
+   * no document. Every other call is unanswered.
    */
   public static ToolCallBatch of(List<ToolCall> toolCalls) {
     final var now = OffsetDateTime.now(ZoneId.systemDefault());
@@ -59,7 +60,11 @@ public record ToolCallBatch(List<ToolCall> toolCalls, Map<String, Entry> entries
             .collect(
                 Collectors.toMap(
                     ToolCall::id,
-                    call -> Entry.from(ToolCallResultContent.forRejectedToolCall(call, now))));
+                    call ->
+                        new Entry(
+                            ToolCallResultContent.forRejectedToolCall(call, now),
+                            List.of(),
+                            List.of())));
     return new ToolCallBatch(toolCalls, rejections);
   }
 
@@ -156,8 +161,7 @@ public record ToolCallBatch(List<ToolCall> toolCalls, Map<String, Entry> entries
 
     /**
      * The entry of a result with structured content, for an agent instance that does not track its
-     * documents, or a result that holds none, such as the rejection of a call; the documents are
-     * the ones the generic walker finds in its content.
+     * documents; the documents are the ones the generic walker finds in its content.
      */
     public static Entry from(ToolCallResultContent result) {
       return from(result, List.of());

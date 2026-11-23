@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -1097,6 +1098,23 @@ class AgentConversationTurnInputComposerImplTest {
         .isInstanceOfSatisfying(
             UserMessage.class,
             event -> assertThat(event.content()).containsExactly(textContent("An event occurred")));
+  }
+
+  @Test
+  void interruptToolCalls_ofATrackedInstance_cancelsAGatewayToolCallWithoutItsGatewayToolHandler() {
+    final var handler = mock(GatewayToolHandler.class);
+    when(gatewayToolHandlers.handlerForToolDefinition(any()))
+        .thenReturn(java.util.Optional.of(handler));
+    var input = inputWith(ToolCallResult.builder().content("An event occurred").build());
+
+    var turnInput =
+        composer.assemble(resolveReady(INTERRUPTING_CONFIG, historyWith(TOOL_CALLS), input));
+
+    assertThat(resultsOf(turnInput))
+        .extracting(ToolCallResultContent::content)
+        .containsOnly(List.of(textContent(ToolCallResult.CONTENT_CANCELLED)));
+    assertThat(turnInput.documents()).isEmpty();
+    verify(handler, never()).extractDocuments(any());
   }
 
   @Test

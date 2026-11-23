@@ -137,7 +137,11 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
       if (interruptMissingToolCalls) {
         // every call without a result is cancelled: the missing process calls and the runtime
         // calls that were not executed yet; a rejected call keeps its rejection
-        batch = batch.withEntries(batch.unanswered().stream().map(this::cancelled).toList());
+        batch =
+            batch.withEntries(
+                batch.unanswered().stream()
+                    .map(call -> cancelled(call, documentHandling))
+                    .toList());
       }
       return new CompositionResult.Ready(agentContext, batch, TurnInput.empty(), events);
     }
@@ -269,12 +273,13 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
     };
   }
 
-  private ToolCallBatch.Entry cancelled(ToolCall toolCall) {
+  /** The entry of the cancelled result of a call, built like the entry of a process result. */
+  private ToolCallBatch.Entry cancelled(ToolCall toolCall, DocumentHandling documentHandling) {
     LOGGER.debug("Missing tool call result for ID: {}. Marking as canceled.", toolCall.id());
-    return ToolCallBatch.Entry.from(
+    return processEntry(
         ToolCallResult.forCancelledToolCall(
             toolCall.id(), toolCall.name(), OffsetDateTime.now(ZoneId.systemDefault())),
-        documentExtractor);
+        documentHandling);
   }
 
   /** The user message of an event and the documents of the event. */
