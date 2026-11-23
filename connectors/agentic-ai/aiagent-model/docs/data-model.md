@@ -66,8 +66,9 @@ derived from the `documents` feature and not persisted: `Untracked`, or `Tracked
 takes no document, so it is offered no tool with a document parameter. `RuntimeTools`, the request handler and the
 `DocumentParameterResolver` ask it. The request handler resolves the `DocumentFlow` of the instance once per job
 (`DocumentFlows.of` in `connector-aiagent`) and the composer, the local tool call executor, the input of the tool call
-results and the expansion before the model call use it. The history mapper matches the variants of the
-`HistoryDocuments` of the job. None of them reads the feature or takes a `boolean`.
+results and the expansion before the model call use it. The history mapper, an entry point of its own, resolves the
+handling of the `HistoryDocuments` of the job once for each message it maps. None of them reads the feature or takes
+a `boolean`.
 
 ## Document type naming
 
