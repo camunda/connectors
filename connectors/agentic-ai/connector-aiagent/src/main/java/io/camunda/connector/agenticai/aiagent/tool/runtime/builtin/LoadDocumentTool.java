@@ -72,6 +72,12 @@ public final class LoadDocumentTool implements RuntimeTool {
     return DEFINITION;
   }
 
+  /** The tool takes a document: only an agent instance that tracks its documents is offered it. */
+  @Override
+  public boolean isEnabled(RuntimeToolContext context) {
+    return context.agentContext().documentHandling().canOffer(definition());
+  }
+
   @Override
   public RuntimeToolResult call(RuntimeToolContext context, RuntimeToolCall call) {
     final var id = call.argumentsAs(Arguments.class).id();

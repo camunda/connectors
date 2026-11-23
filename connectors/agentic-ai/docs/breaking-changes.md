@@ -345,9 +345,10 @@ agent context and the input messages together.
   needs no text of its own for it. An error result has no effects. A result holds a document as the `Document` of the connector SDK:
   an `AgentDocument` or an `AgentDocumentContent` block in a result, and an effect that names a document neither known to
   the agent nor returned by the result, fail the job.
-  A tool with a document parameter is offered only to an agent instance with the `documents` feature, and
-  `RuntimeTool.isEnabled` is not called for any other instance. A tool without a document parameter that returns one of
-  the two effects returns `false` from `isEnabled` for an instance without the feature.
+  A tool with a document parameter, or one that returns one of the two effects, must not be enabled for an agent
+  instance without the `documents` feature: it returns `false` from `isEnabled`, which reads
+  `context.agentContext().documentHandling()`, otherwise the job fails (for a tool with a document parameter with
+  `DOCUMENT_PARAMETER_SCHEMA_INVALID`).
   The runtime tool SPI is marked `@Experimental` in 8.11 and may change in a minor release. A
   rejected call gets an error result from the agent, and a call of a runtime tool that is not enabled when it is
   executed gets an error result from `RuntimeTools`; neither goes to the process.

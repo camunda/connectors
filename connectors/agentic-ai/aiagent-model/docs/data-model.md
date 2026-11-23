@@ -67,8 +67,8 @@ connector runtime rejects (see the schema versions under
 **Document handling.** `AgentContext.documentHandling()` is the sealed `DocumentHandling` of the agent instance,
 derived from the `documents` feature and not persisted: `Untracked`, or `Tracked(AgentDocuments)`.
 `DocumentHandling.canOffer(ToolDefinition)` decides whether the instance can be offered a tool: an `Untracked` instance
-takes no document, so it is offered no tool with a document parameter. `RuntimeTools`, the request handler and the
-`DocumentParameterResolver` ask it. The request handler resolves the `DocumentFlow` of the instance once per job
+takes no document, so it cannot be offered a tool with a document parameter; the job fails for such a tool that is
+enabled. `RuntimeTools`, the request handler and the `DocumentParameterResolver` ask it. The request handler resolves the `DocumentFlow` of the instance once per job
 (`DocumentFlows.of` in `connector-aiagent`) and the composer, the local tool call executor, the input of the tool call
 results and the expansion before the model call use it. The history mapper, an entry point of its own, resolves the
 handling of the `HistoryDocuments` of the job once for each message it maps. None of them reads the feature or takes

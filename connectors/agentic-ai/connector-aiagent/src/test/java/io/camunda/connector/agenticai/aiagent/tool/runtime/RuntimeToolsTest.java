@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
 import io.camunda.connector.agenticai.aiagent.api.document.ContentTreeDocumentWalker;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolCall;
@@ -46,6 +47,7 @@ import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.InlineDocument;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
@@ -181,32 +183,49 @@ class RuntimeToolsTest {
         .containsExactly("acme_featured");
   }
 
-  @Test
-  void aToolWithADocumentParameterIsEnabledOnlyForAnAgentThatTracksItsDocuments() {
-    final var asked = new AtomicInteger();
-    final var upload =
-        StubRuntimeTool.of(
-                ToolDefinition.runtime(
-                    "acme_upload",
-                    null,
-                    Map.of(
-                        "type",
-                        "object",
-                        "properties",
-                        Map.of("doc", DocumentParameter.documentSchema("The file")))),
-                (context, call) -> RuntimeToolResult.success("uploaded"))
-            .enabledWhen(context -> asked.incrementAndGet() > 0);
-    final var uploading = toolsOf(upload);
-    final var untracked = AgentContext.empty().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS));
+  private static final ToolDefinition UPLOAD =
+      ToolDefinition.runtime(
+          "acme_upload",
+          null,
+          Map.of(
+              "type",
+              "object",
+              "properties",
+              Map.of("doc", DocumentParameter.documentSchema("The file"))));
 
-    assertThat(uploading.enabledDefinitions(PLAIN, untracked)).isEmpty();
-    assertThat(
-            uploading.execute(
-                PLAIN, untracked, List.of(runtimeCall("u1", "acme_upload", Map.of()))))
-        .singleElement()
-        .satisfies(execution ->
-            assertThat(text(execution)).isEqualTo("The tool 'acme_upload' is not available."));
-    assertThat(asked).hasValue(0);
+  private static final AgentContext UNTRACKED =
+      AgentContext.empty().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS));
+
+  @Test
+  void
+      failsWhenAnEnabledToolWithADocumentParameterIsOfferedToAnAgentThatDoesNotTrackItsDocuments() {
+    final var uploading =
+        toolsOf(StubRuntimeTool.of(UPLOAD, (context, call) -> RuntimeToolResult.success("ok")));
+
+    assertThatThrownBy(() -> uploading.enabledDefinitions(PLAIN, UNTRACKED))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "Invalid tool 'acme_upload': The tool takes a document, which requires an agent instance with document reference support.");
+            });
+    assertThat(names(uploading.enabledDefinitions(PLAIN, NEW_INSTANCE)))
+        .containsExactly("acme_upload");
+  }
+
+  @Test
+  void
+      aToolWithADocumentParameterThatIsNotEnabledForAnAgentThatDoesNotTrackItsDocumentsIsNotOffered() {
+    final var uploading =
+        toolsOf(
+            StubRuntimeTool.of(UPLOAD, (context, call) -> RuntimeToolResult.success("ok"))
+                .enabledWhen(
+                    context -> context.agentContext().documentHandling().canOffer(UPLOAD)));
+
+    assertThat(uploading.enabledDefinitions(PLAIN, UNTRACKED)).isEmpty();
     assertThat(names(uploading.enabledDefinitions(PLAIN, NEW_INSTANCE)))
         .containsExactly("acme_upload");
   }
@@ -999,5 +1018,27 @@ class RuntimeToolsTest {
           assertThat(execution.result()).isEqualTo(RuntimeToolResult.error(UNKNOWN_FILE));
         });
     assertThat(runs).hasValue(0);
+  }
+
+  @Test
+  void anAgentInstanceWithoutTheDocumentsFeatureHandsTheArgumentsAsTheModelSentThem() {
+    final var received = new ArrayList<Object>();
+    final var tool =
+        StubRuntimeTool.of(
+            definitionOf(
+                "c8__read_file", Map.of("file", DocumentParameter.documentSchema("The file"))),
+            (context, call) -> {
+              received.add(call.arguments());
+              return RuntimeToolResult.success("read");
+            });
+
+    final var call = runtimeCall("r1", "c8__read_file", Map.of("file", "bogus"));
+
+    final var executions = toolsOf(tool).execute(WITH_MEMORY, UNTRACKED, List.of(call));
+
+    assertThat(executions)
+        .extracting(RuntimeToolExecution::call, RuntimeToolExecution::result)
+        .containsExactly(tuple(call, RuntimeToolResult.success("read")));
+    assertThat(received).containsExactly(Map.of("file", "bogus"));
   }
 }

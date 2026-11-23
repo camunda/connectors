@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.jsontype.TypeSerializer;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.util.TokenBuffer;
+import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolContext;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolException;
@@ -31,6 +32,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.error.ConnectorException;
 import java.io.IOException;
 import java.io.Serial;
 import java.io.UncheckedIOException;
@@ -49,11 +51,9 @@ import org.slf4j.LoggerFactory;
 /**
  * The runtime tools registered as beans: offers the enabled ones to the model and executes their
  * calls, the one place a {@link RuntimeTool} is called. An agent instance created without the
- * runtime tools feature (see {@code AgentFeatures#RUNTIME_TOOLS}) has none. A tool with a document
- * parameter is enabled only for an agent instance that can be offered it (see {@link
- * DocumentHandling#canOffer}), an instance that tracks its documents, and then only when its {@link
- * RuntimeTool#isEnabled} says so; for any other instance {@link RuntimeTool#isEnabled} is not
- * called.
+ * runtime tools feature (see {@code AgentFeatures#RUNTIME_TOOLS}) has none. An enabled tool with a
+ * document parameter fails the job when the agent instance cannot be offered it (see {@link
+ * DocumentHandling#canOffer}), an instance that does not track its documents.
  */
 public class RuntimeTools {
 
@@ -94,17 +94,36 @@ public class RuntimeTools {
     this.documentParameterResolver = documentParameterResolver;
   }
 
-  /** The definitions of the enabled tools in registration order. */
+  /**
+   * The definitions of the enabled tools in registration order.
+   *
+   * @throws ConnectorException with code {@code DOCUMENT_PARAMETER_SCHEMA_INVALID} if an enabled
+   *     tool has a document parameter and the agent instance cannot be offered it (see {@link
+   *     DocumentHandling#canOffer})
+   */
   public List<ToolDefinition> enabledDefinitions(
       AgentExecutionContext executionContext, AgentContext agentContext) {
     if (!agentContext.supports(AgentFeatures.RUNTIME_TOOLS)) {
       return List.of();
     }
     final var context = new RuntimeToolContextImpl(executionContext, agentContext);
-    return registrationsByName.values().stream()
-        .filter(registration -> isEnabled(registration, context))
-        .map(Registration::definition)
-        .toList();
+    final var definitions =
+        registrationsByName.values().stream()
+            .filter(registration -> registration.tool().isEnabled(context))
+            .map(Registration::definition)
+            .toList();
+    definitions.forEach(definition -> requireOfferable(agentContext, definition));
+    return definitions;
+  }
+
+  /** A tool takes a document only when the agent instance tracks its documents. */
+  private static void requireOfferable(AgentContext agentContext, ToolDefinition definition) {
+    if (!agentContext.documentHandling().canOffer(definition)) {
+      throw new ConnectorException(
+          AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID,
+          "Invalid tool '%s': The tool takes a document, which requires an agent instance with document reference support."
+              .formatted(definition.name()));
+    }
   }
 
   /**
@@ -146,12 +165,7 @@ public class RuntimeTools {
       return Optional.empty();
     }
     return Optional.ofNullable(registrationsByName.get(name))
-        .filter(registration -> isEnabled(registration, context));
-  }
-
-  private static boolean isEnabled(Registration registration, RuntimeToolContext context) {
-    return context.agentContext().documentHandling().canOffer(registration.definition())
-        && registration.tool().isEnabled(context);
+        .filter(registration -> registration.tool().isEnabled(context));
   }
 
   private RuntimeToolResult callTool(
