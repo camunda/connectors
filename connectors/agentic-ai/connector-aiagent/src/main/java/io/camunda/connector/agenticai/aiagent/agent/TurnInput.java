@@ -48,7 +48,9 @@ public record TurnInput(
   /**
    * The agent context the turn continues with: {@code agentContext} with the response documents
    * selected, in order, and the documents of this input registered. It depends on the context and
-   * the input only, so a job that runs again computes the same context.
+   * the input only. When a job runs again, the document ids, the order of registration and the
+   * origins of tool-call documents are the same. The ids of user and event messages are new, so the
+   * origins of their documents differ.
    *
    * @throws AgentDocumentIdCollisionException if a document gets the id of a different document the
    *     context already holds, or of another document of this input
