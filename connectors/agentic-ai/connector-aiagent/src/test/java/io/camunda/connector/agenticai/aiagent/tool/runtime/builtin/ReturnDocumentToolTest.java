@@ -294,7 +294,7 @@ class ReturnDocumentToolTest {
           assertThat(entry.effects()).isEmpty();
         });
     assertThat(input.responseDocuments()).isEmpty();
-    assertThat(input.applyTo(agentContext).responseDocuments()).isEmpty();
+    assertThat(input.applyTo(agentContext).agentContext().responseDocuments()).isEmpty();
   }
 
   @Test
@@ -349,6 +349,6 @@ class ReturnDocumentToolTest {
             List.of(calls));
     final var batch = ToolCallBatch.of(List.of(calls)).withEntries(entries);
     final var input = documentFlows.of(agentContext).toolCallResultsInput(agentContext, batch);
-    return new Run(entries, input, input.applyTo(agentContext));
+    return new Run(entries, input, input.applyTo(agentContext).agentContext());
   }
 }

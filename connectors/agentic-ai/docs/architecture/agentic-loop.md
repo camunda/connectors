@@ -112,9 +112,10 @@ The loop operates as a distributed state machine between the connector runtime a
      handler first checks the model-call limit, so a job at the limit executes no runtime tool. Then it executes
      the unanswered calls, the calls of runtime tools (`LocalToolCallExecutor`), adds their results to the batch and
      assembles the input (`AgentConversationTurnInputComposer.assemble` → `TurnInput`), with all results in call order
-   - Apply the input to the agent context (`TurnInput.applyTo`): add the response documents the runtime tool results
-     selected and register the documents of the turn in the agent documents (`Tracked` agent instances), compose the
-     system message and `AgentConversation.rehydrate` into a pending turn
+   - Apply the input to the agent context (`TurnInput.applyTo`, which returns the agent context and the input messages
+     together, so the messages never enter the turn without their documents): add the response documents the runtime
+     tool results selected and register the documents of the turn in the agent documents (`Tracked` agent instances),
+     compose the system message and `AgentConversation.rehydrate` into a pending turn
    - Resolve a `ChatModel` for the configured provider via `ChatModelRegistry` and call
      `execute(ChatRequest)` with the windowed `ConversationSnapshot` after `DocumentFlow.expand`; `ingest` the assistant response
      into the turn. Before the ingest, `ToolCallAdmission` admits the tool calls of the assistant message: each gets the kind

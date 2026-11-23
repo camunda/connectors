@@ -46,24 +46,38 @@ public record TurnInput(
   }
 
   /**
-   * The agent context the turn continues with: {@code agentContext} with the response documents
-   * selected, in order, and the documents of this input registered. It depends on the context and
-   * the input only. When a job runs again, the document ids, the order of registration and the
-   * origins of tool-call documents are the same. The ids of user and event messages are new, so the
-   * origins of their documents differ.
+   * The input applied to an agent context: what a turn starts with.
+   *
+   * @param agentContext the agent context the turn continues with
+   * @param messages the input messages of the turn
+   */
+  public record Applied(AgentContext agentContext, List<Message> messages) {
+
+    public Applied {
+      messages = List.copyOf(messages);
+    }
+  }
+
+  /**
+   * The input applied to {@code agentContext}: the agent context with the response documents
+   * selected, in order, and the documents of this input registered, and the messages of this input.
+   * A turn starts with both, so a caller never takes the messages without the documents they bring.
+   * The context depends on {@code agentContext} and the input only. When a job runs again, the
+   * document ids, the order of registration and the origins of tool-call documents are the same.
+   * The ids of user and event messages are new, so the origins of their documents differ.
    *
    * @throws AgentDocumentIdCollisionException if a document gets the id of a different document the
    *     context already holds, or of another document of this input
    */
-  public AgentContext applyTo(AgentContext agentContext) {
+  public Applied applyTo(AgentContext agentContext) {
     var updated = agentContext;
     for (final var selection : responseDocuments) {
       updated = updated.withResponseDocument(selection);
     }
-    if (documents.isEmpty()) {
-      return updated;
+    if (!documents.isEmpty()) {
+      updated = updated.withDocuments(updated.documents().register(documents));
     }
-    return updated.withDocuments(updated.documents().register(documents));
+    return new Applied(updated, messages);
   }
 
   public boolean isEmpty() {

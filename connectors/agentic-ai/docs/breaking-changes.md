@@ -308,8 +308,9 @@ bean, inject the `AgentTaskExecutionContextFactory` or `AgentSubProcessExecution
 `DocumentFlow.expand(snapshot, agentContext, documentFactory)` of the document flow of the job before it calls the
 model, with the document factory of the job. For an agent instance with the `documents` feature the flow calls
 `DocumentExpander.expand(snapshot, documents, documentFactory)`.
-`AgentConversation.nextRuntimeToolRound` takes a `UnaryOperator<AgentContext>` as a second parameter. The conversation
-applies it to its persisted context, and the next round continues with the context that it returns.
+`AgentConversation.nextRuntimeToolRound` takes the `AgentContext` the next round continues with as a second parameter:
+the persisted context with the input applied. `TurnInput.applyTo(agentContext)` returns a `TurnInput.Applied` with the
+agent context and the input messages together.
 
 ### Runtime tools and tool names
 

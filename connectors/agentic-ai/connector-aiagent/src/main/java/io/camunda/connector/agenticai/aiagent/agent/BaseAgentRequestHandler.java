@@ -175,7 +175,7 @@ public abstract class BaseAgentRequestHandler<
           final var input = answerLocalToolCalls(executionContext, ready, documentFlow);
           yield proceed(
               executionContext,
-              input.applyTo(agentContext),
+              input.agentContext(),
               documentFlow,
               configuration,
               previousConversation,
@@ -469,7 +469,7 @@ public abstract class BaseAgentRequestHandler<
                 conversation.persistedContext(), ToolCallBatch.of(currentTurn.toolCalls())),
             documentFlow);
     final var nextConversation =
-        conversation.nextRuntimeToolRound(input.messages(), input::applyTo);
+        conversation.nextRuntimeToolRound(input.messages(), input.agentContext());
     // the previous turn is the one whose tool calls these results belong to
     agentInstanceClient.applyTurnStart(
         executionContext,
@@ -482,16 +482,24 @@ public abstract class BaseAgentRequestHandler<
     return nextConversation;
   }
 
-  /** The input of the next turn, with the results of the local tool calls of the batch. */
-  private TurnInput answerLocalToolCalls(
+  /**
+   * The input of the next turn, with the results of the local tool calls of the batch, applied to
+   * the agent context of {@code ready}.
+   */
+  private TurnInput.Applied answerLocalToolCalls(
       AgentExecutionContext executionContext,
       CompositionResult.Ready ready,
       DocumentFlow documentFlow) {
-    return agentInputComposer.assemble(
-        ready.withResults(
-            localToolCallExecutor.execute(
-                executionContext, ready.agentContext(), documentFlow, ready.unansweredToolCalls())),
-        documentFlow);
+    return agentInputComposer
+        .assemble(
+            ready.withResults(
+                localToolCallExecutor.execute(
+                    executionContext,
+                    ready.agentContext(),
+                    documentFlow,
+                    ready.unansweredToolCalls())),
+            documentFlow)
+        .applyTo(ready.agentContext());
   }
 
   /**

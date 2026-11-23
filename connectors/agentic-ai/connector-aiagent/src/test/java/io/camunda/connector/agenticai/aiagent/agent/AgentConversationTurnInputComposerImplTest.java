@@ -1300,7 +1300,7 @@ class AgentConversationTurnInputComposerImplTest {
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("report", id, "The report"));
     assertThat(input.messages()).singleElement().isInstanceOf(ToolCallResultMessage.class);
-    var applied = input.applyTo(context);
+    var applied = input.applyTo(context).agentContext();
     assertThat(applied.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("report", id, "The report"));
     // nothing but the response documents differs from the context the composer was given
@@ -1330,7 +1330,7 @@ class AgentConversationTurnInputComposerImplTest {
             AgentDocument.of(document, AgentDocumentOrigin.toolCall("getWeather", "abcdef")));
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("created", id, null));
-    var applied = input.applyTo(context);
+    var applied = input.applyTo(context).agentContext();
     assertThat(applied.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("created", id, null));
     assertThat(applied.documents().find(id)).isPresent();
@@ -1347,7 +1347,8 @@ class AgentConversationTurnInputComposerImplTest {
                 inputWith(TOOL_CALL_RESULTS.toArray(ToolCallResult[]::new))));
 
     assertThat(input.responseDocuments()).isEmpty();
-    assertThat(input.applyTo(CTX_WITH_CONVERSATION)).isEqualTo(CTX_WITH_CONVERSATION);
+    assertThat(input.applyTo(CTX_WITH_CONVERSATION).agentContext())
+        .isEqualTo(CTX_WITH_CONVERSATION);
   }
 
   @Test
