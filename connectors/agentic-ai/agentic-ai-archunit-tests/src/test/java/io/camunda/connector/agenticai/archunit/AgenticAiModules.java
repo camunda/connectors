@@ -29,16 +29,22 @@ enum AgenticAiModules {
   MCP_INTEGRATION("aiagent-mcp-integration", "McpIntegration", Kind.INTEGRATION, "mcp.integration"),
   A2A_CLIENT("connector-a2a", "A2aClient", Kind.CONNECTOR, "a2a.client"),
   A2A_INTEGRATION("aiagent-a2a-integration", "A2aIntegration", Kind.INTEGRATION, "a2a.integration"),
-  AI_AGENT("connector-aiagent", "AiAgent", Kind.CONNECTOR, "aiagent");
+  AI_AGENT("connector-aiagent", "AiAgent", Kind.CONNECTOR, "aiagent"),
+  OTEL("aiagent-otel", "Otel", Kind.EXTENSION, "otel");
 
-  /** What a module is: shared code, a connector of its own, or the glue between two connectors. */
+  /**
+   * What a module is: shared code, a connector of its own, the glue between two connectors, or an
+   * extension of the AI Agent.
+   */
   enum Kind {
     /** Shared code without a connector of its own. */
     LIBRARY,
     /** A connector, shipped in the agentic AI bundle. */
     CONNECTOR,
     /** The glue that lets the AI Agent connector use another connector as a gateway tool. */
-    INTEGRATION
+    INTEGRATION,
+    /** An optional listener of the AI Agent extension points that nothing else depends on. */
+    EXTENSION
   }
 
   static final String ROOT = "io.camunda.connector.agenticai";
