@@ -30,8 +30,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * Builds the input of the turn that follows a batch of tool calls from its results, in call order.
@@ -89,20 +87,28 @@ public class ToolCallResultsInputBuilder {
     final var responseDocuments = new ArrayList<ResponseDocumentSelection>();
     for (final var entry : entries) {
       final var result = entry.result().withDocumentsAsReferences();
-      final var effects = EntryEffects.of(entry);
-      if (effects.isEmpty()) {
+      if (entry.effects().isEmpty()) {
         results.add(result);
         continue;
       }
       final var known = documents.register(newDocumentsOf(entry));
-      requireKnown(entry, effects, known);
+      final var contentRequests = new LinkedHashSet<AgentDocumentId>();
+      for (final var effect : entry.effects()) {
+        switch (effect) {
+          case ToolCallEffect.AddDocumentContent add ->
+              contentRequests.add(requireKnown(entry, known, add.id()));
+          case ToolCallEffect.SelectResponseDocument select -> {
+            requireKnown(entry, known, select.selection().agentDocumentId());
+            responseDocuments.add(select.selection());
+          }
+        }
+      }
       results.add(
-          effects.contentRequests().isEmpty()
+          contentRequests.isEmpty()
               ? result
               : result.withContent(
-                  concat(result.content(), contentStatements(known, effects.contentRequests()))));
-      delivered.addAll(effects.contentRequests());
-      responseDocuments.addAll(effects.responseDocuments());
+                  concat(result.content(), contentStatements(known, contentRequests))));
+      delivered.addAll(contentRequests);
     }
 
     final var messages = new ArrayList<Message>();
@@ -157,40 +163,6 @@ public class ToolCallResultsInputBuilder {
     return new TurnInput(messages);
   }
 
-  /**
-   * The effects of one entry, in the order of the effects.
-   *
-   * @param contentRequests the documents whose content the entry asks for
-   * @param responseDocuments the response documents the entry selects
-   */
-  private record EntryEffects(
-      Set<AgentDocumentId> contentRequests, List<ResponseDocumentSelection> responseDocuments) {
-
-    static EntryEffects of(ToolCallBatch.Entry entry) {
-      final var contentRequests = new LinkedHashSet<AgentDocumentId>();
-      final var responseDocuments = new ArrayList<ResponseDocumentSelection>();
-      for (final var effect : entry.effects()) {
-        switch (effect) {
-          case ToolCallEffect.AddDocumentContent add -> contentRequests.add(add.id());
-          case ToolCallEffect.SelectResponseDocument select ->
-              responseDocuments.add(select.selection());
-        }
-      }
-      return new EntryEffects(contentRequests, responseDocuments);
-    }
-
-    boolean isEmpty() {
-      return contentRequests.isEmpty() && responseDocuments.isEmpty();
-    }
-
-    /** The ids of the documents that the effects name. */
-    Stream<AgentDocumentId> documents() {
-      return Stream.concat(
-          contentRequests.stream(),
-          responseDocuments.stream().map(ResponseDocumentSelection::agentDocumentId));
-    }
-  }
-
   /** The sentences that end a result, one per document whose content the result asks for. */
   private static List<Content> contentStatements(
       AgentDocuments known, Collection<AgentDocumentId> requested) {
@@ -199,17 +171,19 @@ public class ToolCallResultsInputBuilder {
         .toList();
   }
 
-  private static void requireKnown(
-      ToolCallBatch.Entry entry, EntryEffects effects, AgentDocuments known) {
-    effects
-        .documents()
-        .filter(id -> known.find(id).isEmpty())
-        .findFirst()
-        .ifPresent(id -> {
-          throw new IllegalArgumentException(
-              "The runtime tool '%s' refers to the document '%s', which the agent does not know and the result does not return"
-                  .formatted(entry.result().name(), id));
-        });
+  /**
+   * The id of a document that an effect of the entry names.
+   *
+   * @throws IllegalArgumentException if {@code known} does not hold the document
+   */
+  private static AgentDocumentId requireKnown(
+      ToolCallBatch.Entry entry, AgentDocuments known, AgentDocumentId id) {
+    if (known.find(id).isEmpty()) {
+      throw new IllegalArgumentException(
+          "The runtime tool '%s' refers to the document '%s', which the agent does not know and the result does not return"
+              .formatted(entry.result().name(), id));
+    }
+    return id;
   }
 
   /** The file name and the id of a document, or the id alone when it has no file name. */
