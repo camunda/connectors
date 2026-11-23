@@ -25,7 +25,7 @@ import java.util.List;
  * How the steps of a job treat the documents of the agent instance: the content that documents
  * become in the input of a turn, the documents that enter the agent context with it, and the
  * messages the model gets. {@link DocumentFlows#of} resolves it once per job from the {@link
- * DocumentHandling} of the instance, and the steps call it instead of deciding on the handling.
+ * DocumentHandling} of the instance; the steps call it and never decide on the handling themselves.
  *
  * <p>An instance that tracks its documents shows the model a handle for each document and registers
  * the documents in its agent context; it accepts Camunda documents only. An instance that does not

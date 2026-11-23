@@ -358,8 +358,8 @@ public class AgentInstanceHistoryMapper {
   }
 
   /**
-   * @param idAsFileName the file name that replaces the one of the document, {@code null} to keep
-   *     it
+   * @param idAsFileName the file name reported in place of the one of the document, {@code null} to
+   *     report the one of the document
    */
   private AgentInstanceHistoryContent documentHistoryContent(
       Document document, @Nullable String idAsFileName) {
