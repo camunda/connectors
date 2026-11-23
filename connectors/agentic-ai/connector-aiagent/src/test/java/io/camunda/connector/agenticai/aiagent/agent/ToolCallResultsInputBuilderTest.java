@@ -12,7 +12,6 @@ import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocume
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch.Entry;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
@@ -42,6 +41,7 @@ import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -56,9 +56,27 @@ class ToolCallResultsInputBuilderTest {
 
   private static final DocumentFlows DOCUMENT_FLOWS = TestDocuments.documentFlows();
 
-  /** The input the builder builds for the document flow of the agent instance of the context. */
-  private static TurnInput build(AgentContext context, ToolCallBatch batch) {
-    return DOCUMENT_FLOWS.of(context).toolCallResultsInput(context, batch);
+  /**
+   * A result of a call and what it asks of the agent. The document flow of the agent instance makes
+   * its entry, the way the composer and the local tool call executor do.
+   */
+  private record Answer(ToolCallResultContent result, List<ToolCallEffect> effects) {}
+
+  /**
+   * The input the builder builds for the document flow of the agent instance of the context, from a
+   * batch of the calls of the answers in which every call has its answer.
+   */
+  private static TurnInput build(AgentContext context, List<Answer> answers) {
+    final var flow = DOCUMENT_FLOWS.of(context);
+    final var entries =
+        answers.stream()
+            .map(answer -> flow.runtimeToolCallEntry(answer.result(), answer.effects()))
+            .toList();
+    final var calls =
+        entries.stream()
+            .map(entry -> new ToolCall(entry.result().id(), entry.result().name(), Map.of()))
+            .toList();
+    return flow.toolCallResultsInput(context, ToolCallBatch.of(calls).withEntries(entries));
   }
 
   private final Document first = createDocument("first", "first.txt");
@@ -102,17 +120,17 @@ class ToolCallResultsInputBuilderTest {
                     .toList()));
   }
 
-  private static Entry runtimeEntry(String id, String name, RuntimeToolResult toolResult) {
+  private static Answer runtimeEntry(String id, String name, RuntimeToolResult toolResult) {
     final var call = new ToolCall(id, name, Map.of()).withKind(ToolKind.RUNTIME);
     final var execution = new RuntimeToolExecution(call, toolResult, COMPLETED_AT, COMPLETED_AT);
     return switch (toolResult) {
       case RuntimeToolResult.Success success ->
-          entryWithEffects(execution.toolCallResult(), success.effects());
-      case RuntimeToolResult.Error ignored -> Entry.from(execution.toolCallResult());
+          new Answer(execution.toolCallResult(), success.effects());
+      case RuntimeToolResult.Error ignored -> new Answer(execution.toolCallResult(), List.of());
     };
   }
 
-  private static Entry loading(String id, Document document) {
+  private static Answer loading(String id, Document document) {
     return runtimeEntry(
         id,
         "alpha",
@@ -127,33 +145,23 @@ class ToolCallResultsInputBuilderTest {
         AgentDocumentContent.of(idOf(document)).withDelivery(DocumentDelivery.CONTENT));
   }
 
-  private static Entry entryOf(ToolCallResultContent result, List<Document> documents) {
-    return new Entry(result, documents, List.of());
+  private static Answer answerOf(ToolCallResultContent result) {
+    return new Answer(result, List.of());
   }
 
-  private static ToolCallBatch batchOf(Entry... entries) {
-    final var calls =
-        Arrays.stream(entries)
-            .map(entry -> {
-              final var id = entry.result().id();
-              final var name = entry.result().name();
-              assertThat(id).isNotNull();
-              assertThat(name).isNotNull();
-              return new ToolCall(id, name, Map.of());
-            })
-            .toList();
-    return ToolCallBatch.of(calls).withEntries(List.of(entries));
+  private static List<Answer> batchOf(Answer... answers) {
+    return List.of(answers);
   }
 
-  private ToolCallBatch entries() {
+  /** Three results: one with a document of its own, one without and one with nested documents. */
+  private List<Answer> entries() {
+    final var files = new LinkedHashMap<String, Object>();
+    files.put("file", nested);
+    files.put("again", third);
     return batchOf(
-        entryOf(
-            result("c1", "alpha", textContent("one"), DocumentContent.documentContent(first)),
-            List.of(first)),
-        entryOf(result("c2", "beta", textContent("two")), List.of()),
-        entryOf(
-            result("c3", "gamma", objectContent(Map.of("file", nested, "again", third))),
-            List.of(nested, third)));
+        answerOf(result("c1", "alpha", textContent("one"), DocumentContent.documentContent(first))),
+        answerOf(result("c2", "beta", textContent("two"))),
+        answerOf(result("c3", "gamma", objectContent(files))));
   }
 
   @Test
@@ -183,8 +191,7 @@ class ToolCallResultsInputBuilderTest {
   @Test
   void withTheDocumentsFeatureAResultWithoutDocumentsReportsNone() {
     final var input =
-        build(
-            WITH_DOCUMENTS, batchOf(entryOf(result("c2", "beta", textContent("two")), List.of())));
+        build(WITH_DOCUMENTS, batchOf(answerOf(result("c2", "beta", textContent("two")))));
 
     assertThat(input.messages()).singleElement().isInstanceOf(ToolCallResultMessage.class);
     assertThat(input.documents()).isEmpty();
@@ -389,7 +396,7 @@ class ToolCallResultsInputBuilderTest {
   @Test
   void aResultOfAProcessToolThatCarriesAnEffectGetsTheSentenceAsWell() {
     final var processEntry =
-        entryWithEffects(
+        new Answer(
             result("c1", "process_tool", textContent("done")),
             List.of(new ToolCallEffect.AddDocumentContent(idOf(known))));
 
@@ -443,7 +450,7 @@ class ToolCallResultsInputBuilderTest {
   @Test
   void aResultOfAProcessToolThatNamesAnUnknownDocumentIsADefectToo() {
     final var processEntry =
-        entryWithEffects(
+        new Answer(
             result("c1", "process_tool", textContent("done")),
             List.of(new ToolCallEffect.AddDocumentContent(idOf(known))));
 
@@ -522,17 +529,10 @@ class ToolCallResultsInputBuilderTest {
             "The runtime tool 'alpha' refers to a document by its id, which an agent instance that does not track its documents does not support");
   }
 
-  /** An entry with the documents the generic walker finds and the given effects. */
-  private static ToolCallBatch.Entry entryWithEffects(
-      ToolCallResultContent result, List<ToolCallEffect> effects) {
-    return new ToolCallBatch.Entry(
-        result, ToolCallResultDocumentExtractor.documentsOf(result.content()), effects);
-  }
-
   @Test
   void aBatchWithoutASelectionSelectsNoResponseDocumentAndLeavesTheContextAsItIs() {
     final var context = knowing(known);
-    final var textOnly = entryOf(result("c1", "alpha", textContent("one")), List.of());
+    final var textOnly = answerOf(result("c1", "alpha", textContent("one")));
 
     final var input = build(context, batchOf(textOnly));
 

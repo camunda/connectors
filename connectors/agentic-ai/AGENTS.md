@@ -206,8 +206,8 @@ High-frequency traps (detail behind each link):
   executed. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
   [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [ADR 016](docs/adr/016-runtime-tools.md).
 - **Documents are persisted as references and expanded for the model**: a `Tracked` instance stores document blocks
-  that `DocumentExpander` expands after the window, and accepts only Camunda documents. A provider never receives an
-  `AgentDocumentContent`: every provider content converter fails with `UnexpandedAgentDocumentException` on one. Name
+  that `DocumentExpander` expands after the window, and accepts only Camunda documents, checked in one step (`AgentDocument.ingest`). A
+  provider never receives an `AgentDocumentContent`: every provider content converter fails with `UnexpandedAgentDocumentException` on one. Name
   new document types per [document type naming](aiagent-model/docs/data-model.md#document-type-naming). Details:
   [`data-model.md`](aiagent-model/docs/data-model.md),
   [`extension-points.md`](docs/architecture/extension-points.md#document-extraction-from-tool-call-results),

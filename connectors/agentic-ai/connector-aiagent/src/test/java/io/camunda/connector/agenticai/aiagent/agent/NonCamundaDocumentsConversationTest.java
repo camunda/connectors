@@ -237,15 +237,14 @@ class NonCamundaDocumentsConversationTest {
 
   @Test
   void aToolCallResultWithoutANameFailsTheJobWithoutAToolName() {
-    final var unnamed = ToolCallResultContent.builder().id("c1").content(List.of()).build();
-    final var entry =
-        new ToolCallBatch.Entry(
-            unnamed.withContent(List.of(DocumentContent.documentContent(EXTERNAL))),
-            List.of(EXTERNAL),
-            List.of());
+    final var unnamed =
+        ToolCallResultContent.builder()
+            .id("c1")
+            .content(List.of(DocumentContent.documentContent(EXTERNAL)))
+            .build();
 
     assertFailsWith(
-        entry::requireCamundaDocuments,
+        () -> documentFlows.of(TRACKED).runtimeToolCallEntry(unnamed, List.of()),
         PREFIX + "the result of a tool contains an external document.");
   }
 

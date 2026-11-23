@@ -15,12 +15,15 @@ import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
-import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ProviderContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ReasoningContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.api.document.Document;
@@ -34,6 +37,11 @@ import java.util.List;
  * the agent context. The documents of a tool result or an event are the ones the model reads as
  * handles, at any depth and also inside a typed record, whatever gateway tool handler manages the
  * result. No gateway tool handler extracts documents.
+ *
+ * <p>Each way a document enters the conversation, the user prompt, an event, and the result of a
+ * process tool or a runtime tool, ingests its documents with {@link AgentDocument#ingest}: the step
+ * rejects a document that is not a Camunda document, and its agent documents are the ones the
+ * stored blocks stand for and the input registers.
  */
 final class TrackedDocumentFlow implements DocumentFlow {
 
@@ -58,71 +66,42 @@ final class TrackedDocumentFlow implements DocumentFlow {
    */
   @Override
   public MessageDocuments userPromptDocuments(UserPrompt userPrompt, MessageId messageId) {
-    userPrompt.documents().stream()
-        .filter(doc -> !AgentDocument.isSupported(doc))
-        .findFirst()
-        .ifPresent(doc -> {
-          throw UnsupportedDocumentReferenceException.inUserPrompt(doc);
-        });
-    final var origin = AgentDocumentOrigin.userMessage(messageId);
-    final var content = new ArrayList<Content>();
-    final var documents = new ArrayList<AgentDocument>();
-    for (var doc : userPrompt.documents()) {
-      content.add(
-          AgentDocumentContent.of(AgentDocumentId.of(doc))
-              .withDelivery(userPrompt.documentDelivery()));
-      documents.add(AgentDocument.of(doc, origin));
-    }
-    return new MessageDocuments(content, documents);
+    final var documents =
+        AgentDocument.ingest(userPrompt.documents(), AgentDocumentOrigin.userMessage(messageId));
+    return new MessageDocuments(
+        documents.stream()
+            .<Content>map(document ->
+                AgentDocumentContent.of(document.id()).withDelivery(userPrompt.documentDelivery()))
+            .toList(),
+        documents);
   }
 
   /** The preamble followed by a block for each document the model reads as a handle. */
   @Override
   public MessageDocuments eventDocuments(ToolCallResult event, MessageId messageId) {
     final var eventContent = event.content();
-    final var eventDocuments =
-        eventContent == null
-            ? List.<Document>of()
-            : ToolCallResultDocumentExtractor.renderedDocumentsIn(
-                eventContent, objectHandleRenderer);
-    if (eventDocuments.isEmpty()) {
+    final var documents =
+        AgentDocument.ingest(
+            eventContent == null ? List.of() : objectHandleRenderer.documentsIn(eventContent),
+            AgentDocumentOrigin.event(messageId));
+    if (documents.isEmpty()) {
       return new MessageDocuments(List.of(), List.of());
     }
-    eventDocuments.stream()
-        .filter(doc -> !AgentDocument.isSupported(doc))
-        .findFirst()
-        .ifPresent(doc -> {
-          throw UnsupportedDocumentReferenceException.inEvent(doc);
-        });
     final var content = new ArrayList<Content>();
-    final var documents = new ArrayList<AgentDocument>();
     content.add(textContent(EVENT_DOCUMENTS_PREAMBLE));
-    final var origin = AgentDocumentOrigin.event(messageId);
-    for (var doc : eventDocuments) {
-      documents.add(AgentDocument.of(doc, origin));
-      content.add(AgentDocumentContent.of(AgentDocumentId.of(doc)));
-    }
+    documents.forEach(document -> content.add(AgentDocumentContent.of(document.id())));
     return new MessageDocuments(content, documents);
   }
 
-  /** The documents of the entry are the ones the model reads as handles. */
   @Override
   public ToolCallBatch.Entry processToolCallEntry(ToolCallResult result) {
-    final var entry =
-        ToolCallBatch.Entry.withRenderedDocuments(
-            ToolCallResultContent.from(result), objectHandleRenderer);
-    entry.requireCamundaDocuments();
-    return entry;
+    return toolCallEntry(ToolCallResultContent.from(result), List.of());
   }
 
-  /** The documents of the entry are the ones the model reads as handles. */
   @Override
   public ToolCallBatch.Entry runtimeToolCallEntry(
       ToolCallResultContent result, List<ToolCallEffect> effects) {
-    final var entry =
-        ToolCallBatch.Entry.withRenderedDocuments(result, objectHandleRenderer, effects);
-    entry.requireCamundaDocuments();
-    return entry;
+    return toolCallEntry(result, effects);
   }
 
   @Override
@@ -134,5 +113,41 @@ final class TrackedDocumentFlow implements DocumentFlow {
   public ConversationSnapshot expand(
       ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
     return documentExpander.expand(window, agentContext.documents(), documentFactory);
+  }
+
+  /**
+   * The entry of a tool call result: the documents the model reads as handles, ingested with the
+   * call as their origin, and the result with every document that is its whole content as its
+   * block. A document nested in an object stays a document.
+   */
+  private ToolCallBatch.Entry toolCallEntry(
+      ToolCallResultContent result, List<ToolCallEffect> effects) {
+    final var documents =
+        AgentDocument.ingest(
+            documentsOf(result.content()),
+            AgentDocumentOrigin.toolCall(result.name(), result.id()));
+    return new ToolCallBatch.Entry(
+        result.withDocumentsAsReferences(), documents, List.of(), effects);
+  }
+
+  /**
+   * The documents of content the way the model reads it: the document of a {@link DocumentContent}
+   * block and every document that the renderer replaces with its handle in an {@link ObjectContent}
+   * block, in order of appearance.
+   */
+  private List<Document> documentsOf(List<Content> content) {
+    final var values = new ArrayList<Object>();
+    for (final var block : content) {
+      switch (block) {
+        case DocumentContent documentContent -> values.add(documentContent.document());
+        case ObjectContent objectContent -> values.add(objectContent.content());
+        // only document and object blocks hold live documents
+        case TextContent ignored -> {}
+        case AgentDocumentContent ignored -> {}
+        case ReasoningContent ignored -> {}
+        case ProviderContent ignored -> {}
+      }
+    }
+    return objectHandleRenderer.documentsIn(values);
   }
 }

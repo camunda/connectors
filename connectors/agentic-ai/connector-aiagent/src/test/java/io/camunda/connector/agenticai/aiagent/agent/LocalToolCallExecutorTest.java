@@ -22,6 +22,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
@@ -114,8 +115,8 @@ class LocalToolCallExecutorTest {
     verifyNoMoreInteractions(runtimeTools);
     assertThat(entries)
         .containsExactly(
-            ToolCallBatch.Entry.from(executions.get(0).toolCallResult()),
-            ToolCallBatch.Entry.from(executions.get(1).toolCallResult()));
+            ToolCallBatch.Entry.from(executions.get(0).toolCallResult(), List.of()),
+            ToolCallBatch.Entry.from(executions.get(1).toolCallResult(), List.of()));
   }
 
   @Test
@@ -133,6 +134,7 @@ class LocalToolCallExecutorTest {
         .containsExactly(
             new ToolCallBatch.Entry(
                 execution.toolCallResult(),
+                List.of(),
                 List.of(),
                 List.of(new ToolCallEffect.AddDocumentContent(KNOWN_ID))));
   }
@@ -224,7 +226,8 @@ class LocalToolCallExecutorTest {
 
     var entries = execute(AGENT_CONTEXT, List.of(RUNTIME_CALL));
 
-    assertThat(entries).containsExactly(ToolCallBatch.Entry.from(execution.toolCallResult()));
+    assertThat(entries)
+        .containsExactly(ToolCallBatch.Entry.from(execution.toolCallResult(), List.of()));
   }
 
   @Test
@@ -370,7 +373,10 @@ class LocalToolCallExecutorTest {
                     .content(List.of(content))
                     .completedAt(now)
                     .build(),
-                List.of(document),
+                List.of(
+                    AgentDocument.of(
+                        document, AgentDocumentOrigin.toolCall("getWeather", "runtime-1"))),
+                List.of(),
                 List.of()));
   }
 
@@ -397,6 +403,7 @@ class LocalToolCallExecutorTest {
                     .content(List.of(content))
                     .completedAt(now)
                     .build(),
+                List.of(),
                 List.of(),
                 List.of()));
   }

@@ -888,8 +888,12 @@ class AgentConversationTurnInputComposerImplTest {
         List.of(processResults));
   }
 
-  private static ToolCallBatch.Entry entryOf(ToolCallResultContent result) {
-    return ToolCallBatch.Entry.from(result);
+  /**
+   * The entry of a tool call result without effects for the agent instance of {@code
+   * CTX_WITH_CONVERSATION}, which tracks its documents.
+   */
+  private ToolCallBatch.Entry entryOf(ToolCallResultContent result) {
+    return documentFlows.of(CTX_WITH_CONVERSATION).runtimeToolCallEntry(result, List.of());
   }
 
   private CompositionResult.Ready resolveReady(
@@ -1199,7 +1203,7 @@ class AgentConversationTurnInputComposerImplTest {
             .register(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
   }
 
-  private static ToolCallBatch.Entry loadingEntry(AgentDocumentId id) {
+  private ToolCallBatch.Entry loadingEntry(AgentDocumentId id) {
     final var execution =
         new RuntimeToolExecution(
             MIXED_CALLS.getFirst(),
@@ -1210,12 +1214,16 @@ class AgentConversationTurnInputComposerImplTest {
     return entryOf(execution);
   }
 
-  private static ToolCallBatch.Entry entryOf(RuntimeToolExecution execution) {
-    return switch (execution.result()) {
-      case RuntimeToolResult.Success success ->
-          entryWithEffects(execution.toolCallResult(), success.effects());
-      case RuntimeToolResult.Error ignored -> ToolCallBatch.Entry.from(execution.toolCallResult());
-    };
+  /** The entry of a runtime tool result for the agent instance of {@code CTX_WITH_CONVERSATION}. */
+  private ToolCallBatch.Entry entryOf(RuntimeToolExecution execution) {
+    final List<ToolCallEffect> effects =
+        switch (execution.result()) {
+          case RuntimeToolResult.Success success -> success.effects();
+          case RuntimeToolResult.Error ignored -> List.of();
+        };
+    return documentFlows
+        .of(CTX_WITH_CONVERSATION)
+        .runtimeToolCallEntry(execution.toolCallResult(), effects);
   }
 
   @Test
@@ -1361,12 +1369,5 @@ class AgentConversationTurnInputComposerImplTest {
         resolve(CONFIG, contextKnowing(document), historyWith(List.of(call)), inputWith(forged));
 
     assertThat(messagesOf(result)).singleElement().isInstanceOf(ToolCallResultMessage.class);
-  }
-
-  /** An entry with the documents the generic walker finds and the given effects. */
-  private static ToolCallBatch.Entry entryWithEffects(
-      ToolCallResultContent result, List<ToolCallEffect> effects) {
-    return new ToolCallBatch.Entry(
-        result, ToolCallResultDocumentExtractor.documentsOf(result.content()), effects);
   }
 }

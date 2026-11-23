@@ -14,7 +14,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentIdCollisionException;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
@@ -39,13 +38,14 @@ import java.util.List;
  * {@link TurnInput}, in call order, which {@link TurnInput#applyTo} adds to the agent context. It
  * is the one place that checks that an effect names a known document.
  *
- * <p>An agent instance that tracks its documents ({@link #inputWithDocumentHandles}) shows a
- * document as its handle inside the tool result and reports it in the {@link TurnInput} to be
- * registered in its documents. For every document whose content a result asks for, the builder
- * appends the sentence "The content of {ref} follows in the next message." to that result. The
- * content follows in a message of its own. A request always adds the content, also when an earlier
- * turn added it. When several results of the batch ask for the same document, the message holds the
- * document once. It lists the documents in the order of their first request.
+ * <p>For an agent instance that tracks its documents ({@link #inputWithDocumentHandles}) the
+ * entries hold the results as they enter the conversation and the documents that its document flow
+ * ingested from them; the builder reports these documents in the {@link TurnInput} to be registered
+ * in its documents. For every document whose content a result asks for, the builder appends the
+ * sentence "The content of {ref} follows in the next message." to that result. The content follows
+ * in a message of its own. A request always adds the content, also when an earlier turn added it.
+ * When several results of the batch ask for the same document, the message holds the document once.
+ * It lists the documents in the order of their first request.
  *
  * <p>An agent instance that does not track its documents ({@link #inputWithDocumentMessage}) keeps
  * the document in a message of its own, next to its tag. Such an instance gives no document an id,
@@ -86,12 +86,12 @@ public class ToolCallResultsInputBuilder {
     final var delivered = new LinkedHashSet<AgentDocumentId>();
     final var responseDocuments = new ArrayList<ResponseDocumentSelection>();
     for (final var entry : entries) {
-      final var result = entry.result().withDocumentsAsReferences();
+      final var result = entry.result();
       if (entry.effects().isEmpty()) {
         results.add(result);
         continue;
       }
-      final var known = documents.register(newDocumentsOf(entry));
+      final var known = documents.register(entry.documents());
       final var contentRequests = new LinkedHashSet<AgentDocumentId>();
       for (final var effect : entry.effects()) {
         switch (effect) {
@@ -123,7 +123,7 @@ public class ToolCallResultsInputBuilder {
                   .toList()));
     }
     final var newDocuments = new ArrayList<AgentDocument>();
-    entries.forEach(entry -> newDocuments.addAll(newDocumentsOf(entry)));
+    entries.forEach(entry -> newDocuments.addAll(entry.documents()));
     return new TurnInput(messages, newDocuments, List.copyOf(responseDocuments));
   }
 
@@ -151,10 +151,10 @@ public class ToolCallResultsInputBuilder {
 
     final var documentGroups =
         entries.stream()
-            .filter(entry -> !entry.documents().isEmpty())
+            .filter(entry -> !entry.extractedDocuments().isEmpty())
             .map(entry ->
                 new ToolCallResultDocumentExtractor.ToolCallDocuments(
-                    entry.result().id(), entry.result().name(), entry.documents()))
+                    entry.result().id(), entry.result().name(), entry.extractedDocuments()))
             .toList();
     if (!documentGroups.isEmpty()) {
       messages.add(
@@ -190,11 +190,6 @@ public class ToolCallResultsInputBuilder {
   private static String documentRef(AgentDocuments known, AgentDocumentId id) {
     final var fileName = AgentDocumentHandle.of(known, id).fileName();
     return fileName == null ? id.value() : "%s (%s)".formatted(fileName, id.value());
-  }
-
-  private static List<AgentDocument> newDocumentsOf(ToolCallBatch.Entry entry) {
-    final var origin = AgentDocumentOrigin.toolCall(entry.result().name(), entry.result().id());
-    return entry.documents().stream().map(document -> AgentDocument.of(document, origin)).toList();
   }
 
   private static List<Content> concat(List<Content> first, List<Content> second) {

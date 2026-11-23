@@ -59,9 +59,9 @@ public class ObjectHandleRenderer {
   public record RenderedObject(Object tree, List<Document> documents) {}
 
   /**
-   * The documents that {@link #render(Object)} replaces with their handles, in order of appearance,
-   * one entry per occurrence. No handle is built, so a document whose reference the agent does not
-   * support is reported too, for the caller to reject.
+   * The documents that {@link #render(Object)} replaces with their handles, one entry per
+   * occurrence, in order of appearance. No handle is built, so a document whose reference the agent
+   * does not support is reported too, for the caller to reject.
    */
   public List<Document> documentsIn(Object value) {
     final var documents = new ArrayList<Document>();

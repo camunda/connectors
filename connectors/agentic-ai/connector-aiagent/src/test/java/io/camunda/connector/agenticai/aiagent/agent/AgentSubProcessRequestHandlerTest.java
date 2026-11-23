@@ -76,7 +76,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
-import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
@@ -1284,7 +1283,7 @@ class AgentSubProcessRequestHandlerTest {
             .build();
     final var batch =
         ToolCallBatch.of(List.of(lookupCall, processCall))
-            .withEntries(List.of(ToolCallBatch.Entry.from(processResult)));
+            .withEntries(List.of(ToolCallBatch.Entry.from(processResult, List.of())));
     when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenReturn(CompositionResult.Ready.of(context, batch));
     when(agentInputComposer.assemble(any(), any()))
@@ -2010,7 +2009,9 @@ class AgentSubProcessRequestHandlerTest {
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(CONTEXT_WITH_DOCUMENTS, List.of()));
     when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
-        .thenThrow(UnsupportedDocumentReferenceException.inUserPrompt(external));
+        .thenAnswer(invocation ->
+            AgentDocument.ingest(
+                List.of(external), AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
 
     assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
         .isInstanceOfSatisfying(

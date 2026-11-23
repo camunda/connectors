@@ -43,6 +43,10 @@ replaced through `AgentContext.documents()` and `withDocuments(...)`. `origin` i
 connector SDK (`DocumentReferenceModel`), in the JSON the standard `DocumentSerializer` emits; the model module depends
 on the SDK for it. The file name, content type and size shown in handles are read from it
 (`AgentDocument.Descriptors.of(reference)`), never stored. `AgentDocument.toDocument(DocumentFactory)` restores the live document.
+A document enters the conversation of an agent instance with the `documents` feature through
+`AgentDocument.ingest(documents, origin)`, for the user prompt, an event and the results of process tools and runtime
+tools alike: it fails with an `UnsupportedDocumentReferenceException` that names the kind of the first document that is not
+a Camunda document and the place of the origin, and otherwise returns the agent documents to register, in order.
 `AgentDocuments` is immutable and insertion-ordered, the first registration of an id wins and a known id is never
 replaced; `register(Document, AgentDocumentOrigin)` and `register(List<AgentDocument>)` return the collection that holds the
 documents. Registering a document whose id belongs to a different document, one the agent knows or one of the same batch,

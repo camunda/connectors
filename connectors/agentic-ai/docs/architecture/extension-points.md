@@ -153,10 +153,13 @@ embedded inside typed gateway responses (e.g. `McpDocumentContent`, A2A artifact
 what it does with them depends on the agent instance. For an instance with the `documents` feature the documents are
 references in the conversation: the agent registers them in the agent documents of the `agentContext`, and the tool
 result shows each document as its handle, a small JSON object, not its content. The agent registers exactly the documents
-the model reads as handles: `ToolCallResultDocumentExtractor.renderedDocumentsOf` collects every document that
-`ObjectHandleRenderer` replaces with its handle, at any depth and also inside a typed record, whatever gateway tool
-handler manages the result. The same holds for the result of a runtime tool and for the content of an event, which
-`ObjectHandleRenderer.documentsIn` searches. An instance without the feature keeps the
+the model reads as handles: the document flow of the instance (`TrackedDocumentFlow`) collects every document that
+`ObjectHandleRenderer` replaces with its handle (`ObjectHandleRenderer.documentsIn`), at any depth and also inside a
+typed record, whatever gateway tool handler manages the result. The same holds for the result of a runtime tool and for
+the content of an event. Every way a document enters the conversation, the user prompt, an event and the results of
+process tools and runtime tools, ingests its documents in one step, `AgentDocument.ingest`: it rejects a document that
+is not a Camunda document and gives the agent documents to register, with their origin. The flow builds the stored
+blocks from them. An instance without the feature keeps the
 behavior of [ADR-004](../adr/004-document-handling-in-tool-call-results.md): the documents go into a synthetic follow-up
 `UserMessage` with native `DocumentContent` blocks so LLMs can interpret them. Design rationale:
 [ADR 018](../adr/018-document-flow.md), which extends [ADR 004](../adr/004-document-handling-in-tool-call-results.md).

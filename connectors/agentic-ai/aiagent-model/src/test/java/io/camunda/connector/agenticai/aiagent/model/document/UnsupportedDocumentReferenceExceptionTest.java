@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.model.document;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
@@ -15,6 +16,7 @@ import io.camunda.connector.runtime.core.document.ExternalDocument;
 import io.camunda.connector.runtime.core.document.InlineDocument;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class UnsupportedDocumentReferenceExceptionTest {
@@ -36,39 +38,50 @@ class UnsupportedDocumentReferenceExceptionTest {
     assertThat(AgentDocument.isSupported(INLINE)).isFalse();
   }
 
+  private static UnsupportedDocumentReferenceException ingesting(
+      Document document, AgentDocumentOrigin origin) {
+    return catchThrowableOfType(
+        UnsupportedDocumentReferenceException.class,
+        () -> AgentDocument.ingest(List.of(document), origin));
+  }
+
   @Test
   void namesTheKindOfTheDocumentAndTheUserPrompt() {
-    assertThat(UnsupportedDocumentReferenceException.inUserPrompt(EXTERNAL))
+    final var origin = AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID);
+
+    assertThat(ingesting(EXTERNAL, origin))
         .hasMessage(
             "Only Camunda documents can be passed to the AI Agent, but the user prompt contains an external document.");
-    assertThat(UnsupportedDocumentReferenceException.inUserPrompt(INLINE))
+    assertThat(ingesting(INLINE, origin))
         .hasMessage(
             "Only Camunda documents can be passed to the AI Agent, but the user prompt contains an inline document.");
   }
 
   @Test
   void namesTheToolOfTheResultWhenItHasOne() {
-    assertThat(UnsupportedDocumentReferenceException.inToolCallResult("getReport", INLINE))
+    final var origin = AgentDocumentOrigin.toolCall("getReport", "c1");
+
+    assertThat(ingesting(INLINE, origin))
         .hasMessage(
             "Only Camunda documents can be passed to the AI Agent, but the result of the tool 'getReport' contains an inline document.");
-    assertThat(UnsupportedDocumentReferenceException.inToolCallResult("getReport", EXTERNAL))
+    assertThat(ingesting(EXTERNAL, origin))
         .hasMessage(
             "Only Camunda documents can be passed to the AI Agent, but the result of the tool 'getReport' contains an external document.");
   }
 
   @Test
   void leavesOutTheToolOfAResultWithoutAName() {
-    assertThat(UnsupportedDocumentReferenceException.inToolCallResult(null, EXTERNAL))
+    assertThat(ingesting(EXTERNAL, AgentDocumentOrigin.toolCall(null, "c1")))
         .hasMessage(
             "Only Camunda documents can be passed to the AI Agent, but the result of a tool contains an external document.");
-    assertThat(UnsupportedDocumentReferenceException.inToolCallResult(" ", INLINE))
+    assertThat(ingesting(INLINE, AgentDocumentOrigin.toolCall(" ", "c1")))
         .hasMessage(
             "Only Camunda documents can be passed to the AI Agent, but the result of a tool contains an inline document.");
   }
 
   @Test
   void namesTheEvent() {
-    assertThat(UnsupportedDocumentReferenceException.inEvent(EXTERNAL))
+    assertThat(ingesting(EXTERNAL, AgentDocumentOrigin.event(TestDocuments.MESSAGE_ID)))
         .hasMessage(
             "Only Camunda documents can be passed to the AI Agent, but an event contains an external document.");
   }

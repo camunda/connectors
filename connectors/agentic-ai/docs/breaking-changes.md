@@ -235,7 +235,12 @@ the `documents` feature and `inputWithDocumentMessage(ToolCallBatch)` for one wi
 instance chooses. It returns the documents of the results and the response documents they select in the
 `TurnInput`, which the caller applies with `TurnInput.applyTo`, and it applies the effects that add content (see
 "Runtime tools and tool names"). It fails the job for an effect that names a document that is neither known when the
-batch starts nor returned by the result.
+batch starts nor returned by the result. A `ToolCallBatch.Entry` holds the result as it enters the conversation, the
+agent documents ingested from it (`documents`, an instance with the `documents` feature), the documents extracted from
+it (`extractedDocuments`, an instance without the feature) and its effects; the document flow of the instance builds it
+(`DocumentFlow.processToolCallEntry` and `runtimeToolCallEntry`). `ObjectHandleRenderer.documentsIn` reports each
+document once, in the order of its first appearance; the flow of an instance with the feature relies on it, so a
+replacement of the renderer must keep it.
 
 Migration: extend `AgentConversationTurnInputComposerImpl` and `AgentResponseHandlerImpl` and override only what you
 change. If you implement the composer interface directly, replace `compose` with `resolve` and `assemble`. If you
@@ -407,7 +412,9 @@ applies it to its persisted context, and the next round continues with the conte
   persisted with the discriminator `type`: `user_message`, `event` or `tool_call`, the sealed `DocumentHandling` of an
   agent instance, `Untracked` or `Tracked`, which decides with `canOffer(ToolDefinition)` whether a tool with a
   document parameter can be offered, and `ResponseDocumentSelection`, a document selected for the final
-  response) is in `aiagent.model.document` of `aiagent-model`, which depends on the
+  response; `AgentDocument.ingest(documents, origin)` gives the agent documents of documents that enter the conversation
+  of an instance with the `documents` feature and fails with an `UnsupportedDocumentReferenceException` that names the
+  place of the origin for a document that is not a Camunda document) is in `aiagent.model.document` of `aiagent-model`, which depends on the
   `jackson-datatype-document` library of the connector SDK for the document reference, and the runtime tool SPI (`RuntimeTool`, `RuntimeToolCall`,
   `RuntimeToolContext`, `RuntimeToolResult`, `ToolCallEffect`, `RuntimeToolException`) are in `aiagent.api.tool` of `aiagent-api`. A
   `RuntimeToolExecution` carries the `RuntimeToolResult` the tool returned (`result()`); the

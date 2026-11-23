@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
-import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultDocumentExtractor;
+import io.camunda.connector.agenticai.aiagent.api.document.ContentTreeDocumentWalker;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolCall;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolContext;
@@ -370,7 +370,10 @@ class RuntimeToolsTest {
         .containsExactly(
             ObjectContent.objectContent(
                 Map.of("attachments", List.of(Map.of("title", "Report", "file", document)))));
-    assertThat(ToolCallResultDocumentExtractor.documentsOf(content)).containsExactly(document);
+    assertThat(
+            ContentTreeDocumentWalker.extractDocumentsFromContent(
+                ((ObjectContent) content.getFirst()).content()))
+        .containsExactly(document);
   }
 
   @Test

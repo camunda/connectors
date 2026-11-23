@@ -55,7 +55,7 @@ class DocumentFlowsTest {
 
     final var entry = documentFlows.of(UNTRACKED).processToolCallEntry(result);
 
-    assertThat(entry.documents()).containsExactly(document);
+    assertThat(entry.extractedDocuments()).containsExactly(document);
   }
 
   @Test
