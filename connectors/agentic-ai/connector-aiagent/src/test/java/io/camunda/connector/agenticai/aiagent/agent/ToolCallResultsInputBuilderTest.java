@@ -305,6 +305,25 @@ class ToolCallResultsInputBuilderTest {
     }
   }
 
+  /**
+   * A read of the promised content fails where the model call expands the document (see {@link
+   * io.camunda.connector.agenticai.aiagent.document.DocumentExpanderTest}), so the turn fails and
+   * the model never gets the promised next message. The input itself still tells the model what it
+   * asked for: the sentence on the result, and the content block on the second message.
+   */
+  @Test
+  void aTurnThatPromisesTheContentOfADocumentTellsTheModelWhatItAskedForBeforeTheReadFails() {
+    final var input = builder.build(knowing(known), batchOf(loading("c1", known)));
+
+    assertThat(input.messages()).hasSize(2);
+    assertThat(((ToolCallResultMessage) input.messages().get(0)).results().getFirst().content())
+        .containsExactly(textContent("loaded"), followsSentence(known));
+    assertThat(((UserMessage) input.messages().get(1)).content())
+        .containsExactly(
+            textContent(ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE),
+            AgentDocumentContent.of(idOf(known)).withDelivery(DocumentDelivery.CONTENT));
+  }
+
   @Test
   void aDocumentThatSeveralCallsAskForIsAddedOnceAndEveryResultSaysItFollows() {
     final var other = createDocument("other", "other.txt");

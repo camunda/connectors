@@ -7,7 +7,14 @@
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentMetadata;
+import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
+import io.camunda.connector.api.error.ConnectorException;
 import org.apache.hc.core5.http.ContentType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -112,5 +119,27 @@ class DocumentMimeTypesTest {
   void isImageWorksWithoutGoingThroughParse() {
     // isSameMimeType is case-insensitive, so isImage doesn't depend on normalized input either
     assertThat(DocumentMimeTypes.isImage(ContentType.parse("IMAGE/PNG"))).isTrue();
+  }
+
+  @Test
+  void throwsForAnUnsetContentTypeWithoutStoreIdentifiers() {
+    final var document = documentWithoutContentType("secret-store-document-id");
+
+    assertThatThrownBy(() -> DocumentMimeTypes.requireContentType(document))
+        .isInstanceOf(ConnectorException.class)
+        .hasMessageContaining("Content type is unset")
+        .satisfies(
+            error -> assertThat(error.getMessage()).doesNotContain("secret-store-document-id"));
+  }
+
+  private static Document documentWithoutContentType(String storeDocumentId) {
+    final var metadata = mock(DocumentMetadata.class);
+    when(metadata.getContentType()).thenReturn(null);
+    final var reference = mock(CamundaDocumentReference.class);
+    when(reference.getDocumentId()).thenReturn(storeDocumentId);
+    final var document = mock(Document.class);
+    when(document.metadata()).thenReturn(metadata);
+    when(document.reference()).thenReturn(reference);
+    return document;
   }
 }
