@@ -14,7 +14,7 @@ import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.camunda.connector.agenticai.aiagent.agent.DocumentFlows;
+import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlings;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch;
 import io.camunda.connector.agenticai.aiagent.agent.TurnInput;
@@ -77,7 +77,7 @@ class LoadDocumentToolTest {
   private final RuntimeTools runtimeTools =
       new RuntimeTools(List.of(tool), objectMapper, new DocumentParameterResolver(objectMapper));
   private final LocalToolCallExecutor executor = new LocalToolCallExecutor(runtimeTools);
-  private final DocumentFlows documentFlows = TestDocuments.documentFlows();
+  private final DocumentHandlings documentHandlings = TestDocuments.documentHandlings();
 
   private static ObjectMapper objectMapperFor(CamundaDocumentStore store) {
     final var copy = ConnectorsObjectMapperSupplier.getCopy();
@@ -245,10 +245,10 @@ class LoadDocumentToolTest {
         executor.execute(
             withConfiguration(CONFIGURATION),
             agentContext,
-            documentFlows.of(agentContext),
+            documentHandlings.of(agentContext),
             List.of(call));
     final var batch = ToolCallBatch.of(List.of(call)).withEntries(batchEntries);
-    final var input = documentFlows.of(agentContext).toolCallResultsInput(agentContext, batch);
+    final var input = documentHandlings.of(agentContext).toolCallResultsInput(agentContext, batch);
     return new Run(batchEntries.getFirst(), input);
   }
 }

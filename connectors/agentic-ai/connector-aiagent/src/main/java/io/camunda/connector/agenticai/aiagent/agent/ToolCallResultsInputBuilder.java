@@ -39,19 +39,19 @@ import java.util.List;
  * is the one place that checks that an effect names a known document.
  *
  * <p>For an agent instance that tracks its documents ({@link #inputWithDocumentHandles}) the
- * entries hold the results as they enter the conversation and the documents that its document flow
- * ingested from them; the builder reports these documents in the {@link TurnInput} to be registered
- * in its documents. For every document whose content a result asks for, the builder appends the
- * sentence "The content of {ref} follows in the next message." to that result. The content follows
- * in a message of its own. A request always adds the content, also when an earlier turn added it.
- * When several results of the batch ask for the same document, the message holds the document once.
- * It lists the documents in the order of their first request.
+ * entries hold the results as they enter the conversation and the documents that its document
+ * handling ingested from them; the builder reports these documents in the {@link TurnInput} to be
+ * registered in its documents. For every document whose content a result asks for, the builder
+ * appends the sentence "The content of {ref} follows in the next message." to that result. The
+ * content follows in a message of its own. A request always adds the content, also when an earlier
+ * turn added it. When several results of the batch ask for the same document, the message holds the
+ * document once. It lists the documents in the order of their first request.
  *
  * <p>An agent instance that does not track its documents ({@link #inputWithDocumentMessage}) keeps
  * the document in a message of its own, next to its tag. Such an instance gives no document an id,
  * so a result of it must ask nothing of the agent.
  *
- * <p>The {@link DocumentFlow} of the agent instance chooses the method.
+ * <p>The {@link DocumentHandling} of the agent instance chooses the method.
  */
 public class ToolCallResultsInputBuilder {
 

@@ -222,8 +222,7 @@ class RuntimeToolsTest {
     final var uploading =
         toolsOf(
             StubRuntimeTool.of(UPLOAD, (context, call) -> RuntimeToolResult.success("ok"))
-                .enabledWhen(
-                    context -> context.agentContext().documentHandling().canOffer(UPLOAD)));
+                .enabledWhen(context -> context.agentContext().canOffer(UPLOAD)));
 
     assertThat(uploading.enabledDefinitions(PLAIN, UNTRACKED)).isEmpty();
     assertThat(names(uploading.enabledDefinitions(PLAIN, NEW_INSTANCE)))

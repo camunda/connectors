@@ -21,22 +21,22 @@ import io.camunda.connector.agenticai.testutil.TestDocuments;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-class DocumentFlowsTest {
+class DocumentHandlingsTest {
 
   private static final AgentContext TRACKED =
       AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
   private static final AgentContext UNTRACKED = AgentContext.empty();
 
   @Test
-  void resolvesTheFlowOfAnAgentInstanceByItsDocumentsFeature() {
-    final var documentFlows = TestDocuments.documentFlows();
+  void resolvesTheDocumentHandlingOfAnAgentInstanceByItsDocumentsFeature() {
+    final var documentHandlings = TestDocuments.documentHandlings();
 
-    assertThat(documentFlows.of(TRACKED)).isInstanceOf(TrackedDocumentFlow.class);
-    assertThat(documentFlows.of(UNTRACKED)).isInstanceOf(UntrackedDocumentFlow.class);
+    assertThat(documentHandlings.of(TRACKED)).isInstanceOf(TrackedDocumentHandling.class);
+    assertThat(documentHandlings.of(UNTRACKED)).isInstanceOf(UntrackedDocumentHandling.class);
   }
 
   @Test
-  void theFlowOfAnUntrackedInstanceExtractsTheDocumentsOfAProcessResultWithTheGivenExtractor() {
+  void theHandlingOfAnUntrackedInstanceExtractsTheDocumentsOfAProcessResultWithTheGivenExtractor() {
     final var document = TestDocuments.createDocument("report", "report.txt");
     final var result =
         ToolCallResult.builder().id("call-1").name("search").content("found it").build();
@@ -46,20 +46,20 @@ class DocumentFlowsTest {
             List.of(
                 new ToolCallResultDocumentExtractor.ToolCallDocuments(
                     "call-1", "search", List.of(document))));
-    final var documentFlows =
-        new DocumentFlows(
+    final var documentHandlings =
+        new DocumentHandlings(
             TestDocuments.objectHandleRenderer(),
             extractor,
             new ToolCallResultsInputBuilder(),
             TestDocuments.documentExpander());
 
-    final var entry = documentFlows.of(UNTRACKED).processToolCallEntry(result);
+    final var entry = documentHandlings.of(UNTRACKED).processToolCallEntry(result);
 
     assertThat(entry.extractedDocuments()).containsExactly(document);
   }
 
   @Test
-  void theFlowOfAnUntrackedInstanceHandsTheWindowToTheModelAsItIs() {
+  void theHandlingOfAnUntrackedInstanceHandsTheWindowToTheModelAsItIs() {
     final var window =
         new ConversationSnapshot(
             List.of(
@@ -72,7 +72,7 @@ class DocumentFlowsTest {
             List.of());
 
     assertThat(
-            TestDocuments.documentFlows()
+            TestDocuments.documentHandlings()
                 .of(UNTRACKED)
                 .expand(window, UNTRACKED, TestDocuments.documentFactory()))
         .isSameAs(window);

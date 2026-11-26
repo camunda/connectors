@@ -104,7 +104,7 @@ public record ToolCallBatch(List<ToolCall> toolCalls, Map<String, Entry> entries
 
   /**
    * A tool call result of the batch, with the documents the agent takes from it and what the result
-   * asks of the agent. The {@link DocumentFlow} of the agent instance builds it.
+   * asks of the agent. The {@link DocumentHandling} of the agent instance builds it.
    *
    * @param result the result as it enters the conversation
    * @param documents the documents the result brings into the documents of an agent instance that

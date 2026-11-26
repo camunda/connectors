@@ -12,7 +12,6 @@ import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentIdCollisionException;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
@@ -24,18 +23,19 @@ import java.util.List;
 /**
  * How the steps of a job treat the documents of the agent instance: the content that documents
  * become in the input of a turn, the documents that enter the agent context with it, and the
- * messages the model gets. {@link DocumentFlows#of} resolves it once per job from the {@link
- * DocumentHandling} of the instance; the steps call it and never decide on the handling themselves.
+ * messages the model gets. {@link DocumentHandlings#of} resolves it once per job from whether the
+ * instance {@link AgentContext#tracksDocuments() tracks its documents}; the steps call it and never
+ * decide on the handling themselves.
  *
  * <p>An instance that tracks its documents shows the model a handle for each document and registers
  * the documents in its agent context; it accepts Camunda documents only. An instance that does not
  * track its documents keeps each document as content next to its XML tag, as in the first release,
  * and registers none.
  *
- * <p>The flow holds no documents of the agent: the documents grow during a job, so each method
- * takes the agent context of its step.
+ * <p>The handling holds no documents of the agent.
  */
-public sealed interface DocumentFlow permits TrackedDocumentFlow, UntrackedDocumentFlow {
+public sealed interface DocumentHandling
+    permits TrackedDocumentHandling, UntrackedDocumentHandling {
 
   /**
    * The content a message gets for its documents, and the documents that enter the agent context

@@ -22,13 +22,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The document flow of an agent instance that does not track its documents, the behavior of the
+ * The document handling of an agent instance that does not track its documents, the behavior of the
  * first release: a document is the {@link DocumentContent} it entered the conversation with, next
  * to its XML tag, and no document is registered. The documents of a process tool result are the
  * ones its gateway tool handler extracts, or the generic walker finds when it has none (see {@link
  * ToolCallResultDocumentExtractor}).
  */
-final class UntrackedDocumentFlow implements DocumentFlow {
+final class UntrackedDocumentHandling implements DocumentHandling {
 
   static final String EVENT_DOCUMENTS_PREAMBLE =
       "Documents extracted from event data (<doc /> tag + content pair):";
@@ -36,7 +36,7 @@ final class UntrackedDocumentFlow implements DocumentFlow {
   private final ToolCallResultDocumentExtractor documentExtractor;
   private final ToolCallResultsInputBuilder toolCallResultsInputBuilder;
 
-  UntrackedDocumentFlow(
+  UntrackedDocumentHandling(
       ToolCallResultDocumentExtractor documentExtractor,
       ToolCallResultsInputBuilder toolCallResultsInputBuilder) {
     this.documentExtractor = documentExtractor;

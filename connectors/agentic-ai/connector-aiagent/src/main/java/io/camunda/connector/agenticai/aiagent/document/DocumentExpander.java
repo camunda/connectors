@@ -29,9 +29,9 @@ import java.util.List;
 /**
  * Expands the {@link AgentDocumentContent document blocks} of the conversation into the form the
  * chat model providers see, so that no provider has document specific code. It expands the
- * conversation of an agent instance that tracks its documents; the document flow of an instance
- * that does not track them ({@code UntrackedDocumentFlow}) hands the messages to the model as they
- * are.
+ * conversation of an agent instance that tracks its documents; the document handling of an instance
+ * that does not track them ({@code UntrackedDocumentHandling}) hands the messages to the model as
+ * they are.
  *
  * <p>The persisted form of a document is its block only; the document is restored from the agent
  * documents. In a user message the model gets the handle text of every block and the document

@@ -54,29 +54,29 @@ class ToolCallResultsInputBuilderTest {
   private static final AgentContext WITH_DOCUMENTS =
       AgentContext.empty().withFeatures(List.of(AgentFeatures.DOCUMENTS));
 
-  private static final DocumentFlows DOCUMENT_FLOWS = TestDocuments.documentFlows();
+  private static final DocumentHandlings DOCUMENT_HANDLINGS = TestDocuments.documentHandlings();
 
   /**
-   * A result of a call and what it asks of the agent. The document flow of the agent instance makes
-   * its entry, the way the composer and the local tool call executor do.
+   * A result of a call and what it asks of the agent. The document handling of the agent instance
+   * makes its entry, the way the composer and the local tool call executor do.
    */
   private record Answer(ToolCallResultContent result, List<ToolCallEffect> effects) {}
 
   /**
-   * The input the builder builds for the document flow of the agent instance of the context, from a
-   * batch of the calls of the answers in which every call has its answer.
+   * The input the builder builds for the document handling of the agent instance of the context,
+   * from a batch of the calls of the answers in which every call has its answer.
    */
   private static TurnInput build(AgentContext context, List<Answer> answers) {
-    final var flow = DOCUMENT_FLOWS.of(context);
+    final var handling = DOCUMENT_HANDLINGS.of(context);
     final var entries =
         answers.stream()
-            .map(answer -> flow.runtimeToolCallEntry(answer.result(), answer.effects()))
+            .map(answer -> handling.runtimeToolCallEntry(answer.result(), answer.effects()))
             .toList();
     final var calls =
         entries.stream()
             .map(entry -> new ToolCall(entry.result().id(), entry.result().name(), Map.of()))
             .toList();
-    return flow.toolCallResultsInput(context, ToolCallBatch.of(calls).withEntries(entries));
+    return handling.toolCallResultsInput(context, ToolCallBatch.of(calls).withEntries(entries));
   }
 
   private final Document first = createDocument("first", "first.txt");

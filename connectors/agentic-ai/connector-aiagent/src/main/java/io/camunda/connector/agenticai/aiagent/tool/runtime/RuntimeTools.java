@@ -24,7 +24,6 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -53,7 +52,7 @@ import org.slf4j.LoggerFactory;
  * calls, the one place a {@link RuntimeTool} is called. An agent instance created without the
  * runtime tools feature (see {@code AgentFeatures#RUNTIME_TOOLS}) has none. An enabled tool with a
  * document parameter fails the job when the agent instance cannot be offered it (see {@link
- * DocumentHandling#canOffer}), an instance that does not track its documents.
+ * AgentContext#canOffer}), an instance that does not track its documents.
  */
 public class RuntimeTools {
 
@@ -99,7 +98,7 @@ public class RuntimeTools {
    *
    * @throws ConnectorException with code {@code DOCUMENT_PARAMETER_SCHEMA_INVALID} if an enabled
    *     tool has a document parameter and the agent instance cannot be offered it (see {@link
-   *     DocumentHandling#canOffer})
+   *     AgentContext#canOffer})
    */
   public List<ToolDefinition> enabledDefinitions(
       AgentExecutionContext executionContext, AgentContext agentContext) {
@@ -118,7 +117,7 @@ public class RuntimeTools {
 
   /** A tool takes a document only when the agent instance tracks its documents. */
   private static void requireOfferable(AgentContext agentContext, ToolDefinition definition) {
-    if (!agentContext.documentHandling().canOffer(definition)) {
+    if (!agentContext.canOffer(definition)) {
       throw new ConnectorException(
           AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID,
           "Invalid tool '%s': The tool takes a document, which requires an agent instance with document reference support."

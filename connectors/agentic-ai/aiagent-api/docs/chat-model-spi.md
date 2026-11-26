@@ -5,8 +5,8 @@
 `ChatModel` (`aiagent/api/chatmodel/ChatModel.java`) is the provider SPI: an `AutoCloseable` exposing a
 single `ChatResult execute(ChatRequest request)`. `ChatRequest` bundles the `AgentExecutionContext` and
 the windowed `ConversationSnapshot` (`BaseAgentRequestHandler` builds the snapshot via
-`documentFlow.expand(conversation.window(agentConfiguration.contextWindowSize()), agentContext, documentFactory)`
-with the document flow of the instance and the document factory of the job). `ChatResult` is a sealed `Completed |
+`documentHandling.expand(conversation.window(agentConfiguration.contextWindowSize()), agentContext, documentFactory)`
+with the document handling of the instance and the document factory of the job). `ChatResult` is a sealed `Completed |
 Continuation`, each carrying the produced `AssistantMessage` and `AgentMetrics` for that one round-trip:
 - **`Completed`** — the round-trip finished the agent's turn; no further model call is needed for it.
 - **`Continuation`** — the provider paused mid-turn (e.g. Anthropic's `pause_turn` stop reason) and

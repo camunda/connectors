@@ -32,18 +32,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The document flow of an agent instance that tracks its documents: a document becomes an {@link
- * AgentDocumentContent} block, which the model reads as a handle, and the document is registered in
- * the agent context. The documents of a tool result or an event are the ones the model reads as
- * handles, at any depth and also inside a typed record, whatever gateway tool handler manages the
- * result. No gateway tool handler extracts documents.
+ * The document handling of an agent instance that tracks its documents: a document becomes an
+ * {@link AgentDocumentContent} block, which the model reads as a handle, and the document is
+ * registered in the agent context. The documents of a tool result or an event are the ones the
+ * model reads as handles, at any depth and also inside a typed record, whatever gateway tool
+ * handler manages the result. No gateway tool handler extracts documents.
  *
  * <p>Each way a document enters the conversation, the user prompt, an event, and the result of a
  * process tool or a runtime tool, ingests its documents with {@link AgentDocument#ingest}: the step
  * rejects a document that is not a Camunda document, and its agent documents are the ones the
  * stored blocks stand for and the input registers.
  */
-final class TrackedDocumentFlow implements DocumentFlow {
+final class TrackedDocumentHandling implements DocumentHandling {
 
   static final String EVENT_DOCUMENTS_PREAMBLE = "Documents attached to the event:";
 
@@ -51,7 +51,7 @@ final class TrackedDocumentFlow implements DocumentFlow {
   private final ToolCallResultsInputBuilder toolCallResultsInputBuilder;
   private final DocumentExpander documentExpander;
 
-  TrackedDocumentFlow(
+  TrackedDocumentHandling(
       ObjectHandleRenderer objectHandleRenderer,
       ToolCallResultsInputBuilder toolCallResultsInputBuilder,
       DocumentExpander documentExpander) {

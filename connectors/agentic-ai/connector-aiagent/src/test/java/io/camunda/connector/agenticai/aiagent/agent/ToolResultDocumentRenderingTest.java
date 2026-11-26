@@ -77,7 +77,7 @@ class ToolResultDocumentRenderingTest {
       new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
 
   private AgentConversationTurnInputComposerImpl composer;
-  private DocumentFlows documentFlows;
+  private DocumentHandlings documentHandlings;
 
   @BeforeEach
   void setUp() {
@@ -86,7 +86,7 @@ class ToolResultDocumentRenderingTest {
         .thenAnswer(invocation -> invocation.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
     composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
-    documentFlows = TestDocuments.documentFlows(gatewayToolHandlers);
+    documentHandlings = TestDocuments.documentHandlings(gatewayToolHandlers);
   }
 
   private Document document(String content, String fileName, String contentType) {
@@ -119,13 +119,13 @@ class ToolResultDocumentRenderingTest {
                 composer.resolve(
                     CONFIGURATION,
                     CONTEXT,
-                    documentFlows.of(CONTEXT),
+                    documentHandlings.of(CONTEXT),
                     previous,
                     AgentInput.from(
                         new UserPromptConfiguration("user input", List.of()),
                         DocumentDelivery.CONTENT,
                         results)),
-            documentFlows.of(CONTEXT));
+            documentHandlings.of(CONTEXT));
 
     // the stored message holds the bare document as a reference and the nested one as it is
     final var stored = (ToolCallResultMessage) nextTurn.messages().getFirst();
@@ -142,7 +142,7 @@ class ToolResultDocumentRenderingTest {
             null,
             nextTurn.messages());
     final var windowed =
-        documentFlows
+        documentHandlings
             .of(conversation.persistedContext())
             .expand(
                 conversation.window(100),

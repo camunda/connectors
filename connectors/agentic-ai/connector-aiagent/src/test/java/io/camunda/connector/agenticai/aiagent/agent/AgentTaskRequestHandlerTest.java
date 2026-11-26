@@ -111,7 +111,7 @@ class AgentTaskRequestHandlerTest {
           TestObjectMapperSupplier.INSTANCE,
           new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
 
-  private final DocumentFlows documentFlows = TestDocuments.documentFlows();
+  private final DocumentHandlings documentHandlings = TestDocuments.documentHandlings();
 
   @Mock private AgentTaskExecutionContext agentExecutionContext;
 
@@ -133,7 +133,7 @@ class AgentTaskRequestHandlerTest {
             runtimeTools,
             new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE)),
             new LocalToolCallExecutor(runtimeTools),
-            documentFlows);
+            documentHandlings);
     doReturn(new InProcessConversationStore())
         .when(conversationStoreRegistry)
         .getConversationStore(eq(agentExecutionContext), any(AgentContext.class));
@@ -459,7 +459,7 @@ class AgentTaskRequestHandlerTest {
           return ready.toolCallBatch().toolCalls().isEmpty()
               ? new TurnInput(List.of(inputMessages))
               : invocation
-                  .getArgument(1, DocumentFlow.class)
+                  .getArgument(1, DocumentHandling.class)
                   .toolCallResultsInput(ready.agentContext(), ready.toolCallBatch());
         });
   }

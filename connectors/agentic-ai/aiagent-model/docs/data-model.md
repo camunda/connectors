@@ -13,7 +13,7 @@ features of its execution when its context is created at its first job (`AgentIn
 `AgentExecutionContext.newInstanceFeatures()`). The v2 connectors give `runtimeTools`, and `documents` when the element has *Use document references* selected (`data.documents.references`). The
 deprecated v1 connectors give no feature. The features are `runtimeTools` (`AgentFeatures.RUNTIME_TOOLS`, the runtime tool
 facility) and `documents` (`AgentFeatures.DOCUMENTS`, the agent documents); a feature is read with
-`AgentContext.supports(String)`, and the document handling of the instance with `AgentContext.documentHandling()`.
+`AgentContext.supports(String)`, and whether the instance tracks its documents with `AgentContext.tracksDocuments()`.
 A context that exists without `features` belongs to an instance created before the features, or by a v1 connector, and
 never gets features added later, so its behavior stays as it was created. The reasons are in [ADR 016](../../docs/adr/016-runtime-tools.md)
 and [ADR 018](../../docs/adr/018-document-flow.md); in short, an instance without
@@ -64,23 +64,23 @@ of a document is an `AgentDocumentId` (`aiagent.model.document`, persisted as a 
 connector runtime rejects (see the schema versions under
 [ToolCallResultContent](#toolcallresultcontent-persisted-tool-call-result-content)).
 
-**Document handling.** `AgentContext.documentHandling()` is the sealed `DocumentHandling` of the agent instance,
-derived from the `documents` feature and not persisted: `Untracked`, or `Tracked(AgentDocuments)`.
-`DocumentHandling.canOffer(ToolDefinition)` decides whether the instance can be offered a tool: an `Untracked` instance
-takes no document, so it cannot be offered a tool with a document parameter; the job fails for such a tool that is
-enabled. `RuntimeTools`, the request handler and the `DocumentParameterResolver` ask it. The request handler resolves the `DocumentFlow` of the instance once per job
-(`DocumentFlows.of` in `connector-aiagent`) and the composer, the local tool call executor, the input of the tool call
-results and the expansion before the model call use it. The history mapper, an entry point of its own, resolves the
-handling of the `HistoryDocuments` of the job once for each message it maps. None of them reads the feature or takes
-a `boolean`.
+**Document handling.** `AgentContext.tracksDocuments()` tells whether the agent instance tracks its documents. It
+is derived from the `documents` feature and not persisted. `AgentContext.canOffer(ToolDefinition)` decides whether
+the instance can be offered a tool: an instance that does not track its documents takes no document, so it cannot be
+offered a tool with a document parameter; the job fails for such a tool that is enabled. `RuntimeTools`, the request
+handler and the `DocumentParameterResolver` ask it. The request handler resolves the `DocumentHandling` of the
+instance once per job (`DocumentHandlings.of` in `connector-aiagent`), and the composer, the local tool call
+executor, the input of the tool call results and the expansion before the model call use it. The history mapper, an
+entry point of its own, decides once for each message it maps, on the `tracksDocuments` of the `HistoryDocuments` of
+the job. None of the others reads the feature or takes a `boolean`.
 
 ## Document type naming
 
 A type of the agent document registry carries the `AgentDocument` prefix: the entry, a part of one entry, the list of
 entries, and a failure about an entry (`AgentDocument`, `AgentDocumentId`, `AgentDocumentOrigin`, `AgentDocumentHandle`,
 `AgentDocumentContent`, `AgentDocuments`, `AgentDocumentIdCollisionException`, `UnexpandedAgentDocumentException`). A
-type for any document of the SDK or for a setting of the instance keeps the `Document` prefix (`DocumentContent`,
-`DocumentHandling`, `DocumentDelivery`). A class that does work is named by its task (`DocumentExpander`,
+type for any document of the SDK or for a setting of the instance and its behavior keeps the `Document` prefix
+(`DocumentContent`, `DocumentHandling`, `DocumentDelivery`). A class that does work is named by its task (`DocumentExpander`,
 `DocumentRestorer`), and a type of another concept by that concept (`HistoryDocuments`). The word "handle" is the JSON
 object the model reads (`AgentDocumentHandle`), never the SDK `DocumentReference`.
 
@@ -144,7 +144,7 @@ delivery `content`, the document content; in a tool result to the handle text of
 
 `DocumentContent` and `AgentDocumentContent` follow one rule: a new document is a `DocumentContent` (the live document of
 the connector SDK), at the input boundaries (the user prompt, events, the results of process tools, a runtime tool that
-returns a new document), everywhere for an `Untracked` instance, and as the only document block a provider sees after the
+returns a new document), everywhere for an instance that does not track its documents, and as the only document block a provider sees after the
 expansion; a known document is an `AgentDocumentContent`. The content for the model comes only from the agent, through
 the delivery, never from a block a tool authors. An `AgentDocumentContent` never reaches a provider: every provider
 content converter fails with an `UnexpandedAgentDocumentException` (an `IllegalStateException`, in

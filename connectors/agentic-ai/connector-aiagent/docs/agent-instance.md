@@ -72,10 +72,10 @@ batched `update()` mechanism).
   text is reported as it is, also when it holds a handle. The answer of `c8__load_document` is the one text block the agent
   writes, which a consumer shows as the first block of the result. The message that follows the tool results is reported as
   its preamble text and, per delivered document, the handle object and its chip.
-  `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take the `HistoryDocuments` of the job (the document
-  handling of the agent instance and the document factory of the job): the document handling decides what the history
-  shows, and the agent documents of a `Tracked` instance are what the handles are expanded with. An
-  `Untracked` agent instance reports texts as they are.
+  `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take the `HistoryDocuments` of the job (whether the
+  agent instance tracks its documents, its agent documents and the document restorer of the job): whether the instance
+  tracks its documents decides what the history shows, and the agent documents of an instance that tracks them are what
+  the handles are expanded with. An agent instance that does not track its documents reports texts as they are.
 - An `ASSISTANT` item's content blocks preserve the order the model produced them in because
   `AgentInstanceHistoryMapper.assistantContent` maps the source list directly. An assistant message
   with neither text/object/etc.

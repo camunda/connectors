@@ -75,7 +75,7 @@ class AgentConversationTurnInputComposerImplTest {
 
   private AgentConversationTurnInputComposerImpl composer;
   private GatewayToolHandlerRegistry gatewayToolHandlers;
-  private DocumentFlows documentFlows;
+  private DocumentHandlings documentHandlings;
 
   private final DocumentFactoryImpl documentFactory =
       new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
@@ -105,7 +105,7 @@ class AgentConversationTurnInputComposerImplTest {
     when(gatewayToolHandlers.handlerForToolDefinition(any()))
         .thenReturn(java.util.Optional.empty());
     composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
-    documentFlows = TestDocuments.documentFlows(gatewayToolHandlers);
+    documentHandlings = TestDocuments.documentHandlings(gatewayToolHandlers);
   }
 
   private CompositionResult resolve(
@@ -114,12 +114,12 @@ class AgentConversationTurnInputComposerImplTest {
       PreviousConversation history,
       AgentInput input) {
     return composer.resolve(
-        configuration, agentContext, documentFlows.of(agentContext), history, input);
+        configuration, agentContext, documentHandlings.of(agentContext), history, input);
   }
 
-  /** Assembles with the document flow of the agent instance of the turn, like the handler. */
+  /** Assembles with the document handling of the agent instance of the turn, like the handler. */
   private TurnInput assemble(CompositionResult.Ready ready) {
-    return composer.assemble(ready, documentFlows.of(ready.agentContext()));
+    return composer.assemble(ready, documentHandlings.of(ready.agentContext()));
   }
 
   /** The input of a result that is ready and has no local tool calls to answer. */
@@ -721,7 +721,7 @@ class AgentConversationTurnInputComposerImplTest {
             UserMessage.class,
             eventMessage -> {
               assertThat(eventMessage.content())
-                  .contains(textContent(TrackedDocumentFlow.EVENT_DOCUMENTS_PREAMBLE))
+                  .contains(textContent(TrackedDocumentHandling.EVENT_DOCUMENTS_PREAMBLE))
                   .contains(documentReference(eventDoc, DocumentDelivery.REFERENCE))
                   .noneMatch(DocumentContent.class::isInstance);
               assertThat(eventMessage.metadata())
@@ -813,7 +813,7 @@ class AgentConversationTurnInputComposerImplTest {
     assertThat(eventMessage.content())
         .containsExactly(
             ObjectContent.objectContent(payload),
-            textContent(TrackedDocumentFlow.EVENT_DOCUMENTS_PREAMBLE),
+            textContent(TrackedDocumentHandling.EVENT_DOCUMENTS_PREAMBLE),
             documentReference(eventDoc, DocumentDelivery.REFERENCE));
     assertThat(nextTurn.documents())
         .containsExactly(AgentDocument.of(eventDoc, AgentDocumentOrigin.event(eventMessage.id())));
@@ -893,7 +893,7 @@ class AgentConversationTurnInputComposerImplTest {
    * CTX_WITH_CONVERSATION}, which tracks its documents.
    */
   private ToolCallBatch.Entry entryOf(ToolCallResultContent result) {
-    return documentFlows.of(CTX_WITH_CONVERSATION).runtimeToolCallEntry(result, List.of());
+    return documentHandlings.of(CTX_WITH_CONVERSATION).runtimeToolCallEntry(result, List.of());
   }
 
   private CompositionResult.Ready resolveReady(
@@ -1221,7 +1221,7 @@ class AgentConversationTurnInputComposerImplTest {
           case RuntimeToolResult.Success success -> success.effects();
           case RuntimeToolResult.Error ignored -> List.of();
         };
-    return documentFlows
+    return documentHandlings
         .of(CTX_WITH_CONVERSATION)
         .runtimeToolCallEntry(execution.toolCallResult(), effects);
   }

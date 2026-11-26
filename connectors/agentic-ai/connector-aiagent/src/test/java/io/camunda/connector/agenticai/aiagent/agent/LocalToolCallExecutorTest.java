@@ -73,7 +73,7 @@ class LocalToolCallExecutorTest {
           .withRejection("The tool 'unknownTool' does not exist.");
   private static final ToolCall PROCESS_CALL = new ToolCall("process-1", "someTask", Map.of());
 
-  private static final DocumentFlows DOCUMENT_FLOWS = TestDocuments.documentFlows();
+  private static final DocumentHandlings DOCUMENT_HANDLINGS = TestDocuments.documentHandlings();
 
   private RuntimeTools runtimeTools;
   private AgentExecutionContext executionContext;
@@ -86,9 +86,12 @@ class LocalToolCallExecutorTest {
     executor = new LocalToolCallExecutor(runtimeTools);
   }
 
-  /** Executes the calls with the document flow of the agent instance, like the request handler. */
+  /**
+   * Executes the calls with the document handling of the agent instance, like the request handler.
+   */
   private List<ToolCallBatch.Entry> execute(AgentContext agentContext, List<ToolCall> calls) {
-    return executor.execute(executionContext, agentContext, DOCUMENT_FLOWS.of(agentContext), calls);
+    return executor.execute(
+        executionContext, agentContext, DOCUMENT_HANDLINGS.of(agentContext), calls);
   }
 
   private static RuntimeToolExecution runtimeExecution(RuntimeToolResult result) {

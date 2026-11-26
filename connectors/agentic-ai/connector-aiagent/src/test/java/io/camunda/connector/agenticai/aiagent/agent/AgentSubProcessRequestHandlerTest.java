@@ -74,7 +74,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
@@ -180,7 +179,7 @@ class AgentSubProcessRequestHandlerTest {
   @Mock private AgentResponseHandler responseHandler;
   @Mock private AgentInstanceClient agentInstanceClient;
 
-  private final DocumentFlows documentFlows = TestDocuments.documentFlows();
+  private final DocumentHandlings documentHandlings = TestDocuments.documentHandlings();
 
   /** The document a runtime tool of the test returns without the agent knowing it before. */
   private static final Document NEW_REPORT = createDocument("new report", "new-report.txt");
@@ -300,7 +299,7 @@ class AgentSubProcessRequestHandlerTest {
             runtimeTools,
             new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE)),
             new LocalToolCallExecutor(runtimeTools),
-            documentFlows);
+            documentHandlings);
     TOGGLE_ENABLED.set(true);
     UPLOAD_ENABLED.set(false);
     ConversationStore conversationStore = spy(new InProcessConversationStore());
@@ -1995,7 +1994,7 @@ class AgentSubProcessRequestHandlerTest {
     verify(agentInstanceClient)
         .applyTurnStart(
             eq(agentExecutionContext), any(), any(), startDocuments.capture(), any(), any(), any());
-    assertThat(trackedDocuments(startDocuments.getValue()).find(AgentDocumentId.of(document)))
+    assertThat(startDocuments.getValue().documents().find(AgentDocumentId.of(document)))
         .isPresent();
   }
 
@@ -2116,8 +2115,8 @@ class AgentSubProcessRequestHandlerTest {
     verify(agentInstanceClient, times(2))
         .applyTurnStart(
             eq(agentExecutionContext), any(), any(), startDocuments.capture(), any(), any(), any());
-    assertThat(trackedDocuments(startDocuments.getAllValues().get(0)).all()).isEmpty();
-    assertThat(trackedDocuments(startDocuments.getAllValues().get(1)).all()).hasSize(1);
+    assertThat(startDocuments.getAllValues().get(0).documents().all()).isEmpty();
+    assertThat(startDocuments.getAllValues().get(1).documents().all()).hasSize(1);
   }
 
   @Test
@@ -2314,10 +2313,6 @@ class AgentSubProcessRequestHandlerTest {
                 .getFirst()
                 .content())
         .containsExactly(TextContent.textContent("documents: 1"));
-  }
-
-  private static AgentDocuments trackedDocuments(HistoryDocuments documents) {
-    return ((DocumentHandling.Tracked) documents.handling()).documents();
   }
 
   private List<ToolDefinition> toolDefinitionsOfTheAgentInstanceHistory() {
@@ -3285,7 +3280,7 @@ class AgentSubProcessRequestHandlerTest {
           return ready.toolCallBatch().toolCalls().isEmpty()
               ? firstTurnInput
               : invocation
-                  .getArgument(1, DocumentFlow.class)
+                  .getArgument(1, DocumentHandling.class)
                   .toolCallResultsInput(ready.agentContext(), ready.toolCallBatch());
         })
         .when(agentInputComposer)

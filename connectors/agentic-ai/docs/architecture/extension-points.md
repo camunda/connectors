@@ -153,19 +153,19 @@ embedded inside typed gateway responses (e.g. `McpDocumentContent`, A2A artifact
 what it does with them depends on the agent instance. For an instance with the `documents` feature the documents are
 references in the conversation: the agent registers them in the agent documents of the `agentContext`, and the tool
 result shows each document as its handle, a small JSON object, not its content. The agent registers exactly the documents
-the model reads as handles: the document flow of the instance (`TrackedDocumentFlow`) collects every document that
+the model reads as handles: the document handling of the instance (`TrackedDocumentHandling`) collects every document that
 `ObjectHandleRenderer` replaces with its handle (`ObjectHandleRenderer.documentsIn`), at any depth and also inside a
 typed record, whatever gateway tool handler manages the result. The same holds for the result of a runtime tool and for
 the content of an event. Every way a document enters the conversation, the user prompt, an event and the results of
 process tools and runtime tools, ingests its documents in one step, `AgentDocument.ingest`: it rejects a document that
-is not a Camunda document and gives the agent documents to register, with their origin. The flow builds the stored
+is not a Camunda document and gives the agent documents to register, with their origin. The handling builds the stored
 blocks from them. An instance without the feature keeps the
 behavior of [ADR-004](../adr/004-document-handling-in-tool-call-results.md): the documents go into a synthetic follow-up
 `UserMessage` with native `DocumentContent` blocks so LLMs can interpret them. Design rationale:
 [ADR 018](../adr/018-document-flow.md), which extends [ADR 004](../adr/004-document-handling-in-tool-call-results.md).
 The documents of the result of a runtime tool ([Add a runtime tool](#add-a-runtime-tool)), in a batch of local tool calls only or in a mixed one, are collected from its
 content with the renderer for an instance with the feature and with `ContentTreeDocumentWalker` for one without it
-(`DocumentFlow.runtimeToolCallEntry`, which `LocalToolCallExecutor` calls), and are handled the same way. They are returned
+(`DocumentHandling.runtimeToolCallEntry`, which `LocalToolCallExecutor` calls), and are handled the same way. They are returned
 after all calls of the message ran, in the order of the calls and together with the documents of the process results, in the
 `TurnInput` that `ToolCallResultsInputBuilder` builds, which the composer and the request handler's rounds of local tool call
 results share, and `TurnInput.applyTo` registers them; the result of a call that failed has none. The same builder applies the effects of the
@@ -262,7 +262,7 @@ instance no feature) keeps the document handling of Camunda 8.10:
 - With the `runtimeTools` feature (a new instance with *Use document references* cleared), the built-in document tools are not enabled; other runtime tools are offered when they are enabled.
 - No tool takes a document: a tool of the process with the type `document` fails the job with
   `DOCUMENT_PARAMETER_SCHEMA_INVALID` when the tools of a job are assembled, before the model is called, and so does an
-  enabled runtime tool with a document parameter (`DocumentHandling.canOffer`). An instance keeps its features, so
+  enabled runtime tool with a document parameter (`AgentContext.canOffer`). An instance keeps its features, so
   selecting *Use document references* helps only new instances; a running instance needs a process version without the type `document`
   ([Document parameters](../../connector-aiagent/docs/document-parameters.md)).
 - The history reports the messages as stored.
@@ -275,8 +275,8 @@ content type is not sniffed from the bytes for documents of unknown type. The fo
 listed in [ADR 018](../adr/018-document-flow.md).
 
 Only for an instance without the `documents` feature, `ToolCallResultDocumentExtractor` is the entrypoint, called by
-the document flow of the instance (`UntrackedDocumentFlow`) for each process tool call result, also a cancelled one, and
-for each event, before `ToolCallResultsInputBuilder` builds the `ToolCallResultMessage`. The flow uses the
+the document handling of the instance (`UntrackedDocumentHandling`) for each process tool call result, also a cancelled one, and
+for each event, before `ToolCallResultsInputBuilder` builds the `ToolCallResultMessage`. The handling uses the
 `ToolCallResultDocumentExtractor` bean, so a replacement takes effect. For each result it asks the registry which
 handler manages the tool name (`GatewayToolHandlerRegistry.handlerForToolDefinition`) and either:
 
@@ -416,7 +416,7 @@ module of the AI Agent is a small example.
    invalidates the prompt cache of the provider and shows the model a different set of tools.
    A tool with a document parameter, or one that returns the effect `AddDocumentContent` or `SelectResponseDocument`,
    must not be enabled for an agent instance without the `documents` feature: the job fails, for a tool with a document
-   parameter with `DOCUMENT_PARAMETER_SCHEMA_INVALID`. Read `context.agentContext().documentHandling()` in `isEnabled`.
+   parameter with `DOCUMENT_PARAMETER_SCHEMA_INVALID`. Read `context.agentContext().tracksDocuments()` in `isEnabled`.
    A document in the content of a result works for every agent instance.
 5. Register the tool as a Spring bean of type `RuntimeTool`. `RuntimeTools` rejects blank and duplicate names and
    definitions that do not declare the kind `RUNTIME` at startup. The `runtimeTools` feature only decides whether the tools are

@@ -114,10 +114,10 @@ The loop operates as a distributed state machine between the connector runtime a
      assembles the input (`AgentConversationTurnInputComposer.assemble` → `TurnInput`), with all results in call order
    - Apply the input to the agent context (`TurnInput.applyTo`, which returns the agent context and the input messages
      together, so the messages never enter the turn without their documents): add the response documents the runtime
-     tool results selected and register the documents of the turn in the agent documents (`Tracked` agent instances),
+     tool results selected and register the documents of the turn in the agent documents (agent instances that track their documents),
      compose the system message and `AgentConversation.rehydrate` into a pending turn
    - Resolve a `ChatModel` for the configured provider via `ChatModelRegistry` and call
-     `execute(ChatRequest)` with the windowed `ConversationSnapshot` after `DocumentFlow.expand`; `ingest` the assistant response
+     `execute(ChatRequest)` with the windowed `ConversationSnapshot` after `DocumentHandling.expand`; `ingest` the assistant response
      into the turn. Before the ingest, `ToolCallAdmission` admits the tool calls of the assistant message: each gets the kind
      of its tool, or a rejection when the tool is not offered or a document parameter is not a known document
      (see [What Happens When Tools Complete](#what-happens-when-tools-complete) and [Document parameters](../../connector-aiagent/docs/document-parameters.md)). If the result is a `ChatResult.Continuation`
@@ -301,7 +301,7 @@ assistant message against them (`ProcessToolCallResults(arrivedResults, complete
 - If all present: `complete` is `true`. `resolve` returns `CompositionResult.Ready` with a `ToolCallBatch` of all tool
   calls of the turn that holds the process results and the rejections of the rejected calls (`ToolCallBatch.of`). The
   calls of runtime tools are its unanswered calls; the handler executes them (`LocalToolCallExecutor`), and `assemble` builds the `ToolCallResultMessage` from the batch in
-  call order (`DocumentFlow.toolCallResultsInput`, which calls `ToolCallResultsInputBuilder`) and applies the effects of the runtime tool results ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The builder does not know where a result came from
+  call order (`DocumentHandling.toolCallResultsInput`, which calls `ToolCallResultsInputBuilder`) and applies the effects of the runtime tool results ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The builder does not know where a result came from
 - If missing and NOT interrupting: `complete` is `false`; `arrivedResults` holds only the process
   results that arrived so far → `resolve` returns `CompositionResult.Deferred(arrivedResults)`
   (ADR 011) → handler reports them to agent instance history and completes as a no-op. The agent adds the tool call results of
@@ -353,7 +353,7 @@ message to be executed concurrently, with the results applied in call order. Eve
 the call, the `RuntimeToolResult` the tool returned (with the effects of a successful one), the time the call started and
 completed, and derives the tool call result that becomes part of the conversation (`toolCallResult()`). The executor turns an execution into a
 `ToolCallBatch.Entry` (the result, its documents and its effects) with an exhaustive switch over `Success` and `Error`, through
-the document flow of the job (`DocumentFlow.runtimeToolCallEntry`), which checks that the documents of a result are Camunda
+the document handling of the job (`DocumentHandling.runtimeToolCallEntry`), which checks that the documents of a result are Camunda
 documents for an agent instance that tracks its documents ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The agent applies the
 effects of the results in `ToolCallResultsInputBuilder`, for both paths: the rounds of local tool calls only and the
 job that resolves a mixed batch. The builder is the one place that checks that an effect names a document known at the

@@ -126,7 +126,7 @@ class DocumentBlocksModelFacingTest {
             .withDocuments(agentDocuments);
     final var conversation =
         AgentConversation.rehydrate(configuration, context, previous, null, List.of(answer));
-    return TestDocuments.documentFlows()
+    return TestDocuments.documentHandlings()
         .of(conversation.persistedContext())
         .expand(
             conversation.window(100),

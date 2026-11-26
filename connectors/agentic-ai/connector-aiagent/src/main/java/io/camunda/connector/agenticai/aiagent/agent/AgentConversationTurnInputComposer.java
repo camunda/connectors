@@ -23,13 +23,13 @@ public interface AgentConversationTurnInputComposer {
    * calls must all have arrived (or the missing ones be cancelled by an interrupting event), else
    * the result is {@link CompositionResult.Deferred}.
    *
-   * @param documentFlow the document flow of the agent instance, which turns the documents of the
-   *     user prompt, the events and the tool call results into the input
+   * @param documentHandling the document handling of the agent instance, which turns the documents
+   *     of the user prompt, the events and the tool call results into the input
    */
   CompositionResult resolve(
       AgentConfiguration configuration,
       AgentContext agentContext,
-      DocumentFlow documentFlow,
+      DocumentHandling documentHandling,
       PreviousConversation previousConversation,
       AgentInput agentInput);
 
@@ -40,9 +40,9 @@ public interface AgentConversationTurnInputComposer {
    * <p>The changes of the agent the input asks for are not in the agent context of {@code ready}:
    * the caller applies the input to the agent context it persists ({@link TurnInput#applyTo}).
    *
-   * @param documentFlow the document flow of the agent instance, the one {@code ready} was resolved
-   *     with
+   * @param documentHandling the document handling of the agent instance, the one {@code ready} was
+   *     resolved with
    * @throws IllegalStateException if a call of the batch has no result
    */
-  TurnInput assemble(CompositionResult.Ready ready, DocumentFlow documentFlow);
+  TurnInput assemble(CompositionResult.Ready ready, DocumentHandling documentHandling);
 }

@@ -22,8 +22,9 @@ the agent instance client.
 - `ConversationStoreRegistry`: selects the conversation store. The built-in stores are
   `InProcessConversationStore`, `CamundaDocumentConversationStore` and `AwsAgentCoreConversationStore`.
 - `RuntimeTools`: offers the enabled runtime tools to the model and executes their calls.
-- `DocumentFlows`: resolves the `DocumentFlow` of an agent instance from its document handling, the tracked or the
-  untracked one. The request handler resolves it once per job and hands it to the steps that treat documents.
+- `DocumentHandlings`: resolves the `DocumentHandling` of an agent instance by whether it tracks its documents, the
+  tracked or the untracked one. The request handler resolves it once per job and hands it to the steps that treat
+  documents.
 - `DocumentParameterResolver`: turns the document handles in the arguments of a tool call into the Camunda document
   reference or the `AgentDocumentId` and checks that they name known documents.
 - `CamundaAgentInstanceClient`: reports status, metrics and history to the agent instance API.

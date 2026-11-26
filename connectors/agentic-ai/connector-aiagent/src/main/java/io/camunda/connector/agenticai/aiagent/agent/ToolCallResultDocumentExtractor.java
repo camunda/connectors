@@ -38,8 +38,8 @@ import org.slf4j.LoggerFactory;
  * extraction for the results they manage; the generic walker handles everything else.
  *
  * <p>The agent uses this extraction only for agent instances without the {@code documents} feature
- * ({@code UntrackedDocumentFlow}). An instance with it finds the documents of a result the way it
- * renders them as handles ({@code TrackedDocumentFlow}).
+ * ({@code UntrackedDocumentHandling}). An instance with it finds the documents of a result the way
+ * it renders them as handles ({@code TrackedDocumentHandling}).
  */
 public class ToolCallResultDocumentExtractor {
 

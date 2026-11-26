@@ -23,7 +23,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -236,18 +235,18 @@ public class AgentInstanceHistoryMapper {
   }
 
   /**
-   * How the content of a message is reported, decided once by the document handling of the agent
-   * instance: as it is stored for an instance that does not track its documents (see {@link
+   * How the content of a message is reported, decided once by whether the agent instance tracks its
+   * documents: as it is stored for an instance that does not track them (see {@link
    * #contentBlocks}), and as the model reads it for an instance that tracks them (see {@link
    * #trackedContent}).
    */
   private Function<List<Content>, List<AgentInstanceHistoryContent>> messageContent(
       HistoryDocuments historyDocuments) {
-    return switch (historyDocuments.handling()) {
-      case DocumentHandling.Untracked ignored -> this::contentBlocks;
-      case DocumentHandling.Tracked tracked ->
-          contents -> trackedContent(contents, tracked.documents(), historyDocuments.restorer());
-    };
+    if (!historyDocuments.tracksDocuments()) {
+      return this::contentBlocks;
+    }
+    return contents ->
+        trackedContent(contents, historyDocuments.documents(), historyDocuments.restorer());
   }
 
   /**

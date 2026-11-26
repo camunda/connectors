@@ -17,7 +17,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter.Step;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
@@ -89,8 +88,8 @@ public class DocumentParameterResolver {
   /**
    * Resolves the document parameters of a call of the tool {@code definition}. The arguments stay
    * as they are when the tool has no document parameters, or when the agent instance cannot be
-   * offered a tool with document parameters (see {@link DocumentHandling#canOffer}): an instance
-   * that does not track its documents.
+   * offered a tool with document parameters (see {@link AgentContext#canOffer}): an instance that
+   * does not track its documents.
    *
    * <p>The admission of a call decides with this method whether the call is valid. The execution of
    * a runtime call uses it too: it can run in a later job than the admission, with the definition
@@ -99,7 +98,7 @@ public class DocumentParameterResolver {
   public Resolution resolve(
       AgentContext agentContext, ToolDefinition definition, ToolCall toolCall) {
     final var parameters = definition.documentParameters();
-    if (parameters.isEmpty() || !agentContext.documentHandling().canOffer(definition)) {
+    if (parameters.isEmpty() || !agentContext.canOffer(definition)) {
       return new Resolution.Resolved(toolCall.arguments());
     }
     return new CallResolution(agentContext.documents(), replacement(definition.kind()))

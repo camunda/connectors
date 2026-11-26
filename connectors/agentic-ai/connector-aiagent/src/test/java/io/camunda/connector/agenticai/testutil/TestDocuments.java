@@ -7,7 +7,7 @@
 package io.camunda.connector.agenticai.testutil;
 
 import com.fasterxml.jackson.core.type.TypeReference;
-import io.camunda.connector.agenticai.aiagent.agent.DocumentFlows;
+import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlings;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultDocumentExtractor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
@@ -67,20 +67,21 @@ public final class TestDocuments {
   }
 
   /**
-   * The document flows of the auto-configuration, with the gateway tool handlers that extract the
-   * documents of an agent instance that does not track its documents.
+   * The document handlings of the auto-configuration, with the gateway tool handlers that extract
+   * the documents of an agent instance that does not track its documents.
    */
-  public static DocumentFlows documentFlows(GatewayToolHandlerRegistry gatewayToolHandlers) {
-    return new DocumentFlows(
+  public static DocumentHandlings documentHandlings(
+      GatewayToolHandlerRegistry gatewayToolHandlers) {
+    return new DocumentHandlings(
         objectHandleRenderer(),
         new ToolCallResultDocumentExtractor(gatewayToolHandlers),
         new ToolCallResultsInputBuilder(),
         documentExpander());
   }
 
-  /** The document flows of the auto-configuration, without gateway tool handlers. */
-  public static DocumentFlows documentFlows() {
-    return documentFlows(new GatewayToolHandlerRegistryImpl(List.of()));
+  /** The document handlings of the auto-configuration, without gateway tool handlers. */
+  public static DocumentHandlings documentHandlings() {
+    return documentHandlings(new GatewayToolHandlerRegistryImpl(List.of()));
   }
 
   public static DocumentExpander documentExpander() {

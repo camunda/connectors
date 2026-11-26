@@ -984,7 +984,7 @@ class AwsAgentCoreConversationStoreTest {
             null,
             List.of(userMessage("next")));
     final var windowed =
-        TestDocuments.documentFlows()
+        TestDocuments.documentHandlings()
             .of(conversation.persistedContext())
             .expand(
                 conversation.window(20),

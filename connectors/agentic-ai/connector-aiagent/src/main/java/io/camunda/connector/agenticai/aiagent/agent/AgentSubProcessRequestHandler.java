@@ -40,7 +40,7 @@ public class AgentSubProcessRequestHandler
       RuntimeTools runtimeTools,
       ToolCallAdmission toolCallAdmission,
       LocalToolCallExecutor localToolCallExecutor,
-      DocumentFlows documentFlows) {
+      DocumentHandlings documentHandlings) {
     super(
         agentInitializer,
         conversationStoreRegistry,
@@ -52,7 +52,7 @@ public class AgentSubProcessRequestHandler
         runtimeTools,
         toolCallAdmission,
         localToolCallExecutor,
-        documentFlows);
+        documentHandlings);
   }
 
   @Override

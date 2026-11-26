@@ -60,7 +60,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
   public CompositionResult resolve(
       AgentConfiguration configuration,
       AgentContext agentContext,
-      DocumentFlow documentFlow,
+      DocumentHandling documentHandling,
       PreviousConversation previousConversation,
       AgentInput agentInput) {
     // tool call results arriving without a previous conversation is most likely a modeling error
@@ -75,7 +75,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
     final var events =
         agentInput.eventMessages().stream()
             .map(eventResult ->
-                eventInput(eventResult, interruptToolCallsOnEventResults, documentFlow))
+                eventInput(eventResult, interruptToolCallsOnEventResults, documentHandling))
             .reduce(TurnInput.empty(), TurnInput::followedBy);
 
     boolean expectingToolCallResults =
@@ -94,7 +94,9 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
               agentInput.toolCallResults(),
               interruptMissingToolCalls);
       final var processEntries =
-          processResults.arrivedResults().stream().map(documentFlow::processToolCallEntry).toList();
+          processResults.arrivedResults().stream()
+              .map(documentHandling::processToolCallEntry)
+              .toList();
 
       // either we have all results or we interrupted the missing tool calls
       // if incomplete, we wait on further tool call results to be added
@@ -108,12 +110,14 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
         // calls that were not executed yet; a rejected call keeps its rejection
         batch =
             batch.withEntries(
-                batch.unanswered().stream().map(call -> cancelled(call, documentFlow)).toList());
+                batch.unanswered().stream()
+                    .map(call -> cancelled(call, documentHandling))
+                    .toList());
       }
       return new CompositionResult.Ready(agentContext, batch, TurnInput.empty(), events);
     }
 
-    final var userPrompt = userPromptInput(agentInput.userPrompt(), documentFlow);
+    final var userPrompt = userPromptInput(agentInput.userPrompt(), documentHandling);
     if (userPrompt.isEmpty() && events.isEmpty()) {
       LOGGER.debug("Not proceeding as no user content was found to add.");
       return new CompositionResult.NoInput();
@@ -123,16 +127,16 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
   }
 
   @Override
-  public TurnInput assemble(CompositionResult.Ready ready, DocumentFlow documentFlow) {
+  public TurnInput assemble(CompositionResult.Ready ready, DocumentHandling documentHandling) {
     final var input =
         ready.toolCallBatch().toolCalls().isEmpty()
             ? ready.userPrompt()
-            : documentFlow.toolCallResultsInput(ready.agentContext(), ready.toolCallBatch());
+            : documentHandling.toolCallResultsInput(ready.agentContext(), ready.toolCallBatch());
     return input.followedBy(ready.events());
   }
 
   /** The user message of the user prompt and its documents, empty without user content. */
-  private TurnInput userPromptInput(UserPrompt userPrompt, DocumentFlow documentFlow) {
+  private TurnInput userPromptInput(UserPrompt userPrompt, DocumentHandling documentHandling) {
 
     final var messageId = MessageUtil.generateId();
     final var content = new ArrayList<Content>();
@@ -143,7 +147,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
       content.add(textContent(userPromptText));
     }
 
-    final var documents = documentFlow.userPromptDocuments(userPrompt, messageId);
+    final var documents = documentHandling.userPromptDocuments(userPrompt, messageId);
     content.addAll(documents.content());
 
     if (content.isEmpty()) {
@@ -203,9 +207,9 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
   }
 
   /** The entry of the cancelled result of a call, built like the entry of a process result. */
-  private ToolCallBatch.Entry cancelled(ToolCall toolCall, DocumentFlow documentFlow) {
+  private ToolCallBatch.Entry cancelled(ToolCall toolCall, DocumentHandling documentHandling) {
     LOGGER.debug("Missing tool call result for ID: {}. Marking as canceled.", toolCall.id());
-    return documentFlow.processToolCallEntry(
+    return documentHandling.processToolCallEntry(
         ToolCallResult.forCancelledToolCall(
             toolCall.id(), toolCall.name(), OffsetDateTime.now(ZoneId.systemDefault())));
   }
@@ -214,7 +218,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
   private TurnInput eventInput(
       ToolCallResult eventResult,
       boolean interruptToolCallsOnEventResults,
-      DocumentFlow documentFlow) {
+      DocumentHandling documentHandling) {
     Object eventContent = eventResult.content();
     final var messageId = MessageUtil.generateId();
 
@@ -234,7 +238,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
     }
 
     // events arrive as ToolCallResult with null id/name, so their documents have no tool call
-    final var documents = documentFlow.eventDocuments(eventResult, messageId);
+    final var documents = documentHandling.eventDocuments(eventResult, messageId);
     userMessageContent.addAll(documents.content());
 
     return new TurnInput(
