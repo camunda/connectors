@@ -209,7 +209,7 @@ client in its properties does not start.
   the process tool calls of the previous turn and returns a `CompositionResult`.
   `assemble(CompositionResult.Ready, DocumentHandling)` builds the input of the next turn and returns a `TurnInput`.
   The `DocumentHandling` is the document handling of the agent instance, which the request handler resolves once per
-  job (`DocumentHandlings.of`); the composer turns the documents of the input into content through it.
+  job (`DocumentHandlingResolver.resolve`); the composer turns the documents of the input into content through it.
   Between the two, the request handler produces the tool call results of the local tool calls (calls of runtime tools and
   rejected calls) and adds them to the `Ready`. The composer executes no tool.
 - `CompositionResult` has the variants `Deferred`, `NoInput` and `Ready`. `NextTurn` is removed; its messages are in
@@ -275,10 +275,10 @@ extensions should keep `CamundaAgentInstanceClient` and the mappers and decorate
 ### Replaceable bean constructors
 
 The constructors of `AgentTaskRequestHandler` and `AgentSubProcessRequestHandler` (and `BaseAgentRequestHandler`) take
-`RuntimeTools`, `ToolCallAdmission`, `LocalToolCallExecutor` and `DocumentHandlings`. The constructor of
+`RuntimeTools`, `ToolCallAdmission`, `LocalToolCallExecutor` and `DocumentHandlingResolver`. The constructor of
 `AgentConversationTurnInputComposerImpl` takes the `GatewayToolHandlerRegistry` only, the constructor of
 `LocalToolCallExecutor` takes `RuntimeTools`, and `LocalToolCallExecutor.execute` takes the `DocumentHandling` of the job
-after the agent context. `DocumentHandlings` takes the `ObjectHandleRenderer`, the `ToolCallResultDocumentExtractor`, the
+after the agent context. `DocumentHandlingResolver` takes the `ObjectHandleRenderer`, the `ToolCallResultDocumentExtractor`, the
 `ToolCallResultsInputBuilder` and the `DocumentExpander`. The runtime tools restore documents with the document factory of the job (`AgentExecutionContext.documentFactory()`),
 never with a `DocumentFactory` bean. The
 auto-configuration provides these beans and the two built-in runtime tools, each `@ConditionalOnMissingBean`. A custom bean

@@ -30,7 +30,7 @@ public class AgentTaskRequestHandler
       RuntimeTools runtimeTools,
       ToolCallAdmission toolCallAdmission,
       LocalToolCallExecutor localToolCallExecutor,
-      DocumentHandlings documentHandlings) {
+      DocumentHandlingResolver documentHandlingResolver) {
     super(
         agentInitializer,
         conversationStoreRegistry,
@@ -42,7 +42,7 @@ public class AgentTaskRequestHandler
         runtimeTools,
         toolCallAdmission,
         localToolCallExecutor,
-        documentHandlings);
+        documentHandlingResolver);
   }
 
   @Override

@@ -24,7 +24,7 @@ import io.camunda.connector.agenticai.aiagent.agent.AgentTaskExecutionContextFac
 import io.camunda.connector.agenticai.aiagent.agent.AgentTaskRequestHandler;
 import io.camunda.connector.agenticai.aiagent.agent.AgentToolsResolver;
 import io.camunda.connector.agenticai.aiagent.agent.AgentToolsResolverImpl;
-import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlings;
+import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultCompletedAtResolver;
@@ -267,12 +267,12 @@ public class AgenticAiConnectorsAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public DocumentHandlings aiAgentDocumentHandlings(
+  public DocumentHandlingResolver aiAgentDocumentHandlingResolver(
       ObjectHandleRenderer objectHandleRenderer,
       ToolCallResultDocumentExtractor toolCallResultDocumentExtractor,
       ToolCallResultsInputBuilder toolCallResultsInputBuilder,
       DocumentExpander documentExpander) {
-    return new DocumentHandlings(
+    return new DocumentHandlingResolver(
         objectHandleRenderer,
         toolCallResultDocumentExtractor,
         toolCallResultsInputBuilder,
@@ -355,7 +355,7 @@ public class AgenticAiConnectorsAutoConfiguration {
       RuntimeTools runtimeTools,
       ToolCallAdmission toolCallAdmission,
       LocalToolCallExecutor localToolCallExecutor,
-      DocumentHandlings documentHandlings) {
+      DocumentHandlingResolver documentHandlingResolver) {
     return new AgentTaskRequestHandler(
         agentInitializer,
         conversationStoreRegistry,
@@ -367,7 +367,7 @@ public class AgenticAiConnectorsAutoConfiguration {
         runtimeTools,
         toolCallAdmission,
         localToolCallExecutor,
-        documentHandlings);
+        documentHandlingResolver);
   }
 
   @Bean
@@ -399,7 +399,7 @@ public class AgenticAiConnectorsAutoConfiguration {
       RuntimeTools runtimeTools,
       ToolCallAdmission toolCallAdmission,
       LocalToolCallExecutor localToolCallExecutor,
-      DocumentHandlings documentHandlings) {
+      DocumentHandlingResolver documentHandlingResolver) {
     return new AgentSubProcessRequestHandler(
         agentInitializer,
         conversationStoreRegistry,
@@ -411,7 +411,7 @@ public class AgenticAiConnectorsAutoConfiguration {
         runtimeTools,
         toolCallAdmission,
         localToolCallExecutor,
-        documentHandlings);
+        documentHandlingResolver);
   }
 
   @Bean

@@ -128,7 +128,8 @@ public abstract class ConversationStoreToolCallAdmissionTest {
     final var scenario = admitStoreAndLoad();
     final var previous =
         TurnReconstructor.reconstruct(scenario.loaded(), scenario.context().metadata());
-    final var documentHandling = TestDocuments.documentHandlings().of(scenario.context());
+    final var documentHandling =
+        TestDocuments.documentHandlingResolver().resolve(scenario.context());
     final var composer =
         new AgentConversationTurnInputComposerImpl(new GatewayToolHandlerRegistryImpl());
     final var weatherResult =

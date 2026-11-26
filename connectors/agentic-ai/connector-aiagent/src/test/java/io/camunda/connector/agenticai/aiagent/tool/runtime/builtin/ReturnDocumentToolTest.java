@@ -13,7 +13,7 @@ import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlings;
+import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch;
@@ -70,7 +70,8 @@ class ReturnDocumentToolTest {
   private final RuntimeTools runtimeTools =
       new RuntimeTools(List.of(tool), TestObjectMapperSupplier.INSTANCE, resolver);
   private final LocalToolCallExecutor executor = new LocalToolCallExecutor(runtimeTools);
-  private final DocumentHandlings documentHandlings = TestDocuments.documentHandlings();
+  private final DocumentHandlingResolver documentHandlingResolver =
+      TestDocuments.documentHandlingResolver();
 
   private final Document report = createDocument("report", "report.txt");
   private final Document summary = createDocument("summary", "summary.txt");
@@ -274,11 +275,11 @@ class ReturnDocumentToolTest {
         executor.execute(
             withConfiguration(CONFIGURATION),
             agentContext,
-            documentHandlings.of(agentContext),
+            documentHandlingResolver.resolve(agentContext),
             batch.unanswered());
     final var input =
-        documentHandlings
-            .of(agentContext)
+        documentHandlingResolver
+            .resolve(agentContext)
             .toolCallResultsInput(agentContext, batch.withEntries(entries));
 
     assertThat(admitted.getFirst().rejection())
@@ -345,10 +346,11 @@ class ReturnDocumentToolTest {
         executor.execute(
             withConfiguration(CONFIGURATION),
             agentContext,
-            documentHandlings.of(agentContext),
+            documentHandlingResolver.resolve(agentContext),
             List.of(calls));
     final var batch = ToolCallBatch.of(List.of(calls)).withEntries(entries);
-    final var input = documentHandlings.of(agentContext).toolCallResultsInput(agentContext, batch);
+    final var input =
+        documentHandlingResolver.resolve(agentContext).toolCallResultsInput(agentContext, batch);
     return new Run(entries, input, input.applyTo(agentContext).agentContext());
   }
 }

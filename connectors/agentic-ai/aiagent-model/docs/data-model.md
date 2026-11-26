@@ -69,8 +69,8 @@ is derived from the `documents` feature and not persisted. `AgentContext.canOffe
 the instance can be offered a tool: an instance that does not track its documents takes no document, so it cannot be
 offered a tool with a document parameter; the job fails for such a tool that is enabled. `RuntimeTools`, the request
 handler and the `DocumentParameterResolver` ask it. The request handler resolves the `DocumentHandling` of the
-instance once per job (`DocumentHandlings.of` in `connector-aiagent`), and the composer, the local tool call
-executor, the input of the tool call results and the expansion before the model call use it. The history mapper, an
+instance once per job (`DocumentHandlingResolver.resolve` in `connector-aiagent`), and the composer, the local tool
+call executor, the input of the tool call results and the expansion before the model call use it. The history mapper, an
 entry point of its own, decides once for each message it maps, on the `tracksDocuments` of the `HistoryDocuments` of
 the job. None of the others reads the feature or takes a `boolean`.
 

@@ -196,11 +196,12 @@ High-frequency traps (detail behind each link):
   [`agentic-loop.md`](docs/architecture/agentic-loop.md#event-handling).
 - **Agent instance features gate behavior per instance**: never add one to an existing context. Whether an instance
   tracks its documents (`AgentContext.tracksDocuments()`) is fixed when it is created. The request handler resolves the
-  `DocumentHandling` of the instance once per job (`DocumentHandlings.of`), and the steps call it instead of reading the
-  fact. The agent instance history decides once for each message it maps (`HistoryDocuments`). Gate a new public format
-  or persisted state on an agent instance feature and keep the legacy path covered by `LegacyDocumentConversationTest`;
-  tool call admission is the one exception. [`data-model.md`](aiagent-model/docs/data-model.md),
-  [ADR 016](docs/adr/016-runtime-tools.md), [ADR 018](docs/adr/018-document-flow.md).
+  `DocumentHandling` of the instance once per job (`DocumentHandlingResolver.resolve`), and the steps call it instead of
+  reading the fact. The agent instance history decides once for each message it maps (`HistoryDocuments`). Gate a new
+  public format or persisted state on an agent instance feature and keep the legacy path covered by
+  `LegacyDocumentConversationTest`; tool call admission is the one exception.
+  [`data-model.md`](aiagent-model/docs/data-model.md), [ADR 016](docs/adr/016-runtime-tools.md),
+  [ADR 018](docs/adr/018-document-flow.md).
 - **Tool calls are admitted once, for every agent instance**: `ToolCallAdmission` sets `ToolCall.kind` and
   `ToolCall.rejection`; nothing computes them again, every conversation store keeps both, and a rejected call is never
   executed. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),

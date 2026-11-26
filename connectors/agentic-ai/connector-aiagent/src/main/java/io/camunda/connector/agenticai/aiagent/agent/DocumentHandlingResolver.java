@@ -11,16 +11,16 @@ import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 
 /**
- * The document handlings of agent instances, built from the beans of the auto-configuration, so
- * that a replaced bean, such as the {@link ToolCallResultDocumentExtractor}, takes effect in the
- * handling.
+ * Resolves the document handling of an agent instance. It builds the handlings from the beans of
+ * the auto-configuration, so that a replaced bean, such as the {@link
+ * ToolCallResultDocumentExtractor}, takes effect in the handling.
  */
-public class DocumentHandlings {
+public class DocumentHandlingResolver {
 
   private final DocumentHandling tracked;
   private final DocumentHandling untracked;
 
-  public DocumentHandlings(
+  public DocumentHandlingResolver(
       ObjectHandleRenderer objectHandleRenderer,
       ToolCallResultDocumentExtractor documentExtractor,
       ToolCallResultsInputBuilder toolCallResultsInputBuilder,
@@ -36,7 +36,7 @@ public class DocumentHandlings {
    * {@link AgentContext#tracksDocuments() tracks its documents}. The request handler resolves it
    * once per job and hands it to the steps of the job.
    */
-  public DocumentHandling of(AgentContext agentContext) {
+  public DocumentHandling resolve(AgentContext agentContext) {
     return agentContext.tracksDocuments() ? tracked : untracked;
   }
 }

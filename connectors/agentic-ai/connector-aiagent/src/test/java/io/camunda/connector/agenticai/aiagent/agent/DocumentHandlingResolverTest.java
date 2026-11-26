@@ -21,7 +21,7 @@ import io.camunda.connector.agenticai.testutil.TestDocuments;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-class DocumentHandlingsTest {
+class DocumentHandlingResolverTest {
 
   private static final AgentContext TRACKED =
       AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
@@ -29,10 +29,12 @@ class DocumentHandlingsTest {
 
   @Test
   void resolvesTheDocumentHandlingOfAnAgentInstanceByItsDocumentsFeature() {
-    final var documentHandlings = TestDocuments.documentHandlings();
+    final var documentHandlingResolver = TestDocuments.documentHandlingResolver();
 
-    assertThat(documentHandlings.of(TRACKED)).isInstanceOf(TrackedDocumentHandling.class);
-    assertThat(documentHandlings.of(UNTRACKED)).isInstanceOf(UntrackedDocumentHandling.class);
+    assertThat(documentHandlingResolver.resolve(TRACKED))
+        .isInstanceOf(TrackedDocumentHandling.class);
+    assertThat(documentHandlingResolver.resolve(UNTRACKED))
+        .isInstanceOf(UntrackedDocumentHandling.class);
   }
 
   @Test
@@ -46,14 +48,14 @@ class DocumentHandlingsTest {
             List.of(
                 new ToolCallResultDocumentExtractor.ToolCallDocuments(
                     "call-1", "search", List.of(document))));
-    final var documentHandlings =
-        new DocumentHandlings(
+    final var documentHandlingResolver =
+        new DocumentHandlingResolver(
             TestDocuments.objectHandleRenderer(),
             extractor,
             new ToolCallResultsInputBuilder(),
             TestDocuments.documentExpander());
 
-    final var entry = documentHandlings.of(UNTRACKED).processToolCallEntry(result);
+    final var entry = documentHandlingResolver.resolve(UNTRACKED).processToolCallEntry(result);
 
     assertThat(entry.extractedDocuments()).containsExactly(document);
   }
@@ -72,8 +74,8 @@ class DocumentHandlingsTest {
             List.of());
 
     assertThat(
-            TestDocuments.documentHandlings()
-                .of(UNTRACKED)
+            TestDocuments.documentHandlingResolver()
+                .resolve(UNTRACKED)
                 .expand(window, UNTRACKED, TestDocuments.documentFactory()))
         .isSameAs(window);
   }

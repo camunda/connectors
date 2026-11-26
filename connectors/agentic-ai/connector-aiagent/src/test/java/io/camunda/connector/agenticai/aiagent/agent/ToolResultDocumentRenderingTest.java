@@ -77,7 +77,7 @@ class ToolResultDocumentRenderingTest {
       new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
 
   private AgentConversationTurnInputComposerImpl composer;
-  private DocumentHandlings documentHandlings;
+  private DocumentHandlingResolver documentHandlingResolver;
 
   @BeforeEach
   void setUp() {
@@ -86,7 +86,7 @@ class ToolResultDocumentRenderingTest {
         .thenAnswer(invocation -> invocation.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
     composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
-    documentHandlings = TestDocuments.documentHandlings(gatewayToolHandlers);
+    documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
   private Document document(String content, String fileName, String contentType) {
@@ -119,13 +119,13 @@ class ToolResultDocumentRenderingTest {
                 composer.resolve(
                     CONFIGURATION,
                     CONTEXT,
-                    documentHandlings.of(CONTEXT),
+                    documentHandlingResolver.resolve(CONTEXT),
                     previous,
                     AgentInput.from(
                         new UserPromptConfiguration("user input", List.of()),
                         DocumentDelivery.CONTENT,
                         results)),
-            documentHandlings.of(CONTEXT));
+            documentHandlingResolver.resolve(CONTEXT));
 
     // the stored message holds the bare document as a reference and the nested one as it is
     final var stored = (ToolCallResultMessage) nextTurn.messages().getFirst();
@@ -142,8 +142,8 @@ class ToolResultDocumentRenderingTest {
             null,
             nextTurn.messages());
     final var windowed =
-        documentHandlings
-            .of(conversation.persistedContext())
+        documentHandlingResolver
+            .resolve(conversation.persistedContext())
             .expand(
                 conversation.window(100),
                 conversation.persistedContext(),

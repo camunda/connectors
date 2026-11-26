@@ -75,7 +75,7 @@ class AgentConversationTurnInputComposerImplTest {
 
   private AgentConversationTurnInputComposerImpl composer;
   private GatewayToolHandlerRegistry gatewayToolHandlers;
-  private DocumentHandlings documentHandlings;
+  private DocumentHandlingResolver documentHandlingResolver;
 
   private final DocumentFactoryImpl documentFactory =
       new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
@@ -105,7 +105,7 @@ class AgentConversationTurnInputComposerImplTest {
     when(gatewayToolHandlers.handlerForToolDefinition(any()))
         .thenReturn(java.util.Optional.empty());
     composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
-    documentHandlings = TestDocuments.documentHandlings(gatewayToolHandlers);
+    documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
   private CompositionResult resolve(
@@ -114,12 +114,16 @@ class AgentConversationTurnInputComposerImplTest {
       PreviousConversation history,
       AgentInput input) {
     return composer.resolve(
-        configuration, agentContext, documentHandlings.of(agentContext), history, input);
+        configuration,
+        agentContext,
+        documentHandlingResolver.resolve(agentContext),
+        history,
+        input);
   }
 
   /** Assembles with the document handling of the agent instance of the turn, like the handler. */
   private TurnInput assemble(CompositionResult.Ready ready) {
-    return composer.assemble(ready, documentHandlings.of(ready.agentContext()));
+    return composer.assemble(ready, documentHandlingResolver.resolve(ready.agentContext()));
   }
 
   /** The input of a result that is ready and has no local tool calls to answer. */
@@ -893,7 +897,9 @@ class AgentConversationTurnInputComposerImplTest {
    * CTX_WITH_CONVERSATION}, which tracks its documents.
    */
   private ToolCallBatch.Entry entryOf(ToolCallResultContent result) {
-    return documentHandlings.of(CTX_WITH_CONVERSATION).runtimeToolCallEntry(result, List.of());
+    return documentHandlingResolver
+        .resolve(CTX_WITH_CONVERSATION)
+        .runtimeToolCallEntry(result, List.of());
   }
 
   private CompositionResult.Ready resolveReady(
@@ -1221,8 +1227,8 @@ class AgentConversationTurnInputComposerImplTest {
           case RuntimeToolResult.Success success -> success.effects();
           case RuntimeToolResult.Error ignored -> List.of();
         };
-    return documentHandlings
-        .of(CTX_WITH_CONVERSATION)
+    return documentHandlingResolver
+        .resolve(CTX_WITH_CONVERSATION)
         .runtimeToolCallEntry(execution.toolCallResult(), effects);
   }
 

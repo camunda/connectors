@@ -70,7 +70,7 @@ class LegacyDocumentConversationTest {
       new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
 
   private AgentConversationTurnInputComposerImpl composer;
-  private DocumentHandlings documentHandlings;
+  private DocumentHandlingResolver documentHandlingResolver;
 
   private AgentContext loadContext() throws IOException {
     try (var in = getClass().getResourceAsStream(FIXTURE)) {
@@ -120,7 +120,7 @@ class LegacyDocumentConversationTest {
       AgentContext context,
       PreviousConversation previous,
       AgentInput input) {
-    final var documentHandling = documentHandlings.of(context);
+    final var documentHandling = documentHandlingResolver.resolve(context);
     return composer.assemble(
         (CompositionResult.Ready)
             composer.resolve(configuration, context, documentHandling, previous, input),
@@ -134,7 +134,7 @@ class LegacyDocumentConversationTest {
         .thenAnswer(invocation -> invocation.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
     composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
-    documentHandlings = TestDocuments.documentHandlings(gatewayToolHandlers);
+    documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
   @Test
@@ -251,8 +251,8 @@ class LegacyDocumentConversationTest {
     final var conversation =
         AgentConversation.rehydrate(configuration, context, previous, null, nextTurn.messages());
     final var snapshot =
-        TestDocuments.documentHandlings()
-            .of(conversation.persistedContext())
+        TestDocuments.documentHandlingResolver()
+            .resolve(conversation.persistedContext())
             .expand(
                 conversation.window(100),
                 conversation.persistedContext(),
@@ -298,8 +298,8 @@ class LegacyDocumentConversationTest {
             List.of(TestMessagesFixture.userMessage("Next")));
 
     final var snapshot =
-        TestDocuments.documentHandlings()
-            .of(conversation.persistedContext())
+        TestDocuments.documentHandlingResolver()
+            .resolve(conversation.persistedContext())
             .expand(
                 conversation.window(100),
                 conversation.persistedContext(),

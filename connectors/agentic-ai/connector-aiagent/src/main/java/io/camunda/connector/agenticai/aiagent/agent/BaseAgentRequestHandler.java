@@ -79,7 +79,7 @@ public abstract class BaseAgentRequestHandler<
   private final RuntimeTools runtimeTools;
   private final ToolCallAdmission toolCallAdmission;
   private final LocalToolCallExecutor localToolCallExecutor;
-  private final DocumentHandlings documentHandlings;
+  private final DocumentHandlingResolver documentHandlingResolver;
 
   public BaseAgentRequestHandler(
       AgentInitializer agentInitializer,
@@ -92,7 +92,7 @@ public abstract class BaseAgentRequestHandler<
       RuntimeTools runtimeTools,
       ToolCallAdmission toolCallAdmission,
       LocalToolCallExecutor localToolCallExecutor,
-      DocumentHandlings documentHandlings) {
+      DocumentHandlingResolver documentHandlingResolver) {
     this.agentInitializer = agentInitializer;
     this.conversationStoreRegistry = conversationStoreRegistry;
     this.agentInputComposer = agentInputComposer;
@@ -103,7 +103,7 @@ public abstract class BaseAgentRequestHandler<
     this.runtimeTools = runtimeTools;
     this.toolCallAdmission = toolCallAdmission;
     this.localToolCallExecutor = localToolCallExecutor;
-    this.documentHandlings = documentHandlings;
+    this.documentHandlingResolver = documentHandlingResolver;
   }
 
   @Override
@@ -135,7 +135,7 @@ public abstract class BaseAgentRequestHandler<
         conversationStoreRegistry.getConversationStore(executionContext, agentContext);
 
     // the documents feature of an instance never changes: its document handling is resolved once
-    final var documentHandling = documentHandlings.of(agentContext);
+    final var documentHandling = documentHandlingResolver.resolve(agentContext);
     try (var session = store.createSession(executionContext, agentContext)) {
       // AgentConfiguration#toolDefinitions() becomes the authoritative current tool list for the
       // rest of this invocation once populated here: the durable tool definitions of the
