@@ -253,11 +253,12 @@ public class AgentInstanceHistoryMapper {
    * The content of a message as the model reads it, for an agent instance that tracks its
    * documents. A document is its handle as an object block of its own, the same handle the model
    * gets, in a user message, an event and a tool result. Where the document enters the conversation
-   * the handle is followed by the document itself (the chip); a document nested in an object is
-   * replaced by its handle object, as the model gets it, and the documents follow the object. Text
-   * is reported as it is, also when it holds a handle. The sentences the agent writes into a tool
-   * result about the content of a document are text; the message that follows the tool results is
-   * its preamble as text and every document whose content is loaded as its handle and chip.
+   * the handle is followed by the document itself (the document block); a document nested in an
+   * object is replaced by its handle object, as the model gets it, and the documents follow the
+   * object. Text is reported as it is, also when it holds a handle. The sentences the agent writes
+   * into a tool result about the content of a document are text; the message that follows the tool
+   * results is its preamble as text and every document whose content is loaded as its handle and
+   * document block.
    */
   private List<AgentInstanceHistoryContent> trackedContent(
       List<Content> contents, AgentDocuments documents, DocumentRestorer restorer) {
@@ -289,7 +290,7 @@ public class AgentInstanceHistoryMapper {
       @Nullable Document document) {
     blocks.add(objectHistoryContent(objectHandleRenderer.tree(handle)));
     if (document != null) {
-      blocks.add(chip(document));
+      blocks.add(documentBlock(document));
     }
   }
 
@@ -304,7 +305,7 @@ public class AgentInstanceHistoryMapper {
     final var reportedIds = new HashSet<AgentDocumentId>();
     for (final var document : rendered.documents()) {
       if (reportedIds.add(AgentDocumentId.of(document))) {
-        blocks.add(chip(document));
+        blocks.add(documentBlock(document));
       }
     }
   }
@@ -349,10 +350,10 @@ public class AgentInstanceHistoryMapper {
   }
 
   /**
-   * The chip of a document where it enters the conversation of an agent instance that tracks its
-   * documents, with the file name its handle shows.
+   * The document block of a document where it enters the conversation of an agent instance that
+   * tracks its documents, with the file name its handle shows.
    */
-  private AgentInstanceHistoryContent chip(Document document) {
+  private AgentInstanceHistoryContent documentBlock(Document document) {
     return documentHistoryContent(document, fileNameOfTheHandle(document));
   }
 
@@ -407,8 +408,8 @@ public class AgentInstanceHistoryMapper {
 
   /**
    * The file name of a Camunda document whose handle shows the agent document id in place of a file
-   * name, so that the chip shows what the handle shows; {@code null} when the document has a file
-   * name or is not a Camunda document.
+   * name, so that the document block shows what the handle shows; {@code null} when the document
+   * has a file name or is not a Camunda document.
    */
   private static @Nullable String fileNameOfTheHandle(Document document) {
     return document.reference() instanceof CamundaDocumentReference ref

@@ -172,8 +172,8 @@ class AgentInstanceHistoryMapperTest {
           assertThat(item.content().get(2))
               .isInstanceOfSatisfying(
                   AgentInstanceHistoryContent.DocumentContent.class,
-                  chip ->
-                      assertThat(chip.getDocumentReference().getMetadata().getFileName())
+                  documentBlock ->
+                      assertThat(documentBlock.getDocumentReference().getMetadata().getFileName())
                           .isEqualTo("report.txt"));
         });
   }
@@ -248,7 +248,8 @@ class AgentInstanceHistoryMapperTest {
   }
 
   @Test
-  void theContentMessageIsReportedAsThePreambleAndTheHandleWithItsChipOfEveryDeliveredDocument() {
+  void
+      theContentMessageIsReportedAsThePreambleAndTheHandleWithItsDocumentBlockOfEveryDeliveredDocument() {
     final var first = reportDocument("first.txt");
     final var second = reportDocument("second.txt");
     final var agentDocuments = knownDocuments(first, second);
@@ -278,12 +279,12 @@ class AgentInstanceHistoryMapperTest {
               .isEqualTo(TestDocuments.handleText(agentDocuments, firstBlock.id()));
           assertThat(objectJson(item.content().get(3)))
               .isEqualTo(TestDocuments.handleText(agentDocuments, secondBlock.id()));
-          assertThat(chipDocumentIds(item.content()))
+          assertThat(documentBlockDocumentIds(item.content()))
               .containsExactly(documentId(first), documentId(second));
         });
   }
 
-  private static List<String> chipDocumentIds(List<AgentInstanceHistoryContent> content) {
+  private static List<String> documentBlockDocumentIds(List<AgentInstanceHistoryContent> content) {
     return content.stream()
         .filter(AgentInstanceHistoryContent.DocumentContent.class::isInstance)
         .map(c ->
@@ -1112,7 +1113,7 @@ class AgentInstanceHistoryMapperTest {
     }
 
     @Test
-    void aToolResultThatIsOneLiveDocumentIsTheHandleObjectAndTheChip() {
+    void aToolResultThatIsOneLiveDocumentIsTheHandleObjectAndTheDocumentBlock() {
       final var item = item(message(DocumentContent.documentContent(document)), agentContext);
 
       assertThat(item.role()).isEqualTo(AgentInstanceHistoryRole.TOOL_RESULT);
@@ -1123,7 +1124,7 @@ class AgentInstanceHistoryMapperTest {
     }
 
     @Test
-    void aDocumentOfAnEventIsTheHandleObjectAndTheChip() {
+    void aDocumentOfAnEventIsTheHandleObjectAndTheDocumentBlock() {
       final var event =
           ToolCallResultMessage.builder()
               .results(
@@ -1151,7 +1152,7 @@ class AgentInstanceHistoryMapperTest {
     }
 
     @Test
-    void theChipOfADocumentWithoutAFileNameShowsTheAgentDocumentId() {
+    void theDocumentBlockOfADocumentWithoutAFileNameShowsTheAgentDocumentId() {
       final var unnamed =
           documentFactory.create(
               DocumentCreationRequest.from("unnamed".getBytes(StandardCharsets.UTF_8))
@@ -1175,22 +1176,23 @@ class AgentInstanceHistoryMapperTest {
       assertThat(item.content().get(1))
           .isInstanceOfSatisfying(
               AgentInstanceHistoryContent.DocumentContent.class,
-              chip -> {
-                assertThat(chip.getDocumentReference().getMetadata().getFileName()).isEqualTo(id);
-                assertThat(chip.getDocumentReference().getMetadata().getContentType())
+              documentBlock -> {
+                assertThat(documentBlock.getDocumentReference().getMetadata().getFileName())
+                    .isEqualTo(id);
+                assertThat(documentBlock.getDocumentReference().getMetadata().getContentType())
                     .isEqualTo("text/plain");
               });
       // the document and its reference are left as they are
       assertThat(unnamed.metadata().getFileName()).isNotEqualTo(id);
-      // without tracking there is no handle, so the chip keeps the stored file name
+      // without tracking there is no handle, so the document block keeps the stored file name
       final var untracked =
           item(message(DocumentContent.documentContent(unnamed)), AgentContext.empty());
       assertThat(untracked.content())
           .singleElement()
           .isInstanceOfSatisfying(
               AgentInstanceHistoryContent.DocumentContent.class,
-              chip ->
-                  assertThat(chip.getDocumentReference().getMetadata().getFileName())
+              documentBlock ->
+                  assertThat(documentBlock.getDocumentReference().getMetadata().getFileName())
                       .isEqualTo(unnamed.metadata().getFileName()));
     }
 
