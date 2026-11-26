@@ -347,7 +347,7 @@ agent context and the input messages together.
   A tool with a document parameter, or one that returns one of the two effects, must not be enabled for an agent
   instance without the `documents` feature: it returns `false` from `isEnabled`, which reads
   `context.agentContext().tracksDocuments()`, otherwise the job fails (for a tool with a document parameter with
-  `DOCUMENT_PARAMETER_SCHEMA_INVALID`).
+  `DOCUMENT_PARAMETER_NOT_SUPPORTED`).
   The runtime tool SPI is marked `@Experimental` in 8.11 and may change in a minor release. A
   rejected call gets an error result from the agent, and a call of a runtime tool that is not enabled when it is
   executed gets an error result from `RuntimeTools`; neither goes to the process.

@@ -65,14 +65,13 @@ connector runtime rejects (see the schema versions under
 [ToolCallResultContent](#toolcallresultcontent-persisted-tool-call-result-content)).
 
 **Document handling.** `AgentContext.tracksDocuments()` tells whether the agent instance tracks its documents. It
-is derived from the `documents` feature and not persisted. `AgentContext.canOffer(ToolDefinition)` decides whether
-the instance can be offered a tool: an instance that does not track its documents takes no document, so it cannot be
-offered a tool with a document parameter; the job fails for such a tool that is enabled. `RuntimeTools`, the request
-handler and the `DocumentParameterResolver` ask it. The request handler resolves the `DocumentHandling` of the
-instance once per job (`DocumentHandlingResolver.resolve` in `connector-aiagent`), and the composer, the local tool
-call executor, the input of the tool call results and the expansion before the model call use it. The history mapper, an
-entry point of its own, decides once for each message it maps, on the `tracksDocuments` of the `HistoryDocuments` of
-the job. None of the others reads the feature or takes a `boolean`.
+is derived from the `documents` feature and not persisted. The request handler resolves the `DocumentHandling` of the
+instance once per job (`DocumentHandlingResolver.resolve` in `connector-aiagent`). The handling checks the tools offered
+in the job: an instance that does not track its documents takes no document, so the job fails for an offered tool with
+a document parameter. The composer, the local tool call executor, the input of the tool call results and the expansion
+before the model call use the handling. The history mapper, an entry point of its own, decides once for each message it
+maps, on the `tracksDocuments` of the `HistoryDocuments` of the job. None of the others reads the feature or takes a
+`boolean`.
 
 ## Document type naming
 

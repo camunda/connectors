@@ -1631,7 +1631,7 @@ class AgentSubProcessRequestHandlerTest {
             ConnectorException.class,
             e -> {
               assertThat(e.getErrorCode())
-                  .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID);
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_NOT_SUPPORTED);
               assertThat(e.getMessage())
                   .isEqualTo(
                       "Invalid tool 'tool'. Parameter 'attachments': The type 'document' requires an agent instance with document reference support.");
@@ -1654,10 +1654,10 @@ class AgentSubProcessRequestHandlerTest {
             ConnectorException.class,
             e -> {
               assertThat(e.getErrorCode())
-                  .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID);
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_NOT_SUPPORTED);
               assertThat(e.getMessage())
                   .isEqualTo(
-                      "Invalid tool 'acme_upload': The tool takes a document, which requires an agent instance with document reference support.");
+                      "Invalid tool 'acme_upload'. Parameter 'doc': The type 'document' requires an agent instance with document reference support.");
             });
 
     verifyNoInteractions(chatModelRegistry, chatModel, agentInputComposer);

@@ -45,7 +45,7 @@ process (`AgentToolsResolverImpl.loadAdHocToolsSchema`):
   parameter that takes text or a document, declare two parameters.
 - **Without the feature** (*Use document references* cleared, a v1 connector, or an instance created before 8.11), the
   agent instance has no document parameters. A tool with the type `document`, and an enabled runtime tool with a
-  document parameter, fail the job with the error code `DOCUMENT_PARAMETER_SCHEMA_INVALID` before the model is called,
+  document parameter, fail the job with the error code `DOCUMENT_PARAMETER_NOT_SUPPORTED` before the model is called,
   and the message says that the agent instance has no document reference support. An instance keeps its features, so
   selecting *Use document references* helps only new instances; a running instance needs a process version without
   the type `document`. A tool without it keeps its schema as authored. See

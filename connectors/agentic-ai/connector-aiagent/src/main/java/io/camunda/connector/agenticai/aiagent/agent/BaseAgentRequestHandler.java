@@ -40,7 +40,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocument
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageUtil;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -143,7 +142,8 @@ public abstract class BaseAgentRequestHandler<
       final var configuration =
           executionContext
               .configuration()
-              .withToolDefinitions(toolDefinitions(executionContext, agentContext));
+              .withToolDefinitions(
+                  toolDefinitions(executionContext, agentContext, documentHandling));
       final var agentInput =
           AgentInput.from(
               configuration.userPrompt(),
@@ -193,12 +193,17 @@ public abstract class BaseAgentRequestHandler<
   }
 
   /**
+   * The definitions of the tools offered to the model in this job: the tools of the process and the
+   * enabled runtime tools.
+   *
    * @throws ConnectorException if a tool of the process has the name of an enabled runtime tool, or
-   *     with code {@code DOCUMENT_PARAMETER_SCHEMA_INVALID} if the agent instance cannot be offered
-   *     a tool of the process because it takes a document (see {@link AgentContext#canOffer})
+   *     if the document handling of the agent instance does not support a document parameter of an
+   *     offered tool (see {@link DocumentHandling#requireSupportedDocumentParameters})
    */
   private List<ToolDefinition> toolDefinitions(
-      AgentExecutionContext executionContext, AgentContext agentContext) {
+      AgentExecutionContext executionContext,
+      AgentContext agentContext,
+      DocumentHandling documentHandling) {
     final var processToolDefinitions = agentContext.toolDefinitions();
     final var runtimeToolDefinitions =
         runtimeTools.enabledDefinitions(executionContext, agentContext);
@@ -214,27 +219,10 @@ public abstract class BaseAgentRequestHandler<
               "Tool name conflict: the tool '%s' of the process has the name of a runtime tool of the AI Agent. Rename the tool in the process."
                   .formatted(name));
         });
-    processToolDefinitions.stream()
-        .filter(definition -> !agentContext.canOffer(definition))
-        .findFirst()
-        .ifPresent(definition -> {
-          throw new ConnectorException(
-              AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID,
-              "Invalid tool '%s'. Parameter '%s': The type 'document' requires an agent instance with document reference support."
-                  .formatted(
-                      definition.name(),
-                      parameterName(definition.documentParameters().getFirst())));
-        });
-    return Stream.concat(processToolDefinitions.stream(), runtimeToolDefinitions.stream()).toList();
-  }
-
-  /** The name of the tool parameter that holds the document parameter. */
-  private static String parameterName(DocumentParameter documentParameter) {
-    return documentParameter.path().stream()
-        .filter(DocumentParameter.Step.Property.class::isInstance)
-        .map(step -> ((DocumentParameter.Step.Property) step).name())
-        .findFirst()
-        .orElse("items");
+    final var definitions =
+        Stream.concat(processToolDefinitions.stream(), runtimeToolDefinitions.stream()).toList();
+    documentHandling.requireSupportedDocumentParameters(definitions);
+    return definitions;
   }
 
   /**

@@ -17,7 +17,9 @@ import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.api.document.DocumentFactory;
+import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 
 /**
@@ -50,6 +52,16 @@ public sealed interface DocumentHandling
       documents = List.copyOf(documents);
     }
   }
+
+  /**
+   * Checks the definitions of the tools offered to the model in a job, the tools of the process and
+   * the enabled runtime tools. A tool with a {@link ToolDefinition#documentParameters() document
+   * parameter} takes a document, which only an agent instance that tracks its documents accepts.
+   *
+   * @throws ConnectorException with the code {@code DOCUMENT_PARAMETER_NOT_SUPPORTED} for the first
+   *     definition with a document parameter if the instance does not track its documents
+   */
+  void requireSupportedDocumentParameters(List<ToolDefinition> definitions);
 
   /**
    * The documents of the user prompt for its user message: the handle blocks with the delivery of

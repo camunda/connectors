@@ -19,7 +19,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
@@ -40,23 +39,6 @@ import org.skyscreamer.jsonassert.JSONCompareMode;
 
 class AgentContextTest {
 
-  private static final ToolDefinition TOOL_WITH_A_DOCUMENT_PARAMETER =
-      ToolDefinition.builder()
-          .name("upload")
-          .inputSchema(
-              Map.of(
-                  "type",
-                  "object",
-                  "properties",
-                  Map.of("doc", DocumentParameter.documentSchema("The file"))))
-          .build();
-
-  private static final ToolDefinition TOOL_WITHOUT_A_DOCUMENT_PARAMETER =
-      ToolDefinition.builder()
-          .name("lookup")
-          .inputSchema(
-              Map.of("type", "object", "properties", Map.of("id", Map.of("type", "string"))))
-          .build();
   private static final AgentContext EMPTY_CONTEXT = AgentContext.empty();
 
   private final ObjectMapper objectMapper = new ObjectMapper();
@@ -316,22 +298,6 @@ class AgentContextTest {
             AgentContext.builder().features(List.of(AgentFeatures.DOCUMENTS)).build());
 
     assertThat(serialized).doesNotContain("tracksDocuments");
-  }
-
-  @Test
-  void anAgentInstanceThatTracksItsDocumentsCanBeOfferedEveryTool() {
-    final var tracking = AgentContext.empty().withFeatures(List.of(AgentFeatures.DOCUMENTS));
-
-    assertThat(tracking.canOffer(TOOL_WITH_A_DOCUMENT_PARAMETER)).isTrue();
-    assertThat(tracking.canOffer(TOOL_WITHOUT_A_DOCUMENT_PARAMETER)).isTrue();
-  }
-
-  @Test
-  void anAgentInstanceThatDoesNotTrackItsDocumentsCannotBeOfferedAToolWithADocumentParameter() {
-    final var untracked = AgentContext.empty();
-
-    assertThat(untracked.canOffer(TOOL_WITH_A_DOCUMENT_PARAMETER)).isFalse();
-    assertThat(untracked.canOffer(TOOL_WITHOUT_A_DOCUMENT_PARAMETER)).isTrue();
   }
 
   @Test

@@ -26,6 +26,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.ReasoningCon
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentFactory;
 import java.util.ArrayList;
@@ -59,6 +60,10 @@ final class TrackedDocumentHandling implements DocumentHandling {
     this.toolCallResultsInputBuilder = toolCallResultsInputBuilder;
     this.documentExpander = documentExpander;
   }
+
+  /** Every definition is supported: the instance accepts documents. */
+  @Override
+  public void requireSupportedDocumentParameters(List<ToolDefinition> definitions) {}
 
   /**
    * The documents as blocks with the delivery of the user prompt: with the delivery content, the

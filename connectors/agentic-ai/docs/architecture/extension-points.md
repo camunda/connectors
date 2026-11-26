@@ -261,8 +261,9 @@ instance no feature) keeps the document handling of Camunda 8.10:
 - Without the `runtimeTools` feature there are no runtime tools (`c8__load_document` and `c8__return_document` included), no mixed-batch handling and no tool name check ([Add a runtime tool](#add-a-runtime-tool)).
 - With the `runtimeTools` feature (a new instance with *Use document references* cleared), the built-in document tools are not enabled; other runtime tools are offered when they are enabled.
 - No tool takes a document: a tool of the process with the type `document` fails the job with
-  `DOCUMENT_PARAMETER_SCHEMA_INVALID` when the tools of a job are assembled, before the model is called, and so does an
-  enabled runtime tool with a document parameter (`AgentContext.canOffer`). An instance keeps its features, so
+  `DOCUMENT_PARAMETER_NOT_SUPPORTED` when the tools of a job are assembled, before the model is called, and so does an
+  enabled runtime tool with a document parameter (`DocumentHandling.requireSupportedDocumentParameters`). An instance
+  keeps its features, so
   selecting *Use document references* helps only new instances; a running instance needs a process version without the type `document`
   ([Document parameters](../../connector-aiagent/docs/document-parameters.md)).
 - The history reports the messages as stored.
@@ -416,7 +417,7 @@ module of the AI Agent is a small example.
    invalidates the prompt cache of the provider and shows the model a different set of tools.
    A tool with a document parameter, or one that returns the effect `AddDocumentContent` or `SelectResponseDocument`,
    must not be enabled for an agent instance without the `documents` feature: the job fails, for a tool with a document
-   parameter with `DOCUMENT_PARAMETER_SCHEMA_INVALID`. Read `context.agentContext().tracksDocuments()` in `isEnabled`.
+   parameter with `DOCUMENT_PARAMETER_NOT_SUPPORTED`. Read `context.agentContext().tracksDocuments()` in `isEnabled`.
    A document in the content of a result works for every agent instance.
 5. Register the tool as a Spring bean of type `RuntimeTool`. `RuntimeTools` rejects blank and duplicate names and
    definitions that do not declare the kind `RUNTIME` at startup. The `runtimeTools` feature only decides whether the tools are

@@ -15,9 +15,12 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.api.document.DocumentFactory;
+import io.camunda.connector.api.error.ConnectorException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -41,6 +44,31 @@ final class UntrackedDocumentHandling implements DocumentHandling {
       ToolCallResultsInputBuilder toolCallResultsInputBuilder) {
     this.documentExtractor = documentExtractor;
     this.toolCallResultsInputBuilder = toolCallResultsInputBuilder;
+  }
+
+  /** No definition may have a document parameter: the instance accepts no document. */
+  @Override
+  public void requireSupportedDocumentParameters(List<ToolDefinition> definitions) {
+    definitions.stream()
+        .filter(definition -> !definition.documentParameters().isEmpty())
+        .findFirst()
+        .ifPresent(definition -> {
+          throw new ConnectorException(
+              AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_NOT_SUPPORTED,
+              "Invalid tool '%s'. Parameter '%s': The type 'document' requires an agent instance with document reference support."
+                  .formatted(
+                      definition.name(),
+                      parameterName(definition.documentParameters().getFirst())));
+        });
+  }
+
+  /** The name of the tool parameter that holds the document parameter. */
+  private static String parameterName(DocumentParameter documentParameter) {
+    return documentParameter.path().stream()
+        .filter(DocumentParameter.Step.Property.class::isInstance)
+        .map(step -> ((DocumentParameter.Step.Property) step).name())
+        .findFirst()
+        .orElse("items");
   }
 
   /** The documents as content. */

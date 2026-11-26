@@ -104,16 +104,6 @@ public record AgentContext(
     return supports(AgentFeatures.DOCUMENTS);
   }
 
-  /**
-   * Whether a tool with this definition can be offered to the agent instance. An instance that does
-   * not track its documents takes no document, so it cannot be offered a tool with a {@link
-   * ToolDefinition#documentParameters() document parameter}; an instance that tracks its documents
-   * can be offered every tool.
-   */
-  public boolean canOffer(ToolDefinition definition) {
-    return tracksDocuments() || definition.documentParameters().isEmpty();
-  }
-
   /** The tool definition with the given name, or empty if the agent context has none. */
   public Optional<ToolDefinition> toolDefinition(String name) {
     return toolDefinitions.stream().filter(tool -> tool.name().equals(name)).findFirst();

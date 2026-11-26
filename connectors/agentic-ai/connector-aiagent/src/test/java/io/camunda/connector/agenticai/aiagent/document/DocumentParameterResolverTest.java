@@ -434,17 +434,6 @@ class DocumentParameterResolverTest {
   }
 
   @Test
-  void anAgentInstanceWithoutTheDocumentsFeatureHasNoDocumentParameters() {
-    final var call = new ToolCall("call", "upload", Map.of("doc", "bogus"));
-    final var withoutDocuments = agentContext().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS));
-
-    assertThat(resolveProcess(withoutDocuments, call))
-        .isEqualTo(new Resolution.Resolved(call.arguments()));
-    assertThat(resolver.resolve(withoutDocuments, definition("upload", object("doc", DOC)), call))
-        .isEqualTo(new Resolution.Resolved(call.arguments()));
-  }
-
-  @Test
   void resolvesTheCallOfARuntimeToolToTheIdsOfTheDocuments() {
     final var call = new ToolCall("call", "c8__read", Map.of("file", firstHandle, "other", "kept"));
 

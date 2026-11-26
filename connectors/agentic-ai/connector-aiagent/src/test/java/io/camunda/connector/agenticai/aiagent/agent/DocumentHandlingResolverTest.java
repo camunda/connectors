@@ -7,6 +7,8 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -15,10 +17,14 @@ import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnaps
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
+import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class DocumentHandlingResolverTest {
@@ -26,6 +32,34 @@ class DocumentHandlingResolverTest {
   private static final AgentContext TRACKED =
       AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
   private static final AgentContext UNTRACKED = AgentContext.empty();
+
+  private static final ToolDefinition LOOKUP_TOOL =
+      ToolDefinition.builder()
+          .name("lookup")
+          .inputSchema(
+              Map.of("type", "object", "properties", Map.of("id", Map.of("type", "string"))))
+          .build();
+
+  private static final ToolDefinition ATTACH_TOOL =
+      ToolDefinition.builder()
+          .name("attach")
+          .inputSchema(
+              Map.of(
+                  "type",
+                  "object",
+                  "properties",
+                  Map.of("attachments", DocumentParameter.documentSchema("The files"))))
+          .build();
+
+  private static final ToolDefinition UPLOAD_RUNTIME_TOOL =
+      ToolDefinition.runtime(
+          "acme_upload",
+          null,
+          Map.of(
+              "type",
+              "object",
+              "properties",
+              Map.of("doc", DocumentParameter.documentSchema("The file"))));
 
   @Test
   void resolvesTheDocumentHandlingOfAnAgentInstanceByItsDocumentsFeature() {
@@ -78,5 +112,41 @@ class DocumentHandlingResolverTest {
                 .resolve(UNTRACKED)
                 .expand(window, UNTRACKED, TestDocuments.documentFactory()))
         .isSameAs(window);
+  }
+
+  @Test
+  void theHandlingOfATrackedInstanceSupportsEveryOfferedTool() {
+    final var handling = TestDocuments.documentHandlingResolver().resolve(TRACKED);
+
+    assertThatCode(() ->
+            handling.requireSupportedDocumentParameters(
+                List.of(LOOKUP_TOOL, ATTACH_TOOL, UPLOAD_RUNTIME_TOOL)))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  void theHandlingOfAnUntrackedInstanceSupportsOfferedToolsWithoutDocumentParameters() {
+    final var handling = TestDocuments.documentHandlingResolver().resolve(UNTRACKED);
+
+    assertThatCode(() -> handling.requireSupportedDocumentParameters(List.of(LOOKUP_TOOL)))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  void theHandlingOfAnUntrackedInstanceRejectsTheFirstOfferedToolWithADocumentParameter() {
+    final var handling = TestDocuments.documentHandlingResolver().resolve(UNTRACKED);
+
+    assertThatThrownBy(() ->
+            handling.requireSupportedDocumentParameters(
+                List.of(LOOKUP_TOOL, UPLOAD_RUNTIME_TOOL, ATTACH_TOOL)))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_NOT_SUPPORTED);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "Invalid tool 'acme_upload'. Parameter 'doc': The type 'document' requires an agent instance with document reference support.");
+            });
   }
 }

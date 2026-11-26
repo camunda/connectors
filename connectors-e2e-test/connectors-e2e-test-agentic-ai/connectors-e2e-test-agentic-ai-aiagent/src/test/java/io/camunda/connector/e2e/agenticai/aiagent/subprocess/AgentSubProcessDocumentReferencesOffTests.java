@@ -186,7 +186,7 @@ public class AgentSubProcessDocumentReferencesOffTests extends BaseAgentSubProce
           assertThat(incident.getElementId()).isEqualTo(AI_AGENT_ELEMENT_ID);
           assertThat(incident.getErrorMessage())
               .startsWith(message)
-              .contains("code=DOCUMENT_PARAMETER_SCHEMA_INVALID");
+              .contains("code=DOCUMENT_PARAMETER_NOT_SUPPORTED");
         });
     assertThat(OpenAiCompletionsRecordedConversation.recorded().modelCallCount()).isZero();
   }

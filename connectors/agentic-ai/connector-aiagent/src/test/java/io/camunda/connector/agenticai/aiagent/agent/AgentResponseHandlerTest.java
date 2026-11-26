@@ -29,7 +29,6 @@ import io.camunda.connector.agenticai.aiagent.conversation.TurnReconstructor;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
-import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
@@ -488,11 +487,11 @@ class AgentResponseHandlerTest {
       return TestDocuments.referenceJson(documents.find(reportId).orElseThrow());
     }
 
-    private AgentConversation conversation(List<String> features, ToolCall... calls) {
+    private AgentConversation conversation(ToolCall... calls) {
       final var context =
           AgentContext.empty()
               .withState(AgentState.READY)
-              .withFeatures(features)
+              .withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON)
               .withDocuments(documents)
               .withToolDefinitions(List.of(UPLOAD, WEATHER));
       return AgentConversation.rehydrate(
@@ -505,10 +504,6 @@ class AgentResponseHandlerTest {
           .ingest(
               assistantMessage("calling", List.of(calls)),
               new AgentMetrics(1, AgentMetrics.TokenUsage.empty(), calls.length));
-    }
-
-    private AgentConversation conversation(ToolCall... calls) {
-      return conversation(TestAgentFeatures.DOCUMENT_REFERENCES_ON, calls);
     }
 
     /** The response to the text of the assistant message with the given tool calls. */
@@ -612,22 +607,6 @@ class AgentResponseHandlerTest {
           .transformToolCalls(eq(conversation.toAgentContext()), transformed.capture());
       assertThat(transformed.getValue())
           .containsExactly(new ToolCall("u1", "upload", Map.of("doc", reportReference())));
-    }
-
-    @Test
-    void anAgentInstanceWithoutTheDocumentsFeatureHandsTheArgumentsAsTheModelSentThem() {
-      final var call = new ToolCall("u1", "upload", Map.of("doc", handle("doc_000000000000")));
-
-      final var conversation = conversation(List.of(AgentFeatures.RUNTIME_TOOLS), call);
-
-      final var response = responseHandler.createResponse(conversation);
-
-      assertThat(response)
-          .isEqualTo(
-              responseOf(
-                  conversation,
-                  new ToolCallProcessVariable(
-                      "u1", "upload", Map.of("doc", handle("doc_000000000000")))));
     }
 
     @Test
