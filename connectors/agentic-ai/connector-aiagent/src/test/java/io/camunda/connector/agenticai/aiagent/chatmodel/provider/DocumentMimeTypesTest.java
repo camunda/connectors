@@ -12,9 +12,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.api.document.Document;
-import io.camunda.connector.api.document.DocumentMetadata;
-import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
 import io.camunda.connector.api.error.ConnectorException;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentMetadataModel;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentReferenceModel;
 import org.apache.hc.core5.http.ContentType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -127,18 +127,23 @@ class DocumentMimeTypesTest {
 
     assertThatThrownBy(() -> DocumentMimeTypes.requireContentType(document))
         .isInstanceOf(ConnectorException.class)
-        .hasMessageContaining("Content type is unset")
-        .satisfies(
-            error -> assertThat(error.getMessage()).doesNotContain("secret-store-document-id"));
+        .hasMessage("Content type is unset for document 'report.txt'")
+        .satisfies(error -> {
+          assertThat(error.getMessage()).doesNotContain("secret-store-document-id");
+          assertThat(error.getMessage()).doesNotContain("in-memory");
+          assertThat(error.getMessage()).doesNotContain("hash-1");
+        });
   }
 
   private static Document documentWithoutContentType(String storeDocumentId) {
-    final var metadata = mock(DocumentMetadata.class);
-    when(metadata.getContentType()).thenReturn(null);
-    final var reference = mock(CamundaDocumentReference.class);
-    when(reference.getDocumentId()).thenReturn(storeDocumentId);
+    final var reference =
+        new CamundaDocumentReferenceModel(
+            "in-memory",
+            storeDocumentId,
+            "hash-1",
+            new CamundaDocumentMetadataModel(null, null, null, "report.txt", null, null, null));
     final var document = mock(Document.class);
-    when(document.metadata()).thenReturn(metadata);
+    when(document.metadata()).thenReturn(reference.getMetadata());
     when(document.reference()).thenReturn(reference);
     return document;
   }

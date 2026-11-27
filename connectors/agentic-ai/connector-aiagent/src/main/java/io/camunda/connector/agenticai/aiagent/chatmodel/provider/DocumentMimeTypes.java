@@ -49,9 +49,21 @@ public final class DocumentMimeTypes {
     if (type == null || type.isBlank()) {
       throw new ConnectorException(
           ERROR_CODE_FAILED_MODEL_CALL,
-          "Content type is unset for document with reference '%s'".formatted(document.reference()));
+          "Content type is unset for document '%s'".formatted(describe(document)));
     }
     return type;
+  }
+
+  /**
+   * The name of a document for an error message: its file name, or {@code "document"} when it has
+   * none. Never its reference: a Camunda document reference renders its store id, its store
+   * document id and its content hash, and an external reference renders its URL - internals an
+   * error the job's operator reads must not carry.
+   */
+  public static String describe(Document document) {
+    final var metadata = document.metadata();
+    final var name = metadata != null ? metadata.getFileName() : null;
+    return name != null && !name.isBlank() ? name : "document";
   }
 
   /** Parses a raw content-type header, or returns {@code null} if it is blank or unparseable. */

@@ -181,8 +181,8 @@ public class BedrockConverseContentConverter {
       case UNSUPPORTED ->
           throw new ConnectorException(
               ERROR_CODE_FAILED_MODEL_CALL,
-              "Unsupported content type '%s' for document with reference '%s'"
-                  .formatted(rawContentType, document.reference()));
+              "Unsupported content type '%s' for document '%s'"
+                  .formatted(rawContentType, DocumentMimeTypes.describe(document)));
     };
   }
 
@@ -213,10 +213,10 @@ public class BedrockConverseContentConverter {
       case null, default ->
           throw new ConnectorException(
               ERROR_CODE_FAILED_MODEL_CALL,
-              "Unsupported document reference type '%s' for document with reference '%s'"
+              "Unsupported document reference type '%s' for document '%s'"
                   .formatted(
                       reference == null ? "null" : reference.getClass().getSimpleName(),
-                      reference));
+                      DocumentMimeTypes.describe(document)));
     };
   }
 

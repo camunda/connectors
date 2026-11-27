@@ -103,8 +103,8 @@ public class AnthropicContentConverter {
       case UNSUPPORTED ->
           throw new ConnectorException(
               ERROR_CODE_FAILED_MODEL_CALL,
-              "Unsupported content type '%s' for document with reference '%s'"
-                  .formatted(contentType, doc.document().reference()));
+              "Unsupported content type '%s' for document '%s'"
+                  .formatted(contentType, DocumentMimeTypes.describe(doc.document())));
     };
   }
 

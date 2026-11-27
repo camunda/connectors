@@ -73,7 +73,7 @@ public final class OpenAiDocumentParts {
   public static ConnectorException unsupportedContentType(String contentType, DocumentContent doc) {
     return new ConnectorException(
         ERROR_CODE_FAILED_MODEL_CALL,
-        "Unsupported content type '%s' for document with reference '%s'"
-            .formatted(contentType, doc.document().reference()));
+        "Unsupported content type '%s' for document '%s'"
+            .formatted(contentType, DocumentMimeTypes.describe(doc.document())));
   }
 }

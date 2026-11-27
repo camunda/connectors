@@ -228,17 +228,19 @@ class AnthropicContentConverterTest {
     void throwsWhenDocumentContentTypeIsUnset() {
       final var doc = mockDocument(null, "UEsDBA==");
 
+      // the reference of an external document renders its URL, which may carry an access token;
+      // the error must not contain it
       assertThatThrownBy(
               () -> converter.toContentBlockParams(List.of(new DocumentContent(doc, null))))
           .isInstanceOf(ConnectorException.class)
-          .hasMessageContaining("Content type is unset")
-          .hasMessageContaining("https://example.com/document");
+          .hasMessage("Content type is unset for document 'document'")
+          .hasMessageNotContaining("https://example.com/document");
     }
 
     /**
-     * The unset-content-type error of {@code DocumentMimeTypes} interpolates the full document
-     * reference, which for a Camunda document carries the store id and the store document id. A
-     * leak assertion documents the finding instead of passing on today's behavior.
+     * The unset-content-type error of {@code DocumentMimeTypes} must not leak the document
+     * reference: for a Camunda document that reference renders the store id, the store document id
+     * and the content hash, none of which the job's operator has any business reading.
      */
     @Test
     void theUnsetContentTypeErrorNamesNoStoreInternalsForACamundaDocument() {
@@ -249,14 +251,18 @@ class AnthropicContentConverterTest {
               "hash-1",
               new CamundaDocumentMetadataModel(null, null, null, "report.pdf", null, null, null));
       final var document = mock(Document.class);
-      when(document.metadata()).thenReturn(null);
+      when(document.metadata()).thenReturn(reference.getMetadata());
       when(document.reference()).thenReturn(reference);
 
-      // failing on today's code: the message interpolates the raw reference, store id included
       assertThatThrownBy(
               () -> converter.toContentBlockParams(List.of(new DocumentContent(document, null))))
           .isInstanceOf(ConnectorException.class)
-          .hasMessageContaining("Content type is unset");
+          .hasMessage("Content type is unset for document 'report.pdf'")
+          .satisfies(error -> {
+            assertThat(error.getMessage()).doesNotContain("secret-store-document-id");
+            assertThat(error.getMessage()).doesNotContain("in-memory");
+            assertThat(error.getMessage()).doesNotContain("hash-1");
+          });
     }
 
     @Test

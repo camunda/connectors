@@ -289,9 +289,9 @@ class GeminiContentConverterTest {
     }
 
     /**
-     * The unset-content-type error of {@code DocumentMimeTypes} interpolates the full document
-     * reference, which for a Camunda document carries the store id and the store document id. A
-     * leak assertion documents the finding instead of passing on today's behavior.
+     * The unset-content-type path treats the type as application/octet-stream and rejects it as
+     * unsupported. That error must not leak the document reference: for a Camunda document that
+     * reference renders the store id, the store document id and the content hash.
      */
     @Test
     void theUnsetContentTypeErrorNamesNoStoreInternalsForACamundaDocument() {
@@ -302,15 +302,18 @@ class GeminiContentConverterTest {
               "hash-1",
               new CamundaDocumentMetadataModel(null, null, null, "report.pdf", null, null, null));
       final var document = mock(Document.class);
-      when(document.metadata()).thenReturn(null);
+      when(document.metadata()).thenReturn(reference.getMetadata());
       when(document.reference()).thenReturn(reference);
 
-      // failing on today's code: the message interpolates the raw reference, store id included;
-      // Gemini treats an unset type as application/octet-stream and rejects it as unsupported, so
-      // the leak reaches the job through the unsupported-type error
       assertThatThrownBy(() -> converter.toParts(List.of(new DocumentContent(document, null))))
           .isInstanceOf(ConnectorException.class)
-          .hasMessageContaining("application/octet-stream");
+          .hasMessage(
+              "Unsupported content type 'application/octet-stream' for document 'report.pdf'")
+          .satisfies(error -> {
+            assertThat(error.getMessage()).doesNotContain("secret-store-document-id");
+            assertThat(error.getMessage()).doesNotContain("in-memory");
+            assertThat(error.getMessage()).doesNotContain("hash-1");
+          });
     }
 
     @Test
