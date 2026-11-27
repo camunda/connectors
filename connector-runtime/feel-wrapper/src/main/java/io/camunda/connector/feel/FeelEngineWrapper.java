@@ -296,7 +296,7 @@ public class FeelEngineWrapper {
   }
 
   private Object evaluateInternal(final String expression, final Object[] variables) {
-    var variablesAsMap = mergeMapVariables(variables);
+    var variablesAsMap = FeelContextSanitizer.sanitize(mergeMapVariables(variables));
     var variablesAsMapAsScalaMap = toScalaMap(variablesAsMap);
     var result = feelEngine.evalExpression(trimExpression(expression), variablesAsMapAsScalaMap);
     if (result.isRight()) {
