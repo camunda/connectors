@@ -4,7 +4,10 @@
 
 The codes are defined in
 [`AgentErrorCodes`](../../connector-aiagent/src/main/java/io/camunda/connector/agenticai/aiagent/agent/AgentErrorCodes.java)
-and thrown as `ConnectorException(errorCode, message)`. To find a code's current throw site, search the
+and thrown as `ConnectorException(errorCode, message)`. `DOCUMENT_ID_COLLISION` and `UNSUPPORTED_DOCUMENT_REFERENCE` are
+the codes of `AgentDocumentIdCollisionException` and `UnsupportedDocumentReferenceException` of `aiagent-model`
+(`ERROR_CODE`), which are `ConnectorException`s themselves. Only the error code is stable: the `error.type` of an
+incident is the class of the exception, so it names these two classes for their codes. To find a code's current throw site, search the
 codebase for its constant. `Value` is the externally visible error code (what BPMN error handling keys
 on).
 

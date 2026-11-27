@@ -80,6 +80,14 @@ class UnsupportedDocumentReferenceExceptionTest {
   }
 
   @Test
+  void carriesTheErrorCodeTheJobFailsWith() {
+    assertThat(
+            ingesting(EXTERNAL, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))
+                .getErrorCode())
+        .isEqualTo("UNSUPPORTED_DOCUMENT_REFERENCE");
+  }
+
+  @Test
   void namesTheEvent() {
     assertThat(ingesting(EXTERNAL, AgentDocumentOrigin.event(TestDocuments.MESSAGE_ID)))
         .hasMessage(

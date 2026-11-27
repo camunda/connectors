@@ -126,7 +126,12 @@ class NonCamundaDocumentsConversationTest {
   private void assertFailsWith(Runnable composition, String message) {
     assertThatThrownBy(composition::run)
         .isExactlyInstanceOf(UnsupportedDocumentReferenceException.class)
-        .hasMessage(message);
+        .hasMessage(message)
+        .isInstanceOfSatisfying(
+            UnsupportedDocumentReferenceException.class,
+            e ->
+                assertThat(e.getErrorCode())
+                    .isEqualTo(AgentErrorCodes.ERROR_CODE_UNSUPPORTED_DOCUMENT_REFERENCE));
   }
 
   // ── the user prompt ───────────────────────────────────────────────────────

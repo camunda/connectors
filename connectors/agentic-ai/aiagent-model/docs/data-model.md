@@ -51,8 +51,8 @@ a Camunda document and the place of the origin, and otherwise returns the agent 
 replaced; `register(Document, AgentDocumentOrigin)` and `register(List<AgentDocument>)` return the collection that holds the
 documents. Registering a document whose id belongs to a different document, one the agent knows or one of the same batch,
 fails with an `AgentDocumentIdCollisionException` and a document that is not a Camunda document with an
-`UnsupportedDocumentReferenceException`; the request handler turns them into `DOCUMENT_ID_COLLISION` and
-`UNSUPPORTED_DOCUMENT_REFERENCE` ([Error Codes](../../connector-aiagent/docs/error-codes.md)). Because it rides in `agentContext`, it is
+`UnsupportedDocumentReferenceException`. Both are `ConnectorException`s that fail the job with their code (`ERROR_CODE`),
+`DOCUMENT_ID_COLLISION` and `UNSUPPORTED_DOCUMENT_REFERENCE` ([Error Codes](../../connector-aiagent/docs/error-codes.md)). Because it rides in `agentContext`, it is
 independent of the conversation store and the context window. The persisted conversation is not self-contained: the
 content of a document comes from the agent documents when the conversation is windowed, so replaying a conversation needs
 the agent documents of the same `agentContext`; both are written by the same job completion. They are never pruned. A

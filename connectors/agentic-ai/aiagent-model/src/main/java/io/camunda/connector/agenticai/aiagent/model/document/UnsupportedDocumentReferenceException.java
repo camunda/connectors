@@ -10,18 +10,22 @@ import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentReference;
 import io.camunda.connector.api.document.DocumentReference.ExternalDocumentReference;
 import io.camunda.connector.api.document.DocumentReference.InlineDocumentReference;
+import io.camunda.connector.api.error.ConnectorException;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The agent is given a document that is not a Camunda document, see {@link
  * AgentDocument#isSupported(DocumentReference)}. The message is meant for the users of the process:
- * it names the kind of the document and where it came from, never its file name or its URL.
+ * it names the kind of the document and where it came from, never its file name or its URL. The job
+ * fails with the code {@link #ERROR_CODE}.
  */
-public class UnsupportedDocumentReferenceException extends IllegalArgumentException {
+public class UnsupportedDocumentReferenceException extends ConnectorException {
+
+  public static final String ERROR_CODE = "UNSUPPORTED_DOCUMENT_REFERENCE";
 
   public UnsupportedDocumentReferenceException(String message) {
-    super(message);
+    super(ERROR_CODE, message);
   }
 
   /** The exception for a document that enters the conversation at the place of {@code origin}. */
