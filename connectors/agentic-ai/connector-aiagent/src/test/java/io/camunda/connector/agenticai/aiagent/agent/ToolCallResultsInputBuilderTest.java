@@ -538,7 +538,7 @@ class ToolCallResultsInputBuilderTest {
     final var input = build(context, batchOf(textOnly));
 
     assertThat(input.responseDocuments()).isEmpty();
-    assertThat(input.applyTo(context).agentContext()).isEqualTo(context);
+    assertThat(input.agentContextWithDocuments(context)).isEqualTo(context);
     assertThat(build(context, entries()).responseDocuments()).isEmpty();
   }
 
@@ -556,7 +556,7 @@ class ToolCallResultsInputBuilderTest {
 
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("report", idOf(known), "R"));
-    assertThat(input.applyTo(context).agentContext().responseDocuments())
+    assertThat(input.agentContextWithDocuments(context).responseDocuments())
         .containsExactly(new ResponseDocumentSelection("report", idOf(known), "R"));
     assertThat(context.responseDocuments()).isEmpty();
     // the selection changes the input's response documents only: the model reads the result as it
@@ -593,7 +593,7 @@ class ToolCallResultsInputBuilderTest {
             new ResponseDocumentSelection("a", idOf(known), "one"),
             new ResponseDocumentSelection("b", idOf(other), null),
             new ResponseDocumentSelection("a", idOf(other), "three"));
-    assertThat(input.applyTo(context).agentContext().responseDocuments())
+    assertThat(input.agentContextWithDocuments(context).responseDocuments())
         .containsExactly(
             new ResponseDocumentSelection("a", idOf(other), "three"),
             new ResponseDocumentSelection("b", idOf(other), null));
@@ -617,7 +617,7 @@ class ToolCallResultsInputBuilderTest {
 
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("a", idOf(other), "new"));
-    assertThat(input.applyTo(context).agentContext().responseDocuments())
+    assertThat(input.agentContextWithDocuments(context).responseDocuments())
         .containsExactly(
             new ResponseDocumentSelection("a", idOf(other), "new"),
             new ResponseDocumentSelection("b", idOf(known), null));
@@ -638,10 +638,10 @@ class ToolCallResultsInputBuilderTest {
         .containsExactly(AgentDocument.of(first, AgentDocumentOrigin.toolCall("alpha", "c1")));
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("created", idOf(first), null));
-    final var applied = input.applyTo(WITH_DOCUMENTS).agentContext();
-    assertThat(applied.responseDocuments())
+    final var agentContext = input.agentContextWithDocuments(WITH_DOCUMENTS);
+    assertThat(agentContext.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("created", idOf(first), null));
-    assertThat(applied.documents().find(idOf(first))).isPresent();
+    assertThat(agentContext.documents().find(idOf(first))).isPresent();
   }
 
   @Test
@@ -668,7 +668,7 @@ class ToolCallResultsInputBuilderTest {
     final var again = build(context, batchOf(entry));
 
     assertThat(once.responseDocuments()).isEqualTo(again.responseDocuments());
-    assertThat(once.applyTo(context).agentContext())
-        .isEqualTo(again.applyTo(context).agentContext());
+    assertThat(once.agentContextWithDocuments(context))
+        .isEqualTo(again.agentContextWithDocuments(context));
   }
 }

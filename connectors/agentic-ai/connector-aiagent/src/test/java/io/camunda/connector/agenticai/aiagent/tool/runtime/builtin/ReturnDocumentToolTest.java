@@ -99,7 +99,7 @@ class ReturnDocumentToolTest {
       return ((ToolCallResultMessage) input.messages().getFirst()).results();
     }
 
-    /** The response documents of the agent context after the input is applied. */
+    /** The response documents of the agent context with the documents of the input added. */
     List<ResponseDocumentSelection> responseDocuments() {
       return agentContext.responseDocuments();
     }
@@ -295,7 +295,7 @@ class ReturnDocumentToolTest {
           assertThat(entry.effects()).isEmpty();
         });
     assertThat(input.responseDocuments()).isEmpty();
-    assertThat(input.applyTo(agentContext).agentContext().responseDocuments()).isEmpty();
+    assertThat(input.agentContextWithDocuments(agentContext).responseDocuments()).isEmpty();
   }
 
   @Test
@@ -351,6 +351,6 @@ class ReturnDocumentToolTest {
     final var batch = ToolCallBatch.of(List.of(calls)).withEntries(entries);
     final var input =
         documentHandlingResolver.resolve(agentContext).toolCallResultsInput(agentContext, batch);
-    return new Run(entries, input, input.applyTo(agentContext).agentContext());
+    return new Run(entries, input, input.agentContextWithDocuments(agentContext));
   }
 }

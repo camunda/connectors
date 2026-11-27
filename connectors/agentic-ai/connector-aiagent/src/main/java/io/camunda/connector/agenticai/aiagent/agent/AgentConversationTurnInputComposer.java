@@ -38,7 +38,8 @@ public interface AgentConversationTurnInputComposer {
    * user prompt, followed by the event messages.
    *
    * <p>The changes of the agent the input asks for are not in the agent context of {@code ready}:
-   * the caller applies the input to the agent context it persists ({@link TurnInput#applyTo}).
+   * the caller adds the documents of the input to the agent context it persists ({@link
+   * TurnInput#agentContextWithDocuments}).
    *
    * @param documentHandling the document handling of the agent instance, the one {@code ready} was
    *     resolved with

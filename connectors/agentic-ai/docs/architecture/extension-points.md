@@ -168,7 +168,7 @@ content with the renderer for an instance with the feature and with `ContentTree
 (`DocumentHandling.runtimeToolCallEntry`, which `LocalToolCallExecutor` calls), and are handled the same way. They are returned
 after all calls of the message ran, in the order of the calls and together with the documents of the process results, in the
 `TurnInput` that `ToolCallResultsInputBuilder` builds, which the composer and the request handler's rounds of local tool call
-results share, and `TurnInput.applyTo` registers them; the result of a call that failed has none. The same builder applies the effects of the
+results share, and `TurnInput.agentContextWithDocuments` registers them; the result of a call that failed has none. The same builder applies the effects of the
 results (below) and checks that each effect names a document the agent knows when the batch starts or the result returns.
 
 **The handle.** `{"type":"camunda.agenticai.document","id":"doc_0123456789ab","fileName":"a.pdf","contentType":"application/pdf","size":123}`,
@@ -215,7 +215,7 @@ window together with the tool results. A document parameter never adds content.
 handle) and an optional `description`. The tool returns the effect `SelectResponseDocument`
 (`ToolCallEffect.selectResponseDocument`). An invalid key, a missing parameter or an unknown document gives an error result.
 `ToolCallResultsInputBuilder.inputWithDocumentHandles` returns the selections in call order in `TurnInput.responseDocuments()`, and the
-caller adds them to `AgentContext.responseDocuments` with `TurnInput.applyTo`. The builder fails the job for a selection
+caller adds them to `AgentContext.responseDocuments` with `TurnInput.agentContextWithDocuments`. The builder fails the job for a selection
 of a document that the agent does not know when the batch starts and that the result does not return. A key that is
 already used replaces its selection. The selections stay for the lifetime of the agent instance, so every final response carries all of them as `responseDocuments`
 ([Response Handling](../../connector-aiagent/docs/response-handling.md#agentresponsehandlerimpl)). A sub-process agent

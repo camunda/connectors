@@ -33,10 +33,10 @@ import java.util.List;
 /**
  * Builds the input of the turn that follows a batch of tool calls from its results, in call order.
  * It applies what the results ask of the agent after all calls ran: it returns the documents of the
- * results in the {@link TurnInput}, which {@link TurnInput#applyTo} registers, it applies the
- * effects of the results, and it returns the response documents that the results select in the
- * {@link TurnInput}, in call order, which {@link TurnInput#applyTo} adds to the agent context. It
- * is the one place that checks that an effect names a known document.
+ * results in the {@link TurnInput}, which {@link TurnInput#agentContextWithDocuments} registers, it
+ * applies the effects of the results, and it returns the response documents that the results select
+ * in the {@link TurnInput}, in call order, which {@link TurnInput#agentContextWithDocuments} adds
+ * to the agent context. It is the one place that checks that an effect names a known document.
  *
  * <p>For an agent instance that tracks its documents ({@link #inputWithDocumentHandles}) the
  * entries hold the results as they enter the conversation and the documents that its document

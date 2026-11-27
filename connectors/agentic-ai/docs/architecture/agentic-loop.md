@@ -112,8 +112,7 @@ The loop operates as a distributed state machine between the connector runtime a
      handler first checks the model-call limit, so a job at the limit executes no runtime tool. Then it executes
      the unanswered calls, the calls of runtime tools (`LocalToolCallExecutor`), adds their results to the batch and
      assembles the input (`AgentConversationTurnInputComposer.assemble` → `TurnInput`), with all results in call order
-   - Apply the input to the agent context (`TurnInput.applyTo`, which returns the agent context and the input messages
-     together, so the messages never enter the turn without their documents): add the response documents the runtime
+   - Add the documents of the input to the agent context (`TurnInput.agentContextWithDocuments`): add the response documents the runtime
      tool results selected and register the documents of the turn in the agent documents (agent instances that track their documents),
      compose the system message and `AgentConversation.rehydrate` into a pending turn
    - Resolve a `ChatModel` for the configured provider via `ChatModelRegistry` and call
@@ -125,7 +124,7 @@ The loop operates as a distributed state machine between the connector runtime a
      input — until a `Completed` result ends the turn (see [`chat-model.md`](../../connector-aiagent/docs/chat-model.md#turn-based-continuation-loop)). The same happens when every
      tool call of the message is a local tool call: the handler checks the model-call limit, produces their tool call
      results the same way, from a `Ready` of the batch, and opens the next round with the assembled input
-     (`nextRuntimeToolRound`), registers the documents of the results in the agent documents and adds the response documents they select (`TurnInput.applyTo`),
+     (`nextRuntimeToolRound`), registers the documents of the results in the agent documents and adds the response documents they select (`TurnInput.agentContextWithDocuments`),
      and applies the effects of the results (the content of a document a tool asked for)
    - Store the updated conversation back to the memory store (via `ConversationSession`) and reduce it back to `AgentContext`
    - Resolve the document parameters of the process tool calls, transform them and create the response
@@ -359,7 +358,7 @@ effects of the results in `ToolCallResultsInputBuilder`, for both paths: the rou
 job that resolves a mixed batch. The builder is the one place that checks that an effect names a document known at the
 start of the batch or returned by the result, and that a result of an agent instance that does not track its documents has
 neither the effect `AddDocumentContent` nor `SelectResponseDocument`. The input it returns carries the response documents the results selected, and the caller
-applies it to its agent context (`TurnInput.applyTo`); the update is a function of the agent context and the results only.
+adds its documents to its agent context (`TurnInput.agentContextWithDocuments`); the update is a function of the agent context and the results only.
 No state about the local tool calls is persisted between
 jobs apart from the `kind` and the `rejection` of the calls and the response documents of the agent context. See [ADR 016](../adr/016-runtime-tools.md).
 

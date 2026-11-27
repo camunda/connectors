@@ -171,7 +171,7 @@ public final class AgentConversation {
    * @param inputMessages the input of the new turn, the results of every tool call of the closed
    *     turn first
    * @param agentContext the agent context the new turn continues with: the {@linkplain
-   *     #persistedContext() persisted context} with the input applied
+   *     #persistedContext() persisted context} with the documents of the input added
    * @throws IllegalStateException if the current turn has not been ingested yet
    */
   public AgentConversation nextRuntimeToolRound(

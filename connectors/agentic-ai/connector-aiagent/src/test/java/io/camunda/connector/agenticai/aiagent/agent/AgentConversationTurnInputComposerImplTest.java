@@ -59,6 +59,9 @@ import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
+import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentMetadataModel;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentReferenceModel;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
@@ -314,6 +317,28 @@ class AgentConversationTurnInputComposerImplTest {
         .isEqualTo(
             "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"fileName\":\"notes.txt\",\"contentType\":\"text/plain\"}"
                 .formatted(AgentDocumentId.of(document)));
+  }
+
+  @Test
+  void firstTurn_withTheSameUserPromptDocumentTwice_addsOneReferenceAndOneDocument() {
+    var document = createDocument("story notes", "text/plain", "notes.txt");
+    var input =
+        AgentInput.from(
+            new UserPromptConfiguration("Tell me a story", List.of(document, document)),
+            DocumentDelivery.REFERENCE,
+            List.of());
+    var history = TurnReconstructor.reconstruct(List.of());
+
+    var result = resolve(CONFIG, CTX, history, input);
+
+    var userMessage = (UserMessage) messagesOf(result).getFirst();
+    assertThat(userMessage.content())
+        .containsExactly(
+            textContent("Tell me a story"),
+            documentReference(document, DocumentDelivery.REFERENCE));
+    assertThat(inputOf(result).documents())
+        .containsExactly(
+            AgentDocument.of(document, AgentDocumentOrigin.userMessage(userMessage.id())));
   }
 
   private static AgentDocumentContent documentReference(
@@ -824,6 +849,46 @@ class AgentConversationTurnInputComposerImplTest {
   }
 
   @Test
+  void eventTurn_theSameDocumentTwiceWithDifferentMetadata_isOneBlockAndOneRegisteredDocument() {
+    var config =
+        new AgentConfiguration(null, null, null, null, null, WAIT_FOR_TOOL_CALL_RESULTS, null);
+    var eventDoc = createDocument("event data", "application/pdf", "event.pdf");
+    var reference = (CamundaDocumentReference) eventDoc.reference();
+    var sameDocWithOtherMetadata =
+        documentFactory.resolve(
+            new CamundaDocumentReferenceModel(
+                reference.getStoreId(),
+                reference.getDocumentId(),
+                reference.getContentHash(),
+                new CamundaDocumentMetadataModel(
+                    "text/plain", null, 1L, "other.txt", null, null, null)));
+    var payload = new EventPayload("event", eventDoc);
+    var input =
+        AgentInput.from(
+            new UserPromptConfiguration("user input", List.of()),
+            DocumentDelivery.CONTENT,
+            List.of(
+                ToolCallResult.builder().id("abcdef").name("getWeather").content("sunny").build(),
+                ToolCallResult.builder().id("fedcba").name("getDateTime").content("15:00").build(),
+                ToolCallResult.builder()
+                    .content(Map.of("first", payload, "second", sameDocWithOtherMetadata))
+                    .build()));
+    var history =
+        TurnReconstructor.reconstruct(
+            List.of(userMessage("hi"), assistantMessage("thinking", TOOL_CALLS)));
+
+    var result = resolve(config, CTX_WITH_CONVERSATION, history, input);
+
+    final var nextTurn = inputOf(result);
+    final var eventMessage = (UserMessage) nextTurn.messages().getLast();
+    assertThat(eventMessage.content())
+        .filteredOn(AgentDocumentContent.class::isInstance)
+        .containsExactly(documentReference(eventDoc, DocumentDelivery.REFERENCE));
+    assertThat(nextTurn.documents())
+        .containsExactly(AgentDocument.of(eventDoc, AgentDocumentOrigin.event(eventMessage.id())));
+  }
+
+  @Test
   void eventTurn_documentInATypedRecordOfTheEvent_ofAnUntrackedInstance_isNotFound() {
     var config =
         new AgentConfiguration(
@@ -1286,7 +1351,7 @@ class AgentConversationTurnInputComposerImplTest {
   }
 
   @Test
-  void runtimeToolCalls_aResultThatSelectsAResponseDocumentIsAppliedToTheContextOfTheNextTurn() {
+  void runtimeToolCalls_aResultThatSelectsAResponseDocumentAddsItToTheContextOfTheNextTurn() {
     var document = createDocument("first", "text/plain", "first.txt");
     var id = AgentDocumentId.of(document);
     var context = contextKnowing(document);
@@ -1306,11 +1371,11 @@ class AgentConversationTurnInputComposerImplTest {
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("report", id, "The report"));
     assertThat(input.messages()).singleElement().isInstanceOf(ToolCallResultMessage.class);
-    var applied = input.applyTo(context).agentContext();
-    assertThat(applied.responseDocuments())
+    var agentContext = input.agentContextWithDocuments(context);
+    assertThat(agentContext.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("report", id, "The report"));
     // nothing but the response documents differs from the context the composer was given
-    assertThat(applied.withResponseDocuments(List.of())).isEqualTo(context);
+    assertThat(agentContext.withResponseDocuments(List.of())).isEqualTo(context);
   }
 
   @Test
@@ -1336,10 +1401,10 @@ class AgentConversationTurnInputComposerImplTest {
             AgentDocument.of(document, AgentDocumentOrigin.toolCall("getWeather", "abcdef")));
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("created", id, null));
-    var applied = input.applyTo(context).agentContext();
-    assertThat(applied.responseDocuments())
+    var agentContext = input.agentContextWithDocuments(context);
+    assertThat(agentContext.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("created", id, null));
-    assertThat(applied.documents().find(id)).isPresent();
+    assertThat(agentContext.documents().find(id)).isPresent();
   }
 
   @Test
@@ -1353,7 +1418,7 @@ class AgentConversationTurnInputComposerImplTest {
                 inputWith(TOOL_CALL_RESULTS.toArray(ToolCallResult[]::new))));
 
     assertThat(input.responseDocuments()).isEmpty();
-    assertThat(input.applyTo(CTX_WITH_CONVERSATION).agentContext())
+    assertThat(input.agentContextWithDocuments(CTX_WITH_CONVERSATION))
         .isEqualTo(CTX_WITH_CONVERSATION);
   }
 

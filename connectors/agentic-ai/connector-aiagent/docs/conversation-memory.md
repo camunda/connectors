@@ -28,9 +28,9 @@ invocation and transformed through copy-on-write methods.
 - `persistedContext()`: the base `AgentContext` without the metrics and iteration bookkeeping that `toAgentContext()`
   adds; it is what a runtime tool reads. `nextRuntimeToolRound(inputMessages, agentContext)` opens the next round of
   the job with the tool call results of the local tool calls, and the messages that follow them, as its input, and
-  continues with `agentContext`: the persisted context with the input applied. The request handler gets both from one
-  call, `TurnInput.applyTo(persistedContext)`, which returns the messages of the input together with the context that
-  holds its documents and response documents (`TurnInput.Applied`).
+  continues with `agentContext`: the persisted context with the documents of the input added. The request handler takes
+  the messages from `TurnInput.messages()` and the context from `TurnInput.agentContextWithDocuments(persistedContext)`, which
+  registers the documents of the input and selects its response documents.
 - `toAgentContext()`: reduces back to the serialized `AgentContext`, incrementing the durable
   `AgentContext.metrics` by the current turn's delta and, once the current turn has been `ingest`ed,
   stamping `AgentMetadata.lastIterationKey` with its `iterationKey` (when metadata is present).

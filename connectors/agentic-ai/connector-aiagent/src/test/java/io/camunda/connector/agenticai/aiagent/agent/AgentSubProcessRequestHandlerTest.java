@@ -2745,7 +2745,7 @@ class AgentSubProcessRequestHandlerTest {
   }
 
   @Test
-  void appliesTheResponseDocumentOfARuntimeToolRoundToTheAgentContextOfTheSameJob() {
+  void addsTheResponseDocumentOfARuntimeToolRoundToTheAgentContextOfTheSameJob() {
     final var selection =
         new ResponseDocumentSelection("report", AgentDocumentId.of(KNOWN_DOCUMENT), "The report");
     mockSystemPrompt();
@@ -2778,7 +2778,7 @@ class AgentSubProcessRequestHandlerTest {
   }
 
   @Test
-  void appliesTheResponseDocumentOfAMixedBatchToTheAgentContextOfTheTurnThatFollowsTheProcess() {
+  void addsTheResponseDocumentOfAMixedBatchToTheAgentContextOfTheTurnThatFollowsTheProcess() {
     final var run =
         runMixedBatchInTwoJobs(
             "acme_select_document", CONTEXT_KNOWING_A_DOCUMENT, "Sunny", () -> {});

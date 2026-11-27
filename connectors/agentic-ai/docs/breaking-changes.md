@@ -214,7 +214,7 @@ client in its properties does not start.
   rejected calls) and adds them to the `Ready`. The composer executes no tool.
 - `CompositionResult` has the variants `Deferred`, `NoInput` and `Ready`. `NextTurn` is removed; its messages are in
   `TurnInput`, with the documents that enter the conversation with it and the response documents the runtime tool results
-  select; the request handler applies it to the agent context it persists (`TurnInput.applyTo`). `Ready` holds the agent context, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
+  select; the request handler adds its documents to the agent context it persists (`TurnInput.agentContextWithDocuments`). `Ready` holds the agent context, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
   of a turn without tool call results, and the event messages. `Deferred.arrivedResults` holds only the results that
   arrived from the process.
 - The constructor of `AgentConversationTurnInputComposerImpl` takes the `GatewayToolHandlerRegistry` only. The
@@ -233,7 +233,7 @@ auto-configuration.
 `ToolCallBatch`, for the composer: `inputWithDocumentHandles(AgentDocuments, ToolCallBatch)` for an agent instance with
 the `documents` feature and `inputWithDocumentMessage(ToolCallBatch)` for one without it; the document handling of
 the instance chooses. It returns the documents of the results and the response documents they select in the
-`TurnInput`, which the caller applies with `TurnInput.applyTo`, and it applies the effects that add content (see
+`TurnInput`, which the caller adds to its agent context with `TurnInput.agentContextWithDocuments`, and it applies the effects that add content (see
 "Runtime tools and tool names"). It fails the job for an effect that names a document that is neither known when the
 batch starts nor returned by the result. A `ToolCallBatch.Entry` holds the result as it enters the conversation, the
 agent documents ingested from it (`documents`, an instance with the `documents` feature), the documents extracted from
@@ -308,8 +308,7 @@ bean, inject the `AgentTaskExecutionContextFactory` or `AgentSubProcessExecution
 calls the model, with the document factory of the job. For an agent instance with the `documents` feature the handling calls
 `DocumentExpander.expand(snapshot, documents, documentFactory)`.
 `AgentConversation.nextRuntimeToolRound` takes the `AgentContext` the next round continues with as a second parameter:
-the persisted context with the input applied. `TurnInput.applyTo(agentContext)` returns a `TurnInput.Applied` with the
-agent context and the input messages together.
+the persisted context with the documents of the input added (`TurnInput.agentContextWithDocuments(agentContext)`).
 
 ### Runtime tools and tool names
 

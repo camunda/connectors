@@ -172,9 +172,10 @@ public abstract class BaseAgentRequestHandler<
           // before the local tool calls are executed: a job at the limit executes no tool
           throwIfLimitsReached(agentContext.metrics(), configuration);
           final var input = answerLocalToolCalls(executionContext, ready, documentHandling);
+          final var contextWithDocuments = input.agentContextWithDocuments(ready.agentContext());
           yield proceed(
               executionContext,
-              input.agentContext(),
+              contextWithDocuments,
               documentHandling,
               configuration,
               previousConversation,
@@ -458,8 +459,8 @@ public abstract class BaseAgentRequestHandler<
             CompositionResult.Ready.of(
                 conversation.persistedContext(), ToolCallBatch.of(currentTurn.toolCalls())),
             documentHandling);
-    final var nextConversation =
-        conversation.nextRuntimeToolRound(input.messages(), input.agentContext());
+    final var agentContext = input.agentContextWithDocuments(conversation.persistedContext());
+    final var nextConversation = conversation.nextRuntimeToolRound(input.messages(), agentContext);
     // the previous turn is the one whose tool calls these results belong to
     agentInstanceClient.applyTurnStart(
         executionContext,
@@ -472,24 +473,19 @@ public abstract class BaseAgentRequestHandler<
     return nextConversation;
   }
 
-  /**
-   * The input of the next turn, with the results of the local tool calls of the batch, applied to
-   * the agent context of {@code ready}.
-   */
-  private TurnInput.Applied answerLocalToolCalls(
+  /** The input of the next turn, with the results of the local tool calls of the batch. */
+  private TurnInput answerLocalToolCalls(
       AgentExecutionContext executionContext,
       CompositionResult.Ready ready,
       DocumentHandling documentHandling) {
-    return agentInputComposer
-        .assemble(
-            ready.withResults(
-                localToolCallExecutor.execute(
-                    executionContext,
-                    ready.agentContext(),
-                    documentHandling,
-                    ready.unansweredToolCalls())),
-            documentHandling)
-        .applyTo(ready.agentContext());
+    return agentInputComposer.assemble(
+        ready.withResults(
+            localToolCallExecutor.execute(
+                executionContext,
+                ready.agentContext(),
+                documentHandling,
+                ready.unansweredToolCalls())),
+        documentHandling);
   }
 
   /**
