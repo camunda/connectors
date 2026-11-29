@@ -55,6 +55,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -1123,6 +1124,45 @@ class InboundConnectorContextImplTest {
           assertThat(log.toString()).doesNotContain("region=eu");
           assertThat(new ObjectMapper().writeValueAsString(log.data())).doesNotContain("region=eu");
         });
+  }
+
+  @Test
+  void log_keepsTheCheckedValueOfAMutableNumber() throws Exception {
+    // given a numeric secret
+    var definition = getInboundConnectorDefinition(Map.of("pin", "secrets.PIN"));
+    var context = contextWithSecrets(Map.of("PIN", "4242"), definition);
+    var count = new AtomicLong(7);
+
+    // when the activity's data holds a mutable number, which the caller changes to the secret later
+    context.log(activity ->
+        activity.withSeverity(Severity.INFO).withMessage("received").withData("count", count));
+    count.set(4242);
+
+    // then the kept value is the one that was checked
+    var logs =
+        activityLogRegistry.getLogs(ExecutableId.fromDeduplicationId(definition.deduplicationId()));
+    assertThat(logs)
+        .singleElement()
+        .satisfies(log -> {
+          assertThat(log.toString()).doesNotContain("4242");
+          assertThat(new ObjectMapper().writeValueAsString(log.data())).isEqualTo("{\"count\":7}");
+        });
+  }
+
+  @Test
+  void reportHealth_doesNotKeepTheCallersEmptyDetails() {
+    // given a secret, and empty details the caller still holds
+    var definition = getInboundConnectorDefinition(Map.of("token", "secrets.TOKEN"));
+    var context = contextWithSecrets(Map.of("TOKEN", "s3cret-token"), definition);
+    var details = new HashMap<String, Object>();
+
+    // when the caller fills the details after reporting
+    context.reportHealth(Health.up(details));
+    details.put("token", "s3cret-token");
+
+    // then the reported health doesn't show what was added
+    assertThat(context.getHealth().getDetails()).isEmpty();
+    assertThat(context.getHealth().toString()).doesNotContain("s3cret-token");
   }
 
   enum Lang {

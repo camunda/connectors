@@ -59,6 +59,8 @@ import io.camunda.connector.runtime.core.secret.SecretReferenceResolver;
 import io.camunda.connector.runtime.core.secret.SecretResolvingResultProcessor;
 import io.camunda.connector.runtime.core.secret.SecretUtil;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -680,7 +682,7 @@ public class InboundConnectorContextImpl extends AbstractConnectorContext
               new Health.Error(redactMessage(error.code()), redactMessage(error.message())));
     }
     var details = health.getDetails();
-    if (details != null && !details.isEmpty()) {
+    if (details != null) {
       redacted = redacted.withDetails(redactData(details));
     }
     return redacted;
@@ -698,8 +700,12 @@ public class InboundConnectorContextImpl extends AbstractConnectorContext
 
   // structured health details and activity data, masked the same way as messages
   private @Nullable Map<String, Object> redactData(@Nullable Map<String, Object> data) {
-    if (data == null || data.isEmpty()) {
-      return data;
+    if (data == null) {
+      return null;
+    }
+    if (data.isEmpty()) {
+      // not the caller's map, which it could fill after reporting
+      return Map.of();
     }
     var secrets = secretValuesForRedaction();
     if (secrets == null) {
@@ -718,7 +724,8 @@ public class InboundConnectorContextImpl extends AbstractConnectorContext
             redactValue(value, secrets, enclosing)));
     // a key and its value, or a map used as a key, can print a secret together that no part shows
     // alone (a key "a" and value "b" print as "a=b"); the activity log line renders the data with
-    // toString(), and so does JSON for a map key, so data whose rendering still shows one is withheld
+    // toString(), and so does JSON for a map key, so data whose rendering still shows one is
+    // withheld
     var shown = String.valueOf(redacted);
     if (!SecretUtil.hideSecretsFromMessage(shown, secrets).equals(shown)) {
       return WITHHELD_DATA;
@@ -741,7 +748,10 @@ public class InboundConnectorContextImpl extends AbstractConnectorContext
       @Nullable Object value, List<String> secrets, Set<Object> enclosing) {
     return switch (value) {
       case null -> null;
-      case Number number -> keepUnlessSecret(number, String.valueOf(number), secrets);
+      case Number number -> {
+        var published = String.valueOf(number);
+        yield keepUnlessSecret(immutableNumber(number, published), published, secrets);
+      }
       case Boolean bool -> keepUnlessSecret(bool, String.valueOf(bool), secrets);
       case Enum<?> constant -> SecretUtil.hideSecretsFromMessage(enumJson(constant), secrets);
       case String text -> SecretUtil.hideSecretsFromMessage(text, secrets);
@@ -764,6 +774,31 @@ public class InboundConnectorContextImpl extends AbstractConnectorContext
       case Object[] array -> redactElements(array, Arrays.asList(array), secrets, enclosing);
       default -> SecretUtil.hideSecretsFromMessage(String.valueOf(value), secrets);
     };
+  }
+
+  // the number types whose value can't change after it was checked
+  private static final Set<Class<?>> IMMUTABLE_NUMBERS =
+      Set.of(
+          Byte.class,
+          Short.class,
+          Integer.class,
+          Long.class,
+          Float.class,
+          Double.class,
+          BigInteger.class,
+          BigDecimal.class);
+
+  // a mutable number, such as an AtomicLong, is replaced by the value that was checked, so the
+  // caller changing it after reporting can't change what is kept
+  private static Object immutableNumber(Number number, String published) {
+    if (IMMUTABLE_NUMBERS.contains(number.getClass())) {
+      return number;
+    }
+    try {
+      return new BigDecimal(published);
+    } catch (NumberFormatException e) {
+      return published;
+    }
   }
 
   // the JSON form of a number, boolean or enum is its string form, or an enum's name
