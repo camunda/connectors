@@ -39,7 +39,7 @@ jobs:
       # agent's job gets the Anthropic key as a single-use wrapping token.
       id-token: write
     # No release tag exists yet; pinned to main.
-    uses: camunda/pr-review-agent/.github/workflows/pr-review.yml@5f18f24d68f10db918e957125c0720f4b655dfa6 # main
+    uses: camunda/pr-review-agent/.github/workflows/pr-review.yml@0856c661c9158c86b714fbe023329205eb79b70f # main
     with:
       config: idp-extraction
       force_shadow_mode: true
