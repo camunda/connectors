@@ -304,6 +304,7 @@ reference implementation and its wiring for the current exact procedure, and res
 `create(ChatModelConfiguration)`) and register it as a Spring bean; `ChatModelRegistryImpl`
 auto-collects every `ChatModelFactory` bean and routes each request to the one whose `supports`
 returns true ([`chat-model-spi.md`](../../aiagent-api/docs/chat-model-spi.md#the-chatmodel-provider-spi-adr-009)).
+A factory that creates an HTTP client MUST apply the configured proxy support, see the same document.
 
 **Native providers (v2).** A provider is a `ChatModelFactory` bean plus a `ChatModel`. Implement both
 with your own `ChatModelConfiguration` type from `request/v2`. Reference implementation:

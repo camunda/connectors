@@ -14,7 +14,10 @@ import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfigura
  * #supports} returns true.
  *
  * <p>A factory that creates an HTTP client MUST apply the configured proxy support, so that the
- * client honors the {@code CONNECTORS_HTTP_PROXY_*} and {@code CONNECTORS_HTTPS_PROXY_*} settings.
+ * client honors the {@code CONNECTOR_HTTP_PROXY_*} and {@code CONNECTOR_HTTPS_PROXY_*} settings.
+ * Use {@code AgenticAiHttpProxySupport} (module {@code agentic-ai-common}) or, for LangChain4j,
+ * {@code ChatModelHttpProxySupport}. {@code ProxySupportArchTest} enforces this for the providers
+ * in this repository.
  */
 public interface ChatModelFactory {
 
