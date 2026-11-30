@@ -62,7 +62,10 @@ class LocalToolCallExecutorTest {
           .withDocuments(
               AgentDocuments.empty()
                   .register(
-                      KNOWN_DOCUMENT, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
+                      List.of(
+                          AgentDocument.of(
+                              KNOWN_DOCUMENT,
+                              AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
 
   private static final ToolCall RUNTIME_CALL =
       new ToolCall("runtime-1", "getWeather", Map.of("city", "Berlin")).withKind(ToolKind.RUNTIME);

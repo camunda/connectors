@@ -1281,7 +1281,10 @@ class AgentConversationTurnInputComposerImplTest {
   private static AgentContext contextKnowing(Document document) {
     return CTX_WITH_CONVERSATION.withDocuments(
         AgentDocuments.empty()
-            .register(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
+            .register(
+                List.of(
+                    AgentDocument.of(
+                        document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
   }
 
   private ToolCallBatch.Entry loadingEntry(AgentDocumentId id) {

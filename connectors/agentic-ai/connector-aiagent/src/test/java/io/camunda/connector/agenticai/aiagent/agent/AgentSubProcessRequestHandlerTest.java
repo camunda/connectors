@@ -210,7 +210,11 @@ class AgentSubProcessRequestHandlerTest {
   private static final AgentContext CONTEXT_KNOWING_A_DOCUMENT =
       CONTEXT_WITH_DOCUMENTS.withDocuments(
           AgentDocuments.empty()
-              .register(KNOWN_DOCUMENT, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
+              .register(
+                  List.of(
+                      AgentDocument.of(
+                          KNOWN_DOCUMENT,
+                          AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
 
   /** A tool that asks the agent to add the content of the known document. */
   private static final RuntimeTool LOAD_DOCUMENT_TOOL =
@@ -2725,7 +2729,10 @@ class AgentSubProcessRequestHandlerTest {
     final var knowing =
         CONTEXT_WITH_DOCUMENTS.withDocuments(
             AgentDocuments.empty()
-                .register(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
+                .register(
+                    List.of(
+                        AgentDocument.of(
+                            document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
 
     final var run =
         runMixedBatchInTwoJobs(

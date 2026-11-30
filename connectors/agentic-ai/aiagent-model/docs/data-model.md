@@ -48,9 +48,9 @@ A document enters the conversation of an agent instance with the `documents` fea
 tools alike: it fails with an `UnsupportedDocumentReferenceException` that names the kind of the first document that is not
 a Camunda document and the place of the origin, and otherwise returns the agent documents to register, in order.
 `AgentDocuments` is immutable and insertion-ordered, the first registration of an id wins and a known id is never
-replaced; `register(Document, AgentDocumentOrigin)` and `register(List<AgentDocument>)` return the collection that holds the
+replaced; `register(List<AgentDocument>)` returns the collection that holds the
 documents. Registering a document whose id belongs to a different document, one the agent knows or one of the same batch,
-fails with an `AgentDocumentIdCollisionException` and a document that is not a Camunda document with an
+fails with an `AgentDocumentIdCollisionException`, and ingesting a document that is not a Camunda document fails with an
 `UnsupportedDocumentReferenceException`. Both are `ConnectorException`s that fail the job with their code (`ERROR_CODE`),
 `DOCUMENT_ID_COLLISION` and `UNSUPPORTED_DOCUMENT_REFERENCE` ([Error Codes](../../connector-aiagent/docs/error-codes.md)). Because it rides in `agentContext`, it is
 independent of the conversation store and the context window. The persisted conversation is not self-contained: the

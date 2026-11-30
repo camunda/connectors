@@ -56,7 +56,7 @@ class DocumentExpanderTest {
   }
 
   private static AgentDocuments agentDocumentsOf(Document document, AgentDocumentOrigin origin) {
-    return AgentDocuments.empty().register(document, origin);
+    return AgentDocuments.empty().register(List.of(AgentDocument.of(document, origin)));
   }
 
   private static UserMessage userMessage(Content... content) {

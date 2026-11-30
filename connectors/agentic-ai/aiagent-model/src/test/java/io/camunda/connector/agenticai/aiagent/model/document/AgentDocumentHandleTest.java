@@ -124,7 +124,7 @@ class AgentDocumentHandleTest {
   }
 
   private static AgentDocuments agentDocumentsOf(Document document, AgentDocumentOrigin origin) {
-    return AgentDocuments.empty().register(document, origin);
+    return AgentDocuments.empty().register(List.of(AgentDocument.of(document, origin)));
   }
 
   /** The text of the handle of the known document. */
