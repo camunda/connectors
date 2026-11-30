@@ -5,8 +5,7 @@
 
 ## Status
 
-**Draft**. Work in progress: the stored form of documents extends this ADR before it merges. Extends
-[ADR 018](018-document-flow.md), which stays as it is.
+**Accepted**. Extends [ADR 018](018-document-flow.md), which stays as it is.
 
 ## Context and Problem Statement
 
@@ -108,8 +107,7 @@ A document id collision and a document that is not a Camunda document fail the j
 
 ## Follow-up
 
-* **The stored form of documents.** It extends this ADR: the interface of the handling speaks documents only, the
-  handling moves to `aiagent.document`, and the entries of a tool call batch hold no fields per setting. Then decide
-  whether the handling opens as an extension point.
+* **The stored form of documents.** It is decided separately, together with the interface of the handling that
+  follows from it.
 * **Effects of runtime tools.** A runtime tool with document effects on an instance that does not track its documents
   fails only after it ran. A declaration of effects in the runtime tool SPI allows a check before the call.
