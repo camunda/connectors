@@ -49,6 +49,7 @@ the AI Agent Sub-process functions (`camunda.connector.agenticai.aiagent.job-wor
 | `camunda.connector.agenticai.aiagent.outbound-connector.enabled`  | `true`       | AI Agent Task connector (v1 and v2)     |
 | `camunda.connector.agenticai.aiagent.job-worker.enabled`          | `true`       | AI Agent Sub-process job worker (v1 and v2) |
 | `camunda.connector.agenticai.ad-hoc-tools-schema-resolver.enabled` | `true`     | Ad-Hoc Tools Schema connector     |
+| `camunda.connector.agenticai.tools.schema.argument-validation.enabled` | `true` | Compile and check of tool call arguments against the input schema in `ToolCallAdmission`; `false` logs a warning at startup |
 
 ## Key Configuration Defaults
 

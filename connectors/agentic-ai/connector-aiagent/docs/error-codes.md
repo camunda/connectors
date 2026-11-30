@@ -27,6 +27,7 @@ on).
 | `ERROR_CODE_AGENT_INSTANCE_CREATION_FAILED`             | `AGENT_INSTANCE_CREATION_FAILED`               | agent instance creation failed (retries exhausted or non-retryable)     |
 | `ERROR_CODE_AGENT_INSTANCE_UPDATE_FAILED`               | `AGENT_INSTANCE_UPDATE_FAILED`                 | agent instance update failed (retries exhausted or non-retryable)       |
 | `ERROR_CODE_RUNTIME_TOOL_NAME_CONFLICT`                 | `RUNTIME_TOOL_NAME_CONFLICT`                   | a tool of the process of an agent instance with the `runtimeTools` feature has the name of an enabled runtime tool |
+| `ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID`                  | `TOOL_INPUT_SCHEMA_INVALID`                    | the input schema of an offered tool does not compile, such as an invalid `pattern` or a `$ref` to a resource outside the schema; the job fails before the model call and the message names the tool and the schema error. Ways out: migrate the process instance to a process version with a fixed tool, edit the tool definitions in `agentContext.toolDefinitions` in Operate and retry the job, or turn the argument check off with `camunda.connector.agenticai.tools.schema.argument-validation.enabled=false` |
 | `ERROR_CODE_AGENT_INSTANCE_SUPERSEDED`                  | `AGENT_INSTANCE_SUPERSEDED`                    | a batched agent instance update was rejected because the job activation was superseded (zero retries) |
 
 Additional errors from `CamundaClientProcessDefinitionAdHocToolElementsResolver`:

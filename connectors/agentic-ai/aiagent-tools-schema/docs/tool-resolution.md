@@ -49,5 +49,5 @@ elements to another.
 - Parameter names are stripped of `toolCall.` prefix and validated (no dots, no `_meta`)
 - `schema` map from the parameter is used as base, with `type` and `description` overlaid
 - If `type` is unset, defaults to `"string"`
-- Required unless `options.required == false`
+- Required unless `options.required == false`. The agent rejects a call of the tool that misses a required parameter or whose arguments break the schema (see [agentic loop](../../docs/architecture/agentic-loop.md#what-happens-when-tools-complete))
 - Output: `{type: "object", properties: {...}, required: [...]}`

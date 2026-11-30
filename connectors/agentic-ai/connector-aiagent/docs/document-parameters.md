@@ -75,6 +75,10 @@ conversation and the history keep what the model sent.
 - **Admission.** `ToolCallAdmission` rejects a call with an invalid value: the call gets the sentences as its
   `ToolCall.rejection` and is never executed or activated (see
   [What Happens When Tools Complete](../../docs/architecture/agentic-loop.md#what-happens-when-tools-complete)).
+  Before the schema check of the call, `DocumentParameterResolver.withDecodedHandles` replaces each string that holds
+  a handle object by that object, so a handle sent as a JSON string passes the handle schema. A schema problem at or
+  below a document path that the resolver reports is left out, so the call gets the one text of the resolver for that
+  path.
 - **Process tools.** `AgentResponseHandlerImpl` replaces the handles of the calls that go to the process with
   `DocumentParameterResolver.resolveArguments`. It runs in the job of the admission, so an invalid value there is a
   defect and fails the job.
