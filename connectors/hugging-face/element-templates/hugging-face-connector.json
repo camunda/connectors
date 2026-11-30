@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name": "Run Inference on Hugging Face",
   "id": "io.camunda.connectors.HuggingFace.v1",
-  "version": 5,
+  "version": 6,
   "engines": {
     "camunda": "^8.11"
   },
@@ -231,7 +231,7 @@
       "id": "version",
       "label": "Version",
       "description": "Version of the element template",
-      "value": "5",
+      "value": "6",
       "group": "connector",
       "binding": {
         "key": "elementTemplateVersion",

@@ -138,13 +138,16 @@ class TemplateUnmappedInputsTest {
       })
   void serviceNowInputsTheRequestIsBuiltFromAreNotOptional(String templateFile, String names) {
     List<String> checked = List.of(names.split(","));
+    List<JsonNode> inputs = inputs(Path.of("../../" + templateFile));
     List<String> optional = new ArrayList<>();
-    for (JsonNode input : inputs(Path.of("../../" + templateFile))) {
+    for (JsonNode input : inputs) {
       if (checked.contains(name(input)) && input.path("optional").asBoolean()) {
         optional.add(name(input));
       }
     }
 
+    // A name that is not mapped at all falls back to the process variable as well.
+    assertThat(inputs.stream().map(TemplateUnmappedInputsTest::name).toList()).containsAll(checked);
     assertThat(optional).isEmpty();
   }
 
