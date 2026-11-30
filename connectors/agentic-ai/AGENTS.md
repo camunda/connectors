@@ -201,7 +201,7 @@ High-frequency traps (detail behind each link):
   the agent context. Gate a new public format or persisted state on an agent instance feature and keep the legacy path
   covered by `LegacyDocumentConversationTest`; tool call admission is the one exception.
   [`data-model.md`](aiagent-model/docs/data-model.md), [ADR 016](docs/adr/016-runtime-tools.md),
-  [ADR 018](docs/adr/018-document-flow.md).
+  [ADR 018](docs/adr/018-document-flow.md), [ADR 021](docs/adr/021-document-handling-per-agent-instance.md).
 - **Tool calls are admitted once, for every agent instance**: `ToolCallAdmission` sets `ToolCall.kind` and
   `ToolCall.rejection`; nothing computes them again, every conversation store keeps both, and a rejected call is never
   executed. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
