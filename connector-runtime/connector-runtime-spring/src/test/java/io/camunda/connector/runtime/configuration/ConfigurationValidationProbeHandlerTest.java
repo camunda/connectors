@@ -43,14 +43,14 @@ import org.junit.jupiter.api.Test;
 class ConfigurationValidationProbeHandlerTest {
 
   @Configuration(id = "test:credential:1", name = "Test credential")
-  record Credential(@NotBlank String user, String password) {}
+  record TestCredential(@NotBlank String user, String password) {}
 
   /** Answers from the password, so each test picks the validator's behavior through the input. */
-  static class CredentialValidator implements ConfigurationValidator<Credential> {
-    private Credential seen;
+  static class TestCredentialValidator implements ConfigurationValidator<TestCredential> {
+    private TestCredential seen;
 
     @Override
-    public ConfigurationValidationResult validate(Credential configuration) {
+    public ConfigurationValidationResult validate(TestCredential configuration) {
       seen = configuration;
       return switch (configuration.password()) {
         case "valid" -> ConfigurationValidationResult.success();
@@ -63,7 +63,7 @@ class ConfigurationValidationProbeHandlerTest {
     }
   }
 
-  private final CredentialValidator validator = new CredentialValidator();
+  private final TestCredentialValidator validator = new TestCredentialValidator();
   private final List<String> requestedSecrets = new ArrayList<>();
   private final List<SecretContext> secretContexts = new ArrayList<>();
   private final SecretProvider secretProvider =
