@@ -12,7 +12,7 @@
 
   <groupId>io.camunda.connector</groupId>
   <artifactId>connector-parent</artifactId>
-  <version>8.9.24-SNAPSHOT</version>
+  <version>8.9.25-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <name>Connectors Parent</name>
@@ -115,7 +115,7 @@ limitations under the License.</license.inlineheader>
     <version.spring-cloud-gcp-starter-logging>8.3.1</version.spring-cloud-gcp-starter-logging>
     <version.logback>1.6.8</version.logback>
 
-    <version.aws-sdk2>2.59.10</version.aws-sdk2>
+    <version.aws-sdk2>2.59.12</version.aws-sdk2>
     <version.aws-lambda-java-events>3.16.1</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
 
@@ -158,7 +158,7 @@ limitations under the License.</license.inlineheader>
     <version.kafka-clients>4.4.0</version.kafka-clients>
     <!-- CVE-2026-59949: lz4-java transitive override — remove once kafka-clients ships lz4-java >= 1.11.1
          Ref: https://nvd.nist.gov/vuln/detail/CVE-2026-59949 -->
-    <version.lz4-java>1.14.1</version.lz4-java>
+    <version.lz4-java>1.15.0</version.lz4-java>
     <!-- GHSA-vqvm-6237-5phf: dd-plist transitive override (via Apache Tika in
          connectors/embeddings-vector-database) — remove once Tika ships dd-plist >= 1.31
          Ref: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf -->
@@ -215,7 +215,7 @@ limitations under the License.</license.inlineheader>
 
     <!-- maven plugins (not managed by parent) -->
     <plugin.version.maven-enforcer-plugin>3.7.0</plugin.version.maven-enforcer-plugin>
-    <plugin.version.maven-exec-plugin>3.7.0</plugin.version.maven-exec-plugin>
+    <plugin.version.maven-exec-plugin>3.8.0</plugin.version.maven-exec-plugin>
     <plugin.version.maven-install-plugin>3.2.0</plugin.version.maven-install-plugin>
     <plugin.version.license>5.1.2</plugin.version.license>
     <plugin.version.license.codehaus>2.10.0</plugin.version.license.codehaus>
@@ -231,7 +231,7 @@ limitations under the License.</license.inlineheader>
 
     <!-- Released version that API-gated modules are compared against, see docs/api-compatibility.md.
          Bumped by the release workflow: main tracks the last released minor, stable branches the last patch. -->
-    <api.baseline.version>8.9.22</api.baseline.version>
+    <api.baseline.version>8.9.24</api.baseline.version>
     <maven.dependency.analyze.skip>false</maven.dependency.analyze.skip>
 
     <!-- false still builds the with-dependencies fat jars into target/, but does not install or deploy them -->
@@ -855,7 +855,7 @@ limitations under the License.</license.inlineheader>
       <dependency>
         <groupId>com.nimbusds</groupId>
         <artifactId>nimbus-jose-jwt</artifactId>
-        <version>10.10</version>
+        <version>10.11</version>
       </dependency>
 
       <!-- Fixes CWE-835 -->
@@ -1501,7 +1501,7 @@ See: https://github.com/open-telemetry/opentelemetry-java/security/advisories/GH
           <plugin>
             <groupId>org.codehaus.mojo</groupId>
             <artifactId>flatten-maven-plugin</artifactId>
-            <version>1.10.0</version>
+            <version>1.10.1</version>
             <configuration>
               <flattenMode>ossrh</flattenMode>
               <outputDirectory>${project.basedir}</outputDirectory>
