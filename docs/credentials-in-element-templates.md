@@ -290,7 +290,8 @@ There is no Java per connector. Instead:
     `isEmpty: true` on the chooser, and adds a twin bound to `relativeUrl` with the base part
     removed, gated with `isEmpty: false`. `HttpJsonRequest#getUrl()` concatenates the credential's
     `baseUrl` and the `relativeUrl`, so the `relativeUrl` must start with `/`. Trailing slashes of the
-    `baseUrl` are removed, so an admin-entered base URL can end with one. An inline `url` still wins.
+    `baseUrl` are removed, so an admin-entered base URL can end with one. An inline `url` is ignored when the credential
+    has a `baseUrl` and the task sends a `relativeUrl`.
   - The admin enters only what cannot be known. The credential type holds the rest as hidden
     constants that refer to the entered values with `${name}` placeholders, for example
     `baseUrl = https://${instance}.service-now.com` next to a visible `parameters.instance`, or
@@ -309,6 +310,18 @@ There is no Java per connector. Instead:
   FEEL deref of the credential's fields, which ADR-0004 removed.
 - The template `engines` must be `^8.11` or newer: an older runtime ignores the new input and
   sends no authentication.
+- Map every input the runtime reads by name, or a process variable of that name fills it. Zeebe
+  resolves an input the template does not map from the process instance, so a variable called `url`
+  would redirect a credential-bound request and send the credential's token there:
+  - The chooser is not `optional`. An empty chooser is then mapped without a source, which Zeebe
+    evaluates to null. An optional one is not mapped when empty.
+  - A hidden `authenticationConfiguration` input with the value `=null`, without a condition. That
+    is the REST connector's own credential input. The runtime prefers the service credential, but the
+    mapping keeps a process variable of that name out of the request altogether.
+  - When the template sends `relativeUrl`, also a hidden `url` input with the value `=null` and the
+    condition `isEmpty: false` on the chooser, next to the `relativeUrl` twins.
+
+  `TemplateUnmappedInputsTest` checks all three for every template with a chooser.
 - `HttpJsonRequest#serviceAuthenticationConfiguration` is `@TemplateProperty(ignore = true,
   type = Hidden)`. The explicit type is what makes the generator treat the field as a leaf so
   `ignore` applies; without it the generator expands the record into the REST template.

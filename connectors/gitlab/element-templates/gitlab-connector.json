@@ -76,7 +76,6 @@
       "id": "serviceAuthenticationConfiguration",
       "label": "Authentication credential",
       "tooltip": "Choose a reusable GitLab credential, or configure the one-time authentication below.",
-      "optional": true,
       "group": "endpoint",
       "binding": {
         "name": "serviceAuthenticationConfiguration",
@@ -84,6 +83,31 @@
       },
       "type": "Configuration",
       "configurationTemplate": "io.camunda.connectors:gitlab-authentication:1"
+    },
+    {
+      "id": "authenticationConfiguration",
+      "value": "=null",
+      "group": "endpoint",
+      "binding": {
+        "name": "authenticationConfiguration",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden"
+    },
+    {
+      "id": "urlWhenCredentialBound",
+      "value": "=null",
+      "group": "endpoint",
+      "binding": {
+        "name": "url",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden",
+      "condition": {
+        "property": "serviceAuthenticationConfiguration",
+        "isEmpty": false,
+        "type": "simple"
+      }
     },
     {
       "type": "Hidden",

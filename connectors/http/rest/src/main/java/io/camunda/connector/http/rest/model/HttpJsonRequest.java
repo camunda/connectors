@@ -72,15 +72,19 @@ public class HttpJsonRequest extends HttpCommonRequest {
   /**
    * Per-connector consumption of the bound authentication credential: when a credential
    * (configuration) is bound, its authentication takes precedence; the inline authentication is the
-   * fallback. Per-field inline override is not modeled because authentication is a whole object.
+   * fallback. Per-field inline override is not modeled because authentication is a whole object. A
+   * service credential comes before a REST credential: only the template of a connector for one
+   * known service binds it, and such a template fixes its endpoint and its credential. A REST
+   * credential next to it can only come from a process variable named {@code
+   * authenticationConfiguration}.
    */
   @Override
   public Authentication getAuthentication() {
-    if (authenticationConfiguration != null) {
-      return authenticationConfiguration.authentication();
-    }
     if (serviceAuthenticationConfiguration != null) {
       return serviceAuthenticationConfiguration.authentication();
+    }
+    if (authenticationConfiguration != null) {
+      return authenticationConfiguration.authentication();
     }
     return super.getAuthentication();
   }
@@ -106,27 +110,34 @@ public class HttpJsonRequest extends HttpCommonRequest {
   }
 
   /**
-   * The URL is the one place where the inline value wins over the credential rather than the other
-   * way round: the credential's URL is the endpoint it is bound to by default, but a process author
-   * who sets an inline URL on the task means it. Binding the credential and pointing the task
-   * elsewhere are both decisions of the same author, so no origin check constrains the override -
-   * for an OAuth credential, which need not carry a URL at all, the inline value is often the only
-   * source. As for the authentication, a bound REST credential takes precedence over a service
-   * credential, so the URL and the authentication never come from different credentials.
+   * A service credential that carries a base URL fixes the endpoint: the template sends only the
+   * relative URL of the operation, and an inline URL is ignored. The template knows the endpoint
+   * and the admin holds the base, so the task has nothing to override. An inline URL here could
+   * only come from the task's own mapping or from a process variable named {@code url}, and the
+   * credential's token would go there. The service credential also comes before a REST credential,
+   * as it does for the authentication, so the URL and the authentication never come from different
+   * credentials.
+   *
+   * <p>Otherwise the URL is the one place where the inline value wins over the credential rather
+   * than the other way round: the credential's URL is the endpoint it is bound to by default, but a
+   * process author who sets an inline URL on the task means it. Binding the credential and pointing
+   * the task elsewhere are both decisions of the same author, so no origin check constrains the
+   * override - for an OAuth credential, which need not carry a URL at all, the inline value is
+   * often the only source.
    */
   @Override
   public String getUrl() {
+    if (serviceAuthenticationConfiguration != null
+        && serviceAuthenticationConfiguration.baseUrl() != null
+        && relativeUrl != null) {
+      return serviceAuthenticationConfiguration.baseUrl() + relativeUrl;
+    }
     String inlineUrl = super.getUrl();
     if (inlineUrl != null && !inlineUrl.isBlank()) {
       return inlineUrl;
     }
     if (authenticationConfiguration != null) {
       return authenticationConfiguration.url();
-    }
-    if (serviceAuthenticationConfiguration != null
-        && serviceAuthenticationConfiguration.baseUrl() != null
-        && relativeUrl != null) {
-      return serviceAuthenticationConfiguration.baseUrl() + relativeUrl;
     }
     return null;
   }

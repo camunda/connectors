@@ -73,7 +73,6 @@
       "id": "serviceAuthenticationConfiguration",
       "label": "Authentication credential",
       "tooltip": "Choose a reusable WhatsApp credential, or configure the one-time access token below.",
-      "optional": true,
       "group": "authentication",
       "binding": {
         "name": "serviceAuthenticationConfiguration",
@@ -81,6 +80,16 @@
       },
       "type": "Configuration",
       "configurationTemplate": "io.camunda.connectors:whatsapp-authentication:1"
+    },
+    {
+      "id": "authenticationConfiguration",
+      "value": "=null",
+      "group": "authentication",
+      "binding": {
+        "name": "authenticationConfiguration",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden"
     },
     {
       "label": "Access token",
