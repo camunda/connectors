@@ -598,10 +598,10 @@ public class GenerateElementTemplate {
   }
 
   /**
-   * The reusable credential chooser, then the inline token as a fallback, then the account URL. The
-   * generator's inline properties (the bearer type as hidden constants, and the token itself) are
-   * kept but hidden once a credential is bound. The account URL stays visible: the credential holds
-   * only the token.
+   * The reusable credential chooser, then the inline token and the account URL as a fallback. The
+   * generator's inline properties (the bearer type as hidden constants, and the token itself) and
+   * the account URL are hidden once a credential is bound: the credential holds both the token and
+   * the account URL.
    */
   private static List<Property> authenticationProperties(ElementTemplate raw, Property accountUrl) {
     List<Property> result = new ArrayList<>();
