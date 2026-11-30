@@ -13,8 +13,16 @@ package io.camunda.connector.agenticai.aiagent.api.chatmodel;
  */
 public interface ChatModel extends AutoCloseable {
 
+  /**
+   * Sends the request to the provider and returns the result of this round-trip.
+   *
+   * @param request the execution context and the conversation to send
+   * @return the assistant message and the metrics of the round-trip
+   * @throws ChatModelRejectedException when the provider rejects the request for a known reason
+   */
   ChatResult execute(ChatRequest request);
 
+  /** Releases the resources of this chat model. It does not declare a checked exception. */
   @Override
   void close();
 }

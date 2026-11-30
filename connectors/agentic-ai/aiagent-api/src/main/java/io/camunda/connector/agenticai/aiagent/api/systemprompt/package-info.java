@@ -4,6 +4,7 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
+/** The SPI to add text to the system prompt of the AI Agent. */
 @NullMarked
 package io.camunda.connector.agenticai.aiagent.api.systemprompt;
 

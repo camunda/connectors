@@ -4,6 +4,9 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
+/**
+ * The configuration of an agent request: prompts, documents, memory, limits, events and response.
+ */
 @NullMarked
 package io.camunda.connector.agenticai.aiagent.model.request;
 

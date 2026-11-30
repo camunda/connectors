@@ -257,6 +257,15 @@ are skipped. Fix a finding, or suppress it with `@SuppressWarnings("<CheckName>"
 on the narrowest scope plus a comment stating why. NullAway checks only `main` code: tests pass `null` on purpose
 to check validation.
 
+### Javadoc
+
+`aiagent-api` and `aiagent-model` are the extension API: every public member needs a Javadoc, and a Javadoc warning
+fails the CI check. Run it before you push a change to either module:
+
+```bash
+./mvnw compile javadoc:javadoc-no-fork -Dquickly -pl connectors/agentic-ai/aiagent-api,connectors/agentic-ai/aiagent-model
+```
+
 ### Definition of Done
 
 Before claiming a change is complete:

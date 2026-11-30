@@ -35,6 +35,10 @@ public record AgentMetadata(
     Map<Integer, String> configurationFingerprintHistory)
     implements AgentMetadataBuilder.With {
 
+  /**
+   * Creates the metadata. A {@code null} {@code configurationFingerprintHistory} becomes an empty
+   * map; any other value is copied.
+   */
   public AgentMetadata {
     // Jackson binds a missing JSON field to null for a pre-existing persisted AgentContext whose
     // metadata was written before this field was introduced.
@@ -47,6 +51,11 @@ public record AgentMetadata(
   /**
    * Convenience constructor for callers that don't care about {@link
    * #configurationFingerprintHistory()} (e.g. most existing tests); defaults it to empty.
+   *
+   * @param processDefinitionKey the key of the process definition this agent was initialized with
+   * @param processInstanceKey the key of the process instance this agent is executing in
+   * @param agentInstanceKey the key of the agent instance created on the engine, if any
+   * @param lastIterationKey the highest turn iterationKey persisted so far, if any
    */
   public AgentMetadata(
       Long processDefinitionKey,
@@ -56,6 +65,13 @@ public record AgentMetadata(
     this(processDefinitionKey, processInstanceKey, agentInstanceKey, lastIterationKey, Map.of());
   }
 
+  /**
+   * Creates the metadata for the process definition and process instance of the given job, without
+   * an agent instance key, a last iteration key or a fingerprint history.
+   *
+   * @param jobContext the job context
+   * @return the metadata of the job
+   */
   public static AgentMetadata of(JobContext jobContext) {
     return new AgentMetadata(
         jobContext.getProcessDefinitionKey(),
@@ -68,6 +84,9 @@ public record AgentMetadata(
   /**
    * Returns the {@link AgentConfiguration#fingerprint()} that was effective as of the given
    * iteration, or {@code null} if none is recorded at or before it.
+   *
+   * @param iterationKey the turn iterationKey
+   * @return the fingerprint effective at the given iteration, or {@code null} if none is recorded
    */
   public @Nullable String configurationFingerprintAt(int iterationKey) {
     return configurationFingerprintHistory.entrySet().stream()

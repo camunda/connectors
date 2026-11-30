@@ -14,9 +14,21 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
+/** A prompt of the agent. */
 public interface PromptConfiguration {
+
+  /**
+   * The text of the prompt.
+   *
+   * @return the prompt text
+   */
   String prompt();
 
+  /**
+   * The system prompt of the agent.
+   *
+   * @param prompt the system prompt text
+   */
   record SystemPromptConfiguration(
       @NotBlank
           @FEEL
@@ -37,6 +49,12 @@ public interface PromptConfiguration {
 """;
   }
 
+  /**
+   * The user prompt of the agent and its documents.
+   *
+   * @param prompt the user prompt text
+   * @param documents the documents added to the user prompt, or {@code null}
+   */
   record UserPromptConfiguration(
       @NotBlank
           @FEEL

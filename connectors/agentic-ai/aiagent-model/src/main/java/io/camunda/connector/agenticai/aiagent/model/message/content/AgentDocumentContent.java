@@ -53,6 +53,11 @@ public record AgentDocumentContent(
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @Nullable Map<String, Object> metadata)
     implements Content {
 
+  /**
+   * Creates the block. A {@code null} {@code delivery} becomes {@link DocumentDelivery#REFERENCE}.
+   *
+   * @throws IllegalArgumentException if {@code id} is {@code null}
+   */
   public AgentDocumentContent {
     if (id == null) {
       throw new IllegalArgumentException("Document id cannot be null or empty");
@@ -62,12 +67,22 @@ public record AgentDocumentContent(
     }
   }
 
-  /** The block of the document with the delivery {@link DocumentDelivery#REFERENCE}. */
+  /**
+   * The block of the document with the delivery {@link DocumentDelivery#REFERENCE}.
+   *
+   * @param id the stable id of the document
+   * @return the block, without metadata
+   */
   public static AgentDocumentContent of(AgentDocumentId id) {
     return new AgentDocumentContent(id, DocumentDelivery.REFERENCE, null);
   }
 
-  /** Returns the block with the given delivery. */
+  /**
+   * Returns the block with the given delivery.
+   *
+   * @param delivery how the document reaches the model
+   * @return a new block with the same id and metadata
+   */
   public AgentDocumentContent withDelivery(DocumentDelivery delivery) {
     return new AgentDocumentContent(id, delivery, metadata);
   }

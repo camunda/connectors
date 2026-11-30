@@ -10,6 +10,10 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.util.Map;
 
+/**
+ * A message of the conversation. It is serialized with the discriminator {@code role}: {@code
+ * system}, {@code assistant}, {@code user} or {@code tool_call_result}.
+ */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "role")
 @JsonSubTypes({
   @JsonSubTypes.Type(value = SystemMessage.class, name = "system"),
@@ -19,8 +23,17 @@ import java.util.Map;
 })
 public interface Message {
 
-  /** Self-generated id (UUIDv7), independent of any provider id. Stable across persistence. */
+  /**
+   * Self-generated id (UUIDv7), independent of any provider id. Stable across persistence.
+   *
+   * @return the id of the message
+   */
   MessageId id();
 
+  /**
+   * The metadata of the message.
+   *
+   * @return the metadata
+   */
   Map<String, Object> metadata();
 }

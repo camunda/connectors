@@ -11,10 +11,22 @@ import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 
+/**
+ * Resolves a gateway tool definition for each element whose {@link #GATEWAY_TYPE_EXTENSION}
+ * property equals the gateway type of this resolver. The definition has the gateway type as its
+ * type, the element ID as its name, and the element documentation as its description. When the
+ * documentation is missing or blank, the description is the element name.
+ */
 public class TypePropertyBasedGatewayToolDefinitionResolver
     implements GatewayToolDefinitionResolver {
   private final String gatewayType;
 
+  /**
+   * Creates the resolver for one gateway type.
+   *
+   * @param gatewayType the gateway type to match
+   * @throws IllegalArgumentException if {@code gatewayType} is {@code null} or blank
+   */
   public TypePropertyBasedGatewayToolDefinitionResolver(String gatewayType) {
     if (StringUtils.isBlank(gatewayType)) {
       throw new IllegalArgumentException("Gateway type must not be null or empty");

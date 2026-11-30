@@ -10,6 +10,10 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.util.Map;
 
+/**
+ * A content block of a message. It is serialized with the discriminator {@code type}: {@code text},
+ * {@code document}, {@code agent_document}, {@code object}, {@code reasoning} or {@code provider}.
+ */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
   @JsonSubTypes.Type(value = TextContent.class, name = "text"),
@@ -26,5 +30,11 @@ public sealed interface Content
         ObjectContent,
         ReasoningContent,
         ProviderContent {
+
+  /**
+   * The metadata of the content block.
+   *
+   * @return the metadata
+   */
   Map<String, Object> metadata();
 }

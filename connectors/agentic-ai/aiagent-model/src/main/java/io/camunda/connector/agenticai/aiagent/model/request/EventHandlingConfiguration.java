@@ -9,6 +9,11 @@ package io.camunda.connector.agenticai.aiagent.model.request;
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
 import jakarta.validation.constraints.NotNull;
 
+/**
+ * How the agent handles the result of an event sub-process.
+ *
+ * @param behavior what the agent does with the tool calls that have no result yet
+ */
 public record EventHandlingConfiguration(
     @TemplateProperty(
             label = "Event handling behavior",
@@ -27,8 +32,11 @@ public record EventHandlingConfiguration(
         @NotNull
         EventHandlingBehavior behavior) {
 
+  /** What the agent does with the tool calls that have no result when an event arrives. */
   public enum EventHandlingBehavior {
+    /** The agent waits for the results of the tool calls. */
     WAIT_FOR_TOOL_CALL_RESULTS,
+    /** The agent gives each tool call without a result a canceled result. */
     INTERRUPT_TOOL_CALLS
   }
 }

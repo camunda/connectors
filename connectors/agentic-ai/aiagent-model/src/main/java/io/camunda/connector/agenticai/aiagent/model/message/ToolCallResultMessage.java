@@ -15,6 +15,13 @@ import io.soabase.recordbuilder.core.RecordBuilder;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * A message that holds the results of tool calls.
+ *
+ * @param id the self-generated id of the message
+ * @param results the results of the tool calls
+ * @param metadata the metadata of the message
+ */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCallResultMessage.ToolCallResultMessageJacksonProxyBuilder.class)
 public record ToolCallResultMessage(
@@ -23,11 +30,21 @@ public record ToolCallResultMessage(
     @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, Object> metadata)
     implements ToolCallResultMessageBuilder.With, Message {
 
+  /**
+   * A new builder for a tool call result message.
+   *
+   * @return the builder
+   */
   public static ToolCallResultMessageBuilder builder() {
     return ToolCallResultMessageBuilder.builder();
   }
 
+  /** The builder that Jackson uses to deserialize a tool call result message. */
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultMessageJacksonProxyBuilder
-      extends ToolCallResultMessageBuilder {}
+      extends ToolCallResultMessageBuilder {
+
+    /** Creates the builder. */
+    public ToolCallResultMessageJacksonProxyBuilder() {}
+  }
 }

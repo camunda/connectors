@@ -16,6 +16,7 @@ import io.camunda.connector.generator.java.annotation.TemplateSubType;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
+/** The format of the model response: text or JSON. */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
   @JsonSubTypes.Type(
@@ -32,6 +33,13 @@ import org.jspecify.annotations.Nullable;
     description = "Specify the response format. Support for JSON mode varies by provider.",
     defaultValue = "text")
 public sealed interface ResponseFormatConfiguration {
+
+  /**
+   * A text response.
+   *
+   * @param parseJson whether the agent tries to parse the response text as a JSON object, or {@code
+   *     null}
+   */
   @TemplateSubType(id = "text", label = "Text")
   record TextResponseFormatConfiguration(
       @TemplateProperty(
@@ -49,6 +57,13 @@ public sealed interface ResponseFormatConfiguration {
           @Nullable Boolean parseJson)
       implements ResponseFormatConfiguration {}
 
+  /**
+   * A JSON response.
+   *
+   * @param schema the JSON Schema the model is asked to follow, or {@code null}
+   * @param schemaName the name of the schema. A missing or blank value is {@link
+   *     #DEFAULT_SCHEMA_NAME}.
+   */
   @TemplateSubType(id = "json", label = "JSON")
   record JsonResponseFormatConfiguration(
       @FEEL
@@ -78,6 +93,7 @@ public sealed interface ResponseFormatConfiguration {
 
     public static final String DEFAULT_SCHEMA_NAME = "Response";
 
+    /** Creates the configuration and sets a missing or blank schema name to the default. */
     public JsonResponseFormatConfiguration {
       if (schemaName == null || schemaName.isBlank()) {
         schemaName = DEFAULT_SCHEMA_NAME;
@@ -88,6 +104,8 @@ public sealed interface ResponseFormatConfiguration {
      * {@code false} both when no schema was configured ({@code null}) and when one was configured
      * as an empty object ({@code ={}} via FEEL) -- an empty schema constrains nothing, so it's
      * treated the same as no schema at all.
+     *
+     * @return {@code true} if the schema has at least one entry
      */
     public boolean hasSchema() {
       return schema != null && !schema.isEmpty();

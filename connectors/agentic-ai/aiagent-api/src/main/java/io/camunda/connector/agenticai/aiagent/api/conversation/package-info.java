@@ -4,6 +4,7 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
+/** The conversation store SPI: a store loads and stores the messages of an agent conversation. */
 @NullMarked
 package io.camunda.connector.agenticai.aiagent.api.conversation;
 

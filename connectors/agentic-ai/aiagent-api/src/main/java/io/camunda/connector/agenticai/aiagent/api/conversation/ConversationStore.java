@@ -25,12 +25,21 @@ import io.camunda.connector.api.outbound.JobCompletionFailure;
  * @see ConversationContext
  */
 public interface ConversationStore {
+  /**
+   * The type of this store. The agent selects a store by this value.
+   *
+   * @return the type of this store
+   */
   String type();
 
   /**
    * Creates a new session for a single agent turn. The caller manages the session lifecycle via
    * try-with-resources. Implementations may allocate external resources (connections, clients)
    * here; they will be released when {@link ConversationSession#close()} is called.
+   *
+   * @param executionContext the input of the current agent invocation
+   * @param agentContext the current agent context
+   * @return a new session
    */
   ConversationSession createSession(
       AgentExecutionContext executionContext, AgentContext agentContext);
@@ -41,6 +50,11 @@ public interface ConversationStore {
    *
    * <p>Receives the same execution context as {@link #createSession} so implementations can create
    * a temporary session for post-commit actions if needed.
+   *
+   * <p>The default implementation does nothing.
+   *
+   * @param executionContext the input of the current agent invocation
+   * @param committedContext the agent context of the accepted job completion
    */
   default void onJobCompleted(
       AgentExecutionContext executionContext, AgentContext committedContext) {}
@@ -51,6 +65,12 @@ public interface ConversationStore {
    *
    * <p>Receives the same execution context as {@link #createSession} so implementations can create
    * a temporary session for compensation if needed.
+   *
+   * <p>The default implementation does nothing.
+   *
+   * @param executionContext the input of the current agent invocation
+   * @param failedContext the agent context of the job completion that was not accepted
+   * @param failure the reason why the job completion failed
    */
   default void onJobCompletionFailed(
       AgentExecutionContext executionContext,

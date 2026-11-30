@@ -20,11 +20,21 @@ import org.jspecify.annotations.Nullable;
  */
 public class UnsupportedDocumentReferenceException extends IllegalArgumentException {
 
+  /**
+   * Creates the exception with the given message.
+   *
+   * @param message the message
+   */
   public UnsupportedDocumentReferenceException(String message) {
     super(message);
   }
 
-  /** The exception for a document of the user prompt. */
+  /**
+   * The exception for a document of the user prompt.
+   *
+   * @param document the unsupported document
+   * @return the exception
+   */
   public static UnsupportedDocumentReferenceException inUserPrompt(Document document) {
     return in("the user prompt", document);
   }
@@ -33,6 +43,8 @@ public class UnsupportedDocumentReferenceException extends IllegalArgumentExcept
    * The exception for a document of the result of a tool call.
    *
    * @param toolName the name of the tool, if the result has one
+   * @param document the unsupported document
+   * @return the exception
    */
   public static UnsupportedDocumentReferenceException inToolCallResult(
       @Nullable String toolName, Document document) {
@@ -43,7 +55,12 @@ public class UnsupportedDocumentReferenceException extends IllegalArgumentExcept
         document);
   }
 
-  /** The exception for a document of an event. */
+  /**
+   * The exception for a document of an event.
+   *
+   * @param document the unsupported document
+   * @return the exception
+   */
   public static UnsupportedDocumentReferenceException inEvent(Document document) {
     return in("an event", document);
   }

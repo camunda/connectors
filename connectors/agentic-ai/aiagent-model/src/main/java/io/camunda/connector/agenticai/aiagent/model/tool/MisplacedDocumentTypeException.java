@@ -12,6 +12,11 @@ package io.camunda.connector.agenticai.aiagent.model.tool;
  */
 public class MisplacedDocumentTypeException extends RuntimeException {
 
+  /**
+   * Creates the exception.
+   *
+   * @param parameterName the name of the parameter, or {@code items} for the items of an array
+   */
   public MisplacedDocumentTypeException(String parameterName) {
     super(
         "Parameter '%s': The type 'document' can only be the type of a parameter, of the items of an array or of an object property. Use a separate parameter for a document."

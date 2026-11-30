@@ -15,6 +15,12 @@ import org.jspecify.annotations.Nullable;
  */
 public final class GuardrailInterventionException extends ChatModelRejectedException {
 
+  /**
+   * Creates the exception.
+   *
+   * @param message the message
+   * @param partialResult the result that the provider built before the rejection, or {@code null}
+   */
   public GuardrailInterventionException(String message, @Nullable PartialResult partialResult) {
     super(message, partialResult);
   }

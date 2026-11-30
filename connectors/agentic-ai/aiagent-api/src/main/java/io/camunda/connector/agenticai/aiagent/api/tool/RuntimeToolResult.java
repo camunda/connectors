@@ -36,7 +36,12 @@ import java.util.Objects;
 @Experimental
 public sealed interface RuntimeToolResult {
 
-  /** A successful result with a text as its content; a blank text gives no content. */
+  /**
+   * A successful result with a text as its content; a blank text gives no content.
+   *
+   * @param text the text, not {@code null}
+   * @return the result
+   */
   static Success success(String text) {
     return new Success(ToolCallResultContent.contentFromObject(Objects.requireNonNull(text)));
   }
@@ -44,6 +49,9 @@ public sealed interface RuntimeToolResult {
   /**
    * A successful result with the given blocks as its content, in the order the model reads them:
    * text, objects and documents.
+   *
+   * @param content the content blocks
+   * @return the result
    */
   static Success success(List<Content> content) {
     return new Success(content);
@@ -52,11 +60,19 @@ public sealed interface RuntimeToolResult {
   /**
    * An error result for a failure the model can act on. {@code message} is what the model reads, so
    * it says what to change; a blank message gives the text "The tool failed.".
+   *
+   * @param message the message that the model reads
+   * @return the result
    */
   static RuntimeToolResult error(String message) {
     return new Error(message);
   }
 
+  /**
+   * The content that the model reads as the tool result.
+   *
+   * @return the content blocks
+   */
   List<Content> content();
 
   /**
@@ -67,12 +83,22 @@ public sealed interface RuntimeToolResult {
    */
   record Success(List<Content> content, List<ToolCallEffect> effects) implements RuntimeToolResult {
 
+    /**
+     * Creates the result with unmodifiable copies of both lists.
+     *
+     * @param content the content the model reads as the tool result
+     * @param effects what the agent does besides, in the order they were added
+     */
     public Success {
       content = List.copyOf(content);
       effects = List.copyOf(effects);
     }
 
-    /** A successful result without effects. */
+    /**
+     * A successful result without effects.
+     *
+     * @param content the content the model reads as the tool result
+     */
     public Success(List<Content> content) {
       this(content, List.of());
     }
@@ -80,6 +106,9 @@ public sealed interface RuntimeToolResult {
     /**
      * Returns a copy with {@code effect} added after the effects of this result, for example {@code
      * success(text).withEffect(ToolCallEffect.addDocumentContent(id))}.
+     *
+     * @param effect the effect to add, not {@code null}
+     * @return the changed copy
      */
     public Success withEffect(ToolCallEffect effect) {
       final var updated = new ArrayList<>(effects);
@@ -89,11 +118,22 @@ public sealed interface RuntimeToolResult {
   }
 
   // the SPI names the variants Success and Error; callers use RuntimeToolResult.Error
+  /**
+   * An error result. Its content is the message as text, or "The tool failed." when the message is
+   * blank.
+   *
+   * @param message the message that the model reads
+   */
   @SuppressWarnings("AvoidCommonTypeNames")
   record Error(String message) implements RuntimeToolResult {
 
     private static final String BLANK_MESSAGE = "The tool failed.";
 
+    /**
+     * Creates the error result.
+     *
+     * @param message the message that the model reads, not {@code null}
+     */
     public Error {
       Objects.requireNonNull(message);
     }

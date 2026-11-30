@@ -16,16 +16,34 @@ import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
  */
 public sealed interface ChatResult {
 
+  /**
+   * The assistant message that the provider produced in this round-trip.
+   *
+   * @return the assistant message
+   */
   AssistantMessage assistantMessage();
 
+  /**
+   * The metrics of this round-trip.
+   *
+   * @return the metrics
+   */
   AgentMetrics metrics();
 
-  /** The round-trip finished the agent's turn; no further model call is needed for it. */
+  /**
+   * The round-trip finished the agent's turn; no further model call is needed for it.
+   *
+   * @param assistantMessage the assistant message of the round-trip
+   * @param metrics the metrics of the round-trip
+   */
   record Completed(AssistantMessage assistantMessage, AgentMetrics metrics) implements ChatResult {}
 
   /**
    * The provider paused mid-turn (e.g. Anthropic's {@code pause_turn} stop reason) and must be
    * called again — without new user/tool input — to continue producing the same logical turn.
+   *
+   * @param assistantMessage the assistant message of the round-trip
+   * @param metrics the metrics of the round-trip
    */
   record Continuation(AssistantMessage assistantMessage, AgentMetrics metrics)
       implements ChatResult {}

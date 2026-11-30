@@ -54,6 +54,8 @@ public interface RuntimeTool {
    *
    * <p>Build the schema with maps of a stable key order, such as {@link java.util.LinkedHashMap},
    * not {@link java.util.Map#of}, which serializes differently in different JVMs.
+   *
+   * @return the tool definition
    */
   ToolDefinition definition();
 
@@ -70,6 +72,9 @@ public interface RuntimeTool {
    * RuntimeToolContext#agentContext()}) when the tool has a document parameter or returns the
    * effect {@link ToolCallEffect.AddDocumentContent} or {@link
    * ToolCallEffect.SelectResponseDocument}. Otherwise the job fails.
+   *
+   * @param context the agent as of the job or the call
+   * @return {@code true} when the tool is enabled; the default implementation returns {@code true}
    */
   default boolean isEnabled(RuntimeToolContext context) {
     return true;
@@ -79,6 +84,8 @@ public interface RuntimeTool {
    * Handles {@code call}, only when the tool is enabled. A {@link RuntimeToolException} becomes an
    * error result; any other exception fails the job.
    *
+   * @param context the agent as of the call
+   * @param call the call of the model
    * @return the result, never {@code null}
    */
   RuntimeToolResult call(RuntimeToolContext context, RuntimeToolCall call);

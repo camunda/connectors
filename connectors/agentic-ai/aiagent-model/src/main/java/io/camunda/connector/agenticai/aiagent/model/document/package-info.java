@@ -4,6 +4,7 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
+/** The documents the agent knows, how it addresses them and how they reach the model. */
 @NullMarked
 package io.camunda.connector.agenticai.aiagent.model.document;
 

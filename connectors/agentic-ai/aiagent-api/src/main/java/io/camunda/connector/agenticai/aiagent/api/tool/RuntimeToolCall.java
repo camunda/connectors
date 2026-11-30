@@ -17,8 +17,18 @@ import java.util.Map;
 @Experimental
 public interface RuntimeToolCall {
 
+  /**
+   * The id of this call.
+   *
+   * @return the id
+   */
   String id();
 
+  /**
+   * The name of the called tool.
+   *
+   * @return the tool name
+   */
   String name();
 
   /**
@@ -27,6 +37,8 @@ public interface RuntimeToolCall {
    * an agent instance with the {@code documents} feature, a document parameter holds the {@link
    * AgentDocumentId} of the document instead; in an instance without the feature, it holds the JSON
    * value the model sent.
+   *
+   * @return the arguments
    */
   Map<String, Object> arguments();
 
@@ -35,6 +47,9 @@ public interface RuntimeToolCall {
    * per argument. Bind a document parameter to an {@link AgentDocumentId} property. Properties
    * without an argument are {@code null}, arguments without a property are ignored.
    *
+   * @param <A> the type to bind to
+   * @param type the class of the record or bean
+   * @return the bound arguments
    * @throws RuntimeToolException if the arguments do not fit {@code type}, which gives the call an
    *     error result
    */

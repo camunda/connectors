@@ -17,5 +17,8 @@ import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
  * expands every such block into the handle text of its document and, where the document is
  * delivered as content, the document, before it builds the request. A chat model does not need to
  * handle the block.
+ *
+ * @param executionContext the input of the current agent invocation
+ * @param snapshot the conversation to send to the provider
  */
 public record ChatRequest(AgentExecutionContext executionContext, ConversationSnapshot snapshot) {}

@@ -48,6 +48,9 @@ public class ConversationContextTypeResolverBuilder extends StdTypeResolverBuild
    */
   private static final int MAX_PROVIDER_ERRORS = 100;
 
+  /** Creates a type resolver builder. */
+  public ConversationContextTypeResolverBuilder() {}
+
   private static final class Discovered {
     private static final List<NamedType> SUBTYPES =
         discoverSubtypes(ConversationContextSubtypes.class.getClassLoader());

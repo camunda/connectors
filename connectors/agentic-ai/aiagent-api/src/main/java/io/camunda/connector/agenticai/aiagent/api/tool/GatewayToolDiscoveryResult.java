@@ -10,5 +10,11 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import java.util.List;
 
+/**
+ * The result of handling the tool discovery results of all gateway tool handlers.
+ *
+ * @param agentContext the agent context with the discovered tool definitions
+ * @param remainingToolCallResults the tool call results that are not tool discovery results
+ */
 public record GatewayToolDiscoveryResult(
     AgentContext agentContext, List<ToolCallResult> remainingToolCallResults) {}

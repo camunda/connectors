@@ -23,5 +23,10 @@ import com.fasterxml.jackson.databind.annotation.JsonTypeResolver;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonTypeResolver(ConversationContextTypeResolverBuilder.class)
 public interface ConversationContext {
+  /**
+   * Returns the identifier of the conversation.
+   *
+   * @return the conversation identifier
+   */
   String conversationId();
 }

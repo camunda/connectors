@@ -33,6 +33,13 @@ public final class ContentTreeDocumentWalker {
 
   private ContentTreeDocumentWalker() {}
 
+  /**
+   * Collects the documents in the content tree, in the order the walk finds them.
+   *
+   * @param content the root of the content tree, or {@code null}
+   * @return the documents in the tree, or an empty list when the content is {@code null} or holds
+   *     no document
+   */
   public static List<Document> extractDocumentsFromContent(@Nullable Object content) {
     if (content == null) {
       return List.of();

@@ -34,6 +34,11 @@ public sealed interface AgentDocumentOrigin {
    * @param messageId the id of the user message that holds the document
    */
   record UserMessage(MessageId messageId) implements AgentDocumentOrigin {
+    /**
+     * Creates the origin.
+     *
+     * @throws NullPointerException if {@code messageId} is {@code null}
+     */
     public UserMessage {
       Objects.requireNonNull(messageId, "messageId must not be null");
     }
@@ -45,6 +50,11 @@ public sealed interface AgentDocumentOrigin {
    * @param messageId the id of the user message of the event that holds the document
    */
   record Event(MessageId messageId) implements AgentDocumentOrigin {
+    /**
+     * Creates the origin.
+     *
+     * @throws NullPointerException if {@code messageId} is {@code null}
+     */
     public Event {
       Objects.requireNonNull(messageId, "messageId must not be null");
     }
@@ -59,14 +69,33 @@ public sealed interface AgentDocumentOrigin {
   record ToolCall(@Nullable String toolName, @Nullable String toolCallId)
       implements AgentDocumentOrigin {}
 
+  /**
+   * The origin for a document of the user prompt.
+   *
+   * @param messageId the id of the user message that holds the document
+   * @return a {@link UserMessage} origin
+   */
   static AgentDocumentOrigin userMessage(MessageId messageId) {
     return new UserMessage(messageId);
   }
 
+  /**
+   * The origin for a document of event data.
+   *
+   * @param messageId the id of the user message of the event that holds the document
+   * @return an {@link Event} origin
+   */
   static AgentDocumentOrigin event(MessageId messageId) {
     return new Event(messageId);
   }
 
+  /**
+   * The origin for a document that a tool call returned.
+   *
+   * @param toolName the name of the tool that returned the document
+   * @param toolCallId the id of the tool call that returned the document
+   * @return a {@link ToolCall} origin
+   */
   static AgentDocumentOrigin toolCall(@Nullable String toolName, @Nullable String toolCallId) {
     return new ToolCall(toolName, toolCallId);
   }

@@ -9,6 +9,10 @@ package io.camunda.connector.agenticai.aiagent.model.request;
 /** Configuration of a conversation store, identified by the type of store which handles it. */
 public interface ConversationStoreConfiguration {
 
-  /** The type identifier of the conversation store this configuration is meant for. */
+  /**
+   * The type identifier of the conversation store this configuration is meant for.
+   *
+   * @return the store type
+   */
   String storeType();
 }

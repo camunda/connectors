@@ -24,9 +24,19 @@ import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfigura
  */
 public interface ChatModelFactory {
 
-  /** Whether this factory can serve the given configuration. */
+  /**
+   * Whether this factory can serve the given configuration.
+   *
+   * @param configuration the chat model configuration of the agent
+   * @return {@code true} when this factory can create a chat model for the configuration
+   */
   boolean supports(ChatModelConfiguration configuration);
 
-  /** Builds the chat model. Only called when {@link #supports(ChatModelConfiguration)} is true. */
+  /**
+   * Builds the chat model. Only called when {@link #supports(ChatModelConfiguration)} is true.
+   *
+   * @param configuration the chat model configuration of the agent
+   * @return a new chat model for the configuration
+   */
   ChatModel create(ChatModelConfiguration configuration);
 }

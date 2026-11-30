@@ -11,6 +11,14 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
+/**
+ * The reasoning of the model, in the form of the provider that returned it.
+ *
+ * @param provider the id of the provider that returned the reasoning
+ * @param payload the provider-specific reasoning
+ * @param text a readable form of the reasoning, if any
+ * @param metadata the metadata of the content block
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ReasoningContent(
     String provider,
@@ -19,12 +27,25 @@ public record ReasoningContent(
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @Nullable Map<String, Object> metadata)
     implements Content {
 
+  /**
+   * Creates the block.
+   *
+   * @throws IllegalArgumentException if {@code payload} is {@code null}
+   */
   public ReasoningContent {
     if (payload == null) {
       throw new IllegalArgumentException("Payload cannot be null");
     }
   }
 
+  /**
+   * The block of the given payload, without text and with empty metadata.
+   *
+   * @param provider the id of the provider that returned the reasoning
+   * @param payload the provider-specific reasoning
+   * @return the block
+   * @throws IllegalArgumentException if {@code payload} is {@code null}
+   */
   public static ReasoningContent reasoningContent(String provider, Object payload) {
     return new ReasoningContent(provider, payload, null, Map.of());
   }

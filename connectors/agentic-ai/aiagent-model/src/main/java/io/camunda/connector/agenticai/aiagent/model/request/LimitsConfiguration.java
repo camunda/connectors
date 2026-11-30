@@ -10,6 +10,12 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
 import jakarta.validation.constraints.Min;
 import org.jspecify.annotations.Nullable;
 
+/**
+ * The limits of an agent.
+ *
+ * @param maxModelCalls the maximum number of model calls of the agent, or {@code null} for the
+ *     default
+ */
 public record LimitsConfiguration(
     // TODO think of other limits (max tool calls, max tokens, ...)
     @TemplateProperty(

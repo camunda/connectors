@@ -17,6 +17,17 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
+/**
+ * A message the model returned.
+ *
+ * @param id the self-generated id of the message
+ * @param content the content blocks of the message
+ * @param toolCalls the tool calls the model asked for
+ * @param modelId the id of the model that returned the message, if known
+ * @param messageId the id the provider gave the message, if any
+ * @param stopReason why the model stopped, if known
+ * @param metadata the metadata of the message
+ */
 @AgenticAiRecord
 @JsonDeserialize(builder = AssistantMessage.AssistantMessageJacksonProxyBuilder.class)
 public record AssistantMessage(
@@ -29,14 +40,29 @@ public record AssistantMessage(
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @Nullable Map<String, Object> metadata)
     implements AssistantMessageBuilder.With, Message, ContentMessage {
 
+  /**
+   * Whether the message holds tool calls.
+   *
+   * @return {@code true} if {@code toolCalls} is not {@code null} and not empty
+   */
   public boolean hasToolCalls() {
     return toolCalls != null && !toolCalls.isEmpty();
   }
 
+  /**
+   * A new builder for an assistant message.
+   *
+   * @return the builder
+   */
   public static AssistantMessageBuilder builder() {
     return AssistantMessageBuilder.builder();
   }
 
+  /** The builder that Jackson uses to deserialize an assistant message. */
   @JsonPOJOBuilder(withPrefix = "")
-  public static class AssistantMessageJacksonProxyBuilder extends AssistantMessageBuilder {}
+  public static class AssistantMessageJacksonProxyBuilder extends AssistantMessageBuilder {
+
+    /** Creates the builder. */
+    public AssistantMessageJacksonProxyBuilder() {}
+  }
 }

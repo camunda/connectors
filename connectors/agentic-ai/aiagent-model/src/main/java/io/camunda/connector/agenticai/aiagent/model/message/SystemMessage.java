@@ -15,6 +15,13 @@ import io.soabase.recordbuilder.core.RecordBuilder;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * The system prompt of a conversation.
+ *
+ * @param id the self-generated id of the message
+ * @param content the content blocks of the message
+ * @param metadata the metadata of the message
+ */
 @AgenticAiRecord
 @JsonDeserialize(builder = SystemMessage.SystemMessageJacksonProxyBuilder.class)
 public record SystemMessage(
@@ -23,10 +30,20 @@ public record SystemMessage(
     @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, Object> metadata)
     implements SystemMessageBuilder.With, Message, ContentMessage {
 
+  /**
+   * A new builder for a system message.
+   *
+   * @return the builder
+   */
   public static SystemMessageBuilder builder() {
     return SystemMessageBuilder.builder();
   }
 
+  /** The builder that Jackson uses to deserialize a system message. */
   @JsonPOJOBuilder(withPrefix = "")
-  public static class SystemMessageJacksonProxyBuilder extends SystemMessageBuilder {}
+  public static class SystemMessageJacksonProxyBuilder extends SystemMessageBuilder {
+
+    /** Creates the builder. */
+    public SystemMessageJacksonProxyBuilder() {}
+  }
 }

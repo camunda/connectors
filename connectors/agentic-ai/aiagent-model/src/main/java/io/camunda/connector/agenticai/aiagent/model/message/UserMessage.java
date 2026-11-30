@@ -16,6 +16,14 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
+/**
+ * A message from the user side of the conversation.
+ *
+ * @param id the self-generated id of the message
+ * @param name the name of the user, if any
+ * @param content the content blocks of the message
+ * @param metadata the metadata of the message
+ */
 @AgenticAiRecord
 @JsonDeserialize(builder = UserMessage.UserMessageJacksonProxyBuilder.class)
 public record UserMessage(
@@ -32,10 +40,20 @@ public record UserMessage(
    */
   public static final String METADATA_TOOL_CALL_DOCUMENTS = "toolCallDocuments";
 
+  /**
+   * A new builder for a user message.
+   *
+   * @return the builder
+   */
   public static UserMessageBuilder builder() {
     return UserMessageBuilder.builder();
   }
 
+  /** The builder that Jackson uses to deserialize a user message. */
   @JsonPOJOBuilder(withPrefix = "")
-  public static class UserMessageJacksonProxyBuilder extends UserMessageBuilder {}
+  public static class UserMessageJacksonProxyBuilder extends UserMessageBuilder {
+
+    /** Creates the builder. */
+    public UserMessageJacksonProxyBuilder() {}
+  }
 }

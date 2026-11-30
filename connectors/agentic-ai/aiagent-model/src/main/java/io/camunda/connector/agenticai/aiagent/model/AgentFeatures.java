@@ -6,6 +6,10 @@
  */
 package io.camunda.connector.agenticai.aiagent.model;
 
+/**
+ * The names of the agent instance features. An agent instance gets its features when it is created
+ * and keeps them, see {@link AgentContext#features()}.
+ */
 public final class AgentFeatures {
 
   /**

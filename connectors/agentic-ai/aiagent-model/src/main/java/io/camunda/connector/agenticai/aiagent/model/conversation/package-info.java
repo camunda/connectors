@@ -4,6 +4,7 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
+/** The storage cursor of a conversation and the registration of its subtypes. */
 @NullMarked
 package io.camunda.connector.agenticai.aiagent.model.conversation;
 

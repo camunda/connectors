@@ -31,11 +31,21 @@ public final class AgentDocuments {
     this.documentsById = documentsById;
   }
 
+  /**
+   * The collection without documents.
+   *
+   * @return the empty collection
+   */
   public static AgentDocuments empty() {
     return EMPTY;
   }
 
-  /** The collection of the given documents; the first document of an id wins. */
+  /**
+   * The collection of the given documents; the first document of an id wins.
+   *
+   * @param documents the documents, in registration order
+   * @return the collection
+   */
   @JsonCreator
   public static AgentDocuments of(List<AgentDocument> documents) {
     final var byId = new LinkedHashMap<AgentDocumentId, AgentDocument>();
@@ -43,15 +53,30 @@ public final class AgentDocuments {
     return byId.isEmpty() ? EMPTY : new AgentDocuments(Collections.unmodifiableMap(byId));
   }
 
+  /**
+   * The document with the given id.
+   *
+   * @param id the id of the document
+   * @return the document, or empty when the collection does not hold the id
+   */
   public Optional<AgentDocument> find(AgentDocumentId id) {
     return Optional.ofNullable(documentsById.get(id));
   }
 
+  /**
+   * Whether the collection holds no documents.
+   *
+   * @return {@code true} if the collection is empty
+   */
   public boolean isEmpty() {
     return documentsById.isEmpty();
   }
 
-  /** The documents in registration order. */
+  /**
+   * The documents in registration order.
+   *
+   * @return an immutable copy of the documents
+   */
   @JsonValue
   public List<AgentDocument> all() {
     return List.copyOf(documentsById.values());
@@ -61,6 +86,9 @@ public final class AgentDocuments {
    * The collection with the document registered. A document the collection already knows is left as
    * it is, with its first origin.
    *
+   * @param document the document to register
+   * @param origin where the document entered the conversation
+   * @return this collection if it already knows the document, otherwise a new collection
    * @throws AgentDocumentIdCollisionException if the document gets the id of a different document
    * @throws UnsupportedDocumentReferenceException if the document is not a Camunda document
    */
@@ -72,6 +100,8 @@ public final class AgentDocuments {
    * The collection with the documents registered, in order. A document the collection already knows
    * is left as it is, with its first origin.
    *
+   * @param documents the documents to register
+   * @return this collection if it already knows every document, otherwise a new collection
    * @throws AgentDocumentIdCollisionException if a document gets the id of a different document,
    *     one the collection holds or one of the batch
    */

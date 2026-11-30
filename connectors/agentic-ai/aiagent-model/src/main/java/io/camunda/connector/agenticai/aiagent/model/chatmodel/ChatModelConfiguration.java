@@ -12,14 +12,24 @@ package io.camunda.connector.agenticai.aiagent.model.chatmodel;
  */
 public interface ChatModelConfiguration {
 
-  /** Type of the provider implementation used to resolve the backing chat model. */
+  /**
+   * Type of the provider implementation used to resolve the backing chat model.
+   *
+   * @return the provider type
+   */
   String provider();
 
-  /** Identifier of the model to use (provider-specific format). */
+  /**
+   * Identifier of the model to use (provider-specific format).
+   *
+   * @return the model identifier
+   */
   String model();
 
   /**
    * A more specific provider identifier than {@link #provider()}. Defaults to {@link #provider()}.
+   *
+   * @return the descriptive provider identifier
    */
   default String descriptiveProvider() {
     return provider();

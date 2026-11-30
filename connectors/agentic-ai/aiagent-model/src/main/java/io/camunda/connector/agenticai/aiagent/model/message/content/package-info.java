@@ -4,6 +4,7 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
+/** The content blocks of a message. */
 @NullMarked
 package io.camunda.connector.agenticai.aiagent.model.message.content;
 
