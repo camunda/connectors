@@ -23,6 +23,7 @@ import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOpe
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.ToolArgumentsValidator;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
@@ -71,6 +72,11 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
   @Override
   public String resolveElementId(String toolName) {
     return A2aToolCallIdentifier.fromToolCallName(toolName).elementId();
+  }
+
+  @Override
+  public ToolArgumentsValidator argumentsValidator(ToolDefinition toolDefinition) {
+    return ToolArgumentsValidator.forSchema(toolDefinition.inputSchema());
   }
 
   @Override

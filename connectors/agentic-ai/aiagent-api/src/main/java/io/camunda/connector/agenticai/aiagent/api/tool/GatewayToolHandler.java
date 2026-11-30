@@ -40,6 +40,33 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    */
   String resolveElementId(String toolName);
 
+  /**
+   * Returns the validator that checks the arguments of a call of a tool managed by this handler.
+   * Use {@link ToolArgumentsValidator#forSchema} for the input schema of the tool, or {@link
+   * ToolArgumentsValidator#allowAll()} when the handler checks nothing.
+   *
+   * <p>The runtime calls this method before it calls the model, once for each offered tool of this
+   * handler in each round, and calls {@link ToolArgumentsValidator#validate} on the answer of the
+   * model. It does not call this method when the check of tool call arguments is switched off.
+   *
+   * <p>The validator receives the prepared copy of the arguments: a document handle sent as a JSON
+   * string is already decoded to an object, and an optional parameter that the model sent as {@code
+   * null} is already removed. The removal follows {@code properties}, {@code patternProperties},
+   * {@code additionalProperties}, {@code items}, {@code prefixItems}, a local {@code $ref} or
+   * {@code $anchor}, {@code allOf}, {@code anyOf}, {@code oneOf}, {@code then} and {@code else}.
+   * The copy is best effort: it can lack a property that the schema requires, when the model sent
+   * {@code null} for it. When the validator rejects that copy, the runtime calls it a second time
+   * with the decoded arguments and every {@code null} kept, and admits the call when either copy
+   * passes. When both fail, the problems of the first copy count. The validator must accept every
+   * value that the input schema offered to the model allows.
+   *
+   * @param toolDefinition the tool definition, as offered to the model
+   * @throws InvalidToolInputSchemaException when the input schema cannot be used. The runtime fails
+   *     the job with the error code {@code TOOL_INPUT_SCHEMA_INVALID}. Any other {@link
+   *     RuntimeException}, from this method or from the validator, does the same.
+   */
+  ToolArgumentsValidator argumentsValidator(ToolDefinition toolDefinition);
+
   GatewayToolDiscoveryInitiationResult initiateToolDiscovery(
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions);
 

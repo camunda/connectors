@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.ToolArgumentsValidator;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversation;
 import io.camunda.connector.agenticai.aiagent.conversation.TurnReconstructor;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
@@ -164,6 +165,11 @@ class GatewayToolDocumentParametersTest {
     @Override
     public String resolveElementId(String toolName) {
       return "files";
+    }
+
+    @Override
+    public ToolArgumentsValidator argumentsValidator(ToolDefinition toolDefinition) {
+      return ToolArgumentsValidator.allowAll();
     }
 
     @Override

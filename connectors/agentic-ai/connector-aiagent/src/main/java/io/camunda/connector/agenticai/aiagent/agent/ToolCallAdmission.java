@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -78,12 +79,15 @@ public class ToolCallAdmission {
   }
 
   /**
-   * Builds the validator of each offered tool. A tool of a gateway gets a validator that accepts
-   * every call. When two offered tools have the same name, the first one counts.
+   * Builds the validator of each offered tool. A tool of a gateway gets the validator of its
+   * handler, and other tools get a validator of their input schema. When two offered tools have the
+   * same name, the first one counts.
    *
    * @param offeredTools the tools offered to the model in this round
    * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} when the input schema of
-   *     an offered tool does not compile. The message names the tool and the schema error.
+   *     an offered tool does not compile, or when a gateway handler throws while it builds the
+   *     validator. The message names the tool and the schema error, or the class of the exception
+   *     of the handler. The exception is the cause.
    */
   public OfferedTools compile(List<ToolDefinition> offeredTools) {
     final var tools = new LinkedHashMap<String, OfferedTools.Tool>();
@@ -106,6 +110,9 @@ public class ToolCallAdmission {
    * @param agentContext the agent context the message is answered with
    * @param offeredTools the tools offered to the model in this round, from {@link #compile}
    * @return the message with every call admitted or rejected; a message without calls as it is
+   * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} when a validator throws
+   *     while it checks a call. The message names the tool and the class of the exception, and the
+   *     exception is the cause.
    */
   public AssistantMessage admit(
       AgentContext agentContext, OfferedTools offeredTools, AssistantMessage message) {
@@ -119,16 +126,38 @@ public class ToolCallAdmission {
   }
 
   private ToolArgumentsValidator validatorOf(ToolDefinition definition) {
-    if (!argumentCheckEnabled || gatewayToolHandlerRegistry.isGatewayManaged(definition.name())) {
+    if (!argumentCheckEnabled) {
       return ToolArgumentsValidator.allowAll();
     }
     try {
-      return ToolArgumentsValidator.forSchema(definition.inputSchema());
+      return gatewayToolHandlerRegistry
+          .handlerForToolDefinition(definition.name())
+          .map(handler -> Objects.requireNonNull(handler.argumentsValidator(definition)))
+          .orElseGet(() -> ToolArgumentsValidator.forSchema(definition.inputSchema()));
     } catch (InvalidToolInputSchemaException e) {
       throw new ConnectorException(
           AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID,
           "Invalid tool '%s': the input schema does not compile: %s"
               .formatted(definition.name(), e.getMessage()),
+          e);
+    } catch (RuntimeException e) {
+      throw new ConnectorException(
+          AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID,
+          "Invalid tool '%s': its gateway could not build the validator of the arguments (%s)."
+              .formatted(definition.name(), e.getClass().getSimpleName()),
+          e);
+    }
+  }
+
+  private static ToolArgumentsValidator.Result validate(
+      ToolDefinition definition, ToolArgumentsValidator validator, Map<String, Object> arguments) {
+    try {
+      return validator.validate(arguments);
+    } catch (RuntimeException e) {
+      throw new ConnectorException(
+          AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID,
+          "Invalid tool '%s': its validator of the arguments failed (%s)."
+              .formatted(definition.name(), e.getClass().getSimpleName()),
           e);
     }
   }
@@ -156,9 +185,10 @@ public class ToolCallAdmission {
     final var definition = tool.definition();
     final var decoded = documentParameterResolver.withDecodedHandles(definition, call.arguments());
     final var pruned = OptionalNulls.removedFrom(decoded, definition.inputSchema());
-    if (!(tool.validator().validate(pruned)
+    if (!(validate(definition, tool.validator(), pruned)
             instanceof ToolArgumentsValidator.Result.Invalid(var problems))
-        || !(tool.validator().validate(decoded) instanceof ToolArgumentsValidator.Result.Invalid)) {
+        || !(validate(definition, tool.validator(), decoded)
+            instanceof ToolArgumentsValidator.Result.Invalid)) {
       return Optional.empty();
     }
     final var documentPaths =

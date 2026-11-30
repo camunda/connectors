@@ -12,6 +12,18 @@ import java.util.Map;
 
 /**
  * Checks the arguments of a tool call. A validator can check any number of calls.
+ *
+ * <p>A validator of a gateway tool, from {@link GatewayToolHandler#argumentsValidator}, follows
+ * three points. The runtime does not ask for it when the check of tool call arguments is switched
+ * off. It receives the prepared copy of the arguments, with a document handle decoded to an object
+ * and an optional {@code null} removed. The removal follows {@code properties}, {@code
+ * patternProperties}, {@code additionalProperties}, {@code items}, {@code prefixItems}, a local
+ * {@code $ref} or {@code $anchor}, {@code allOf}, {@code anyOf}, {@code oneOf}, {@code then} and
+ * {@code else}. The copy is best effort: it can lack a property that the schema requires, when the
+ * model sent {@code null} for it. When the validator rejects that copy, the runtime calls it a
+ * second time with the decoded arguments and every {@code null} kept, and admits the call when
+ * either copy passes. When both fail, the problems of the first copy count. The validator must
+ * accept every value that the input schema offered to the model allows.
  */
 public interface ToolArgumentsValidator {
 
