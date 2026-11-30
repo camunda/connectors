@@ -77,4 +77,21 @@ public class CamundaDocument implements Document {
   public void delete() {
     documentStore.deleteDocument(reference);
   }
+
+  /**
+   * Identifies the document in logs and failure messages without reading its content or exposing
+   * its file name, which is user-provided.
+   */
+  @Override
+  public String toString() {
+    return "CamundaDocument{documentId="
+        + reference.getDocumentId()
+        + ", storeId="
+        + reference.getStoreId()
+        + ", contentType="
+        + (metadata == null ? null : metadata.getContentType())
+        + ", size="
+        + (metadata == null ? null : metadata.getSize())
+        + "}";
+  }
 }
