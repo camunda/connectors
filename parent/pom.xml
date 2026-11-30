@@ -158,7 +158,7 @@ limitations under the License.</license.inlineheader>
     <version.kafka-clients>4.4.0</version.kafka-clients>
     <!-- CVE-2026-59949: lz4-java transitive override — remove once kafka-clients ships lz4-java >= 1.11.1
          Ref: https://nvd.nist.gov/vuln/detail/CVE-2026-59949 -->
-    <version.lz4-java>1.14.1</version.lz4-java>
+    <version.lz4-java>1.15.0</version.lz4-java>
     <!-- GHSA-vqvm-6237-5phf: dd-plist transitive override (via Apache Tika in
          connectors/embeddings-vector-database) — remove once Tika ships dd-plist >= 1.31
          Ref: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf -->
