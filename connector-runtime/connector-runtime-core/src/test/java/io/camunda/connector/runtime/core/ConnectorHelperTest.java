@@ -29,6 +29,33 @@ import org.junit.jupiter.api.Test;
 class ConnectorHelperTest {
 
   @Test
+  void binaryValueInResponseIsBase64AndExposesNoJavaObjectInResultExpression() {
+    // A binary value (DynamoDB B attribute, AMQP header, Avro bytes, JDBC binary column) must not
+    // reach FEEL as a Java object: from a raw object an expression can walk to a class loader.
+    Object response = List.of(Map.of("bin", new byte[] {1, 2, 3}));
+
+    var result =
+        ConnectorHelper.createOutputVariables(
+            response, null, "={b: response[1].bin, t: response[1].bin.class.name}");
+
+    assertThat(result).containsEntry("b", "AQID");
+    assertThat(result.get("t")).isNull();
+  }
+
+  @Test
+  void binaryValueInResponseCannotReachAClassLoaderInResultExpression() {
+    Object response = List.of(Map.of("bin", new byte[] {1, 2, 3}));
+    String expression =
+        "={n: {c: response[1].bin.class, l: c.module.layer, pl: l.findLoader(\"java.sql\"), "
+            + "tc: pl.loadClass(\"java.lang.Thread\"), t: tc.newInstance, "
+            + "cl: t.contextClassLoader, n: cl.toString}.n}";
+
+    org.junit.jupiter.api.Assertions.assertThrows(
+        io.camunda.connector.feel.FeelEngineWrapperException.class,
+        () -> ConnectorHelper.createOutputVariables(response, null, expression));
+  }
+
+  @Test
   void feelEngineWrapperTest() throws JsonProcessingException {
     final var jsonDeserialized = Map.of("data", LocalDate.of(2024, 1, 1));
     assertThat(ConnectorHelper.FEEL_ENGINE_WRAPPER.evaluateToJson("{res: data}", jsonDeserialized))
