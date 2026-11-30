@@ -216,8 +216,8 @@ class ToolCallAdmissionTest {
 
   @Test
   void doesNotCheckDocumentParametersWithoutTheDocumentsFeature() {
-    final var processCall = new ToolCall("p1", "upload", Map.of("doc", "bogus"));
-    final var runtimeCall = new ToolCall("r1", "acme_upload", Map.of("doc", "bogus"));
+    final var processCall = new ToolCall("p1", "upload", Map.of("doc", UNKNOWN_HANDLE));
+    final var runtimeCall = new ToolCall("r1", "acme_upload", Map.of("doc", UNKNOWN_HANDLE));
 
     final var admitted =
         admission.admit(
