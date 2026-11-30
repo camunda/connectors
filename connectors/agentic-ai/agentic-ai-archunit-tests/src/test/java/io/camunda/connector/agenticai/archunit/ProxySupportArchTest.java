@@ -9,12 +9,15 @@ package io.camunda.connector.agenticai.archunit;
 import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.INTERFACES;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaConstructorCall;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
@@ -28,13 +31,16 @@ import io.camunda.connector.agenticai.aiagent.proxy.aws.AwsSdkHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.proxy.azure.AzureHttpProxySupport;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.mcp.client.McpClientFactory;
+import java.net.http.HttpClient;
 
 /**
  * Enforces the dependencies of the HTTP proxy support of the AI Agent connector, and that the
  * classes that create vendor HTTP clients use it. These are the {@code ChatModelFactory}
  * implementations, the Bedrock AgentCore, MCP and A2A SDK client factories, and the Entra ID
  * credential and A2A HTTP client factories. The A2A SDK client factory may use the A2A HTTP client
- * factory instead of a proxy support type.
+ * factory instead of a proxy support type. Any other class outside the proxy support classes that
+ * calls {@code HttpClient.newBuilder()} or constructs an {@code OkHttpClient.Builder} must use a
+ * proxy support type too.
  */
 @AnalyzeClasses(packages = AgenticAiModules.ROOT, importOptions = DoNotIncludeTestsOrTestJars.class)
 class ProxySupportArchTest {
@@ -44,6 +50,8 @@ class ProxySupportArchTest {
 
   private static final String JDK_HTTP_CLIENT_PROXY_CONFIGURATOR =
       "io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator";
+
+  private static final String OKHTTP_CLIENT_BUILDER = "okhttp3.OkHttpClient$Builder";
 
   private static final String PROXY_SUPPORT_TYPES =
       "ChatModelHttpProxySupport, AwsSdkHttpProxySupport, AzureHttpProxySupport,"
@@ -55,6 +63,25 @@ class ProxySupportArchTest {
           .or(assignableTo(AzureHttpProxySupport.class))
           .or(assignableTo(AgenticAiHttpProxySupport.class))
           .or(assignableTo(JDK_HTTP_CLIENT_PROXY_CONFIGURATOR));
+
+  private static final DescribedPredicate<JavaClass> CREATES_HTTP_CLIENT_BUILDER =
+      new DescribedPredicate<>("create a JDK or OkHttp client builder") {
+        @Override
+        public boolean test(final JavaClass javaClass) {
+          return javaClass.getMethodCallsFromSelf().stream().anyMatch(this::isJdkNewBuilder)
+              || javaClass.getConstructorCallsFromSelf().stream()
+                  .anyMatch(this::isOkHttpBuilderConstructor);
+        }
+
+        private boolean isJdkNewBuilder(final JavaMethodCall call) {
+          return call.getTargetOwner().isEquivalentTo(HttpClient.class)
+              && call.getName().equals("newBuilder");
+        }
+
+        private boolean isOkHttpBuilderConstructor(final JavaConstructorCall call) {
+          return call.getTargetOwner().getName().equals(OKHTTP_CLIENT_BUILDER);
+        }
+      };
 
   @ArchTest
   static final ArchRule PROXY_SUPPORT_DEPENDS_ONLY_ON_COMMON =
@@ -68,6 +95,25 @@ class ProxySupportArchTest {
           .because(
               "the HTTP proxy support is shared by the chat model providers and conversation stores"
                   + " and moves along with them when they are extracted into their own modules");
+
+  @ArchTest
+  static final ArchRule HTTP_CLIENT_BUILDERS_ARE_CREATED_WITH_PROXY_SUPPORT =
+      classes()
+          .that(
+              resideOutsideOfPackage(PROXY)
+                  .and(not(equivalentTo(AgenticAiHttpProxySupport.class)))
+                  .and(not(equivalentTo(ChatModelHttpProxySupport.class)))
+                  .and(CREATES_HTTP_CLIENT_BUILDER))
+          .should()
+          .accessClassesThat(PROXY_SUPPORT)
+          .allowEmptyShould(false)
+          .as(
+              "classes that create a JDK or OkHttp client builder should call or access "
+                  + PROXY_SUPPORT_TYPES)
+          .because(
+              "a client builder created outside the proxy support MUST apply it, otherwise its"
+                  + " requests ignore the CONNECTOR_HTTP_PROXY_* and CONNECTOR_HTTPS_PROXY_*"
+                  + " settings");
 
   @ArchTest
   static final ArchRule CHAT_MODEL_FACTORIES_USE_PROXY_SUPPORT =
