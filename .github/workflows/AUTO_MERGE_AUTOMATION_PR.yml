@@ -220,8 +220,13 @@ jobs:
               REMOVED=$(grep -E '^-' <<< "$POM_PATCH" || true)
               [[ "$ADDED" =~ ^\+[[:space:]]*"<api.baseline.version>$BASELINE_VERSION</api.baseline.version>"[[:space:]]*$ ]] \
                 || skip "parent/pom.xml does not only set the baseline to $BASELINE_VERSION: $ADDED"
-              [[ "$REMOVED" =~ ^-[[:space:]]*"<api.baseline.version>"[0-9.]+"</api.baseline.version>"[[:space:]]*$ ]] \
+              [[ "$REMOVED" =~ ^-[[:space:]]*"<api.baseline.version>"([0-9]+\.[0-9]+\.[0-9]+)"</api.baseline.version>"[[:space:]]*$ ]] \
                 || skip "parent/pom.xml does not only replace the previous baseline: $REMOVED"
+              # A delayed or rerun release job of an older version must not move the baseline back
+              PREVIOUS_VERSION=${BASH_REMATCH[1]}
+              [[ "$PREVIOUS_VERSION" != "$BASELINE_VERSION" && \
+                "$(printf '%s\n' "$PREVIOUS_VERSION" "$BASELINE_VERSION" | sort -V | tail -n1)" == "$BASELINE_VERSION" ]] \
+                || skip "baseline $BASELINE_VERSION is not newer than $PREVIOUS_VERSION"
               ;;
           esac
 
