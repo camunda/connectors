@@ -92,6 +92,9 @@ public record ToolCallResult(
    * <p>The returned result has the {@code completedAt} of {@code input} when this result has none.
    * Its {@code properties} are the entries of {@code input} and then the entries of this result,
    * which win on the same key. All other values are the values of this result.
+   *
+   * @param input the result to take the missing values from
+   * @return this result with the missing values of {@code input}
    */
   public ToolCallResult withMissingValuesFrom(ToolCallResult input) {
     final var mergedProperties = new HashMap<>(input.properties());
