@@ -135,13 +135,32 @@ class DocumentMimeTypesTest {
         });
   }
 
+  @Test
+  void aFileNameThatEqualsTheStoreDocumentIdIsLeftOutOfTheError() {
+    // A document stored without a name gets the store document id as its file name; the handle
+    // the model reads does not repeat it (see AgentDocument.Descriptors), and neither may the
+    // error.
+    final var document =
+        documentWithoutContentType("secret-store-document-id", "secret-store-document-id");
+
+    assertThatThrownBy(() -> DocumentMimeTypes.requireContentType(document))
+        .isInstanceOf(ConnectorException.class)
+        .hasMessage("Content type is unset for document 'document'")
+        .satisfies(
+            error -> assertThat(error.getMessage()).doesNotContain("secret-store-document-id"));
+  }
+
   private static Document documentWithoutContentType(String storeDocumentId) {
+    return documentWithoutContentType(storeDocumentId, "report.txt");
+  }
+
+  private static Document documentWithoutContentType(String storeDocumentId, String fileName) {
     final var reference =
         new CamundaDocumentReferenceModel(
             "in-memory",
             storeDocumentId,
             "hash-1",
-            new CamundaDocumentMetadataModel(null, null, null, "report.txt", null, null, null));
+            new CamundaDocumentMetadataModel(null, null, null, fileName, null, null, null));
     final var document = mock(Document.class);
     when(document.metadata()).thenReturn(reference.getMetadata());
     when(document.reference()).thenReturn(reference);

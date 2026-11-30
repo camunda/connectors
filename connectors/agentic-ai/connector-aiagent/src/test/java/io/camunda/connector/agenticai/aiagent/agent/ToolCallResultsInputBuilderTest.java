@@ -13,8 +13,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch.Entry;
+import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicContentConverter;
 import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
@@ -34,6 +36,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeToolExecution;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
+import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
@@ -306,22 +309,33 @@ class ToolCallResultsInputBuilderTest {
   }
 
   /**
-   * A read of the promised content fails where the model call expands the document (see {@link
-   * io.camunda.connector.agenticai.aiagent.document.DocumentExpanderTest}), so the turn fails and
-   * the model never gets the promised next message. The input itself still tells the model what it
-   * asked for: the sentence on the result, and the content block on the second message.
+   * The input of a turn that promises content tells the model what it asked for - the sentence on
+   * the result, the content block on the second message - and a store that cannot deliver the bytes
+   * fails the model call where the provider converter reads them. The model never gets the promised
+   * next message.
    */
   @Test
-  void aTurnThatPromisesTheContentOfADocumentTellsTheModelWhatItAskedForBeforeTheReadFails() {
+  void aStoreThatCannotReadThePromisedContentFailsTheModelCallOfTheProvider() {
     final var input = builder.build(knowing(known), batchOf(loading("c1", known)));
-
     assertThat(input.messages()).hasSize(2);
     assertThat(((ToolCallResultMessage) input.messages().get(0)).results().getFirst().content())
         .containsExactly(textContent("loaded"), followsSentence(known));
-    assertThat(((UserMessage) input.messages().get(1)).content())
-        .containsExactly(
-            textContent(ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE),
-            AgentDocumentContent.of(idOf(known)).withDelivery(DocumentDelivery.CONTENT));
+
+    // the store loses the bytes: the expansion hands the converter a lazy document, and the
+    // converter's read of it fails the request build - it cannot pretend the content was sent
+    InMemoryDocumentStore.INSTANCE.clear();
+    final var expanded =
+        TestDocuments.documentExpander()
+            .expand(
+                new ConversationSnapshot(input.messages(), List.of()),
+                knowing(known).documentHandling(),
+                TestDocuments.documentFactory());
+
+    final var converter = new AnthropicContentConverter(TestObjectMapperSupplier.INSTANCE);
+    final var userMessage = (UserMessage) expanded.messages().get(1);
+    assertThatThrownBy(() -> converter.toContentBlockParams(userMessage.content()))
+        .isInstanceOf(RuntimeException.class)
+        .hasMessageContaining("Failed to read document content");
   }
 
   @Test
