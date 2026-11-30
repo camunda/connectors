@@ -194,7 +194,7 @@ class A2aSdkClientFactoryTest {
   @NullSource
   @ValueSource(strings = {"bearer", "api-key"})
   void passesCorrectParametersToClientConfigBuilderWithPushNotification(String authScheme) {
-    String credentials = authScheme != null ? "test-credentials-" + authScheme : null;
+    String credentials = "test-credentials-" + authScheme;
     List<String> authSchemes = authScheme != null ? List.of(authScheme) : List.of();
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =

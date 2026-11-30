@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -394,7 +395,7 @@ class BedrockConverseContentConverterTest {
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
       assertThat(json.isMap()).isTrue();
-      assertThat(json.asMap().get("a").asNumber().intValue()).isEqualTo(1);
+      assertThat(requireNonNull(json.asMap().get("a")).asNumber().intValue()).isEqualTo(1);
     }
 
     @Test
@@ -408,11 +409,11 @@ class BedrockConverseContentConverterTest {
       assertThat(blocks).hasSize(1);
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
-      assertThat(json.asMap().get("items").asList())
+      assertThat(requireNonNull(json.asMap().get("items")).asList())
           .extracting(software.amazon.awssdk.core.document.Document::asString)
           .containsExactly("a", "b");
-      assertThat(json.asMap().get("count").asNumber().intValue()).isEqualTo(2);
-      assertThat(json.asMap().get("ok").asBoolean()).isTrue();
+      assertThat(requireNonNull(json.asMap().get("count")).asNumber().intValue()).isEqualTo(2);
+      assertThat(requireNonNull(json.asMap().get("ok")).asBoolean()).isTrue();
     }
 
     @Test
@@ -434,7 +435,7 @@ class BedrockConverseContentConverterTest {
       assertThat(blocks).hasSize(1);
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
-      final var attachments = json.asMap().get("attachments").asList();
+      final var attachments = requireNonNull(json.asMap().get("attachments")).asList();
       assertThat(attachments).hasSize(1);
       assertInlineDocumentReference(
           attachments.get(0), "fake-pdf-bytes", "report.pdf", "application/pdf");
@@ -459,12 +460,12 @@ class BedrockConverseContentConverterTest {
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
       assertInlineDocumentReference(
-          json.asMap().get("attachments").asList().get(0),
+          requireNonNull(json.asMap().get("attachments")).asList().get(0),
           "fake-pdf-bytes",
           "report.pdf",
           "application/pdf");
       assertInlineDocumentReference(
-          json.asMap().get("metadata").asMap().get("cover"),
+          requireNonNull(requireNonNull(json.asMap().get("metadata")).asMap().get("cover")),
           "fake-png-bytes",
           "cover.png",
           "image/png");

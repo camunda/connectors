@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.api.tool;
 
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -59,11 +60,11 @@ class RuntimeToolResultTest {
 
   @Test
   void nullsAreRejected() {
-    assertThatThrownBy(() -> RuntimeToolResult.success((String) null))
+    assertThatThrownBy(() -> RuntimeToolResult.success((String) castToNonNull(null)))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> RuntimeToolResult.success((List<Content>) null))
+    assertThatThrownBy(() -> RuntimeToolResult.success((List<Content>) castToNonNull(null)))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> RuntimeToolResult.error(null))
+    assertThatThrownBy(() -> RuntimeToolResult.error(castToNonNull(null)))
         .isInstanceOf(NullPointerException.class);
   }
 

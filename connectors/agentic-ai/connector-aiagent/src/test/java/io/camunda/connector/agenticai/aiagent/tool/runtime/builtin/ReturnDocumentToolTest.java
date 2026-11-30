@@ -9,7 +9,9 @@ package io.camunda.connector.agenticai.aiagent.tool.runtime.builtin;
 import static io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext.withConfiguration;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
@@ -57,7 +59,8 @@ class ReturnDocumentToolTest {
       "Parameter 'document' is required: pass the handle of a document from the conversation.";
 
   private static final AgentConfiguration CONFIGURATION =
-      new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null);
+      new AgentConfiguration(
+          TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
 
   private static final AgentContext WITH_DOCUMENTS =
       AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
@@ -149,10 +152,11 @@ class ReturnDocumentToolTest {
     assertThat(schema.keySet()).containsExactly("type", "properties", "required");
     @SuppressWarnings("unchecked")
     final var properties = (Map<String, Object>) schema.get("properties");
+    assertThat(properties).isNotNull();
     assertThat(properties.keySet()).containsExactly("key", "document", "description");
-    assertThat(((Map<String, Object>) properties.get("key")).keySet())
+    assertThat(requireNonNull((Map<String, Object>) properties.get("key")).keySet())
         .containsExactly("type", "description");
-    assertThat(((Map<String, Object>) properties.get("document")).keySet())
+    assertThat(requireNonNull((Map<String, Object>) properties.get("document")).keySet())
         .containsExactly("type", "description", "properties", "required");
   }
 

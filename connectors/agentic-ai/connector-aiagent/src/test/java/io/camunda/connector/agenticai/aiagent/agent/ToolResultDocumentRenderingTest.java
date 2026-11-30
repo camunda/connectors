@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CALLS;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -67,7 +68,7 @@ class ToolResultDocumentRenderingTest {
       new AgentConfiguration(
           TestMessagesFixture.TEST_CHAT_MODEL,
           TestMessagesFixture.TEST_SYSTEM_PROMPT,
-          null,
+          castToNonNull(null),
           null,
           null,
           null,

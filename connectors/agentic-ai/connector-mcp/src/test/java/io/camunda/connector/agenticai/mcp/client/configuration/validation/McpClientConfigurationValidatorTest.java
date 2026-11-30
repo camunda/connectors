@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client.configuration.validation;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.AuthenticationConfiguration;
@@ -21,6 +22,7 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -114,9 +116,12 @@ class McpClientConfigurationValidatorTest {
 
   static Stream<McpClientConfiguration> missingTypeConfigurations() {
     return Stream.of(
-        createConfiguration(null, null, null, null),
+        createConfiguration(castToNonNull(null), null, null, null),
         createConfiguration(
-            null, STDIO_CONFIGURATION, STREAMABLE_HTTP_CONFIGURATION, SSE_CONFIGURATION));
+            castToNonNull(null),
+            STDIO_CONFIGURATION,
+            STREAMABLE_HTTP_CONFIGURATION,
+            SSE_CONFIGURATION));
   }
 
   static Stream<McpClientConfiguration> invalidConfigurations() {
@@ -152,9 +157,9 @@ class McpClientConfigurationValidatorTest {
 
   private static McpClientConfiguration createConfiguration(
       McpClientType type,
-      StdioMcpClientTransportConfiguration stdioConfig,
-      StreamableHttpMcpClientTransportConfiguration httpConfig,
-      SseHttpMcpClientTransportConfiguration sseConfig) {
+      @Nullable StdioMcpClientTransportConfiguration stdioConfig,
+      @Nullable StreamableHttpMcpClientTransportConfiguration httpConfig,
+      @Nullable SseHttpMcpClientTransportConfiguration sseConfig) {
     return new McpClientConfiguration(
         true,
         type,

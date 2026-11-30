@@ -31,6 +31,7 @@ import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -520,7 +521,7 @@ class AgentContextSchemaMigrationTest {
           .isEqualTo(expectedAgentContext());
     }
 
-    private static String stateJson(Integer schemaVersion, String toolCallResultContent) {
+    private static String stateJson(@Nullable Integer schemaVersion, String toolCallResultContent) {
       final var versionField =
           schemaVersion == null ? "" : "\"schemaVersion\": %d,".formatted(schemaVersion);
       return """

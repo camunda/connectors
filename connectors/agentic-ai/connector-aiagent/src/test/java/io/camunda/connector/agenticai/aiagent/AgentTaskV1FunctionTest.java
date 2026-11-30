@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,7 +47,7 @@ class AgentTaskV1FunctionTest {
               null,
               new AnthropicAuthentication("anthropic-api-key"),
               null,
-              new AnthropicModel("claude-sonnet-4-6", null)));
+              new AnthropicModel("claude-sonnet-4-6", castToNonNull(null))));
 
   private static final AnthropicChatModelConfiguration V2_PROVIDER =
       new AnthropicChatModelConfiguration(
@@ -58,11 +59,11 @@ class AgentTaskV1FunctionTest {
 
   private static final AgentTaskRequestData DATA =
       new AgentTaskRequestData(
-          null,
+          castToNonNull(null),
           new SystemPromptConfiguration("system prompt"),
           new UserPromptConfiguration("user prompt", null),
           null,
-          null,
+          castToNonNull(null),
           null,
           null,
           null);

@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,6 +43,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -159,7 +161,7 @@ class McpRemoteClientRegistryTest {
                 McpClientType.HTTP,
                 null,
                 new StreamableHttpMcpClientTransportConfiguration(
-                    STREAMABLE_HTTP_URL, HTTP_HEADERS, NO_AUTHENTICATION, null),
+                    STREAMABLE_HTTP_URL, HTTP_HEADERS, NO_AUTHENTICATION, castToNonNull(null)),
                 null,
                 null,
                 null,
@@ -171,7 +173,7 @@ class McpRemoteClientRegistryTest {
             CLIENT_ID,
             new StreamableHttpMcpRemoteClientTransportConfiguration(
                 new StreamableHttpMcpRemoteClientConnection(
-                    null, STREAMABLE_HTTP_URL, HTTP_HEADERS, null)),
+                    castToNonNull(null), STREAMABLE_HTTP_URL, HTTP_HEADERS, castToNonNull(null))),
             false);
 
     assertThat(resolvedClient).isNotNull().isSameAs(this.client);
@@ -189,7 +191,7 @@ class McpRemoteClientRegistryTest {
                 null,
                 null,
                 new SseHttpMcpClientTransportConfiguration(
-                    SSE_URL, HTTP_HEADERS, NO_AUTHENTICATION, null),
+                    SSE_URL, HTTP_HEADERS, NO_AUTHENTICATION, castToNonNull(null)),
                 null,
                 null,
                 null)))
@@ -199,7 +201,8 @@ class McpRemoteClientRegistryTest {
         registry.getClient(
             CLIENT_ID,
             new SseHttpMcpRemoteClientTransportConfiguration(
-                new SseHttpMcpRemoteClientConnection(null, SSE_URL, HTTP_HEADERS, null)),
+                new SseHttpMcpRemoteClientConnection(
+                    castToNonNull(null), SSE_URL, HTTP_HEADERS, castToNonNull(null))),
             false);
 
     assertThat(resolvedClient).isNotNull().isSameAs(this.client);
@@ -513,7 +516,7 @@ class McpRemoteClientRegistryTest {
   private Cache<@NonNull McpRemoteClientIdentifier, McpClientDelegate> getCache(
       McpRemoteClientRegistry registry) {
     return (Cache<@NonNull McpRemoteClientIdentifier, McpClientDelegate>)
-        ReflectionTestUtils.getField(registry, "cache");
+        Objects.requireNonNull(ReflectionTestUtils.getField(registry, "cache"));
   }
 
   private static class TestTicker implements Ticker {

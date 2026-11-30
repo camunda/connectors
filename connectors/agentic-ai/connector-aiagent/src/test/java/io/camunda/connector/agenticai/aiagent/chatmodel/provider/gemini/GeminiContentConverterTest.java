@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini;
 
 import static io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentConverter.THOUGHT_SIGNATURE_METADATA_KEY;
 import static io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GOOGLE_GEMINI_ID;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -352,7 +353,7 @@ class GeminiContentConverterTest {
 
       assertThat(parts).hasSize(1);
       final var response = parts.get(0).functionResponse().orElseThrow();
-      assertThat(response.response().orElseThrow().get("output").toString())
+      assertThat(requireNonNull(response.response().orElseThrow().get("output")).toString())
           .contains("some reasoning");
     }
 
@@ -364,7 +365,8 @@ class GeminiContentConverterTest {
 
       assertThat(parts).hasSize(1);
       final var response = parts.get(0).functionResponse().orElseThrow();
-      assertThat(response.response().orElseThrow().get("output").toString()).contains("bar");
+      assertThat(requireNonNull(response.response().orElseThrow().get("output")).toString())
+          .contains("bar");
     }
   }
 }

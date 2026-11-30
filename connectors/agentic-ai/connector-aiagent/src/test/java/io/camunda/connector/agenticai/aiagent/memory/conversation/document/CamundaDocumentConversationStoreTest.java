@@ -9,7 +9,9 @@ package io.camunda.connector.agenticai.aiagent.memory.conversation.document;
 import static io.camunda.connector.agenticai.TestPhysicalTenantClientSelectors.singleTenant;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessageWithMixedToolKinds;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -186,7 +188,8 @@ class CamundaDocumentConversationStoreTest {
   }
 
   private static AgentConfiguration configWithMemory(MemoryConfiguration memory) {
-    return new AgentConfiguration(null, null, null, memory, null, null, null);
+    return new AgentConfiguration(
+        castToNonNull(null), castToNonNull(null), castToNonNull(null), memory, null, null, null);
   }
 
   @Test
@@ -816,7 +819,9 @@ class CamundaDocumentConversationStoreTest {
     assertThat(creationRequest.customProperties())
         .containsExactlyInAnyOrderEntriesOf(
             Map.ofEntries(
-                Map.entry("conversationId", updatedAgentContext.conversation().conversationId()),
+                Map.entry(
+                    "conversationId",
+                    requireNonNull(updatedAgentContext.conversation()).conversationId()),
                 Map.entry("customKey", "customValue")));
   }
 

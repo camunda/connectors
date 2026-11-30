@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -50,6 +51,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -73,19 +75,21 @@ class LegacyDocumentConversationTest {
   private AgentContext loadContext() throws IOException {
     try (var in = getClass().getResourceAsStream(FIXTURE)) {
       JsonNode tree = objectMapper.readTree(in);
-      return AgentContextSchemaMigration.migrateAndBindAgentContext(tree, objectMapper);
+      return Objects.requireNonNull(
+          AgentContextSchemaMigration.migrateAndBindAgentContext(tree, objectMapper));
     }
   }
 
   private static List<Message> messagesOf(AgentContext context) {
-    return ((InProcessConversationContext) context.conversation()).messages();
+    return ((InProcessConversationContext) Objects.requireNonNull(context.conversation()))
+        .messages();
   }
 
   private static AgentConfiguration configuration() {
     return new AgentConfiguration(
         TestMessagesFixture.TEST_CHAT_MODEL,
         TestMessagesFixture.TEST_SYSTEM_PROMPT,
-        null,
+        castToNonNull(null),
         null,
         null,
         null,
@@ -325,7 +329,7 @@ class LegacyDocumentConversationTest {
     final var configuration = configuration();
     final var runtimeTools =
         new RuntimeTools(
-            List.of(StubRuntimeTool.of("acme_lookup", (toolContext, call) -> null)),
+            List.of(StubRuntimeTool.of("acme_lookup", (toolContext, call) -> castToNonNull(null))),
             TestObjectMapperSupplier.INSTANCE,
             new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
 

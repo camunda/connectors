@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -47,11 +48,11 @@ class AgentTaskV2FunctionTest {
 
   private static AgentTaskRequestData data(@Nullable DocumentsConfiguration documents) {
     return new AgentTaskRequestData(
-        null,
+        castToNonNull(null),
         new SystemPromptConfiguration("system prompt"),
         new UserPromptConfiguration("user prompt", null),
         null,
-        documents,
+        castToNonNull(documents),
         null,
         null,
         null);
@@ -89,7 +90,8 @@ class AgentTaskV2FunctionTest {
     when(context.getJobContext()).thenReturn(jobContext);
     final var function =
         new AgentTaskV2Function(
-            new AgentExecutionContextFactory(toolElementsResolver, null), agentRequestHandler);
+            new AgentExecutionContextFactory(toolElementsResolver, castToNonNull(null)),
+            agentRequestHandler);
 
     function.execute(context);
 

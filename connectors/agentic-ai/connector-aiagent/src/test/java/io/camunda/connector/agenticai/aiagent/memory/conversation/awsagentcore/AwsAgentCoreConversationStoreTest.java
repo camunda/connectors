@@ -11,6 +11,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SY
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.systemMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -109,7 +110,7 @@ class AwsAgentCoreConversationStoreTest {
             "test-access-key", "test-secret-key");
     config =
         new AwsAgentCoreMemoryStorageConfiguration(
-            "us-east-1", null, authentication, MEMORY_ID, ACTOR_ID);
+            "us-east-1", castToNonNull(null), authentication, MEMORY_ID, ACTOR_ID);
     lenient()
         .when(executionContext.configuration())
         .thenReturn(configWithMemory(new MemoryTemplateConfiguration(config, 20)));
@@ -121,7 +122,8 @@ class AwsAgentCoreConversationStoreTest {
   }
 
   private static AgentConfiguration configWithMemory(MemoryConfiguration memory) {
-    return new AgentConfiguration(null, null, null, memory, null, null, null);
+    return new AgentConfiguration(
+        castToNonNull(null), castToNonNull(null), castToNonNull(null), memory, null, null, null);
   }
 
   @Test
@@ -807,7 +809,11 @@ class AwsAgentCoreConversationStoreTest {
     // Change memoryId in config for turn 2
     var changedConfig =
         new AwsAgentCoreMemoryStorageConfiguration(
-            "us-east-1", null, config.authentication(), "different-memory-id", ACTOR_ID);
+            "us-east-1",
+            castToNonNull(null),
+            config.authentication(),
+            "different-memory-id",
+            ACTOR_ID);
     when(executionContext.configuration())
         .thenReturn(configWithMemory(new MemoryTemplateConfiguration(changedConfig, 20)));
     when(clientFactory.createClient(changedConfig)).thenReturn(bedrockClient);
@@ -842,7 +848,11 @@ class AwsAgentCoreConversationStoreTest {
     // Change actorId in config for turn 2
     var changedConfig =
         new AwsAgentCoreMemoryStorageConfiguration(
-            "us-east-1", null, config.authentication(), MEMORY_ID, "different-actor-id");
+            "us-east-1",
+            castToNonNull(null),
+            config.authentication(),
+            MEMORY_ID,
+            "different-actor-id");
     when(executionContext.configuration())
         .thenReturn(configWithMemory(new MemoryTemplateConfiguration(changedConfig, 20)));
     when(clientFactory.createClient(changedConfig)).thenReturn(bedrockClient);
@@ -968,7 +978,7 @@ class AwsAgentCoreConversationStoreTest {
     final var conversation =
         AgentConversation.rehydrate(
             new AgentConfiguration(
-                TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null),
+                TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null),
             storedContext,
             TurnReconstructor.reconstruct(loaded),
             null,

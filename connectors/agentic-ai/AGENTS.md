@@ -254,8 +254,8 @@ All production code is `@NullMarked` via per-package `package-info.java`: every 
 <!-- docs-lint: allow-names Generated: annotation emitted by record-builder in generated sources -->
 ErrorProne warnings fail the `main` and the test compilation (`-Werror`); generated classes (annotated `@Generated`)
 are skipped. Fix a finding, or suppress it with `@SuppressWarnings("<CheckName>")`
-on the narrowest scope plus a comment stating why. NullAway checks only `main` code: tests pass `null` on purpose
-to check validation.
+on the narrowest scope plus a comment stating why. NullAway checks test code too. A test that passes `null` on purpose,
+to check validation or an absent value, wraps it in `TestNulls.castToNonNull(null)` (`agentic-ai-common` test-jar).
 
 ### Javadoc
 

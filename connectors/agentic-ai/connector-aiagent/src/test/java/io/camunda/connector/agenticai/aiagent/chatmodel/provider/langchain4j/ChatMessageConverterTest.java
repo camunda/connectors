@@ -49,6 +49,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.assertj.core.api.InstanceOfAssertFactories;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -81,19 +82,19 @@ class ChatMessageConverterTest {
 
   /** Response metadata of a provider that adds fields on top of the LangChain4j base type. */
   static class ExtendedMetadata extends ChatResponseMetadata {
-    private final String serviceTier;
+    private final @Nullable String serviceTier;
 
     ExtendedMetadata(Builder builder) {
       super(builder);
       this.serviceTier = builder.serviceTier;
     }
 
-    public String serviceTier() {
+    public @Nullable String serviceTier() {
       return serviceTier;
     }
 
     static class Builder extends ChatResponseMetadata.Builder<Builder> {
-      private String serviceTier;
+      private @Nullable String serviceTier;
 
       Builder serviceTier(String serviceTier) {
         this.serviceTier = serviceTier;
@@ -348,6 +349,7 @@ class ChatMessageConverterTest {
     final var result =
         chatMessageConverter.toAssistantMessage(chatResponse, PROVIDER, ToolCallMetadataCodec.NONE);
 
+    assertThat(result.metadata()).isNotNull();
     assertThat(result.metadata().get("framework"))
         .asInstanceOf(InstanceOfAssertFactories.MAP)
         .containsExactly(
@@ -580,7 +582,7 @@ class ChatMessageConverterTest {
     assertThat(result.modelId()).isEqualTo("my-model");
     assertThat(result.messageId()).isEqualTo("chatcmpl-123");
 
-    assertThat(result.metadata()).containsKey("timestamp");
+    assertThat(result.metadata()).isNotNull().containsKey("timestamp");
     assertThat((ZonedDateTime) result.metadata().get("timestamp"))
         .isCloseTo(ZonedDateTime.now(ZoneId.systemDefault()), within(1, ChronoUnit.SECONDS));
     assertThat(result.metadata()).containsKey("framework");
@@ -612,6 +614,7 @@ class ChatMessageConverterTest {
     final var result =
         chatMessageConverter.toAssistantMessage(chatResponse, PROVIDER, ToolCallMetadataCodec.NONE);
 
+    assertThat(result.metadata()).isNotNull();
     assertThat(result.metadata().get("framework"))
         .asInstanceOf(InstanceOfAssertFactories.MAP)
         .containsExactly(
@@ -642,7 +645,7 @@ class ChatMessageConverterTest {
 
     assertThat(result.content()).isEmpty();
 
-    assertThat(result.metadata()).containsKey("framework");
+    assertThat(result.metadata()).isNotNull().containsKey("framework");
     assertThat(result.metadata().get("framework"))
         .asInstanceOf(InstanceOfAssertFactories.MAP)
         .containsExactly(
@@ -674,7 +677,7 @@ class ChatMessageConverterTest {
     final var result =
         chatMessageConverter.toAssistantMessage(chatResponse, PROVIDER, ToolCallMetadataCodec.NONE);
 
-    assertThat(result.metadata()).containsKey("framework");
+    assertThat(result.metadata()).isNotNull().containsKey("framework");
     assertThat(result.metadata().get("framework"))
         .isNotNull()
         .asInstanceOf(InstanceOfAssertFactories.MAP)

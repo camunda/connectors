@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.tools.schema;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,8 +32,8 @@ class AdHocToolSchemaGeneratorTest {
             List.of(
                 new AdHocToolElementParameter(
                     "toolCall.param1",
-                    null,
-                    null,
+                    castToNonNull(null),
+                    castToNonNull(null),
                     Map.of("description", "A nice description", "type", "string"))));
 
     assertJsonSchema(
@@ -108,7 +109,7 @@ class AdHocToolSchemaGeneratorTest {
                 new AdHocToolElementParameter(
                     "toolCall.param1",
                     "A nice description",
-                    null,
+                    castToNonNull(null),
                     Map.of("enum", List.of("A", "B", "C")))));
 
     assertJsonSchema(
@@ -403,7 +404,7 @@ class AdHocToolSchemaGeneratorTest {
                 new AdHocToolElementParameter(
                     "toolCall.files",
                     "The files",
-                    null,
+                    castToNonNull(null),
                     Map.of(
                         "type",
                         "array",

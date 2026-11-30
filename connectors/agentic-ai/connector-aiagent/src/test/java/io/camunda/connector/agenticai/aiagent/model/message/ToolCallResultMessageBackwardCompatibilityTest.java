@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.model.message;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -149,6 +150,7 @@ class ToolCallResultMessageBackwardCompatibilityTest {
         AgentContextSchemaMigration.migrateAndBindAgentContext(
             objectMapper.readTree(json), objectMapper);
 
+    assertThat(agentContext).isNotNull();
     assertThat(agentContext.conversation()).isInstanceOf(InProcessConversationContext.class);
     var conversation = (InProcessConversationContext) agentContext.conversation();
     var toolCallResultMessages = toolCallResultMessages(conversation.messages());
@@ -232,8 +234,9 @@ class ToolCallResultMessageBackwardCompatibilityTest {
    * AgentContextSchemaMigration#migrateAndBindAgentContext}.
    */
   private AgentContext readAgentContextFixture(String fileName) throws IOException {
-    return AgentContextSchemaMigration.migrateAndBindAgentContext(
-        readFixtureTree(fileName), objectMapper);
+    return requireNonNull(
+        AgentContextSchemaMigration.migrateAndBindAgentContext(
+            readFixtureTree(fileName), objectMapper));
   }
 
   /**

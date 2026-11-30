@@ -13,6 +13,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_DE
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.systemMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.MessageAssertions.assertMessagesEqualIgnoringSystemMessageId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -68,6 +69,8 @@ import io.camunda.connector.api.error.ConnectorException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -106,7 +109,7 @@ class AgentTaskRequestHandlerTest {
   @Spy
   private RuntimeTools runtimeTools =
       new RuntimeTools(
-          List.of(StubRuntimeTool.of("acme_lookup", (context, call) -> null)),
+          List.of(StubRuntimeTool.of("acme_lookup", (context, call) -> castToNonNull(null))),
           TestObjectMapperSupplier.INSTANCE,
           new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
 
@@ -156,6 +159,7 @@ class AgentTaskRequestHandlerTest {
         .thenReturn(new DiscoverTools(discoveryAgentContext, toolDiscoveryToolCalls));
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
+    assertThat(response.agentResponse()).isNotNull();
     assertThat(response.agentResponse().context()).isEqualTo(discoveryAgentContext);
     assertThat(response.agentResponse().toolCalls())
         .containsExactly(ToolCallProcessVariable.from(toolDiscoveryToolCalls.getFirst()));
@@ -427,6 +431,7 @@ class AgentTaskRequestHandlerTest {
                           .containsExactly(
                               TextContent.textContent("The tool 'acme_unknown' does not exist."));
                     }));
+    assertThat(response.agentResponse()).isNotNull();
     assertThat(response.agentResponse().toolCalls()).isEmpty();
   }
 
@@ -466,7 +471,7 @@ class AgentTaskRequestHandlerTest {
         .thenAnswer(i -> {
           final var conversation = i.getArgument(0, AgentConversation.class);
           final var lastTurn = conversation.lastTurn().orElseThrow();
-          final var assistantMessage = lastTurn.assistantMessage();
+          final var assistantMessage = Objects.requireNonNull(lastTurn.assistantMessage());
           final var toolCalls =
               lastTurn.processToolCalls().stream().map(ToolCallProcessVariable::from).toList();
           return AgentResponse.builder()
@@ -478,7 +483,7 @@ class AgentTaskRequestHandlerTest {
         });
   }
 
-  private static String textOf(AssistantMessage assistantMessage) {
+  private static @Nullable String textOf(AssistantMessage assistantMessage) {
     if (assistantMessage.content() == null) {
       return null;
     }

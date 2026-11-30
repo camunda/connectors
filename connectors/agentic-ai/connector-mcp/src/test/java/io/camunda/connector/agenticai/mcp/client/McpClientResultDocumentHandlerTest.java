@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import static org.mockito.ArgumentMatchers.any;
@@ -172,7 +173,7 @@ class McpClientResultDocumentHandlerTest {
                     new McpEmbeddedResourceContent(
                         new McpEmbeddedResourceContent.TextResource(
                             "uri://resource", "text/plain", "text content"),
-                        null)),
+                        castToNonNull(null))),
                 false),
             new McpClientCallToolResult(
                 "get-resource",
@@ -180,7 +181,7 @@ class McpClientResultDocumentHandlerTest {
                     new McpEmbeddedResourceContent(
                         new McpEmbeddedResourceContent.TextResource(
                             "uri://resource", "text/plain", "text content"),
-                        null)),
+                        castToNonNull(null))),
                 false)),
         argumentSet(
             "Call tool - with resource link",

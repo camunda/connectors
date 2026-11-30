@@ -11,6 +11,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -44,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -147,7 +149,8 @@ class McpSdkClientFactoryTest {
     assertClientIsOfCorrectType(client);
     verify(httpClientProxyConfigurator).configure(any());
 
-    assertThatThrownBy(() -> client.listTools(AllowDenyList.allowingEverything(), null))
+    assertThatThrownBy(
+            () -> client.listTools(AllowDenyList.allowingEverything(), castToNonNull(null)))
         .hasMessage("Client failed to initialize listing tools");
 
     await()
@@ -177,7 +180,8 @@ class McpSdkClientFactoryTest {
     assertClientIsOfCorrectType(client);
     verify(httpClientProxyConfigurator).configure(any());
 
-    assertThatThrownBy(() -> client.listTools(AllowDenyList.allowingEverything(), null))
+    assertThatThrownBy(
+            () -> client.listTools(AllowDenyList.allowingEverything(), castToNonNull(null)))
         .hasMessage("Client failed to initialize listing tools");
 
     await()
@@ -212,9 +216,9 @@ class McpSdkClientFactoryTest {
 
   private static McpClientConfiguration createMcpClientConfiguration(
       McpClientType type,
-      StdioMcpClientTransportConfiguration stdioConfig,
-      StreamableHttpMcpClientTransportConfiguration httpConfig,
-      SseHttpMcpClientTransportConfiguration sseConfig) {
+      @Nullable StdioMcpClientTransportConfiguration stdioConfig,
+      @Nullable StreamableHttpMcpClientTransportConfiguration httpConfig,
+      @Nullable SseHttpMcpClientTransportConfiguration sseConfig) {
     return new McpClientConfiguration(
         true,
         type,

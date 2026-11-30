@@ -10,6 +10,8 @@ import static io.camunda.connector.agenticai.TestPhysicalTenantClientSelectors.s
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_AGENT_INSTANCE_CREATION_FAILED;
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_AGENT_INSTANCE_SUPERSEDED;
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_AGENT_INSTANCE_UPDATE_FAILED;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -629,7 +631,7 @@ class CamundaAgentInstanceClientTest {
       return new AgentConfiguration(
               openAiChatModel(model),
               new PromptConfiguration.SystemPromptConfiguration(systemPrompt),
-              null,
+              castToNonNull(null),
               null,
               maxModelCalls != null ? new LimitsConfiguration(maxModelCalls) : null,
               null,
@@ -646,7 +648,7 @@ class CamundaAgentInstanceClientTest {
                   new OpenAiChatModelConfiguration.OpenAiModel("gpt-5.5"),
                   null)),
           new PromptConfiguration.SystemPromptConfiguration("Be nice."),
-          null,
+          castToNonNull(null),
           null,
           null,
           null,
@@ -1262,7 +1264,7 @@ class CamundaAgentInstanceClientTest {
       return new AgentConfiguration(
           openAiChatModel("gpt-4o"),
           new PromptConfiguration.SystemPromptConfiguration("Be nice."),
-          null,
+          castToNonNull(null),
           null,
           null,
           null,
@@ -1521,7 +1523,8 @@ class CamundaAgentInstanceClientTest {
       final var expectedAssistantItem =
           new AgentInstanceHistoryItem()
               .historyItemId(
-                  AgentInstanceHistoryItemIds.forMessage(assistantTurn.assistantMessage()))
+                  AgentInstanceHistoryItemIds.forMessage(
+                      requireNonNull(assistantTurn.assistantMessage())))
               .role(AgentInstanceHistoryRole.ASSISTANT)
               .content(List.of())
               .toolCalls(List.of(expectedToolCall))
@@ -1602,7 +1605,7 @@ class CamundaAgentInstanceClientTest {
       return new AgentConfiguration(
           openAiChatModel("gpt-4o"),
           new PromptConfiguration.SystemPromptConfiguration("Be nice."),
-          null,
+          castToNonNull(null),
           null,
           null,
           null,
@@ -1780,21 +1783,21 @@ class CamundaAgentInstanceClientTest {
 
     private final TestJobContext jobContext;
 
-    private final LimitsConfiguration limitsConfiguration;
+    private final @Nullable LimitsConfiguration limitsConfiguration;
 
     private final ChatModelConfiguration chatModel;
 
-    private TestAgentExecutionContext(LimitsConfiguration limitsConfiguration) {
+    private TestAgentExecutionContext(@Nullable LimitsConfiguration limitsConfiguration) {
       this(limitsConfiguration, DEFAULT_LEASE_TOKEN);
     }
 
     private TestAgentExecutionContext(
-        LimitsConfiguration limitsConfiguration, @Nullable String leaseToken) {
+        @Nullable LimitsConfiguration limitsConfiguration, @Nullable String leaseToken) {
       this(limitsConfiguration, leaseToken, DEFAULT_CHAT_MODEL);
     }
 
     private TestAgentExecutionContext(
-        LimitsConfiguration limitsConfiguration,
+        @Nullable LimitsConfiguration limitsConfiguration,
         @Nullable String leaseToken,
         ChatModelConfiguration chatModel) {
       this.jobContext = new TestJobContext(Map::of, () -> "");
@@ -1825,7 +1828,7 @@ class CamundaAgentInstanceClientTest {
 
     @Override
     public AgentContext initialAgentContext() {
-      return null;
+      return castToNonNull(null);
     }
 
     @Override
@@ -1840,7 +1843,7 @@ class CamundaAgentInstanceClientTest {
 
     @Override
     public PromptConfiguration.UserPromptConfiguration userPrompt() {
-      return null;
+      return castToNonNull(null);
     }
 
     @Override
@@ -1848,7 +1851,7 @@ class CamundaAgentInstanceClientTest {
       return new AgentConfiguration(
           chatModel,
           new PromptConfiguration.SystemPromptConfiguration("system prompt"),
-          null,
+          castToNonNull(null),
           null,
           limitsConfiguration,
           null,

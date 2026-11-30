@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.tool.runtime;
 import static io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext.withConfiguration;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -70,13 +71,13 @@ class RuntimeToolsTest {
   private static final AgentExecutionContext PLAIN =
       withConfiguration(
           new AgentConfiguration(
-              TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null));
+              TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null));
   private static final AgentExecutionContext WITH_MEMORY =
       withConfiguration(
           new AgentConfiguration(
               TEST_CHAT_MODEL,
               TEST_SYSTEM_PROMPT,
-              null,
+              castToNonNull(null),
               new MemoryTemplateConfiguration(null, 10),
               null,
               null,
@@ -195,7 +196,7 @@ class RuntimeToolsTest {
 
   @Test
   void rejectsABlankToolName() {
-    final var blank = StubRuntimeTool.of(" ", (context, call) -> null);
+    final var blank = StubRuntimeTool.of(" ", (context, call) -> castToNonNull(null));
 
     assertThatThrownBy(() -> toolsOf(blank))
         .isInstanceOf(IllegalStateException.class)
@@ -207,7 +208,7 @@ class RuntimeToolsTest {
     final var process =
         StubRuntimeTool.of(
             ToolDefinition.builder().name("acme_process").inputSchema(Map.of()).build(),
-            (context, call) -> null);
+            (context, call) -> castToNonNull(null));
 
     assertThatThrownBy(() -> toolsOf(process))
         .isInstanceOf(IllegalStateException.class)
@@ -217,8 +218,8 @@ class RuntimeToolsTest {
 
   @Test
   void rejectsDuplicateToolNames() {
-    final var first = StubRuntimeTool.of("acme_lookup", (context, call) -> null);
-    final var second = StubRuntimeTool.of("acme_lookup", (context, call) -> null);
+    final var first = StubRuntimeTool.of("acme_lookup", (context, call) -> castToNonNull(null));
+    final var second = StubRuntimeTool.of("acme_lookup", (context, call) -> castToNonNull(null));
 
     assertThatThrownBy(() -> toolsOf(first, second))
         .isInstanceOf(IllegalStateException.class)
@@ -470,7 +471,7 @@ class RuntimeToolsTest {
 
   @Test
   void aToolThatReturnsNoResultFailsTheJob() {
-    final var tool = StubRuntimeTool.of("acme_null", (context, call) -> null);
+    final var tool = StubRuntimeTool.of("acme_null", (context, call) -> castToNonNull(null));
     final var call = runtimeCall("c1", "acme_null", Map.of());
 
     assertThatThrownBy(() -> execute(toolsOf(tool), WITH_MEMORY, call))

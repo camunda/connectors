@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.conversation;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.*;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.*;
 
 import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
@@ -60,7 +61,8 @@ class AgentConversationTest {
           .build();
 
   private static final AgentConfiguration CONFIG =
-      new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null)
+      new AgentConfiguration(
+              TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null)
           .withToolDefinitions(TOOL_DEFINITIONS);
 
   private static final SystemMessage SYSTEM_MESSAGE = systemMessage("sys");
@@ -489,6 +491,7 @@ class AgentConversationTest {
             .ingest(assistantMessage("hello"), AgentMetrics.empty());
 
     var ctx = conv.toAgentContext();
+    assertThat(ctx.metadata()).isNotNull();
     assertThat(ctx.metadata().lastIterationKey()).isEqualTo(1);
   }
 
@@ -510,6 +513,7 @@ class AgentConversationTest {
 
     assertThat(conv.currentTurn().assistantMessage()).isNull();
     var ctx = conv.toAgentContext();
+    assertThat(ctx.metadata()).isNotNull();
     assertThat(ctx.metadata().lastIterationKey()).isEqualTo(4);
   }
 
@@ -533,6 +537,7 @@ class AgentConversationTest {
             .ingest(assistantMessage("round two"), AgentMetrics.empty());
 
     var ctx = conv.toAgentContext();
+    assertThat(ctx.metadata()).isNotNull();
     assertThat(ctx.metadata().configurationFingerprintHistory())
         .containsEntry(2, CONFIG.fingerprint());
   }

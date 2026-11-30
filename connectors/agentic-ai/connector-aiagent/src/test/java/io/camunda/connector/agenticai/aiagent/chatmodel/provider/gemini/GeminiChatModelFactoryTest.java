@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -472,11 +473,11 @@ class GeminiChatModelFactoryTest {
   }
 
   private static Client clientOf(ChatModel model) {
-    return (Client) ReflectionTestUtils.getField(model, "client");
+    return (Client) requireNonNull(ReflectionTestUtils.getField(model, "client"));
   }
 
   private static ApiClient apiClientOf(ChatModel model) {
-    return (ApiClient) ReflectionTestUtils.getField(clientOf(model), "apiClient");
+    return (ApiClient) requireNonNull(ReflectionTestUtils.getField(clientOf(model), "apiClient"));
   }
 
   private static HttpOptions httpOptionsOf(ChatModel model) {
@@ -486,7 +487,7 @@ class GeminiChatModelFactoryTest {
   @SuppressWarnings("unchecked")
   private static Optional<ClientOptions> clientOptionsOf(ChatModel model) {
     return (Optional<ClientOptions>)
-        ReflectionTestUtils.getField(apiClientOf(model), "clientOptions");
+        requireNonNull(ReflectionTestUtils.getField(apiClientOf(model), "clientOptions"));
   }
 
   private static int callTimeoutMillisOf(ChatModel model) {

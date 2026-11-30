@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client.model;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.validation.ConstraintViolation;
@@ -29,7 +30,7 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
 
   @Test
   void validationSucceedsForEmptyConfiguration() {
-    final var config = new McpClientStandaloneFiltersConfiguration(null, null, null);
+    final var config = new McpClientStandaloneFiltersConfiguration(castToNonNull(null), null, null);
 
     assertThat(validator.validate(config)).isEmpty();
   }
@@ -48,7 +49,8 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     final var resourcesConfig =
         new McpClientResourcesFilterConfiguration(
             List.of("resource1", "resource2"), List.of("resource3"));
-    final var config = new McpClientStandaloneFiltersConfiguration(null, resourcesConfig, null);
+    final var config =
+        new McpClientStandaloneFiltersConfiguration(castToNonNull(null), resourcesConfig, null);
 
     assertThat(validator.validate(config)).isEmpty();
   }
@@ -57,7 +59,8 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
   void validationSucceedsForValidPromptsConfiguration() {
     final var promptsConfig =
         new McpClientPromptsFilterConfiguration(List.of("prompt1", "prompt2"), List.of("prompt3"));
-    final var config = new McpClientStandaloneFiltersConfiguration(null, null, promptsConfig);
+    final var config =
+        new McpClientStandaloneFiltersConfiguration(castToNonNull(null), null, promptsConfig);
 
     assertThat(validator.validate(config)).isEmpty();
   }
@@ -89,7 +92,8 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
 
   @Test
   void validationSucceeds_whenOnlyIncludedListIsProvided() {
-    final var toolsConfig = new McpClientToolsFilterConfiguration(List.of("tool1"), null);
+    final var toolsConfig =
+        new McpClientToolsFilterConfiguration(List.of("tool1"), castToNonNull(null));
     final var config = new McpClientStandaloneFiltersConfiguration(toolsConfig, null, null);
 
     assertThat(validator.validate(config)).isEmpty();
@@ -97,7 +101,8 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
 
   @Test
   void validationSucceeds_whenOnlyExcludedListIsProvided() {
-    final var toolsConfig = new McpClientToolsFilterConfiguration(null, List.of("tool1"));
+    final var toolsConfig =
+        new McpClientToolsFilterConfiguration(castToNonNull(null), List.of("tool1"));
     final var config = new McpClientStandaloneFiltersConfiguration(toolsConfig, null, null);
 
     assertThat(validator.validate(config)).isEmpty();
@@ -109,7 +114,8 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "  "})
     void validationFails_whenIncludedToolNameIsBlank(String toolName) {
-      final var toolsConfig = new McpClientToolsFilterConfiguration(List.of(toolName), null);
+      final var toolsConfig =
+          new McpClientToolsFilterConfiguration(List.of(toolName), castToNonNull(null));
       final var config = new McpClientStandaloneFiltersConfiguration(toolsConfig, null, null);
 
       assertThat(validator.validate(config))
@@ -121,7 +127,8 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "  "})
     void validationFails_whenExcludedToolNameIsBlank(String toolName) {
-      final var toolsConfig = new McpClientToolsFilterConfiguration(null, List.of(toolName));
+      final var toolsConfig =
+          new McpClientToolsFilterConfiguration(castToNonNull(null), List.of(toolName));
       final var config = new McpClientStandaloneFiltersConfiguration(toolsConfig, null, null);
 
       assertThat(validator.validate(config))
@@ -133,7 +140,7 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     @Test
     void validationFails_whenIncludedListContainsBlankToolAmongValidOnes() {
       final var toolsConfig =
-          new McpClientToolsFilterConfiguration(List.of("validTool", " "), null);
+          new McpClientToolsFilterConfiguration(List.of("validTool", " "), castToNonNull(null));
       final var config = new McpClientStandaloneFiltersConfiguration(toolsConfig, null, null);
 
       assertThat(validator.validate(config))
@@ -144,7 +151,8 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
 
     @Test
     void validationFails_whenExcludedListContainsBlankToolAmongValidOnes() {
-      final var toolsConfig = new McpClientToolsFilterConfiguration(null, List.of("validTool", ""));
+      final var toolsConfig =
+          new McpClientToolsFilterConfiguration(castToNonNull(null), List.of("validTool", ""));
       final var config = new McpClientStandaloneFiltersConfiguration(toolsConfig, null, null);
 
       assertThat(validator.validate(config))
@@ -161,8 +169,9 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     @ValueSource(strings = {"", " ", "  "})
     void validationFails_whenIncludedResourceNameIsBlank(String resourceName) {
       final var resourcesConfig =
-          new McpClientResourcesFilterConfiguration(List.of(resourceName), null);
-      final var config = new McpClientStandaloneFiltersConfiguration(null, resourcesConfig, null);
+          new McpClientResourcesFilterConfiguration(List.of(resourceName), castToNonNull(null));
+      final var config =
+          new McpClientStandaloneFiltersConfiguration(castToNonNull(null), resourcesConfig, null);
 
       assertThat(validator.validate(config))
           .isNotEmpty()
@@ -174,8 +183,9 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     @ValueSource(strings = {"", " ", "  "})
     void validationFails_whenExcludedResourceNameIsBlank(String resourceName) {
       final var resourcesConfig =
-          new McpClientResourcesFilterConfiguration(null, List.of(resourceName));
-      final var config = new McpClientStandaloneFiltersConfiguration(null, resourcesConfig, null);
+          new McpClientResourcesFilterConfiguration(castToNonNull(null), List.of(resourceName));
+      final var config =
+          new McpClientStandaloneFiltersConfiguration(castToNonNull(null), resourcesConfig, null);
 
       assertThat(validator.validate(config))
           .isNotEmpty()
@@ -186,8 +196,10 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     @Test
     void validationFails_whenIncludedListContainsBlankResourceAmongValidOnes() {
       final var resourcesConfig =
-          new McpClientResourcesFilterConfiguration(List.of("validResource", " "), null);
-      final var config = new McpClientStandaloneFiltersConfiguration(null, resourcesConfig, null);
+          new McpClientResourcesFilterConfiguration(
+              List.of("validResource", " "), castToNonNull(null));
+      final var config =
+          new McpClientStandaloneFiltersConfiguration(castToNonNull(null), resourcesConfig, null);
 
       assertThat(validator.validate(config))
           .isNotEmpty()
@@ -198,8 +210,10 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     @Test
     void validationFails_whenExcludedListContainsBlankResourceAmongValidOnes() {
       final var resourcesConfig =
-          new McpClientResourcesFilterConfiguration(null, List.of("validResource", ""));
-      final var config = new McpClientStandaloneFiltersConfiguration(null, resourcesConfig, null);
+          new McpClientResourcesFilterConfiguration(
+              castToNonNull(null), List.of("validResource", ""));
+      final var config =
+          new McpClientStandaloneFiltersConfiguration(castToNonNull(null), resourcesConfig, null);
 
       assertThat(validator.validate(config))
           .isNotEmpty()
@@ -214,8 +228,10 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "  "})
     void validationFails_whenIncludedPromptNameIsBlank(String promptName) {
-      final var promptsConfig = new McpClientPromptsFilterConfiguration(List.of(promptName), null);
-      final var config = new McpClientStandaloneFiltersConfiguration(null, null, promptsConfig);
+      final var promptsConfig =
+          new McpClientPromptsFilterConfiguration(List.of(promptName), castToNonNull(null));
+      final var config =
+          new McpClientStandaloneFiltersConfiguration(castToNonNull(null), null, promptsConfig);
 
       assertThat(validator.validate(config))
           .isNotEmpty()
@@ -226,8 +242,10 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "  "})
     void validationFails_whenExcludedPromptNameIsBlank(String promptName) {
-      final var promptsConfig = new McpClientPromptsFilterConfiguration(null, List.of(promptName));
-      final var config = new McpClientStandaloneFiltersConfiguration(null, null, promptsConfig);
+      final var promptsConfig =
+          new McpClientPromptsFilterConfiguration(castToNonNull(null), List.of(promptName));
+      final var config =
+          new McpClientStandaloneFiltersConfiguration(castToNonNull(null), null, promptsConfig);
 
       assertThat(validator.validate(config))
           .isNotEmpty()
@@ -238,8 +256,9 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     @Test
     void validationFails_whenIncludedListContainsBlankPromptAmongValidOnes() {
       final var promptsConfig =
-          new McpClientPromptsFilterConfiguration(List.of("validPrompt", " "), null);
-      final var config = new McpClientStandaloneFiltersConfiguration(null, null, promptsConfig);
+          new McpClientPromptsFilterConfiguration(List.of("validPrompt", " "), castToNonNull(null));
+      final var config =
+          new McpClientStandaloneFiltersConfiguration(castToNonNull(null), null, promptsConfig);
 
       assertThat(validator.validate(config))
           .isNotEmpty()
@@ -250,8 +269,9 @@ class McpClientStandaloneFiltersConfigurationValidationTest {
     @Test
     void validationFails_whenExcludedListContainsBlankPromptAmongValidOnes() {
       final var promptsConfig =
-          new McpClientPromptsFilterConfiguration(null, List.of("validPrompt", ""));
-      final var config = new McpClientStandaloneFiltersConfiguration(null, null, promptsConfig);
+          new McpClientPromptsFilterConfiguration(castToNonNull(null), List.of("validPrompt", ""));
+      final var config =
+          new McpClientStandaloneFiltersConfiguration(castToNonNull(null), null, promptsConfig);
 
       assertThat(validator.validate(config))
           .isNotEmpty()

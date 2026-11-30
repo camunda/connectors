@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses;
 
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -375,7 +376,7 @@ class OpenAiResponsesResponseConverterTest {
         .isInstanceOfSatisfying(
             ContentFilteredException.class,
             e ->
-                assertThat(e.partialResult().assistantMessage().content())
+                assertThat(requireNonNull(e.partialResult()).assistantMessage().content())
                     .filteredOn(TextContent.class::isInstance)
                     .containsExactly(TextContent.textContent("I can't help with that.")));
   }
@@ -542,7 +543,8 @@ class OpenAiResponsesResponseConverterTest {
                     .metadata(
                         Map.of(
                             AssistantMessageMetadata.TIMESTAMP_KEY,
-                            message.metadata().get(AssistantMessageMetadata.TIMESTAMP_KEY),
+                            requireNonNull(message.metadata())
+                                .get(AssistantMessageMetadata.TIMESTAMP_KEY),
                             "openai",
                             Map.of("responseId", "resp_123")))
                     .build(),

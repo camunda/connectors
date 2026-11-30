@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,7 +47,7 @@ class AgentSubProcessV1FunctionTest {
               null,
               new AnthropicAuthentication("anthropic-api-key"),
               null,
-              new AnthropicModel("claude-sonnet-4-6", null)));
+              new AnthropicModel("claude-sonnet-4-6", castToNonNull(null))));
 
   private static final AnthropicChatModelConfiguration V2_PROVIDER =
       new AnthropicChatModelConfiguration(
@@ -60,14 +61,14 @@ class AgentSubProcessV1FunctionTest {
       new AgentSubProcessRequestData(
           new SystemPromptConfiguration("system prompt"),
           new UserPromptConfiguration("user prompt", null),
-          null,
+          castToNonNull(null),
           null,
           null,
           null,
           null);
 
   private static final AgentSubProcessV1Request REQUEST =
-      new AgentSubProcessV1Request(List.of(), null, List.of(), V1_PROVIDER, DATA);
+      new AgentSubProcessV1Request(List.of(), castToNonNull(null), List.of(), V1_PROVIDER, DATA);
 
   @Mock private AgentSubProcessRequestHandler agentRequestHandler;
   @Mock private V1ToV2ProviderConfigurationMapper providerConfigurationMapper;
@@ -87,7 +88,7 @@ class AgentSubProcessV1FunctionTest {
     when(providerConfigurationMapper.map(V1_PROVIDER)).thenReturn(V2_PROVIDER);
     var function =
         new AgentSubProcessV1Function(
-            new AgentExecutionContextFactory(null, providerConfigurationMapper),
+            new AgentExecutionContextFactory(castToNonNull(null), providerConfigurationMapper),
             agentRequestHandler);
 
     function.execute(context);

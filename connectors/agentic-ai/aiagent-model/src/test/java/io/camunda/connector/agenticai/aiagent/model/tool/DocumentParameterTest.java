@@ -13,6 +13,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter.Step;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -241,6 +242,7 @@ class DocumentParameterTest {
     final var mapped = (Map<String, Object>) doc.get("doc");
     final var expected = new LinkedHashMap<>(handleSchema("A document"));
     expected.put("title", "Doc");
+    assertThat(mapped).isNotNull();
     assertThat(mapped).isEqualTo(expected);
     assertThat(List.copyOf(mapped.keySet()))
         .containsExactly("type", "description", "properties", "required", "title");
@@ -342,7 +344,7 @@ class DocumentParameterTest {
 
   @SuppressWarnings("unchecked")
   private static Map<String, Object> properties(Map<String, Object> schema) {
-    return (Map<String, Object>) schema.get("properties");
+    return (Map<String, Object>) Objects.requireNonNull(schema.get("properties"));
   }
 
   private static Map<String, Object> doc() {

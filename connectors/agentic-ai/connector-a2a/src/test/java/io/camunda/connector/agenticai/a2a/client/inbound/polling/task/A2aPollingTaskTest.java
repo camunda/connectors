@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.a2a.client.inbound.polling.task;
 
 import static io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart.textPart;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
@@ -72,7 +73,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class A2aPollingTaskTest {
 
   private static final A2aConnectionConfiguration CONNECTION =
-      new A2aConnectionConfiguration("http://example.com", null);
+      new A2aConnectionConfiguration("http://example.com", castToNonNull(null));
 
   private static final OffsetDateTime WORKING_AT = OffsetDateTime.parse("2026-10-05T10:00:00Z");
   private static final OffsetDateTime COMPLETED_AT = OffsetDateTime.parse("2026-10-05T10:02:00Z");

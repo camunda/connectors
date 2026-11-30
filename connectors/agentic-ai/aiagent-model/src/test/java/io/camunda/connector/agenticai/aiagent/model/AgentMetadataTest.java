@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.model;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,7 +18,7 @@ class AgentMetadataTest {
   void normalizesNullConfigurationFingerprintHistoryToEmptyMap() {
     // simulates Jackson binding a pre-existing persisted AgentContext whose metadata JSON has no
     // configurationFingerprintHistory field yet (the field was added after such state was written)
-    final var metadata = new AgentMetadata(1L, 1L, null, 3, null);
+    final var metadata = new AgentMetadata(1L, 1L, null, 3, castToNonNull(null));
 
     assertThat(metadata.configurationFingerprintHistory()).isEmpty();
     assertThat(metadata.configurationFingerprintAt(3)).isNull();

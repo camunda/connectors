@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.assertj.core.api.InstanceOfAssertFactories;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.skyscreamer.jsonassert.JSONAssert;
 
@@ -99,7 +100,7 @@ class ToolSpecificationConverterTest {
         });
   }
 
-  private static JsonObjectSchema handleSchema(String description) {
+  private static JsonObjectSchema handleSchema(@Nullable String description) {
     return JsonObjectSchema.builder()
         .description(description)
         .addProperty(

@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -633,7 +634,8 @@ class OpenAiResponsesRequestConverterTest {
   @Test
   void configuresJsonObjectResponseFormatWhenNoSchema() {
     final var response =
-        new AgentTaskResponseConfiguration(new JsonResponseFormatConfiguration(null, null), null);
+        new AgentTaskResponseConfiguration(
+            new JsonResponseFormatConfiguration(null, castToNonNull(null)), null);
     final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
     final var params = converter.toRequest(model(null), response, snapshot);
@@ -648,7 +650,7 @@ class OpenAiResponsesRequestConverterTest {
   void configuresJsonObjectResponseFormatWhenEmptySchema() {
     final var response =
         new AgentTaskResponseConfiguration(
-            new JsonResponseFormatConfiguration(Map.of(), null), null);
+            new JsonResponseFormatConfiguration(Map.of(), castToNonNull(null)), null);
     final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
     final var params = converter.toRequest(model(null), response, snapshot);

@@ -7,6 +7,8 @@
 package io.camunda.connector.agenticai.aiagent.conversation;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.*;
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -121,7 +123,8 @@ class TurnReconstructorTest {
     var a2 = assistantMessage("calling the tools", TOOL_CALLS);
 
     var configuration =
-        new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null);
+        new AgentConfiguration(
+            TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
     var context =
         AgentContext.builder()
             .state(AgentState.READY)
@@ -147,6 +150,7 @@ class TurnReconstructorTest {
 
     // the stored lastIterationKey equals the reconstructed turn count, so no drift is detected and
     // the next invocation continues right after the last round
+    assertThat(storedContext.metadata()).isNotNull();
     assertThat(storedContext.metadata().lastIterationKey()).isEqualTo(result.turns().size());
     var nextInvocation =
         AgentConversation.rehydrate(
@@ -171,7 +175,9 @@ class TurnReconstructorTest {
     assertThat(turn.toolCalls()).containsExactlyElementsOf(a1.toolCalls());
     assertThat(turn.localToolCalls()).extracting(ToolCall::id).containsExactly(RUNTIME_CALL_ID);
     assertThat(turn.processToolCalls()).extracting(ToolCall::id).containsExactly(PROCESS_CALL_ID);
-    assertThat(turn.toolCallsById().get(RUNTIME_CALL_ID).kind()).isEqualTo(ToolKind.RUNTIME);
-    assertThat(turn.toolCallsById().get(PROCESS_CALL_ID).kind()).isEqualTo(ToolKind.PROCESS);
+    assertThat(requireNonNull(turn.toolCallsById().get(RUNTIME_CALL_ID)).kind())
+        .isEqualTo(ToolKind.RUNTIME);
+    assertThat(requireNonNull(turn.toolCallsById().get(PROCESS_CALL_ID)).kind())
+        .isEqualTo(ToolKind.PROCESS);
   }
 }

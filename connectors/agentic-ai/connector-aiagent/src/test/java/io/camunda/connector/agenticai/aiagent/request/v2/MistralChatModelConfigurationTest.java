@@ -41,7 +41,7 @@ class MistralChatModelConfigurationTest {
   private final ObjectMapper mapper = new ObjectMapper();
 
   @Autowired private Validator validator;
-  @SystemStub private EnvironmentVariables environment;
+  @SystemStub private EnvironmentVariables environment = new EnvironmentVariables();
 
   @BeforeEach
   void setUp() {
@@ -140,6 +140,7 @@ class MistralChatModelConfigurationTest {
     assertThat(((MistralApiBackend) mistral.mistral().backend()).mistral().apiKey())
         .isEqualTo("sk-test-123");
     final MistralParameters parameters = mistral.mistral().parameters();
+    assertThat(parameters).isNotNull();
     assertThat(parameters.effort()).isEqualTo(MistralEffort.HIGH);
     assertThat(parameters.maxTokens()).isEqualTo(512);
     assertThat(parameters.temperature()).isEqualTo(0.5);

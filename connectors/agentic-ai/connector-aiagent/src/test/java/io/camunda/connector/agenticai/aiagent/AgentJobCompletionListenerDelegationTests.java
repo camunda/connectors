@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -17,6 +18,7 @@ import io.camunda.connector.api.outbound.JobCompletionFailure;
 import io.camunda.connector.api.outbound.OutboundConnectorContext;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -107,7 +109,8 @@ class AgentJobCompletionListenerDelegationTests {
           new JobCompletionFailure.CommandFailure.CommandFailed(new RuntimeException("test")));
     }
 
-    private AgentSubProcessConnectorResponse buildResponse(AgentJobCompletionListener listener) {
+    private AgentSubProcessConnectorResponse buildResponse(
+        @Nullable AgentJobCompletionListener listener) {
       return AgentSubProcessConnectorResponse.builder()
           .variables(Map.of())
           .elementActivations(List.of())
@@ -124,7 +127,7 @@ class AgentJobCompletionListenerDelegationTests {
     @Test
     void onJobCompleted_invokesAgentListenerCarriedByResponse() {
       var listener = mock(AgentJobCompletionListener.class);
-      var function = new AgentTaskV1Function(null, null);
+      var function = new AgentTaskV1Function(castToNonNull(null), castToNonNull(null));
       var response = new AgentTaskConnectorResponse(null, listener);
 
       function.onJobCompleted(mock(OutboundConnectorContext.class), response);
@@ -135,7 +138,7 @@ class AgentJobCompletionListenerDelegationTests {
     @Test
     void onJobCompletionFailed_invokesAgentListenerCarriedByResponse() {
       var listener = mock(AgentJobCompletionListener.class);
-      var function = new AgentTaskV1Function(null, null);
+      var function = new AgentTaskV1Function(castToNonNull(null), castToNonNull(null));
       var response = new AgentTaskConnectorResponse(null, listener);
       var failure =
           new JobCompletionFailure.CommandFailure.CommandFailed(new RuntimeException("test"));
@@ -147,18 +150,18 @@ class AgentJobCompletionListenerDelegationTests {
 
     @Test
     void onJobCompletionFailed_noOpWhenResponseIsNull() {
-      var function = new AgentTaskV1Function(null, null);
+      var function = new AgentTaskV1Function(castToNonNull(null), castToNonNull(null));
 
       // pre-response failure (e.g. execute() threw): no response to delegate to
       function.onJobCompletionFailed(
           mock(OutboundConnectorContext.class),
-          null,
+          castToNonNull(null),
           new JobCompletionFailure.CommandFailure.CommandFailed(new RuntimeException("boom")));
     }
 
     @Test
     void onJobCompletionFailed_noOpWhenResponseIsNotAgentResponse() {
-      var function = new AgentTaskV1Function(null, null);
+      var function = new AgentTaskV1Function(castToNonNull(null), castToNonNull(null));
       var foreignResponse = StandardConnectorResponse.of(Map.of("foo", "bar"));
 
       // should not throw
@@ -175,7 +178,7 @@ class AgentJobCompletionListenerDelegationTests {
     @Test
     void onJobCompleted_invokesAgentListenerCarriedByResponse() {
       var listener = mock(AgentJobCompletionListener.class);
-      var function = new AgentSubProcessV1Function(null, null);
+      var function = new AgentSubProcessV1Function(castToNonNull(null), castToNonNull(null));
       var response =
           AgentSubProcessConnectorResponse.builder()
               .variables(Map.of())
@@ -193,7 +196,7 @@ class AgentJobCompletionListenerDelegationTests {
     @Test
     void onJobCompletionFailed_invokesAgentListenerCarriedByResponse() {
       var listener = mock(AgentJobCompletionListener.class);
-      var function = new AgentSubProcessV1Function(null, null);
+      var function = new AgentSubProcessV1Function(castToNonNull(null), castToNonNull(null));
       var response =
           AgentSubProcessConnectorResponse.builder()
               .variables(Map.of())
@@ -212,12 +215,12 @@ class AgentJobCompletionListenerDelegationTests {
 
     @Test
     void onJobCompletionFailed_noOpWhenResponseIsNull() {
-      var function = new AgentSubProcessV1Function(null, null);
+      var function = new AgentSubProcessV1Function(castToNonNull(null), castToNonNull(null));
       var listener = mock(AgentJobCompletionListener.class);
 
       function.onJobCompletionFailed(
           mock(OutboundConnectorContext.class),
-          (ConnectorResponse) null,
+          castToNonNull((ConnectorResponse) null),
           new JobCompletionFailure.CommandFailure.CommandFailed(new RuntimeException("boom")));
 
       verifyNoInteractions(listener);

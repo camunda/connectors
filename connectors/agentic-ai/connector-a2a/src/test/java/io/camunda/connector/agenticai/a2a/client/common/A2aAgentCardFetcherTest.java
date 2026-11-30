@@ -7,6 +7,7 @@
 
 package io.camunda.connector.agenticai.a2a.client.common;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.any;
@@ -30,6 +31,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFa
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.Collections;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -94,7 +96,7 @@ class A2aAgentCardFetcherTest {
   void fetchAgentCardWithSkillsInputAndOutputMode() {
     List<String> inputModes = List.of("text", "application/json");
     List<String> outputModes = List.of("image/jpeg");
-    final var request = buildConfiguration(null);
+    final var request = buildConfiguration(castToNonNull(null));
     final var agentCard = createAgentCard(inputModes, outputModes);
 
     try (MockedStatic<A2A> a2aStatic = mockStatic(A2A.class)) {
@@ -115,7 +117,8 @@ class A2aAgentCardFetcherTest {
     return new A2aConnectionConfiguration(AGENT_URL, agentCardLocation);
   }
 
-  private AgentCard createAgentCard(List<String> skillInputModes, List<String> skillOutputModes) {
+  private AgentCard createAgentCard(
+      @Nullable List<String> skillInputModes, @Nullable List<String> skillOutputModes) {
     return new AgentCard.Builder()
         .name("Travel agent")
         .description("Helps with travel bookings")

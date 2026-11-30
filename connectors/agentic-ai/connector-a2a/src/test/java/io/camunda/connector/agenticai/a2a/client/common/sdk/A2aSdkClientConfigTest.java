@@ -1,5 +1,6 @@
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
@@ -24,7 +25,10 @@ class A2aSdkClientConfigTest {
                     10,
                     true,
                     new A2aSdkClientConfig.PushNotificationConfig(
-                        "http://example.com", null, List.of("Bearer"), null)));
+                        "http://example.com",
+                        castToNonNull(null),
+                        List.of("Bearer"),
+                        castToNonNull(null))));
     assertEquals("Cannot enable both blocking and push notifications.", exception.getMessage());
   }
 }

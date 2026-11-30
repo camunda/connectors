@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -53,7 +54,7 @@ class McpClientRegistryTest {
 
   @Test
   void throwsException_whenClientSupplierIsNull() {
-    assertThatThrownBy(() -> registry.register("test-client", null))
+    assertThatThrownBy(() -> registry.register("test-client", castToNonNull(null)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("MCP client supplier must not be null");
   }

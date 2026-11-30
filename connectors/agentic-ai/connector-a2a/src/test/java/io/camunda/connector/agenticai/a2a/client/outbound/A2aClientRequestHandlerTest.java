@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.a2a.client.outbound;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -56,7 +57,7 @@ class A2aClientRequestHandlerTest {
   private A2aClientRequestHandlerImpl handler;
 
   private static final A2aConnectionConfiguration CONNECTION =
-      new A2aConnectionConfiguration("https://a2a.example.com", null);
+      new A2aConnectionConfiguration("https://a2a.example.com", castToNonNull(null));
 
   @BeforeEach
   void setUp() {
@@ -137,7 +138,7 @@ class A2aClientRequestHandlerTest {
     void handleFetchAgentCard() {
       var operation =
           new A2aToolOperationConfiguration(
-              "fetchAgentCard", null, sendMessageConfiguration(1, 10));
+              "fetchAgentCard", castToNonNull(null), sendMessageConfiguration(1, 10));
       var request =
           new A2aClientRequest(
               new A2aRequestData(
@@ -163,7 +164,7 @@ class A2aClientRequestHandlerTest {
       var commonConfiguration =
           new A2aCommonSendMessageConfiguration(
               new A2aResponseRetrievalMode.Notification(
-                  "http://www.webhook.com", "my-token", List.of(), null),
+                  "http://www.webhook.com", "my-token", List.of(), castToNonNull(null)),
               10,
               Duration.ofSeconds(45));
       var operation = new A2aToolOperationConfiguration("sendMessage", params, commonConfiguration);

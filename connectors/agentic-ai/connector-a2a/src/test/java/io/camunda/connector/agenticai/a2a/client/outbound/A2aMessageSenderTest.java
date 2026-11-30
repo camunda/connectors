@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.a2a.client.outbound;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,9 +35,11 @@ import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.error.ConnectorException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -393,13 +396,13 @@ class A2aMessageSenderTest {
   }
 
   private static A2aCommonSendMessageConfiguration sendMessageSettings() {
-    return new A2aCommonSendMessageConfiguration(null, 1, Duration.ofSeconds(1));
+    return new A2aCommonSendMessageConfiguration(castToNonNull(null), 1, Duration.ofSeconds(1));
   }
 
   private SendMessageOperationConfiguration newSendMessageOperation(Duration timeout) {
     return new SendMessageOperationConfiguration(
         A2aSendMessageOperationParametersBuilder.builder().text("hello").build(),
-        new A2aCommonSendMessageConfiguration(null, 0, timeout));
+        new A2aCommonSendMessageConfiguration(castToNonNull(null), 0, timeout));
   }
 
   private MessageEvent newMessageEvent() {
@@ -422,10 +425,10 @@ class A2aMessageSenderTest {
   }
 
   private void mockClientSendMessage(
-      ClientEvent clientEvent, ArgumentCaptor<Message> sentMessageCaptor) {
+      ClientEvent clientEvent, @Nullable ArgumentCaptor<Message> sentMessageCaptor) {
     doAnswer(
             inv -> {
-              consumerRef.get().accept(clientEvent, agentCard);
+              Objects.requireNonNull(consumerRef.get()).accept(clientEvent, agentCard);
               return null;
             })
         .when(client)

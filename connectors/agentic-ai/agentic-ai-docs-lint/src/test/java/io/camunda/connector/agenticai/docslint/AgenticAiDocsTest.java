@@ -66,7 +66,7 @@ class AgenticAiDocsTest {
   /** The root of the repository that holds this module, which is run from its directory. */
   private static Path repositoryRoot() {
     final Path moduleDir = Path.of(System.getProperty("basedir", ".")).toAbsolutePath().normalize();
-    return moduleDir.getParent().getParent().getParent();
+    return moduleDir.resolve("../../..").normalize();
   }
 
   private static void assertNoViolations(final Findings findings) {

@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,7 +81,7 @@ class AgenticAiDocsSmokeTest {
       })
   void staleReferencesAreFoundInEveryDocRoot(final String path) throws IOException {
     write(path, DEFECTS);
-    final String dir = Path.of(path).getParent().toString();
+    final String dir = Objects.requireNonNull(Path.of(path).getParent()).toString();
 
     final DocsLint lint = lint();
 

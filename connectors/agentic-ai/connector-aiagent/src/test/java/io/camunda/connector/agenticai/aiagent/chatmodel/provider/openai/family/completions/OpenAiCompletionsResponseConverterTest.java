@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions;
 
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -274,7 +275,8 @@ class OpenAiCompletionsResponseConverterTest {
                     .metadata(
                         Map.of(
                             AssistantMessageMetadata.TIMESTAMP_KEY,
-                            message.metadata().get(AssistantMessageMetadata.TIMESTAMP_KEY),
+                            requireNonNull(message.metadata())
+                                .get(AssistantMessageMetadata.TIMESTAMP_KEY),
                             "openai",
                             Map.of("stopReason", "tool_calls")))
                     .build(),

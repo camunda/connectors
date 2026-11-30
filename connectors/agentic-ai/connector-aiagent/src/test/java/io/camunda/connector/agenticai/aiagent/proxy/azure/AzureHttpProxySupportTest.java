@@ -15,6 +15,7 @@ import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
@@ -70,7 +71,7 @@ class AzureHttpProxySupportTest {
   }
 
   private static ProxyConfiguration testProxyConfiguration(
-      String host, int port, String user, String password) {
+      String host, int port, @Nullable String user, @Nullable String password) {
     return protocol -> {
       if (ProxyConfiguration.SCHEME_HTTP.equals(protocol)
           || ProxyConfiguration.SCHEME_HTTPS.equals(protocol)) {

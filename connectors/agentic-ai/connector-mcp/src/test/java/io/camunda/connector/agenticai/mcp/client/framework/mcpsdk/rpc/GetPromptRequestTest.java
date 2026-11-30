@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client.framework.mcpsdk.rpc;
 
+import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -159,7 +160,7 @@ class GetPromptRequestTest {
 
   @Test
   void throwsConnectorException_whenParamsAreNull() {
-    assertThatThrownBy(() -> testee.execute(mcpClient, EMPTY_FILTER, null, Map.of()))
+    assertThatThrownBy(() -> testee.execute(mcpClient, EMPTY_FILTER, castToNonNull(null), Map.of()))
         .isInstanceOfSatisfying(
             ConnectorException.class,
             exception -> {
