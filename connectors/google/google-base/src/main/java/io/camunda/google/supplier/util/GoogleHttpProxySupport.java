@@ -30,8 +30,11 @@ public final class GoogleHttpProxySupport {
     return EnvironmentProxyConfiguration.withPlainProxySupport();
   }
 
-  /** Transport trusting Google's certificates, as {@code GoogleNetHttpTransport} does. */
-  public static NetHttpTransport transport(ProxyConfiguration proxyConfiguration) {
+  /**
+   * For the Google API clients: trusts Google's bundled certificates, as {@code
+   * GoogleNetHttpTransport.newTrustedTransport()} does.
+   */
+  public static NetHttpTransport apiTransport(ProxyConfiguration proxyConfiguration) {
     try {
       return new NetHttpTransport.Builder()
           .trustCertificates(GoogleUtils.getCertificateTrustStore())
@@ -42,9 +45,19 @@ public final class GoogleHttpProxySupport {
     }
   }
 
+  /**
+   * For token requests, credential checks and Cloud Storage: trusts the JVM trust store, as the
+   * default transports of google-auth-library and google-cloud-core-http do.
+   */
+  public static NetHttpTransport jvmTrustTransport(ProxyConfiguration proxyConfiguration) {
+    return new NetHttpTransport.Builder()
+        .setConnectionFactory(connectionFactory(proxyConfiguration))
+        .build();
+  }
+
   /** For credentials, so their token requests go through the proxy as well. */
   public static HttpTransportFactory transportFactory(ProxyConfiguration proxyConfiguration) {
-    return () -> transport(proxyConfiguration);
+    return () -> jvmTrustTransport(proxyConfiguration);
   }
 
   static ConnectionFactory connectionFactory(ProxyConfiguration proxyConfiguration) {

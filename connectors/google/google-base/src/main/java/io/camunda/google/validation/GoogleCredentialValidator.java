@@ -108,7 +108,7 @@ public class GoogleCredentialValidator
     GenericUrl url = new GenericUrl(TOKENINFO_URL);
     url.put("access_token", bearerToken);
     HttpRequest request =
-        GoogleHttpProxySupport.transport(GoogleHttpProxySupport.environment())
+        GoogleHttpProxySupport.jvmTrustTransport(GoogleHttpProxySupport.environment())
             .createRequestFactory()
             .buildGetRequest(url);
     request.setLoggingEnabled(false);

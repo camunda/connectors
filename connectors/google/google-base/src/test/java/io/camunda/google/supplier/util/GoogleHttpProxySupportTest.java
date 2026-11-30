@@ -38,7 +38,7 @@ class GoogleHttpProxySupportTest {
   void httpRequestGoesThroughProxy() {
     // never resolvable: only the proxy can have received the request
     catchThrowable(() ->
-        GoogleHttpProxySupport.transport(viaTestProxy())
+        GoogleHttpProxySupport.apiTransport(viaTestProxy())
             .createRequestFactory()
             .buildGetRequest(new GenericUrl("http://google.invalid/drive"))
             .execute());
@@ -67,7 +67,7 @@ class GoogleHttpProxySupportTest {
   void withoutConnectorProxyTheJvmProxySettingsStillApply() {
     withJvmDefaultProxy(() ->
         catchThrowable(() ->
-            GoogleHttpProxySupport.transport(ProxyConfiguration.NONE)
+            GoogleHttpProxySupport.apiTransport(ProxyConfiguration.NONE)
                 .createRequestFactory()
                 .buildGetRequest(new GenericUrl("http://google.invalid/drive"))
                 .execute()));
@@ -84,5 +84,17 @@ class GoogleHttpProxySupportTest {
     } finally {
       ProxySelector.setDefault(previous);
     }
+  }
+
+  @Test
+  void jvmTrustTransportGoesThroughProxy() {
+    catchThrowable(() ->
+        GoogleHttpProxySupport.jvmTrustTransport(viaTestProxy())
+            .createRequestFactory()
+            .buildGetRequest(new GenericUrl("http://google.invalid/tokeninfo"))
+            .execute());
+
+    assertThat(proxy.requestLines())
+        .containsExactly("GET http://google.invalid/tokeninfo HTTP/1.1");
   }
 }

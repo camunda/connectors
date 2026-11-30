@@ -49,6 +49,6 @@ public final class GoogleServiceSupplierUtil {
   }
 
   public static NetHttpTransport getNetHttpTransport() {
-    return GoogleHttpProxySupport.transport(GoogleHttpProxySupport.environment());
+    return GoogleHttpProxySupport.apiTransport(GoogleHttpProxySupport.environment());
   }
 }
