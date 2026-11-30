@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -91,9 +92,8 @@ public class DocumentParameterResolver {
    * documents is never offered a tool with document parameters: the job fails before the model is
    * called.
    *
-   * <p>The admission of a call decides with this method whether the call is valid. The execution of
-   * a runtime call uses it too: it can run in a later job than the admission, with the definition
-   * the tool is registered with then.
+   * <p>The execution of a runtime call uses this method: it can run in a later job than the
+   * admission, with the definition the tool is registered with then.
    */
   public Resolution resolve(
       AgentContext agentContext, ToolDefinition definition, ToolCall toolCall) {
@@ -101,8 +101,22 @@ public class DocumentParameterResolver {
     if (parameters.isEmpty()) {
       return new Resolution.Resolved(toolCall.arguments());
     }
-    return new CallResolution(agentContext.documents(), replacement(definition.kind()))
+    return new ToolCallResolution(agentContext.documents(), replacement(definition.kind()))
         .resolve(parameters, toolCall);
+  }
+
+  /**
+   * The rejection of a call of the tool {@code definition} for its document parameters, see {@link
+   * #resolve}: empty when they resolve, else the problems of the invalid values as one text, the
+   * error the model reads. The admission of a call decides with this method whether the call is
+   * valid.
+   */
+  public Optional<String> rejection(
+      AgentContext agentContext, ToolDefinition definition, ToolCall toolCall) {
+    return switch (resolve(agentContext, definition, toolCall)) {
+      case Resolution.Resolved ignored -> Optional.empty();
+      case Resolution.Invalid invalid -> Optional.of(invalid.message());
+    };
   }
 
   /**
@@ -142,13 +156,14 @@ public class DocumentParameterResolver {
    * problems found. Every method takes the value and its path in the arguments, such as {@code
    * message.files[1]}, which the problems name.
    */
-  private static final class CallResolution {
+  private static final class ToolCallResolution {
 
     private final AgentDocuments documents;
     private final Function<AgentDocument, Object> replacement;
     private final List<String> problems = new ArrayList<>();
 
-    private CallResolution(AgentDocuments documents, Function<AgentDocument, Object> replacement) {
+    private ToolCallResolution(
+        AgentDocuments documents, Function<AgentDocument, Object> replacement) {
       this.documents = documents;
       this.replacement = replacement;
     }
