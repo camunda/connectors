@@ -146,7 +146,26 @@ class DocumentHandlingResolverTest {
                   .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_NOT_SUPPORTED);
               assertThat(e.getMessage())
                   .isEqualTo(
-                      "Invalid tool 'acme_upload'. Parameter 'doc': The type 'document' requires an agent instance with document reference support.");
+                      "Invalid tool 'acme_upload'. Parameter 'doc' takes a document, which requires an agent instance with document reference support.");
             });
+  }
+
+  @Test
+  void theHandlingOfAnUntrackedInstanceNamesNoParameterWhenTheInputSchemaIsAnArrayOfDocuments() {
+    final var handling = TestDocuments.documentHandlingResolver().resolve(UNTRACKED);
+    final var arrayTool =
+        ToolDefinition.builder()
+            .name("files")
+            .inputSchema(
+                Map.of("type", "array", "items", DocumentParameter.documentSchema("A file")))
+            .build();
+
+    assertThatThrownBy(() -> handling.requireSupportedDocumentParameters(List.of(arrayTool)))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e ->
+                assertThat(e.getMessage())
+                    .isEqualTo(
+                        "Invalid tool 'files'. The tool takes a document, which requires an agent instance with document reference support."));
   }
 }

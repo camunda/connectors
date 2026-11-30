@@ -55,20 +55,21 @@ final class UntrackedDocumentHandling implements DocumentHandling {
         .ifPresent(definition -> {
           throw new ConnectorException(
               AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_NOT_SUPPORTED,
-              "Invalid tool '%s'. Parameter '%s': The type 'document' requires an agent instance with document reference support."
+              "Invalid tool '%s'. %s takes a document, which requires an agent instance with document reference support."
                   .formatted(
                       definition.name(),
-                      parameterName(definition.documentParameters().getFirst())));
+                      documentTaker(definition.documentParameters().getFirst())));
         });
   }
 
-  /** The name of the tool parameter that holds the document parameter. */
-  private static String parameterName(DocumentParameter documentParameter) {
-    return documentParameter.path().stream()
-        .filter(DocumentParameter.Step.Property.class::isInstance)
-        .map(step -> ((DocumentParameter.Step.Property) step).name())
-        .findFirst()
-        .orElse("items");
+  /**
+   * The tool parameter that holds the document parameter, or the tool when the input schema is an
+   * array and has no named parameter.
+   */
+  private static String documentTaker(DocumentParameter documentParameter) {
+    return documentParameter.path().getFirst() instanceof DocumentParameter.Step.Property(var name)
+        ? "Parameter '%s'".formatted(name)
+        : "The tool";
   }
 
   /** The documents as content. */
