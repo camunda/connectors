@@ -212,6 +212,15 @@ jobs:
               UNEXPECTED=$(grep -vxE '(parent/pom\.xml|([^ ]+/)?api-changes\.json) modified' <<< "$FILES" || true)
               [[ -z "$UNEXPECTED" ]] || skip "PR changes unexpected files: $(tr '\n' ' ' <<< "$UNEXPECTED")"
 
+              # The api-changes.json files may only lose accepted breaks: besides removed lines, the
+              # script can only leave closing brackets or an emptied "differences" list behind
+              JSON_ADDED=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate \
+                --jq '.[] | select(.filename | endswith("api-changes.json")) | .patch') \
+                || skip "could not read the api-changes.json diffs"
+              JSON_ADDED=$(grep -E '^\+' <<< "$JSON_ADDED" \
+                | grep -vxE '\+[[:space:]]*([]}],?|"differences": \[\])[[:space:]]*' || true)
+              [[ -z "$JSON_ADDED" ]] || skip "api-changes.json gains entries: $JSON_ADDED"
+
               # In parent/pom.xml, only the baseline property may change, to the released version
               POM_PATCH=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate \
                 --jq '.[] | select(.filename == "parent/pom.xml") | .patch') \
