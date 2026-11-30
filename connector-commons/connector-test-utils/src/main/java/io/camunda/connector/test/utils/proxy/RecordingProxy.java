@@ -76,10 +76,10 @@ public final class RecordingProxy implements AutoCloseable {
 
   private void acceptLoop() {
     while (!serverSocket.isClosed()) {
-      try (Socket socket = serverSocket.accept()) {
-        var reader =
-            new BufferedReader(
-                new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+      try (Socket socket = serverSocket.accept();
+          var reader =
+              new BufferedReader(
+                  new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII))) {
         String requestLine = reader.readLine();
         if (requestLine != null) {
           requestLines.add(requestLine);
