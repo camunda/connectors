@@ -57,6 +57,7 @@ public class FeelEngineWrapper {
     this(
         new FeelEngine.Builder()
             .customValueMapper(new JavaValueMapper())
+            .customValueMapper(new CustomValueMapper())
             .functionProvider(SpiServiceLoader.loadFunctionProvider())
             .build(),
         new ObjectMapper()
@@ -278,7 +279,7 @@ public class FeelEngineWrapper {
   }
 
   private Object evaluateInternal(final String expression, final Object[] variables) {
-    var variablesAsMap = mergeMapVariables(variables);
+    var variablesAsMap = FeelContextSanitizer.sanitize(mergeMapVariables(variables));
     var variablesAsMapAsScalaMap = toScalaMap(variablesAsMap);
 
     var result = feelEngine.evalExpression(trimExpression(expression), variablesAsMapAsScalaMap);
