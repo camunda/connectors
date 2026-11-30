@@ -38,7 +38,7 @@ jobs:
       # Vault login. Only the config job (no AI) uses it; the agent job does not get it.
       id-token: write
     # No release tag exists yet; pinned to main.
-    uses: camunda/pr-review-agent/.github/workflows/pr-review.yml@295483e243b46b535c20ef278fc01d4ccd427e07 # main
+    uses: camunda/pr-review-agent/.github/workflows/pr-review.yml@0856c661c9158c86b714fbe023329205eb79b70f # main
     with:
       config: agentic-ai
       force_shadow_mode: true
