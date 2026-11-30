@@ -7,7 +7,6 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_TOOL_CALL_RESULTS_ON_EMPTY_CONTEXT;
-import static io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent.objectContent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput;
@@ -228,33 +227,26 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
     Object eventContent = eventResult.content();
     final var messageId = MessageUtil.generateId();
 
-    List<Content> userMessageContent = new ArrayList<>();
-    if (eventContent == null || isEventContentEmpty(eventContent)) {
-      userMessageContent.add(
-          textContent(
-              interruptToolCallsOnEventResults
-                  ? EVENT_CONTENT_EMPTY_INTERRUPT_TOOL_CALLS_EMPTY_MESSAGE
-                  : EVENT_CONTENT_EMPTY_WAIT_FOR_TOOL_CALL_RESULTS_EMPTY_MESSAGE));
-    } else {
-      userMessageContent.add(
-          switch (eventContent) {
-            case String textContent -> textContent(textContent);
-            default -> objectContent(eventContent);
-          });
-    }
-
     // events arrive as ToolCallResult with null id/name, so their documents have no tool call
-    final var documents = documentHandling.eventDocuments(eventResult, messageId);
-    userMessageContent.addAll(documents.content());
+    final var eventMessage =
+        eventContent == null || isEventContentEmpty(eventContent)
+            ? new DocumentHandling.MessageDocuments(
+                List.of(
+                    textContent(
+                        interruptToolCallsOnEventResults
+                            ? EVENT_CONTENT_EMPTY_INTERRUPT_TOOL_CALLS_EMPTY_MESSAGE
+                            : EVENT_CONTENT_EMPTY_WAIT_FOR_TOOL_CALL_RESULTS_EMPTY_MESSAGE)),
+                List.of())
+            : documentHandling.eventContent(eventResult, messageId);
 
     return new TurnInput(
         List.of(
             UserMessage.builder()
                 .id(messageId)
-                .content(userMessageContent)
+                .content(eventMessage.content())
                 .metadata(MessageMetadata.defaults())
                 .build()),
-        documents.documents());
+        eventMessage.documents());
   }
 
   private boolean isEventContentEmpty(@Nullable Object eventContent) {

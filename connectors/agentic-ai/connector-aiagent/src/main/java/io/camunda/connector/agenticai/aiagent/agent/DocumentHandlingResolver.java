@@ -7,7 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
-import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
+import io.camunda.connector.agenticai.aiagent.document.DocumentMarkerCodec;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 
 /**
@@ -21,10 +21,10 @@ public class DocumentHandlingResolver {
   private final DocumentHandling untracked;
 
   public DocumentHandlingResolver(
-      ObjectHandleRenderer objectHandleRenderer,
+      DocumentMarkerCodec documentMarkerCodec,
       ToolCallResultDocumentExtractor documentExtractor,
       DocumentExpander documentExpander) {
-    this.tracked = new TrackedDocumentHandling(objectHandleRenderer, documentExpander);
+    this.tracked = new TrackedDocumentHandling(documentMarkerCodec, documentExpander);
     this.untracked = new UntrackedDocumentHandling(documentExtractor);
   }
 

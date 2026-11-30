@@ -85,7 +85,8 @@ class NonCamundaDocumentsConversationTest {
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
     composer =
         new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers, new ToolCallResultsInputBuilder());
+            gatewayToolHandlers,
+            new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec()));
     documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 

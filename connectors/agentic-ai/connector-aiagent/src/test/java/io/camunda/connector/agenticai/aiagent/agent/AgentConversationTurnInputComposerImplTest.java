@@ -35,6 +35,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
@@ -42,7 +43,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSel
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
@@ -110,7 +110,8 @@ class AgentConversationTurnInputComposerImplTest {
         .thenReturn(java.util.Optional.empty());
     composer =
         new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers, new ToolCallResultsInputBuilder());
+            gatewayToolHandlers,
+            new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec()));
     documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
@@ -380,9 +381,13 @@ class AgentConversationTurnInputComposerImplTest {
             AgentDocument.of(document, AgentDocumentOrigin.userMessage(userMessage.id())));
   }
 
-  private static AgentDocumentContent documentReference(
-      Document document, DocumentDelivery delivery) {
-    return new AgentDocumentContent(AgentDocumentId.of(document), delivery, null);
+  /** The stored block of a document of a user prompt: its marker. */
+  private static ObjectContent documentReference(Document document, DocumentDelivery delivery) {
+    return ObjectContent.objectContent(marker(document, delivery));
+  }
+
+  private static Map<String, Object> marker(Document document, DocumentDelivery delivery) {
+    return new AgentDocumentMarker(AgentDocumentId.of(document), delivery).toMap();
   }
 
   @Test
@@ -573,7 +578,7 @@ class AgentConversationTurnInputComposerImplTest {
 
     var result = resolve(CONFIG, CTX_WITH_CONVERSATION, history, input);
 
-    // the document is shown as its handle inside the tool result; the message holds it untouched
+    // the document is stored as its marker inside the tool result
     var nextTurn = inputOf(result);
     assertThat(nextTurn.messages()).hasSize(1);
     var toolCallResultMessage = (ToolCallResultMessage) nextTurn.messages().getFirst();
@@ -584,7 +589,11 @@ class AgentConversationTurnInputComposerImplTest {
             assertThat(r.content())
                 .containsExactly(
                     ObjectContent.objectContent(
-                        Map.of("result", "Sunny", "attachment", weatherDoc))));
+                        Map.of(
+                            "result",
+                            "Sunny",
+                            "attachment",
+                            marker(weatherDoc, DocumentDelivery.REFERENCE)))));
     assertThat(nextTurn.documents())
         .containsExactly(
             AgentDocument.of(weatherDoc, AgentDocumentOrigin.toolCall("getWeather", "abcdef")));
@@ -593,8 +602,7 @@ class AgentConversationTurnInputComposerImplTest {
   @Test
   void toolResultTurn_bareDocumentResult_isPersistedAsItsReferenceWithoutADocumentMessage() {
     // a tool call result whose whole content is a Document (not nested in an object) is persisted
-    // as the reference that renders the handle the model sees, and is still ingested into the
-    // agent documents
+    // as its marker, and is still ingested into the agent documents
     var weatherDoc = createDocument("weather data", "text/plain", "weather.txt");
     var input =
         AgentInput.from(
@@ -625,7 +633,7 @@ class AgentConversationTurnInputComposerImplTest {
         .first()
         .satisfies(r ->
             assertThat(r.content())
-                .containsExactly(AgentDocumentContent.of(AgentDocumentId.of(weatherDoc))));
+                .containsExactly(documentReference(weatherDoc, DocumentDelivery.REFERENCE)));
     assertThat(nextTurn.documents())
         .containsExactly(
             AgentDocument.of(weatherDoc, AgentDocumentOrigin.toolCall("getWeather", "abcdef")));
@@ -789,9 +797,13 @@ class AgentConversationTurnInputComposerImplTest {
             UserMessage.class,
             eventMessage -> {
               assertThat(eventMessage.content())
-                  .contains(textContent(TrackedDocumentHandling.EVENT_DOCUMENTS_PREAMBLE))
-                  .contains(documentReference(eventDoc, DocumentDelivery.REFERENCE))
-                  .noneMatch(DocumentContent.class::isInstance);
+                  .containsExactly(
+                      ObjectContent.objectContent(
+                          Map.of(
+                              "text",
+                              "event",
+                              "file",
+                              marker(eventDoc, DocumentDelivery.REFERENCE))));
               assertThat(eventMessage.metadata())
                   .doesNotContainKey(UserMessage.METADATA_TOOL_CALL_DOCUMENTS);
             });
@@ -880,15 +892,14 @@ class AgentConversationTurnInputComposerImplTest {
     final var eventMessage = (UserMessage) nextTurn.messages().getLast();
     assertThat(eventMessage.content())
         .containsExactly(
-            ObjectContent.objectContent(payload),
-            textContent(TrackedDocumentHandling.EVENT_DOCUMENTS_PREAMBLE),
-            documentReference(eventDoc, DocumentDelivery.REFERENCE));
+            ObjectContent.objectContent(
+                Map.of("text", "event", "file", marker(eventDoc, DocumentDelivery.REFERENCE))));
     assertThat(nextTurn.documents())
         .containsExactly(AgentDocument.of(eventDoc, AgentDocumentOrigin.event(eventMessage.id())));
   }
 
   @Test
-  void eventTurn_theSameDocumentTwiceWithDifferentMetadata_isOneBlockAndOneRegisteredDocument() {
+  void eventTurn_theSameDocumentTwiceWithDifferentMetadata_isTwoMarkersAndOneRegisteredDocument() {
     var config =
         new AgentConfiguration(
             castToNonNull(null),
@@ -930,8 +941,13 @@ class AgentConversationTurnInputComposerImplTest {
     final var nextTurn = inputOf(result);
     final var eventMessage = (UserMessage) nextTurn.messages().getLast();
     assertThat(eventMessage.content())
-        .filteredOn(AgentDocumentContent.class::isInstance)
-        .containsExactly(documentReference(eventDoc, DocumentDelivery.REFERENCE));
+        .containsExactly(
+            ObjectContent.objectContent(
+                Map.of(
+                    "first",
+                    Map.of("text", "event", "file", marker(eventDoc, DocumentDelivery.REFERENCE)),
+                    "second",
+                    marker(eventDoc, DocumentDelivery.REFERENCE))));
     assertThat(nextTurn.documents())
         .containsExactly(AgentDocument.of(eventDoc, AgentDocumentOrigin.event(eventMessage.id())));
   }
@@ -1084,7 +1100,7 @@ class AgentConversationTurnInputComposerImplTest {
         assembleWithLocalResults(CONFIG, historyWith(MIXED_CALLS), input, runtimeResult);
 
     assertThat(resultsOf(turnInput).getFirst().content())
-        .containsExactly(AgentDocumentContent.of(AgentDocumentId.of(document)));
+        .containsExactly(documentReference(document, DocumentDelivery.REFERENCE));
     // the document of the result of a runtime tool is registered with the call that returned it
     assertThat(turnInput.documents())
         .containsExactly(
@@ -1349,7 +1365,8 @@ class AgentConversationTurnInputComposerImplTest {
   }
 
   @Test
-  void runtimeToolCalls_aResultThatNamesAKnownDocumentAddsItsContentNextToTheProcessResults() {
+  void
+      runtimeToolCalls_aResultThatNamesAKnownDocumentGetsTheMarkerOfItsContentNextToTheProcessResults() {
     var document = createDocument("first", "text/plain", "first.txt");
     var id = AgentDocumentId.of(document);
     var ready =
@@ -1361,27 +1378,24 @@ class AgentConversationTurnInputComposerImplTest {
 
     var messages = assemble(ready.withResults(List.of(loadingEntry(id)))).messages();
 
-    assertThat(messages).hasSize(2);
-    assertThat(messages.get(1).metadata())
-        .isEqualTo(TestDocuments.toolCallDocumentsMetadata((UserMessage) messages.get(1)));
-    assertThat(((UserMessage) messages.get(1)).content())
-        .containsExactly(
-            textContent(ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE),
-            AgentDocumentContent.of(AgentDocumentId.of(document))
-                .withDelivery(DocumentDelivery.CONTENT));
+    assertThat(messages).singleElement().isInstanceOf(ToolCallResultMessage.class);
+    assertThat(((ToolCallResultMessage) messages.getFirst()).results())
+        .extracting(ToolCallResultContent::content)
+        .contains(
+            List.of(
+                textContent("Loaded the document."),
+                documentReference(document, DocumentDelivery.CONTENT)));
   }
 
   @Test
   void runtimeToolCalls_aDocumentWhoseContentAnEarlierTurnAddedGetsItsContentAgain() {
     var document = createDocument("first", "text/plain", "first.txt");
     var id = AgentDocumentId.of(document);
-    var ref = "first.txt (" + id.value() + ")";
     var history =
         TurnReconstructor.reconstruct(
             List.of(
                 UserMessage.builder()
-                    .content(
-                        List.of(AgentDocumentContent.of(id).withDelivery(DocumentDelivery.CONTENT)))
+                    .content(List.of(documentReference(document, DocumentDelivery.CONTENT)))
                     .build(),
                 assistantMessage("thinking", MIXED_CALLS)));
     var ready =
@@ -1390,15 +1404,11 @@ class AgentConversationTurnInputComposerImplTest {
 
     var messages = assemble(ready.withResults(List.of(loadingEntry(id)))).messages();
 
-    assertThat(messages).hasSize(2);
+    assertThat(messages).hasSize(1);
     assertThat(((ToolCallResultMessage) messages.get(0)).results().getFirst().content())
         .containsExactly(
             textContent("Loaded the document."),
-            textContent("The content of " + ref + " follows in the next message."));
-    assertThat(((UserMessage) messages.get(1)).content())
-        .containsExactly(
-            textContent(ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE),
-            AgentDocumentContent.of(id).withDelivery(DocumentDelivery.CONTENT));
+            documentReference(document, DocumentDelivery.CONTENT));
   }
 
   @Test

@@ -12,13 +12,16 @@ import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnaps
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
 import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
-import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
+import io.camunda.connector.agenticai.aiagent.document.DocumentMarkerCodec;
+import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -33,36 +36,34 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
-import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentFactory;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
-import org.jspecify.annotations.Nullable;
 
 /**
- * The document handling of an agent instance that tracks its documents: a document becomes an
- * {@link AgentDocumentContent} block, which the model reads as a handle, and the document is
- * registered in the agent context. The documents of a tool result or an event are the ones the
- * model reads as handles, at any depth and also inside a typed record, whatever gateway tool
- * handler manages the result. No gateway tool handler extracts documents.
+ * The document handling of an agent instance that tracks its documents: a document is stored as the
+ * {@link AgentDocumentMarker} of its agent document at its place in the data, which the model reads
+ * as a handle, and the document is registered in the agent context. The documents of a tool result
+ * or an event are found at any depth and also inside a typed record, whatever gateway tool handler
+ * manages the result. No gateway tool handler extracts documents.
  *
  * <p>Each way a document enters the conversation, the user prompt, an event, and the result of a
- * process tool or a runtime tool, ingests its documents with {@link AgentDocument#ingest}: the step
- * rejects a document that is not a Camunda document, and its agent documents are the ones the
- * stored blocks stand for and the input registers.
+ * process tool or a runtime tool, marks it with {@link DocumentMarkerCodec#mark}, which ingests the
+ * documents with {@link AgentDocument#ingest}: the step rejects a document that is not a Camunda
+ * document, and its agent documents are the ones the markers stand for and the input registers.
  */
 final class TrackedDocumentHandling implements DocumentHandling {
 
-  static final String EVENT_DOCUMENTS_PREAMBLE = "Documents attached to the event:";
-
-  private final ObjectHandleRenderer objectHandleRenderer;
+  private final DocumentMarkerCodec documentMarkerCodec;
   private final DocumentExpander documentExpander;
 
   TrackedDocumentHandling(
-      ObjectHandleRenderer objectHandleRenderer, DocumentExpander documentExpander) {
-    this.objectHandleRenderer = objectHandleRenderer;
+      DocumentMarkerCodec documentMarkerCodec, DocumentExpander documentExpander) {
+    this.documentMarkerCodec = documentMarkerCodec;
     this.documentExpander = documentExpander;
   }
 
@@ -71,36 +72,36 @@ final class TrackedDocumentHandling implements DocumentHandling {
   public void requireSupportedDocumentParameters(List<ToolDefinition> definitions) {}
 
   /**
-   * The documents as blocks with the delivery of the user prompt: with the delivery content, the
-   * content is added when the model is called.
+   * One block per document of the prompt, at its first occurrence: its marker with the delivery of
+   * the user prompt. With the delivery content, the content is added when the model is called.
    */
   @Override
   public MessageDocuments userPromptDocuments(UserPrompt userPrompt, MessageId messageId) {
-    final var documents =
-        AgentDocument.ingest(userPrompt.documents(), AgentDocumentOrigin.userMessage(messageId));
-    return new MessageDocuments(
-        documents.stream()
-            .<Content>map(document ->
-                AgentDocumentContent.of(document.id()).withDelivery(userPrompt.documentDelivery()))
-            .toList(),
-        documents);
+    final var marked =
+        documentMarkerCodec.mark(
+            userPrompt.documents(),
+            AgentDocumentOrigin.userMessage(messageId),
+            userPrompt.documentDelivery());
+    final var seen = new HashSet<Object>();
+    final var content =
+        ((List<?>) marked.tree())
+            .stream().filter(seen::add).<Content>map(ObjectContent::objectContent).toList();
+    return new MessageDocuments(content, marked.documents());
   }
 
-  /** The preamble followed by a block for each document the model reads as a handle. */
+  /** The text of the event, or its object with every document as its marker. */
   @Override
-  public MessageDocuments eventDocuments(ToolCallResult event, MessageId messageId) {
-    final var eventContent = event.content();
-    final var documents =
-        AgentDocument.ingest(
-            eventContent == null ? List.of() : objectHandleRenderer.documentsIn(eventContent),
-            AgentDocumentOrigin.event(messageId));
-    if (documents.isEmpty()) {
-      return new MessageDocuments(List.of(), List.of());
+  public MessageDocuments eventContent(ToolCallResult event, MessageId messageId) {
+    final var eventContent =
+        Objects.requireNonNull(event.content(), "The content of an event must not be empty");
+    if (eventContent instanceof String text) {
+      return new MessageDocuments(List.of(textContent(text)), List.of());
     }
-    final var content = new ArrayList<Content>();
-    content.add(textContent(EVENT_DOCUMENTS_PREAMBLE));
-    documents.forEach(document -> content.add(AgentDocumentContent.of(document.id())));
-    return new MessageDocuments(content, documents);
+    final var marked =
+        documentMarkerCodec.mark(
+            eventContent, AgentDocumentOrigin.event(messageId), DocumentDelivery.REFERENCE);
+    return new MessageDocuments(
+        List.of(ObjectContent.objectContent(marked.tree())), marked.documents());
   }
 
   @Override
@@ -118,67 +119,94 @@ final class TrackedDocumentHandling implements DocumentHandling {
     return entry(result, effects);
   }
 
-  /** None: the documents of the results are in the results, as handles. */
+  /** None: the documents of the results are in the results, as markers. */
   @Override
   public Optional<UserMessage> documentMessage(List<Content> documentMessagePairs) {
     return Optional.empty();
   }
 
+  /**
+   * The window with its markers expanded with the documents of {@code agentContext}, see {@link
+   * DocumentExpander}.
+   */
   @Override
   public ConversationSnapshot forModel(
       ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
-    return documentExpander.expand(window, agentContext.documents(), documentFactory);
+    return documentExpander.expand(window, agentContext, documentFactory);
   }
 
+  /**
+   * Every marker that is the whole object of a block becomes its handle object; an object with
+   * markers becomes the object with the handle objects in place; a literal becomes the object it
+   * wraps. In an item, each block that holds handles is followed by the document blocks of its
+   * documents, one per document, in the order of their first handle in that block. A handle whose
+   * id the agent does not know is the id-only handle and has no document block. The view does not
+   * depend on where the expansion puts the content of a document. The derived messages of the
+   * expansion ({@link DocumentExpander#withDerivedMessages}) follow their tool call result message,
+   * with their own view.
+   */
   @Override
   public List<Message> historyView(
       List<Message> messages, AgentContext agentContext, DocumentFactory documentFactory) {
-    return messages.stream()
-        .map(message -> historyView(message, agentContext.documents(), documentFactory))
+    final var restorer = new DocumentRestorer(documentFactory);
+    return documentExpander.withDerivedMessages(messages).stream()
+        .map(message -> historyView(message, agentContext.documents(), restorer))
         .toList();
   }
 
   private Message historyView(
-      Message message, AgentDocuments documents, DocumentFactory documentFactory) {
+      Message message, AgentDocuments documents, DocumentRestorer restorer) {
     return switch (message) {
       case UserMessage userMessage ->
-          userMessage.withContent(historyView(userMessage.content(), documents, documentFactory));
+          userMessage.withContent(historyView(userMessage.content(), documents, restorer));
       case ToolCallResultMessage resultMessage ->
           resultMessage.withResults(
               resultMessage.results().stream()
                   .map(result ->
-                      result.withContent(historyView(result.content(), documents, documentFactory)))
+                      result.withContent(historyView(result.content(), documents, restorer)))
                   .toList());
       default -> message;
     };
   }
 
   /**
-   * The content as the model reads it, with the document blocks. A document is its handle as an
-   * object block of its own, the same handle the model gets. Where the document enters the
-   * conversation the handle is followed by the document block; a document nested in an object is
-   * replaced by its handle object, as the model gets it, and its documents follow the object, each
-   * once. Text is shown as it is, also when it holds a handle.
+   * The content as the history shows it. A block that is a marker is the handle object of its
+   * document, followed by its document block when the agent knows the document. An object with
+   * markers is the object with the handle objects in place, followed by the document blocks of the
+   * documents the agent knows, one per document, in the order of their first handle in the object.
+   * Text is shown as it is, also when it holds a handle.
    */
   private List<Content> historyView(
-      List<Content> contents, AgentDocuments documents, DocumentFactory documentFactory) {
+      List<Content> contents, AgentDocuments documents, DocumentRestorer restorer) {
     final var view = new ArrayList<Content>();
     for (final var content : contents) {
       switch (content) {
-        case DocumentContent documentContent ->
-            addDocument(
-                view,
-                AgentDocumentHandle.of(documentContent.document()),
-                documentContent.document());
+        case ObjectContent objectContent -> {
+          final var rendered = documentMarkerCodec.render(objectContent.content(), documents);
+          if (rendered.markers().isEmpty()) {
+            view.add(new ObjectContent(rendered.tree(), objectContent.metadata()));
+            continue;
+          }
+          final var topLevelMarker = AgentDocumentMarker.from(objectContent.content());
+          view.add(
+              ObjectContent.objectContent(
+                  topLevelMarker.isPresent()
+                      ? documentMarkerCodec.tree(
+                          AgentDocumentHandle.of(documents, topLevelMarker.get().id()))
+                      : rendered.tree()));
+          final var shownIds = new LinkedHashSet<AgentDocumentId>();
+          rendered.markers().forEach(marker -> shownIds.add(marker.id()));
+          shownIds.forEach(id ->
+              restorer
+                  .restore(documents, id)
+                  .map(DocumentContent::documentContent)
+                  .ifPresent(view::add));
+        }
         case AgentDocumentContent block ->
-            addDocument(
-                view,
-                AgentDocumentHandle.of(documents, block.id()),
-                documents
-                    .find(block.id())
-                    .map(found -> found.toDocument(documentFactory))
-                    .orElse(null));
-        case ObjectContent objectContent -> addObject(view, objectContent);
+            throw new IllegalArgumentException(
+                "The conversation holds no agent document block, but got one of the document '%s'"
+                    .formatted(block.id()));
+        case DocumentContent documentContent -> view.add(documentContent);
         case TextContent textContent -> view.add(textContent);
         case ReasoningContent reasoningContent -> view.add(reasoningContent);
         case ProviderContent providerContent -> view.add(providerContent);
@@ -187,67 +215,45 @@ final class TrackedDocumentHandling implements DocumentHandling {
     return List.copyOf(view);
   }
 
-  private void addDocument(
-      List<Content> view, AgentDocumentHandle handle, @Nullable Document document) {
-    view.add(ObjectContent.objectContent(objectHandleRenderer.tree(handle)));
-    if (document != null) {
-      view.add(documentBlock(document));
-    }
-  }
-
-  private void addObject(List<Content> view, ObjectContent objectContent) {
-    final var rendered = objectHandleRenderer.render(objectContent.content());
-    if (rendered.documents().isEmpty()) {
-      view.add(objectContent);
-      return;
-    }
-    view.add(ObjectContent.objectContent(rendered.tree()));
-    final var shownIds = new HashSet<AgentDocumentId>();
-    for (final var document : rendered.documents()) {
-      if (shownIds.add(AgentDocumentId.of(document))) {
-        view.add(documentBlock(document));
-      }
-    }
-  }
-
-  private static DocumentContent documentBlock(Document document) {
-    return DocumentContent.documentContent(document);
-  }
-
   /**
-   * The entry of an arrived result: the result with every document that is its whole content as its
-   * block, the documents the model reads as handles, ingested with the call as their origin, and
-   * the effects. A document nested in an object stays a document.
+   * The entry of an arrived result: the result with every document of its document and object
+   * blocks as its marker, a document that is the whole content as a block of its own, the agent
+   * documents of the documents, ingested with the call as their origin, and the effects.
    */
   private ToolCallBatch.Entry entry(ToolCallResultContent result, List<ToolCallEffect> effects) {
-    final var documents =
-        AgentDocument.ingest(
-            documentsOf(result.content()),
-            AgentDocumentOrigin.toolCall(result.name(), result.id()));
-    return new ToolCallBatch.Entry(
-        result.withDocumentsAsReferences(),
-        new ArrivedResultDocuments(documents, List.of()),
-        effects);
-  }
-
-  /**
-   * The documents of content the way the model reads it: the document of a {@link DocumentContent}
-   * block and every document that the renderer replaces with its handle in an {@link ObjectContent}
-   * block, in order of appearance.
-   */
-  private List<Document> documentsOf(List<Content> content) {
     final var values = new ArrayList<Object>();
-    for (final var block : content) {
+    for (final var block : result.content()) {
       switch (block) {
         case DocumentContent documentContent -> values.add(documentContent.document());
         case ObjectContent objectContent -> values.add(objectContent.content());
-        // only document and object blocks hold live documents
+        // only document and object blocks hold documents or data
         case TextContent ignored -> {}
         case AgentDocumentContent ignored -> {}
         case ReasoningContent ignored -> {}
         case ProviderContent ignored -> {}
       }
     }
-    return objectHandleRenderer.documentsIn(values);
+    final var marked =
+        documentMarkerCodec.mark(
+            values,
+            AgentDocumentOrigin.toolCall(result.name(), result.id()),
+            DocumentDelivery.REFERENCE);
+    final var documents = new ArrivedResultDocuments(marked.documents(), List.of());
+    final var markedValues = ((List<?>) marked.tree()).iterator();
+    final var content = new ArrayList<Content>();
+    for (final var block : result.content()) {
+      content.add(
+          switch (block) {
+            case DocumentContent documentContent ->
+                new ObjectContent(markedValues.next(), documentContent.metadata());
+            case ObjectContent objectContent ->
+                new ObjectContent(markedValues.next(), objectContent.metadata());
+            case TextContent textContent -> textContent;
+            case AgentDocumentContent agentDocumentContent -> agentDocumentContent;
+            case ReasoningContent reasoningContent -> reasoningContent;
+            case ProviderContent providerContent -> providerContent;
+          });
+    }
+    return new ToolCallBatch.Entry(result.withContent(content), documents, effects);
   }
 }

@@ -225,8 +225,8 @@ them. The constructor of `AgentResponseHandlerImpl` takes the `DocumentParameter
 auto-configuration.
 
 `ToolCallResultsInputBuilder` builds the tool call result message and the messages that follow it from the results of a
-`ToolCallBatch`, for the composer, whose constructor takes it after the `GatewayToolHandlerRegistry`; both are beans of
-the auto-configuration. It returns the documents of the results and the response documents they select in the
+`ToolCallBatch`, for the composer, whose constructor takes it after the `GatewayToolHandlerRegistry`. The constructor of
+`ToolCallResultsInputBuilder` takes the `DocumentMarkerCodec`; all three are beans of the auto-configuration. It returns the documents of the results and the response documents they select in the
 `TurnInput`, which the caller adds to its agent context with `TurnInput.agentContextWithDocuments`, and it applies the effects that add content (see
 "Runtime tools and tool names"). It fails the job for an effect that names a document that is neither known when the
 batch starts nor returned by the result.
@@ -325,8 +325,8 @@ of the job.
   response (`ToolCallEffect.selectResponseDocument(key, AgentDocumentId, description)`); `withEffect` adds such a variant of the sealed
   `ToolCallEffect`, listed by `Success.effects()`, which the agent applies after all calls of the message ran, in call
   order. The content effect adds the content without a check of the type or the size of the document. The agent
-  also writes, after the content a result returned, one sentence per document whose content the result asks for; a tool
-  needs no text of its own for it. An error result has no effects. A result holds a document as the `Document` of the connector SDK:
+  also appends, after the content a result returned, the handle of each document whose content the result asks for, and
+  adds the content in a message after the tool results; a tool needs no text of its own for it. An error result has no effects. A result holds a document as the `Document` of the connector SDK:
   an `AgentDocument` or an `AgentDocumentContent` block in a result, and an effect that names a document neither known to
   the agent nor returned by the result, fail the job.
   The runtime tool SPI is marked `@Experimental` in 8.11 and may change in a minor release. A
@@ -405,9 +405,8 @@ of the job.
 - The configuration fingerprint, the id of the `CONFIGURATION` agent instance history item, is computed differently: it is a
   SHA-256 over a JSON serialization of the configuration. Every running agent instance, also one created before 8.11, writes
   one additional `CONFIGURATION` history item on its first job after the upgrade.
-- `AgentContext` gains `documents` (the agent documents) and `responseDocuments`, and the conversation of an agent instance
-  with the `documents` feature can contain `agent_document` content blocks. A missing field binds to its empty value, so
-  state written by 8.10 loads unchanged.
+- `AgentContext` gains `documents` (the agent documents) and `responseDocuments`. A missing field binds to its empty
+  value, so state written by 8.10 loads unchanged.
 - A `ToolCall` of a stored assistant message carries `kind` and `rejection`, also in an agent instance created before 8.11
   and without the `runtimeTools` feature. `kind` is the kind of the tool the call names; a call of a tool name that is not
   offered, or of a tool of either kind whose document parameter is not the handle of a known document (only with the `documents`
@@ -417,9 +416,14 @@ of the job.
   state written by 8.10 loads unchanged. The agent never computes them again, so a custom `ConversationStore` must keep
   them: a store that drops them turns a runtime tool call or a rejected call into a process tool call that never gets a
   result. Serializing the `ToolCall` record with Jackson keeps them.
-- A stored message can hold an `AgentDocumentContent`, which a custom `ConversationStore` must keep like any other
-  content block (serializing `Content` with Jackson keeps it). What a block stands for is in the agent documents of the agent
-  context, not in the store, so code that rewrites the agent context must keep `documents` and `responseDocuments`.
+- The conversation of an agent instance with the `documents` feature stores each document as a document marker, a plain
+  JSON object `{"type":"camunda.agenticai.documentMarker","id":"doc_…"}` (with `"delivery":"content"` for a document
+  whose content goes to the model) inside the object content of a message, at the place of the document, and an
+  incoming object whose `type` is `camunda.agenticai.documentMarker` or `camunda.agenticai.literal` wrapped in
+  `{"type":"camunda.agenticai.literal","value":…}` (`AgentDocumentMarker`, `ReservedTypeLiteral`). A custom
+  `ConversationStore` keeps them like any other object content. What a marker stands for is in the agent documents of
+  the agent context, not in the store, so code that rewrites the agent context must keep `documents` and
+  `responseDocuments`. Instances without the feature store their documents as before.
 - The assistant message in the `responseMessage` of an `AgentResponse` (`includeAssistantMessage`) also carries `kind`
   for a runtime tool call and `rejection` for a rejected call.
 - Do not rely on the JSON shape of these fields in external systems.

@@ -49,7 +49,7 @@ batched `update()` mechanism).
 ## Conversation history items
 
 - A `UserMessage` → one `USER` item (covers the user prompt, event messages, virtual
-  document messages and the follow-up message of documents with content). A message of an agent
+  document messages and the derived message with the content of documents that the tool results ask for). A message of an agent
   instance without the `documents` feature is reported as stored; the documents of one that tracks them are reported as
   described below.
 - A `ToolCallResultMessage` → **one `TOOL_RESULT` item per result**, each with that result's content
@@ -61,17 +61,20 @@ batched `update()` mechanism).
   paginated history API and need not be joined back to the `ASSISTANT` item. Event results
   (`id == null`) have no originating call and carry `{}`; a result with a non-null id and no matching
   tool call is an invariant violation and fails the turn.
-- **Documents in the history** (an instance that tracks its documents). The history shows what the model reads. Every
-  document is its handle, as an `OBJECT` block of its own that holds exactly the handle (no marker key besides the handle's
-  own `type` = `camunda.agenticai.documentHandle`) and is never joined with other content, the same object `DocumentExpander`
-  renders for the model, so a consumer can render it as a card. Where a document enters the conversation (the user prompt, an
-  event, a tool result, also a tool result that is only a document) the handle is followed by a `DOCUMENT` block (the
-  document block). An object with documents in it is reported as the object with the handle objects nested, followed by the document blocks.
-  When a document reported as a `DOCUMENT` block has no file name, the reported metadata carries the agent document id
-  (`doc_…`) as the file name, so the document block shows the id the handle shows; the document and its stored reference are not changed. A
-  text is reported as it is, also when it holds a handle. The answer of `c8__load_document` is the one text block the agent
-  writes, which a consumer shows as the first block of the result. The message that follows the tool results is reported as
-  its preamble text and, per delivered document, the handle object and its document block.
+- **Documents in the history** (an instance that tracks its documents). The history shows the handles the model reads.
+  The stored conversation holds each document as its marker ([ADR 022](../../docs/adr/022-stored-form-of-documents.md));
+  the history never shows a marker. A marker that is the whole object of a block is its handle, as an `OBJECT` block of
+  its own that holds exactly the handle (`type` = `camunda.agenticai.documentHandle`), followed by its `DOCUMENT` block
+  (the document block), so a consumer can render it as a card. An object with markers in it is reported as the object
+  with the handle objects nested, followed by one document block per document. In an item, each block that holds
+  handles is followed by the document blocks of its documents, one per document, in the order of their first handle in
+  that block. A handle whose id the agent does not know has no document block. A literal is reported as the object it
+  wraps. A text is reported as it is, also when it holds a handle. The result of `c8__load_document` shows the text of
+  the tool, the handle of the loaded document and its document block. The derived message with the
+  content of the documents that the tool results ask for is written once, at the start of the turn, under an id derived
+  from the id of the first tool call of the batch: its preamble text and, per document, the handle object and its
+  document block. The history view of an item depends only on the item and the delivery of its documents, never on the
+  placement of the content, the model or the window.
   The core renders this history view (`DocumentHandling.historyView`, against the agent documents of the job), and
   `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take it and write it as it is; the client and the
   history mapper read no document setting and render no document. An agent instance that does not track its documents

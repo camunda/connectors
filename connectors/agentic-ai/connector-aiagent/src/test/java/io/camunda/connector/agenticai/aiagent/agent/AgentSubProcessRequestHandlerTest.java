@@ -70,6 +70,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentMetrics.TokenUsage;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
@@ -80,8 +81,8 @@ import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.EventHandlingConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.EventHandlingConfiguration.EventHandlingBehavior;
@@ -1983,7 +1984,12 @@ class AgentSubProcessRequestHandlerTest {
                 ToolCallBatch.of(List.of())));
     final var messageWithDocument =
         UserMessage.builder()
-            .content(List.of(AgentDocumentContent.of(AgentDocumentId.of(document))))
+            .content(
+                List.of(
+                    ObjectContent.objectContent(
+                        new AgentDocumentMarker(
+                                AgentDocumentId.of(document), DocumentDelivery.REFERENCE)
+                            .toMap())))
             .build();
     when(agentInputComposer.assemble(any()))
         .thenReturn(
@@ -2237,10 +2243,7 @@ class AgentSubProcessRequestHandlerTest {
                   assertThat(message.results().getFirst().content())
                       .containsExactly(
                           TextContent.textContent("Loaded the document."),
-                          TextContent.textContent(
-                              "The content of known.txt ("
-                                  + AgentDocumentId.of(KNOWN_DOCUMENT).value()
-                                  + ") follows in the next message.")));
+                          TextContent.textContent(TestDocuments.handleText(KNOWN_DOCUMENT))));
       assertContentMessageOf(messages.getLast(), KNOWN_DOCUMENT);
     }
   }
@@ -2719,38 +2722,47 @@ class AgentSubProcessRequestHandlerTest {
                       assertThat(result.id()).isEqualTo("call-1");
                       assertThat(result.content())
                           .containsExactly(
-                              TextContent.textContent(
-                                  "The content of report.txt (%s) follows in the next message."
-                                      .formatted(documentId.value())));
+                              TextContent.textContent("The content of the document follows."),
+                              TextContent.textContent(TestDocuments.handleText(document)));
                     }));
     assertContentMessageOf(secondRequestMessages.getLast(), document);
 
-    // the stored conversation keeps the follow-up message as the document reference with the
-    // delivery content only
+    // the stored conversation keeps the request for the content as the marker of the document
+    // with the delivery content in the tool result, and no message with the content
     assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().conversation())
         .isInstanceOfSatisfying(
             InProcessConversationContext.class,
             c -> {
-              assertThat(c.messages()).hasSize(6);
-              assertThat(c.messages().get(3)).isInstanceOf(ToolCallResultMessage.class);
-              assertThat(c.messages().get(4))
+              assertThat(c.messages()).hasSize(5);
+              assertThat(c.messages().get(3))
                   .isInstanceOfSatisfying(
-                      UserMessage.class,
+                      ToolCallResultMessage.class,
                       message ->
-                          assertThat(message.content())
+                          assertThat(message.results().getFirst().content())
                               .containsExactly(
-                                  TextContent.textContent(
-                                      ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE),
-                                  AgentDocumentContent.of(documentId)
-                                      .withDelivery(DocumentDelivery.CONTENT)));
+                                  TextContent.textContent("The content of the document follows."),
+                                  ObjectContent.objectContent(
+                                      new AgentDocumentMarker(documentId, DocumentDelivery.CONTENT)
+                                          .toMap())));
             });
 
-    // the round reports both messages as input of its turn
+    // the round reports the tool result and the derived message with the content as its input
+    @SuppressWarnings("unchecked")
+    final ArgumentCaptor<List<Message>> viewCaptor = ArgumentCaptor.forClass(List.class);
     verify(agentInstanceClient, times(2))
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), any(), turnCaptor.capture(), any(), any());
+            eq(agentExecutionContext),
+            any(),
+            any(),
+            viewCaptor.capture(),
+            turnCaptor.capture(),
+            any(),
+            any());
     assertThat(turnCaptor.getAllValues().get(1).inputMessages())
+        .singleElement()
+        .isInstanceOf(ToolCallResultMessage.class);
+    assertThat(viewCaptor.getAllValues().get(1))
         .hasSize(2)
         .satisfiesExactly(
             first -> assertThat(first).isInstanceOf(ToolCallResultMessage.class),
@@ -3014,17 +3026,12 @@ class AgentSubProcessRequestHandlerTest {
             UserMessage.class,
             userMessage -> {
               assertThat(userMessage.metadata())
-                  .isEqualTo(
-                      Map.of(
-                          "timestamp",
-                          userMessage.metadata().get("timestamp"),
-                          UserMessage.METADATA_TOOL_CALL_DOCUMENTS,
-                          true));
+                  .isEqualTo(Map.of(UserMessage.METADATA_TOOL_CALL_DOCUMENTS, true));
               assertThat(userMessage.content()).hasSize(3);
               assertThat(userMessage.content().get(0))
                   .isEqualTo(
                       TextContent.textContent(
-                          ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE));
+                          "Content of the documents from the tool results above (added by the system):"));
               assertThat(userMessage.content().get(1))
                   .isInstanceOfSatisfying(
                       TextContent.class,
@@ -3178,7 +3185,8 @@ class AgentSubProcessRequestHandlerTest {
         .thenAnswer(i -> i.getArgument(1));
     final var realComposer =
         new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers, new ToolCallResultsInputBuilder());
+            gatewayToolHandlers,
+            new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec()));
     lenient()
         .when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenAnswer(i ->
@@ -3326,7 +3334,7 @@ class AgentSubProcessRequestHandlerTest {
           final var ready = invocation.getArgument(0, CompositionResult.Ready.class);
           return ready.toolCallBatch().toolCalls().isEmpty()
               ? firstTurnInput
-              : new ToolCallResultsInputBuilder()
+              : new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec())
                   .toolCallResultsInput(
                       ready.agentContext().documents(),
                       ready.toolCallBatch(),

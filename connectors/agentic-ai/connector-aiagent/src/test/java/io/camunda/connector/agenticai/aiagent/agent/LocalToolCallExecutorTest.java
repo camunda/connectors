@@ -25,8 +25,10 @@ import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
 import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
@@ -392,7 +394,17 @@ class LocalToolCallExecutorTest {
                 ToolCallResultContent.builder()
                     .id("runtime-1")
                     .name("getWeather")
-                    .content(List.of(content))
+                    .content(
+                        List.of(
+                            ObjectContent.objectContent(
+                                Map.of(
+                                    "name",
+                                    "report",
+                                    "file",
+                                    new AgentDocumentMarker(
+                                            AgentDocumentId.of(document),
+                                            DocumentDelivery.REFERENCE)
+                                        .toMap()))))
                     .completedAt(now)
                     .build(),
                 new ArrivedResultDocuments(

@@ -6,24 +6,19 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
-import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
-
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
+import io.camunda.connector.agenticai.aiagent.document.DocumentMarkerCodec;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentIdCollisionException;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 
@@ -37,30 +32,26 @@ import java.util.List;
  *
  * <p>The entries hold the results as they are stored and the documents that the {@link
  * DocumentHandling} of the agent instance took from them when they arrived. For every document
- * whose content a result asks for, the builder appends the sentence "The content of {ref} follows
- * in the next message." to that result. The content follows in a message of its own. A request
- * always adds the content, also when an earlier turn added it. When several results of the batch
- * ask for the same document, the message holds the document once. It lists the documents in the
- * order of their first request. The document handling adds the document message of the batch
- * ({@link DocumentHandling#documentMessage}).
+ * whose content a result asks for, the builder appends the marker of the document with the delivery
+ * {@code content} to that result ({@link DocumentMarkerCodec#contentMarker}); where the content
+ * goes is decided when the model is called ({@link
+ * io.camunda.connector.agenticai.aiagent.document.DocumentExpander}). A request always adds the
+ * content, also when an earlier turn added it. The document handling adds the document message of
+ * the batch ({@link DocumentHandling#documentMessage}).
  */
 public class ToolCallResultsInputBuilder {
 
-  static final String DOCUMENT_CONTENT_PREAMBLE =
-      "Document content from tool calls (added by the system):";
+  private final DocumentMarkerCodec documentMarkerCodec;
 
-  /** The sentence for a document whose content follows in the next message. */
-  static String contentFollows(String documentRef) {
-    return "The content of %s follows in the next message.".formatted(documentRef);
+  public ToolCallResultsInputBuilder(DocumentMarkerCodec documentMarkerCodec) {
+    this.documentMarkerCodec = documentMarkerCodec;
   }
 
   /**
-   * The input of the turn that follows the batch: the tool call result message, the message with
-   * the content the results ask for, and the document message of the batch. The effects are applied
-   * in the order of the entries. An entry sees the documents of the agent and its own documents
-   * only, never the ones of another entry. The content of a document that several entries ask for
-   * is added once, in the order of the first request. The response documents are selected in call
-   * order.
+   * The input of the turn that follows the batch: the tool call result message and the document
+   * message of the batch. The effects are applied in the order of the entries. An entry sees the
+   * documents of the agent and its own documents only, never the ones of another entry. The
+   * response documents are selected in call order.
    *
    * @param documents the documents of the agent as of the start of the batch
    * @param documentHandling the document handling of the agent instance, which gives the document
@@ -75,7 +66,6 @@ public class ToolCallResultsInputBuilder {
       AgentDocuments documents, ToolCallBatch batch, DocumentHandling documentHandling) {
     final var entries = batch.entriesInCallOrder();
     final var results = new ArrayList<ToolCallResultContent>();
-    final var delivered = new LinkedHashSet<AgentDocumentId>();
     final var responseDocuments = new ArrayList<ResponseDocumentSelection>();
     for (final var entry : entries) {
       final var result = entry.result();
@@ -98,22 +88,11 @@ public class ToolCallResultsInputBuilder {
       results.add(
           contentRequests.isEmpty()
               ? result
-              : result.withContent(
-                  concat(result.content(), contentStatements(known, contentRequests))));
-      delivered.addAll(contentRequests);
+              : result.withContent(concat(result.content(), contentMarkers(contentRequests))));
     }
 
     final var messages = new ArrayList<Message>();
     messages.add(toolCallResultMessage(results));
-    if (!delivered.isEmpty()) {
-      messages.add(
-          toolCallDocumentsMessage(
-              DOCUMENT_CONTENT_PREAMBLE,
-              delivered.stream()
-                  .<Content>map(
-                      id -> AgentDocumentContent.of(id).withDelivery(DocumentDelivery.CONTENT))
-                  .toList()));
-    }
     documentHandling
         .documentMessage(
             entries.stream()
@@ -125,11 +104,12 @@ public class ToolCallResultsInputBuilder {
     return new TurnInput(messages, newDocuments, List.copyOf(responseDocuments));
   }
 
-  /** The sentences that end a result, one per document whose content the result asks for. */
-  private static List<Content> contentStatements(
-      AgentDocuments known, Collection<AgentDocumentId> requested) {
+  /**
+   * The blocks that end a result, the marker of each document whose content the result asks for.
+   */
+  private List<Content> contentMarkers(Collection<AgentDocumentId> requested) {
     return requested.stream()
-        .<Content>map(id -> textContent(contentFollows(documentRef(known, id))))
+        .<Content>map(id -> ObjectContent.objectContent(documentMarkerCodec.contentMarker(id)))
         .toList();
   }
 
@@ -148,12 +128,6 @@ public class ToolCallResultsInputBuilder {
     return id;
   }
 
-  /** The file name and the id of a document, or the id alone when it has no file name. */
-  private static String documentRef(AgentDocuments known, AgentDocumentId id) {
-    final var fileName = AgentDocumentHandle.of(known, id).fileName();
-    return fileName == null ? id.value() : "%s (%s)".formatted(fileName, id.value());
-  }
-
   private static List<Content> concat(List<Content> first, List<Content> second) {
     final var all = new ArrayList<>(first);
     all.addAll(second);
@@ -165,18 +139,5 @@ public class ToolCallResultsInputBuilder {
         .results(results)
         .metadata(MessageMetadata.defaults())
         .build();
-  }
-
-  /**
-   * The user message that follows the tool results with their documents. {@link
-   * UserMessage#METADATA_TOOL_CALL_DOCUMENTS} marks it for the message window.
-   */
-  static UserMessage toolCallDocumentsMessage(String preamble, List<Content> documents) {
-    final var content = new ArrayList<Content>();
-    content.add(textContent(preamble));
-    content.addAll(documents);
-    final var metadata = new HashMap<>(MessageMetadata.defaults());
-    metadata.put(UserMessage.METADATA_TOOL_CALL_DOCUMENTS, true);
-    return UserMessage.builder().content(content).metadata(metadata).build();
   }
 }

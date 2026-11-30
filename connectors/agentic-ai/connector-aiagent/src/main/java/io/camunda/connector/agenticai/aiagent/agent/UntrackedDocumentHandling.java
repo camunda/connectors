@@ -18,6 +18,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -26,7 +27,9 @@ import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -100,16 +103,24 @@ final class UntrackedDocumentHandling implements DocumentHandling {
         List.of());
   }
 
-  /** The preamble followed by the tag and the content of each document the extractor finds. */
+  /**
+   * The text or the object of the event as it arrived, followed by the preamble and the tag and the
+   * content of each document the extractor finds, when it finds one.
+   */
   @Override
-  public MessageDocuments eventDocuments(ToolCallResult event, MessageId messageId) {
-    final var eventDocuments = documentExtractor.extractDocuments(List.of(event));
-    if (eventDocuments.isEmpty()) {
-      return new MessageDocuments(List.of(), List.of());
-    }
+  public MessageDocuments eventContent(ToolCallResult event, MessageId messageId) {
     final var content = new ArrayList<Content>();
-    content.add(textContent(EVENT_DOCUMENTS_PREAMBLE));
-    content.addAll(documentPairs(eventDocuments));
+    content.add(
+        switch (Objects.requireNonNull(
+            event.content(), "The content of an event must not be empty")) {
+          case String text -> textContent(text);
+          case Object object -> ObjectContent.objectContent(object);
+        });
+    final var eventDocuments = documentExtractor.extractDocuments(List.of(event));
+    if (!eventDocuments.isEmpty()) {
+      content.add(textContent(EVENT_DOCUMENTS_PREAMBLE));
+      content.addAll(documentPairs(eventDocuments));
+    }
     return new MessageDocuments(content, List.of());
   }
 
@@ -126,7 +137,10 @@ final class UntrackedDocumentHandling implements DocumentHandling {
     return entry(ToolCallResultContent.from(result), documents);
   }
 
-  /** The result as it arrived, with the tag and the document of each document the walker finds. */
+  /**
+   * The result as it arrived, with the tag and the document of each document the walker finds. An
+   * effect names a document by its id, which this handling does not register, so it accepts none.
+   */
   @Override
   public ToolCallBatch.Entry runtimeToolCallResult(
       ToolCallResultContent result, List<ToolCallEffect> effects) {
@@ -138,17 +152,24 @@ final class UntrackedDocumentHandling implements DocumentHandling {
     return entry(result, ToolCallResultDocumentExtractor.documentsOf(result.content()));
   }
 
-  /** The preamble followed by the pairs, none without pairs. */
+  /**
+   * The preamble followed by the pairs, none without pairs. {@link
+   * UserMessage#METADATA_TOOL_CALL_DOCUMENTS} marks it for the message window.
+   */
   @Override
   public Optional<UserMessage> documentMessage(List<Content> documentMessagePairs) {
     if (documentMessagePairs.isEmpty()) {
       return Optional.empty();
     }
-    return Optional.of(
-        ToolCallResultsInputBuilder.toolCallDocumentsMessage(
-            TOOL_CALL_DOCUMENTS_PREAMBLE, documentMessagePairs));
+    final var content = new ArrayList<Content>();
+    content.add(textContent(TOOL_CALL_DOCUMENTS_PREAMBLE));
+    content.addAll(documentMessagePairs);
+    final var metadata = new HashMap<>(MessageMetadata.defaults());
+    metadata.put(UserMessage.METADATA_TOOL_CALL_DOCUMENTS, true);
+    return Optional.of(UserMessage.builder().content(content).metadata(metadata).build());
   }
 
+  /** The window as it is: its documents are content already. */
   @Override
   public ConversationSnapshot forModel(
       ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
