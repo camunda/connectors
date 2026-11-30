@@ -20,7 +20,6 @@ import io.camunda.client.CamundaClient;
 import io.camunda.client.api.worker.probe.ProbeWorker;
 import io.camunda.client.api.worker.probe.ProbeWorkerBuilderStep1.ProbeWorkerBuilderStep2;
 import io.camunda.client.lifecycle.CamundaClientLifecycleAware;
-import io.camunda.connector.api.secret.SecretProvider;
 import io.camunda.connector.runtime.configuration.ConfigurationValidationProbeHandler;
 import io.camunda.connector.runtime.core.configuration.ConfigurationValidationRegistry;
 import io.camunda.connector.runtime.core.configuration.ConfigurationValidationService;
@@ -43,18 +42,15 @@ public class ProbeWorkerManager implements CamundaClientLifecycleAware {
 
   private final ConfigurationValidationRegistry registry;
   private final ConfigurationValidationService validationService;
-  private final SecretProvider secretProvider;
   private final String probeIdPrefix;
   private final Map<CamundaClient, ProbeWorker> workersByClient = new ConcurrentHashMap<>();
 
   public ProbeWorkerManager(
       ConfigurationValidationRegistry registry,
       ConfigurationValidationService validationService,
-      SecretProvider secretProvider,
       String probeIdPrefix) {
     this.registry = registry;
     this.validationService = validationService;
-    this.secretProvider = secretProvider;
     this.probeIdPrefix = probeIdPrefix;
   }
 
@@ -79,9 +75,7 @@ public class ProbeWorkerManager implements CamundaClientLifecycleAware {
     var probeIds = new ArrayList<String>();
     for (String configurationId : configurationIds) {
       var probeId = probeIdPrefix + configurationId;
-      var handler =
-          new ConfigurationValidationProbeHandler(
-              configurationId, validationService, secretProvider);
+      var handler = new ConfigurationValidationProbeHandler(configurationId, validationService);
       builder =
           builder == null
               ? client.newProbeWorker().probeId(probeId, handler)

@@ -32,7 +32,6 @@ import io.camunda.client.api.worker.probe.ProbeWorker;
 import io.camunda.client.api.worker.probe.ProbeWorkerBuilderStep1;
 import io.camunda.client.api.worker.probe.ProbeWorkerBuilderStep1.ProbeWorkerBuilderStep2;
 import io.camunda.connector.api.annotation.Configuration;
-import io.camunda.connector.api.secret.SecretProvider;
 import io.camunda.connector.api.validation.ConfigurationValidationResult;
 import io.camunda.connector.api.validation.ConfigurationValidator;
 import io.camunda.connector.runtime.configuration.ConfigurationValidationProbeHandler;
@@ -87,7 +86,7 @@ class ProbeWorkerManagerTest {
             registry,
             ValidationUtil.discoverDefaultValidationProviderImplementation(),
             FeelEvaluationResultMapper.create());
-    return new ProbeWorkerManager(registry, service, new SecretProvider() {}, prefix);
+    return new ProbeWorkerManager(registry, service, prefix);
   }
 
   @Test

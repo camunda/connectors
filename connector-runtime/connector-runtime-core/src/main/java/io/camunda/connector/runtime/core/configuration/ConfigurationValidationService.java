@@ -16,7 +16,6 @@
  */
 package io.camunda.connector.runtime.core.configuration;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.validation.ConfigurationValidationResult;
@@ -111,7 +110,7 @@ public class ConfigurationValidationService {
 
   /**
    * For callers that only validate configurations the cluster already resolved ({@link
-   * #validate(String, JsonNode)}): without evaluators, {@link
+   * #validate(String, String)}): without evaluators, {@link
    * #validate(ConfigurationValidationRequest)} cannot resolve a reference.
    */
   public ConfigurationValidationService(
@@ -166,13 +165,13 @@ public class ConfigurationValidationService {
 
   /**
    * Validates a configuration whose values are already resolved, as a probe delivers it: the
-   * cluster evaluated it and injected its secret values. Binds it to the registered configuration
-   * type, then applies bean validation and the validator with the same mapping as {@link
-   * #validate(ConfigurationValidationRequest)}; input that cannot be bound is {@code
-   * INVALID_INPUT}.
+   * cluster evaluated it and injected its secret values. Binds the JSON to the registered
+   * configuration type, then applies bean validation and the validator with the same mapping as
+   * {@link #validate(ConfigurationValidationRequest)}; input that cannot be parsed or bound is
+   * {@code INVALID_INPUT}.
    */
   public ConfigurationValidationResult validate(
-      String configurationId, JsonNode resolvedConfiguration) {
+      String configurationId, String resolvedConfiguration) {
     RegisteredValidator registered = registry.findById(configurationId).orElse(null);
     if (registered == null) {
       return ConfigurationValidationResult.unsupported();
@@ -181,7 +180,8 @@ public class ConfigurationValidationService {
     final Object configuration;
     try {
       configuration =
-          objectMapper.treeToValue(resolvedConfiguration, registered.configurationClass());
+          objectMapper.treeToValue(
+              objectMapper.readTree(resolvedConfiguration), registered.configurationClass());
     } catch (Exception e) {
       // Log only the exception type, never the throwable: binding errors can echo input values.
       LOG.warn(

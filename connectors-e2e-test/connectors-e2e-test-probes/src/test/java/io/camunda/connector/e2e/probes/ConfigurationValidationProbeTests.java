@@ -94,10 +94,19 @@ public class ConfigurationValidationProbeTests {
   }
 
   @Test
-  void replacesLegacySecretsFromTheRuntimesOwnProviders() {
+  void doesNotResolveLegacySecretsFromTheRuntimesOwnProviders() {
     var result = probe(PROBE_ID, Map.of("password", "{{secrets.E2E_PROBE_PASSWORD}}"));
 
+    // The validator gets the reference as text, which is neither "valid" nor "wrong": it throws.
     assertThat(result.getOutcome()).isEqualTo(ProbeOutcome.OK);
-    assertThat(result.getData()).isEqualTo(Map.of("status", "SUCCESS"));
+    assertThat(result.getData())
+        .isEqualTo(
+            Map.of(
+                "status",
+                "FAILURE",
+                "code",
+                "ERROR",
+                "message",
+                "Validation could not be completed."));
   }
 }

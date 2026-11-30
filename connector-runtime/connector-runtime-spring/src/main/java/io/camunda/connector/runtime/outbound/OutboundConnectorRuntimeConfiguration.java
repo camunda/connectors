@@ -42,7 +42,6 @@ import io.camunda.connector.feel.jackson.JacksonModuleFeelFunction;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.runtime.annotation.ConnectorsObjectMapper;
 import io.camunda.connector.runtime.annotation.OutboundConnectorObjectMapper;
-import io.camunda.connector.runtime.configuration.ConfigurationValidationProbeHandler;
 import io.camunda.connector.runtime.configuration.ConfigurationValidationRegistryConfiguration;
 import io.camunda.connector.runtime.core.FeelEvaluationResultMapper;
 import io.camunda.connector.runtime.core.configuration.ConfigurationValidationRegistry;
@@ -838,7 +837,6 @@ public class OutboundConnectorRuntimeConfiguration {
   public ProbeWorkerManager probeWorkerManager(
       ConfigurationValidationRegistry configurationValidationRegistry,
       ValidationProvider validationProvider,
-      SecretProviderAggregator secretProviderAggregator,
       @Value(
               "${camunda.connector.probes.probe-id-prefix:"
                   + ProbeWorkerManager.DEFAULT_PROBE_ID_PREFIX
@@ -850,7 +848,6 @@ public class OutboundConnectorRuntimeConfiguration {
             configurationValidationRegistry,
             validationProvider,
             FeelEvaluationResultMapper.create()),
-        ConfigurationValidationProbeHandler.localSecretProviders(secretProviderAggregator),
         probeIdPrefix);
   }
 

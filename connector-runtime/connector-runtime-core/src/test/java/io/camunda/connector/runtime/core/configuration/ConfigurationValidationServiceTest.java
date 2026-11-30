@@ -555,8 +555,7 @@ class ConfigurationValidationServiceTest {
 
   @Test
   void validatesAResolvedConfiguration() throws Exception {
-    var result =
-        resolvedService().validate("recording", objectMapper.readTree("{\"value\":\"x\"}"));
+    var result = resolvedService().validate("recording", "{\"value\":\"x\"}");
 
     assertThat(result.status()).isEqualTo(Status.SUCCESS);
     assertThat(recordingValidator.seen.value()).isEqualTo("x");
@@ -564,16 +563,14 @@ class ConfigurationValidationServiceTest {
 
   @Test
   void returnsUnsupportedForAResolvedConfigurationWithAnUnknownId() throws Exception {
-    var result = resolvedService().validate("unknown", objectMapper.readTree("{}"));
+    var result = resolvedService().validate("unknown", "{}");
 
     assertThat(result.status()).isEqualTo(Status.UNSUPPORTED);
   }
 
   @Test
   void returnsInvalidInputWhenAResolvedConfigurationCannotBeBound() throws Exception {
-    var result =
-        resolvedService()
-            .validate("ok", objectMapper.readTree("{\"value\":{\"secret\":\"supersecretvalue\"}}"));
+    var result = resolvedService().validate("ok", "{\"value\":{\"secret\":\"supersecretvalue\"}}");
 
     assertThat(result.status()).isEqualTo(Status.FAILURE);
     assertThat(result.code()).isEqualTo("INVALID_INPUT");
@@ -583,10 +580,18 @@ class ConfigurationValidationServiceTest {
   }
 
   @Test
+  void returnsInvalidInputWhenAResolvedConfigurationIsNotJson() {
+    var result = resolvedService().validate("recording", "{\"value\": supersecretvalue");
+
+    assertThat(result.status()).isEqualTo(Status.FAILURE);
+    assertThat(result.code()).isEqualTo("INVALID_INPUT");
+    assertThat(result.message()).doesNotContain("supersecretvalue");
+    assertThat(recordingValidator.seen).isNull();
+  }
+
+  @Test
   void runsBeanValidationOnAResolvedConfiguration() throws Exception {
-    var result =
-        resolvedService()
-            .validate("constrained", objectMapper.readTree("{\"token\":\"supersecretvalue\"}"));
+    var result = resolvedService().validate("constrained", "{\"token\":\"supersecretvalue\"}");
 
     assertThat(result.status()).isEqualTo(Status.FAILURE);
     assertThat(result.code()).isEqualTo("INVALID_INPUT");
