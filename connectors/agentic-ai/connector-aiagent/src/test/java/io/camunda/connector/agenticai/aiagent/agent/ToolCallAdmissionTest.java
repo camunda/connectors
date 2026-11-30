@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
@@ -28,9 +29,17 @@ import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.error.ConnectorException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class ToolCallAdmissionTest {
 
@@ -47,6 +56,66 @@ class ToolCallAdmissionTest {
   private static final ToolDefinition PROCESS_ATTACH_TOOL =
       new ToolDefinition("attach", "Attach", attachSchema());
 
+  private static final ToolDefinition SEARCH_TOOL =
+      new ToolDefinition("search", "Search", searchSchema());
+
+  private static final ToolDefinition INVITE_TOOL =
+      new ToolDefinition(
+          "invite",
+          "Invite",
+          Map.of(
+              "type",
+              "object",
+              "properties",
+              Map.of(
+                  "people",
+                  Map.of(
+                      "type",
+                      "array",
+                      "items",
+                      Map.of(
+                          "type",
+                          "object",
+                          "properties",
+                          Map.of(
+                              "name", Map.of("type", "string"), "nick", Map.of("type", "string")),
+                          "required",
+                          List.of("name"))))));
+
+  private static final ToolDefinition RENAME_TOOL =
+      new ToolDefinition(
+          "rename",
+          "Rename",
+          Map.of(
+              "type",
+              "object",
+              "properties",
+              Map.of("nick", Map.of("type", List.of("string", "null"))),
+              "required",
+              List.of("nick")));
+
+  private static final ToolDefinition RENAME_STRICT_TOOL =
+      new ToolDefinition(
+          "rename_strict",
+          "Rename",
+          Map.of(
+              "type",
+              "object",
+              "properties",
+              Map.of("nick", Map.of("type", "string")),
+              "required",
+              List.of("nick")));
+
+  private static final ToolDefinition BROKEN_PATTERN_TOOL =
+      new ToolDefinition(
+          "check",
+          "Check",
+          Map.of(
+              "type",
+              "object",
+              "properties",
+              Map.of("code", Map.of("type", "string", "pattern", "(["))));
+
   private static final String UNKNOWN_DOC = rejection("doc", "doc_000000000000");
 
   private static final String BOGUS_DOC = mustBeHandle("doc");
@@ -57,6 +126,9 @@ class ToolCallAdmissionTest {
   private static final Document REPORT = createDocument("report data", "report.txt");
   private static final Map<String, Object> REPORT_HANDLE =
       Map.of("type", "camunda.agenticai.document", "id", AgentDocumentId.of(REPORT).value());
+  private static final String REPORT_HANDLE_JSON =
+      "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\"}"
+          .formatted(AgentDocumentId.of(REPORT).value());
 
   private static final Map<String, Object> UNKNOWN_HANDLE =
       Map.of("type", "camunda.agenticai.document", "id", "doc_000000000000");
@@ -291,6 +363,504 @@ class ToolCallAdmissionTest {
             list.withRejection(rejection("files[1]", "doc_000000000000")));
   }
 
+  @Test
+  void aCallWithAStringForAnArrayParameterIsRejectedWithThePathAndTheExpectedType() {
+    final var call = new ToolCall("p1", "search", Map.of("tags", "a, b"));
+
+    final var admitted =
+        admission.admit(
+            WITHOUT_DOCUMENTS, admission.compile(List.of(SEARCH_TOOL)), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(
+                "The arguments do not match the input schema of the tool 'search': tags: expected"
+                    + " array, got string. Call the tool again with arguments that match its"
+                    + " schema."));
+  }
+
+  @Test
+  void anIntegerSentAsAZeroFractionNumberIsAdmittedWithItsArgumentsUnchanged() {
+    final var call = new ToolCall("p1", "search", Map.of("tags", List.of("a"), "count", 5.0));
+
+    final var admitted =
+        admission.admit(
+            WITHOUT_DOCUMENTS, admission.compile(List.of(SEARCH_TOOL)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+    assertThat(admitted.toolCalls().getFirst().arguments().get("count")).isEqualTo(5.0);
+  }
+
+  @Test
+  void aDocumentHandleSentAsAJsonStringPassesTheSchemaCheck() {
+    final var call = new ToolCall("p1", "upload", Map.of("doc", REPORT_HANDLE_JSON));
+
+    final var admitted =
+        admission.admit(
+            KNOWING_REPORT, admission.compile(List.of(PROCESS_UPLOAD_TOOL)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  @Test
+  void aNullForAnOptionalParameterPassesTheSchemaCheck() {
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("tags", List.of("a"));
+    arguments.put("note", null);
+    final var call = new ToolCall("p1", "search", arguments);
+
+    final var admitted =
+        admission.admit(
+            WITHOUT_DOCUMENTS, admission.compile(List.of(SEARCH_TOOL)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  @Test
+  void aNullForAnOptionalParameterInsideAnArrayItemPassesTheSchemaCheck() {
+    final var person = new HashMap<String, Object>();
+    person.put("name", "Ada");
+    person.put("nick", null);
+    final var call = new ToolCall("p1", "invite", Map.of("people", List.of(person)));
+
+    final var admitted =
+        admission.admit(
+            WITHOUT_DOCUMENTS, admission.compile(List.of(INVITE_TOOL)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  @Test
+  void aNullForARequiredNullableParameterPassesTheSchemaCheck() {
+    final var nullable = new HashMap<String, Object>();
+    nullable.put("nick", null);
+    final var nullableCall = new ToolCall("p1", "rename", nullable);
+    final var notNullableCall = new ToolCall("p2", "rename_strict", nullable);
+
+    final var admitted =
+        admission.admit(
+            WITHOUT_DOCUMENTS,
+            admission.compile(List.of(RENAME_TOOL, RENAME_STRICT_TOOL)),
+            messageWith(nullableCall, notNullableCall));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            nullableCall,
+            notNullableCall.withRejection(
+                "The arguments do not match the input schema of the tool 'rename_strict': nick:"
+                    + " expected string, got null. Call the tool again with arguments that match"
+                    + " its schema."));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("optionalNullSchemas")
+  void aNullForAnOptionalParameterBehindRefAnyOfOrAllOfPassesTheSchemaCheck(
+      String name, Map<String, Object> schema, Map<String, Object> arguments) {
+    final var tool = new ToolDefinition("nested", "Nested", schema);
+    final var call = new ToolCall("p1", "nested", arguments);
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, admission.compile(List.of(tool)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  static Stream<Arguments> optionalNullSchemas() {
+    final var nick = Map.of("nick", Map.of("type", "string"));
+    final var object = Map.of("type", "object", "properties", nick);
+    return Stream.of(
+        Arguments.of(
+            "$ref",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("p", Map.of("$ref", "#/$defs/person")),
+                "$defs",
+                Map.of("person", object)),
+            Map.of("p", withNull("nick"))),
+        Arguments.of(
+            "anyOf",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("p", Map.of("anyOf", List.of(object, Map.of("type", "string"))))),
+            Map.of("p", withNull("nick"))),
+        Arguments.of(
+            "allOf",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("p", Map.of("allOf", List.of(object, Map.of("type", "object"))))),
+            Map.of("p", withNull("nick"))),
+        Arguments.of(
+            "a ref with the $id of the schema",
+            Map.of(
+                "$id",
+                "https://example.com/tool",
+                "type",
+                "object",
+                "properties",
+                Map.of("p", Map.of("$ref", "https://example.com/tool#/$defs/person")),
+                "$defs",
+                Map.of("person", object)),
+            Map.of("p", withNull("nick"))),
+        Arguments.of(
+            "$ref to the root",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("nick", Map.of("type", "string"), "child", Map.of("$ref", "#"))),
+            Map.of("child", withNull("nick"))),
+        Arguments.of(
+            "an anyOf where one branch keeps the parameter optional",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                nick,
+                "anyOf",
+                List.of(Map.of("required", List.of("nick")), Map.of())),
+            withNull("nick")));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("requiredNullableSchemas")
+  void aNullForARequiredNullableParameterReachedThroughAKeywordPassesTheSchemaCheck(
+      String name, Map<String, Object> schema, Map<String, Object> arguments) {
+    final var tool = new ToolDefinition("nested", "Nested", schema);
+    final var call = new ToolCall("p1", "nested", arguments);
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, admission.compile(List.of(tool)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  static Stream<Arguments> requiredNullableSchemas() {
+    final var nullable = RENAME_TOOL.inputSchema();
+    final var requiresNick = Map.of("required", List.of("nick"));
+    final var nick = Map.of("nick", Map.of("type", List.of("string", "null")));
+    return Stream.of(
+        Arguments.of(
+            "oneOf",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of(
+                    "p",
+                    Map.of(
+                        "properties",
+                        nick,
+                        "oneOf",
+                        List.of(requiresNick, Map.of("required", List.of("nick", "other")))))),
+            Map.of("p", withNull("nick"))),
+        Arguments.of(
+            "oneOf with a branch of another type",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("p", Map.of("oneOf", List.of(nullable, Map.of("type", "string"))))),
+            Map.of("p", withNull("nick"))),
+        Arguments.of(
+            "if, then and else",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                nick,
+                "if",
+                Map.of("properties", Map.of("kind", Map.of("const", "a"))),
+                "then",
+                requiresNick,
+                "else",
+                requiresNick),
+            withNull("nick")),
+        Arguments.of(
+            "a local $anchor ref",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("p", Map.of("$ref", "#person")),
+                "$defs",
+                Map.of(
+                    "person",
+                    Map.of(
+                        "$anchor",
+                        "person",
+                        "type",
+                        "object",
+                        "properties",
+                        nick,
+                        "required",
+                        List.of("nick")))),
+            Map.of("p", withNull("nick"))),
+        Arguments.of(
+            "a ref with the $id of the schema",
+            Map.of(
+                "$id",
+                "https://example.com/tool",
+                "type",
+                "object",
+                "properties",
+                Map.of("p", Map.of("$ref", "https://example.com/tool#/$defs/person")),
+                "$defs",
+                Map.of("person", nullable)),
+            Map.of("p", withNull("nick"))),
+        Arguments.of(
+            "additionalProperties",
+            Map.of("type", "object", "additionalProperties", nullable),
+            Map.of("p", withNull("nick"))),
+        Arguments.of(
+            "patternProperties",
+            Map.of("type", "object", "patternProperties", Map.of("^p", nullable)),
+            Map.of("p1", withNull("nick"))),
+        Arguments.of(
+            "prefixItems",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("pair", Map.of("type", "array", "prefixItems", List.of(nullable)))),
+            Map.of("pair", List.of(withNull("nick")))));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("nullableRequiredByOneBranchSchemas")
+  void aNullForARequiredNullableParameterOfOneBranchPassesTheSchemaCheck(
+      String name, Map<String, Object> schema, Map<String, Object> arguments) {
+    final var tool = new ToolDefinition("nested", "Nested", schema);
+    final var call = new ToolCall("p1", "nested", arguments);
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, admission.compile(List.of(tool)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  static Stream<Arguments> nullableRequiredByOneBranchSchemas() {
+    final var nick = Map.of("nick", Map.of("type", List.of("string", "null")));
+    final var kindIsA = Map.of("kind", Map.of("const", "a"));
+    final var person = Map.of("type", "object", "properties", nick, "required", List.of("nick"));
+    final var decoy = new LinkedHashMap<String, Object>();
+    decoy.put("$anchor", "person");
+    decoy.put("type", "object");
+    decoy.put("properties", nick);
+    final var realPerson = new LinkedHashMap<String, Object>(person);
+    realPerson.put("$anchor", "person");
+    final var anchorSchema = new LinkedHashMap<String, Object>();
+    anchorSchema.put("type", "object");
+    anchorSchema.put("properties", Map.of("p", Map.of("$ref", "#person")));
+    anchorSchema.put("default", decoy);
+    anchorSchema.put("$defs", Map.of("person", realPerson));
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("kind", "a");
+    arguments.put("nick", null);
+    return Stream.of(
+        Arguments.of(
+            "a discriminated oneOf where only the matching branch requires it",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("kind", Map.of("type", "string"), "nick", nick.get("nick")),
+                "oneOf",
+                List.of(
+                    Map.of(
+                        "type",
+                        "object",
+                        "properties",
+                        kindIsA,
+                        "required",
+                        List.of("kind", "nick")),
+                    Map.of(
+                        "type",
+                        "object",
+                        "properties",
+                        Map.of("kind", Map.of("const", "b")),
+                        "required",
+                        List.of("kind")))),
+            arguments),
+        Arguments.of(
+            "an if and then without else",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("kind", Map.of("type", "string"), "nick", nick.get("nick")),
+                "if",
+                Map.of("properties", kindIsA, "required", List.of("kind")),
+                "then",
+                Map.of("required", List.of("nick"))),
+            arguments),
+        Arguments.of(
+            "an anyOf of a string enum ref and an object ref",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of(
+                    "p",
+                    Map.of(
+                        "anyOf",
+                        List.of(Map.of("$ref", "#/$defs/mode"), Map.of("$ref", "#/$defs/person")))),
+                "$defs",
+                Map.of(
+                    "mode", Map.of("type", "string", "enum", List.of("x", "y")), "person", person)),
+            Map.of("p", withNull("nick"))),
+        Arguments.of(
+            "a $anchor decoy under default before the real definition",
+            anchorSchema,
+            Map.of("p", withNull("nick"))));
+  }
+
+  @Test
+  void whenBothCopiesFailTheRejectionShowsTheProblemsOfThePrunedCopy() {
+    final var tool =
+        new ToolDefinition(
+            "nested",
+            "Nested",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("name", Map.of("type", "string"), "nick", Map.of("type", "string")),
+                "required",
+                List.of("name")));
+    final var call = new ToolCall("p1", "nested", withNull("nick"));
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, admission.compile(List.of(tool)), messageWith(call));
+
+    assertThat(admitted.toolCalls().getFirst().rejection())
+        .isEqualTo(
+            "The arguments do not match the input schema of the tool 'nested': name: required"
+                + " property 'name' not found. Call the tool again with arguments that match its"
+                + " schema.");
+  }
+
+  @Test
+  void aNullForAnOptionalParameterUnderAdditionalPropertiesPassesTheSchemaCheck() {
+    final var tool =
+        new ToolDefinition(
+            "nested",
+            "Nested",
+            Map.of(
+                "type",
+                "object",
+                "additionalProperties",
+                Map.of("type", "object", "properties", Map.of("nick", Map.of("type", "string")))));
+    final var call = new ToolCall("p1", "nested", Map.of("p", withNull("nick")));
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, admission.compile(List.of(tool)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  private static Map<String, Object> withNull(String name) {
+    final var map = new HashMap<String, Object>();
+    map.put(name, null);
+    return map;
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("wrongHandles")
+  void aWrongHandleTypeGivesOneProblemAtTheDocumentPath(String name, Object value) {
+    final var call = new ToolCall("p1", "upload", Map.of("doc", value));
+
+    final var admitted =
+        admission.admit(
+            KNOWING_REPORT, admission.compile(List.of(PROCESS_UPLOAD_TOOL)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call.withRejection(BOGUS_DOC));
+  }
+
+  static Stream<Arguments> wrongHandles() {
+    return Stream.of(
+        Arguments.of(
+            "a handle with a wrong type",
+            Map.of("type", "other", "id", AgentDocumentId.of(REPORT).value())),
+        Arguments.of("a plain string", "report"),
+        Arguments.of("a bare id", AgentDocumentId.of(REPORT).value()));
+  }
+
+  @Test
+  void aProblemAtAPathThatOnlyStartsWithADocumentPathIsKept() {
+    final var properties = new LinkedHashMap<String, Object>();
+    properties.put("report", DocumentParameter.documentSchema(null));
+    properties.put("reports", Map.of("type", "integer"));
+    properties.put(
+        "files",
+        Map.of(
+            "type", "array", "items", withMaxProperties(DocumentParameter.documentSchema(null))));
+    final var tool =
+        new ToolDefinition("files", "Files", Map.of("type", "object", "properties", properties));
+    final var third = new LinkedHashMap<String, Object>(REPORT_HANDLE);
+    third.put("name", "report.txt");
+    final var files = new ArrayList<Object>();
+    files.add(REPORT_HANDLE);
+    files.add("bogus");
+    for (int i = 2; i < 10; i++) {
+      files.add(REPORT_HANDLE);
+    }
+    files.add(third);
+    final var call =
+        new ToolCall("p1", "files", Map.of("report", "bogus", "reports", "many", "files", files));
+
+    final var admitted =
+        admission.admit(KNOWING_REPORT, admission.compile(List.of(tool)), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(
+                "The arguments do not match the input schema of the tool 'files': reports: expected"
+                    + " integer, got string; files[10]: must have at most 2 properties."
+                    + " Call the tool again with arguments that match its schema. "
+                    + mustBeHandle("report")
+                    + " "
+                    + mustBeHandle("files[1]")));
+  }
+
+  private static Map<String, Object> withMaxProperties(Map<String, Object> schema) {
+    final var result = new LinkedHashMap<String, Object>(schema);
+    result.put("maxProperties", 2);
+    return result;
+  }
+
+  @Test
+  void aSchemaThatDoesNotCompileFailsTheJobBeforeTheModelCall() {
+    assertThatThrownBy(() -> admission.compile(List.of(PROCESS_TOOL, BROKEN_PATTERN_TOOL)))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo("TOOL_INPUT_SCHEMA_INVALID");
+              assertThat(e.getMessage())
+                  .startsWith("Invalid tool 'check': the input schema does not compile: ");
+            });
+  }
+
+  @Test
+  void withTheArgumentCheckOffABadCallIsAdmittedAndABrokenSchemaRaisesNoIncident() {
+    final var off =
+        new ToolCallAdmission(
+            new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+            mock(GatewayToolHandlerRegistry.class),
+            false);
+    final var call = new ToolCall("p1", "search", Map.of("tags", "a, b"));
+
+    final var offered = off.compile(List.of(SEARCH_TOOL, BROKEN_PATTERN_TOOL));
+    final var admitted = off.admit(WITHOUT_DOCUMENTS, offered, messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
   private static String mustBeHandle(String path) {
     return ("Parameter '%s' must be the handle of a document from the conversation: a JSON object"
             + " such as {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.")
@@ -326,6 +896,22 @@ class ToolCallAdmissionTest {
         "object",
         "properties",
         Map.of("doc", DocumentParameter.documentSchema("The file")));
+  }
+
+  private static Map<String, Object> searchSchema() {
+    return Map.of(
+        "type",
+        "object",
+        "properties",
+        Map.of(
+            "tags",
+            Map.of("type", "array", "items", Map.of("type", "string")),
+            "count",
+            Map.of("type", "integer"),
+            "note",
+            Map.of("type", "string")),
+        "required",
+        List.of("tags"));
   }
 
   private static AssistantMessage messageWith(ToolCall... calls) {

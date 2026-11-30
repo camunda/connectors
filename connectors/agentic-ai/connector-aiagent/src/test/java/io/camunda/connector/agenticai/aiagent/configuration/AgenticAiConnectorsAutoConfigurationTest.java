@@ -161,6 +161,12 @@ class AgenticAiConnectorsAutoConfigurationTest {
   private static final String REMOVED_PROPERTY_WARNING =
       "The configuration property 'camunda.connector.agenticai.aiagent.rewrite-v1-provider-config-to-v2' is removed and has no effect: v1 provider configurations always run on the native providers. Remove it from the configuration.";
 
+  private static final String ARGUMENT_CHECK_OFF_WARNING =
+      "The check of tool call arguments against the input schema is off"
+          + " (camunda.connector.agenticai.tools.schema.argument-validation.enabled=false). The agent"
+          + " admits calls whose arguments do not match the schema, and a tool with an input schema"
+          + " that does not compile raises no incident.";
+
   private final ApplicationContextRunner contextRunner =
       new ApplicationContextRunner()
           .withUserConfiguration(TestConfig.class)
@@ -218,6 +224,34 @@ class AgenticAiConnectorsAutoConfigurationTest {
     assertThat(events)
         .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
         .containsExactly(tuple(Level.WARN, REMOVED_PROPERTY_WARNING));
+  }
+
+  @Test
+  void logsAWarningAtStartupWhenTheArgumentCheckIsOff() {
+    final var events =
+        logsOf(
+            ToolCallAdmission.class,
+            () ->
+                contextRunner
+                    .withPropertyValues(
+                        "camunda.connector.agenticai.tools.schema.argument-validation.enabled=false")
+                    .run(context -> assertThat(context).hasSingleBean(ToolCallAdmission.class)));
+
+    assertThat(events)
+        .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+        .containsExactly(tuple(Level.WARN, ARGUMENT_CHECK_OFF_WARNING));
+  }
+
+  @Test
+  void logsNoWarningAtStartupWhenTheArgumentCheckIsOnByDefault() {
+    final var events =
+        logsOf(
+            ToolCallAdmission.class,
+            () ->
+                contextRunner.run(
+                    context -> assertThat(context).hasSingleBean(ToolCallAdmission.class)));
+
+    assertThat(events).isEmpty();
   }
 
   @Nested
