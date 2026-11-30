@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -60,8 +59,10 @@ final class DocChecks {
   }
 
   /**
-   * Each {@code Type#member} in a code span must name a member of a type of the code. Whitespace
-   * around the {@code #}, such as a line break inside the span, is ignored.
+   * Each {@code Type#member} in a code span must name a member of a type of the code, and a name
+   * that matches several types must be qualified. Whitespace around the {@code #}, such as a line
+   * break inside the span, is ignored. A member of a type that the code does not declare, or that a
+   * type may inherit from such a type, is not checked.
    */
   static Stream<Finding> members(final Doc doc, final JavaSourceIndex index) {
     return doc.codeSpans().stream()
@@ -296,18 +297,7 @@ final class DocChecks {
         named.isEmpty() && !qualifier.isEmpty() && declaresOuterType(qualifiedName, index);
     if ((named.isEmpty() && !undeclaredNested)
         || (candidates.isEmpty() && index.imports(qualifiedName))) {
-      return Stream.of(
-          new Warning(
-              doc.path(),
-              reference.line(),
-              "member of `"
-                  + reference.text()
-                  + "` not verified: `"
-                  + (named.isEmpty() ? simpleName : qualifiedName)
-                  + "` is not declared in the repo sources, so it is a type of a dependency whose"
-                  + " classes are not loaded",
-              "the check reads the code of the repo, so it cannot see the members of a dependency",
-              "check the member against the documentation or the sources of the dependency"));
+      return Stream.empty();
     }
     final String names = qualifiedNames(named);
     if (candidates.isEmpty()) {
@@ -322,19 +312,25 @@ final class DocChecks {
                       ? "No type of the repo sources is named " + simpleName
                       : "The types named " + simpleName + " are: " + names)));
     }
-    if (candidates.stream().anyMatch(type -> hasMember(type, member, index))
-        || candidates.stream().anyMatch(type -> inheritsMember(type, member, index))) {
+    final List<JavaSourceIndex.Type> withMember =
+        candidates.stream()
+            .filter(type -> hasMember(type, member, index) || inheritsMember(type, member, index))
+            .toList();
+    if (!withMember.isEmpty()) {
       return candidates.size() > 1
           ? Stream.of(
-              new Warning(
+              new Violation(
                   doc.path(),
                   reference.line(),
                   "name `"
+                      + qualifiedName
+                      + "` of `"
                       + reference.text()
-                      + "` is ambiguous and was checked against all types of that name: "
-                      + names,
-                  "the member exists on one of the types of that name, and the doc does not say which",
-                  "write the qualified name to pin one of them"))
+                      + "` is ambiguous: it matches "
+                      + qualifiedNames(candidates),
+                  "the doc does not say which of these types it means",
+                  "write the qualified name of the type. The matching types with the member: "
+                      + qualifiedNames(withMember)))
           : Stream.empty();
     }
     if (member.equals(simpleName)) {
@@ -346,28 +342,11 @@ final class DocChecks {
               "the type of this name is an interface, and an interface has no constructor",
               "check the kind of the type in the code: " + names));
     }
-    final Map<String, String> unloaded = new TreeMap<>();
-    candidates.forEach(type ->
-        index
-            .undeclaredSupertypes(type)
-            .forEach((supertype, extending) -> {
-              if (index.jdkMembers(supertype).isEmpty()) {
-                unloaded.putIfAbsent(supertype, extending);
-              }
-            }));
-    if (!unloaded.isEmpty()) {
-      final Map.Entry<String, String> external = unloaded.entrySet().iterator().next();
-      return Stream.of(
-          new Warning(
-              doc.path(),
-              reference.line(),
-              "member of `" + reference.text() + "` not verified",
-              external.getValue()
-                  + " extends "
-                  + external.getKey()
-                  + ", an external dependency type that is not loaded, so the member may be"
-                  + " inherited",
-              "name the declaring type or check the member in the library"));
+    if (candidates.stream()
+        .anyMatch(type ->
+            index.undeclaredSupertypes(type).keySet().stream()
+                .anyMatch(supertype -> index.jdkMembers(supertype).isEmpty()))) {
+      return Stream.empty();
     }
     final Set<String> members = new TreeSet<>();
     candidates.forEach(type -> members.addAll(index.members(type)));

@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.fail;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.TestReporter;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -29,14 +28,14 @@ class AgenticAiDocsTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("docs")
-  void docIsInStepWithTheCode(final Path path, final TestReporter reporter) {
-    assertNoViolations(LINT.findStaleReferences(path), reporter);
+  void docIsInStepWithTheCode(final Path path) {
+    assertNoViolations(LINT.findStaleReferences(path));
   }
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("modules")
-  void moduleReadmeFollowsTheLayout(final DocModule module, final TestReporter reporter) {
-    assertNoViolations(LINT.findReadmeLayoutViolations(module), reporter);
+  void moduleReadmeFollowsTheLayout(final DocModule module) {
+    assertNoViolations(LINT.findReadmeLayoutViolations(module));
   }
 
   static List<Path> docs() {
@@ -70,13 +69,7 @@ class AgenticAiDocsTest {
     return moduleDir.getParent().getParent().getParent();
   }
 
-  private static void assertNoViolations(final Findings findings, final TestReporter reporter) {
-    findings
-        .warnings()
-        .forEach(warning -> {
-          System.out.println(warning.logLine());
-          reporter.publishEntry("warning", warning.toString());
-        });
+  private static void assertNoViolations(final Findings findings) {
     findings.failureMessage().ifPresent(message -> fail(message));
   }
 }

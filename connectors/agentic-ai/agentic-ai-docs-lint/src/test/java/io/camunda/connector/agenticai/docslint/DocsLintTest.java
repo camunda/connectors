@@ -548,14 +548,7 @@ class DocsLintTest {
     assertThat(findStaleReferences("project/one/docs/a.md", "`io.camunda.Foo.Bar#baz`"))
         .containsExactly(
             unknownType("io.camunda.Foo.Bar#baz", "Foo"),
-            unknownType("io.camunda.Foo.Bar#baz", "Bar"),
-            new Warning(
-                Path.of("project/one/docs/a.md"),
-                1,
-                "member of `io.camunda.Foo.Bar#baz` not verified: `Bar` is not declared in the repo"
-                    + " sources, so it is a type of a dependency whose classes are not loaded",
-                "the check reads the code of the repo, so it cannot see the members of a dependency",
-                "check the member against the documentation or the sources of the dependency"));
+            unknownType("io.camunda.Foo.Bar#baz", "Bar"));
     assertThat(findStaleReferences("project/one/docs/a.md", "`Foo.java`"))
         .containsExactly(unknownType("Foo.java", "Foo"));
     assertThat(findStaleReferences("project/one/docs/a.md", "`Foo[]`"))
@@ -722,18 +715,10 @@ class DocsLintTest {
   }
 
   @Test
-  void aMissingMemberOfATypeWithAnExternalSupertypeIsOnlyWarnedAbout() throws IOException {
+  void aMissingMemberOfATypeWithAnExternalSupertypeIsNotReported() throws IOException {
     writeSources(INHERITANCE);
 
-    assertThat(findStaleReferences("project/one/docs/a.md", "`Client#missing`"))
-        .containsExactly(
-            new Warning(
-                Path.of("project/one/docs/a.md"),
-                1,
-                "member of `Client#missing` not verified",
-                "c.Client extends Vendor, an external dependency type that is not loaded, so the"
-                    + " member may be inherited",
-                "name the declaring type or check the member in the library"));
+    assertThat(findStaleReferences("project/one/docs/a.md", "`Client#missing`")).isEmpty();
   }
 
   @Test
@@ -772,11 +757,6 @@ class DocsLintTest {
             project/one/docs/a.md:3: unknown type `Missing` in `Missing #run`
                 why: the code declares, imports or nests no type of this name, so the doc may name a type that was renamed or removed
                 fix: check the name against the code\
-            """,
-            """
-            project/one/docs/a.md:3: member of `Missing#run` not verified: `Missing` is not declared in the repo sources, so it is a type of a dependency whose classes are not loaded
-                why: the check reads the code of the repo, so it cannot see the members of a dependency
-                fix: check the member against the documentation or the sources of the dependency\
             """);
   }
 
@@ -813,18 +793,16 @@ class DocsLintTest {
   }
 
   @Test
-  void anAmbiguousNameIsCheckedAgainstAllCandidatesWithAWarning() throws IOException {
+  void anAmbiguousNameIsReportedEvenWhenOneCandidateHasTheMember() throws IOException {
     writeSources(SOURCES);
 
-    assertThat(findStaleReferences("project/one/docs/a.md", "`Dup#first` `b.Dup#second`"))
+    assertThat(messages(findStaleReferences("project/one/docs/a.md", "`Dup#first` `b.Dup#second`")))
         .containsExactly(
-            new Warning(
-                Path.of("project/one/docs/a.md"),
-                1,
-                "name `Dup#first` is ambiguous and was checked against all types of that name:"
-                    + " a.Dup, b.Dup",
-                "the member exists on one of the types of that name, and the doc does not say which",
-                "write the qualified name to pin one of them"));
+            """
+            project/one/docs/a.md:1: name `Dup` of `Dup#first` is ambiguous: it matches a.Dup, b.Dup
+                why: the doc does not say which of these types it means
+                fix: write the qualified name of the type. The matching types with the member: a.Dup\
+            """);
   }
 
   @Test
@@ -860,35 +838,18 @@ class DocsLintTest {
   }
 
   @Test
-  void aTypeOfADependencyIsOnlyWarnedAbout() throws IOException {
+  void aMemberOfATypeOfADependencyIsNotReported() throws IOException {
     writeSources(SOURCES);
 
-    assertThat(findStaleReferences("project/one/docs/a.md", "`External#timeout`"))
-        .containsExactly(
-            new Warning(
-                Path.of("project/one/docs/a.md"),
-                1,
-                "member of `External#timeout` not verified: `External` is not declared in the repo"
-                    + " sources, so it is a type of a dependency whose classes are not loaded",
-                "the check reads the code of the repo, so it cannot see the members of a dependency",
-                "check the member against the documentation or the sources of the dependency"));
+    assertThat(findStaleReferences("project/one/docs/a.md", "`External#timeout`")).isEmpty();
   }
 
   @Test
-  void aMemberOfAnImportedTypeThatSharesASimpleNameWithARepoTypeIsOnlyWarnedAbout()
-      throws IOException {
+  void aMemberOfAnImportedTypeThatSharesASimpleNameWithARepoTypeIsNotReported() throws IOException {
     writeSources(SOURCES);
     write("lib/d/User.java", "package d; import vendor.Api; class User {}");
 
-    assertThat(findStaleReferences("project/one/docs/a.md", "`vendor.Api#call`"))
-        .containsExactly(
-            new Warning(
-                Path.of("project/one/docs/a.md"),
-                1,
-                "member of `vendor.Api#call` not verified: `vendor.Api` is not declared in the repo"
-                    + " sources, so it is a type of a dependency whose classes are not loaded",
-                "the check reads the code of the repo, so it cannot see the members of a dependency",
-                "check the member against the documentation or the sources of the dependency"));
+    assertThat(findStaleReferences("project/one/docs/a.md", "`vendor.Api#call`")).isEmpty();
   }
 
   @Test
@@ -910,31 +871,14 @@ class DocsLintTest {
   }
 
   @Test
-  void aWarningIsLoggedAsOneLineAndReportedWithWhyAndFix() {
+  void theViolationsMakeTheFailureMessage() {
     final Path file = Path.of("project/one/docs/a.md");
-    final Warning warning = new Warning(file, 7, "what", "why", "fix");
-    final Warning withoutLine = new Warning(file, 0, "what", "why", "fix");
-
-    assertThat(List.of(warning.logLine(), withoutLine.logLine()))
-        .containsExactly("WARN project/one/docs/a.md:7: what", "WARN project/one/docs/a.md: what");
-    assertThat(List.of(warning.toString(), withoutLine.toString()))
-        .containsExactly(
-            "project/one/docs/a.md:7: what\n    why: why\n    fix: fix",
-            "project/one/docs/a.md: what\n    why: why\n    fix: fix");
-  }
-
-  @Test
-  void theWarningsAreReportedAndTheViolationsMakeTheFailureMessage() {
-    final Path file = Path.of("project/one/docs/a.md");
-    final Warning warning = new Warning(file, 1, "warned", "why", "fix");
     final Findings findings =
         new Findings(
             List.of(
                 new Violation(file, 1, "first", "why", "fix"),
-                warning,
                 new Violation(file, 2, "second", "why", "fix")));
 
-    assertThat(findings.warnings()).containsExactly(warning);
     assertThat(findings.failureMessage())
         .hasValue(
             """
@@ -946,7 +890,7 @@ class DocsLintTest {
                 why: why
                 fix: fix\
             """);
-    assertThat(new Findings(List.of(warning)).failureMessage()).isEmpty();
+    assertThat(new Findings(List.of()).failureMessage()).isEmpty();
   }
 
   @Test
