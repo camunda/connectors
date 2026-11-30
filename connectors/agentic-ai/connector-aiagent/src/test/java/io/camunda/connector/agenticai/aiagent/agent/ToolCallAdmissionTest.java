@@ -11,7 +11,13 @@ import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocume
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
+import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.ToolArgumentsValidator;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
@@ -35,6 +41,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -115,6 +122,12 @@ class ToolCallAdmissionTest {
               "object",
               "properties",
               Map.of("code", Map.of("type", "string", "pattern", "(["))));
+
+  private static final ToolDefinition MCP_ADD_TOOL =
+      new ToolDefinition(
+          "MCP_A_HTTP_MCP_Client___add",
+          "Adds",
+          Map.of("type", "object", "properties", Map.of("a", Map.of("type", "integer"))));
 
   private static final String UNKNOWN_DOC = rejection("doc", "doc_000000000000");
 
@@ -880,6 +893,214 @@ class ToolCallAdmissionTest {
     final var admitted = off.admit(WITHOUT_DOCUMENTS, offered, messageWith(call));
 
     assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  private static ToolCallAdmission gatewayAdmission(
+      GatewayToolHandler handler, boolean argumentCheckEnabled) {
+    final var registry = mock(GatewayToolHandlerRegistry.class);
+    when(registry.handlerForToolDefinition(MCP_ADD_TOOL.name())).thenReturn(Optional.of(handler));
+    return new ToolCallAdmission(
+        new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+        registry,
+        argumentCheckEnabled);
+  }
+
+  @Test
+  void aGatewayToolCallIsCheckedByItsHandler() {
+    final var handler = mock(GatewayToolHandler.class);
+    when(handler.argumentsValidator(MCP_ADD_TOOL))
+        .thenReturn(ToolArgumentsValidator.forSchema(MCP_ADD_TOOL.inputSchema()));
+    final var gatewayAdmission = gatewayAdmission(handler, true);
+    final var wrong = new ToolCall("g1", MCP_ADD_TOOL.name(), Map.of("a", "5"));
+    final var right = new ToolCall("g2", MCP_ADD_TOOL.name(), Map.of("a", 5));
+
+    final var admitted =
+        gatewayAdmission.admit(
+            WITHOUT_DOCUMENTS,
+            gatewayAdmission.compile(List.of(MCP_ADD_TOOL)),
+            messageWith(wrong, right));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            wrong.withRejection(
+                "The arguments do not match the input schema of the tool"
+                    + " 'MCP_A_HTTP_MCP_Client___add': a: expected integer, got string. Call the"
+                    + " tool again with arguments that match its schema."),
+            right);
+  }
+
+  @Test
+  void aGatewayValidatorReceivesThePreparedCopy() {
+    final var offered =
+        new ToolDefinition(
+            MCP_ADD_TOOL.name(),
+            "Adds",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of(
+                    "a",
+                    Map.of("type", "integer"),
+                    "doc",
+                    DocumentParameter.documentSchema("The file"),
+                    "note",
+                    Map.of("type", "string"))));
+    final var received = new ArrayList<Map<String, Object>>();
+    final var handler = mock(GatewayToolHandler.class);
+    when(handler.argumentsValidator(offered))
+        .thenReturn(arguments -> {
+          received.add(arguments);
+          return new ToolArgumentsValidator.Result.Valid();
+        });
+    final var gatewayAdmission = gatewayAdmission(handler, true);
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("a", 5);
+    arguments.put("doc", REPORT_HANDLE_JSON);
+    arguments.put("note", null);
+
+    gatewayAdmission.admit(
+        KNOWING_REPORT,
+        gatewayAdmission.compile(List.of(offered)),
+        messageWith(new ToolCall("g1", MCP_ADD_TOOL.name(), arguments)));
+
+    assertThat(received).containsExactly(Map.of("a", 5, "doc", REPORT_HANDLE));
+  }
+
+  @Test
+  void aGatewayValidatorReceivesTheDecodedHandleInBothCopies() {
+    final var nick = Map.of("type", List.of("string", "null"));
+    final var offered =
+        new ToolDefinition(
+            MCP_ADD_TOOL.name(),
+            "Adds",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of(
+                    "kind",
+                    Map.of("type", "string"),
+                    "nick",
+                    nick,
+                    "doc",
+                    DocumentParameter.documentSchema("The file")),
+                "oneOf",
+                List.of(
+                    Map.of(
+                        "type",
+                        "object",
+                        "properties",
+                        Map.of("kind", Map.of("const", "a")),
+                        "required",
+                        List.of("kind", "nick")),
+                    Map.of(
+                        "type",
+                        "object",
+                        "properties",
+                        Map.of("kind", Map.of("const", "b")),
+                        "required",
+                        List.of("kind")))));
+    final var received = new ArrayList<Map<String, Object>>();
+    final var handler = mock(GatewayToolHandler.class);
+    when(handler.argumentsValidator(offered))
+        .thenReturn(arguments -> {
+          received.add(arguments);
+          return arguments.containsKey("nick")
+              ? new ToolArgumentsValidator.Result.Valid()
+              : new ToolArgumentsValidator.Result.Invalid(
+                  List.of(new ToolArgumentsValidator.Problem("nick", "is required")));
+        });
+    final var gatewayAdmission = gatewayAdmission(handler, true);
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("kind", "a");
+    arguments.put("nick", null);
+    arguments.put("doc", REPORT_HANDLE_JSON);
+    final var call = new ToolCall("g1", MCP_ADD_TOOL.name(), arguments);
+
+    final var admitted =
+        gatewayAdmission.admit(
+            KNOWING_REPORT, gatewayAdmission.compile(List.of(offered)), messageWith(call));
+
+    final var withNull = new HashMap<String, Object>();
+    withNull.put("kind", "a");
+    withNull.put("nick", null);
+    withNull.put("doc", REPORT_HANDLE);
+    assertThat(admitted.toolCalls()).containsExactly(call);
+    assertThat(received).containsExactly(Map.of("kind", "a", "doc", REPORT_HANDLE), withNull);
+  }
+
+  @Test
+  void withTheArgumentCheckOffAdmissionDoesNotAskTheHandlerForAValidator() {
+    final var handler = mock(GatewayToolHandler.class);
+    final var gatewayAdmission = gatewayAdmission(handler, false);
+    final var call = new ToolCall("g1", MCP_ADD_TOOL.name(), Map.of("a", "5"));
+
+    final var admitted =
+        gatewayAdmission.admit(
+            WITHOUT_DOCUMENTS, gatewayAdmission.compile(List.of(MCP_ADD_TOOL)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+    verifyNoInteractions(handler);
+  }
+
+  @ParameterizedTest
+  @MethodSource("throwingGatewayHandlers")
+  void aGatewayHandlerThatThrowsFailsTheJobWithToolInputSchemaInvalid(
+      GatewayToolHandler handler, String message) {
+    final var gatewayAdmission = gatewayAdmission(handler, true);
+    final var assistantMessage =
+        messageWith(new ToolCall("g1", MCP_ADD_TOOL.name(), Map.of("a", 5)));
+
+    assertThatThrownBy(() ->
+            gatewayAdmission.admit(
+                WITHOUT_DOCUMENTS,
+                gatewayAdmission.compile(List.of(MCP_ADD_TOOL)),
+                assistantMessage))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo("TOOL_INPUT_SCHEMA_INVALID");
+              assertThat(e.getMessage()).isEqualTo(message);
+              assertThat(e).hasCauseInstanceOf(IllegalStateException.class);
+            });
+  }
+
+  static Stream<Arguments> throwingGatewayHandlers() {
+    final var failsToBuild = mock(GatewayToolHandler.class);
+    when(failsToBuild.argumentsValidator(MCP_ADD_TOOL))
+        .thenThrow(new IllegalStateException("boom"));
+    final var failsToValidate = mock(GatewayToolHandler.class);
+    when(failsToValidate.argumentsValidator(MCP_ADD_TOOL))
+        .thenReturn(arguments -> {
+          throw new IllegalStateException("boom");
+        });
+    return Stream.of(
+        Arguments.of(
+            failsToBuild,
+            "Invalid tool 'MCP_A_HTTP_MCP_Client___add': its gateway could not build the validator"
+                + " of the arguments (IllegalStateException)."),
+        Arguments.of(
+            failsToValidate,
+            "Invalid tool 'MCP_A_HTTP_MCP_Client___add': its validator of the arguments failed"
+                + " (IllegalStateException)."));
+  }
+
+  @Test
+  void admittingAMessageAsksNoHandlerForAValidator() {
+    final var handler = mock(GatewayToolHandler.class);
+    when(handler.argumentsValidator(MCP_ADD_TOOL)).thenReturn(ToolArgumentsValidator.allowAll());
+    final var gatewayAdmission = gatewayAdmission(handler, true);
+
+    final var offered = gatewayAdmission.compile(List.of(MCP_ADD_TOOL));
+    verify(handler, times(1)).argumentsValidator(MCP_ADD_TOOL);
+
+    gatewayAdmission.admit(
+        WITHOUT_DOCUMENTS,
+        offered,
+        messageWith(new ToolCall("g1", MCP_ADD_TOOL.name(), Map.of("a", 5))));
+
+    verify(handler, times(1)).argumentsValidator(MCP_ADD_TOOL);
   }
 
   private static String mustBeHandle(String path) {

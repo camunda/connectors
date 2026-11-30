@@ -26,6 +26,7 @@ import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aArtifact
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
+import io.camunda.connector.agenticai.aiagent.api.tool.ToolArgumentsValidator;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
@@ -793,5 +794,28 @@ class A2aGatewayToolHandlerTest {
 
   private Document createDocument(String content) {
     return documentFactory.create(DocumentCreationRequest.from(content.getBytes(UTF_8)).build());
+  }
+
+  @Test
+  void argumentsValidatorRequiresText() {
+    final var toolDefinition =
+        handler
+            .handleToolDiscoveryResults(
+                AgentContext.empty(),
+                List.of(
+                    createToolCallResultWithContent(
+                        "A2A_fetchAgentCard_a2a1", "a2a1", Map.of("name", "agent"))))
+            .getFirst();
+
+    final var validator = handler.argumentsValidator(toolDefinition);
+
+    assertThat(validator.validate(Map.of("text", "hello")))
+        .isEqualTo(new ToolArgumentsValidator.Result.Valid());
+    assertThat(validator.validate(Map.of("contextId", "c1")))
+        .isEqualTo(
+            new ToolArgumentsValidator.Result.Invalid(
+                List.of(
+                    new ToolArgumentsValidator.Problem(
+                        "text", "required property 'text' not found"))));
   }
 }

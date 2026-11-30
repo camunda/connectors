@@ -13,10 +13,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.connector.agenticai.aiagent.api.tool.InvalidToolInputSchemaException;
+import io.camunda.connector.agenticai.aiagent.api.tool.ToolArgumentsValidator;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.common.json.ObjectMapperConstants;
 import io.camunda.connector.agenticai.mcp.client.model.McpToolDefinition;
 import io.camunda.connector.agenticai.mcp.client.model.McpToolDefinitionBuilder;
@@ -732,5 +735,39 @@ class McpClientGatewayToolHandlerTest {
 
       assertThat(handler.extractDocuments(toolCallResult)).isEmpty();
     }
+  }
+
+  @Test
+  void argumentsValidatorRejectsAWrongType() {
+    final var toolDefinition =
+        new ToolDefinition(
+            "MCP_server___add",
+            "Adds",
+            Map.of("type", "object", "properties", Map.of("a", Map.of("type", "integer"))));
+
+    final var validator = handler.argumentsValidator(toolDefinition);
+
+    assertThat(validator.validate(Map.of("a", "5")))
+        .isEqualTo(
+            new ToolArgumentsValidator.Result.Invalid(
+                List.of(new ToolArgumentsValidator.Problem("a", "expected integer, got string"))));
+    assertThat(validator.validate(Map.of("a", 5)))
+        .isEqualTo(new ToolArgumentsValidator.Result.Valid());
+  }
+
+  @Test
+  void argumentsValidatorFailsForASchemaWithARemoteRef() {
+    final var toolDefinition =
+        new ToolDefinition(
+            "MCP_server___add",
+            "Adds",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("a", Map.of("$ref", "https://example.com/schemas/number.json"))));
+
+    assertThatThrownBy(() -> handler.argumentsValidator(toolDefinition))
+        .isInstanceOf(InvalidToolInputSchemaException.class);
   }
 }
