@@ -346,7 +346,7 @@ class HttpJsonFunctionServiceCredentialTest {
   }
 
   @Test
-  void credentialBaseUrlWinsOverTheInlineUrl() {
+  void inlineUrlWinsOverTheCredentialBaseUrl() {
     var variables =
         """
         {
@@ -362,11 +362,11 @@ class HttpJsonFunctionServiceCredentialTest {
 
     var request = context(variables).bindVariables(HttpJsonRequest.class);
 
-    assertThat(request.getUrl()).isEqualTo("http://localhost:8080/api");
+    assertThat(request.getUrl()).isEqualTo("http://localhost:8081/x");
   }
 
   @Test
-  void serviceCredentialWinsOverRestCredentialForTheUrlAsForTheAuthentication() {
+  void restCredentialWinsOverServiceCredentialForTheUrlAsForTheAuthentication() {
     var variables =
         """
         {
@@ -385,9 +385,9 @@ class HttpJsonFunctionServiceCredentialTest {
 
     var request = context(variables).bindVariables(HttpJsonRequest.class);
 
-    assertThat(request.getUrl()).isEqualTo("http://localhost:8082/api");
+    assertThat(request.getUrl()).isEqualTo("http://localhost:8081/rest");
     assertThat(((BearerAuthentication) request.getAuthentication()).token())
-        .isEqualTo("service-token");
+        .isEqualTo("rest-token");
   }
 
   @Test

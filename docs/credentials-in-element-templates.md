@@ -290,8 +290,8 @@ There is no Java per connector. Instead:
     `isEmpty: true` on the chooser, and adds a twin bound to `relativeUrl` with the base part
     removed, gated with `isEmpty: false`. `HttpJsonRequest#getUrl()` concatenates the credential's
     `baseUrl` and the `relativeUrl`, so the `relativeUrl` must start with `/`. Trailing slashes of the
-    `baseUrl` are removed, so an admin-entered base URL can end with one. An inline `url` is ignored when the credential
-    has a `baseUrl` and the task sends a `relativeUrl`.
+    `baseUrl` are removed, so an admin-entered base URL can end with one. An inline `url` still wins,
+    so the template maps `url` to null while a credential is bound (see below).
   - The admin enters only what cannot be known. The credential type holds the rest as hidden
     constants that refer to the entered values with `${name}` placeholders, for example
     `baseUrl = https://${instance}.service-now.com` next to a visible `parameters.instance`, or
@@ -316,8 +316,8 @@ There is no Java per connector. Instead:
   - The chooser is not `optional`. An empty chooser is then mapped without a source, which Zeebe
     evaluates to null. An optional one is not mapped when empty.
   - A hidden `authenticationConfiguration` input with the value `=null`, without a condition. That
-    is the REST connector's own credential input. The runtime prefers the service credential, but the
-    mapping keeps a process variable of that name out of the request altogether.
+    is the REST connector's own credential input, and the runtime prefers it over the service
+    credential for both the authentication and the URL.
   - When the template sends `relativeUrl`, also a hidden `url` input with the value `=null` and the
     condition `isEmpty: false` on the chooser, next to the `relativeUrl` twins.
 
