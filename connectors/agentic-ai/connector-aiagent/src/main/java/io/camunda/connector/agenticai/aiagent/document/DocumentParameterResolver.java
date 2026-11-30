@@ -105,8 +105,60 @@ public class DocumentParameterResolver {
       case DocumentHandling.Untracked ignored -> new Resolution.Resolved(toolCall.arguments());
       case DocumentHandling.Tracked tracked ->
           new CallResolution(tracked.documents(), replacement(definition.kind()))
-              .resolve(parameters, toolCall);
+              .resolve(parameters, withDecodedHandles(parameters, toolCall.arguments()));
     };
+  }
+
+  /**
+   * The arguments of a call of the tool {@code definition} in which each string at a document
+   * parameter that holds the JSON object of a handle is replaced by that object. Any other value
+   * stays as it is, and the arguments of the call do not change.
+   */
+  public Map<String, Object> withDecodedHandles(
+      ToolDefinition definition, Map<String, Object> arguments) {
+    return withDecodedHandles(definition.documentParameters(), arguments);
+  }
+
+  // the arguments are a JSON object, and a decoded object keeps its keys
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> withDecodedHandles(
+      List<DocumentParameter> parameters, Map<String, Object> arguments) {
+    Map<String, Object> decoded = arguments;
+    for (final var parameter : parameters) {
+      decoded = (Map<String, Object>) Objects.requireNonNull(decode(decoded, parameter.path()));
+    }
+    return decoded;
+  }
+
+  /** Decodes the value at the end of {@code steps}, which lead from {@code value} to it. */
+  private static @Nullable Object decode(@Nullable Object value, List<Step> steps) {
+    if (steps.isEmpty()) {
+      return decodedHandle(value);
+    }
+    final var rest = steps.subList(1, steps.size());
+    return switch (steps.getFirst()) {
+      case Step.Property(var name) -> {
+        if (!(value instanceof Map<?, ?> object) || object.get(name) == null) {
+          yield value;
+        }
+        final var copy = new LinkedHashMap<Object, Object>(object);
+        copy.put(name, decode(object.get(name), rest));
+        yield copy;
+      }
+      case Step.Items() -> {
+        if (!(value instanceof List<?> list)) {
+          yield value;
+        }
+        final var copy = new ArrayList<@Nullable Object>(list.size());
+        list.forEach(item -> copy.add(decode(item, rest)));
+        yield copy;
+      }
+    };
+  }
+
+  private static @Nullable Object decodedHandle(@Nullable Object value) {
+    final var object = value instanceof String text ? parseObject(text) : null;
+    return handleId(object) != null ? object : value;
   }
 
   /**
@@ -159,8 +211,8 @@ public class DocumentParameterResolver {
 
     // the arguments are a JSON object, and a resolved object is never null and keeps its keys
     @SuppressWarnings("unchecked")
-    Resolution resolve(List<DocumentParameter> parameters, ToolCall toolCall) {
-      Map<String, Object> arguments = toolCall.arguments();
+    Resolution resolve(List<DocumentParameter> parameters, Map<String, Object> decodedArguments) {
+      Map<String, Object> arguments = decodedArguments;
       for (final var parameter : parameters) {
         arguments =
             (Map<String, Object>) Objects.requireNonNull(resolve(arguments, "", parameter.path()));
@@ -238,13 +290,11 @@ public class DocumentParameterResolver {
   }
 
   /**
-   * The id of the handle a value stands for: the object itself, or the object a string holds as
-   * JSON, when its {@code type} is the handle type; {@code null} for every other value and for a
-   * handle without an id.
+   * The id of the handle a value stands for, when it is an object whose {@code type} is the handle
+   * type; {@code null} for every other value and for a handle without an id.
    */
   private static @Nullable String handleId(@Nullable Object value) {
-    final var object = value instanceof String text ? parseObject(text) : value;
-    return object instanceof Map<?, ?> handle
+    return value instanceof Map<?, ?> handle
             && AgentDocumentHandle.TYPE.equals(handle.get(AgentDocumentHandle.FIELD_TYPE))
             && handle.get(AgentDocumentHandle.FIELD_ID) instanceof String id
             && !id.isBlank()
