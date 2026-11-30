@@ -1,0 +1,249 @@
+/*
+ * Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH
+ * under one or more contributor license agreements. Licensed under a proprietary license.
+ * See the License.txt file for more information. You may not use this file
+ * except in compliance with the proprietary license.
+ */
+package io.camunda.connector.agenticai.common.jsonschema;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.sun.net.httpserver.HttpServer;
+import io.camunda.connector.agenticai.common.jsonschema.CompiledJsonSchema.Problem;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.json.JsonMapper;
+
+class CompiledJsonSchemaTest {
+
+  private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+  @TempDir static Path tempDir;
+
+  @Test
+  void aRefOrADialectAtAnHttpUrlFailsToCompileWithoutARequest() throws IOException {
+    final var requests = new AtomicInteger();
+    final var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/",
+        exchange -> {
+          requests.incrementAndGet();
+          final var body = "{\"type\": \"string\"}".getBytes();
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+    server.start();
+    try {
+      final var url = "http://127.0.0.1:" + server.getAddress().getPort() + "/schema.json";
+
+      assertThatThrownBy(() -> CompiledJsonSchema.compile(json("{\"$ref\": \"" + url + "\"}")))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() ->
+              CompiledJsonSchema.compile(
+                  json("{\"$schema\": \"" + url + "\", \"type\": \"object\"}")))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThat(requests).hasValue(0);
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  static Stream<String> refsToOtherResources() throws IOException {
+    final var file = tempDir.resolve("external.json");
+    Files.writeString(file, "{\"type\": \"string\"}");
+    return Stream.of(
+        "{\"properties\": {\"a\": {\"$ref\": \"" + file.toUri() + "\"}}}",
+        "{\"properties\": {\"a\": {\"$ref\": \"classpath:jsonschema/external-string.json\"}}}",
+        "{\"properties\": {\"a\": {\"$ref\": \"resource:jsonschema/external-string.json\"}}}",
+        "{\"properties\": {\"a\": {\"$ref\": \"https://example.com/other\"}}}");
+  }
+
+  @ParameterizedTest
+  @MethodSource("refsToOtherResources")
+  void aRefToAnExistingFileOrClasspathResourceFailsToCompile(String schema) {
+    assertThatThrownBy(() -> CompiledJsonSchema.compile(json(schema)))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void aRefToTheIdOfAnotherCompiledSchemaFailsToCompile() {
+    CompiledJsonSchema.compile(
+        json("{\"$id\": \"https://example.com/other\", \"type\": \"string\"}"));
+
+    assertThatThrownBy(() ->
+            CompiledJsonSchema.compile(
+                json("{\"properties\": {\"a\": {\"$ref\": \"https://example.com/other\"}}}")))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"properties\": {\"a\": {\"properties\": {\"b\": {\"pattern\": \"([\"}}}}}",
+        "{\"properties\": {\"a\": {\"$ref\": \"#/$defs/missing\"}}}"
+      })
+  void aMalformedSchemaFailsToCompile(String schema) {
+    assertThatThrownBy(() -> CompiledJsonSchema.compile(json(schema)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageNotContaining("null");
+  }
+
+  static Stream<Arguments> integerSchemasAndValues() {
+    final var draft04 = "\"$schema\": \"http://json-schema.org/draft-04/schema#\", ";
+    final var schemas =
+        List.of(
+            "{\"properties\": {\"count\": {\"type\": \"integer\"}}}",
+            "{\"properties\": {\"count\": {\"type\": [\"integer\", \"null\"]}}}",
+            "{\"properties\": {\"count\": {\"enum\": [5]}}}",
+            "{" + draft04 + "\"properties\": {\"count\": {\"type\": \"integer\"}}}");
+    final List<Object> values = List.of(5.0d, new BigDecimal("5.0"), new BigDecimal("5"), 5L);
+    return schemas.stream()
+        .flatMap(schema -> values.stream().map(value -> Arguments.of(schema, value)));
+  }
+
+  @ParameterizedTest
+  @MethodSource("integerSchemasAndValues")
+  void aZeroFractionNumberPassesAnIntegerCheck(String schema, Object value) {
+    assertThat(CompiledJsonSchema.compile(json(schema)).problems(Map.of("count", value))).isEmpty();
+  }
+
+  @Test
+  void aNumberWithAFractionFailsAnIntegerCheck() {
+    final var compiled =
+        CompiledJsonSchema.compile(json("{\"properties\": {\"count\": {\"type\": \"integer\"}}}"));
+
+    assertThat(compiled.problems(Map.of("count", 5.5d)))
+        .containsExactly(new Problem("count", "expected integer, got number"));
+    assertThat(compiled.problems(Map.of("count", new BigDecimal("5.5"))))
+        .containsExactly(new Problem("count", "expected integer, got number"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"$schema\": \"http://json-schema.org/draft-07/schema#\", \"properties\": {\"a\": {\"$ref\": \"#/definitions/x\"}}, \"definitions\": {\"x\": {\"type\": \"string\"}}}",
+        "{\"properties\": {\"a\": {\"$ref\": \"#/$defs/x\"}}, \"$defs\": {\"x\": {\"type\": \"string\"}}}",
+        "{\"properties\": {\"a\": {\"$ref\": \"#\"}}, \"type\": [\"object\", \"string\"]}",
+        "{\"$id\": \"https://example.com/tool\", \"properties\": {\"a\": {\"$ref\": \"#/$defs/x\"}}, \"$defs\": {\"x\": {\"type\": \"string\"}}}",
+        "{\"$id\": \"https://example.com/tool\", \"properties\": {\"a\": {\"$ref\": \"https://example.com/tool#/$defs/x\"}}, \"$defs\": {\"x\": {\"type\": \"string\"}}}"
+      })
+  void aDraft07SchemaAndALocalRefCompileAndValidate(String schema) {
+    final var compiled = CompiledJsonSchema.compile(json(schema));
+
+    assertThat(compiled.problems(Map.of("a", "text"))).isEmpty();
+    assertThat(compiled.problems(Map.of("a", 5))).hasSize(1);
+  }
+
+  @Test
+  void formatIsNotCheckedForAnyDialect() {
+    final var draft07 =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"$schema\": \"http://json-schema.org/draft-07/schema#\", \"properties\": {\"a\": {\"type\": \"string\", \"format\": \"uri\"}}}"));
+    final var draft2020 =
+        CompiledJsonSchema.compile(
+            json("{\"properties\": {\"a\": {\"type\": \"string\", \"format\": \"uri\"}}}"));
+
+    assertThat(draft07.problems(Map.of("a", "not a uri"))).isEmpty();
+    assertThat(draft2020.problems(Map.of("a", "not a uri"))).isEmpty();
+  }
+
+  @Test
+  void aTypeProblemReadsExpectedTypeGotType() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"properties\": {\"tags\": {\"type\": \"array\"}, \"id\": {\"type\": [\"integer\", \"null\"]}, \"name\": {\"type\": \"string\", \"minLength\": 3}}}"));
+
+    assertThat(compiled.problems(Map.of("tags", "a, b")))
+        .containsExactly(new Problem("tags", "expected array, got string"));
+    assertThat(compiled.problems(Map.of("id", "7")))
+        .containsExactly(new Problem("id", "expected [integer, null], got string"));
+    assertThat(compiled.problems(Map.of("name", "ab")))
+        .containsExactly(new Problem("name", "must be at least 3 characters long"));
+  }
+
+  @Test
+  void problemsAreInEnglishWhateverTheDefaultLocale() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json("{\"properties\": {\"name\": {\"type\": \"string\", \"minLength\": 3}}}"));
+    final var previous = Locale.getDefault();
+    Locale.setDefault(Locale.GERMAN);
+    try {
+      assertThat(compiled.problems(Map.of("name", "ab")))
+          .containsExactly(new Problem("name", "must be at least 3 characters long"));
+    } finally {
+      Locale.setDefault(previous);
+    }
+  }
+
+  @Test
+  void eachInvalidPathGetsOneProblem() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                """
+                {
+                  "type": "object",
+                  "required": ["a", "b"],
+                  "properties": {
+                    "v": {"anyOf": [{"type": "string"}, {"type": "integer"}]},
+                    "report": {
+                      "type": "object",
+                      "properties": {"files": {"type": "array", "items": {"type": "string"}}},
+                      "additionalProperties": false
+                    }
+                  }
+                }
+                """));
+
+    assertThat(compiled.problems(Map.of()))
+        .containsExactly(
+            new Problem("a", "required property 'a' not found"),
+            new Problem("b", "required property 'b' not found"));
+    assertThat(compiled.problems(Map.of("a", 1, "b", 2, "v", true)))
+        .extracting(Problem::path)
+        .containsExactly("v");
+    assertThat(compiled.problems(Map.of("a", 1, "b", 2, "v", true)).getFirst().message())
+        .isEqualTo("expected string, got boolean; expected integer, got boolean");
+    assertThat(
+            compiled.problems(
+                Map.of("a", 1, "b", 2, "report", Map.of("files", List.of("x", 3), "extra", 1))))
+        .containsExactlyInAnyOrder(
+            new Problem(
+                "report.extra",
+                "property 'extra' is not defined in the schema and the schema does not allow additional properties"),
+            new Problem("report.files[1]", "expected string, got integer"));
+  }
+
+  @Test
+  void theRootPathIsEmpty() {
+    final var compiled =
+        CompiledJsonSchema.compile(json("{\"type\": \"object\", \"minProperties\": 1}"));
+
+    assertThat(compiled.problems(Map.of()))
+        .containsExactly(new Problem("", "must have at least 1 properties"));
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> json(String json) {
+    return MAPPER.readValue(json, Map.class);
+  }
+}

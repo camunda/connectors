@@ -38,6 +38,7 @@ class VendorSdkArchTest {
   private static final String PROXY = AgenticAiModules.pkg("aiagent.proxy..");
   private static final String A2A_CLIENT = AgenticAiModules.pkg("a2a.client..");
   private static final String MCP_CLIENT_FRAMEWORK = AgenticAiModules.pkg("mcp.client.framework..");
+  private static final String JSON_SCHEMA = AgenticAiModules.pkg("common.jsonschema..");
 
   private static final List<VendorSdk> VENDOR_SDKS =
       List.of(
@@ -93,7 +94,12 @@ class VendorSdkArchTest {
               "MCP SDK",
               "io.modelcontextprotocol..",
               "the MCP client can be extracted into its own module",
-              MCP_CLIENT_FRAMEWORK));
+              MCP_CLIENT_FRAMEWORK),
+          new VendorSdk(
+              "networknt JSON Schema validator",
+              "com.networknt..",
+              "tool arguments are validated by one configured validator that loads no resources",
+              JSON_SCHEMA));
 
   /** One rule per vendor SDK, each failing with a message that names the SDK. */
   @ArchTest
