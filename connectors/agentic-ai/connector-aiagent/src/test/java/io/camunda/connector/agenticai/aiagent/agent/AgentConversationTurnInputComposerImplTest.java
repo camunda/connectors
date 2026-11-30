@@ -67,6 +67,7 @@ import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -863,6 +864,10 @@ class AgentConversationTurnInputComposerImplTest {
                 new CamundaDocumentMetadataModel(
                     "text/plain", null, 1L, "other.txt", null, null, null)));
     var payload = new EventPayload("event", eventDoc);
+    // ordered, like the event content the job gets: the first occurrence is the one ingested
+    var eventContent = new LinkedHashMap<String, Object>();
+    eventContent.put("first", payload);
+    eventContent.put("second", sameDocWithOtherMetadata);
     var input =
         AgentInput.from(
             new UserPromptConfiguration("user input", List.of()),
@@ -870,9 +875,7 @@ class AgentConversationTurnInputComposerImplTest {
             List.of(
                 ToolCallResult.builder().id("abcdef").name("getWeather").content("sunny").build(),
                 ToolCallResult.builder().id("fedcba").name("getDateTime").content("15:00").build(),
-                ToolCallResult.builder()
-                    .content(Map.of("first", payload, "second", sameDocWithOtherMetadata))
-                    .build()));
+                ToolCallResult.builder().content(eventContent).build()));
     var history =
         TurnReconstructor.reconstruct(
             List.of(userMessage("hi"), assistantMessage("thinking", TOOL_CALLS)));
