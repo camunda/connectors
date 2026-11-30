@@ -115,7 +115,7 @@ limitations under the License.</license.inlineheader>
     <version.spring-cloud-gcp-starter-logging>8.3.1</version.spring-cloud-gcp-starter-logging>
     <version.logback>1.6.8</version.logback>
 
-    <version.aws-sdk2>2.59.10</version.aws-sdk2>
+    <version.aws-sdk2>2.59.12</version.aws-sdk2>
     <version.aws-lambda-java-events>3.16.1</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
 
@@ -215,7 +215,7 @@ limitations under the License.</license.inlineheader>
 
     <!-- maven plugins (not managed by parent) -->
     <plugin.version.maven-enforcer-plugin>3.7.0</plugin.version.maven-enforcer-plugin>
-    <plugin.version.maven-exec-plugin>3.7.0</plugin.version.maven-exec-plugin>
+    <plugin.version.maven-exec-plugin>3.8.0</plugin.version.maven-exec-plugin>
     <plugin.version.maven-install-plugin>3.2.0</plugin.version.maven-install-plugin>
     <plugin.version.license>5.1.2</plugin.version.license>
     <plugin.version.license.codehaus>2.10.0</plugin.version.license.codehaus>
@@ -855,7 +855,7 @@ limitations under the License.</license.inlineheader>
       <dependency>
         <groupId>com.nimbusds</groupId>
         <artifactId>nimbus-jose-jwt</artifactId>
-        <version>10.10</version>
+        <version>10.11</version>
       </dependency>
 
       <!-- Fixes CWE-835 -->
@@ -1501,7 +1501,7 @@ See: https://github.com/open-telemetry/opentelemetry-java/security/advisories/GH
           <plugin>
             <groupId>org.codehaus.mojo</groupId>
             <artifactId>flatten-maven-plugin</artifactId>
-            <version>1.10.0</version>
+            <version>1.10.1</version>
             <configuration>
               <flattenMode>ossrh</flattenMode>
               <outputDirectory>${project.basedir}</outputDirectory>
