@@ -6,7 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.systemprompt;
 
-import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;

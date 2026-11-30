@@ -6,7 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.model.message.content;
 
-import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

@@ -6,8 +6,8 @@
  */
 package io.camunda.connector.agenticai.mcp.client.framework.mcpsdk.rpc;
 
-import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.mcp.client.model.content.McpTextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;

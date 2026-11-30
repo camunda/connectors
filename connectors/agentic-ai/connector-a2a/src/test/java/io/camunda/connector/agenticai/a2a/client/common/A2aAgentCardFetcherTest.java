@@ -7,7 +7,7 @@
 
 package io.camunda.connector.agenticai.a2a.client.common;
 
-import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.any;

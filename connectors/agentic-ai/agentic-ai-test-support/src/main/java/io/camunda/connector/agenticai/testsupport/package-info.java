@@ -5,6 +5,6 @@
  * except in compliance with the proprietary license.
  */
 @NullMarked
-package io.camunda.connector.agenticai.common.test;
+package io.camunda.connector.agenticai.testsupport;
 
 import org.jspecify.annotations.NullMarked;

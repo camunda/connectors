@@ -57,6 +57,7 @@
     <module>agentic-ai-bundle</module>
     <module>agentic-ai-archunit-tests</module>
     <module>agentic-ai-docs-lint</module>
+    <module>agentic-ai-test-support</module>
   </modules>
 
   <dependencyManagement>
@@ -125,7 +126,7 @@
                   <arg>-Werror</arg>
                   <arg>-Xlint:-options</arg>
                   <!-- A test passes null on purpose through TestNulls.castToNonNull -->
-                  <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:TreatGeneratedAsUnannotated=true -XepOpt:NullAway:HandleTestAssertionLibraries=true -XepOpt:NullAway:CastToNonNullMethod=io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull -XepDisableWarningsInGeneratedCode</arg>
+                  <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:TreatGeneratedAsUnannotated=true -XepOpt:NullAway:HandleTestAssertionLibraries=true -XepOpt:NullAway:CastToNonNullMethod=io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull -XepDisableWarningsInGeneratedCode</arg>
                 </compilerArgs>
               </configuration>
             </execution>

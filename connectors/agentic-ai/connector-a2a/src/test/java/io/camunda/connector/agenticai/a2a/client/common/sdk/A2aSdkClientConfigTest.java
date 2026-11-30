@@ -1,6 +1,6 @@
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
-import static io.camunda.connector.agenticai.common.test.TestNulls.castToNonNull;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
