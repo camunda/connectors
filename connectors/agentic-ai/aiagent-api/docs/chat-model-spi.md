@@ -19,8 +19,9 @@ per-invocation resources without a shared singleton lifecycle. A `ChatModelFacto
 `create(ChatModelConfiguration)`. A factory that creates an HTTP client MUST apply the configured
 proxy support, so that the client honors the `CONNECTOR_HTTP_PROXY_*` and
 `CONNECTOR_HTTPS_PROXY_*` settings. Use `AgenticAiHttpProxySupport` (module `agentic-ai-common`)
-or, for LangChain4j, `ChatModelHttpProxySupport`. `ProxySupportArchTest` enforces this for the
-providers in this repository.
+for JDK and OkHttp clients, `AwsSdkHttpProxySupport` for AWS SDK clients, `AzureHttpProxySupport`
+for Azure SDK clients and `ChatModelHttpProxySupport` for LangChain4j. `ProxySupportArchTest`
+enforces this for the providers in this repository.
 
 `ChatModelConfiguration` is a neutral descriptor a factory inspects to decide whether it can serve a
 request. It exposes just `provider()` (the provider discriminator) and `model()` (the model
