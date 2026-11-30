@@ -452,6 +452,27 @@ class ToolCallAdmissionTest {
                     + " its schema."));
   }
 
+  @Test
+  void aNullForARequiredNullableParameterBehindARefWithAPlusSignPassesTheSchemaCheck() {
+    final var tool =
+        new ToolDefinition(
+            "nested",
+            "Nested",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("p", Map.of("$ref", "#/$defs/a+b")),
+                "$defs",
+                Map.of("a+b", RENAME_TOOL.inputSchema())));
+    final var call = new ToolCall("p1", "nested", Map.of("p", withNull("nick")));
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, admission.compile(List.of(tool)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
   @ParameterizedTest(name = "{0}")
   @MethodSource("optionalNullSchemas")
   void aNullForAnOptionalParameterBehindRefAnyOfOrAllOfPassesTheSchemaCheck(
