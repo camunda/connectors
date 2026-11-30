@@ -16,6 +16,7 @@ import io.camunda.connector.api.document.DocumentReference.CamundaDocumentRefere
 import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentMetadataModel;
 import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentReferenceModel;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import org.apache.commons.lang3.StringUtils;
@@ -95,9 +96,12 @@ public record AgentDocument(
           throw UnsupportedDocumentReferenceException.in(origin, document);
         });
     final var ingested = new ArrayList<AgentDocument>();
+    final var firstById = new HashMap<AgentDocumentId, AgentDocument>();
     for (final var document : documents) {
       final var agentDocument = of(document, origin);
-      if (ingested.stream().noneMatch(agentDocument::isSameDocumentAs)) {
+      final var first = firstById.putIfAbsent(agentDocument.id(), agentDocument);
+      // a different document with the same id stays, for the registry to reject
+      if (first == null || !first.isSameDocumentAs(agentDocument)) {
         ingested.add(agentDocument);
       }
     }
