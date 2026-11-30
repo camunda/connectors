@@ -382,7 +382,7 @@ of the job.
   `DocumentContent` stays the content of a new document;
   `AgentDocumentContent` is the persisted form of a document the agent knows.
 - New in the model: `aiagent.model.document.AgentDocumentHandle`, the JSON object the model reads for a document of an agent
-  instance with the `documents` feature, `{"type":"camunda.agenticai.document","id":"doc_…","fileName":…,"contentType":…,"size":…}`
+  instance with the `documents` feature, `{"type":"camunda.agenticai.documentHandle","id":"doc_…","fileName":…,"contentType":…,"size":…}`
   (the keys in this order, absent values omitted, no origin). It replaces the XML tag `<doc id="…" … />` for these
   instances; instances without the feature keep the XML tag. A custom `ChatModel` sees the handle as the text of a
   `TextContent`.

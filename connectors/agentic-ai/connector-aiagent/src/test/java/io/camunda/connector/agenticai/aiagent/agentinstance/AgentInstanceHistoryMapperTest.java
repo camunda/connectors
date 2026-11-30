@@ -167,7 +167,7 @@ class AgentInstanceHistoryMapperTest {
           assertThat(texts(item.content())).containsExactly("see");
           assertThat(objectJson(item.content().get(1)))
               .isEqualTo(
-                  "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"fileName\":\"report.txt\",\"contentType\":\"text/plain\"}"
+                  "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"fileName\":\"report.txt\",\"contentType\":\"text/plain\"}"
                       .formatted(block.id().value()));
           assertThat(item.content().get(2))
               .isInstanceOfSatisfying(
@@ -1171,7 +1171,7 @@ class AgentInstanceHistoryMapperTest {
 
       assertThat(described(item).get(0))
           .isEqualTo(
-              "OBJECT {\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"contentType\":\"text/plain\"}"
+              "OBJECT {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"contentType\":\"text/plain\"}"
                   .formatted(id));
       assertThat(item.content().get(1))
           .isInstanceOfSatisfying(
@@ -1231,7 +1231,7 @@ class AgentInstanceHistoryMapperTest {
       assertThat(described(item).get(0)).isEqualTo("TEXT Loaded the document.");
       assertThat(described(item).get(1))
           .isEqualTo(
-              "OBJECT {\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"fileName\":\"report.pdf\",\"contentType\":\"application/pdf\"}"
+              "OBJECT {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"fileName\":\"report.pdf\",\"contentType\":\"application/pdf\"}"
                   .formatted(block.id().value()));
       assertThat(item.content().get(2))
           .isInstanceOf(AgentInstanceHistoryContent.DocumentContent.class);

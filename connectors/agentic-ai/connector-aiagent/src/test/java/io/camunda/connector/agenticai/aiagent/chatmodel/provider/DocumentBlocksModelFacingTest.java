@@ -88,7 +88,7 @@ class DocumentBlocksModelFacingTest {
                 "document",
                 Map.of(
                     "type",
-                    "camunda.agenticai.document",
+                    "camunda.agenticai.documentHandle",
                     "id",
                     AgentDocumentId.of(report).value())));
     final var previous =
@@ -151,7 +151,7 @@ class DocumentBlocksModelFacingTest {
   }
 
   private String loadedHandle() {
-    return "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"fileName\":\"report.txt\",\"contentType\":\"text/plain\"}"
+    return "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"fileName\":\"report.txt\",\"contentType\":\"text/plain\"}"
         .formatted(AgentDocumentId.of(report));
   }
 

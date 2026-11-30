@@ -286,7 +286,7 @@ class ReturnDocumentToolTest {
         .isEqualTo(
             "Parameter 'document' has the id 'unknown', but the conversation has no document"
                 + " with this id. Pass the handle of a document from the conversation: a JSON"
-                + " object such as {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.");
+                + " object such as {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.");
     assertThat(entries).isEmpty();
     assertThat(batch.entriesInCallOrder())
         .singleElement()

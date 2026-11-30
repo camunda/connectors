@@ -97,7 +97,7 @@ class ObjectHandleRendererTest {
 
     assertThat(renderer.text(handle))
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_0123456789ab\","
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_0123456789ab\","
                 + "\"fileName\":\"a.pdf\",\"contentType\":\"application/pdf\",\"size\":123}");
   }
 
@@ -120,7 +120,7 @@ class ObjectHandleRendererTest {
   @Test
   void omitsTheValuesTheHandleDoesNotKnow() {
     assertThat(renderer.text(AgentDocumentHandle.of(AgentDocumentId.of("doc_0123456789ab"))))
-        .isEqualTo("{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_0123456789ab\"}");
+        .isEqualTo("{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_0123456789ab\"}");
   }
 
   @Test

@@ -63,7 +63,7 @@ batched `update()` mechanism).
   tool call is an invariant violation and fails the turn.
 - **Documents in the history** (an instance that tracks its documents). The history shows what the model reads. Every
   document is its handle, as an `OBJECT` block of its own that holds exactly the handle (no marker key besides the handle's
-  own `type` = `camunda.agenticai.document`) and is never joined with other content, the same object `DocumentExpander`
+  own `type` = `camunda.agenticai.documentHandle`) and is never joined with other content, the same object `DocumentExpander`
   renders for the model, so a consumer can render it as a card. Where a document enters the conversation (the user prompt, an
   event, a tool result, also a tool result that is only a document) the handle is followed by a `DOCUMENT` block (the
   document block). An object with documents in it is reported as the object with the handle objects nested, followed by the document blocks.

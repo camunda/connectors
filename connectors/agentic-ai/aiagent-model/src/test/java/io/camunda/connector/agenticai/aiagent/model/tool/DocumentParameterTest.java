@@ -69,7 +69,7 @@ class DocumentParameterTest {
                             "type",
                             "string",
                             "enum",
-                            List.of("camunda.agenticai.document", "other"))))))
+                            List.of("camunda.agenticai.documentHandle", "other"))))))
         .isEmpty();
     assertThat(DocumentParameter.findAll(object("p", object("type", string())))).isEmpty();
     assertThat(DocumentParameter.findAll(object("p", string()))).isEmpty();
@@ -334,7 +334,7 @@ class DocumentParameterTest {
         "properties",
         Map.of(
             "type",
-            Map.of("type", "string", "enum", List.of("camunda.agenticai.document")),
+            Map.of("type", "string", "enum", List.of("camunda.agenticai.documentHandle")),
             "id",
             Map.of("type", "string", "description", "The id of the document.")));
     expected.put("required", List.of("type", "id"));
@@ -355,7 +355,7 @@ class DocumentParameterTest {
         "properties",
         Map.of(
             "type",
-            Map.of("type", "string", "enum", List.of("camunda.agenticai.document")),
+            Map.of("type", "string", "enum", List.of("camunda.agenticai.documentHandle")),
             "id",
             Map.of("type", "string")),
         "required",

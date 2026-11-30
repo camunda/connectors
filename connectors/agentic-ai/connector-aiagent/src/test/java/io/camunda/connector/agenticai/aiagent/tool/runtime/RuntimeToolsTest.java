@@ -795,14 +795,14 @@ class RuntimeToolsTest {
 
   private static final String BOGUS_FILE =
       "Parameter 'file' must be the handle of a document from the conversation: a JSON object such as"
-          + " {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.";
+          + " {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.";
 
   private static final String UNKNOWN_FILE = rejection("file", "doc_000000000000");
 
   private static String rejection(String path, String id) {
     return ("Parameter '%s' has the id '%s', but the conversation has no document with this id."
             + " Pass the handle of a document from the conversation: a JSON object such as"
-            + " {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.")
+            + " {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
         .formatted(path, id);
   }
 
@@ -826,7 +826,8 @@ class RuntimeToolsTest {
   }
 
   private static Map<String, Object> handleOf(Document document) {
-    return Map.of("type", "camunda.agenticai.document", "id", AgentDocumentId.of(document).value());
+    return Map.of(
+        "type", "camunda.agenticai.documentHandle", "id", AgentDocumentId.of(document).value());
   }
 
   @Test
@@ -878,7 +879,7 @@ class RuntimeToolsTest {
             "file",
             Map.of(
                 "type",
-                "camunda.agenticai.document",
+                "camunda.agenticai.documentHandle",
                 "id",
                 AgentDocumentId.of(report).value(),
                 "fileName",
@@ -979,7 +980,9 @@ class RuntimeToolsTest {
         runtimeCall(
             "r1",
             "c8__send",
-            Map.of("file", Map.of("type", "camunda.agenticai.document", "id", "doc_000000000000")));
+            Map.of(
+                "file",
+                Map.of("type", "camunda.agenticai.documentHandle", "id", "doc_000000000000")));
 
     final var executions =
         toolsOf(tool)

@@ -3259,7 +3259,7 @@ class AgentSubProcessRequestHandlerTest {
   }
 
   private static Map<String, Object> docHandle(AgentDocumentId documentId) {
-    return Map.of("type", "camunda.agenticai.document", "id", documentId.value());
+    return Map.of("type", "camunda.agenticai.documentHandle", "id", documentId.value());
   }
 
   private void mockProceedWithDocument(Document document) {
@@ -3422,7 +3422,7 @@ class AgentSubProcessRequestHandlerTest {
 
   private static String mustBeHandleRejection(String path) {
     return ("Parameter '%s' must be the handle of a document from the conversation: a JSON object"
-            + " such as {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.")
+            + " such as {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
         .formatted(path);
   }
 

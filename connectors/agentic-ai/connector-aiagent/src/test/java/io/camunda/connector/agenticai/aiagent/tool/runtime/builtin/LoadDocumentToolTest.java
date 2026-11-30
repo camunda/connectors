@@ -141,7 +141,7 @@ class LoadDocumentToolTest {
     assertThat(definition.description())
         .isEqualTo(
             "Loads the content of a document from the conversation. A document handle is an"
-                + " object with the type \"camunda.agenticai.document\"; it holds no content. Pass"
+                + " object with the type \"camunda.agenticai.documentHandle\"; it holds no content. Pass"
                 + " the handle of the document to load. Do not call it when the conversation has"
                 + " no document handle. Do not load content that you already have.");
     // the stored schema is the schema of a document handle
@@ -194,7 +194,7 @@ class LoadDocumentToolTest {
     final var withHandle =
         run(
             List.of(entry),
-            callWith("1", "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc-1\"}"));
+            callWith("1", "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc-1\"}"));
 
     assertThat(withHandle.addedContent())
         .containsExactly(referenceTo(entry).withDelivery(DocumentDelivery.CONTENT));

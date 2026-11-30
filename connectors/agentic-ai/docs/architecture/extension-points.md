@@ -171,13 +171,13 @@ after all calls of the message ran, in the order of the calls and together with 
 results share, and `TurnInput.agentContextWithDocuments` registers them; the result of a call that failed has none. The same builder applies the effects of the
 results (below) and checks that each effect names a document the agent knows when the batch starts or the result returns.
 
-**The handle.** `{"type":"camunda.agenticai.document","id":"doc_0123456789ab","fileName":"a.pdf","contentType":"application/pdf","size":123}`,
+**The handle.** `{"type":"camunda.agenticai.documentHandle","id":"doc_0123456789ab","fileName":"a.pdf","contentType":"application/pdf","size":123}`,
 the keys in the order `type`, `id`, `fileName`, `contentType`, `size`, written as compact JSON by Jackson from the
 record `AgentDocumentHandle` (`aiagent.model.document`, `AgentDocumentHandle.TYPE` is the `type`). `fileName`, `contentType` and
 `size` are omitted when null or blank; `size` is a JSON number. `AgentDocumentHandle.of(agentDocuments, id)` builds it from the agent document of
 the id, and `ObjectHandleRenderer.text(handle)` and `tree(handle)` render it as text or as an object node, with the object
 mapper of the connectors: the file name, content type and size are read from its reference, never by reading
-the document, and an id the agent does not know is rendered as `{"type":"camunda.agenticai.document","id":"doc_…"}`.
+the document, and an id the agent does not know is rendered as `{"type":"camunda.agenticai.documentHandle","id":"doc_…"}`.
 `fileName` is the Camunda metadata file name; it is omitted when it
 equals the Camunda document id of the reference (what a document stored without a name gets). `contentType` comes from
 the Camunda metadata. `size` is the number of bytes, present for a Camunda document whose reference

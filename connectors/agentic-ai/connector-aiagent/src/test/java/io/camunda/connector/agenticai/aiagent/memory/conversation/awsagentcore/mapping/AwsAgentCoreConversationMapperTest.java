@@ -220,7 +220,8 @@ class AwsAgentCoreConversationMapperTest {
     assertThat(payloads).hasSize(3);
     assertThat(payloads.getFirst().conversational().content().text())
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\"}".formatted(reference.id()));
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\"}"
+                .formatted(reference.id()));
     assertThat(message).isEqualTo(original);
   }
 

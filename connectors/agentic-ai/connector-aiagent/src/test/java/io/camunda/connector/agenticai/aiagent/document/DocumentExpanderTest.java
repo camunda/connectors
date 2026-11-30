@@ -96,7 +96,7 @@ class DocumentExpanderTest {
     final var block =
         new AgentDocumentContent(AgentDocumentId.of(document), DocumentDelivery.REFERENCE, null);
     final var expectedText =
-        "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"fileName\":\"r \\\"1\\\".pdf\",\"contentType\":\"text/plain\"}"
+        "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"fileName\":\"r \\\"1\\\".pdf\",\"contentType\":\"text/plain\"}"
             .formatted(AgentDocumentId.of(document));
 
     final var expanded =
@@ -234,7 +234,7 @@ class DocumentExpanderTest {
     final var agentDocuments =
         agentDocumentsOf(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
     final var literal =
-        "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\"}"
+        "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\"}"
             .formatted(AgentDocumentId.of(document));
     final var content = List.<Content>of(textContent("See " + literal), textContent(literal));
 
