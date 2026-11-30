@@ -4,7 +4,7 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
+package io.camunda.connector.agenticai.testutil;
 
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.io.IOException;
@@ -18,15 +18,15 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Minimal hand-rolled HTTP forward proxy used to exercise the chat model factories' real
- * proxy-application branch end-to-end (rather than mocking {@code AgenticAiHttpProxySupport}, which
- * leaves that branch untested). When credentials are configured, challenges the first request with
- * {@code 407 Proxy Authentication Required} so the vendor SDK's proxy authenticator actually has to
- * respond, mirroring how a real authenticating proxy behaves.
+ * Minimal hand-rolled HTTP forward proxy for tests that check that a client routes through the
+ * configured proxy. It records the request line and the {@code Proxy-Authorization} header of the
+ * last request.
  *
- * <p>The SDKs forward a plain absolute-URI request for an {@code http://} target rather than
- * opening a {@code CONNECT} tunnel, so the proxy answers every request with the given response body
- * as a {@code text/event-stream}.
+ * <p>When a username is configured, a request without a {@code Proxy-Authorization} header gets
+ * {@code 407 Proxy Authentication Required} with a Basic challenge, so the client's proxy
+ * authenticator has to respond. Every other request gets {@code 200} with the given response body
+ * as {@code text/event-stream}. The proxy answers a plain absolute-URI request and does not open a
+ * {@code CONNECT} tunnel.
  */
 public final class FakeProxyServer implements AutoCloseable {
   private final ServerSocket serverSocket;
