@@ -6,6 +6,9 @@
  */
 package io.camunda.connector.agenticai.aiagent.memory.conversation.awsagentcore;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -14,7 +17,10 @@ import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfi
 import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfiguration.AwsAgentCoreMemoryStorageConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.URI;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.http.SdkHttpClient;
+import software.amazon.awssdk.http.apache.ApacheHttpClient;
 
 class DefaultBedrockAgentCoreClientFactoryTest {
 
@@ -22,21 +28,30 @@ class DefaultBedrockAgentCoreClientFactoryTest {
       spy(new AwsSdkHttpProxySupport(ProxyConfiguration.NONE));
   private final DefaultBedrockAgentCoreClientFactory factory =
       new DefaultBedrockAgentCoreClientFactory(proxySupport);
+  private final ApacheHttpClient.Builder httpClientBuilder = mock(ApacheHttpClient.Builder.class);
+
+  @BeforeEach
+  void setUp() {
+    doReturn(mock(SdkHttpClient.class)).when(httpClientBuilder).buildWithDefaults(any());
+  }
 
   @Test
   void appliesHttpProxySupportWithEndpointOverride() {
-    var config = config("https://agentcore.example.com");
+    var endpoint = URI.create("https://agentcore.example.com");
+    doReturn(httpClientBuilder).when(proxySupport).httpClientBuilder(endpoint);
 
-    factory.createClient(config).close();
+    factory.createClient(config(endpoint.toString())).close();
 
-    verify(proxySupport).httpClientBuilder(URI.create("https://agentcore.example.com"));
+    verify(httpClientBuilder).buildWithDefaults(any());
   }
 
   @Test
   void appliesHttpProxySupportWithoutEndpointOverride() {
+    doReturn(httpClientBuilder).when(proxySupport).httpClientBuilder(null);
+
     factory.createClient(config(null)).close();
 
-    verify(proxySupport).httpClientBuilder(null);
+    verify(httpClientBuilder).buildWithDefaults(any());
   }
 
   private static AwsAgentCoreMemoryStorageConfiguration config(String endpoint) {
