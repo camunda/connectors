@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.aiagent.memory.conversation.awsagentcore;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -28,18 +27,14 @@ class DefaultBedrockAgentCoreClientFactoryTest {
   void appliesHttpProxySupportWithEndpointOverride() {
     var config = config("https://agentcore.example.com");
 
-    try (var client = factory.createClient(config)) {
-      assertThat(client).isNotNull();
-    }
+    factory.createClient(config).close();
 
     verify(proxySupport).httpClientBuilder(URI.create("https://agentcore.example.com"));
   }
 
   @Test
   void appliesHttpProxySupportWithoutEndpointOverride() {
-    try (var client = factory.createClient(config(null))) {
-      assertThat(client).isNotNull();
-    }
+    factory.createClient(config(null)).close();
 
     verify(proxySupport).httpClientBuilder(null);
   }
