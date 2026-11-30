@@ -43,4 +43,26 @@ class AgenticAiCommonAutoConfigurationTest {
           assertThat(context).doesNotHaveBean(AgenticAiHttpProxySupport.class);
         });
   }
+
+  @Test
+  void argumentValidationIsOnByDefault() {
+    contextRunner.run(context ->
+        assertThat(
+                context.getBean(AgenticAiToolSchemaProperties.class).argumentValidation().enabled())
+            .isTrue());
+  }
+
+  @Test
+  void argumentValidationIsOffWhenThePropertyIsFalse() {
+    contextRunner
+        .withPropertyValues(
+            "camunda.connector.agenticai.tools.schema.argument-validation.enabled=false")
+        .run(context ->
+            assertThat(
+                    context
+                        .getBean(AgenticAiToolSchemaProperties.class)
+                        .argumentValidation()
+                        .enabled())
+                .isFalse());
+  }
 }
