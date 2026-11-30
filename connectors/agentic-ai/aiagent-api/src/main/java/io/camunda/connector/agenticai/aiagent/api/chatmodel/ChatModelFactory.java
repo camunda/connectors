@@ -12,6 +12,9 @@ import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfigura
  * Builds a {@link ChatModel} for the {@link ChatModelConfiguration}s it supports. Each provider
  * contributes one factory; the registry routes a configuration to the single factory whose {@link
  * #supports} returns true.
+ *
+ * <p>A factory that creates an HTTP client MUST apply the configured proxy support, so that the
+ * client honors the {@code CONNECTORS_HTTP_PROXY_*} and {@code CONNECTORS_HTTPS_PROXY_*} settings.
  */
 public interface ChatModelFactory {
 

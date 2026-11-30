@@ -16,7 +16,8 @@ A `ChatModel` instance serves a single agent request across all of its continuat
 resolved and closed per request (try-with-resources) via `ChatModelRegistry`, so a provider may hold
 per-invocation resources without a shared singleton lifecycle. A `ChatModelFactory`
 (`aiagent/api/chatmodel/ChatModelFactory.java`) exposes `supports(ChatModelConfiguration)` and
-`create(ChatModelConfiguration)`.
+`create(ChatModelConfiguration)`. A factory that creates an HTTP client MUST apply the configured proxy support, so
+that the client honors the `CONNECTORS_HTTP_PROXY_*` and `CONNECTORS_HTTPS_PROXY_*` settings.
 
 `ChatModelConfiguration` is a neutral descriptor a factory inspects to decide whether it can serve a
 request. It exposes just `provider()` (the provider discriminator) and `model()` (the model
