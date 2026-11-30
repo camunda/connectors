@@ -16,8 +16,12 @@
  */
 package io.camunda.connector.runtime.configuration;
 
+import com.fasterxml.jackson.core.JsonPointer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 import io.camunda.client.api.worker.probe.ActivatedProbe;
 import io.camunda.client.api.worker.probe.ProbeAnswer;
 import io.camunda.client.api.worker.probe.ProbeHandler;
@@ -27,8 +31,12 @@ import io.camunda.connector.api.validation.ConfigurationValidationResult;
 import io.camunda.connector.api.validation.ConfigurationValidationResult.ErrorCode;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.runtime.core.configuration.ConfigurationValidationService;
+import io.camunda.connector.runtime.core.secret.CentralStoreSecretProvider;
 import io.camunda.connector.runtime.core.secret.SecretFilter;
 import io.camunda.connector.runtime.core.secret.SecretHandler;
+import io.camunda.connector.runtime.core.secret.SecretProviderAggregator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,7 +48,9 @@ import org.slf4j.LoggerFactory;
  * {@code OK} with the result in {@code data}.
  *
  * <p>The legacy replacement allows every name: there is no process model to derive an allow-list
- * from, and the input is written by the caller that created the probe.
+ * from, and the input is written by the caller that created the probe. It never reaches the
+ * cluster's secret stores (see {@link #localSecretProviders}), and never touches a value the
+ * cluster injected: that value is data, even when it looks like the legacy syntax.
  */
 public class ConfigurationValidationProbeHandler implements ProbeHandler {
 
@@ -51,6 +61,8 @@ public class ConfigurationValidationProbeHandler implements ProbeHandler {
       "A secret of the configuration could not be resolved.";
 
   private static final ObjectMapper OBJECT_MAPPER = ConnectorsObjectMapperSupplier.getCopy();
+
+  private static final TextNode SET_ASIDE = TextNode.valueOf("");
 
   private final String configurationId;
   private final ConfigurationValidationService validationService;
@@ -63,6 +75,19 @@ public class ConfigurationValidationProbeHandler implements ProbeHandler {
     this.configurationId = configurationId;
     this.validationService = validationService;
     this.secretProvider = secretProvider;
+  }
+
+  /**
+   * The providers of {@code aggregator} without the central store fallback. Under {@code FALLBACK}
+   * that provider reads the cluster's secret stores with the runtime's credentials, so a probe's
+   * caller could reach a secret its own {@code SECRET:READ} does not cover. Under {@code OFF} the
+   * lookups still fail.
+   */
+  public static SecretProvider localSecretProviders(SecretProviderAggregator aggregator) {
+    return new SecretProviderAggregator(
+        aggregator.getSecretProviders().stream()
+            .filter(provider -> !(provider instanceof CentralStoreSecretProvider))
+            .toList());
   }
 
   @Override
@@ -91,8 +116,28 @@ public class ConfigurationValidationProbeHandler implements ProbeHandler {
     if (!input.isObject()) {
       return input;
     }
-    return new SecretHandler(secretProvider, SecretFilter.allowAll())
-        .replaceSecrets(
-            input, new SecretContext(probe.getTenantId(), null, probe.getPhysicalTenantId()));
+    Map<JsonPointer, JsonNode> injected = new LinkedHashMap<>();
+    for (String secretPointer : probe.getSecretPointers()) {
+      JsonPointer pointer = JsonPointer.compile(secretPointer);
+      JsonNode value = input.at(pointer);
+      if (!pointer.matches() && !value.isMissingNode()) {
+        injected.put(pointer, value);
+        put(input, pointer, SET_ASIDE);
+      }
+    }
+    JsonNode replaced =
+        new SecretHandler(secretProvider, SecretFilter.allowAll())
+            .replaceSecrets(
+                input, new SecretContext(probe.getTenantId(), null, probe.getPhysicalTenantId()));
+    injected.forEach((pointer, value) -> put(replaced, pointer, value));
+    return replaced;
+  }
+
+  private static void put(JsonNode root, JsonPointer pointer, JsonNode value) {
+    switch (root.at(pointer.head())) {
+      case ObjectNode object -> object.set(pointer.last().getMatchingProperty(), value);
+      case ArrayNode array -> array.set(pointer.last().getMatchingIndex(), value);
+      default -> throw new IllegalStateException("A secret pointer has no parent in the input");
+    }
   }
 }

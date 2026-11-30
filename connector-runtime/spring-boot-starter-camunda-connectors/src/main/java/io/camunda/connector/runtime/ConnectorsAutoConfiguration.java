@@ -192,8 +192,9 @@ public class ConnectorsAutoConfiguration {
    * carrying it ({@code LegacySecretSyntaxRejectingProcessor}, installed on its own evaluator). See
    * {@code ConfigurationValidationService} for why — replacement there would have to run over an
    * evaluation result, where a name a configuration declared is indistinguishable from one that
-   * arrived as data. Configuration validation probes do go through this bean: their input is
-   * written by the caller that created the probe ({@code ConfigurationValidationProbeHandler}).
+   * arrived as data. Configuration validation probes do use this bean's providers, without the
+   * central store fallback: their input is written by the caller that created the probe ({@code
+   * ConfigurationValidationProbeHandler}).
    *
    * <p>This has no effect on {@code camunda.secrets.<name>} resolution, which reads the
    * orchestration cluster's secret stores through a separate mechanism.

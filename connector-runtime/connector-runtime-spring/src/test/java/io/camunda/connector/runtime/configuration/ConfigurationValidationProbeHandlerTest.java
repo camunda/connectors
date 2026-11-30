@@ -18,6 +18,7 @@ package io.camunda.connector.runtime.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.camunda.client.api.response.ProbeOutcome;
@@ -32,7 +33,10 @@ import io.camunda.connector.api.validation.ConfigurationValidator;
 import io.camunda.connector.runtime.core.FeelEvaluationResultMapper;
 import io.camunda.connector.runtime.core.configuration.ConfigurationValidationRegistry;
 import io.camunda.connector.runtime.core.configuration.ConfigurationValidationService;
+import io.camunda.connector.runtime.core.secret.CentralStoreSecretProvider;
 import io.camunda.connector.runtime.core.secret.LegacySecretsDisabledProvider;
+import io.camunda.connector.runtime.core.secret.SecretProviderAggregator;
+import io.camunda.connector.runtime.core.secret.SecretReferenceResolver;
 import io.camunda.connector.runtime.core.validation.ValidationUtil;
 import jakarta.validation.constraints.NotBlank;
 import java.util.ArrayList;
@@ -43,7 +47,7 @@ import org.junit.jupiter.api.Test;
 class ConfigurationValidationProbeHandlerTest {
 
   @Configuration(id = "test:credential:1", name = "Test credential")
-  record TestCredential(@NotBlank String user, String password) {}
+  record TestCredential(@NotBlank String user, String password, List<String> hosts) {}
 
   /** Answers from the password, so each test picks the validator's behavior through the input. */
   static class TestCredentialValidator implements ConfigurationValidator<TestCredential> {
@@ -81,6 +85,10 @@ class ConfigurationValidationProbeHandlerTest {
   }
 
   private ProbeAnswer answer(String input, SecretProvider provider) {
+    return answer(input, provider, List.of());
+  }
+
+  private ProbeAnswer answer(String input, SecretProvider provider, List<String> secretPointers) {
     var registry = new ConfigurationValidationRegistry(List.of(validator));
     var service =
         new ConfigurationValidationService(
@@ -91,6 +99,7 @@ class ConfigurationValidationProbeHandlerTest {
     when(probe.getInput()).thenReturn(input);
     when(probe.getTenantId()).thenReturn("tenant-a");
     when(probe.getPhysicalTenantId()).thenReturn("engine-a");
+    when(probe.getSecretPointers()).thenReturn(secretPointers);
     return new ConfigurationValidationProbeHandler("test:credential:1", service, provider)
         .handle(probe);
   }
@@ -196,6 +205,73 @@ class ConfigurationValidationProbeHandlerTest {
 
     assertThat(data.code()).isEqualTo("RESOLUTION_ERROR");
     assertThat(validator.seen).isNull();
+  }
+
+  @Test
+  void passesAnInjectedValueThatLooksLikeALegacySecretUnchanged() {
+    answer(
+        "{\"user\":\"u\",\"password\":\"{{secrets.LOCAL_PASSWORD}}\"}",
+        secretProvider,
+        List.of("/password"));
+
+    assertThat(validator.seen.password()).isEqualTo("{{secrets.LOCAL_PASSWORD}}");
+    assertThat(requestedSecrets).isEmpty();
+  }
+
+  @Test
+  void passesAnInjectedArrayElementUnchangedAndReplacesTheOthers() {
+    var data =
+        data(
+            answer(
+                "{\"user\":\"u\",\"password\":\"valid\",\"hosts\":"
+                    + "[\"{{secrets.LOCAL_PASSWORD}}\",\"secrets.LOCAL_PASSWORD\"]}",
+                secretProvider,
+                List.of("/hosts/1")));
+
+    assertThat(data.status()).isEqualTo(Status.SUCCESS);
+    assertThat(validator.seen.hosts()).containsExactly("valid", "secrets.LOCAL_PASSWORD");
+  }
+
+  @Test
+  void passesAnInjectedValueUnchangedWhenLegacySecretsAreSwitchedOff() {
+    answer(
+        "{\"user\":\"u\",\"password\":\"{{secrets.LOCAL_PASSWORD}}\"}",
+        new LegacySecretsDisabledProvider(),
+        List.of("/password"));
+
+    assertThat(validator.seen.password()).isEqualTo("{{secrets.LOCAL_PASSWORD}}");
+  }
+
+  @Test
+  void neverReadsTheClustersSecretStoresUnderFallback() {
+    var resolver = mock(SecretReferenceResolver.class);
+    var fallbackChain =
+        new SecretProviderAggregator(
+            List.of(secretProvider, new CentralStoreSecretProvider(Map.of("engine-a", resolver))));
+    var probeProviders = ConfigurationValidationProbeHandler.localSecretProviders(fallbackChain);
+
+    var central =
+        data(answer("{\"user\":\"u\",\"password\":\"{{secrets.CENTRAL}}\"}", probeProviders));
+    var local =
+        data(
+            answer("{\"user\":\"u\",\"password\":\"{{secrets.LOCAL_PASSWORD}}\"}", probeProviders));
+
+    assertThat(central.code()).isEqualTo("RESOLUTION_ERROR");
+    assertThat(local.status()).isEqualTo(Status.SUCCESS);
+    verifyNoInteractions(resolver);
+  }
+
+  @Test
+  void keepsLegacySecretsSwitchedOff() {
+    var probeProviders =
+        ConfigurationValidationProbeHandler.localSecretProviders(
+            new SecretProviderAggregator(List.of(new LegacySecretsDisabledProvider())));
+
+    var data =
+        data(
+            answer("{\"user\":\"u\",\"password\":\"{{secrets.LOCAL_PASSWORD}}\"}", probeProviders));
+
+    assertThat(data.code()).isEqualTo("RESOLUTION_ERROR");
   }
 
   @Test
