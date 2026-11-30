@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -22,6 +23,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
@@ -70,7 +72,10 @@ class ToolCallAdmissionTest {
                               REPORT, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
 
   private final ToolCallAdmission admission =
-      new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
+      new ToolCallAdmission(
+          new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+          mock(GatewayToolHandlerRegistry.class),
+          true);
 
   @Test
   void eachCallGetsTheKindOfTheOfferedToolOfItsName() {
@@ -80,7 +85,8 @@ class ToolCallAdmissionTest {
             new ToolCall("r1", "acme_note", Map.of("text", "x")));
 
     final var admitted =
-        admission.admit(WITHOUT_DOCUMENTS, List.of(PROCESS_TOOL, RUNTIME_TOOL), message);
+        admission.admit(
+            WITHOUT_DOCUMENTS, admission.compile(List.of(PROCESS_TOOL, RUNTIME_TOOL)), message);
 
     assertThat(admitted)
         .isEqualTo(
@@ -98,7 +104,8 @@ class ToolCallAdmissionTest {
             new ToolCall("x1", "acme_unknown", Map.of()),
             new ToolCall("p1", "getWeather", Map.of()));
 
-    final var admitted = admission.admit(WITHOUT_DOCUMENTS, List.of(PROCESS_TOOL), message);
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, admission.compile(List.of(PROCESS_TOOL)), message);
 
     assertThat(admitted.toolCalls())
         .containsExactly(
@@ -111,7 +118,8 @@ class ToolCallAdmissionTest {
   void aMessageWithoutCallsIsReturnedAsItIs() {
     final var message = AssistantMessage.builder().content(List.of(textContent("Hi"))).build();
 
-    assertThat(admission.admit(WITHOUT_DOCUMENTS, List.of(PROCESS_TOOL), message))
+    assertThat(
+            admission.admit(WITHOUT_DOCUMENTS, admission.compile(List.of(PROCESS_TOOL)), message))
         .isSameAs(message);
   }
 
@@ -120,7 +128,8 @@ class ToolCallAdmissionTest {
     final var call = new ToolCall("p1", "upload", Map.of("doc", "bogus"));
 
     final var admitted =
-        admission.admit(KNOWING_REPORT, List.of(PROCESS_UPLOAD_TOOL), messageWith(call));
+        admission.admit(
+            KNOWING_REPORT, admission.compile(List.of(PROCESS_UPLOAD_TOOL)), messageWith(call));
 
     assertThat(admitted.toolCalls()).containsExactly(call.withRejection(BOGUS_DOC));
   }
@@ -138,7 +147,7 @@ class ToolCallAdmissionTest {
     final var admitted =
         admission.admit(
             knowingNothing,
-            List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL),
+            admission.compile(List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL)),
             messageWith(processCall, runtimeCall));
 
     assertThat(admitted.toolCalls())
@@ -152,7 +161,8 @@ class ToolCallAdmissionTest {
     final var call = new ToolCall("r1", "acme_upload", Map.of("doc", "bogus"));
 
     final var admitted =
-        admission.admit(KNOWING_REPORT, List.of(RUNTIME_UPLOAD_TOOL), messageWith(call));
+        admission.admit(
+            KNOWING_REPORT, admission.compile(List.of(RUNTIME_UPLOAD_TOOL)), messageWith(call));
 
     assertThat(admitted.toolCalls())
         .containsExactly(call.withKind(ToolKind.RUNTIME).withRejection(BOGUS_DOC));
@@ -166,7 +176,7 @@ class ToolCallAdmissionTest {
     final var admitted =
         admission.admit(
             KNOWING_REPORT,
-            List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL),
+            admission.compile(List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL)),
             messageWith(processCall, runtimeCall));
 
     assertThat(admitted.toolCalls())
@@ -183,7 +193,7 @@ class ToolCallAdmissionTest {
     final var admitted =
         admission.admit(
             KNOWING_REPORT,
-            List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL),
+            admission.compile(List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL)),
             messageWith(processKnown, runtimeKnown, processUnknown));
 
     assertThat(admitted.toolCalls())
@@ -203,7 +213,7 @@ class ToolCallAdmissionTest {
     final var admitted =
         admission.admit(
             KNOWING_REPORT,
-            List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL, PROCESS_TOOL),
+            admission.compile(List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL, PROCESS_TOOL)),
             messageWith(invalidProcessCall, validRuntimeCall, invalidRuntimeCall, otherCall));
 
     assertThat(admitted.toolCalls())
@@ -222,7 +232,7 @@ class ToolCallAdmissionTest {
     final var admitted =
         admission.admit(
             WITHOUT_DOCUMENTS,
-            List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL),
+            admission.compile(List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL)),
             messageWith(processCall, runtimeCall));
 
     assertThat(admitted.toolCalls())
@@ -237,7 +247,7 @@ class ToolCallAdmissionTest {
     final var admitted =
         admission.admit(
             KNOWING_REPORT,
-            List.of(PROCESS_TOOL, RUNTIME_TOOL),
+            admission.compile(List.of(PROCESS_TOOL, RUNTIME_TOOL)),
             messageWith(processCall, runtimeCall));
 
     assertThat(admitted.toolCalls())
@@ -252,7 +262,7 @@ class ToolCallAdmissionTest {
     final var admitted =
         admission.admit(
             KNOWING_REPORT,
-            List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL),
+            admission.compile(List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL)),
             messageWith(processCall, runtimeCall));
 
     assertThat(admitted.toolCalls())
@@ -270,7 +280,10 @@ class ToolCallAdmissionTest {
         new ToolCall("p2", "attach", Map.of("files", List.of(REPORT_HANDLE, UNKNOWN_HANDLE)));
 
     final var admitted =
-        admission.admit(KNOWING_REPORT, List.of(PROCESS_ATTACH_TOOL), messageWith(call, list));
+        admission.admit(
+            KNOWING_REPORT,
+            admission.compile(List.of(PROCESS_ATTACH_TOOL)),
+            messageWith(call, list));
 
     assertThat(admitted.toolCalls())
         .containsExactly(

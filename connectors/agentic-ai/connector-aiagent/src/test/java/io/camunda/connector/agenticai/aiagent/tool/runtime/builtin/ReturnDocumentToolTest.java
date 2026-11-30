@@ -11,6 +11,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CH
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
@@ -35,6 +36,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeTools;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
@@ -258,9 +260,11 @@ class ReturnDocumentToolTest {
                         Map.of("key", "k", "document", handle(AgentDocumentId.of("unknown"))))))
             .build();
 
+    final var admission =
+        new ToolCallAdmission(resolver, mock(GatewayToolHandlerRegistry.class), true);
     final var admitted =
-        new ToolCallAdmission(resolver)
-            .admit(agentContext, List.of(tool.definition()), message)
+        admission
+            .admit(agentContext, admission.compile(List.of(tool.definition())), message)
             .toolCalls();
     // the batch answers a rejected call with its rejection, so nothing is left to execute
     final var batch = ToolCallBatch.of(admitted);

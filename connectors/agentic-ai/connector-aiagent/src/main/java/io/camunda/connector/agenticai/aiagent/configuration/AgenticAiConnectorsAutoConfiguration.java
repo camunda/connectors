@@ -63,6 +63,7 @@ import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeTools;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.builtin.LoadDocumentTool;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.builtin.ReturnDocumentTool;
 import io.camunda.connector.agenticai.common.configuration.AgenticAiCommonAutoConfiguration;
+import io.camunda.connector.agenticai.common.configuration.AgenticAiToolSchemaProperties;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.common.retry.CamundaApiRetry.Sleeper;
 import io.camunda.connector.agenticai.tools.schema.AdHocToolsSchemaResolver;
@@ -108,8 +109,13 @@ public class AgenticAiConnectorsAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public ToolCallAdmission aiAgentToolCallAdmission(
-      DocumentParameterResolver documentParameterResolver) {
-    return new ToolCallAdmission(documentParameterResolver);
+      DocumentParameterResolver documentParameterResolver,
+      GatewayToolHandlerRegistry gatewayToolHandlers,
+      AgenticAiToolSchemaProperties toolSchemaProperties) {
+    return new ToolCallAdmission(
+        documentParameterResolver,
+        gatewayToolHandlers,
+        toolSchemaProperties.argumentValidation().enabled());
   }
 
   @Bean

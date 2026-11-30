@@ -73,10 +73,17 @@ public class DocumentParameterResolver {
      */
     record Resolved(Map<String, Object> arguments) implements Resolution {}
 
-    /** At least one document parameter is invalid; one problem per invalid value. */
-    record Invalid(List<String> problems) implements Resolution {
+    /**
+     * At least one document parameter is invalid; one problem per invalid value.
+     *
+     * @param problems the problem texts
+     * @param paths the path of each problem in the arguments, such as {@code message.files[1]}, in
+     *     the order of the problems
+     */
+    record Invalid(List<String> problems, List<String> paths) implements Resolution {
       public Invalid {
         problems = List.copyOf(problems);
+        paths = List.copyOf(paths);
       }
 
       /** The problems as one text, the error the model reads. */
@@ -203,6 +210,7 @@ public class DocumentParameterResolver {
     private final AgentDocuments documents;
     private final Function<AgentDocument, Object> replacement;
     private final List<String> problems = new ArrayList<>();
+    private final List<String> paths = new ArrayList<>();
 
     private CallResolution(AgentDocuments documents, Function<AgentDocument, Object> replacement) {
       this.documents = documents;
@@ -219,7 +227,7 @@ public class DocumentParameterResolver {
       }
       return problems.isEmpty()
           ? new Resolution.Resolved(arguments)
-          : new Resolution.Invalid(problems);
+          : new Resolution.Invalid(problems, paths);
     }
 
     /** Resolves the document at the end of {@code steps}, which lead from {@code value} to it. */
@@ -238,7 +246,7 @@ public class DocumentParameterResolver {
     private @Nullable Object resolveProperty(
         @Nullable Object value, String path, String name, List<Step> rest) {
       if (!(value instanceof Map<?, ?> object)) {
-        problems.add("Parameter '%s' must be an object.".formatted(path));
+        report(path, "Parameter '%s' must be an object.".formatted(path));
         return value;
       }
       final var property = object.get(name);
@@ -252,7 +260,7 @@ public class DocumentParameterResolver {
 
     private @Nullable Object resolveItems(@Nullable Object value, String path, List<Step> rest) {
       if (!(value instanceof List<?> list)) {
-        problems.add("Parameter '%s' must be an array.".formatted(path));
+        report(path, "Parameter '%s' must be an array.".formatted(path));
         return value;
       }
       final var copy = new ArrayList<@Nullable Object>(list.size());
@@ -262,9 +270,15 @@ public class DocumentParameterResolver {
       return copy;
     }
 
+    private void report(String path, String problem) {
+      paths.add(path);
+      problems.add(problem);
+    }
+
     private @Nullable Object resolveDocument(@Nullable Object value, String path) {
       if (documents.isEmpty()) {
-        problems.add(
+        report(
+            path,
             ("Parameter '%s' takes a document, but the conversation has no documents."
                     + " Do not pass a document.")
                 .formatted(path));
@@ -272,14 +286,16 @@ public class DocumentParameterResolver {
       }
       final var id = handleId(value);
       if (id == null) {
-        problems.add(
+        report(
+            path,
             "Parameter '%s' must be the handle of a document from the conversation: %s"
                 .formatted(path, HANDLE_EXAMPLE));
         return value;
       }
       final var document = documents.find(AgentDocumentId.of(id));
       if (document.isEmpty()) {
-        problems.add(
+        report(
+            path,
             ("Parameter '%s' has the id '%s', but the conversation has no document with this id."
                     + " Pass the handle of a document from the conversation: %s")
                 .formatted(path, id, HANDLE_EXAMPLE));

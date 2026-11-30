@@ -404,6 +404,7 @@ public abstract class BaseAgentRequestHandler<
       AgentConfiguration agentConfiguration,
       AgentConversation conversation,
       ChatModel chatModel) {
+    final var offeredTools = toolCallAdmission.compile(agentConfiguration.toolDefinitions());
     LOGGER.debug(
         "Sending turn (iterationKey={}) to the model", conversation.currentTurn().iterationKey());
 
@@ -416,9 +417,7 @@ public abstract class BaseAgentRequestHandler<
 
     final var assistantMessage =
         toolCallAdmission.admit(
-            conversation.persistedContext(),
-            agentConfiguration.toolDefinitions(),
-            chatResult.assistantMessage());
+            conversation.persistedContext(), offeredTools, chatResult.assistantMessage());
     return new ModelResponse(
         conversation.ingest(assistantMessage, chatResult.metrics()), chatResult);
   }

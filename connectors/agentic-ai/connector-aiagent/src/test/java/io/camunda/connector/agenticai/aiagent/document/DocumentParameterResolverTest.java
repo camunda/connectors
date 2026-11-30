@@ -149,9 +149,10 @@ class DocumentParameterResolverTest {
             resolve(
                 Map.of("a", firstId.value(), "b", "\n " + secondId.value() + " \t"),
                 object("a", DOC, "b", DOC)))
-        .isEqualTo(new Resolution.Invalid(List.of(notAHandle("a"), notAHandle("b"))));
+        .isEqualTo(
+            new Resolution.Invalid(List.of(notAHandle("a"), notAHandle("b")), List.of("a", "b")));
     assertThat(resolveRuntime(Map.of("a", "doc_000000000000"), object("a", DOC)))
-        .isEqualTo(new Resolution.Invalid(List.of(notAHandle("a"))));
+        .isEqualTo(new Resolution.Invalid(List.of(notAHandle("a")), List.of("a")));
   }
 
   @Test
@@ -260,7 +261,7 @@ class DocumentParameterResolverTest {
     withUnknownId.forEach((invalid, id) ->
         assertThat(resolve(Map.of("doc", invalid), object("doc", DOC)))
             .as("%s", invalid)
-            .isEqualTo(new Resolution.Invalid(List.of(unknownId("doc", id)))));
+            .isEqualTo(new Resolution.Invalid(List.of(unknownId("doc", id)), List.of("doc"))));
 
     for (final Object invalid :
         List.of(
@@ -284,7 +285,7 @@ class DocumentParameterResolverTest {
             List.of(firstHandle))) {
       assertThat(resolve(Map.of("doc", invalid), object("doc", DOC)))
           .as("%s", invalid)
-          .isEqualTo(new Resolution.Invalid(List.of(notAHandle("doc"))));
+          .isEqualTo(new Resolution.Invalid(List.of(notAHandle("doc")), List.of("doc")));
     }
   }
 
@@ -308,7 +309,7 @@ class DocumentParameterResolverTest {
                   definition,
                   new ToolCall("call", "upload", Map.of("doc", value))))
           .as("%s", value)
-          .isEqualTo(new Resolution.Invalid(List.of(noDocuments("doc"))));
+          .isEqualTo(new Resolution.Invalid(List.of(noDocuments("doc")), List.of("doc")));
     }
   }
 
@@ -327,7 +328,8 @@ class DocumentParameterResolverTest {
                     notAHandle("docs[1]"),
                     notAHandle("docs[2]"),
                     notAHandle("req.file"),
-                    unknownId("req.other", "gone"))));
+                    unknownId("req.other", "gone")),
+                List.of("docs[1]", "docs[2]", "req.file", "req.other")));
   }
 
   @Test
@@ -378,7 +380,8 @@ class DocumentParameterResolverTest {
 
     final var expected =
         new Resolution.Invalid(
-            List.of(unknownId("a", "nope"), notAHandle("b"), notAHandle("c"), notAHandle("d")));
+            List.of(unknownId("a", "nope"), notAHandle("b"), notAHandle("c"), notAHandle("d")),
+            List.of("a", "b", "c", "d"));
     assertThat(resolveRuntime(arguments, schema)).isEqualTo(expected);
     assertThat(resolve(arguments, schema)).isEqualTo(expected);
   }
@@ -386,7 +389,8 @@ class DocumentParameterResolverTest {
   @Test
   void reportsAnArrayParameterThatIsNotAnArray() {
     assertThat(resolve(Map.of("docs", firstHandle), object("docs", array(DOC))))
-        .isEqualTo(new Resolution.Invalid(List.of("Parameter 'docs' must be an array.")));
+        .isEqualTo(
+            new Resolution.Invalid(List.of("Parameter 'docs' must be an array."), List.of("docs")));
   }
 
   @Test
@@ -413,7 +417,8 @@ class DocumentParameterResolverTest {
 
     final var result = resolveProcess(agentContext(), call);
 
-    assertThat(result).isEqualTo(new Resolution.Invalid(List.of(unknownId("doc", "nope"))));
+    assertThat(result)
+        .isEqualTo(new Resolution.Invalid(List.of(unknownId("doc", "nope")), List.of("doc")));
   }
 
   @Test
@@ -453,7 +458,9 @@ class DocumentParameterResolverTest {
 
     assertThat(result)
         .isEqualTo(
-            new Resolution.Invalid(List.of(unknownId("docs[0]", "a"), unknownId("docs[1]", "b"))));
+            new Resolution.Invalid(
+                List.of(unknownId("docs[0]", "a"), unknownId("docs[1]", "b")),
+                List.of("docs[0]", "docs[1]")));
   }
 
   @Test
@@ -494,7 +501,8 @@ class DocumentParameterResolverTest {
     final var result =
         resolver.resolve(agentContext(), runtimeDefinition("c8__read", object("file", DOC)), call);
 
-    assertThat(result).isEqualTo(new Resolution.Invalid(List.of(unknownId("file", "none"))));
+    assertThat(result)
+        .isEqualTo(new Resolution.Invalid(List.of(unknownId("file", "none")), List.of("file")));
   }
 
   @Test
@@ -511,9 +519,9 @@ class DocumentParameterResolverTest {
     assertThat(resolver.resolve(agentContext(), runtimeTool, valid))
         .isEqualTo(new Resolution.Resolved(Map.of("doc", firstId)));
     assertThat(resolver.resolve(agentContext(), processTool, invalid))
-        .isEqualTo(new Resolution.Invalid(List.of(unknownId("doc", "nope"))));
+        .isEqualTo(new Resolution.Invalid(List.of(unknownId("doc", "nope")), List.of("doc")));
     assertThat(resolver.resolve(agentContext(), runtimeTool, invalid))
-        .isEqualTo(new Resolution.Invalid(List.of(unknownId("doc", "nope"))));
+        .isEqualTo(new Resolution.Invalid(List.of(unknownId("doc", "nope")), List.of("doc")));
   }
 
   @Test
