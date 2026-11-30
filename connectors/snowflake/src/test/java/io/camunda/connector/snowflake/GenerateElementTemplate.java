@@ -135,6 +135,23 @@ public class GenerateElementTemplate {
       "https://docs.snowflake.com/en/developer-guide/sql-api/submitting-requests#using-bind-variables-in-a-statement";
   private static final String ACCOUNT_URL_PLACEHOLDER =
       "https://myorg-myaccount.snowflakecomputing.com";
+  private static final String ACCOUNT_URL_TOOLTIP =
+      "Your Snowflake account URL, <code>https://&lt;orgname&gt;-&lt;account_name&gt;"
+          + ".snowflakecomputing.com</code>, without a path. Copy it in Snowsight from <b>Account"
+          + " details</b>.";
+
+  /**
+   * An https URL without a path, query or fragment: the request URL is the account URL followed by
+   * the SQL API path, which a query or fragment would swallow.
+   */
+  private static final String ACCOUNT_URL_PATTERN = "https://[^/?#\\s]+";
+
+  private static final String ACCOUNT_URL_PATTERN_MESSAGE =
+      "Enter an https:// URL without a path, query or trailing slash.";
+
+  private static final PropertyCondition NO_CREDENTIAL = new IsEmpty(CREDENTIAL_CHOOSER_ID, true);
+  private static final PropertyCondition CREDENTIAL_CHOSEN =
+      new IsEmpty(CREDENTIAL_CHOOSER_ID, false);
   private static final String TOKEN_TOOLTIP =
       "A Snowflake <a href='https://docs.snowflake.com/en/user-guide/programmatic-access-tokens'"
           + " target='_blank'>programmatic access token</a> or an <a"
@@ -297,8 +314,9 @@ public class GenerateElementTemplate {
    * <ul>
    *   <li>Operation names: the raw dropdown shows {@code POST /api/v2/statements}.
    *   <li>Account URL: the raw server URL is a template ({@code https://{account}...}) that the
-   *       generator copies literally. It becomes a required field with no default, in the
-   *       Authentication group.
+   *       generator copies literally. The credential holds the account URL, and the task sends only
+   *       the operation path as {@code relativeUrl}. Without a credential, the task asks for the
+   *       account URL below the inline token and sends the full {@code url}.
    *   <li>Parameters: the raw output uses spec examples as values (a request ID of {@code string},
    *       a fixed statement handle, partition 2). Values become placeholders, labels and tooltips
    *       are rewritten. Unset query parameters are dropped instead of sent as empty values.
@@ -356,6 +374,7 @@ public class GenerateElementTemplate {
                     PropertyGroup.builder().id("retries").label("Retries").build()))
             .properties(properties)
             .properties(noCancelBody())
+            .properties(credentialUrlProperties())
             .properties(authenticationProperties(raw, accountUrl))
             .properties(timeoutProperties());
 
@@ -415,6 +434,30 @@ public class GenerateElementTemplate {
         .build();
   }
 
+  /**
+   * The URL once a credential is chosen. The credential holds the account URL, so the task sends
+   * only the operation path as {@code relativeUrl}, and the REST connector joins the two. {@code
+   * url} is mapped to null: the REST connector prefers it over the credential, so a process
+   * variable named {@code url} would otherwise replace the account URL.
+   */
+  private static List<Property> credentialUrlProperties() {
+    return List.of(
+        HiddenProperty.builder()
+            .id("relativeUrl")
+            .group("url")
+            .value("=operationPath")
+            .binding(new ZeebeInput("relativeUrl"))
+            .condition(CREDENTIAL_CHOSEN)
+            .build(),
+        HiddenProperty.builder()
+            .id("urlFromCredential")
+            .group("url")
+            .value("=null")
+            .binding(new ZeebeInput("url"))
+            .condition(CREDENTIAL_CHOSEN)
+            .build());
+  }
+
   private static Property curateProperty(Property property, Map<String, Operation> operations) {
     if (OPERATION_PROPERTY_ID.equals(property.getId())) {
       return ((DropdownProperty) property)
@@ -428,28 +471,26 @@ public class GenerateElementTemplate {
               .build();
     }
     if ("baseUrl".equals(property.getId())) {
-      // In the Authentication group, below the access token: the account and the token belong
-      // together, and every operation needs both.
+      // Only for the inline token, below it in the Authentication group: a credential holds its
+      // own account URL.
       return property.toBuilder()
           .group("authentication")
           .label("Account URL")
           .value(null)
           .placeholder(ACCOUNT_URL_PLACEHOLDER)
-          .tooltip(
-              "Your Snowflake account URL, <code>https://&lt;orgname&gt;-&lt;account_name&gt;"
-                  + ".snowflakecomputing.com</code>, without a path. Find it in Snowsight under"
-                  + " <b>Account details</b>.")
+          .tooltip(ACCOUNT_URL_TOOLTIP)
+          .condition(NO_CREDENTIAL)
           .constraints(
               PropertyConstraints.builder()
                   .notEmpty(true)
                   .pattern(
                       new PropertyConstraints.Pattern(
-                          // The request URL is baseUrl + operationPath: a query or fragment
-                          // would swallow the SQL API path.
-                          "^(=.*|https://[^/?#\\s]+)$",
-                          "Enter an https:// URL without a path, query or trailing slash."))
+                          "^(=.*|" + ACCOUNT_URL_PATTERN + ")$", ACCOUNT_URL_PATTERN_MESSAGE))
                   .build())
           .build();
+    }
+    if ("url".equals(property.getId())) {
+      return property.toBuilder().condition(NO_CREDENTIAL).build();
     }
     if ("retryCount".equals(property.getId())) {
       return property.toBuilder()
@@ -570,8 +611,8 @@ public class GenerateElementTemplate {
             .id(CREDENTIAL_CHOOSER_ID)
             .label("Authentication credential")
             .tooltip(
-                "Choose a reusable Snowflake credential, or configure the one-time access token"
-                    + " below.")
+                "Choose a reusable Snowflake credential, which holds the account URL and the"
+                    + " access token, or enter both below.")
             // Not optional: an empty optional chooser creates no input mapping, so a process
             // variable named serviceAuthenticationConfiguration would replace the inline token.
             // A non-optional chooser always maps its input, to null when no credential is chosen.
@@ -580,7 +621,6 @@ public class GenerateElementTemplate {
             .binding(new ZeebeInput(CREDENTIAL_CHOOSER_ID))
             .build());
 
-    PropertyCondition noCredential = new IsEmpty(CREDENTIAL_CHOOSER_ID, true);
     for (Property property : raw.properties()) {
       if (!"authentication".equals(property.getGroup())) {
         continue;
@@ -591,7 +631,7 @@ public class GenerateElementTemplate {
                 + property.getId()
                 + ": the patched spec should offer bearer authentication only");
       }
-      var builder = property.toBuilder().condition(noCredential);
+      var builder = property.toBuilder().condition(NO_CREDENTIAL);
       if ("authentication.token".equals(property.getId())) {
         builder.label("Access token").tooltip(TOKEN_TOOLTIP).value(null).secret(true);
       }
@@ -614,6 +654,11 @@ public class GenerateElementTemplate {
    * One credential type for Snowflake only, so the chooser offers only Snowflake credentials. It
    * fixes bearer authentication with a hidden constant and saves into {@code
    * ServiceAuthenticationConfiguration}, like the other single-service http-json connectors.
+   *
+   * <p>It holds the full account URL as {@code baseUrl}, not only the account identifier with a
+   * {@code https://${account}.snowflakecomputing.com} template: the identifier has several formats
+   * (organization and account name, legacy locator with region and cloud, PrivateLink), and
+   * Snowsight offers the full URL for copying.
    */
   static ConfigurationTemplate credentialType() {
     return new ConfigurationTemplate(
@@ -627,6 +672,22 @@ public class GenerateElementTemplate {
                 .group("authentication")
                 .value("bearer")
                 .binding(new ConfigurationTemplateProperty("authentication.type"))
+                .build(),
+            StringProperty.builder()
+                .id("baseUrl")
+                .label("Account URL")
+                .placeholder(ACCOUNT_URL_PLACEHOLDER)
+                .tooltip(ACCOUNT_URL_TOOLTIP)
+                .group("authentication")
+                .binding(new ConfigurationTemplateProperty("baseUrl"))
+                .constraints(
+                    PropertyConstraints.builder()
+                        .notEmpty(true)
+                        .pattern(
+                            new PropertyConstraints.Pattern(
+                                "^" + ACCOUNT_URL_PATTERN + "$", ACCOUNT_URL_PATTERN_MESSAGE))
+                        .build())
+                .feel(FeelMode.disabled)
                 .build(),
             StringProperty.builder()
                 .id("authentication.token")

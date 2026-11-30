@@ -15,10 +15,13 @@ These are all the operations of the SQL API.
 | Get statement status | `GET /api/v2/statements/{statementHandle}` |
 | Cancel statement | `POST /api/v2/statements/{statementHandle}/cancel` |
 
-- **Account URL:** every task asks for the account URL in the Authentication section, for example
-  `https://myorg-myaccount.snowflakecomputing.com`, without a path, query or fragment. The
-  credential holds only the token: the `http-json` credential shape
-  (`ServiceAuthenticationConfiguration`) has no URL.
+- **Account URL:** the full account URL, for example
+  `https://myorg-myaccount.snowflakecomputing.com`, without a path, query or fragment. Copy it in
+  Snowsight from **Account details**. The reusable credential holds it as its `baseUrl`, and the
+  task then sends only the operation path as `relativeUrl`. Without a credential, the task asks for
+  it below the access token and sends the full `url`. The credential takes the full URL, not the
+  account identifier, because the identifier has several formats (organization and account name,
+  legacy locator with region and cloud, PrivateLink).
 - **Authentication:** a bearer token, either a programmatic access token or an External OAuth
   access token. Choose a reusable `io.camunda.connectors:snowflake-authentication:1` credential, or
   enter the token on the task. The connector does not send `X-Snowflake-Authorization-Token-Type`:

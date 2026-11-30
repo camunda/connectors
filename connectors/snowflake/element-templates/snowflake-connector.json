@@ -100,7 +100,7 @@
         "name" : "serviceAuthenticationConfiguration",
         "type" : "zeebe:input"
       },
-      "tooltip" : "Choose a reusable Snowflake credential, or configure the one-time access token below.",
+      "tooltip" : "Choose a reusable Snowflake credential, which holds the account URL and the access token, or enter both below.",
       "type" : "Configuration",
       "configurationTemplate" : "io.camunda.connectors:snowflake-authentication:1"
     },
@@ -172,7 +172,12 @@
         "name" : "baseUrl",
         "type" : "zeebe:input"
       },
-      "tooltip" : "Your Snowflake account URL, <code>https://&lt;orgname&gt;-&lt;account_name&gt;.snowflakecomputing.com</code>, without a path. Find it in Snowsight under <b>Account details</b>.",
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "Your Snowflake account URL, <code>https://&lt;orgname&gt;-&lt;account_name&gt;.snowflakecomputing.com</code>, without a path. Copy it in Snowsight from <b>Account details</b>.",
       "placeholder" : "https://myorg-myaccount.snowflakecomputing.com",
       "type" : "String"
     },
@@ -591,6 +596,41 @@
         "name" : "url",
         "type" : "zeebe:input"
       },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "relativeUrl",
+      "value" : "=operationPath",
+      "group" : "url",
+      "binding" : {
+        "name" : "relativeUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "urlFromCredential",
+      "value" : "=null",
+      "group" : "url",
+      "binding" : {
+        "name" : "url",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      },
       "type" : "Hidden"
     },
     {
@@ -789,6 +829,25 @@
             "type" : "property"
           },
           "type" : "Hidden"
+        },
+        {
+          "id" : "baseUrl",
+          "label" : "Account URL",
+          "constraints" : {
+            "notEmpty" : true,
+            "pattern" : {
+              "value" : "^https://[^/?#\\s]+$",
+              "message" : "Enter an https:// URL without a path, query or trailing slash."
+            }
+          },
+          "group" : "authentication",
+          "binding" : {
+            "name" : "baseUrl",
+            "type" : "property"
+          },
+          "tooltip" : "Your Snowflake account URL, <code>https://&lt;orgname&gt;-&lt;account_name&gt;.snowflakecomputing.com</code>, without a path. Copy it in Snowsight from <b>Account details</b>.",
+          "placeholder" : "https://myorg-myaccount.snowflakecomputing.com",
+          "type" : "String"
         },
         {
           "id" : "authentication.token",

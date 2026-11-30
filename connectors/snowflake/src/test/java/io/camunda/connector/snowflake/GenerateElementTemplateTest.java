@@ -7,6 +7,7 @@
 package io.camunda.connector.snowflake;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,6 +17,7 @@ import io.camunda.connector.generator.dsl.DropdownProperty.DropdownChoice;
 import io.camunda.connector.generator.dsl.ElementTemplate;
 import io.camunda.connector.generator.dsl.HiddenProperty;
 import io.camunda.connector.generator.dsl.Property;
+import io.camunda.connector.generator.dsl.PropertyBinding.ConfigurationTemplateProperty;
 import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeInput;
 import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeTaskDefinition;
 import io.camunda.connector.generator.dsl.PropertyCondition.Equals;
@@ -106,11 +108,14 @@ class GenerateElementTemplateTest {
           assertThat(credential.id()).isEqualTo(GenerateElementTemplate.CREDENTIAL_ID);
           assertThat(credential.properties())
               .extracting(Property::getId)
-              .containsExactly("authentication.type", "authentication.token");
+              .containsExactly("authentication.type", "baseUrl", "authentication.token");
           assertThat(credential.properties().getFirst())
               .isInstanceOf(HiddenProperty.class)
               .extracting(Property::getValue)
               .isEqualTo("bearer");
+          // The full account URL, saved as the ServiceAuthenticationConfiguration base URL.
+          assertThat(credential.properties().get(1).getBinding())
+              .isEqualTo(new ConfigurationTemplateProperty("baseUrl"));
           assertThat(credential.properties().getLast().getSecret()).isTrue();
         });
 
@@ -137,7 +142,7 @@ class GenerateElementTemplateTest {
             .filter(p -> !GenerateElementTemplate.REST_CREDENTIAL_INPUT.equals(p.getId()))
             .toList();
 
-    // The chooser, the inline token, then the account URL below it.
+    // The chooser, the inline token, then the account URL below it. A credential holds both.
     assertThat(authentication)
         .extracting(Property::getId)
         .containsExactly(
@@ -147,8 +152,7 @@ class GenerateElementTemplateTest {
             "authentication.token",
             "baseUrl");
     assertThat(authentication.getFirst().getCondition()).isNull();
-    assertThat(authentication.getLast().getCondition()).isNull();
-    assertThat(authentication.subList(1, authentication.size() - 1))
+    assertThat(authentication.subList(1, authentication.size()))
         .allSatisfy(p ->
             assertThat(p.getCondition())
                 .isEqualTo(new IsEmpty(GenerateElementTemplate.CREDENTIAL_CHOOSER_ID, true)));
@@ -184,6 +188,26 @@ class GenerateElementTemplateTest {
     assertThat(GenerateElementTemplate.HEADERS).doesNotContain("X-Snowflake");
   }
 
+  @Test
+  void withACredentialSendsOnlyTheOperationPath() {
+    var credentialChosen = new IsEmpty(GenerateElementTemplate.CREDENTIAL_CHOOSER_ID, false);
+    var noCredential = new IsEmpty(GenerateElementTemplate.CREDENTIAL_CHOOSER_ID, true);
+
+    assertThat(property("relativeUrl"))
+        .isInstanceOf(HiddenProperty.class)
+        .satisfies(p -> {
+          assertThat(p.getValue()).isEqualTo("=operationPath");
+          assertThat(p.getCondition()).isEqualTo(credentialChosen);
+        });
+    // The REST connector prefers url over the credential's base URL: map it to null, so a url
+    // process variable cannot replace the account URL.
+    assertThat(template.properties())
+        .filteredOn(p -> new ZeebeInput("url").equals(p.getBinding()))
+        .extracting(Property::getValue, Property::getCondition)
+        .containsExactlyInAnyOrder(
+            tuple("= baseUrl + operationPath", noCredential), tuple("=null", credentialChosen));
+  }
+
   @ParameterizedTest
   @CsvSource({
     "https://myorg-myaccount.snowflakecomputing.com, true",
@@ -203,6 +227,16 @@ class GenerateElementTemplateTest {
     assertThat(accountUrl.getConstraints().notEmpty()).isTrue();
     assertThat(Pattern.matches(accountUrl.getConstraints().pattern().value(), value))
         .isEqualTo(valid);
+
+    // The credential takes the same URLs, as a literal: credential values are never FEEL.
+    Property credentialAccountUrl =
+        GenerateElementTemplate.credentialType().properties().stream()
+            .filter(p -> "baseUrl".equals(p.getId()))
+            .findFirst()
+            .orElseThrow();
+    assertThat(credentialAccountUrl.getConstraints().notEmpty()).isTrue();
+    assertThat(Pattern.matches(credentialAccountUrl.getConstraints().pattern().value(), value))
+        .isEqualTo(valid && !value.startsWith("="));
   }
 
   @Test

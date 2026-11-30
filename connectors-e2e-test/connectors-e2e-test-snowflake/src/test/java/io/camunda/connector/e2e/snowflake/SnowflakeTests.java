@@ -206,25 +206,30 @@ class SnowflakeTests {
                     "{\"message\": \"successfully canceled\", \"statementHandle\": \"%s\"}"
                         .formatted(HANDLE))));
 
+    // The credential holds the account URL: the task has no account field and sends only the
+    // operation path.
     File cancel =
         ElementTemplate.from(ELEMENT_TEMPLATE_PATH)
             .property("operationId", "CancelStatement")
-            .property("baseUrl", wm.baseUrl())
             .property(
                 "serviceAuthenticationConfiguration",
-                "={authentication: {type: \"bearer\", token: \"pat-secret\"}}")
+                "={baseUrl: \"%s\", authentication: {type: \"bearer\", token: \"pat-secret\"}}"
+                    .formatted(wm.baseUrl()))
             .property("CancelStatement_path_statementHandle", HANDLE)
             .property("resultExpression", "={cancelMessage: response.body.message}")
             .writeTo(new File(tempDir, "cancel.json"));
 
-    // A process variable named body must not become the cancel request's body, and one named
-    // like the REST connector's credential input must not replace the Snowflake credential.
+    // A process variable named body must not become the cancel request's body. One named url must
+    // not replace the credential's account URL, and one named like the REST connector's credential
+    // input must not replace the Snowflake credential.
     var test =
         run(
             apply(singleTask("cancel"), cancel, "cancel"),
             Map.of(
                 "body",
                 Map.of("statement", "drop table customers"),
+                "url",
+                "https://example.com/elsewhere",
                 "authenticationConfiguration",
                 Map.of(
                     "url",
