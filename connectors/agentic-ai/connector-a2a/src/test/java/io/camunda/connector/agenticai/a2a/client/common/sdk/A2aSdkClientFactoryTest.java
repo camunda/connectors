@@ -17,6 +17,7 @@ import io.a2a.spec.TransportProtocol;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration.GrpcConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import io.camunda.connector.agenticai.testsupport.TestNulls;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -194,7 +195,8 @@ class A2aSdkClientFactoryTest {
   @NullSource
   @ValueSource(strings = {"bearer", "api-key"})
   void passesCorrectParametersToClientConfigBuilderWithPushNotification(String authScheme) {
-    String credentials = "test-credentials-" + authScheme;
+    String credentials =
+        authScheme != null ? "test-credentials-" + authScheme : TestNulls.castToNonNull(null);
     List<String> authSchemes = authScheme != null ? List.of(authScheme) : List.of();
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =
