@@ -155,6 +155,38 @@ class DocumentParameterResolverTest {
   }
 
   @Test
+  void theResolverAndTheSchemaCopyAcceptTheSameHandleStrings() {
+    final var definition = definition("tool", object("doc", DOC));
+    final var withOtherFields = new LinkedHashMap<String, Object>(firstHandle);
+    withOtherFields.put("fileName", "renamed.txt");
+    final var accepted =
+        List.of(handleJson(firstId), "\n " + json(secondHandle) + " \t", json(withOtherFields));
+    final var rejected =
+        List.of(
+            firstId.value(),
+            "plain text",
+            "",
+            "[]",
+            json(firstHandle) + "x",
+            json(Map.of("type", "other", "id", firstId.value())),
+            json(Map.of("type", "camunda.agenticai.document")),
+            json(Map.of("type", "camunda.agenticai.document", "id", " ")));
+
+    for (final var text : accepted) {
+      final var arguments = Map.<String, Object>of("doc", text);
+      assertThat(resolve(arguments, object("doc", DOC))).isInstanceOf(Resolution.Resolved.class);
+      assertThat(resolver.withDecodedHandles(definition, arguments).get("doc"))
+          .as(text)
+          .isInstanceOf(Map.class);
+    }
+    for (final var text : rejected) {
+      final var arguments = Map.<String, Object>of("doc", text);
+      assertThat(resolve(arguments, object("doc", DOC))).isInstanceOf(Resolution.Invalid.class);
+      assertThat(resolver.withDecodedHandles(definition, arguments)).as(text).isEqualTo(arguments);
+    }
+  }
+
+  @Test
   void replacesEveryElementOfAnArray() {
     final var result =
         resolve(
