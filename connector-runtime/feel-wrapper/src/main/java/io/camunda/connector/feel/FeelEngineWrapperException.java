@@ -16,6 +16,10 @@
  */
 package io.camunda.connector.feel;
 
+import java.util.Arrays;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 /** Exception class indicating issues in a {@link FeelEngineWrapper} call */
 public class FeelEngineWrapperException extends RuntimeException {
 
@@ -35,11 +39,36 @@ public class FeelEngineWrapperException extends RuntimeException {
       final Throwable throwable) {
     super(
         String.format(
-            "Failed to evaluate expression '%s' in context '%s'. Reason: %s",
-            expression, context, reason),
+            "Failed to evaluate expression '%s' with variables %s. Reason: %s",
+            expression, describeContext(context), reason),
         throwable);
     this.reason = reason;
     this.expression = expression;
+  }
+
+  /**
+   * Names the top-level variables of the evaluation context, never their values: the context can be
+   * a whole webhook request (credentials in headers and query parameters) or a connector response,
+   * and this message reaches activity logs, incidents, logs and HTTP responses.
+   */
+  static String describeContext(final Object context) {
+    final String described =
+        context instanceof Object[] array
+            ? Arrays.stream(array)
+                .map(FeelEngineWrapperException::describeVariables)
+                .collect(Collectors.joining(", ", "[", "]"))
+            : describeVariables(context);
+    return described.length() > 500 ? described.substring(0, 500) + "...(truncated)" : described;
+  }
+
+  private static String describeVariables(final Object variables) {
+    if (variables == null) {
+      return "null";
+    }
+    if (variables instanceof Map<?, ?> map) {
+      return map.keySet().stream().map(String::valueOf).collect(Collectors.joining(", ", "{", "}"));
+    }
+    return "<" + variables.getClass().getSimpleName() + ">";
   }
 
   public String getReason() {
