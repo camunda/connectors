@@ -87,7 +87,8 @@ class ProxySupportArchTest {
       usesProxySupport(
           A2aSdkClientFactory.class,
           "A2A SDK client factories",
-          PROXY_SUPPORT.or(assignableTo(A2aHttpClientFactory.class)));
+          PROXY_SUPPORT.or(assignableTo(A2aHttpClientFactory.class)),
+          PROXY_SUPPORT_TYPES + " or A2aHttpClientFactory");
 
   @ArchTest
   static final ArchRule ENTRA_ID_CREDENTIAL_FACTORY_USE_PROXY_SUPPORT =
@@ -102,12 +103,20 @@ class ProxySupportArchTest {
       final Class<?> factoryType,
       final String description,
       final DescribedPredicate<JavaClass> proxySupport) {
+    return usesProxySupport(factoryType, description, proxySupport, PROXY_SUPPORT_TYPES);
+  }
+
+  private static ArchRule usesProxySupport(
+      final Class<?> factoryType,
+      final String description,
+      final DescribedPredicate<JavaClass> proxySupport,
+      final String acceptedTypes) {
     return classes()
         .that(assignableTo(factoryType).and(not(INTERFACES)))
         .should()
         .dependOnClassesThat(proxySupport)
         .allowEmptyShould(false)
-        .as(description + " should depend on " + PROXY_SUPPORT_TYPES)
+        .as(description + " should depend on " + acceptedTypes)
         .because(
             "a factory that creates an HTTP client MUST apply the proxy support, otherwise its"
                 + " requests ignore the CONNECTOR_HTTP_PROXY_* and CONNECTOR_HTTPS_PROXY_*"
