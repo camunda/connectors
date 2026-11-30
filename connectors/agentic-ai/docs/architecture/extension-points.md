@@ -66,6 +66,19 @@ extensionProperties = {
 - Documents: `GatewayToolHandler#extractDocuments` runs after `transformToolCallResults`, only for agent
   instances without the documents feature. The default walks
   raw content trees with `ContentTreeDocumentWalker`; a handler with typed content must override it.
+- Argument check: `GatewayToolHandler#argumentsValidator` returns the `ToolArgumentsValidator` of a tool of the
+  handler. It is abstract: return `ToolArgumentsValidator.forSchema(toolDefinition.inputSchema())` (MCP and A2A) or
+  `ToolArgumentsValidator.allowAll()`. Three points hold for every handler:
+  - The runtime does not call the method when the argument check is switched off.
+  - The validator receives the prepared copy of the arguments: a document handle sent as a JSON string is decoded to an
+    object, and an optional `null` is removed. The removal follows `properties`, `patternProperties`,
+    `additionalProperties`, `items`, `prefixItems`, a local `$ref` or `$anchor`, `allOf`, `anyOf`, `oneOf`, `then`
+    and `else`. The copy is best effort: it can lack a property that the schema requires, when the model sent
+    `null` for it. When the validator rejects that copy, the runtime calls it a second time with the decoded arguments and every `null` kept, and admits the call when either copy passes. When
+    both fail, the problems of the first copy count.
+  - The validator must accept every value that the input schema offered to the model allows.
+
+  An exception from the method or from the validator fails the job with `TOOL_INPUT_SCHEMA_INVALID`.
 - `GatewayToolCallTransformer#transformToolCalls` maps the tool calls of the LLM to the gateway element, and
   `GatewayToolCallTransformer#transformToolCallResults` maps the results back to the tool names of the LLM.
 

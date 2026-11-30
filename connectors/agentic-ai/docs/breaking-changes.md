@@ -24,7 +24,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [MCP gateway tool property](#mcp-gateway-tool-property) | Runtimes that disable the MCP Client connectors as AI Agent tools |
 | [Server URL validation](#server-url-validation) | MCP and A2A server URLs that are not HTTP or HTTPS URLs |
 | [Turn input composer and response handler](#turn-input-composer-and-response-handler) | Custom `AgentConversationTurnInputComposer` and `AgentResponseHandler` |
-| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that overrides `extractDocuments` |
+| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler`: the new abstract `argumentsValidator`, and a custom handler that overrides `extractDocuments` |
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
 | [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers or the AI Agent connector functions |
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
@@ -245,6 +245,17 @@ them as handles for the model, at any depth and also inside typed records, whate
 Migration: none for the handler of an instance without the feature. A handler whose typed content holds a
 `Document` needs no extra code for an instance with the feature, as long as Jackson can serialize the content.
 
+`GatewayToolHandler` has a new abstract method, `ToolArgumentsValidator argumentsValidator(ToolDefinition)`. The agent
+calls it for each tool of the handler before the model call, and checks the arguments of the calls of the model with the
+validator before it activates the gateway element. A custom handler does not compile until it implements the method.
+
+Migration: return `ToolArgumentsValidator.forSchema(toolDefinition.inputSchema())` to check the arguments against the
+input schema of the tool, or `ToolArgumentsValidator.allowAll()` to check nothing. The validator receives the prepared copy
+of the arguments, with a document handle decoded to an object and an optional `null` removed, and must accept every value
+that the input schema offered to the model allows. When it rejects that copy, the agent calls it again with the decoded
+arguments and every `null` kept, and admits the call when either copy passes. The agent does not call the method when the check is switched off (see
+[Tool call argument check](#tool-call-argument-check)).
+
 ### Agent instance client and mappers
 
 - `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take the `HistoryDocuments` of the job right after the
@@ -300,8 +311,9 @@ applies it to its persisted context, and the next round continues with the conte
 
 ### Tool call argument check
 
-The agent checks the arguments of each call of a tool of the process and of a runtime tool against the input
-schema of the tool, before it activates the tool element. A call whose arguments break the schema is rejected,
+The agent checks the arguments of each call of a tool of the process, of a runtime tool and of a gateway tool
+(MCP and A2A) against the input schema of the tool, before it activates the tool element. A gateway tool is checked
+by its `GatewayToolHandler` (see [Gateway tool handlers](#gateway-tool-handlers)). A call whose arguments break the schema is rejected,
 the model reads the rejection as the result of the call, and the element is not activated. The input schema of
 a `fromAi` tool requires each parameter unless its options set `required: false`, so a call that misses a
 required parameter, sends a string for a number or an array, or sends a value outside an `enum` is now rejected.
@@ -313,11 +325,13 @@ with every `null` kept and admitted when that check passes. A number with a zero
 
 A tool whose input schema does not compile, such as an invalid `pattern`, fails the agent job with the error
 code `TOOL_INPUT_SCHEMA_INVALID` before the model is called. A schema never loads a resource: a `$ref` to a
-resource outside the schema document does not compile.
+resource outside the schema document does not compile. This applies to the tools of an MCP server too. The job also
+fails with this code when a gateway handler throws while it builds its validator. A validator that throws while it
+checks a call fails the job with this code during admission, after the model response.
 
 Migration: fix the schema of the tool, or the process that sends the arguments. To turn the check off for a
 runtime, set `camunda.connector.agenticai.tools.schema.argument-validation.enabled=false`; the runtime then logs a
-warning at startup. Gateway tools are not checked yet.
+warning at startup.
 
 ### Runtime tools and tool names
 

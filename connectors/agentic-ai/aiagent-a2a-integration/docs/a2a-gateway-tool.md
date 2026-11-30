@@ -95,6 +95,9 @@ Simpler than MCP because there's only one "tool" per A2A element (the agent itse
    documents the model reads as handles instead and does not call extractDocuments().
 ```
 
+Before the model call, `A2aGatewayToolHandler.argumentsValidator()` builds a validator from the fixed input schema
+below. The agent rejects a call without `text`, and the call never reaches the remote agent.
+
 ## Fixed Tool Input Schema
 
 All A2A tools share `a2a/tool-input-schema.json`:

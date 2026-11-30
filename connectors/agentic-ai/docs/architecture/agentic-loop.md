@@ -117,8 +117,8 @@ The loop operates as a distributed state machine between the connector runtime a
      system message and `AgentConversation.rehydrate` into a pending turn
    - Resolve a `ChatModel` for the configured provider via `ChatModelRegistry` and call
      `execute(ChatRequest)` with the windowed `ConversationSnapshot` after `DocumentExpander.expand`; `ingest` the assistant response
-     into the turn. Before the model call, `ToolCallAdmission.compile` builds the validator of the input schema of each offered
-     tool in each round, and fails the job with `TOOL_INPUT_SCHEMA_INVALID` when a schema does not compile. Before the ingest,
+     into the turn. Before the model call, `ToolCallAdmission.compile` builds the validator of each offered
+     tool in each round (for a gateway tool, `GatewayToolHandler.argumentsValidator`), and fails the job with `TOOL_INPUT_SCHEMA_INVALID` when a schema does not compile or a gateway handler throws. Before the ingest,
      `ToolCallAdmission.admit` admits the tool calls of the assistant message: each gets the kind
      of its tool, or a rejection when the tool is not offered, its arguments do not match the input schema of the tool, or a document parameter is not a known document
      (see [What Happens When Tools Complete](#what-happens-when-tools-complete) and [Document parameters](../../connector-aiagent/docs/document-parameters.md)). If the result is a `ChatResult.Continuation`
@@ -319,7 +319,7 @@ tools; for an instance without the feature, the tools of the process). A call wh
 `rejection`, the error text that is its tool call result (`The tool '<name>' does not exist.`); its kind stays
 `PROCESS`. For an agent instance with the `documents` feature, a call of a tool of either kind with a document parameter
 ([Document parameters](../../connector-aiagent/docs/document-parameters.md)) whose value is not the handle of a known document is rejected the same way, with an error message that names
-the parameter, and keeps its kind. A call of a tool of the process or a runtime tool whose arguments do not match the input
+the parameter, and keeps its kind. A call of a tool of the process, a runtime tool or a gateway tool whose arguments do not match the input
 schema of the tool is rejected with a text that names the tool, each parameter path and the failed rule, never a value
 (`The arguments do not match the input schema of the tool 'search': tags: expected array, got string. Call the tool again with
 arguments that match its schema.`). The check applies a `null` for an optional object property as absent, checks a call that fails this way again with

@@ -15,7 +15,8 @@ module does not depend on Spring.
 - `ConversationStore` and `ConversationSession`: the conversation store SPI.
 - `SystemPromptContributor`: adds text to the system prompt.
 - `GatewayToolHandler`, `GatewayToolCallTransformer`, `GatewayToolDefinitionResolver` and
-  `TypePropertyBasedGatewayToolDefinitionResolver`: the gateway tool SPI.
+  `TypePropertyBasedGatewayToolDefinitionResolver`: the gateway tool SPI. A handler returns the validator of its
+  tools from `argumentsValidator`.
 - `ToolArgumentsValidator`: checks the arguments of a tool call. `forSchema` checks them against a JSON Schema and
   `allowAll` accepts every call. `InvalidToolInputSchemaException` reports a schema that does not compile.
 - `ContentTreeDocumentWalker`: finds the documents in a tool call result.
