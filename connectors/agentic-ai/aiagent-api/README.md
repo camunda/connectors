@@ -16,6 +16,8 @@ module does not depend on Spring.
 - `SystemPromptContributor`: adds text to the system prompt.
 - `GatewayToolHandler`, `GatewayToolCallTransformer`, `GatewayToolDefinitionResolver` and
   `TypePropertyBasedGatewayToolDefinitionResolver`: the gateway tool SPI.
+- `ToolArgumentsValidator`: checks the arguments of a tool call. `forSchema` checks them against a JSON Schema and
+  `allowAll` accepts every call. `InvalidToolInputSchemaException` reports a schema that does not compile.
 - `ContentTreeDocumentWalker`: finds the documents in a tool call result.
 - `RuntimeTool`, `RuntimeToolCall`, `RuntimeToolContext`, `RuntimeToolResult`, `ToolCallEffect` and `RuntimeToolException`: the
   runtime tool SPI, for a tool that the connector runtime executes itself. The SPI is experimental.

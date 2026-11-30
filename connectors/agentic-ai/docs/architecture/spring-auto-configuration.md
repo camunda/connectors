@@ -6,7 +6,7 @@ The agentic AI connectors are wired by several Spring Boot auto-configurations, 
 
 | Auto-configuration                             | After                                                          | Provides                                                                                  |
 |------------------------------------------------|----------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| `AgenticAiCommonAutoConfiguration`             | —                                                              | `AgenticAiHttpProxySupport`, `AgenticAiHttpProperties`                                    |
+| `AgenticAiCommonAutoConfiguration`             | —                                                              | `AgenticAiHttpProxySupport`, `AgenticAiHttpProperties`, `AgenticAiToolSchemaProperties`  |
 | `AgenticAiToolsSchemaAutoConfiguration`        | common                                                         | Ad-hoc tool schema generation and process definition tool element resolution              |
 | `AdHocToolsSchemaConnectorAutoConfiguration`   | tools schema                                                   | `AdHocToolsSchemaFunction` (`ad-hoc-tools-schema-resolver.enabled`)                       |
 | `A2aClientAutoConfiguration`                   | common                                                         | A2A client connector configurations (see [`a2a-client.md`](../../connector-a2a/docs/a2a-client.md#spring-configuration))    |

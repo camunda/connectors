@@ -8,8 +8,11 @@ other agentic AI module.
 
 ## Key types
 
-- `AgenticAiCommonAutoConfiguration`: registers `AgenticAiHttpProxySupport` and `AgenticAiHttpProperties`.
+- `AgenticAiCommonAutoConfiguration`: registers `AgenticAiHttpProxySupport`, `AgenticAiHttpProperties` and
+  `AgenticAiToolSchemaProperties`.
 - `AgenticAiHttpProxySupport`: HTTP proxy support for the HTTP clients of the agentic AI connectors.
+- `AgenticAiToolSchemaProperties`: the properties under `camunda.connector.agenticai.tools.schema`, with the switch of
+  the tool argument check.
 - `AgenticAiRecord`: marks a record that gets a generated builder.
 - `CamundaApiRetry`: runs an operation and retries retryable failures with exponential backoff
   (`ExponentialBackoffRetry`).
