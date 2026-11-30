@@ -114,9 +114,9 @@ class ProxySupportArchTest {
     return classes()
         .that(assignableTo(factoryType).and(not(INTERFACES)))
         .should()
-        .dependOnClassesThat(proxySupport)
+        .accessClassesThat(proxySupport)
         .allowEmptyShould(false)
-        .as(description + " should depend on " + acceptedTypes)
+        .as(description + " should call or access " + acceptedTypes)
         .because(
             "a factory that creates an HTTP client MUST apply the proxy support, otherwise its"
                 + " requests ignore the CONNECTOR_HTTP_PROXY_* and CONNECTOR_HTTPS_PROXY_*"
