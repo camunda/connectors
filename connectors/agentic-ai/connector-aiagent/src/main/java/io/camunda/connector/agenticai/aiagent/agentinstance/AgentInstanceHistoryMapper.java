@@ -21,7 +21,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -228,10 +227,6 @@ public class AgentInstanceHistoryMapper {
     return switch (content) {
       case TextContent textContent -> AgentInstanceHistoryContent.text(textContent.text());
       case DocumentContent documentContent -> documentHistoryContent(documentContent.document());
-      case AgentDocumentContent block ->
-          throw new IllegalArgumentException(
-              "A history view holds no agent document block, but got one of the document '%s'"
-                  .formatted(block.id()));
       case ObjectContent objectContent -> objectHistoryContent(objectContent.content());
       case ReasoningContent reasoningContent -> reasoningHistoryContent(reasoningContent);
       case ProviderContent providerContent -> providerHistoryContent(providerContent);

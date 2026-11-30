@@ -75,10 +75,11 @@ before the model call and the history view of the agent instance history use the
 
 A type of the agent document registry carries the `AgentDocument` prefix: the entry, a part of one entry, the list of
 entries, and a failure about an entry (`AgentDocument`, `AgentDocumentId`, `AgentDocumentOrigin`, `AgentDocumentHandle`,
-`AgentDocumentContent`, `AgentDocuments`, `AgentDocumentIdCollisionException`, `UnexpandedAgentDocumentException`). A
+`AgentDocumentMarker`, `AgentDocuments`, `AgentDocumentIdCollisionException`). A
 type for any document of the SDK or for a setting of the instance and its behavior keeps the `Document` prefix
 (`DocumentContent`, `DocumentHandling`, `DocumentDelivery`). A class that does work is named by its task (`DocumentExpander`,
-`DocumentRestorer`). The word "handle" is the JSON
+`DocumentRestorer`, `DocumentMarkerCodec`). The literal that escapes an object with a reserved `type`
+(`ReservedTypeLiteral`) is named by what it holds, not by the registry. The word "handle" is the JSON
 object the model reads (`AgentDocumentHandle`), never the SDK `DocumentReference`.
 
 ## AgentExecutionContext (the transient request context)
@@ -131,22 +132,21 @@ The sealed `Content` model gained two additive members alongside the existing `T
 Neither is produced or consumed by the LangChain4j path yet; they exist so the structured shape is
 ready for chat model implementations that need them.
 
-`AgentDocumentContent` (content type `agent_document`) is the persisted form of a known document for an agent instance
-that tracks its documents: the `AgentDocumentId` and a `delivery`, `reference` or `content` (and the content
-`metadata`). The file name, content type and size the model reads are those of the agent document of the
-id: `AgentDocumentHandle.of(agentDocuments, id)` builds the handle the model sees. A document that is a whole tool result is
-persisted as such a block, which is rendered as its handle (`ToolCallResultContent.withDocumentsAsReferences`).
-`DocumentExpander.expand` expands it before a request is built, for an agent instance with the `documents` feature (see [Conversation Memory](../../connector-aiagent/docs/conversation-memory.md#agentconversation-conversationsnapshot--messagewindowfilter)): in a user message to the handle text and, with the
-delivery `content`, the document content; in a tool result to the handle text of the document. Only the agent sets the block.
-
-`DocumentContent` and `AgentDocumentContent` follow one rule: a new document is a `DocumentContent` (the live document of
-the connector SDK), at the input boundaries (the user prompt, events, the results of process tools, a runtime tool that
-returns a new document), everywhere for an instance that does not track its documents, and as the only document block a provider sees after the
-expansion; a known document is an `AgentDocumentContent`. The content for the model comes only from the agent, through
-the delivery, never from a block a tool authors. An `AgentDocumentContent` never reaches a provider: every provider
-content converter fails with an `UnexpandedAgentDocumentException` (an `IllegalStateException`, in
-`aiagent.chatmodel.provider`) when it is handed one. The delivery is stored on each block, so earlier messages keep their
-bytes when the same document gets another delivery later (prompt caching).
+An agent instance that tracks its documents stores a document as its document marker (`AgentDocumentMarker`), a plain
+JSON object `{"type":"camunda.agenticai.documentMarker","id":"doc_…"}`, with `"delivery":"content"` for the delivery
+`content`, inside the object content of a message, at the place of the document: as the whole object of a block (a user
+prompt document, a tool result that is a document) or nested at any depth of an object (tool results, events). The
+marker holds no file name, content type or placement: the file name, content type and size the model reads are those
+of the agent document of the id, `AgentDocumentHandle.of(agentDocuments, id)`. An incoming object whose `type` is a
+reserved value, the type of a marker or of a literal, is stored wrapped in a literal (`ReservedTypeLiteral`,
+`{"type":"camunda.agenticai.literal","value":…}`), so it stays data. `DocumentMarkerCodec.mark` (in `connector-aiagent`)
+writes this form when an item arrives, and `DocumentExpander.expand` expands it before a request is built (see [Conversation Memory](../../connector-aiagent/docs/conversation-memory.md#agentconversation-conversationsnapshot--messagewindowfilter)).
+`Content` holds only blocks that a provider reads: a `DocumentContent` (the live document of the connector SDK) is a
+document at the input boundaries before it is stored, every document of an instance that does not track its documents,
+and the only document block a provider sees after the expansion. The content for the model comes only from the agent,
+through the delivery, never from a block a tool authors. The delivery is stored on each marker, so earlier messages
+keep their bytes when the same document gets another delivery later (prompt caching). Design rationale:
+[ADR 022](../../docs/adr/022-stored-form-of-documents.md).
 
 **Backward compatibility (Camunda 8.9):** before `ToolCallResultContent` existed, a persisted tool
 call result was the flat `ToolCallResult` shape — `content` was a raw scalar/object/array and any
@@ -166,8 +166,8 @@ opaque `ObjectContent`, never re-split into typed `Content` — a shape heuristi
 it, since those blocks share the same `type` discriminators. The write path always re-persists the
 current shape, so a conversation touched again after upgrading is migrated forward on its next write.
 
-Version 2 adds `AgentContext.features`, `AgentContext.documents` and `AgentContext.responseDocuments`, the
-`agent_document` content block, and the `kind` and `rejection` of a `ToolCall`. A version 1 root loads
+Version 2 adds `AgentContext.features`, `AgentContext.documents` and `AgentContext.responseDocuments`, and the `kind`
+and `rejection` of a `ToolCall`. A version 1 root loads
 unchanged, because each of them binds to its empty value when it is missing. Every root migrates step by step: unversioned
 to 1 lifts the tool call result content, 1 to 2 changes nothing. A runtime that supports a lower version rejects a root
 with a higher one, so it fails on state that a newer connector wrote and never rewrites it.

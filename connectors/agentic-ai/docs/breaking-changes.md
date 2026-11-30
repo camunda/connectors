@@ -327,8 +327,8 @@ of the job.
   order. The content effect adds the content without a check of the type or the size of the document. The agent
   also appends, after the content a result returned, the handle of each document whose content the result asks for, and
   adds the content in a message after the tool results; a tool needs no text of its own for it. An error result has no effects. A result holds a document as the `Document` of the connector SDK:
-  an `AgentDocument` or an `AgentDocumentContent` block in a result, and an effect that names a document neither known to
-  the agent nor returned by the result, fail the job.
+  an `AgentDocument` in a result, and an effect that names a document neither known to the agent nor returned by the
+  result, fail the job; data in a result that looks like a document marker stays data.
   The runtime tool SPI is marked `@Experimental` in 8.11 and may change in a minor release. A
   rejected call gets an error result from the agent, and a call of a runtime tool that is not enabled when it is
   executed gets an error result from `RuntimeTools`; neither goes to the process.
@@ -365,9 +365,6 @@ of the job.
   rejection of the tool calls of an assistant message once, when it receives the message. `ToolCall.resultSource()`
   (`PROCESS`, `RUNTIME` or `REJECTED`) and `ToolCall.isLocal()` derive who produces the tool call result; neither is
   written to JSON.
-- The sealed `Content` interface permits `AgentDocumentContent` (content type `agent_document`). A `switch` over
-  `Content` must handle it. A custom chat model provider never receives it: the agent expands it before the request is
-  built.
 - For an agent instance with the `documents` feature, documents reach a chat model provider differently. A user prompt
   document goes out as its handle with the delivery `reference`, and as content with the delivery `content`. A document in a tool result is text, its handle, instead of a `DocumentContent` or
   the reference JSON, and the content of a document follows in a user message only when the model loaded it with
@@ -375,13 +372,13 @@ of the job.
   therefore sees text for these instances; instances without the feature, also the new instances of the v1 connectors,
   keep the earlier form.
 - New in the model: `AgentDocumentId`, the value type of a document id (persisted as a plain string), used by the agent
-  documents and `AgentDocumentContent`. The id is `doc_` followed by 12 lowercase hex characters derived from the
+  documents and the document markers. The id is `doc_` followed by 12 lowercase hex characters derived from the
   identity of the document (the store and the id in the store of a Camunda document), so it is no longer the id of the
   document in its store.
-  `AgentDocumentContent` holds the `AgentDocumentId`, the `delivery` and the content `metadata`; the file name, content
-  type and size the model reads are those of the agent document of the id, and the `AgentDocumentHandle` (JSON, see below) is built from it.
-  `DocumentContent` stays the content of a new document;
-  `AgentDocumentContent` is the persisted form of a document the agent knows.
+  `AgentDocumentMarker` (JSON `{"type":"camunda.agenticai.documentMarker","id":…}`) holds the `AgentDocumentId` and the
+  `delivery`; the file name, content type and size the model reads are those of the agent document of the id, and the
+  `AgentDocumentHandle` (JSON, see below) is built from it. `ReservedTypeLiteral` wraps an incoming object whose `type`
+  is reserved. `Content` keeps its 8.10 subtypes; `DocumentContent` stays the content of a new document.
 - New in the model: `aiagent.model.document.AgentDocumentHandle`, the JSON object the model reads for a document of an agent
   instance with the `documents` feature, `{"type":"camunda.agenticai.documentHandle","id":"doc_…","fileName":…,"contentType":…,"size":…}`
   (the keys in this order, absent values omitted, no origin). It replaces the XML tag `<doc id="…" … />` for these

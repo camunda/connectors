@@ -26,7 +26,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -202,10 +201,6 @@ final class TrackedDocumentHandling implements DocumentHandling {
                   .map(DocumentContent::documentContent)
                   .ifPresent(view::add));
         }
-        case AgentDocumentContent block ->
-            throw new IllegalArgumentException(
-                "The conversation holds no agent document block, but got one of the document '%s'"
-                    .formatted(block.id()));
         case DocumentContent documentContent -> view.add(documentContent);
         case TextContent textContent -> view.add(textContent);
         case ReasoningContent reasoningContent -> view.add(reasoningContent);
@@ -228,7 +223,6 @@ final class TrackedDocumentHandling implements DocumentHandling {
         case ObjectContent objectContent -> values.add(objectContent.content());
         // only document and object blocks hold documents or data
         case TextContent ignored -> {}
-        case AgentDocumentContent ignored -> {}
         case ReasoningContent ignored -> {}
         case ProviderContent ignored -> {}
       }
@@ -249,7 +243,6 @@ final class TrackedDocumentHandling implements DocumentHandling {
             case ObjectContent objectContent ->
                 new ObjectContent(markedValues.next(), objectContent.metadata());
             case TextContent textContent -> textContent;
-            case AgentDocumentContent agentDocumentContent -> agentDocumentContent;
             case ReasoningContent reasoningContent -> reasoningContent;
             case ProviderContent providerContent -> providerContent;
           });

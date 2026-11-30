@@ -20,7 +20,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageUtil;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -160,10 +159,6 @@ public class DocumentExpander {
               .map(DocumentContent::documentContent)
               .forEach(expanded::add);
         }
-        case AgentDocumentContent block ->
-            throw new IllegalArgumentException(
-                "The conversation holds no agent document block, but got one of the document '%s'"
-                    .formatted(block.id()));
         case TextContent textContent -> expanded.add(textContent);
         case DocumentContent documentContent -> expanded.add(documentContent);
         case ReasoningContent reasoningContent -> expanded.add(reasoningContent);

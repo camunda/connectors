@@ -24,7 +24,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -188,11 +187,6 @@ public final class TestDocuments {
     return contents.stream()
         .map(content ->
             switch (content) {
-              case AgentDocumentContent block ->
-                  (Content)
-                      new ObjectContent(
-                          new AgentDocumentMarker(block.id(), block.delivery()).toMap(),
-                          block.metadata());
               case DocumentContent documentContent -> {
                 final var marked =
                     codec.mark(documentContent.document(), origin, DocumentDelivery.REFERENCE);
