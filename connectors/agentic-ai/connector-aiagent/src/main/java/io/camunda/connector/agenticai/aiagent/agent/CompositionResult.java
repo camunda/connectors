@@ -39,6 +39,8 @@ public sealed interface CompositionResult {
    * are in the batch, and so are the cancelled results of an interrupted turn.
    *
    * @param agentContext the agent context the next turn is composed with
+   * @param documentHandling the document handling of the agent instance, the one the next turn was
+   *     resolved with
    * @param toolCallBatch the calls of the previous turn, none when the next turn has no tool call
    *     results
    * @param userPrompt the input of the user prompt of a turn without tool call results
@@ -46,6 +48,7 @@ public sealed interface CompositionResult {
    */
   record Ready(
       AgentContext agentContext,
+      DocumentHandling documentHandling,
       ToolCallBatch toolCallBatch,
       TurnInput userPrompt,
       TurnInput events)
@@ -59,8 +62,10 @@ public sealed interface CompositionResult {
     }
 
     /** The next turn that answers the calls of the batch only. */
-    public static Ready of(AgentContext agentContext, ToolCallBatch toolCallBatch) {
-      return new Ready(agentContext, toolCallBatch, TurnInput.empty(), TurnInput.empty());
+    public static Ready of(
+        AgentContext agentContext, DocumentHandling documentHandling, ToolCallBatch toolCallBatch) {
+      return new Ready(
+          agentContext, documentHandling, toolCallBatch, TurnInput.empty(), TurnInput.empty());
     }
 
     public List<ToolCall> unansweredToolCalls() {
@@ -68,7 +73,8 @@ public sealed interface CompositionResult {
     }
 
     public Ready withResults(List<ToolCallBatch.Entry> entries) {
-      return new Ready(agentContext, toolCallBatch.withEntries(entries), userPrompt, events);
+      return new Ready(
+          agentContext, documentHandling, toolCallBatch.withEntries(entries), userPrompt, events);
     }
   }
 }

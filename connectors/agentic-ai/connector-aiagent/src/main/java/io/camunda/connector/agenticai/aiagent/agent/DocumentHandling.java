@@ -11,9 +11,9 @@ import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentIdCollisionException;
 import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
+import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -21,13 +21,15 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * How the steps of a job treat the documents of the agent instance: the content that documents
  * become in the input of a turn, the documents that enter the agent context with it, and the
- * messages the model gets. The {@link DocumentHandlingResolver} resolves it once per job from
- * whether the instance {@link AgentContext#tracksDocuments() tracks its documents}; the steps call
- * it and never decide on the handling themselves.
+ * messages the model gets. The steps build the input of a turn and ask the handling for its
+ * document parts only. The {@link DocumentHandlingResolver} resolves it once per job from whether
+ * the instance {@link AgentContext#tracksDocuments() tracks its documents}; the steps call it and
+ * never decide on the handling themselves.
  *
  * <p>An instance that tracks its documents shows the model a handle for each document and registers
  * the documents in its agent context; it accepts Camunda documents only. An instance that does not
@@ -85,35 +87,37 @@ public sealed interface DocumentHandling
   MessageDocuments eventDocuments(ToolCallResult event, MessageId messageId);
 
   /**
-   * The entry of a result of a process tool call, also of a call that an event cancelled.
+   * The entry of a result of a process tool call, also of a call that an event cancelled, when it
+   * arrives: its stored form and its documents, without effects.
    *
+   * @param result the result as the process returned it, after the transformation of its gateway
+   *     tool handler
    * @throws UnsupportedDocumentReferenceException if the instance tracks its documents and a
    *     document of the result is not a Camunda document
    */
-  ToolCallBatch.Entry processToolCallEntry(ToolCallResult result);
+  ToolCallBatch.Entry processToolCallResult(ToolCallResult result);
 
   /**
-   * The entry of a result of a runtime tool call, with the effects the result asks of the agent.
+   * The entry of a result of a runtime tool call, when it arrives: its stored form, its documents
+   * and its effects, after the check of the effects.
    *
+   * @param effects what the result asks of the agent besides its content
    * @throws UnsupportedDocumentReferenceException if the instance tracks its documents and a
    *     document of the result is not a Camunda document
+   * @throws IllegalArgumentException if the instance does not track its documents and {@code
+   *     effects} is not empty: an effect names a document by its id
    */
-  ToolCallBatch.Entry runtimeToolCallEntry(
+  ToolCallBatch.Entry runtimeToolCallResult(
       ToolCallResultContent result, List<ToolCallEffect> effects);
 
   /**
-   * The input of the turn that follows the batch, built from its results in call order (see {@link
-   * ToolCallResultsInputBuilder}).
+   * The user message that follows the tool call result message of a batch with the documents of its
+   * results, or none.
    *
-   * @param agentContext the agent context as of the start of the batch
-   * @throws IllegalStateException if a call of the batch has no result
-   * @throws IllegalArgumentException if an effect of a result names a document that is neither
-   *     known to {@code agentContext} nor returned by the result, or if the instance does not track
-   *     its documents and a result has an effect
-   * @throws AgentDocumentIdCollisionException if the instance tracks its documents and a document
-   *     of a result that has an effect gets the id of a different document that the agent knows
+   * @param documentMessagePairs the {@link ArrivedResultDocuments#documentMessagePairs() pairs} of
+   *     the results of the batch, in call order
    */
-  TurnInput toolCallResultsInput(AgentContext agentContext, ToolCallBatch batch);
+  Optional<UserMessage> documentMessage(List<Content> documentMessagePairs);
 
   /**
    * The snapshot the model is called with: the messages of the window with their document blocks

@@ -6,20 +6,14 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
-import static io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent.objectContent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
-import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
-import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
@@ -55,12 +49,13 @@ class ToolCallBatchTest {
   }
 
   private static ToolCallBatch.Entry entry(ToolCall call, String text) {
-    return ToolCallBatch.Entry.from(
+    return new ToolCallBatch.Entry(
         ToolCallResultContent.builder()
             .id(call.id())
             .name(call.name())
             .content(List.of(textContent(text)))
             .build(),
+        ArrivedResultDocuments.none(),
         List.of());
   }
 
@@ -103,8 +98,10 @@ class ToolCallBatchTest {
     assertThat(completedAt).isNotNull();
     assertThat(rejected)
         .isEqualTo(
-            ToolCallBatch.Entry.from(
-                ToolCallResultContent.forRejectedToolCall(rejectedCall, completedAt), List.of()));
+            new ToolCallBatch.Entry(
+                ToolCallResultContent.forRejectedToolCall(rejectedCall, completedAt),
+                ArrivedResultDocuments.none(),
+                List.of()));
     assertThat(rejected.result().content())
         .containsExactly(textContent("The tool 'unknownTool' does not exist."));
     assertThat(batch.entriesById().get("rejected-runtime")).isNotNull();
@@ -219,90 +216,11 @@ class ToolCallBatchTest {
   }
 
   @Test
-  void entryFromStructuredContent_takesTheDocumentsOfTheContent() {
-    var directDocument = document("direct");
-    var nestedDocument = document("nested");
-    var content =
-        ToolCallResultContent.builder()
-            .id("first")
-            .name("getWeather")
-            .content(
-                List.of(
-                    textContent("text"),
-                    DocumentContent.documentContent(directDocument),
-                    objectContent(Map.of("file", nestedDocument))))
-            .build();
-
-    var entry = ToolCallBatch.Entry.from(content, List.of());
-
-    assertThat(entry.result()).isEqualTo(content);
-    assertThat(entry.extractedDocuments()).containsExactly(directDocument, nestedDocument);
-  }
-
-  @Test
-  void entryFromStructuredContent_withoutDocumentsHasNone() {
-    var content =
-        ToolCallResultContent.builder()
-            .id("first")
-            .name("getWeather")
-            .content(List.of(textContent("text")))
-            .build();
-
-    var entry = ToolCallBatch.Entry.from(content, List.of());
-
-    assertThat(entry.result()).isEqualTo(content);
-    assertThat(entry.extractedDocuments()).isEmpty();
-  }
-
-  @Test
-  void entryFromAProcessResult_liftsTheResultAndExtractsItsDocuments() {
-    var document = document("attachment");
-    var result =
-        ToolCallResult.builder()
-            .id("first")
-            .name("getWeather")
-            .content(Map.of("result", "Sunny", "attachment", document))
-            .build();
-
-    var entry = ToolCallBatch.Entry.from(result, extractor);
-
-    assertThat(entry.result()).isEqualTo(ToolCallResultContent.from(result));
-    assertThat(entry.extractedDocuments()).containsExactly(document);
-  }
-
-  @Test
-  void entryFromAProcessResult_withoutDocumentsHasNone() {
-    var result = ToolCallResult.builder().id("first").name("getWeather").content("Sunny").build();
-
-    var entry = ToolCallBatch.Entry.from(result, extractor);
-
-    assertThat(entry.result()).isEqualTo(ToolCallResultContent.from(result));
-    assertThat(entry.extractedDocuments()).isEmpty();
-  }
-
-  @Test
-  void entryFromAProcessResult_ofAGatewayToolTakesTheDocumentsOfItsHandler() {
-    var document = document("gateway");
-    var result =
-        ToolCallResult.builder().id("first").name("MCP_server").content("gateway content").build();
-    var handler = mock(GatewayToolHandler.class);
-    when(handler.extractDocuments(result)).thenReturn(List.of(document));
-    when(gatewayToolHandlers.handlerForToolDefinition("MCP_server"))
-        .thenReturn(Optional.of(handler));
-
-    var entry = ToolCallBatch.Entry.from(result, extractor);
-
-    assertThat(entry.result()).isEqualTo(ToolCallResultContent.from(result));
-    assertThat(entry.extractedDocuments()).containsExactly(document);
-    verify(handler).extractDocuments(result);
-    verifyNoMoreInteractions(handler);
-  }
-
-  @Test
   void anEntryNeedsAResultWithAnId() {
     var withoutId = ToolCallResultContent.builder().name("getWeather").build();
 
-    assertThatThrownBy(() -> ToolCallBatch.Entry.from(withoutId, List.of()))
+    assertThatThrownBy(
+            () -> new ToolCallBatch.Entry(withoutId, ArrivedResultDocuments.none(), List.of()))
         .isInstanceOf(NullPointerException.class);
   }
 }

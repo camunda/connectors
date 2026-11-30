@@ -85,7 +85,9 @@ class ToolResultDocumentRenderingTest {
     when(gatewayToolHandlers.transformToolCallResults(any(), any()))
         .thenAnswer(invocation -> invocation.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
-    composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+    composer =
+        new AgentConversationTurnInputComposerImpl(
+            gatewayToolHandlers, new ToolCallResultsInputBuilder());
     documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
@@ -124,8 +126,7 @@ class ToolResultDocumentRenderingTest {
                     AgentInput.from(
                         new UserPromptConfiguration("user input", List.of()),
                         DocumentDelivery.CONTENT,
-                        results)),
-            documentHandlingResolver.resolve(CONTEXT));
+                        results)));
 
     // the stored message holds the bare document as a reference and the nested one as it is
     final var stored = (ToolCallResultMessage) nextTurn.messages().getFirst();

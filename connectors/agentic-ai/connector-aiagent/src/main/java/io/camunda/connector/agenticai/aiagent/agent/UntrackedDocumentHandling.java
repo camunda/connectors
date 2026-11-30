@@ -11,18 +11,22 @@ import static io.camunda.connector.agenticai.aiagent.model.message.content.TextC
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
+import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
+import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
+import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The document handling of an agent instance that does not track its documents, the behavior of the
@@ -36,14 +40,13 @@ final class UntrackedDocumentHandling implements DocumentHandling {
   static final String EVENT_DOCUMENTS_PREAMBLE =
       "Documents extracted from event data (<doc /> tag + content pair):";
 
-  private final ToolCallResultDocumentExtractor documentExtractor;
-  private final ToolCallResultsInputBuilder toolCallResultsInputBuilder;
+  static final String TOOL_CALL_DOCUMENTS_PREAMBLE =
+      "Documents extracted from tool calls (<doc /> tag + content pair):";
 
-  UntrackedDocumentHandling(
-      ToolCallResultDocumentExtractor documentExtractor,
-      ToolCallResultsInputBuilder toolCallResultsInputBuilder) {
+  private final ToolCallResultDocumentExtractor documentExtractor;
+
+  UntrackedDocumentHandling(ToolCallResultDocumentExtractor documentExtractor) {
     this.documentExtractor = documentExtractor;
-    this.toolCallResultsInputBuilder = toolCallResultsInputBuilder;
   }
 
   /** No definition may have a document parameter: the instance accepts no document. */
@@ -72,6 +75,22 @@ final class UntrackedDocumentHandling implements DocumentHandling {
         : "The tool";
   }
 
+  /** A document tag followed by the document, for every document of every group. */
+  static List<Content> documentPairs(
+      List<ToolCallResultDocumentExtractor.ToolCallDocuments> documentGroups) {
+    final var content = new ArrayList<Content>();
+    for (var group : documentGroups) {
+      for (var doc : group.documents()) {
+        content.add(
+            textContent(
+                DocumentReferenceXmlTag.from(doc, group.toolCallId(), group.toolCallName())
+                    .toXml()));
+        content.add(DocumentContent.documentContent(doc));
+      }
+    }
+    return content;
+  }
+
   /** The documents as content. */
   @Override
   public MessageDocuments userPromptDocuments(UserPrompt userPrompt, MessageId messageId) {
@@ -89,31 +108,64 @@ final class UntrackedDocumentHandling implements DocumentHandling {
     }
     final var content = new ArrayList<Content>();
     content.add(textContent(EVENT_DOCUMENTS_PREAMBLE));
-    content.addAll(ToolCallResultsInputBuilder.documentPairs(eventDocuments));
+    content.addAll(documentPairs(eventDocuments));
     return new MessageDocuments(content, List.of());
   }
 
-  /** The documents of the entry are the ones its gateway tool handler or the walker extracts. */
+  /**
+   * The result as it arrived, with the tag and the document of each document its gateway tool
+   * handler or the walker extracts.
+   */
   @Override
-  public ToolCallBatch.Entry processToolCallEntry(ToolCallResult result) {
-    return ToolCallBatch.Entry.from(result, documentExtractor);
+  public ToolCallBatch.Entry processToolCallResult(ToolCallResult result) {
+    final var documents =
+        documentExtractor.extractDocuments(List.of(result)).stream()
+            .flatMap(group -> group.documents().stream())
+            .toList();
+    return entry(ToolCallResultContent.from(result), documents);
   }
 
-  /** The documents of the entry are the ones the generic walker finds. */
+  /** The result as it arrived, with the tag and the document of each document the walker finds. */
   @Override
-  public ToolCallBatch.Entry runtimeToolCallEntry(
+  public ToolCallBatch.Entry runtimeToolCallResult(
       ToolCallResultContent result, List<ToolCallEffect> effects) {
-    return ToolCallBatch.Entry.from(result, effects);
+    if (!effects.isEmpty()) {
+      throw new IllegalArgumentException(
+          "The runtime tool '%s' refers to a document by its id, which an agent instance that does not track its documents does not support"
+              .formatted(result.name()));
+    }
+    return entry(result, ToolCallResultDocumentExtractor.documentsOf(result.content()));
   }
 
+  /** The preamble followed by the pairs, none without pairs. */
   @Override
-  public TurnInput toolCallResultsInput(AgentContext agentContext, ToolCallBatch batch) {
-    return toolCallResultsInputBuilder.inputWithDocumentMessage(batch);
+  public Optional<UserMessage> documentMessage(List<Content> documentMessagePairs) {
+    if (documentMessagePairs.isEmpty()) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        ToolCallResultsInputBuilder.toolCallDocumentsMessage(
+            TOOL_CALL_DOCUMENTS_PREAMBLE, documentMessagePairs));
   }
 
   @Override
   public ConversationSnapshot forModel(
       ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
     return window;
+  }
+
+  /** The entry of an arrived result, without effects: the instance supports none. */
+  private static ToolCallBatch.Entry entry(ToolCallResultContent result, List<Document> documents) {
+    return new ToolCallBatch.Entry(
+        result,
+        new ArrivedResultDocuments(
+            List.of(),
+            documents.isEmpty()
+                ? List.of()
+                : documentPairs(
+                    List.of(
+                        new ToolCallResultDocumentExtractor.ToolCallDocuments(
+                            result.id(), result.name(), documents)))),
+        List.of());
   }
 }

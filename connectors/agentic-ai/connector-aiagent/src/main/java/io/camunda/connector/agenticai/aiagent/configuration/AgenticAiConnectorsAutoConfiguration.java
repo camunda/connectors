@@ -261,8 +261,10 @@ public class AgenticAiConnectorsAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public AgentConversationTurnInputComposer aiAgentConversationTurnInputComposer(
-      GatewayToolHandlerRegistry gatewayToolHandlers) {
-    return new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+      GatewayToolHandlerRegistry gatewayToolHandlers,
+      ToolCallResultsInputBuilder toolCallResultsInputBuilder) {
+    return new AgentConversationTurnInputComposerImpl(
+        gatewayToolHandlers, toolCallResultsInputBuilder);
   }
 
   @Bean
@@ -270,13 +272,9 @@ public class AgenticAiConnectorsAutoConfiguration {
   public DocumentHandlingResolver aiAgentDocumentHandlingResolver(
       ObjectHandleRenderer objectHandleRenderer,
       ToolCallResultDocumentExtractor toolCallResultDocumentExtractor,
-      ToolCallResultsInputBuilder toolCallResultsInputBuilder,
       DocumentExpander documentExpander) {
     return new DocumentHandlingResolver(
-        objectHandleRenderer,
-        toolCallResultDocumentExtractor,
-        toolCallResultsInputBuilder,
-        documentExpander);
+        objectHandleRenderer, toolCallResultDocumentExtractor, documentExpander);
   }
 
   @Bean

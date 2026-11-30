@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch;
+import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.agent.TurnInput;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
@@ -250,7 +251,9 @@ class LoadDocumentToolTest {
             List.of(call));
     final var batch = ToolCallBatch.of(List.of(call)).withEntries(batchEntries);
     final var input =
-        documentHandlingResolver.resolve(agentContext).toolCallResultsInput(agentContext, batch);
+        new ToolCallResultsInputBuilder()
+            .toolCallResultsInput(
+                agentContext.documents(), batch, documentHandlingResolver.resolve(agentContext));
     return new Run(batchEntries.getFirst(), input);
   }
 }

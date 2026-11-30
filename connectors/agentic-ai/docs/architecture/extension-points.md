@@ -165,7 +165,7 @@ behavior of [ADR-004](../adr/004-document-handling-in-tool-call-results.md): the
 [ADR 018](../adr/018-document-flow.md), which extends [ADR 004](../adr/004-document-handling-in-tool-call-results.md).
 The documents of the result of a runtime tool ([Add a runtime tool](#add-a-runtime-tool)), in a batch of local tool calls only or in a mixed one, are collected from its
 content with the renderer for an instance with the feature and with `ContentTreeDocumentWalker` for one without it
-(`DocumentHandling.runtimeToolCallEntry`, which `LocalToolCallExecutor` calls), and are handled the same way. They are returned
+(`DocumentHandling.runtimeToolCallResult`, which `LocalToolCallExecutor` calls), and are handled the same way. They are returned
 after all calls of the message ran, in the order of the calls and together with the documents of the process results, in the
 `TurnInput` that `ToolCallResultsInputBuilder` builds, which the composer and the request handler's rounds of local tool call
 results share, and `TurnInput.agentContextWithDocuments` registers them; the result of a call that failed has none. The same builder applies the effects of the
@@ -214,7 +214,7 @@ window together with the tool results. A document parameter never adds content.
 **Returning documents: `c8__return_document`.** The model calls the tool once per document with `key`, `document` (a
 handle) and an optional `description`. The tool returns the effect `SelectResponseDocument`
 (`ToolCallEffect.selectResponseDocument`). An invalid key, a missing parameter or an unknown document gives an error result.
-`ToolCallResultsInputBuilder.inputWithDocumentHandles` returns the selections in call order in `TurnInput.responseDocuments()`, and the
+`ToolCallResultsInputBuilder.toolCallResultsInput` returns the selections in call order in `TurnInput.responseDocuments()`, and the
 caller adds them to `AgentContext.responseDocuments` with `TurnInput.agentContextWithDocuments`. The builder fails the job for a selection
 of a document that the agent does not know when the batch starts and that the result does not return. A key that is
 already used replaces its selection. The selections stay for the lifetime of the agent instance, so every final response carries all of them as `responseDocuments`

@@ -51,9 +51,13 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
           + " Execution waited for all in-flight tool executions to complete before proceeding.";
 
   private final GatewayToolHandlerRegistry gatewayToolHandlers;
+  private final ToolCallResultsInputBuilder toolCallResultsInputBuilder;
 
-  public AgentConversationTurnInputComposerImpl(GatewayToolHandlerRegistry gatewayToolHandlers) {
+  public AgentConversationTurnInputComposerImpl(
+      GatewayToolHandlerRegistry gatewayToolHandlers,
+      ToolCallResultsInputBuilder toolCallResultsInputBuilder) {
     this.gatewayToolHandlers = gatewayToolHandlers;
+    this.toolCallResultsInputBuilder = toolCallResultsInputBuilder;
   }
 
   @Override
@@ -95,7 +99,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
               interruptMissingToolCalls);
       final var processEntries =
           processResults.arrivedResults().stream()
-              .map(documentHandling::processToolCallEntry)
+              .map(documentHandling::processToolCallResult)
               .toList();
 
       // either we have all results or we interrupted the missing tool calls
@@ -114,7 +118,8 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
                     .map(call -> cancelled(call, documentHandling))
                     .toList());
       }
-      return new CompositionResult.Ready(agentContext, batch, TurnInput.empty(), events);
+      return new CompositionResult.Ready(
+          agentContext, documentHandling, batch, TurnInput.empty(), events);
     }
 
     final var userPrompt = userPromptInput(agentInput.userPrompt(), documentHandling);
@@ -123,15 +128,16 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
       return new CompositionResult.NoInput();
     }
     return new CompositionResult.Ready(
-        agentContext, ToolCallBatch.of(List.of()), userPrompt, events);
+        agentContext, documentHandling, ToolCallBatch.of(List.of()), userPrompt, events);
   }
 
   @Override
-  public TurnInput assemble(CompositionResult.Ready ready, DocumentHandling documentHandling) {
+  public TurnInput assemble(CompositionResult.Ready ready) {
     final var input =
         ready.toolCallBatch().toolCalls().isEmpty()
             ? ready.userPrompt()
-            : documentHandling.toolCallResultsInput(ready.agentContext(), ready.toolCallBatch());
+            : toolCallResultsInputBuilder.toolCallResultsInput(
+                ready.agentContext().documents(), ready.toolCallBatch(), ready.documentHandling());
     return input.followedBy(ready.events());
   }
 
@@ -209,7 +215,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
   /** The entry of the cancelled result of a call, built like the entry of a process result. */
   private ToolCallBatch.Entry cancelled(ToolCall toolCall, DocumentHandling documentHandling) {
     LOGGER.debug("Missing tool call result for ID: {}. Marking as canceled.", toolCall.id());
-    return documentHandling.processToolCallEntry(
+    return documentHandling.processToolCallResult(
         ToolCallResult.forCancelledToolCall(
             toolCall.id(), toolCall.name(), OffsetDateTime.now(ZoneId.systemDefault())));
   }

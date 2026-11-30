@@ -207,12 +207,12 @@ client in its properties does not start.
 - `compose(configuration, agentContext, previousConversation, agentInput)` is replaced by two steps.
   `resolve(configuration, agentContext, documentHandling, previousConversation, agentInput)` resolves only the results of
   the process tool calls of the previous turn and returns a `CompositionResult`.
-  `assemble(CompositionResult.Ready, DocumentHandling)` builds the input of the next turn and returns a `TurnInput`.
+  `assemble(CompositionResult.Ready)` builds the input of the next turn and returns a `TurnInput`.
   Between the two, the request handler produces the tool call results of the local tool calls (calls of runtime tools and
   rejected calls) and adds them to the `Ready`. The composer executes no tool.
 - `CompositionResult` has the variants `Deferred`, `NoInput` and `Ready`. `NextTurn` is removed; its messages are in
   `TurnInput`, with the documents that enter the conversation with it and the response documents the runtime tool results
-  select; the request handler adds its documents to the agent context it persists (`TurnInput.agentContextWithDocuments`). `Ready` holds the agent context, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
+  select; the request handler adds its documents to the agent context it persists (`TurnInput.agentContextWithDocuments`). `Ready` holds the agent context, the `DocumentHandling` that `resolve` was called with, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
   of a turn without tool call results, and the event messages. `Deferred.arrivedResults` holds only the results that
   arrived from the process.
 
@@ -225,7 +225,8 @@ them. The constructor of `AgentResponseHandlerImpl` takes the `DocumentParameter
 auto-configuration.
 
 `ToolCallResultsInputBuilder` builds the tool call result message and the messages that follow it from the results of a
-`ToolCallBatch`, for the composer. It returns the documents of the results and the response documents they select in the
+`ToolCallBatch`, for the composer, whose constructor takes it after the `GatewayToolHandlerRegistry`; both are beans of
+the auto-configuration. It returns the documents of the results and the response documents they select in the
 `TurnInput`, which the caller adds to its agent context with `TurnInput.agentContextWithDocuments`, and it applies the effects that add content (see
 "Runtime tools and tool names"). It fails the job for an effect that names a document that is neither known when the
 batch starts nor returned by the result.

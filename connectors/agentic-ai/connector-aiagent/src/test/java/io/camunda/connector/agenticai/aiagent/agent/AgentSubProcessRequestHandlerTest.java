@@ -1287,11 +1287,15 @@ class AgentSubProcessRequestHandlerTest {
             .build();
     final var batch =
         ToolCallBatch.of(List.of(lookupCall, processCall))
-            .withEntries(List.of(ToolCallBatch.Entry.from(processResult, List.of())));
+            .withEntries(
+                List.of(
+                    new ToolCallBatch.Entry(
+                        processResult, ArrivedResultDocuments.none(), List.of())));
     when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
-        .thenReturn(CompositionResult.Ready.of(context, batch));
-    when(agentInputComposer.assemble(any(), any()))
-        .thenReturn(new TurnInput(List.of(USER_MESSAGE)));
+        .thenReturn(
+            CompositionResult.Ready.of(
+                context, TestDocuments.documentHandlingResolver().resolve(context), batch));
+    when(agentInputComposer.assemble(any())).thenReturn(new TurnInput(List.of(USER_MESSAGE)));
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(context, List.of()));
     mockChatModelExecution(assistantMessage("done"));
@@ -1300,7 +1304,7 @@ class AgentSubProcessRequestHandlerTest {
     requestHandler.handleRequest(agentExecutionContext);
 
     final var readyCaptor = ArgumentCaptor.forClass(CompositionResult.Ready.class);
-    verify(agentInputComposer, times(1)).assemble(readyCaptor.capture(), any());
+    verify(agentInputComposer, times(1)).assemble(readyCaptor.capture());
     assertThat(readyCaptor.getValue().toolCallBatch().entriesInCallOrder())
         .extracting(entry -> entry.result().id(), entry -> entry.result().content())
         .containsExactly(
@@ -1969,8 +1973,11 @@ class AgentSubProcessRequestHandlerTest {
     mockSystemPrompt();
     when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenReturn(
-            CompositionResult.Ready.of(CONTEXT_WITH_DOCUMENTS, ToolCallBatch.of(List.of())));
-    when(agentInputComposer.assemble(any(), any()))
+            CompositionResult.Ready.of(
+                CONTEXT_WITH_DOCUMENTS,
+                TestDocuments.documentHandlingResolver().resolve(CONTEXT_WITH_DOCUMENTS),
+                ToolCallBatch.of(List.of())));
+    when(agentInputComposer.assemble(any()))
         .thenReturn(
             new TurnInput(
                 List.of(USER_MESSAGE),
@@ -2054,9 +2061,13 @@ class AgentSubProcessRequestHandlerTest {
   private String failureCodeOfRegistering(AgentContext context, Document document) {
     reset(agentInitializer, agentInputComposer);
     when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
-        .thenReturn(CompositionResult.Ready.of(context, ToolCallBatch.of(List.of())));
+        .thenReturn(
+            CompositionResult.Ready.of(
+                context,
+                TestDocuments.documentHandlingResolver().resolve(context),
+                ToolCallBatch.of(List.of())));
     // the agent document of a reference of an unsupported type cannot be created
-    when(agentInputComposer.assemble(any(), any()))
+    when(agentInputComposer.assemble(any()))
         .thenAnswer(invocation ->
             new TurnInput(
                 List.of(USER_MESSAGE),
@@ -3141,7 +3152,9 @@ class AgentSubProcessRequestHandlerTest {
     lenient()
         .when(gatewayToolHandlers.transformToolCallResults(any(), any()))
         .thenAnswer(i -> i.getArgument(1));
-    final var realComposer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+    final var realComposer =
+        new AgentConversationTurnInputComposerImpl(
+            gatewayToolHandlers, new ToolCallResultsInputBuilder());
     lenient()
         .when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenAnswer(i ->
@@ -3152,8 +3165,8 @@ class AgentSubProcessRequestHandlerTest {
                 i.getArgument(3),
                 i.getArgument(4)));
     lenient()
-        .when(agentInputComposer.assemble(any(), any()))
-        .thenAnswer(i -> realComposer.assemble(i.getArgument(0), i.getArgument(1)));
+        .when(agentInputComposer.assemble(any()))
+        .thenAnswer(i -> realComposer.assemble(i.getArgument(0)));
   }
 
   /**
@@ -3279,7 +3292,9 @@ class AgentSubProcessRequestHandlerTest {
     // stubbed with doAnswer so that a test can stub the composer more than once
     doAnswer(invocation ->
             CompositionResult.Ready.of(
-                invocation.getArgument(1, AgentContext.class), ToolCallBatch.of(List.of())))
+                invocation.getArgument(1, AgentContext.class),
+                invocation.getArgument(2, DocumentHandling.class),
+                ToolCallBatch.of(List.of())))
         .when(agentInputComposer)
         .resolve(any(), any(), any(), any(), any());
     lenient()
@@ -3287,12 +3302,14 @@ class AgentSubProcessRequestHandlerTest {
           final var ready = invocation.getArgument(0, CompositionResult.Ready.class);
           return ready.toolCallBatch().toolCalls().isEmpty()
               ? firstTurnInput
-              : invocation
-                  .getArgument(1, DocumentHandling.class)
-                  .toolCallResultsInput(ready.agentContext(), ready.toolCallBatch());
+              : new ToolCallResultsInputBuilder()
+                  .toolCallResultsInput(
+                      ready.agentContext().documents(),
+                      ready.toolCallBatch(),
+                      ready.documentHandling());
         })
         .when(agentInputComposer)
-        .assemble(any(), any());
+        .assemble(any());
   }
 
   private void mockResponseHandler() {

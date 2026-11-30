@@ -17,6 +17,7 @@ import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch;
+import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.agent.TurnInput;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
@@ -278,9 +279,11 @@ class ReturnDocumentToolTest {
             documentHandlingResolver.resolve(agentContext),
             batch.unanswered());
     final var input =
-        documentHandlingResolver
-            .resolve(agentContext)
-            .toolCallResultsInput(agentContext, batch.withEntries(entries));
+        new ToolCallResultsInputBuilder()
+            .toolCallResultsInput(
+                agentContext.documents(),
+                batch.withEntries(entries),
+                documentHandlingResolver.resolve(agentContext));
 
     assertThat(admitted.getFirst().rejection())
         .isEqualTo(
@@ -350,7 +353,9 @@ class ReturnDocumentToolTest {
             List.of(calls));
     final var batch = ToolCallBatch.of(List.of(calls)).withEntries(entries);
     final var input =
-        documentHandlingResolver.resolve(agentContext).toolCallResultsInput(agentContext, batch);
+        new ToolCallResultsInputBuilder()
+            .toolCallResultsInput(
+                agentContext.documents(), batch, documentHandlingResolver.resolve(agentContext));
     return new Run(entries, input, input.agentContextWithDocuments(agentContext));
   }
 }

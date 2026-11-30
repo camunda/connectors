@@ -9,7 +9,6 @@ package io.camunda.connector.agenticai.testutil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultDocumentExtractor;
-import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
@@ -75,7 +74,6 @@ public final class TestDocuments {
     return new DocumentHandlingResolver(
         objectHandleRenderer(),
         new ToolCallResultDocumentExtractor(gatewayToolHandlers),
-        new ToolCallResultsInputBuilder(),
         documentExpander());
   }
 

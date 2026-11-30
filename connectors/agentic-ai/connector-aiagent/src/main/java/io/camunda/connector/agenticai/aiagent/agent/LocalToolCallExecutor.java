@@ -29,8 +29,8 @@ public class LocalToolCallExecutor {
   }
 
   /**
-   * Returns one entry per call, with the documents and the effects of its result, as the document
-   * handling of the agent instance builds it ({@link DocumentHandling#runtimeToolCallEntry}). The
+   * Returns one entry per call, with the result as the document handling of the agent instance
+   * stores it, its documents ({@link DocumentHandling#runtimeToolCallResult}) and its effects. The
    * entries only hold the documents and the effects; {@link ToolCallResultsInputBuilder} returns
    * the documents in the input of the next turn and applies the effects.
    *
@@ -39,6 +39,8 @@ public class LocalToolCallExecutor {
    *     io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException
    *     if an agent instance that tracks its documents gets a document that is not a Camunda
    *     document from a runtime tool
+   * @throws IllegalArgumentException if an agent instance that does not track its documents gets a
+   *     result with effects
    */
   public List<ToolCallBatch.Entry> execute(
       AgentExecutionContext executionContext,
@@ -57,7 +59,8 @@ public class LocalToolCallExecutor {
     }
     return runtimeTools.execute(executionContext, agentContext, calls).stream()
         .map(execution ->
-            documentHandling.runtimeToolCallEntry(execution.toolCallResult(), effectsOf(execution)))
+            documentHandling.runtimeToolCallResult(
+                execution.toolCallResult(), effectsOf(execution)))
         .toList();
   }
 

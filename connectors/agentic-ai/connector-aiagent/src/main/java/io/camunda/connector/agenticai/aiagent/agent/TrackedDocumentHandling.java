@@ -17,6 +17,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
+import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
@@ -31,6 +32,7 @@ import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentFactory;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The document handling of an agent instance that tracks its documents: a document becomes an
@@ -49,15 +51,11 @@ final class TrackedDocumentHandling implements DocumentHandling {
   static final String EVENT_DOCUMENTS_PREAMBLE = "Documents attached to the event:";
 
   private final ObjectHandleRenderer objectHandleRenderer;
-  private final ToolCallResultsInputBuilder toolCallResultsInputBuilder;
   private final DocumentExpander documentExpander;
 
   TrackedDocumentHandling(
-      ObjectHandleRenderer objectHandleRenderer,
-      ToolCallResultsInputBuilder toolCallResultsInputBuilder,
-      DocumentExpander documentExpander) {
+      ObjectHandleRenderer objectHandleRenderer, DocumentExpander documentExpander) {
     this.objectHandleRenderer = objectHandleRenderer;
-    this.toolCallResultsInputBuilder = toolCallResultsInputBuilder;
     this.documentExpander = documentExpander;
   }
 
@@ -99,19 +97,24 @@ final class TrackedDocumentHandling implements DocumentHandling {
   }
 
   @Override
-  public ToolCallBatch.Entry processToolCallEntry(ToolCallResult result) {
-    return toolCallEntry(ToolCallResultContent.from(result), List.of());
+  public ToolCallBatch.Entry processToolCallResult(ToolCallResult result) {
+    return entry(ToolCallResultContent.from(result), List.of());
   }
 
+  /**
+   * The effects are applied when the input of the turn is built, see {@link
+   * ToolCallResultsInputBuilder}.
+   */
   @Override
-  public ToolCallBatch.Entry runtimeToolCallEntry(
+  public ToolCallBatch.Entry runtimeToolCallResult(
       ToolCallResultContent result, List<ToolCallEffect> effects) {
-    return toolCallEntry(result, effects);
+    return entry(result, effects);
   }
 
+  /** None: the documents of the results are in the results, as handles. */
   @Override
-  public TurnInput toolCallResultsInput(AgentContext agentContext, ToolCallBatch batch) {
-    return toolCallResultsInputBuilder.inputWithDocumentHandles(agentContext.documents(), batch);
+  public Optional<UserMessage> documentMessage(List<Content> documentMessagePairs) {
+    return Optional.empty();
   }
 
   @Override
@@ -121,18 +124,19 @@ final class TrackedDocumentHandling implements DocumentHandling {
   }
 
   /**
-   * The entry of a tool call result: the documents the model reads as handles, ingested with the
-   * call as their origin, and the result with every document that is its whole content as its
-   * block. A document nested in an object stays a document.
+   * The entry of an arrived result: the result with every document that is its whole content as its
+   * block, the documents the model reads as handles, ingested with the call as their origin, and
+   * the effects. A document nested in an object stays a document.
    */
-  private ToolCallBatch.Entry toolCallEntry(
-      ToolCallResultContent result, List<ToolCallEffect> effects) {
+  private ToolCallBatch.Entry entry(ToolCallResultContent result, List<ToolCallEffect> effects) {
     final var documents =
         AgentDocument.ingest(
             documentsOf(result.content()),
             AgentDocumentOrigin.toolCall(result.name(), result.id()));
     return new ToolCallBatch.Entry(
-        result.withDocumentsAsReferences(), documents, List.of(), effects);
+        result.withDocumentsAsReferences(),
+        new ArrivedResultDocuments(documents, List.of()),
+        effects);
   }
 
   /**

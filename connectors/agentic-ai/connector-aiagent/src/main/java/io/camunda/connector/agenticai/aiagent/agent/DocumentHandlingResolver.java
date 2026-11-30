@@ -23,12 +23,9 @@ public class DocumentHandlingResolver {
   public DocumentHandlingResolver(
       ObjectHandleRenderer objectHandleRenderer,
       ToolCallResultDocumentExtractor documentExtractor,
-      ToolCallResultsInputBuilder toolCallResultsInputBuilder,
       DocumentExpander documentExpander) {
-    this.tracked =
-        new TrackedDocumentHandling(
-            objectHandleRenderer, toolCallResultsInputBuilder, documentExpander);
-    this.untracked = new UntrackedDocumentHandling(documentExtractor, toolCallResultsInputBuilder);
+    this.tracked = new TrackedDocumentHandling(objectHandleRenderer, documentExpander);
+    this.untracked = new UntrackedDocumentHandling(documentExtractor);
   }
 
   /**

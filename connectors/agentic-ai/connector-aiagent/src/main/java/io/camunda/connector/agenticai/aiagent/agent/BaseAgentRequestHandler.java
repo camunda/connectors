@@ -169,7 +169,7 @@ public abstract class BaseAgentRequestHandler<
         case CompositionResult.Ready ready -> {
           // before the local tool calls are executed: a job at the limit executes no tool
           throwIfLimitsReached(agentContext.metrics(), configuration);
-          final var input = answerLocalToolCalls(executionContext, ready, documentHandling);
+          final var input = answerLocalToolCalls(executionContext, ready);
           final var contextWithDocuments = input.agentContextWithDocuments(ready.agentContext());
           yield proceed(
               executionContext,
@@ -449,8 +449,9 @@ public abstract class BaseAgentRequestHandler<
         answerLocalToolCalls(
             executionContext,
             CompositionResult.Ready.of(
-                conversation.persistedContext(), ToolCallBatch.of(currentTurn.toolCalls())),
-            documentHandling);
+                conversation.persistedContext(),
+                documentHandling,
+                ToolCallBatch.of(currentTurn.toolCalls())));
     final var agentContext = input.agentContextWithDocuments(conversation.persistedContext());
     final var nextConversation = conversation.nextRuntimeToolRound(input.messages(), agentContext);
     // the previous turn is the one whose tool calls these results belong to
@@ -467,17 +468,14 @@ public abstract class BaseAgentRequestHandler<
 
   /** The input of the next turn, with the results of the local tool calls of the batch. */
   private TurnInput answerLocalToolCalls(
-      AgentExecutionContext executionContext,
-      CompositionResult.Ready ready,
-      DocumentHandling documentHandling) {
+      AgentExecutionContext executionContext, CompositionResult.Ready ready) {
     return agentInputComposer.assemble(
         ready.withResults(
             localToolCallExecutor.execute(
                 executionContext,
                 ready.agentContext(),
-                documentHandling,
-                ready.unansweredToolCalls())),
-        documentHandling);
+                ready.documentHandling(),
+                ready.unansweredToolCalls())));
   }
 
   /**

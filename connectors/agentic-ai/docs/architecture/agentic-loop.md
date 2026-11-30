@@ -300,7 +300,7 @@ assistant message against them (`ProcessToolCallResults(arrivedResults, complete
 - If all present: `complete` is `true`. `resolve` returns `CompositionResult.Ready` with a `ToolCallBatch` of all tool
   calls of the turn that holds the process results and the rejections of the rejected calls (`ToolCallBatch.of`). The
   calls of runtime tools are its unanswered calls; the handler executes them (`LocalToolCallExecutor`), and `assemble` builds the `ToolCallResultMessage` from the batch in
-  call order (`DocumentHandling.toolCallResultsInput`, which calls `ToolCallResultsInputBuilder`) and applies the effects of the runtime tool results ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The builder does not know where a result came from
+  call order (`ToolCallResultsInputBuilder.toolCallResultsInput`, which asks the document handling the `Ready` carries for the document message of the batch) and applies the effects of the runtime tool results ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The builder does not know where a result came from
 - If missing and NOT interrupting: `complete` is `false`; `arrivedResults` holds only the process
   results that arrived so far → `resolve` returns `CompositionResult.Deferred(arrivedResults)`
   (ADR 011) → handler reports them to agent instance history and completes as a no-op. The agent adds the tool call results of
@@ -352,12 +352,12 @@ message to be executed concurrently, with the results applied in call order. Eve
 the call, the `RuntimeToolResult` the tool returned (with the effects of a successful one), the time the call started and
 completed, and derives the tool call result that becomes part of the conversation (`toolCallResult()`). The executor turns an execution into a
 `ToolCallBatch.Entry` (the result, its documents and its effects) with an exhaustive switch over `Success` and `Error`, through
-the document handling of the job (`DocumentHandling.runtimeToolCallEntry`), which checks that the documents of a result are Camunda
-documents for an agent instance that tracks its documents ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The agent applies the
+the document handling of the job (`DocumentHandling.runtimeToolCallResult`), which checks that the documents of a result are Camunda
+documents for an agent instance that tracks its documents, and that a result of an agent instance that does not track its
+documents has neither the effect `AddDocumentContent` nor `SelectResponseDocument` ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The agent applies the
 effects of the results in `ToolCallResultsInputBuilder`, for both paths: the rounds of local tool calls only and the
 job that resolves a mixed batch. The builder is the one place that checks that an effect names a document known at the
-start of the batch or returned by the result, and that a result of an agent instance that does not track its documents has
-neither the effect `AddDocumentContent` nor `SelectResponseDocument`. The input it returns carries the response documents the results selected, and the caller
+start of the batch or returned by the result. The input it returns carries the response documents the results selected, and the caller
 adds its documents to its agent context (`TurnInput.agentContextWithDocuments`); the update is a function of the agent context and the results only.
 No state about the local tool calls is persisted between
 jobs apart from the `kind` and the `rejection` of the calls and the response documents of the agent context. See [ADR 016](../adr/016-runtime-tools.md).

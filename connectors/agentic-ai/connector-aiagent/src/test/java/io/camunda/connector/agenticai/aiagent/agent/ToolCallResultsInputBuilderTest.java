@@ -71,7 +71,7 @@ class ToolCallResultsInputBuilderTest {
     final var handling = DOCUMENT_HANDLING_RESOLVER.resolve(context);
     final var entries =
         answers.stream()
-            .map(answer -> handling.runtimeToolCallEntry(answer.result(), answer.effects()))
+            .map(answer -> handling.runtimeToolCallResult(answer.result(), answer.effects()))
             .toList();
     final var calls =
         entries.stream()
@@ -83,7 +83,9 @@ class ToolCallResultsInputBuilderTest {
               return new ToolCall(id, name, Map.of());
             })
             .toList();
-    return handling.toolCallResultsInput(context, ToolCallBatch.of(calls).withEntries(entries));
+    return new ToolCallResultsInputBuilder()
+        .toolCallResultsInput(
+            context.documents(), ToolCallBatch.of(calls).withEntries(entries), handling);
   }
 
   private final Document first = createDocument("first", "first.txt");
@@ -219,7 +221,7 @@ class ToolCallResultsInputBuilderTest {
                   .isEqualTo(TestDocuments.toolCallDocumentsMetadata(message));
               assertThat(message.content())
                   .containsExactly(
-                      textContent(ToolCallResultsInputBuilder.TOOL_CALL_DOCUMENTS_PREAMBLE),
+                      textContent(UntrackedDocumentHandling.TOOL_CALL_DOCUMENTS_PREAMBLE),
                       textContent(DocumentReferenceXmlTag.from(first, "c1", "alpha").toXml()),
                       DocumentContent.documentContent(first),
                       textContent(DocumentReferenceXmlTag.from(nested, "c3", "gamma").toXml()),

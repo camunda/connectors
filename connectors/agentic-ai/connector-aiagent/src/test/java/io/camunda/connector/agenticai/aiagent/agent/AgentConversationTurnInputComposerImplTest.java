@@ -108,7 +108,9 @@ class AgentConversationTurnInputComposerImplTest {
         .thenAnswer(inv -> inv.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any()))
         .thenReturn(java.util.Optional.empty());
-    composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+    composer =
+        new AgentConversationTurnInputComposerImpl(
+            gatewayToolHandlers, new ToolCallResultsInputBuilder());
     documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
@@ -127,7 +129,7 @@ class AgentConversationTurnInputComposerImplTest {
 
   /** Assembles with the document handling of the agent instance of the turn, like the handler. */
   private TurnInput assemble(CompositionResult.Ready ready) {
-    return composer.assemble(ready, documentHandlingResolver.resolve(ready.agentContext()));
+    return composer.assemble(ready);
   }
 
   /** The input of a result that is ready and has no local tool calls to answer. */
@@ -229,6 +231,35 @@ class AgentConversationTurnInputComposerImplTest {
     // the arrived result is carried on Deferred so the caller can report it early (ADR 011)
     assertThat(((CompositionResult.Deferred) result).arrivedResults())
         .containsExactly(TOOL_CALL_RESULTS.getFirst());
+  }
+
+  @Test
+  void toolResultTurn_missingResults_anArrivedResultWithAnExternalDocumentFailsBeforeDeferring() {
+    var external =
+        new io.camunda.connector.runtime.core.document.ExternalDocument(
+            "https://example.com/report.pdf", "report.pdf", url -> null);
+    var arrived =
+        ToolCallResult.builder()
+            .id(TOOL_CALLS.getFirst().id())
+            .name(TOOL_CALLS.getFirst().name())
+            .content(Map.of("file", external))
+            .build();
+    var input =
+        AgentInput.from(
+            new UserPromptConfiguration("user input", List.of()),
+            DocumentDelivery.CONTENT,
+            List.of(arrived));
+    var history =
+        TurnReconstructor.reconstruct(
+            List.of(userMessage("hi"), assistantMessage("thinking", TOOL_CALLS)));
+
+    assertThatThrownBy(() -> resolve(CONFIG, CTX_WITH_CONVERSATION, history, input))
+        .isInstanceOf(
+            io.camunda.connector.agenticai.aiagent.model.document
+                .UnsupportedDocumentReferenceException.class)
+        .hasMessage(
+            "Only Camunda documents can be passed to the AI Agent, but the result of the tool '%s' contains an external document."
+                .formatted(TOOL_CALLS.getFirst().name()));
   }
 
   @Test
@@ -974,7 +1005,7 @@ class AgentConversationTurnInputComposerImplTest {
   private ToolCallBatch.Entry entryOf(ToolCallResultContent result) {
     return documentHandlingResolver
         .resolve(CTX_WITH_CONVERSATION)
-        .runtimeToolCallEntry(result, List.of());
+        .runtimeToolCallResult(result, List.of());
   }
 
   private CompositionResult.Ready resolveReady(
@@ -1307,7 +1338,7 @@ class AgentConversationTurnInputComposerImplTest {
         };
     return documentHandlingResolver
         .resolve(CTX_WITH_CONVERSATION)
-        .runtimeToolCallEntry(execution.toolCallResult(), effects);
+        .runtimeToolCallResult(execution.toolCallResult(), effects);
   }
 
   @Test
