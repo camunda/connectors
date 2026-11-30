@@ -19,7 +19,7 @@ import org.springframework.context.annotation.Bean;
 @AutoConfiguration
 @ConditionalOnClass(ProxyConfiguration.class)
 @ConditionalOnBooleanProperty(value = "camunda.connector.agenticai.enabled", matchIfMissing = true)
-@EnableConfigurationProperties(AgenticAiHttpProperties.class)
+@EnableConfigurationProperties({AgenticAiHttpProperties.class, AgenticAiToolSchemaProperties.class})
 public class AgenticAiCommonAutoConfiguration {
 
   @Bean
