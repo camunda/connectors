@@ -21,14 +21,21 @@ public class AwsClientSupport {
 
   public static <B extends AwsClientBuilder<B, C>, C extends AutoCloseable> B configureClient(
       B builder, AwsBaseRequest request) {
+    return configureClient(builder, request, AwsHttpProxySupport.fromEnvironment());
+  }
+
+  static <B extends AwsClientBuilder<B, C>, C extends AutoCloseable> B configureClient(
+      B builder, AwsBaseRequest request, AwsHttpProxySupport proxySupport) {
     builder.credentialsProvider(CredentialsProviderSupport.credentialsProvider(request));
     var config = request.getConfiguration();
     if (config != null && config.region() != null && !config.region().isBlank()) {
       builder.region(Region.of(config.region()));
     }
+    URI endpointOverride = null;
     if (config != null && config.endpoint() != null && !config.endpoint().isBlank()) {
-      builder.endpointOverride(URI.create(config.endpoint()));
+      endpointOverride = URI.create(config.endpoint());
+      builder.endpointOverride(endpointOverride);
     }
-    return builder;
+    return proxySupport.configure(builder, endpointOverride);
   }
 }

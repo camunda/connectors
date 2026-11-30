@@ -13,6 +13,7 @@ import io.camunda.connector.api.validation.ConfigurationValidationResult.ErrorCo
 import io.camunda.connector.api.validation.ConfigurationValidator;
 import io.camunda.connector.google.gcs.model.request.Authentication;
 import io.camunda.connector.google.gcs.model.request.GcsCredentialConfiguration;
+import io.camunda.google.supplier.util.GoogleHttpProxySupport;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -82,7 +83,8 @@ public class GcsCredentialValidator implements ConfigurationValidator<GcsCredent
   private static void acquireToken(String jsonKey) throws Exception {
     ServiceAccountCredentials credentials =
         ServiceAccountCredentials.fromStream(
-            new ByteArrayInputStream(jsonKey.getBytes(StandardCharsets.UTF_8)));
+            new ByteArrayInputStream(jsonKey.getBytes(StandardCharsets.UTF_8)),
+            GoogleHttpProxySupport.transportFactory(GoogleHttpProxySupport.environment()));
     credentials.createScoped(List.of(SCOPE)).refresh();
   }
 }

@@ -6,9 +6,12 @@
  */
 package io.camunda.connector.azure.blobstorage.model.core;
 
+import com.azure.core.http.HttpClient;
+import com.azure.core.http.ProxyOptions;
 import com.azure.core.http.rest.Response;
 import com.azure.core.util.BinaryData;
 import com.azure.core.util.Context;
+import com.azure.core.util.HttpClientOptions;
 import com.azure.identity.ClientSecretCredential;
 import com.azure.identity.ClientSecretCredentialBuilder;
 import com.azure.storage.blob.BlobClient;
@@ -32,8 +35,14 @@ import io.camunda.connector.azure.blobstorage.model.request.auth.SASAuthenticati
 import io.camunda.connector.azure.blobstorage.model.response.DownloadResponse;
 import io.camunda.connector.azure.blobstorage.model.response.DownloadResponse.DocumentContent;
 import io.camunda.connector.azure.blobstorage.model.response.UploadResponse;
+import io.camunda.connector.http.client.proxy.EnvironmentProxyConfiguration;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,13 +50,37 @@ public class BlobStorageExecutor {
 
   private static final Logger log = LoggerFactory.getLogger(BlobStorageExecutor.class);
 
+  /**
+   * Built once: an executor is created per execution, and every Azure HTTP client holds its own
+   * connection pool. The PLAIN variables take precedence, the Netty client cannot use a proxy
+   * served over TLS.
+   */
+  private static final Optional<HttpClient> ENVIRONMENT_HTTP_CLIENT =
+      proxiedHttpClient(EnvironmentProxyConfiguration.withPlainProxySupport());
+
   private final Function<DocumentCreationRequest, Document> createDocument;
   private final Authentication authentication;
+  private final Optional<HttpClient> httpClient;
 
   public BlobStorageExecutor(
       Authentication authentication, Function<DocumentCreationRequest, Document> createDocument) {
+    this(authentication, createDocument, ENVIRONMENT_HTTP_CLIENT);
+  }
+
+  BlobStorageExecutor(
+      Authentication authentication,
+      Function<DocumentCreationRequest, Document> createDocument,
+      ProxyConfiguration proxyConfiguration) {
+    this(authentication, createDocument, proxiedHttpClient(proxyConfiguration));
+  }
+
+  private BlobStorageExecutor(
+      Authentication authentication,
+      Function<DocumentCreationRequest, Document> createDocument,
+      Optional<HttpClient> httpClient) {
     this.authentication = authentication;
     this.createDocument = createDocument;
+    this.httpClient = httpClient;
   }
 
   public static BlobStorageExecutor create(
@@ -134,27 +167,55 @@ public class BlobStorageExecutor {
     }
   }
 
-  private BlobContainerClient getClient(String container) {
+  BlobContainerClient getClient(String container) {
     return switch (authentication) {
-      case SASAuthentication sasAuthentication ->
-          new BlobContainerClientBuilder()
-              .endpoint(sasAuthentication.SASUrl())
-              .sasToken(sasAuthentication.SASToken())
-              .containerName(container)
-              .buildClient();
+      case SASAuthentication sasAuthentication -> {
+        var builder =
+            new BlobContainerClientBuilder()
+                .endpoint(sasAuthentication.SASUrl())
+                .sasToken(sasAuthentication.SASToken())
+                .containerName(container);
+        httpClient.ifPresent(builder::httpClient);
+        yield builder.buildClient();
+      }
       case OAuthAuthentication oAuthAuthentication -> {
-        ClientSecretCredential credential =
+        // the Entra ID token request goes through the proxy as well
+        var credentialBuilder =
             new ClientSecretCredentialBuilder()
                 .tenantId(oAuthAuthentication.tenantId())
                 .clientId(oAuthAuthentication.clientId())
-                .clientSecret(oAuthAuthentication.clientSecret())
-                .build();
-        yield new BlobContainerClientBuilder()
-            .endpoint(oAuthAuthentication.accountUrl())
-            .credential(credential)
-            .containerName(container)
-            .buildClient();
+                .clientSecret(oAuthAuthentication.clientSecret());
+        httpClient.ifPresent(credentialBuilder::httpClient);
+        ClientSecretCredential credential = credentialBuilder.build();
+        var builder =
+            new BlobContainerClientBuilder()
+                .endpoint(oAuthAuthentication.accountUrl())
+                .credential(credential)
+                .containerName(container);
+        httpClient.ifPresent(builder::httpClient);
+        yield builder.buildClient();
       }
     };
+  }
+
+  /**
+   * The Azure SDK does not read the {@code CONNECTOR_HTTP(S)_PROXY_*} variables, so the connector
+   * proxy is set on its HTTP client. Empty when no proxy is configured: the SDK keeps its default
+   * client.
+   */
+  private static Optional<HttpClient> proxiedHttpClient(ProxyConfiguration proxyConfiguration) {
+    return proxyConfiguration
+        .getProxyDetails(ProxyConfiguration.SCHEME_HTTPS)
+        .map(details -> {
+          var proxy =
+              new ProxyOptions(
+                  ProxyOptions.Type.HTTP, new InetSocketAddress(details.host(), details.port()));
+          proxy.setNonProxyHosts(
+              NonProxyHosts.getNonProxyHostsPatterns().distinct().collect(Collectors.joining("|")));
+          if (details.hasCredentials()) {
+            proxy.setCredentials(details.user(), details.password());
+          }
+          return HttpClient.createDefault(new HttpClientOptions().setProxyOptions(proxy));
+        });
   }
 }
