@@ -44,7 +44,6 @@ import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.De
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.DiscoverTools;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.ReadyToConverse;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceClient;
-import io.camunda.connector.agenticai.aiagent.agentinstance.HistoryDocuments;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
@@ -595,7 +594,13 @@ class AgentSubProcessRequestHandlerTest {
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(agentContextWithHistory, List.of(arrivedResult)));
     when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
-        .thenReturn(new CompositionResult.Deferred(List.of(arrivedResult)));
+        .thenReturn(
+            new CompositionResult.Deferred(
+                List.of(
+                    new ToolCallBatch.Entry(
+                        ToolCallResultContent.from(arrivedResult),
+                        ArrivedResultDocuments.none(),
+                        List.of()))));
 
     // when
     final var response = requestHandler.handleRequest(agentExecutionContext);
@@ -610,8 +615,7 @@ class AgentSubProcessRequestHandlerTest {
     final ArgumentCaptor<List<ToolCallResultContent>> resultsCaptor =
         ArgumentCaptor.forClass(List.class);
     verify(agentInstanceClient)
-        .applyToolCallResults(
-            eq(agentExecutionContext), any(), any(), resultsCaptor.capture(), any());
+        .applyToolCallResults(eq(agentExecutionContext), any(), resultsCaptor.capture(), any());
     assertThat(resultsCaptor.getValue()).containsExactly(ToolCallResultContent.from(arrivedResult));
   }
 
@@ -1977,10 +1981,14 @@ class AgentSubProcessRequestHandlerTest {
                 CONTEXT_WITH_DOCUMENTS,
                 TestDocuments.documentHandlingResolver().resolve(CONTEXT_WITH_DOCUMENTS),
                 ToolCallBatch.of(List.of())));
+    final var messageWithDocument =
+        UserMessage.builder()
+            .content(List.of(AgentDocumentContent.of(AgentDocumentId.of(document))))
+            .build();
     when(agentInputComposer.assemble(any()))
         .thenReturn(
             new TurnInput(
-                List.of(USER_MESSAGE),
+                List.of(messageWithDocument),
                 List.of(
                     AgentDocument.of(document, AgentDocumentOrigin.toolCall("search", "call-1")))));
     when(agentInitializer.initializeAgent(agentExecutionContext))
@@ -2001,13 +2009,18 @@ class AgentSubProcessRequestHandlerTest {
         });
     assertThat(response.variables().get("agentContext")).isEqualTo(context);
 
-    // the agent instance history is written with the agent documents of the turn
-    final var startDocuments = ArgumentCaptor.forClass(HistoryDocuments.class);
+    // the agent instance history view is rendered with the agent documents of the turn
+    @SuppressWarnings("unchecked")
+    final ArgumentCaptor<List<Message>> startView = ArgumentCaptor.forClass(List.class);
     verify(agentInstanceClient)
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), startDocuments.capture(), any(), any(), any());
-    assertThat(startDocuments.getValue().documents().find(AgentDocumentId.of(document)))
-        .isPresent();
+            eq(agentExecutionContext), any(), any(), startView.capture(), any(), any(), any());
+    assertThat(((UserMessage) startView.getValue().getFirst()).content())
+        .filteredOn(DocumentContent.class::isInstance)
+        .singleElement()
+        .satisfies(block ->
+            assertThat(AgentDocumentId.of(((DocumentContent) block).document()))
+                .isEqualTo(AgentDocumentId.of(document)));
   }
 
   @Test
@@ -2126,13 +2139,24 @@ class AgentSubProcessRequestHandlerTest {
                         TextContent.textContent("Created the report."),
                         TextContent.textContent(TestDocuments.handleText(NEW_REPORT))));
 
-    // the history of the second round is written with the agent documents that holds the document
-    final var startDocuments = ArgumentCaptor.forClass(HistoryDocuments.class);
+    // the history view of the second round is rendered with the agent documents that hold the
+    // document
+    @SuppressWarnings("unchecked")
+    final ArgumentCaptor<List<Message>> startViews = ArgumentCaptor.forClass(List.class);
     verify(agentInstanceClient, times(2))
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), startDocuments.capture(), any(), any(), any());
-    assertThat(startDocuments.getAllValues().get(0).documents().all()).isEmpty();
-    assertThat(startDocuments.getAllValues().get(1).documents().all()).hasSize(1);
+            eq(agentExecutionContext), any(), any(), startViews.capture(), any(), any(), any());
+    assertThat(startViews.getAllValues().get(0)).containsExactly(USER_MESSAGE);
+    assertThat(
+            ((ToolCallResultMessage) startViews.getAllValues().get(1).getFirst())
+                .results()
+                .getFirst()
+                .content())
+        .filteredOn(DocumentContent.class::isInstance)
+        .singleElement()
+        .satisfies(block ->
+            assertThat(AgentDocumentId.of(((DocumentContent) block).document()))
+                .isEqualTo(AgentDocumentId.of(NEW_REPORT)));
   }
 
   @Test

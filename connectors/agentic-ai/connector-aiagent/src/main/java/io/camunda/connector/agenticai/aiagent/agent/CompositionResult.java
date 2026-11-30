@@ -8,7 +8,6 @@ package io.camunda.connector.agenticai.aiagent.agent;
 
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
-import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import java.util.List;
 
 /** Whether the next turn can be composed, as resolved by AgentConversationTurnInputComposer. */
@@ -17,13 +16,14 @@ public sealed interface CompositionResult {
   /**
    * No messages ready yet — wait for more tool results before proceeding.
    *
-   * @param arrivedResults the tool call results that have arrived from the process so far for the
-   *     pending turn, already correlated to a tool call this turn is waiting on and gateway
-   *     (MCP/A2A) transformed
+   * @param arrivedEntries the entries of the tool call results that have arrived from the process
+   *     so far for the pending turn, in call order: already correlated to a tool call this turn is
+   *     waiting on, gateway (MCP/A2A) transformed and turned into their stored form and their
+   *     documents by the document handling of the agent instance
    */
-  record Deferred(List<ToolCallResult> arrivedResults) implements CompositionResult {
+  record Deferred(List<ToolCallBatch.Entry> arrivedEntries) implements CompositionResult {
     public Deferred {
-      arrivedResults = List.copyOf(arrivedResults);
+      arrivedEntries = List.copyOf(arrivedEntries);
     }
   }
 

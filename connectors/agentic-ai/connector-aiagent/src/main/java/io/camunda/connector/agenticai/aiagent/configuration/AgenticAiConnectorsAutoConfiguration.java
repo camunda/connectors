@@ -151,8 +151,8 @@ public class AgenticAiConnectorsAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public AgentInstanceHistoryMapper aiAgentInstanceHistoryMapper(
-      GatewayToolHandlerRegistry gatewayToolHandlers, ObjectHandleRenderer objectHandleRenderer) {
-    return new AgentInstanceHistoryMapper(gatewayToolHandlers, objectHandleRenderer);
+      GatewayToolHandlerRegistry gatewayToolHandlers) {
+    return new AgentInstanceHistoryMapper(gatewayToolHandlers);
   }
 
   @Bean

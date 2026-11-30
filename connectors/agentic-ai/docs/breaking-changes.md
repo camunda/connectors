@@ -213,8 +213,8 @@ client in its properties does not start.
 - `CompositionResult` has the variants `Deferred`, `NoInput` and `Ready`. `NextTurn` is removed; its messages are in
   `TurnInput`, with the documents that enter the conversation with it and the response documents the runtime tool results
   select; the request handler adds its documents to the agent context it persists (`TurnInput.agentContextWithDocuments`). `Ready` holds the agent context, the `DocumentHandling` that `resolve` was called with, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
-  of a turn without tool call results, and the event messages. `Deferred.arrivedResults` holds only the results that
-  arrived from the process.
+  of a turn without tool call results, and the event messages. `Deferred.arrivedEntries` holds only the entries of the
+  results that arrived from the process, in their stored form and with their documents.
 
 `AgentResponseHandler.createResponse(AgentConversation)` keeps its signature. The tool calls of the response must be the
 process tool calls of the last turn (`AgentConversationTurn.processToolCalls()`): the agent produces the tool call
@@ -246,21 +246,21 @@ Migration: none for the handler of an instance without the feature. A handler wh
 
 ### Agent instance client and mappers
 
-- `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take the `HistoryDocuments` of the job right after the
-  agent instance key. Build it with `HistoryDocuments.of(executionContext, agentContext)`: it holds whether the agent
-  instance tracks its documents, which decides how the documents of the messages are shown, its agent documents and the
-  document restorer of the job. The agent documents of an instance that tracks them are what document handles are
-  expanded with.
-- `AgentInstanceClient.applyToolCallResults` takes `List<ToolCallResultContent>` instead of `List<ToolCallResult>`;
-  convert with `ToolCallResultContent.from(result)`.
+- `AgentInstanceClient.applyTurnStart` takes the history view of the input messages of the turn, a `List<Message>`,
+  right after the agent instance key, and writes it instead of the input messages of the turn. The request handler
+  renders it with `DocumentHandling.historyView`: for an agent instance that tracks its documents every document is its
+  handle followed by its document block, for one that does not the view is the stored message. The client reads no
+  document setting and renders no document.
+- `AgentInstanceClient.applyToolCallResults` takes the history view of the results, a `List<ToolCallResultContent>`,
+  instead of `List<ToolCallResult>`, rendered the same way.
 - `AgentInstanceToolMapper` and `AgentInstanceHistoryMapper` keep their API. A runtime tool, decided by
   `ToolDefinition.kind()`, and a local tool call and its result, decided by `ToolCall.isLocal()` (a runtime tool call or
   a rejected call), are reported without an element id.
-- `AgentInstanceHistoryMapper`: the constructor takes an `ObjectHandleRenderer`, and `inputHistoryItems` takes the
-  `HistoryDocuments` of the job.
+  `AgentInstanceHistoryMapper.inputHistoryItems` maps the history view of a message.
 
-Migration: if you implement or decorate `AgentInstanceClient.applyTurnStart` or `applyToolCallResults`, take the
-`HistoryDocuments` and convert the tool call results as described above. Most
+Migration: if you implement or decorate `AgentInstanceClient.applyTurnStart` or `applyToolCallResults`, write the
+history view you get; to build one yourself, call `DocumentHandling.historyView` with the messages, or convert a
+`ToolCallResult` with `ToolCallResultContent.from(result)` for an agent instance that does not track its documents. Most
 extensions should keep `CamundaAgentInstanceClient` and the mappers and decorate them instead.
 
 ### Replaceable bean constructors

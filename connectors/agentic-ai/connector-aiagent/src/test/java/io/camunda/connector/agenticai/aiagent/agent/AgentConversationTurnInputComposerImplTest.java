@@ -132,6 +132,13 @@ class AgentConversationTurnInputComposerImplTest {
     return composer.assemble(ready);
   }
 
+  /** The stored results of the entries a deferred result carries, in call order. */
+  private static List<ToolCallResultContent> arrivedResultsOf(CompositionResult result) {
+    assertThat(result).isInstanceOf(CompositionResult.Deferred.class);
+    return ((CompositionResult.Deferred) result)
+        .arrivedEntries().stream().map(ToolCallBatch.Entry::result).toList();
+  }
+
   /** The input of a result that is ready and has no local tool calls to answer. */
   private TurnInput inputOf(CompositionResult result) {
     assertThat(result).isInstanceOf(CompositionResult.Ready.class);
@@ -229,8 +236,8 @@ class AgentConversationTurnInputComposerImplTest {
     var result = resolve(CONFIG, CTX_WITH_CONVERSATION, history, input);
     assertThat(result).isInstanceOf(CompositionResult.Deferred.class);
     // the arrived result is carried on Deferred so the caller can report it early (ADR 011)
-    assertThat(((CompositionResult.Deferred) result).arrivedResults())
-        .containsExactly(TOOL_CALL_RESULTS.getFirst());
+    assertThat(arrivedResultsOf(result))
+        .containsExactly(ToolCallResultContent.from(TOOL_CALL_RESULTS.getFirst()));
   }
 
   @Test
@@ -277,8 +284,8 @@ class AgentConversationTurnInputComposerImplTest {
     var history = TurnReconstructor.reconstruct(storedMessages);
     var result = resolve(CONFIG, CTX_WITH_CONVERSATION, history, input);
     assertThat(result).isInstanceOf(CompositionResult.Deferred.class);
-    assertThat(((CompositionResult.Deferred) result).arrivedResults())
-        .containsExactly(TOOL_CALL_RESULTS.getFirst());
+    assertThat(arrivedResultsOf(result))
+        .containsExactly(ToolCallResultContent.from(TOOL_CALL_RESULTS.getFirst()));
   }
 
   @Test
@@ -458,8 +465,8 @@ class AgentConversationTurnInputComposerImplTest {
     var result = resolve(config, CTX_WITH_CONVERSATION, history, input);
 
     assertThat(result).isInstanceOf(CompositionResult.Deferred.class);
-    assertThat(((CompositionResult.Deferred) result).arrivedResults())
-        .containsExactly(TOOL_CALL_RESULTS.getFirst());
+    assertThat(arrivedResultsOf(result))
+        .containsExactly(ToolCallResultContent.from(TOOL_CALL_RESULTS.getFirst()));
   }
 
   @Test
@@ -485,8 +492,8 @@ class AgentConversationTurnInputComposerImplTest {
     var result = resolve(config, CTX_WITH_CONVERSATION, history, input);
 
     assertThat(result).isInstanceOf(CompositionResult.Deferred.class);
-    assertThat(((CompositionResult.Deferred) result).arrivedResults())
-        .containsExactly(TOOL_CALL_RESULTS.getFirst());
+    assertThat(arrivedResultsOf(result))
+        .containsExactly(ToolCallResultContent.from(TOOL_CALL_RESULTS.getFirst()));
   }
 
   @Test
@@ -1161,7 +1168,7 @@ class AgentConversationTurnInputComposerImplTest {
     var result = resolve(CONFIG, CTX_WITH_CONVERSATION, historyWith(MIXED_CALLS), inputWith());
 
     assertThat(result).isInstanceOf(CompositionResult.Deferred.class);
-    assertThat(((CompositionResult.Deferred) result).arrivedResults()).isEmpty();
+    assertThat(arrivedResultsOf(result)).isEmpty();
   }
 
   @Test
@@ -1189,7 +1196,7 @@ class AgentConversationTurnInputComposerImplTest {
     // "fedcba" is still running: wait for it, the runtime tool call is not reported with the
     // arrivals
     assertThat(result).isInstanceOf(CompositionResult.Deferred.class);
-    assertThat(((CompositionResult.Deferred) result).arrivedResults()).containsExactly(thirdResult);
+    assertThat(arrivedResultsOf(result)).containsExactly(ToolCallResultContent.from(thirdResult));
   }
 
   @Test

@@ -68,10 +68,8 @@ connector runtime rejects (see the schema versions under
 is derived from the `documents` feature and not persisted. The request handler resolves the `DocumentHandling` of the
 instance once per job (`DocumentHandlingResolver.resolve` in `connector-aiagent`). The handling checks the tools offered
 in the job: an instance that does not track its documents takes no document, so the job fails for an offered tool with
-a document parameter. The composer, the local tool call executor, the input of the tool call results and the expansion
-before the model call use the handling. The history mapper, an entry point of its own, decides once for each message it
-maps, on the `tracksDocuments` of the `HistoryDocuments` of the job. None of the others reads the feature or takes a
-`boolean`.
+a document parameter. The composer, the local tool call executor, the input of the tool call results, the expansion
+before the model call and the history view of the agent instance history use the handling.
 
 ## Document type naming
 
@@ -80,7 +78,7 @@ entries, and a failure about an entry (`AgentDocument`, `AgentDocumentId`, `Agen
 `AgentDocumentContent`, `AgentDocuments`, `AgentDocumentIdCollisionException`, `UnexpandedAgentDocumentException`). A
 type for any document of the SDK or for a setting of the instance and its behavior keeps the `Document` prefix
 (`DocumentContent`, `DocumentHandling`, `DocumentDelivery`). A class that does work is named by its task (`DocumentExpander`,
-`DocumentRestorer`), and a type of another concept by that concept (`HistoryDocuments`). The word "handle" is the JSON
+`DocumentRestorer`). The word "handle" is the JSON
 object the model reads (`AgentDocumentHandle`), never the SDK `DocumentReference`.
 
 ## AgentExecutionContext (the transient request context)

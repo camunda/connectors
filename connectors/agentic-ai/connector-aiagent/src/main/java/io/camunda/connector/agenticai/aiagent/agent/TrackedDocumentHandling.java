@@ -15,8 +15,13 @@ import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
+import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
@@ -31,8 +36,10 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentFactory;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The document handling of an agent instance that tracks its documents: a document becomes an
@@ -121,6 +128,90 @@ final class TrackedDocumentHandling implements DocumentHandling {
   public ConversationSnapshot forModel(
       ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
     return documentExpander.expand(window, agentContext.documents(), documentFactory);
+  }
+
+  @Override
+  public List<Message> historyView(
+      List<Message> messages, AgentContext agentContext, DocumentFactory documentFactory) {
+    return messages.stream()
+        .map(message -> historyView(message, agentContext.documents(), documentFactory))
+        .toList();
+  }
+
+  private Message historyView(
+      Message message, AgentDocuments documents, DocumentFactory documentFactory) {
+    return switch (message) {
+      case UserMessage userMessage ->
+          userMessage.withContent(historyView(userMessage.content(), documents, documentFactory));
+      case ToolCallResultMessage resultMessage ->
+          resultMessage.withResults(
+              resultMessage.results().stream()
+                  .map(result ->
+                      result.withContent(historyView(result.content(), documents, documentFactory)))
+                  .toList());
+      default -> message;
+    };
+  }
+
+  /**
+   * The content as the model reads it, with the document blocks. A document is its handle as an
+   * object block of its own, the same handle the model gets. Where the document enters the
+   * conversation the handle is followed by the document block; a document nested in an object is
+   * replaced by its handle object, as the model gets it, and its documents follow the object, each
+   * once. Text is shown as it is, also when it holds a handle.
+   */
+  private List<Content> historyView(
+      List<Content> contents, AgentDocuments documents, DocumentFactory documentFactory) {
+    final var view = new ArrayList<Content>();
+    for (final var content : contents) {
+      switch (content) {
+        case DocumentContent documentContent ->
+            addDocument(
+                view,
+                AgentDocumentHandle.of(documentContent.document()),
+                documentContent.document());
+        case AgentDocumentContent block ->
+            addDocument(
+                view,
+                AgentDocumentHandle.of(documents, block.id()),
+                documents
+                    .find(block.id())
+                    .map(found -> found.toDocument(documentFactory))
+                    .orElse(null));
+        case ObjectContent objectContent -> addObject(view, objectContent);
+        case TextContent textContent -> view.add(textContent);
+        case ReasoningContent reasoningContent -> view.add(reasoningContent);
+        case ProviderContent providerContent -> view.add(providerContent);
+      }
+    }
+    return List.copyOf(view);
+  }
+
+  private void addDocument(
+      List<Content> view, AgentDocumentHandle handle, @Nullable Document document) {
+    view.add(ObjectContent.objectContent(objectHandleRenderer.tree(handle)));
+    if (document != null) {
+      view.add(documentBlock(document));
+    }
+  }
+
+  private void addObject(List<Content> view, ObjectContent objectContent) {
+    final var rendered = objectHandleRenderer.render(objectContent.content());
+    if (rendered.documents().isEmpty()) {
+      view.add(objectContent);
+      return;
+    }
+    view.add(ObjectContent.objectContent(rendered.tree()));
+    final var shownIds = new HashSet<AgentDocumentId>();
+    for (final var document : rendered.documents()) {
+      if (shownIds.add(AgentDocumentId.of(document))) {
+        view.add(documentBlock(document));
+      }
+    }
+  }
+
+  private static DocumentContent documentBlock(Document document) {
+    return DocumentContent.documentContent(document);
   }
 
   /**

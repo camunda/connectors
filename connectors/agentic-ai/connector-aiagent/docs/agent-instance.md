@@ -72,10 +72,10 @@ batched `update()` mechanism).
   text is reported as it is, also when it holds a handle. The answer of `c8__load_document` is the one text block the agent
   writes, which a consumer shows as the first block of the result. The message that follows the tool results is reported as
   its preamble text and, per delivered document, the handle object and its document block.
-  `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take the `HistoryDocuments` of the job (whether the
-  agent instance tracks its documents, its agent documents and the document restorer of the job): whether the instance
-  tracks its documents decides what the history shows, and the agent documents of an instance that tracks them are what
-  the handles are expanded with. An agent instance that does not track its documents reports texts as they are.
+  The core renders this history view (`DocumentHandling.historyView`, against the agent documents of the job), and
+  `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take it and write it as it is; the client and the
+  history mapper read no document setting and render no document. An agent instance that does not track its documents
+  reports its messages as they are stored.
 - An `ASSISTANT` item's content blocks preserve the order the model produced them in because
   `AgentInstanceHistoryMapper.assistantContent` maps the source list directly. An assistant message
   with neither text/object/etc.
@@ -169,7 +169,9 @@ See [`agentic-loop.md`](../../docs/architecture/agentic-loop.md#concurrency-chal
 **Streamed early (ADR 011).** `applyToolCallResults` fires from `BaseAgentRequestHandler.converse`'s
 `Deferred` branch — before the turn's tool-call batch is complete — reporting whichever results have
 arrived so far as a batched, status-less `update()`, one `TOOL_RESULT` item per result, same mapping
-as above. Its iteration key (`previousTurn.iterationKey() + 1`) is best-effort, not authoritative — the
+as above. The handler renders their history view with the same function as the turn start, against the agent documents
+of the job with the documents of the arrived results registered in call order, in memory only, so both writes carry the
+same item. Its iteration key (`previousTurn.iterationKey() + 1`) is best-effort, not authoritative — the
 batch-complete write's key is. `applyTurnStart` writes these items again once the batch
 completes; the engine deduplicates them by `historyItemId` (camunda/camunda#58792), so no duplicate row remains. See
 [`agentic-loop.md`](../../docs/architecture/agentic-loop.md#what-happens-when-tools-complete) and

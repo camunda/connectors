@@ -13,6 +13,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
 import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
+import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
@@ -152,6 +153,13 @@ final class UntrackedDocumentHandling implements DocumentHandling {
   public ConversationSnapshot forModel(
       ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
     return window;
+  }
+
+  /** The messages as they are stored. */
+  @Override
+  public List<Message> historyView(
+      List<Message> messages, AgentContext agentContext, DocumentFactory documentFactory) {
+    return List.copyOf(messages);
   }
 
   /** The entry of an arrived result, without effects: the instance supports none. */

@@ -12,7 +12,9 @@ import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
+import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
+import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
@@ -130,4 +132,54 @@ public sealed interface DocumentHandling
    */
   ConversationSnapshot forModel(
       ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory);
+
+  /**
+   * The history view of messages: what the agent instance history shows for each message, in the
+   * content types of the conversation and in the order of {@code messages}. A view message keeps
+   * the id of its message and a view result the id of its result. The view of a message depends
+   * only on the message and the documents of {@code agentContext}.
+   *
+   * <p>For an instance that tracks its documents, every document is its handle as an object block,
+   * followed by its document block where it enters the conversation; a document nested in an object
+   * is replaced by its handle object and its document blocks follow the object. For an instance
+   * that does not track its documents, the view is the message.
+   *
+   * @param agentContext the agent context with the documents of the messages registered, which the
+   *     handles are read from
+   * @param documentFactory the document factory of the job, which restores the documents in the
+   *     document store of the physical tenant of the job
+   */
+  List<Message> historyView(
+      List<Message> messages, AgentContext agentContext, DocumentFactory documentFactory);
+
+  /**
+   * The history view of the results that arrived in a job that ends in a deferred completion: the
+   * results of the {@link #historyView} of one tool call result message with {@code results},
+   * against {@code agentContext} with {@code documents} registered in memory, in the order of
+   * {@code results}. The view of each result equals the result item that the start of the turn
+   * writes for it; the derived items are written only at the start of the turn, under their stable
+   * id.
+   *
+   * @param results the arrived results in their stored form, in call order
+   * @param documents the documents of the arrived results, in call order
+   * @param agentContext the agent context of the job, which the documents are registered in
+   * @param documentFactory the document factory of the job, which restores the documents in the
+   *     document store of the physical tenant of the job
+   */
+  default List<ToolCallResultContent> historyViewOfArrivedResults(
+      List<ToolCallResultContent> results,
+      List<AgentDocument> documents,
+      AgentContext agentContext,
+      DocumentFactory documentFactory) {
+    final var view =
+        historyView(
+            List.of(ToolCallResultMessage.builder().results(results).build()),
+            agentContext.withDocuments(agentContext.documents().register(documents)),
+            documentFactory);
+    return view.stream()
+        .filter(ToolCallResultMessage.class::isInstance)
+        .map(ToolCallResultMessage.class::cast)
+        .flatMap(message -> message.results().stream())
+        .toList();
+  }
 }

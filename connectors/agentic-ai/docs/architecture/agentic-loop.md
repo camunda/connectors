@@ -302,7 +302,7 @@ assistant message against them (`ProcessToolCallResults(arrivedResults, complete
   calls of runtime tools are its unanswered calls; the handler executes them (`LocalToolCallExecutor`), and `assemble` builds the `ToolCallResultMessage` from the batch in
   call order (`ToolCallResultsInputBuilder.toolCallResultsInput`, which asks the document handling the `Ready` carries for the document message of the batch) and applies the effects of the runtime tool results ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The builder does not know where a result came from
 - If missing and NOT interrupting: `complete` is `false`; `arrivedResults` holds only the process
-  results that arrived so far → `resolve` returns `CompositionResult.Deferred(arrivedResults)`
+  results that arrived so far → `resolve` returns `CompositionResult.Deferred` with their entries
   (ADR 011) → handler reports them to agent instance history and completes as a no-op. The agent adds the tool call results of
   the local tool calls only when the results of the process are complete, so an incomplete job executes no runtime tool
   and writes nothing about it
@@ -380,18 +380,21 @@ throws a `ConnectorException` with `ERROR_CODE_NO_USER_MESSAGE_CONTENT`.
 
 ### Streaming Arrived Results to Agent Instance History (ADR 011)
 
-`CompositionResult.Deferred` carries `arrivedResults`: the tool call results correlated and
+`CompositionResult.Deferred` carries `arrivedEntries`: the entries of the tool call results correlated and
 gateway-transformed by `AgentConversationTurnInputComposerImpl.resolveProcessToolCallResults`
-before it determined the batch was still incomplete. `BaseAgentRequestHandler.reportArrivedToolCallResults`
-reports these to agent instance history via `AgentInstanceClient.applyToolCallResults`
+before it determined the batch was still incomplete, in their stored form and with their documents.
+`BaseAgentRequestHandler.reportArrivedToolCallResults` renders their history view
+(`DocumentHandling.historyViewOfArrivedResults`) against the agent documents of the job with the documents of the
+entries registered in memory, and
+reports it to agent instance history via `AgentInstanceClient.applyToolCallResults`
 before completing the job, so history shows progress before the slowest tool call in a turn
 finishes — instead of only once the whole batch completes and `proceed()` runs. See
 [ADR 011](../adr/011-stream-tool-call-results-to-agent-instance-history.md) for the full design.
 
 - **Correlation and gateway (MCP/A2A) transformation happen once**, in the composer, for both the
   `Deferred` and `Ready` paths. A stray or redelivered id that doesn't correlate to a tool call
-  the turn is waiting on never makes it into `arrivedResults`.
-- **Written once per job that still observes it.** `arrivedResults` is the full cumulative
+  the turn is waiting on never makes it into `arrivedEntries`.
+- **Written once per job that still observes it.** `arrivedEntries` is the full cumulative
   correlated set on every call, since Zeebe's `toolCallResults` variable is cumulative across jobs
   ([What Happens When Tools Complete](#what-happens-when-tools-complete)) and there is no state to track what an earlier job already reported. A result that arrives
   while other tool calls in the same turn are still outstanding is reported by every subsequent
@@ -400,7 +403,7 @@ finishes — instead of only once the whole batch completes and `proceed()` runs
   The engine deduplicates the repeats by `historyItemId`, so the history holds each result once.
 - **No new persisted state.** The `Deferred` path touches neither `AgentContext` nor the
   `ConversationStore` — reporting to agent instance history is its only side effect.
-- **The tool call results of the local tool calls are not part of `arrivedResults`.** They are not awaited and not
+- **The tool call results of the local tool calls are not part of `arrivedEntries`.** They are not awaited and not
   written by an incomplete job; they are reported with the turn start that carries them (see [`agent-instance.md`](../../connector-aiagent/docs/agent-instance.md#conversation-history-items)).
 - **Strict failure.** This call runs before job completion, synchronously, like every other
   `AgentInstanceClient` write since [ADR 013](../adr/013-unified-agent-instance-turn-updates.md) — a

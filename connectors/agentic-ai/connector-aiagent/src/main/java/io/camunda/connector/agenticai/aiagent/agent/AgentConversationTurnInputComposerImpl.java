@@ -105,7 +105,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
       // either we have all results or we interrupted the missing tool calls
       // if incomplete, we wait on further tool call results to be added
       if (!processResults.complete()) {
-        return new CompositionResult.Deferred(processResults.arrivedResults());
+        return new CompositionResult.Deferred(processEntries);
       }
 
       var batch = ToolCallBatch.of(previousTurn.toolCalls()).withEntries(processEntries);

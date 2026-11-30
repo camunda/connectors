@@ -197,8 +197,8 @@ High-frequency traps (detail behind each link):
 - **Agent instance features gate behavior per instance**: never add one to an existing context. Whether an instance
   tracks its documents (`AgentContext.tracksDocuments()`) is fixed when it is created. The request handler resolves the
   `DocumentHandling` of the instance once per job (`DocumentHandlingResolver`), and the steps call it instead of reading
-  the fact. The agent instance history gets the fact through `HistoryDocuments`, which the request handler builds from
-  the agent context. Gate a new public format or persisted state on an agent instance feature and keep the legacy path
+  the fact. The agent instance history gets the history view that the handling renders (`DocumentHandling.historyView`)
+  and never reads the fact. Gate a new public format or persisted state on an agent instance feature and keep the legacy path
   covered by `LegacyDocumentConversationTest`; tool call admission is the one exception.
   [`data-model.md`](aiagent-model/docs/data-model.md), [ADR 016](docs/adr/016-runtime-tools.md),
   [ADR 018](docs/adr/018-document-flow.md), [ADR 021](docs/adr/021-document-handling-per-agent-instance.md).
