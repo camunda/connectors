@@ -366,6 +366,10 @@ implementation (see `BuiltInConversationContextSubtypes`). A broken provider ent
 level and skipped; it never disables the other subtypes. For a custom store outside this module,
 see [camunda-agentic-ai-customizations](https://github.com/maff/camunda-agentic-ai-customizations).
 
+A store in this repository adds a subclass of `ConversationStoreToolCallAdmissionTest`. The subclass
+supplies the store and an execution context, and the test checks that the kind and the rejection of a
+tool call survive store and load.
+
 ### Add a runtime tool
 
 > **Experimental.** The runtime tool SPI (`RuntimeTool`, `RuntimeToolCall`, `RuntimeToolContext`,
