@@ -10,14 +10,11 @@ import com.google.api.client.googleapis.GoogleUtils;
 import com.google.api.client.http.javanet.ConnectionFactory;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.auth.http.HttpTransportFactory;
-import io.camunda.connector.http.client.client.jdk.proxy.JdkProxyAuthenticator;
-import io.camunda.connector.http.client.client.jdk.proxy.JdkProxySelector;
+import io.camunda.connector.http.client.client.jdk.proxy.HttpUrlConnectionProxySupport;
 import io.camunda.connector.http.client.proxy.EnvironmentProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.io.IOException;
 import java.net.HttpURLConnection;
-import java.net.Proxy;
-import java.net.URISyntaxException;
 import java.security.GeneralSecurityException;
 
 /**
@@ -51,22 +48,6 @@ public final class GoogleHttpProxySupport {
   }
 
   static ConnectionFactory connectionFactory(ProxyConfiguration proxyConfiguration) {
-    var proxySelector = new JdkProxySelector(proxyConfiguration);
-    var proxyAuthenticator = new JdkProxyAuthenticator(proxyConfiguration);
-    return url -> {
-      Proxy proxy;
-      try {
-        proxy = proxySelector.select(url.toURI()).getFirst();
-      } catch (URISyntaxException e) {
-        throw new IOException("Invalid URL: " + url, e);
-      }
-      if (proxy.type() == Proxy.Type.DIRECT) {
-        // no connector proxy for this URL: keep honoring the JVM proxy settings
-        return (HttpURLConnection) url.openConnection();
-      }
-      var connection = (HttpURLConnection) url.openConnection(proxy);
-      connection.setAuthenticator(proxyAuthenticator);
-      return connection;
-    };
+    return new HttpUrlConnectionProxySupport(proxyConfiguration)::open;
   }
 }

@@ -6,13 +6,11 @@
  */
 package io.camunda.connectors.soap.client;
 
-import io.camunda.connector.http.client.client.jdk.proxy.JdkProxyAuthenticator;
-import io.camunda.connector.http.client.client.jdk.proxy.JdkProxySelector;
+import io.camunda.connector.http.client.client.jdk.proxy.HttpUrlConnectionProxySupport;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.Proxy;
-import java.net.URISyntaxException;
 import java.net.URL;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 
@@ -23,28 +21,14 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
  */
 class ProxiedClientHttpRequestFactory extends SimpleClientHttpRequestFactory {
 
-  private final JdkProxySelector proxySelector;
-  private final JdkProxyAuthenticator proxyAuthenticator;
+  private final HttpUrlConnectionProxySupport proxySupport;
 
   ProxiedClientHttpRequestFactory(ProxyConfiguration proxyConfiguration) {
-    this.proxySelector = new JdkProxySelector(proxyConfiguration);
-    this.proxyAuthenticator = new JdkProxyAuthenticator(proxyConfiguration);
+    this.proxySupport = new HttpUrlConnectionProxySupport(proxyConfiguration);
   }
 
   @Override
   protected HttpURLConnection openConnection(URL url, Proxy ignored) throws IOException {
-    Proxy proxy;
-    try {
-      proxy = proxySelector.select(url.toURI()).getFirst();
-    } catch (URISyntaxException e) {
-      throw new IOException("Invalid service URL: " + url, e);
-    }
-    if (proxy.type() == Proxy.Type.DIRECT) {
-      // no connector proxy for this URL: keep honoring the JVM proxy settings
-      return super.openConnection(url, null);
-    }
-    HttpURLConnection connection = super.openConnection(url, proxy);
-    connection.setAuthenticator(proxyAuthenticator);
-    return connection;
+    return proxySupport.open(url);
   }
 }

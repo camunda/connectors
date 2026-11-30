@@ -39,7 +39,12 @@ class BlobStorageExecutorProxyTest {
    * for the first request to reach the proxy.
    */
   private void callContainer(Authentication authentication) throws InterruptedException {
-    var executor = new BlobStorageExecutor(authentication, request -> null, viaTestProxy());
+    callContainer(authentication, viaTestProxy());
+  }
+
+  private void callContainer(Authentication authentication, ProxyConfiguration configuration)
+      throws InterruptedException {
+    var executor = new BlobStorageExecutor(authentication, request -> null, configuration);
     Thread call =
         Thread.ofVirtual()
             .start(() -> catchThrowable(() -> executor.getClient("container").exists()));
@@ -67,5 +72,18 @@ class BlobStorageExecutorProxyTest {
     assertThat(proxy.requestLines())
         .isNotEmpty()
         .allMatch(l -> l.startsWith("CONNECT login.microsoftonline.com:443"));
+  }
+
+  @Test
+  void httpSasEndpointUsesTheHttpProxy() throws Exception {
+    ProxyConfiguration httpOnly =
+        protocol ->
+            "http".equals(protocol)
+                ? Optional.of(new ProxyDetails("http", proxy.host(), proxy.port(), null, null))
+                : Optional.empty();
+
+    callContainer(new SASAuthentication("sv=2024&sig=x", "http://blob.invalid"), httpOnly);
+
+    assertThat(proxy.requestLines()).isNotEmpty().allMatch(l -> l.contains("blob.invalid"));
   }
 }
