@@ -39,6 +39,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.api.document.Document;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -48,14 +49,13 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.assertj.core.api.InstanceOfAssertFactories;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -123,9 +123,14 @@ class ChatMessageConverterTest {
 
   @Mock private ToolCallConverter toolCallConverter;
   @Mock private ContentConverter contentConverter;
-  @Spy private ObjectMapper objectMapper = new ObjectMapper();
 
-  @InjectMocks private ChatMessageConverterImpl chatMessageConverter;
+  private ChatMessageConverterImpl chatMessageConverter;
+
+  @BeforeEach
+  void setUp() {
+    chatMessageConverter =
+        new ChatMessageConverterImpl(contentConverter, toolCallConverter, new ObjectMapper());
+  }
 
   @Test
   void fromSystemMessage_withSingleTextContent_returnsSystemMessage() {
@@ -577,7 +582,7 @@ class ChatMessageConverterTest {
 
     assertThat(result.metadata()).containsKey("timestamp");
     assertThat((ZonedDateTime) result.metadata().get("timestamp"))
-        .isCloseTo(ZonedDateTime.now(), within(1, ChronoUnit.SECONDS));
+        .isCloseTo(ZonedDateTime.now(ZoneId.systemDefault()), within(1, ChronoUnit.SECONDS));
     assertThat(result.metadata()).containsKey("framework");
     assertThat(result.metadata().get("framework"))
         .asInstanceOf(InstanceOfAssertFactories.MAP)

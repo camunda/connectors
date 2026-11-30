@@ -50,6 +50,7 @@ import io.camunda.connector.runtime.core.document.InlineDocument;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -270,11 +271,11 @@ class RuntimeToolsTest {
 
   @Test
   void keepsTheTimesTheCallStartedAndCompleted() {
-    final var before = OffsetDateTime.now();
+    final var before = OffsetDateTime.now(ZoneId.systemDefault());
 
     final var executions = execute(tools, WITH_MEMORY, note("n1", "a"));
 
-    final var after = OffsetDateTime.now();
+    final var after = OffsetDateTime.now(ZoneId.systemDefault());
     assertThat(executions)
         .singleElement()
         .satisfies(execution -> {

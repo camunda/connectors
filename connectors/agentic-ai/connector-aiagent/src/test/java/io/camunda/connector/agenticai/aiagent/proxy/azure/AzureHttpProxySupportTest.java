@@ -13,7 +13,6 @@ import static org.mockito.Mockito.mockStatic;
 import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
-import java.net.InetSocketAddress;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -45,8 +44,8 @@ class AzureHttpProxySupportTest {
 
       assertThat(result).isPresent();
       var proxyOptions = result.get();
-      assertThat(proxyOptions.getAddress())
-          .isEqualTo(new InetSocketAddress("proxy.example.com", 8080));
+      assertThat(proxyOptions.getAddress().getHostString()).isEqualTo("proxy.example.com");
+      assertThat(proxyOptions.getAddress().getPort()).isEqualTo(8080);
       assertThat(proxyOptions.getNonProxyHosts()).contains("localhost").contains("127");
       assertThat(proxyOptions.getUsername()).isNull();
       assertThat(proxyOptions.getPassword()).isNull();

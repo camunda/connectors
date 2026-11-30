@@ -118,7 +118,14 @@
             <execution>
               <id>default-testCompile</id>
               <configuration>
-                <compilerArgs/>
+                <!-- NullAway is off for tests: tests pass null on purpose to check validation, and a null dereference fails the test anyway -->
+                <compilerArgs>
+                  <arg>-XDcompilePolicy=simple</arg>
+                  <arg>-XDshould-stop.ifError=FLOW</arg>
+                  <arg>-Werror</arg>
+                  <arg>-Xlint:-options</arg>
+                  <arg>-Xplugin:ErrorProne -Xep:NullAway:OFF -XepDisableWarningsInGeneratedCode</arg>
+                </compilerArgs>
               </configuration>
             </execution>
           </executions>

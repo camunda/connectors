@@ -450,7 +450,9 @@ class CamundaDocumentConversationStoreTest {
           ]
         }
         """,
-        new String(documentCreationRequestCaptor.getValue().content().readAllBytes()),
+        new String(
+            documentCreationRequestCaptor.getValue().content().readAllBytes(),
+            StandardCharsets.UTF_8),
         true);
   }
 
@@ -494,7 +496,7 @@ class CamundaDocumentConversationStoreTest {
     final var creationRequest = documentCreationRequestCaptor.getValue();
     assertDocumentCreationRequest(creationRequest, updatedAgentContext);
     JSONAssert.assertEquals(
-        new String(creationRequest.content().readAllBytes()),
+        new String(creationRequest.content().readAllBytes(), StandardCharsets.UTF_8),
         documentContentAsString(EXPECTED_DOCUMENT_CONTENT),
         true);
   }
@@ -545,7 +547,7 @@ class CamundaDocumentConversationStoreTest {
     final var creationRequest = documentCreationRequestCaptor.getValue();
     assertDocumentCreationRequest(creationRequest, updatedAgentContext);
     JSONAssert.assertEquals(
-        new String(creationRequest.content().readAllBytes()),
+        new String(creationRequest.content().readAllBytes(), StandardCharsets.UTF_8),
         documentContentAsString(new DocumentContent(expectedMessages)),
         true);
   }

@@ -116,12 +116,16 @@ class VendorSdkArchTest {
    * @param allowedPackages the packages that may depend on the SDK
    */
   private record VendorSdk(
-      String name, String sdkPackage, String reason, String... allowedPackages) {
+      String name, String sdkPackage, String reason, List<String> allowedPackages) {
+
+    VendorSdk(String name, String sdkPackage, String reason, String... allowedPackages) {
+      this(name, sdkPackage, reason, List.of(allowedPackages));
+    }
 
     ArchRule rule() {
       return noClasses()
           .that()
-          .resideOutsideOfPackages(allowedPackages)
+          .resideOutsideOfPackages(allowedPackages.toArray(String[]::new))
           .should()
           .dependOnClassesThat()
           .resideInAPackage(sdkPackage)

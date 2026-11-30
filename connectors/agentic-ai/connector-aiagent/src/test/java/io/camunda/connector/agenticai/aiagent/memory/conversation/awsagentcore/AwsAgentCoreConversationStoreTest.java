@@ -45,6 +45,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.MemoryConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
+import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfiguration.AwsAgentCoreAuthentication;
 import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfiguration.AwsAgentCoreMemoryStorageConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfiguration.InProcessMemoryStorageConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.MemoryTemplateConfiguration;
@@ -104,8 +105,8 @@ class AwsAgentCoreConversationStoreTest {
   @BeforeEach
   void setUp() {
     var authentication =
-        new AwsAgentCoreMemoryStorageConfiguration.AwsAgentCoreAuthentication
-            .AwsStaticCredentialsAuthentication("test-access-key", "test-secret-key");
+        new AwsAgentCoreAuthentication.AwsStaticCredentialsAuthentication(
+            "test-access-key", "test-secret-key");
     config =
         new AwsAgentCoreMemoryStorageConfiguration(
             "us-east-1", null, authentication, MEMORY_ID, ACTOR_ID);
@@ -1063,8 +1064,9 @@ class AwsAgentCoreConversationStoreTest {
   private int eventCounter = 0;
 
   private CreateEventResponse createEventResponse() {
+    eventCounter++;
     return CreateEventResponse.builder()
-        .event(Event.builder().eventId("evt-" + (++eventCounter)).build())
+        .event(Event.builder().eventId("evt-" + eventCounter).build())
         .build();
   }
 }

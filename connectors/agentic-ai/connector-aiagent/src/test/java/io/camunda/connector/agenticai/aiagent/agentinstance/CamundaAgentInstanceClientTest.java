@@ -1749,29 +1749,29 @@ class CamundaAgentInstanceClientTest {
 
   private static class TestAgentExecutionContext implements AgentExecutionContext {
 
-    public static TestAgentExecutionContext withoutLimits() {
+    static TestAgentExecutionContext withoutLimits() {
       return new TestAgentExecutionContext(null);
     }
 
-    public static TestAgentExecutionContext withLimits() {
+    static TestAgentExecutionContext withLimits() {
       return new TestAgentExecutionContext(new LimitsConfiguration(10));
     }
 
-    public static TestAgentExecutionContext withLeaseToken(String leaseToken) {
+    static TestAgentExecutionContext withLeaseToken(String leaseToken) {
       return new TestAgentExecutionContext(new LimitsConfiguration(10), leaseToken);
     }
 
-    public static TestAgentExecutionContext withoutLeaseToken() {
+    static TestAgentExecutionContext withoutLeaseToken() {
       return new TestAgentExecutionContext(new LimitsConfiguration(10), null);
     }
 
-    public static TestAgentExecutionContext ofPhysicalTenant(String physicalTenantId) {
+    static TestAgentExecutionContext ofPhysicalTenant(String physicalTenantId) {
       var context = new TestAgentExecutionContext(new LimitsConfiguration(10));
       context.jobContext.setPhysicalTenantId(physicalTenantId);
       return context;
     }
 
-    public static TestAgentExecutionContext withChatModel(ChatModelConfiguration chatModel) {
+    static TestAgentExecutionContext withChatModel(ChatModelConfiguration chatModel) {
       return new TestAgentExecutionContext(
           new LimitsConfiguration(10), DEFAULT_LEASE_TOKEN, chatModel);
     }

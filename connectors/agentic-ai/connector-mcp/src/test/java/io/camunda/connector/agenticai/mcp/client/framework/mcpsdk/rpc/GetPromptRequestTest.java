@@ -346,7 +346,8 @@ class GetPromptRequestTest {
                     McpSchema.Role.USER,
                     new McpSchema.ImageContent(
                         null,
-                        Base64.getEncoder().encodeToString("some binary".getBytes()),
+                        Base64.getEncoder()
+                            .encodeToString("some binary".getBytes(StandardCharsets.UTF_8)),
                         "image/png")))),
         Arguments.argumentSet(
             "with text resource",
@@ -397,6 +398,7 @@ class GetPromptRequestTest {
                         new McpSchema.BlobResourceContents(
                             "uri",
                             "audio/mpeg",
-                            Base64.getEncoder().encodeToString("blob".getBytes())))))));
+                            Base64.getEncoder()
+                                .encodeToString("blob".getBytes(StandardCharsets.UTF_8))))))));
   }
 }

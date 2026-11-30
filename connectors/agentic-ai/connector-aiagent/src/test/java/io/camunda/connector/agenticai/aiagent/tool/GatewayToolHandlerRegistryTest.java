@@ -385,10 +385,10 @@ class GatewayToolHandlerRegistryTest {
                     if (toolCall.id().startsWith("GatewayA")) {
                       return ToolCall.builder()
                           .id(toolCall.id())
-                          .name(toolCall.name().split("_")[0]) // extract gateway name
+                          .name(toolCall.name().split("_", 2)[0]) // extract gateway name
                           .arguments(
                               Map.ofEntries(
-                                  Map.entry("toolName", toolCall.name().split("_")[1]),
+                                  Map.entry("toolName", toolCall.name().split("_", 2)[1]),
                                   Map.entry("arguments", toolCall.arguments())))
                           .build();
                     } else {
@@ -406,10 +406,10 @@ class GatewayToolHandlerRegistryTest {
                     if (toolCall.id().startsWith("GatewayB")) {
                       return ToolCall.builder()
                           .id(toolCall.id())
-                          .name(toolCall.name().split("_")[0]) // extract gateway name
+                          .name(toolCall.name().split("_", 2)[0]) // extract gateway name
                           .arguments(
                               Map.ofEntries(
-                                  Map.entry("operation", toolCall.name().split("_")[1]),
+                                  Map.entry("operation", toolCall.name().split("_", 2)[1]),
                                   Map.entry("params", toolCall.arguments())))
                           .build();
                     } else {

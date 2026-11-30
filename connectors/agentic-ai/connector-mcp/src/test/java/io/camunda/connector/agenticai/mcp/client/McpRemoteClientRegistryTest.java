@@ -347,7 +347,11 @@ class McpRemoteClientRegistryTest {
   void closesCachedClientsOnTimeEviction() {
     final var fakeTicker = new TestTicker();
     try (final var mockedTicker = Mockito.mockStatic(Ticker.class, Answers.CALLS_REAL_METHODS)) {
-      mockedTicker.when(Ticker::systemTicker).thenReturn(fakeTicker);
+      mockedTicker
+          .when(() -> {
+            var unused = Ticker.systemTicker();
+          })
+          .thenReturn(fakeTicker);
 
       final var registry = new McpRemoteClientRegistry(createClientConfig(), clientFactory);
       when(clientFactory.createClient(
@@ -520,7 +524,7 @@ class McpRemoteClientRegistryTest {
       return nanos.get();
     }
 
-    public void advance(Duration duration) {
+    void advance(Duration duration) {
       nanos.addAndGet(duration.toNanos());
     }
   }

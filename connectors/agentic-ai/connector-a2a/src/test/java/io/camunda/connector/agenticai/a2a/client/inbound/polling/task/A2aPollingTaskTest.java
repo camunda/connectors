@@ -74,8 +74,8 @@ class A2aPollingTaskTest {
   private static final A2aConnectionConfiguration CONNECTION =
       new A2aConnectionConfiguration("http://example.com", null);
 
-  private static final OffsetDateTime WORKING_AT = OffsetDateTime.now().minusMinutes(5);
-  private static final OffsetDateTime COMPLETED_AT = OffsetDateTime.now().minusMinutes(3);
+  private static final OffsetDateTime WORKING_AT = OffsetDateTime.parse("2026-10-05T10:00:00Z");
+  private static final OffsetDateTime COMPLETED_AT = OffsetDateTime.parse("2026-10-05T10:02:00Z");
 
   private static final A2aMessage MESSAGE =
       A2aMessage.builder()
@@ -355,6 +355,10 @@ class A2aPollingTaskTest {
 
   @Test
   void pollsWorkingTask() throws JsonProcessingException {
+    pollWorkingTaskToCompletion();
+  }
+
+  private void pollWorkingTaskToCompletion() throws JsonProcessingException {
     when(processInstanceContext.bind(A2aPollingRuntimeProperties.class))
         .thenReturn(runtimeProperties(a2aClientResponse(WORKING_TASK)));
 
@@ -396,7 +400,7 @@ class A2aPollingTaskTest {
 
   @Test
   void closesInitializedClient() throws JsonProcessingException {
-    pollsWorkingTask(); // positive task polling case
+    pollWorkingTaskToCompletion();
 
     pollingTask.close();
     verify(client).close();

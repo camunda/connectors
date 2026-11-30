@@ -40,6 +40,8 @@ import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocum
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -684,9 +686,9 @@ class AgentConversationTest {
         toolCallResultMessage(
             List.of(
                 ToolCallResult.forCancelledToolCall(
-                    "abcdef", "getWeather", java.time.OffsetDateTime.now()),
+                    "abcdef", "getWeather", OffsetDateTime.now(ZoneId.systemDefault())),
                 ToolCallResult.forCancelledToolCall(
-                    "fedcba", "getDateTime", java.time.OffsetDateTime.now())));
+                    "fedcba", "getDateTime", OffsetDateTime.now(ZoneId.systemDefault()))));
     var conv =
         rehydrate(
                 List.of(userMessage("hi"), assistantMessage("calling", TOOL_CALLS)),
@@ -705,9 +707,9 @@ class AgentConversationTest {
         toolCallResultMessage(
             List.of(
                 ToolCallResult.forCancelledToolCall(
-                    "abcdef", "getWeather", java.time.OffsetDateTime.now()),
+                    "abcdef", "getWeather", OffsetDateTime.now(ZoneId.systemDefault())),
                 ToolCallResult.forCancelledToolCall(
-                    "fedcba", "getDateTime", java.time.OffsetDateTime.now())));
+                    "fedcba", "getDateTime", OffsetDateTime.now(ZoneId.systemDefault()))));
     var conv =
         rehydrate(
             List.of(

@@ -42,6 +42,7 @@ import io.camunda.connector.agenticai.tools.schema.model.AdHocToolsSchemaRespons
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.outbound.JobContext;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -806,7 +807,8 @@ class AgentInitializerTest {
       mockJobContextMetadata(PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY);
 
       final var resolvedToolCallResults =
-          List.of(TOOL_CALL_RESULTS.get(0).withCompletedAt(OffsetDateTime.now()));
+          List.of(
+              TOOL_CALL_RESULTS.get(0).withCompletedAt(OffsetDateTime.now(ZoneId.systemDefault())));
       when(completedAtResolver.resolve(TOOL_CALL_RESULTS)).thenReturn(resolvedToolCallResults);
 
       final var result = agentInitializer.initializeAgent(executionContext);

@@ -74,16 +74,18 @@ class FoundryCredentialResolverTest {
 
   @Test
   void passesTheCredentialConfigurationToTheFactory() {
-    resolver
-        .bearerTokenSupplier(
-            new FoundryAuthentication.ClientCredentialsAuthentication(
-                "client-id",
-                "client-secret",
-                "tenant-id",
-                "https://login.microsoftonline.us/",
-                null),
-            TIMEOUT)
-        .get();
+    assertThat(
+            resolver
+                .bearerTokenSupplier(
+                    new FoundryAuthentication.ClientCredentialsAuthentication(
+                        "client-id",
+                        "client-secret",
+                        "tenant-id",
+                        "https://login.microsoftonline.us/",
+                        null),
+                    TIMEOUT)
+                .get())
+        .isEqualTo("test-token");
 
     verify(entraIdTokenCredentialFactory)
         .clientCredentials(
@@ -96,104 +98,120 @@ class FoundryCredentialResolverTest {
 
   @Test
   void passesTheManagedIdentityClientIdToTheFactory() {
-    resolver
-        .bearerTokenSupplier(
-            new FoundryAuthentication.ManagedIdentityAuthentication("mi-id", null), TIMEOUT)
-        .get();
+    assertThat(
+            resolver
+                .bearerTokenSupplier(
+                    new FoundryAuthentication.ManagedIdentityAuthentication("mi-id", null), TIMEOUT)
+                .get())
+        .isEqualTo("test-token");
 
     verify(entraIdTokenCredentialFactory).managedIdentity("mi-id", TIMEOUT);
   }
 
   @Test
   void requestsTheFoundryScopeForClientCredentials() {
-    resolver
-        .bearerTokenSupplier(
-            new FoundryAuthentication.ClientCredentialsAuthentication(
-                "client-id", "client-secret", "tenant-id", null, null),
-            TIMEOUT)
-        .get();
+    assertThat(
+            resolver
+                .bearerTokenSupplier(
+                    new FoundryAuthentication.ClientCredentialsAuthentication(
+                        "client-id", "client-secret", "tenant-id", null, null),
+                    TIMEOUT)
+                .get())
+        .isEqualTo("test-token");
 
     assertThat(requestedScopes()).containsExactly("https://ai.azure.com/.default");
   }
 
   @Test
   void requestsTheFoundryScopeForManagedIdentity() {
-    resolver
-        .bearerTokenSupplier(
-            new FoundryAuthentication.ManagedIdentityAuthentication(null, null), TIMEOUT)
-        .get();
+    assertThat(
+            resolver
+                .bearerTokenSupplier(
+                    new FoundryAuthentication.ManagedIdentityAuthentication(null, null), TIMEOUT)
+                .get())
+        .isEqualTo("test-token");
 
     assertThat(requestedScopes()).containsExactly("https://ai.azure.com/.default");
   }
 
   @Test
   void requestsTheGovernmentCloudScopeForMatchingAuthorityHost() {
-    resolver
-        .bearerTokenSupplier(
-            new FoundryAuthentication.ClientCredentialsAuthentication(
-                "client-id",
-                "client-secret",
-                "tenant-id",
-                "https://login.microsoftonline.us/",
-                null),
-            TIMEOUT)
-        .get();
+    assertThat(
+            resolver
+                .bearerTokenSupplier(
+                    new FoundryAuthentication.ClientCredentialsAuthentication(
+                        "client-id",
+                        "client-secret",
+                        "tenant-id",
+                        "https://login.microsoftonline.us/",
+                        null),
+                    TIMEOUT)
+                .get())
+        .isEqualTo("test-token");
 
     assertThat(requestedScopes()).containsExactly("https://ai.azure.us/.default");
   }
 
   @Test
   void requestsThePublicCloudScopeForUnknownAuthorityHost() {
-    resolver
-        .bearerTokenSupplier(
-            new FoundryAuthentication.ClientCredentialsAuthentication(
-                "client-id",
-                "client-secret",
-                "tenant-id",
-                "https://login.someprivatecloud.example/",
-                null),
-            TIMEOUT)
-        .get();
+    assertThat(
+            resolver
+                .bearerTokenSupplier(
+                    new FoundryAuthentication.ClientCredentialsAuthentication(
+                        "client-id",
+                        "client-secret",
+                        "tenant-id",
+                        "https://login.someprivatecloud.example/",
+                        null),
+                    TIMEOUT)
+                .get())
+        .isEqualTo("test-token");
 
     assertThat(requestedScopes()).containsExactly("https://ai.azure.com/.default");
   }
 
   @Test
   void scopeOverrideWinsOverDerivedScopeForClientCredentials() {
-    resolver
-        .bearerTokenSupplier(
-            new FoundryAuthentication.ClientCredentialsAuthentication(
-                "client-id",
-                "client-secret",
-                "tenant-id",
-                "https://login.microsoftonline.us/",
-                "https://custom.scope/.default"),
-            TIMEOUT)
-        .get();
+    assertThat(
+            resolver
+                .bearerTokenSupplier(
+                    new FoundryAuthentication.ClientCredentialsAuthentication(
+                        "client-id",
+                        "client-secret",
+                        "tenant-id",
+                        "https://login.microsoftonline.us/",
+                        "https://custom.scope/.default"),
+                    TIMEOUT)
+                .get())
+        .isEqualTo("test-token");
 
     assertThat(requestedScopes()).containsExactly("https://custom.scope/.default");
   }
 
   @Test
   void scopeOverrideWinsOverDefaultScopeForManagedIdentity() {
-    resolver
-        .bearerTokenSupplier(
-            new FoundryAuthentication.ManagedIdentityAuthentication(
-                null, "https://ai.azure.us/.default"),
-            TIMEOUT)
-        .get();
+    assertThat(
+            resolver
+                .bearerTokenSupplier(
+                    new FoundryAuthentication.ManagedIdentityAuthentication(
+                        null, "https://ai.azure.us/.default"),
+                    TIMEOUT)
+                .get())
+        .isEqualTo("test-token");
 
     assertThat(requestedScopes()).containsExactly("https://ai.azure.us/.default");
   }
 
   @Test
   void blankScopeOverrideIsIgnored() {
-    resolver
-        .bearerTokenSupplier(
-            new FoundryAuthentication.ClientCredentialsAuthentication(
-                "client-id", "client-secret", "tenant-id", null, "   "),
-            TIMEOUT)
-        .get();
+    assertThat(
+            resolver
+                .bearerTokenSupplier(
+                    new FoundryAuthentication.ClientCredentialsAuthentication(
+                        "client-id", "client-secret", "tenant-id", null, "   "),
+                    TIMEOUT)
+                .get())
+        .isEqualTo("test-token");
 
     assertThat(requestedScopes()).containsExactly("https://ai.azure.com/.default");
   }
@@ -209,12 +227,14 @@ class FoundryCredentialResolverTest {
   void doesNotAcquireTheTokenThroughAnHttpRequest() {
     try (MockedStatic<AuthenticationUtil> authenticationUtil =
         mockStatic(AuthenticationUtil.class)) {
-      resolver
-          .bearerTokenSupplier(
-              new FoundryAuthentication.ClientCredentialsAuthentication(
-                  "client-id", "client-secret", "tenant-id", null, null),
-              TIMEOUT)
-          .get();
+      assertThat(
+              resolver
+                  .bearerTokenSupplier(
+                      new FoundryAuthentication.ClientCredentialsAuthentication(
+                          "client-id", "client-secret", "tenant-id", null, null),
+                      TIMEOUT)
+                  .get())
+          .isEqualTo("test-token");
 
       authenticationUtil.verifyNoInteractions();
     }
@@ -222,22 +242,26 @@ class FoundryCredentialResolverTest {
 
   @Test
   void managedIdentityResolvesTheSystemAssignedIdentityForABlankClientId() {
-    resolver
-        .bearerTokenSupplier(
-            new FoundryAuthentication.ManagedIdentityAuthentication(null, null), TIMEOUT)
-        .get();
+    assertThat(
+            resolver
+                .bearerTokenSupplier(
+                    new FoundryAuthentication.ManagedIdentityAuthentication(null, null), TIMEOUT)
+                .get())
+        .isEqualTo("test-token");
 
     verify(entraIdTokenCredentialFactory).managedIdentity(isNull(), eq(TIMEOUT));
   }
 
   @Test
   void passesAnAbsentTimeoutThroughUnchanged() {
-    resolver
-        .bearerTokenSupplier(
-            new FoundryAuthentication.ClientCredentialsAuthentication(
-                "client-id", "client-secret", "tenant-id", null, null),
-            null)
-        .get();
+    assertThat(
+            resolver
+                .bearerTokenSupplier(
+                    new FoundryAuthentication.ClientCredentialsAuthentication(
+                        "client-id", "client-secret", "tenant-id", null, null),
+                    null)
+                .get())
+        .isEqualTo("test-token");
 
     verify(entraIdTokenCredentialFactory)
         .clientCredentials("tenant-id", "client-id", "client-secret", null, null);

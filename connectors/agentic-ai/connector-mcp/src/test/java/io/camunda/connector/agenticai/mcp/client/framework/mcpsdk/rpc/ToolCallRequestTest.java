@@ -432,6 +432,6 @@ class ToolCallRequestTest {
         arguments("tool-with-complex-args", Map.of("nested", Map.of("key", "value"))));
   }
 
-  private record ToolCallExpectation(
+  record ToolCallExpectation(
       McpSchema.CallToolResult result, McpClientCallToolResult domainResult) {}
 }
