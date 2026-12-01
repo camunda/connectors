@@ -84,6 +84,16 @@ takes priority. Otherwise, the standard variables above are used as a fallback.
 | `CONNECTOR_HTTPS_PLAIN_PROXY_USER` | Plain proxy username for HTTPS targets (optional) |
 | `CONNECTOR_HTTPS_PLAIN_PROXY_PASSWORD` | Plain proxy password for HTTPS targets (optional) |
 
+#### Apache HttpClient proxy setup
+
+`new CustomApacheHttpClient()` reads the standard variables only. Pass a `ProxyConfiguration` to use
+another one:
+
+```java
+// With plain proxy var support (falls back to standard vars if plain vars are incomplete)
+HttpClient httpClient = new CustomApacheHttpClient(EnvironmentProxyConfiguration.withPlainProxySupport());
+```
+
 #### JDK HttpClient proxy setup
 
 ```java

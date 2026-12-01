@@ -16,6 +16,7 @@
  */
 package io.camunda.connector.http.client.client.apache.proxy;
 
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.io.Closeable;
 import java.io.IOException;
 import javax.net.ssl.SSLContext;
@@ -43,7 +44,7 @@ import org.slf4j.LoggerFactory;
 public class ProxyAwareHttpClient implements Closeable {
   private static final Logger LOG = LoggerFactory.getLogger(ProxyAwareHttpClient.class);
 
-  private final ProxyHandler proxyHandler = new ProxyHandler();
+  private final ProxyHandler proxyHandler;
   private final TimeoutConfiguration timeoutConfiguration;
   private final ProxyContext proxyContext;
   private final CloseableHttpClient client;
@@ -66,6 +67,30 @@ public class ProxyAwareHttpClient implements Closeable {
       ProxyContext proxyContext,
       boolean followRedirects,
       SSLContext sslContext) {
+    this(timeoutConfiguration, proxyContext, followRedirects, sslContext, new ProxyHandler());
+  }
+
+  public ProxyAwareHttpClient(
+      TimeoutConfiguration timeoutConfiguration,
+      ProxyContext proxyContext,
+      boolean followRedirects,
+      SSLContext sslContext,
+      ProxyConfiguration proxyConfiguration) {
+    this(
+        timeoutConfiguration,
+        proxyContext,
+        followRedirects,
+        sslContext,
+        new ProxyHandler(proxyConfiguration));
+  }
+
+  private ProxyAwareHttpClient(
+      TimeoutConfiguration timeoutConfiguration,
+      ProxyContext proxyContext,
+      boolean followRedirects,
+      SSLContext sslContext,
+      ProxyHandler proxyHandler) {
+    this.proxyHandler = proxyHandler;
     this.timeoutConfiguration = timeoutConfiguration;
     this.proxyContext = proxyContext;
     this.followRedirects = followRedirects;

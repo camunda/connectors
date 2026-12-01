@@ -26,6 +26,8 @@ import io.camunda.connector.http.client.mapper.HttpResponse;
 import io.camunda.connector.http.client.mapper.ResponseMapper;
 import io.camunda.connector.http.client.mapper.StreamingHttpResponse;
 import io.camunda.connector.http.client.model.HttpClientRequest;
+import io.camunda.connector.http.client.proxy.EnvironmentProxyConfiguration;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,6 +35,7 @@ import java.net.SocketTimeoutException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javax.net.ssl.SSLException;
 import org.apache.hc.client5.http.ClientProtocolException;
@@ -44,6 +47,17 @@ import org.apache.hc.core5.http.HttpStatus;
 public class CustomApacheHttpClient implements HttpClient {
 
   private final HttpBlockListManager httpBlocklistManager = new DefaultHttpBlocklistManager();
+  private final Supplier<ProxyConfiguration> proxyConfiguration;
+
+  /** Reads the standard {@code CONNECTOR_HTTP(S)_PROXY_*} variables for every request. */
+  public CustomApacheHttpClient() {
+    this.proxyConfiguration = EnvironmentProxyConfiguration::withDefaults;
+  }
+
+  /** Routes every request according to the given proxy configuration. */
+  public CustomApacheHttpClient(ProxyConfiguration proxyConfiguration) {
+    this.proxyConfiguration = () -> proxyConfiguration;
+  }
 
   /**
    * Converts the given {@link HttpClientRequest} to an Apache {@link
@@ -179,7 +193,8 @@ public class CustomApacheHttpClient implements HttpClient {
             request.getConnectionTimeoutInSeconds(), request.getReadTimeoutInSeconds()),
         new ProxyAwareHttpClient.ProxyContext(scheme, host),
         request.isFollowRedirects(),
-        sslContext);
+        sslContext,
+        proxyConfiguration.get());
   }
 
   private static Map<String, List<String>> formatHeaders(Header[] headersArray) {

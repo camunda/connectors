@@ -43,7 +43,11 @@ public class ProxyHandler {
   private final Map<String, CredentialsProvider> credentialsProvidersForProtocols;
 
   public ProxyHandler() {
-    this.proxyConfiguration = EnvironmentProxyConfiguration.withDefaults();
+    this(EnvironmentProxyConfiguration.withDefaults());
+  }
+
+  public ProxyHandler(ProxyConfiguration proxyConfiguration) {
+    this.proxyConfiguration = proxyConfiguration;
     this.credentialsProvidersForProtocols = initializeCredentialsProviders();
   }
 
