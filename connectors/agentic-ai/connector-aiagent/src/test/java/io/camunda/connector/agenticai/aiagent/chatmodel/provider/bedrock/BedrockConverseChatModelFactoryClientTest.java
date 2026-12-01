@@ -20,6 +20,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatMode
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseModel;
 import io.camunda.connector.agenticai.testutil.FakeProxyServer;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ConversationRole;
@@ -55,24 +56,24 @@ class BedrockConverseChatModelFactoryClientTest {
               new TimeoutConfiguration(Duration.ofSeconds(5)),
               new BedrockConverseModel("us.amazon.nova-2-lite-v1:0", null));
 
-      try (var client = factory.buildAsyncClient(connection)) {
-        try {
-          client
-              .converse(request ->
-                  request
-                      .modelId("us.amazon.nova-2-lite-v1:0")
-                      .messages(
-                          Message.builder()
-                              .role(ConversationRole.USER)
-                              .content(ContentBlock.fromText("hi"))
-                              .build()))
-              .join();
-        } catch (RuntimeException expected) {
-          // the fake proxy answers with a body that is not a valid Converse response
-        }
-      }
+      final var client = factory.buildAsyncClient(connection);
+      try {
+        final var call =
+            client.converse(request ->
+                request
+                    .modelId("us.amazon.nova-2-lite-v1:0")
+                    .messages(
+                        Message.builder()
+                            .role(ConversationRole.USER)
+                            .content(ContentBlock.fromText("hi"))
+                            .build()));
 
-      assertThat(fakeProxy.lastRequestLine()).contains("192.0.2.1");
+        assertThat(fakeProxy.awaitRequestLineContaining("192.0.2.1", Duration.ofSeconds(5)))
+            .isTrue();
+        call.cancel(true);
+      } finally {
+        CompletableFuture.runAsync(client::close);
+      }
     }
   }
 }

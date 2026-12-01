@@ -13,20 +13,24 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Minimal hand-rolled HTTP forward proxy for tests that check that a client routes through the
- * configured proxy. It records the request line and the {@code Proxy-Authorization} header of the
- * last request.
+ * configured proxy. It records every request line and the {@code Proxy-Authorization} header (null
+ * when absent) of the last request, including requests answered with {@code 407}.
  *
  * <p>When a username is configured, a request without a {@code Proxy-Authorization} header gets
  * {@code 407 Proxy Authentication Required} with a Basic challenge, so the client's proxy
  * authenticator has to respond. Every other request gets {@code 200} with the given response body
  * as {@code text/event-stream}. The proxy answers a plain absolute-URI request and does not open a
- * {@code CONNECT} tunnel.
+ * {@code CONNECT} tunnel. A {@code CONNECT} request is recorded and answered without opening a
+ * tunnel.
  */
 public final class FakeProxyServer implements AutoCloseable {
   private final ServerSocket serverSocket;
@@ -36,6 +40,8 @@ public final class FakeProxyServer implements AutoCloseable {
   private final String responseBody;
   private volatile @Nullable String lastRequestLine;
   private volatile @Nullable String lastProxyAuthorizationHeader;
+  private volatile @Nullable Socket currentSocket;
+  private final List<String> requestLines = new CopyOnWriteArrayList<>();
 
   public FakeProxyServer(@Nullable String username, @Nullable String password, String responseBody)
       throws IOException {
@@ -56,6 +62,18 @@ public final class FakeProxyServer implements AutoCloseable {
     return lastProxyAuthorizationHeader;
   }
 
+  public boolean awaitRequestLineContaining(String fragment, Duration timeout)
+      throws InterruptedException {
+    final long deadline = System.nanoTime() + timeout.toNanos();
+    while (requestLines.stream().noneMatch(line -> line.contains(fragment))) {
+      if (System.nanoTime() >= deadline) {
+        return false;
+      }
+      Thread.sleep(10);
+    }
+    return true;
+  }
+
   public ProxyConfiguration toProxyConfiguration() {
     return scheme ->
         Optional.of(
@@ -66,6 +84,7 @@ public final class FakeProxyServer implements AutoCloseable {
   private void acceptLoop() {
     while (!serverSocket.isClosed()) {
       try (Socket socket = serverSocket.accept()) {
+        currentSocket = socket;
         handle(socket);
       } catch (IOException e) {
         // server socket closed (test cleanup) or connection reset -- exit the loop
@@ -84,6 +103,7 @@ public final class FakeProxyServer implements AutoCloseable {
       return;
     }
     lastRequestLine = requestLine;
+    requestLines.add(requestLine);
 
     int contentLength = 0;
     String proxyAuthorizationHeader = null;
@@ -111,8 +131,8 @@ public final class FakeProxyServer implements AutoCloseable {
 
     boolean authRequired = username != null;
     boolean authSatisfied = !authRequired || proxyAuthorizationHeader != null;
+    lastProxyAuthorizationHeader = proxyAuthorizationHeader;
     if (authSatisfied) {
-      lastProxyAuthorizationHeader = proxyAuthorizationHeader;
       writeResponse(
           socket,
           200,
@@ -162,5 +182,9 @@ public final class FakeProxyServer implements AutoCloseable {
   @Override
   public void close() throws IOException {
     serverSocket.close();
+    final var socket = currentSocket;
+    if (socket != null) {
+      socket.close();
+    }
   }
 }
