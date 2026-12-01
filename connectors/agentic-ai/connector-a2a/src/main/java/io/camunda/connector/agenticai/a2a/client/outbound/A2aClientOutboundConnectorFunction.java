@@ -36,7 +36,12 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
           id = "connection",
           label = "HTTP Connection",
           tooltip =
-              "Configure the HTTP connection to the remote A2A server for retrieving the Agent Card. Setting authentication headers is not supported yet."),
+              "Configure the HTTP connection to the remote A2A server for retrieving the Agent Card."),
+      @ElementTemplate.PropertyGroup(
+          id = "authentication",
+          label = "Authentication",
+          tooltip =
+              "Configure how the client authenticates to the remote A2A server. The configuration applies to every call, on all transports."),
       @ElementTemplate.PropertyGroup(
           id = "connectorMode",
           label = "Connector mode",

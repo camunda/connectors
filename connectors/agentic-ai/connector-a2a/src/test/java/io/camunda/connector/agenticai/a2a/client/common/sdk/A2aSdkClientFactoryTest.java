@@ -12,6 +12,7 @@ import static org.mockito.Mockito.*;
 
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration.GrpcConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthHeadersSupplierFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
@@ -42,7 +43,8 @@ class A2aSdkClientFactoryTest {
         mockHttpClientFactory(),
         mock(A2aSendMessageResponseHandler.class),
         mock(A2aDocumentToPartConverter.class),
-        mock(A2aSdkObjectConverter.class));
+        mock(A2aSdkObjectConverter.class),
+        mock(A2aAuthHeadersSupplierFactory.class));
   }
 
   private static A2aSdkAgentCard agentCard(String transport, String url) {

@@ -7,10 +7,13 @@
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthHeadersSupplierFactory;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthInterceptor;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.grpc.ManagedChannelFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import java.util.List;
 import java.util.function.BiConsumer;
 import org.a2aproject.sdk.client.Client;
 import org.a2aproject.sdk.client.ClientEvent;
@@ -22,6 +25,7 @@ import org.a2aproject.sdk.client.transport.jsonrpc.JSONRPCTransport;
 import org.a2aproject.sdk.client.transport.jsonrpc.JSONRPCTransportConfig;
 import org.a2aproject.sdk.client.transport.rest.RestTransport;
 import org.a2aproject.sdk.client.transport.rest.RestTransportConfig;
+import org.a2aproject.sdk.client.transport.spi.interceptors.ClientCallInterceptor;
 import org.a2aproject.sdk.spec.A2AClientException;
 import org.a2aproject.sdk.spec.AgentCard;
 import org.a2aproject.sdk.spec.AuthenticationInfo;
@@ -34,26 +38,26 @@ import org.slf4j.LoggerFactory;
 public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
   private static final Logger LOGGER = LoggerFactory.getLogger(A2aSdkClientFactoryImpl.class);
 
-  private final JSONRPCTransportConfig jsonrpcTransportConfig;
-  private final RestTransportConfig restTransportConfig;
+  private final A2AHttpClient httpClient;
   private final TransportConfiguration transportConfiguration;
   private final A2aSendMessageResponseHandler responseHandler;
   private final A2aDocumentToPartConverter documentToPartConverter;
   private final A2aSdkObjectConverter sdkObjectConverter;
+  private final A2aAuthHeadersSupplierFactory authHeadersSupplierFactory;
 
   public A2aSdkClientFactoryImpl(
       TransportConfiguration transportConfiguration,
       A2aHttpClientFactory httpClientFactory,
       A2aSendMessageResponseHandler responseHandler,
       A2aDocumentToPartConverter documentToPartConverter,
-      A2aSdkObjectConverter sdkObjectConverter) {
+      A2aSdkObjectConverter sdkObjectConverter,
+      A2aAuthHeadersSupplierFactory authHeadersSupplierFactory) {
     this.transportConfiguration = transportConfiguration;
     this.responseHandler = responseHandler;
     this.documentToPartConverter = documentToPartConverter;
     this.sdkObjectConverter = sdkObjectConverter;
-    A2AHttpClient httpClient = httpClientFactory.createHttpClient();
-    this.jsonrpcTransportConfig = new JSONRPCTransportConfig(httpClient);
-    this.restTransportConfig = new RestTransportConfig(httpClient);
+    this.authHeadersSupplierFactory = authHeadersSupplierFactory;
+    this.httpClient = httpClientFactory.createHttpClient();
   }
 
   @Override
@@ -64,6 +68,19 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
         new ManagedChannelFactory(transportConfiguration.grpc().useTls());
     final GrpcTransportConfig grpcTransportConfig =
         new GrpcTransportConfig(managedChannelFactory::create);
+    final var jsonrpcTransportConfig = new JSONRPCTransportConfig(httpClient);
+    final var restTransportConfig = new RestTransportConfig(httpClient);
+
+    // One interceptor authenticates all three transports. It resolves the headers for each call.
+    final var authentication = agentCard.authentication();
+    if (A2aAuthHeadersSupplierFactory.sendsCredentials(authentication)) {
+      final var interceptors =
+          List.<ClientCallInterceptor>of(
+              new A2aAuthInterceptor(authHeadersSupplierFactory.create(authentication)));
+      jsonrpcTransportConfig.setInterceptors(interceptors);
+      restTransportConfig.setInterceptors(interceptors);
+      grpcTransportConfig.setInterceptors(interceptors);
+    }
 
     final var clientConfigBuilder =
         new ClientConfig.Builder()

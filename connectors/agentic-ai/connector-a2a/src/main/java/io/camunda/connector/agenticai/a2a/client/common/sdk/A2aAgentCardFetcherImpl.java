@@ -12,8 +12,11 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthHeadersSupplierFactory;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aCardHostGuard;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.api.error.ConnectorException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.a2aproject.sdk.A2A;
 import org.a2aproject.sdk.client.http.A2AHttpClient;
@@ -35,9 +38,13 @@ public class A2aAgentCardFetcherImpl implements A2aAgentCardFetcher {
       "The A2A client supports only A2A 1.0 servers. A2A 0.3 agent cards are not supported.";
 
   private final A2AHttpClient httpClient;
+  private final A2aAuthHeadersSupplierFactory authHeadersSupplierFactory;
 
-  public A2aAgentCardFetcherImpl(A2aHttpClientFactory httpClientFactory) {
+  public A2aAgentCardFetcherImpl(
+      A2aHttpClientFactory httpClientFactory,
+      A2aAuthHeadersSupplierFactory authHeadersSupplierFactory) {
     this.httpClient = httpClientFactory.createHttpClient();
+    this.authHeadersSupplierFactory = authHeadersSupplierFactory;
   }
 
   @Override
@@ -49,7 +56,7 @@ public class A2aAgentCardFetcherImpl implements A2aAgentCardFetcher {
 
   @Override
   public A2aSdkAgentCard fetchAgentCardRaw(A2aConnectionConfiguration connection) {
-    return new A2aSdkAgentCard(fetchSdkAgentCard(connection));
+    return new A2aSdkAgentCard(fetchSdkAgentCard(connection), connection.authentication());
   }
 
   private AgentCard fetchSdkAgentCard(A2aConnectionConfiguration connection) {
@@ -61,10 +68,7 @@ public class A2aAgentCardFetcherImpl implements A2aAgentCardFetcher {
     try {
       agentCard =
           A2A.getAgentCard(
-              httpClient,
-              connection.url(),
-              relativeCardPath,
-              Map.of(A2A_VERSION_HEADER, A2A_VERSION));
+              httpClient, connection.url(), relativeCardPath, cardRequestHeaders(connection));
     } catch (A2AClientJSONError e) {
       throw new ConnectorException(
           ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED,
@@ -83,7 +87,19 @@ public class A2aAgentCardFetcherImpl implements A2aAgentCardFetcher {
           "Agent card from %s has no supportedInterfaces. %s"
               .formatted(relativeCardPath, UNSUPPORTED_CARD_HINT));
     }
+    if (A2aAuthHeadersSupplierFactory.sendsCredentials(connection.authentication())) {
+      A2aCardHostGuard.verify(agentCard, connection.url(), connection.additionalTrustedHosts());
+    }
     return agentCard;
+  }
+
+  private Map<String, String> cardRequestHeaders(A2aConnectionConfiguration connection) {
+    final var headers = new LinkedHashMap<String, String>();
+    headers.put(A2A_VERSION_HEADER, A2A_VERSION);
+    if (connection.authenticatesAgentCardRequest()) {
+      headers.putAll(authHeadersSupplierFactory.create(connection.authentication()).get());
+    }
+    return headers;
   }
 
   private A2aAgentCard convertAgentCard(AgentCard agentCard) {

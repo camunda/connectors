@@ -14,6 +14,7 @@ import com.sun.net.httpserver.HttpServer;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration.GrpcConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthHeadersSupplierFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
@@ -69,7 +70,8 @@ class A2aProtocolVersionHeaderTest {
 
   @Test
   void sendsVersionHeaderOnAgentCardRequest() {
-    final var fetcher = new A2aAgentCardFetcherImpl(httpClientFactory());
+    final var fetcher =
+        new A2aAgentCardFetcherImpl(httpClientFactory(), mock(A2aAuthHeadersSupplierFactory.class));
 
     fetcher.fetchAgentCardRaw(new A2aConnectionConfiguration(baseUrl, null));
 
@@ -87,7 +89,8 @@ class A2aProtocolVersionHeaderTest {
                   httpClientFactory(),
                   mock(A2aSendMessageResponseHandler.class),
                   mock(A2aDocumentToPartConverter.class),
-                  mock(A2aSdkObjectConverter.class))
+                  mock(A2aSdkObjectConverter.class),
+                  mock(A2aAuthHeadersSupplierFactory.class))
               .buildClient(
                   card, A2aSdkClientListener.NOOP, new A2aSdkClientConfig(0, true, null))) {
         try {

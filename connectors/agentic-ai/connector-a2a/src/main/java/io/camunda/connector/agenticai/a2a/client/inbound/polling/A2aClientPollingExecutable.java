@@ -34,6 +34,7 @@ import org.jspecify.annotations.Nullable;
     defaultResultExpression = "={response: result}",
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "connection", label = "Connection"),
+      @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),
       @ElementTemplate.PropertyGroup(id = "clientResponse", label = "Client Response"),
       @ElementTemplate.PropertyGroup(id = "options", label = "Options", openByDefault = false),
       @ElementTemplate.PropertyGroup(id = "polling", label = "Polling", openByDefault = false),
