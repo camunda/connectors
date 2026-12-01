@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthErrors;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthHeadersSupplierFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthInterceptor;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
@@ -112,7 +113,11 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
               .withTransport(GrpcTransport.class, grpcTransportConfig)
               .build();
       return new A2aSdkClient(
-          client, managedChannelFactory, documentToPartConverter, sdkObjectConverter);
+          client,
+          managedChannelFactory,
+          documentToPartConverter,
+          sdkObjectConverter,
+          A2aAuthErrors.describeSchemes(agentCard.sdkAgentCard()));
     } catch (A2AClientException e) {
       // Ensure cleanup on early failures
       managedChannelFactory.close();

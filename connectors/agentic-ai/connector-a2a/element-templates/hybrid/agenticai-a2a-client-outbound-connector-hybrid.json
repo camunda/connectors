@@ -560,7 +560,7 @@
     "id" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
     "label" : "Response retrieval",
     "description" : "How to receive the final response from the remote agent.",
-    "value" : "polling",
+    "value" : "blocking",
     "group" : "operation",
     "binding" : {
       "name" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
@@ -790,7 +790,7 @@
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
     "label" : "Response retrieval",
     "description" : "How to receive the final response from the remote agent.",
-    "value" : "polling",
+    "value" : "blocking",
     "group" : "operation",
     "binding" : {
       "name" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",

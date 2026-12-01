@@ -12,6 +12,7 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthErrors;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthHeadersSupplierFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aCardHostGuard;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
@@ -78,7 +79,8 @@ public class A2aAgentCardFetcherImpl implements A2aAgentCardFetcher {
     } catch (A2AClientError e) {
       throw new ConnectorException(
           ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED,
-          "Failed to load agent card from %s: %s".formatted(relativeCardPath, rootCauseMessage(e)),
+          "Failed to load agent card from %s: %s%s"
+              .formatted(relativeCardPath, rootCauseMessage(e), authenticationHint(e)),
           e);
     }
     if (agentCard.supportedInterfaces() == null || agentCard.supportedInterfaces().isEmpty()) {
@@ -123,6 +125,12 @@ public class A2aAgentCardFetcherImpl implements A2aAgentCardFetcher {
                     .build())
             .toList();
     return new A2aAgentCard(agentCard.name(), agentCard.description(), agentSkills);
+  }
+
+  private static String authenticationHint(Throwable e) {
+    return A2aAuthErrors.isRejected(e)
+        ? " The server rejected the request. If a gateway protects the Agent Card, enable 'Authenticate Agent Card request'."
+        : "";
   }
 
   private static String rootCauseMessage(Throwable e) {

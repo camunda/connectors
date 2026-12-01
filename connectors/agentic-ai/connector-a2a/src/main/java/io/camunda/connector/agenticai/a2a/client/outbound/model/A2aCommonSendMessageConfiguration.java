@@ -57,7 +57,7 @@ public record A2aCommonSendMessageConfiguration(
       label = "Response retrieval",
       name = "type",
       description = "How to receive the final response from the remote agent.",
-      defaultValue = A2aResponseRetrievalMode.Polling.POLLING_ID)
+      defaultValue = A2aResponseRetrievalMode.Blocking.BLOCKING_ID)
   public sealed interface A2aResponseRetrievalMode {
     @TemplateSubType(id = Blocking.BLOCKING_ID, label = "Blocking")
     record Blocking() implements A2aResponseRetrievalMode {

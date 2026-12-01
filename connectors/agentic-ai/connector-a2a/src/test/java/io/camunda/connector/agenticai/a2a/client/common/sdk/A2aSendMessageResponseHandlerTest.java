@@ -113,7 +113,7 @@ class A2aSendMessageResponseHandlerTest {
     @EnumSource(
         value = TaskState.class,
         mode = EnumSource.Mode.EXCLUDE,
-        names = {"TASK_STATE_AUTH_REQUIRED", "TASK_STATE_UNSPECIFIED"})
+        names = {"TASK_STATE_UNSPECIFIED"})
     void shouldHandleSupportedTaskStates(TaskState taskState) {
       Task task = createTask("task-" + taskState.name(), "ctx-1", taskState);
 
@@ -136,13 +136,17 @@ class A2aSendMessageResponseHandlerTest {
     }
 
     @Test
-    void shouldThrowForNotSupportedState() {
-      Task task = createTask("task-input", "ctx-1", TaskState.TASK_STATE_AUTH_REQUIRED);
+    void shouldReturnAuthRequiredAsANormalResult() {
+      Task task = createTask("task-auth", "ctx-1", TaskState.TASK_STATE_AUTH_REQUIRED);
+      A2aTask expectedTask =
+          A2aTask.builder()
+              .id("task-auth")
+              .contextId("ctx-1")
+              .status(A2aTaskStatus.builder().state(A2aTaskStatus.TaskState.AUTH_REQUIRED).build())
+              .build();
+      when(sdkObjectConverter.convert(task)).thenReturn(expectedTask);
 
-      assertThatThrownBy(() -> handler.handleTask(task))
-          .isInstanceOf(RuntimeException.class)
-          .hasMessage(
-              "Task status %s is not supported yet.".formatted(TaskState.TASK_STATE_AUTH_REQUIRED));
+      assertThat(handler.handleTask(task)).isEqualTo(expectedTask);
     }
   }
 

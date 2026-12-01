@@ -13,8 +13,6 @@ import org.a2aproject.sdk.client.ClientEvent;
 import org.a2aproject.sdk.client.MessageEvent;
 import org.a2aproject.sdk.client.TaskEvent;
 import org.a2aproject.sdk.spec.Task;
-import org.a2aproject.sdk.spec.TaskState;
-import org.a2aproject.sdk.spec.TaskStatus;
 
 public class A2aSendMessageResponseHandlerImpl implements A2aSendMessageResponseHandler {
 
@@ -36,11 +34,7 @@ public class A2aSendMessageResponseHandlerImpl implements A2aSendMessageResponse
 
   @Override
   public A2aTask handleTask(Task task) {
-    TaskStatus status = task.status();
-    if (status.state() == TaskState.TASK_STATE_AUTH_REQUIRED) {
-      throw new RuntimeException("Task status %s is not supported yet.".formatted(status.state()));
-    }
-
+    // input-required and auth-required are normal results: the process or the LLM decides
     return sdkObjectConverter.convert(task);
   }
 }
