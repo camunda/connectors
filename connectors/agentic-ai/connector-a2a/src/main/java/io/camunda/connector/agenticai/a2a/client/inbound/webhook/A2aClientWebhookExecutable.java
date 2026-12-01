@@ -8,7 +8,18 @@ package io.camunda.connector.agenticai.a2a.client.inbound.webhook;
 
 import static io.camunda.connector.inbound.signature.HMACSwitchCustomerChoice.enabled;
 
+import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
+import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
+import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientConfig;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactory;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientListener;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotification;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotification.ArtifactUpdateNotification;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotification.MessageNotification;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotification.StatusUpdateNotification;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotification.TaskNotification;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotificationParser;
 import io.camunda.connector.agenticai.a2a.client.inbound.webhook.model.A2aWebhookProperties;
 import io.camunda.connector.agenticai.a2a.client.inbound.webhook.model.A2aWebhookProperties.A2aWebhookPropertiesWrapper;
@@ -35,6 +46,7 @@ import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,7 +67,16 @@ import org.slf4j.LoggerFactory;
     propertyGroups = {
       @PropertyGroup(id = "endpoint", label = "Webhook configuration"),
       @PropertyGroup(id = "clientResponse", label = "Client Response"),
-      @PropertyGroup(id = "authentication", label = "Authentication"),
+      @PropertyGroup(
+          id = "connection",
+          label = "Remote agent",
+          tooltip =
+              "Where the webhook loads the full task when a push has only a status. Without a server URL, the webhook correlates the status only."),
+      @PropertyGroup(
+          id = "authentication",
+          label = "Authentication",
+          tooltip = "How the webhook authenticates when it loads the task from the remote agent."),
+      @PropertyGroup(id = "hmac", label = "HMAC verification"),
       @PropertyGroup(id = "authorization", label = "Authorization")
     },
     elementTypes = {
@@ -76,15 +97,29 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(A2aClientWebhookExecutable.class);
 
+  private static final int TASK_LOAD_ATTEMPTS = 3;
+  private static final long TASK_LOAD_BACKOFF_MILLIS = 100;
+  private static final int TASK_LOAD_HISTORY_LENGTH = 3;
+
+  /** Marks a task that the webhook could not load, so a process can branch on it. */
+  public static final String ARTIFACTS_MISSING_KEY = "artifactsMissing";
+
   private final A2aTaskNotificationParser taskNotificationParser;
+  private final A2aAgentCardFetcher agentCardFetcher;
+  private final A2aSdkClientFactory clientFactory;
 
   @Nullable private A2aWebhookProperties props;
   @Nullable private WebhookAuthorizationHandler<?> authChecker;
   @Nullable private InboundConnectorContext context;
   @Nullable private HMACVerifier hmacVerifier;
 
-  public A2aClientWebhookExecutable(A2aTaskNotificationParser taskNotificationParser) {
+  public A2aClientWebhookExecutable(
+      A2aTaskNotificationParser taskNotificationParser,
+      A2aAgentCardFetcher agentCardFetcher,
+      A2aSdkClientFactory clientFactory) {
     this.taskNotificationParser = taskNotificationParser;
+    this.agentCardFetcher = agentCardFetcher;
+    this.clientFactory = clientFactory;
   }
 
   @Override
@@ -210,15 +245,15 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
       throw failureResult.toException();
     }
 
-    final var mappedRequest = mapRequest(payload, activeContext);
+    final var mappedRequest = mapRequest(payload, activeContext, activeProps);
     return new A2aWebhookResult(mappedRequest);
   }
 
   private MappedHttpRequest mapRequest(
-      WebhookProcessingPayload payload, InboundConnectorContext ctx) {
+      WebhookProcessingPayload payload, InboundConnectorContext ctx, A2aWebhookProperties active) {
+    final A2aTaskNotification notification;
     try {
-      A2aTask a2aTask = taskNotificationParser.parse(payload.rawBody());
-      return new MappedHttpRequest(a2aTask, payload.headers(), payload.params());
+      notification = taskNotificationParser.parse(payload.rawBody());
     } catch (IllegalArgumentException e) {
       ctx.log(activity ->
           activity
@@ -227,6 +262,75 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
               .withMessage("Error deserializing A2A Webhook payload", e));
       throw new RuntimeException(e);
     }
+
+    final Object body =
+        switch (notification) {
+          case TaskNotification taskNotification -> taskNotification.task();
+          case MessageNotification messageNotification -> messageNotification.message();
+          case StatusUpdateNotification statusUpdate -> taskForStatusUpdate(statusUpdate, active);
+          // acknowledged and dropped: the working state never matches the activation condition
+          case ArtifactUpdateNotification artifactUpdate ->
+              statusOnlyTask(
+                  artifactUpdate.taskId(),
+                  artifactUpdate.contextId(),
+                  A2aTaskStatus.builder().state(A2aTaskStatus.TaskState.WORKING).build());
+        };
+    return new MappedHttpRequest(body, payload.headers(), payload.params());
+  }
+
+  /**
+   * A final or interrupted status update holds no artifacts, so the webhook loads the full task. If
+   * the remote agent does not answer, the webhook correlates the status with a marker, so the
+   * process never waits for an agent that the connector does not control.
+   */
+  private A2aTask taskForStatusUpdate(
+      StatusUpdateNotification update, A2aWebhookProperties active) {
+    final var statusOnly = statusOnlyTask(update.taskId(), update.contextId(), update.status());
+    if (update.status().state().isSubmittedOrWorking() || active.connection() == null) {
+      return statusOnly;
+    }
+
+    for (int attempt = 1; attempt <= TASK_LOAD_ATTEMPTS; attempt++) {
+      try {
+        return loadTask(active.connection(), update.taskId());
+      } catch (RuntimeException e) {
+        LOGGER.warn(
+            "Could not load A2A task {} (attempt {} of {}): {}",
+            update.taskId(),
+            attempt,
+            TASK_LOAD_ATTEMPTS,
+            e.getMessage());
+        if (attempt < TASK_LOAD_ATTEMPTS && !pause(attempt)) {
+          break;
+        }
+      }
+    }
+    return statusOnly.withMetadata(Map.of(ARTIFACTS_MISSING_KEY, true));
+  }
+
+  private A2aTask loadTask(A2aConnectionConfiguration connection, String taskId) {
+    final var agentCard = agentCardFetcher.fetchAgentCardRaw(connection);
+    try (var client =
+        clientFactory.buildClient(
+            agentCard,
+            A2aSdkClientListener.NOOP,
+            new A2aSdkClientConfig(TASK_LOAD_HISTORY_LENGTH, false, null))) {
+      return client.getTask(taskId, TASK_LOAD_HISTORY_LENGTH);
+    }
+  }
+
+  private static boolean pause(int attempt) {
+    try {
+      Thread.sleep(TASK_LOAD_BACKOFF_MILLIS * attempt);
+      return true;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
+    }
+  }
+
+  private static A2aTask statusOnlyTask(String taskId, String contextId, A2aTaskStatus status) {
+    return A2aTask.builder().id(taskId).contextId(contextId).status(status).build();
   }
 
   private void verifyHmac(

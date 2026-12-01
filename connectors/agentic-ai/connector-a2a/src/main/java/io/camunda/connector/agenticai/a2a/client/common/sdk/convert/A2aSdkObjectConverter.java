@@ -8,11 +8,15 @@ package io.camunda.connector.agenticai.a2a.client.common.sdk.convert;
 
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
+import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
 import org.a2aproject.sdk.spec.Message;
 import org.a2aproject.sdk.spec.Task;
+import org.a2aproject.sdk.spec.TaskStatus;
 
 public interface A2aSdkObjectConverter {
   A2aMessage convert(Message message);
 
   A2aTask convert(Task task);
+
+  A2aTaskStatus convert(TaskStatus status);
 }

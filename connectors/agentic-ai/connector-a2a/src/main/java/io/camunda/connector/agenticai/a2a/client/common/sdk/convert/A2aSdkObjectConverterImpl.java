@@ -92,6 +92,11 @@ public class A2aSdkObjectConverterImpl implements A2aSdkObjectConverter {
     };
   }
 
+  @Override
+  public A2aTaskStatus convert(TaskStatus status) {
+    return convertStatus(status);
+  }
+
   private A2aTaskStatus convertStatus(TaskStatus status) {
     return A2aTaskStatus.builder()
         .state(convertState(status.state()))

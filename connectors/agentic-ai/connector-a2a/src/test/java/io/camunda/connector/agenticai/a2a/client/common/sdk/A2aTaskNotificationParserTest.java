@@ -50,7 +50,9 @@ class A2aTaskNotificationParserTest {
             .build();
     String json = JsonUtil.toJsonStreamingEvent(task);
 
-    var result = parser.parse(json.getBytes(StandardCharsets.UTF_8));
+    var result =
+        ((A2aTaskNotification.TaskNotification) parser.parse(json.getBytes(StandardCharsets.UTF_8)))
+            .task();
 
     assertThat(json).contains("\"task\"");
     assertThat(result.id()).isEqualTo("task-1");
@@ -69,17 +71,73 @@ class A2aTaskNotificationParserTest {
   }
 
   @Test
-  void rejectsNonTaskNotification() throws Exception {
+  void parsesAMessageNotification() throws Exception {
     Message message =
         Message.builder()
             .messageId("msg-1")
+            .contextId("ctx-1")
             .role(Message.Role.ROLE_AGENT)
             .parts(List.of(new TextPart("Hi", null)))
             .build();
     String json = JsonUtil.toJsonStreamingEvent(message);
 
-    assertThatThrownBy(() -> parser.parse(json.getBytes(StandardCharsets.UTF_8)))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("Only task notifications");
+    var result = parser.parse(json.getBytes(StandardCharsets.UTF_8));
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            A2aTaskNotification.MessageNotification.class,
+            n -> assertThat(n.message().messageId()).isEqualTo("msg-1"));
+  }
+
+  /** The payload that a 1.0 agent of a2a-python pushes for a status change. */
+  @Test
+  void parsesTheStatusUpdateOfARealAgent() {
+    final var json =
+        """
+        {"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING","timestamp":"2026-12-01T13:11:25.620357Z"}}}
+        """;
+
+    var result = parser.parse(json.getBytes(StandardCharsets.UTF_8));
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            A2aTaskNotification.StatusUpdateNotification.class,
+            n -> {
+              assertThat(n.taskId()).isEqualTo("t-1");
+              assertThat(n.contextId()).isEqualTo("c-1");
+              assertThat(n.status().state()).isEqualTo(A2aTaskStatus.TaskState.WORKING);
+            });
+  }
+
+  /** The first payload that a 1.0 agent of a2a-python pushes: a submitted task with history. */
+  @Test
+  void parsesTheSubmittedTaskOfARealAgent() {
+    final var json =
+        """
+        {"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_SUBMITTED"},"history":[{"messageId":"m-1","contextId":"c-1","taskId":"t-1","role":"ROLE_USER","parts":[{"text":"tck-long-running hello","metadata":{}}],"metadata":{}}]}}
+        """;
+
+    var result = parser.parse(json.getBytes(StandardCharsets.UTF_8));
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            A2aTaskNotification.TaskNotification.class,
+            n ->
+                assertThat(n.task().status().state()).isEqualTo(A2aTaskStatus.TaskState.SUBMITTED));
+  }
+
+  @Test
+  void parsesAnArtifactUpdate() {
+    final var json =
+        """
+        {"artifactUpdate":{"taskId":"t-1","contextId":"c-1","artifact":{"artifactId":"a-1","parts":[{"text":"chunk"}]}}}
+        """;
+
+    var result = parser.parse(json.getBytes(StandardCharsets.UTF_8));
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            A2aTaskNotification.ArtifactUpdateNotification.class,
+            n -> assertThat(n.taskId()).isEqualTo("t-1"));
   }
 }

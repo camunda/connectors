@@ -6,16 +6,13 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
-import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
-
-/** Parses the body of an A2A push notification into a task. */
+/** Parses the body of an A2A push notification. */
 public interface A2aTaskNotificationParser {
 
   /**
    * Parses the notification body.
    *
-   * @throws IllegalArgumentException if the payload is not a valid A2A 1.0 stream response that
-   *     contains a task
+   * @throws IllegalArgumentException if the payload is not a valid A2A 1.0 stream response
    */
-  A2aTask parse(byte[] payload);
+  A2aTaskNotification parse(byte[] payload);
 }

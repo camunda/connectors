@@ -11,7 +11,7 @@ def json = T.readJson(file)
 // every id this script looks up must exist, so a rename in the source template fails the build
 T.requireIds(
     (List) json.get('properties'),
-    ["inbound.clientResponse", "activationCondition", "correlationKeyProcess", "correlationKeyPayload"],
+    ["inbound.clientResponse", "activationCondition", "correlationKeyProcess", "correlationKeyPayload", "inbound.auth.type"],
     "Properties in ${file}"
 )
 
@@ -41,17 +41,35 @@ def updatedProperties = []
                 ],
                 type: "Hidden"
         ])
-    } else if (property.id == "activationCondition") {
-        property.value = "=is defined(request.body.status.state) and not(list contains([\"submitted\", \"working\"], request.body.status.state))"
+    } else if (property.id == "inbound.auth.type") {
+        // the webhook requires authentication by default, the user chooses 'None' explicitly
+        property.value = "BASIC"
         updatedProperties.add(property)
+    } else if (property.id == "activationCondition") {
+        // a message is a final answer, a task correlates once it is neither submitted nor working
+        property.value = "=request.body.kind = \"message\" or (is defined(request.body.status.state) and not(list contains([\"submitted\", \"working\"], request.body.status.state)))"
+        updatedProperties.add(property)
+        // answer non-final and duplicate pushes with HTTP 2xx, as the protocol requires
+        updatedProperties.add([
+                id: "consumeUnmatchedEvents",
+                label: "Consume unmatched events",
+                value: true,
+                group: property.group,
+                binding: [
+                        name: "consumeUnmatchedEvents",
+                        type: "zeebe:property"
+                ],
+                tooltip: "The remote agent pushes every status change. The webhook acknowledges the pushes that do not match the activation condition and drops them.",
+                type: "Boolean"
+        ])
     }  else if (property.id == "correlationKeyProcess") {
-        property.value = "=internal_clientResponse.result.id + (if is defined(internal_clientResponse.pushNotificationData.token) then (\"-\" + internal_clientResponse.pushNotificationData.token) else \"\")"
+        property.value = "=internal_clientResponse.result.id"
         property.type = "Hidden"
         property.remove("feel")
         property.remove("constraints")
         updatedProperties.add(property)
     } else if (property.id == "correlationKeyPayload") {
-        property.value = "=request.body.id + (if is defined(request.headers.`x-a2a-notification-token`) then (\"-\" + request.headers.`x-a2a-notification-token`) else \"\")"
+        property.value = "=request.body.id"
         property.type = "Hidden"
         property.remove("feel")
         property.remove("constraints")

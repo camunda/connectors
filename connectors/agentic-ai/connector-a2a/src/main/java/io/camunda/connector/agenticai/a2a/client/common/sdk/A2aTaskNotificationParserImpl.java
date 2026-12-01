@@ -6,13 +6,19 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
-import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotification.ArtifactUpdateNotification;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotification.MessageNotification;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotification.StatusUpdateNotification;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotification.TaskNotification;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import java.nio.charset.StandardCharsets;
 import org.a2aproject.sdk.jsonrpc.common.json.JsonProcessingException;
 import org.a2aproject.sdk.jsonrpc.common.json.JsonUtil;
+import org.a2aproject.sdk.spec.Message;
 import org.a2aproject.sdk.spec.StreamingEventKind;
 import org.a2aproject.sdk.spec.Task;
+import org.a2aproject.sdk.spec.TaskArtifactUpdateEvent;
+import org.a2aproject.sdk.spec.TaskStatusUpdateEvent;
 
 public class A2aTaskNotificationParserImpl implements A2aTaskNotificationParser {
 
@@ -23,7 +29,7 @@ public class A2aTaskNotificationParserImpl implements A2aTaskNotificationParser 
   }
 
   @Override
-  public A2aTask parse(byte[] payload) {
+  public A2aTaskNotification parse(byte[] payload) {
     final StreamingEventKind event;
     try {
       event =
@@ -33,11 +39,17 @@ public class A2aTaskNotificationParserImpl implements A2aTaskNotificationParser 
           "Could not parse A2A push notification payload: " + e.getMessage(), e);
     }
 
-    if (event instanceof Task task) {
-      return sdkObjectConverter.convert(task);
-    }
-
-    throw new IllegalArgumentException(
-        "Unsupported A2A push notification payload. Only task notifications are supported.");
+    return switch (event) {
+      case Task task -> new TaskNotification(sdkObjectConverter.convert(task));
+      case Message message -> new MessageNotification(sdkObjectConverter.convert(message));
+      case TaskStatusUpdateEvent update ->
+          new StatusUpdateNotification(
+              update.taskId(), update.contextId(), sdkObjectConverter.convert(update.status()));
+      case TaskArtifactUpdateEvent update ->
+          new ArtifactUpdateNotification(update.taskId(), update.contextId());
+      default ->
+          throw new IllegalArgumentException(
+              "Unsupported A2A push notification payload: " + event.getClass().getSimpleName());
+    };
   }
 }

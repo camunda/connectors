@@ -48,9 +48,20 @@ class A2aElementTemplateTransformsTest {
     assertTransformed(
         file,
         "inbound.clientResponse",
-        "=is defined(request.body.status.state) and not(list contains([\"submitted\", \"working\"], request.body.status.state))",
-        "=internal_clientResponse.result.id + (if is defined(internal_clientResponse.pushNotificationData.token) then (\"-\" + internal_clientResponse.pushNotificationData.token) else \"\")",
-        "=request.body.id + (if is defined(request.headers.`x-a2a-notification-token`) then (\"-\" + request.headers.`x-a2a-notification-token`) else \"\")");
+        "=request.body.kind = \"message\" or (is defined(request.body.status.state) and not(list contains([\"submitted\", \"working\"], request.body.status.state)))",
+        "=internal_clientResponse.result.id",
+        "=request.body.id");
+    assertWebhookDefaults(file);
+  }
+
+  /** R8: the webhook consumes unmatched pushes and requires authentication by default. */
+  private static void assertWebhookDefaults(String file) throws IOException {
+    final var properties = properties(file);
+    final var consume = property(properties, "consumeUnmatchedEvents");
+    assertThat(consume.get("value").asBoolean()).isTrue();
+    assertThat(consume.get("binding").get("type").asText()).isEqualTo("zeebe:property");
+    assertThat(consume.get("binding").get("name").asText()).isEqualTo("consumeUnmatchedEvents");
+    assertThat(property(properties, "inbound.auth.type").get("value").asText()).isEqualTo("BASIC");
   }
 
   private static void assertTransformed(

@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.a2a.client.inbound.webhook.model;
 
+import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
 import io.camunda.connector.api.annotation.FEEL;
 import io.camunda.connector.generator.java.annotation.FeelMode;
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
@@ -54,7 +55,7 @@ public record A2aWebhookProperties(
     @TemplateProperty(
             id = "shouldValidateHmac",
             label = "HMAC authentication",
-            group = "authentication",
+            group = "hmac",
             description =
                 "Choose whether HMAC verification is enabled. <a href='https://docs.camunda.io/docs/8.10/components/connectors/protocol/http-webhook/#make-your-http-webhook-connector-for-receiving-messages-executable' target='_blank'>See documentation</a> and <a href='https://docs.camunda.io/docs/8.10/components/connectors/protocol/http-webhook/#example' target='_blank'>example</a> that explains how to use HMAC-related fields",
             defaultValue = "disabled",
@@ -64,7 +65,7 @@ public record A2aWebhookProperties(
             id = "hmacSecret",
             label = "HMAC secret key",
             description = "Shared secret key",
-            group = "authentication",
+            group = "hmac",
             optional = true,
             feel = FeelMode.optional,
             condition =
@@ -74,7 +75,7 @@ public record A2aWebhookProperties(
             id = "hmacHeader",
             label = "HMAC header",
             description = "Name of header attribute that will contain the HMAC value",
-            group = "authentication",
+            group = "hmac",
             feel = FeelMode.optional,
             optional = true,
             condition =
@@ -83,7 +84,7 @@ public record A2aWebhookProperties(
     @TemplateProperty(
             id = "hmacAlgorithm",
             label = "HMAC algorithm",
-            group = "authentication",
+            group = "hmac",
             description = "Choose HMAC algorithm",
             defaultValue = "sha_256",
             type = PropertyType.Dropdown,
@@ -93,7 +94,7 @@ public record A2aWebhookProperties(
     @TemplateProperty(
             id = "hmacScopes",
             label = "HMAC scopes",
-            group = "authentication",
+            group = "hmac",
             description =
                 "Set HMAC scopes for calculating signature data. 'timestamp' is additive, not signable on its own: selecting only 'timestamp' implicitly signs the body as well, same as the default scope. See <a href='https://docs.camunda.io/docs/8.10/components/connectors/protocol/http-webhook/' target='_blank'>documentation</a>",
             optional = true,
@@ -108,7 +109,7 @@ public record A2aWebhookProperties(
             label = "HMAC timestamp header",
             description =
                 "Name of the header attribute carrying the request timestamp, as a base-10 Unix epoch timestamp in seconds (not milliseconds, not ISO-8601). The signed material is '&lt;timestamp&gt;:&lt;bytes selected by the other HMAC scopes&gt;'. Required when HMAC scopes include 'timestamp'",
-            group = "authentication",
+            group = "hmac",
             feel = FeelMode.optional,
             optional = true,
             condition =
@@ -119,13 +120,14 @@ public record A2aWebhookProperties(
             label = "HMAC timestamp tolerance",
             description =
                 "Maximum allowed difference between the signed timestamp and the current time, as a whole-second ISO-8601 duration, e.g. PT5M for 5 minutes. Requests outside this window are rejected. Only relevant when HMAC scopes include 'timestamp'",
-            group = "authentication",
+            group = "hmac",
             optional = true,
             defaultValue = HMACVerifier.DEFAULT_HMAC_TOLERANCE,
             condition =
                 @PropertyCondition(property = "inbound.shouldValidateHmac", equals = "enabled"))
         @Pattern(regexp = "^(PT.*|)$", message = "must be an ISO-8601 duration")
         @Nullable String hmacTolerance,
+    @Valid @Nullable A2aConnectionConfiguration connection,
     @Valid @NotNull WebhookAuthorization auth) {
 
   /**
@@ -152,6 +154,7 @@ public record A2aWebhookProperties(
         hmacScopes,
         null,
         HMACVerifier.DEFAULT_HMAC_TOLERANCE,
+        null,
         auth);
   }
 
@@ -168,6 +171,7 @@ public record A2aWebhookProperties(
         wrapper.inbound.hmacTimestampHeader,
         Optional.ofNullable(wrapper.inbound.hmacTolerance)
             .orElse(HMACVerifier.DEFAULT_HMAC_TOLERANCE),
+        wrapper.inbound.connection,
         Optional.ofNullable(wrapper.inbound.auth).orElse(new WebhookAuthorization.None()));
   }
 
@@ -196,6 +200,8 @@ public record A2aWebhookProperties(
         + "'"
         + ", hmacTolerance="
         + hmacTolerance
+        + ", connection="
+        + connection
         + ", auth="
         + auth
         + "}";

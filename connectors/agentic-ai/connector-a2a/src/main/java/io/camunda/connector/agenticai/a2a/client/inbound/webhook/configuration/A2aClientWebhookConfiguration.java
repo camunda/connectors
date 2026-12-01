@@ -6,7 +6,9 @@
  */
 package io.camunda.connector.agenticai.a2a.client.inbound.webhook.configuration;
 
+import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotificationParser;
 import io.camunda.connector.agenticai.a2a.client.inbound.webhook.A2aClientWebhookExecutable;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
@@ -27,7 +29,9 @@ public class A2aClientWebhookConfiguration {
   @Scope("prototype")
   @ConditionalOnMissingBean
   public A2aClientWebhookExecutable a2aClientWebhookExecutable(
-      A2aTaskNotificationParser taskNotificationParser) {
-    return new A2aClientWebhookExecutable(taskNotificationParser);
+      A2aTaskNotificationParser taskNotificationParser,
+      A2aAgentCardFetcher agentCardFetcher,
+      A2aSdkClientFactory clientFactory) {
+    return new A2aClientWebhookExecutable(taskNotificationParser, agentCardFetcher, clientFactory);
   }
 }
