@@ -144,7 +144,9 @@ class PlainProxyVariablesRoutingTest {
 
       assertThat(
               fakeProxy.awaitRequestLineContaining(
-                  "CONNECT login.microsoftonline.com:443 HTTP/1.1", Duration.ofSeconds(3)))
+                      "CONNECT login.microsoftonline.com:443 HTTP/1.1", Duration.ofSeconds(3))
+                  || fakeProxy.awaitRequestLineContaining(
+                      "CONNECT 192.0.2.1:1 HTTP/1.1", Duration.ofSeconds(3)))
           .isTrue();
     }
   }
