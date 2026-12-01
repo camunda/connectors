@@ -25,6 +25,13 @@ LangChain4j provider stack ([ADR 014](../../docs/adr/014-route-v1-requests-throu
   signatures, through `ToolCall#metadata()`. `ToolCallMetadataCodec#NONE` carries nothing.
   `ChatMessageConverterImpl` persists the written data under the provider ID of the chat model configuration and gives the reader only
   that entry.
+  The key `invalidArguments` of that entry is reserved for the raw arguments of a tool call whose arguments are not a
+  JSON object (see below). The converter never passes it to the reader.
+- `ToolCallConverterImpl` reads the arguments text of a call. Blank text and the JSON value `null` give empty
+  arguments. The text is read as one JSON object, without unwrapping an array and without text after the object. Any
+  other text gives a call with empty arguments and the `ToolCall.invalidJsonArguments` marker, and
+  `ChatMessageConverterImpl` stores the raw text under `invalidArguments` in the entry of the provider ID.
+  The bridge sends `{}` as the arguments of such a call to every provider, also to the provider that stored the text.
 - `ChatModelHttpProxySupport` creates a JDK `HttpClient` builder with the proxy settings of the connector, for
   LangChain4j models that take an `HttpClientBuilder`.
 - It does not use the built-in tool execution of LangChain4j. Tool calls are returned as data and the

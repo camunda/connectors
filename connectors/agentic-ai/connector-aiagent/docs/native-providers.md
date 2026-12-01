@@ -103,6 +103,12 @@ preserved. `refusal` and `model_context_window_exceeded` never reach this mappin
 assistant message and metrics already built for the turn as the exception's `PartialResult` (see
 [`chat-model-spi.md`](../../aiagent-api/docs/chat-model-spi.md#normalized-stop-reasons--chatmodelrejectedexception)).
 
+The vendor accumulator replaces a tool-use input that does not parse with an empty object. `AnthropicMessageStreamAssembler`
+records the `input_json_delta` text of each tool-use block. When `ToolCallArguments.read` rejects the text (see
+[OpenAI](#openai)), the block keeps the text as a JSON string input. `AnthropicMessageResponseConverter` turns that into a
+call that `ToolCall.withUnparsedArguments` marks, with the raw text under the `anthropic` metadata entry. The request
+converter replays `{}` as the input of such a call.
+
 ## Bedrock Converse
 
 One wire format (the Bedrock Runtime Converse API), reaching every model family Bedrock hosts
@@ -210,6 +216,11 @@ carrying the assistant message and metrics already built for the turn as the exc
 `PartialResult` (see [`chat-model-spi.md`](../../aiagent-api/docs/chat-model-spi.md#normalized-stop-reasons--chatmodelrejectedexception)).
 `malformed_model_output` and `malformed_tool_use` are a generation failure rather than a policy
 decision, so they fail the call with `ERROR_CODE_FAILED_MODEL_CALL` instead.
+
+`BedrockConverseStreamAssembler` assembles the streamed tool-use input. Blank text and the JSON value `null` become an
+empty input. Text that `ToolCallArguments.read` rejects (see [OpenAI](#openai)), for example input that a `max_tokens`
+stop cut off, stays as a string `Document`. `BedrockConverseResponseConverter` turns that into a call that `ToolCall.withUnparsedArguments` marks, with the
+raw text under the `bedrock` metadata entry. The request converter replays `{}` as the input of such a call.
 
 ## OpenAI
 

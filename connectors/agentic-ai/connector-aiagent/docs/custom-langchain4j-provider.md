@@ -156,6 +156,11 @@ LangChain4j returns this data as attributes of the `AiMessage` and expects it ag
 The connector stores the result under the provider ID of the configuration you pass to the model (`acme` here, the
 provider type of the custom configuration), and passes only your own entry to the reader. The constructor without a codec carries nothing.
 
+When the model sends the arguments of a tool call as text that is not a JSON object, the connector rejects the call and
+the tool does not run. It stores the raw text under the key `invalidArguments` of the same entry. The key is reserved: it
+wins when your writer returns it, and the connector never passes it to your reader. The next request carries empty
+arguments `{}` for that call, never the raw text.
+
 <!-- docs-lint: allow-java-block: the example of the codec reads clearer as code than as prose -->
 
 ```java
