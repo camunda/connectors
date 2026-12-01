@@ -62,9 +62,9 @@ import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /**
- * Prototype conformance matrix for criterion 1 of epic 113. It calls a running A2A 1.0 agent that
- * follows the {@code tck-*} behavior prefixes of the A2A conformance suite (ACTS, from
- * a2aproject/a2a-itk), over each transport that the agent card declares.
+ * Conformance matrix against a running A2A 1.0 agent. It calls an agent that follows the {@code
+ * tck-*} behavior prefixes of the A2A conformance suite (ACTS, from a2aproject/a2a-itk), over each
+ * transport that the agent card declares.
  *
  * <p>The test does nothing unless the system property {@code a2a.agent.url} is set, for example
  * {@code -Da2a.agent.url=http://127.0.0.1:51080}. Set {@code a2a.agent.authUrl} for a second agent
@@ -162,7 +162,7 @@ class A2aExternalAgentTest {
               agentUrl,
               new NoAuthentication(),
               result -> assertArtifactPart(result, A2aDocumentPart.class)));
-      // R12: blocking is the default, so the result of a long-running task arrives in one step
+      // blocking is the default, so the result of a long-running task arrives in one step
       cases.add(
           caseOf(
               binding,
@@ -268,7 +268,7 @@ class A2aExternalAgentTest {
                 }));
   }
 
-  /** R8: shows what a real 1.0 agent pushes, so the webhook parses the real payloads. */
+  /** Shows what a real 1.0 agent pushes, so the webhook parses the real payloads. */
   @TestFactory
   Stream<DynamicTest> pushNotificationsOfTheAgent() {
     return BINDINGS.stream()
@@ -334,7 +334,7 @@ class A2aExternalAgentTest {
         RESULTS.put("push " + binding + " #" + i, received.get(i).replace("\n", " | "));
       }
       assertThat(received).isNotEmpty();
-      // R8: the webhook parser accepts every payload that the real agent pushes
+      // the webhook parser accepts every payload that the real agent pushes
       final var parser =
           new io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotificationParserImpl(
               new A2aSdkObjectConverterImpl(

@@ -27,7 +27,8 @@ import io.camunda.connector.generator.java.annotation.TemplateDiscriminatorPrope
     group = "authentication",
     name = "type",
     defaultValue = NoAuthentication.TYPE,
-    description = "Choose the authentication type. Select 'None' if no authentication is necessary")
+    description =
+        "Choose the authentication type. Select 'None' if no authentication is necessary.")
 public sealed interface Authentication
     permits NoAuthentication,
         BasicAuthentication,

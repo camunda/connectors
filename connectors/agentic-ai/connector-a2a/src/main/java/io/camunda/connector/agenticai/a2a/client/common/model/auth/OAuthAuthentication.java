@@ -17,7 +17,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 
-/** OAuth 2.0 client credentials. The field names follow the MCP client and REST connector. */
+/** OAuth 2.0 client credentials. */
 @TemplateSubType(id = OAuthAuthentication.TYPE, label = "OAuth 2.0 client credentials")
 public record OAuthAuthentication(
     @FEEL
@@ -27,27 +27,27 @@ public record OAuthAuthentication(
             message = "Must be a http(s) URL")
         @TemplateProperty(
             group = "authentication",
-            description = "The OAuth token endpoint",
+            description = "The OAuth token endpoint.",
             label = "OAuth 2.0 token endpoint")
         String oauthTokenEndpoint,
     @FEEL
         @NotEmpty
         @TemplateProperty(
             group = "authentication",
-            description = "Your application's client ID from the OAuth client",
+            description = "Your application's client ID from the OAuth client.",
             label = "Client ID")
         String clientId,
     @FEEL
         @NotEmpty
         @TemplateProperty(
             group = "authentication",
-            description = "Your application's client secret from the OAuth client",
+            description = "Your application's client secret from the OAuth client.",
             label = "Client secret")
         String clientSecret,
     @FEEL
         @TemplateProperty(
             group = "authentication",
-            description = "The unique identifier of the target API you want to access",
+            description = "The unique identifier of the target API you want to access.",
             optional = true)
         String audience,
     @NotNull
@@ -64,12 +64,12 @@ public record OAuthAuthentication(
             },
             defaultValue = "BASIC_AUTH_HEADER",
             description =
-                "Send client ID and client secret as Basic Auth request in the header, or as client credentials in the request body")
+                "Send client ID and client secret as Basic Auth request in the header, or as client credentials in the request body.")
         ClientAuthenticationMethod clientAuthentication,
     @TemplateProperty(
             group = "authentication",
             description =
-                "The scopes which you want to request authorization for (e.g.read:contacts)",
+                "The scopes which you want to request authorization for, for example read:contacts.",
             optional = true)
         String scopes)
     implements Authentication {

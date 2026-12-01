@@ -273,7 +273,7 @@
               <generateHybridTemplates>false</generateHybridTemplates>
               <writeMetaInfFileGeneration>false</writeMetaInfFileGeneration>
               <features>
-                <ACKNOWLEDGEMENT_STRATEGY_SELECTION>false</ACKNOWLEDGEMENT_STRATEGY_SELECTION>
+                <ACKNOWLEDGEMENT_STRATEGY_SELECTION>true</ACKNOWLEDGEMENT_STRATEGY_SELECTION>
                 <INBOUND_DEDUPLICATION>true</INBOUND_DEDUPLICATION>
               </features>
             </connector>

@@ -6,6 +6,8 @@
  */
 package io.camunda.connector.agenticai.a2a.client.inbound.webhook;
 
+import static io.camunda.connector.agenticai.a2a.client.common.A2aErrorCodes.ERROR_CODE_A2A_CLIENT_AGENT_CARD_HOST_MISMATCH;
+import static io.camunda.connector.agenticai.a2a.client.common.A2aErrorCodes.ERROR_CODE_A2A_CLIENT_AUTHENTICATION_REJECTED;
 import static io.camunda.connector.inbound.signature.HMACSwitchCustomerChoice.enabled;
 
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
@@ -25,6 +27,7 @@ import io.camunda.connector.agenticai.a2a.client.inbound.webhook.model.A2aWebhoo
 import io.camunda.connector.agenticai.a2a.client.inbound.webhook.model.A2aWebhookProperties.A2aWebhookPropertiesWrapper;
 import io.camunda.connector.agenticai.a2a.client.inbound.webhook.model.A2aWebhookResult;
 import io.camunda.connector.api.annotation.InboundConnector;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.api.inbound.Health;
 import io.camunda.connector.api.inbound.InboundConnectorContext;
@@ -47,6 +50,7 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -71,7 +75,7 @@ import org.slf4j.LoggerFactory;
           id = "connection",
           label = "Remote agent",
           tooltip =
-              "Where the webhook loads the full task when a push has only a status. Without a server URL, the webhook correlates the status only."),
+              "Where the webhook loads the full task when a push has only a status. The webhook needs the server URL for this."),
       @PropertyGroup(
           id = "authentication",
           label = "Authentication",
@@ -97,6 +101,10 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(A2aClientWebhookExecutable.class);
 
+  private static final Set<String> PERMANENT_ERROR_CODES =
+      Set.of(
+          ERROR_CODE_A2A_CLIENT_AGENT_CARD_HOST_MISMATCH,
+          ERROR_CODE_A2A_CLIENT_AUTHENTICATION_REJECTED);
   private static final int TASK_LOAD_ATTEMPTS = 3;
   private static final long TASK_LOAD_BACKOFF_MILLIS = 100;
   private static final int TASK_LOAD_HISTORY_LENGTH = 3;
@@ -279,20 +287,34 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
   }
 
   /**
-   * A final or interrupted status update holds no artifacts, so the webhook loads the full task. If
-   * the remote agent does not answer, the webhook correlates the status with a marker, so the
-   * process never waits for an agent that the connector does not control.
+   * A final or interrupted status update holds no artifacts, so the webhook loads the full task
+   * from the remote agent. The status gets the marker {@value #ARTIFACTS_MISSING_KEY} when the
+   * webhook has no server URL, or when it cannot load the task after bounded retries. A wrong
+   * configuration (a card host that differs from the server URL, or rejected credentials) fails the
+   * push and is not retried.
    */
   private A2aTask taskForStatusUpdate(
       StatusUpdateNotification update, A2aWebhookProperties active) {
     final var statusOnly = statusOnlyTask(update.taskId(), update.contextId(), update.status());
-    if (update.status().state().isSubmittedOrWorking() || active.connection() == null) {
+    if (update.status().state().isSubmittedOrWorking()) {
       return statusOnly;
+    }
+    if (active.connection() == null) {
+      return statusOnly.withMetadata(Map.of(ARTIFACTS_MISSING_KEY, true));
     }
 
     for (int attempt = 1; attempt <= TASK_LOAD_ATTEMPTS; attempt++) {
       try {
         return loadTask(active.connection(), update.taskId());
+      } catch (ConnectorException e) {
+        // a wrong configuration does not heal with a retry, so it fails the push
+        if (PERMANENT_ERROR_CODES.contains(e.getErrorCode())) {
+          throw e;
+        }
+        loadFailed(update, attempt, e);
+        if (attempt < TASK_LOAD_ATTEMPTS && !pause(attempt)) {
+          break;
+        }
       } catch (RuntimeException e) {
         LOGGER.warn(
             "Could not load A2A task {} (attempt {} of {}): {}",
@@ -306,6 +328,15 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
       }
     }
     return statusOnly.withMetadata(Map.of(ARTIFACTS_MISSING_KEY, true));
+  }
+
+  private static void loadFailed(StatusUpdateNotification update, int attempt, Exception e) {
+    LOGGER.warn(
+        "Could not load A2A task {} (attempt {} of {}): {}",
+        update.taskId(),
+        attempt,
+        TASK_LOAD_ATTEMPTS,
+        e.getMessage());
   }
 
   private A2aTask loadTask(A2aConnectionConfiguration connection, String taskId) {

@@ -26,7 +26,7 @@ public sealed interface A2aTaskNotification {
   record StatusUpdateNotification(String taskId, String contextId, A2aTaskStatus status)
       implements A2aTaskNotification {}
 
-  /** The agent pushed an artifact update. The webhook acknowledges it and drops it. */
+  /** The agent pushed an update of an artifact of a task. */
   record ArtifactUpdateNotification(String taskId, String contextId)
       implements A2aTaskNotification {}
 }

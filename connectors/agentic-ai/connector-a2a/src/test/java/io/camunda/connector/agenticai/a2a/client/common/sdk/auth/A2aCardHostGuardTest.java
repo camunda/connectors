@@ -80,4 +80,23 @@ class A2aCardHostGuardTest {
         .isInstanceOf(ConnectorException.class)
         .hasMessageContaining("elsewhere.example.org");
   }
+
+  @Test
+  void readsTheHostOfAUrlWithAQueryAndAFragment() {
+    final var card =
+        card(
+            new AgentInterface(
+                "JSONRPC", "https://agent.example.com/a2a?next=https://x.example.net#top"));
+
+    assertThatCode(() -> A2aCardHostGuard.verify(card, "https://agent.example.com", null))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  void readsTheHostOfAGrpcTargetWithoutAScheme() {
+    final var card = card(new AgentInterface("GRPC", "agent.example.com:9090"));
+
+    assertThatCode(() -> A2aCardHostGuard.verify(card, "agent.example.com:443", null))
+        .doesNotThrowAnyException();
+  }
 }

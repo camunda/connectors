@@ -13,7 +13,6 @@ import static org.mockito.Mockito.when;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration.GrpcConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthentication;
-import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthentication.ApiKeyLocation;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.Authentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BasicAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BearerAuthentication;
@@ -97,7 +96,7 @@ class A2aGrpcAuthMetadataTest {
 
   @Test
   void sendsAnApiKeyHeaderAsMetadata() {
-    callWith(new ApiKeyAuthentication(ApiKeyLocation.HEADER, "x-api-key", "key-1"));
+    callWith(new ApiKeyAuthentication("x-api-key", "key-1"));
 
     assertThat(captured).containsEntry("x-api-key", "key-1");
   }

@@ -110,7 +110,7 @@
   }, {
     "id" : "data.connection.authentication.type",
     "label" : "Type",
-    "description" : "Choose the authentication type. Select 'None' if no authentication is necessary",
+    "description" : "Choose the authentication type. Select 'None' if no authentication is necessary.",
     "value" : "noAuth",
     "group" : "authentication",
     "binding" : {
@@ -189,35 +189,9 @@
     },
     "type" : "String"
   }, {
-    "id" : "data.connection.authentication.apiKeyLocation",
-    "label" : "API key location",
-    "optional" : false,
-    "value" : "HEADER",
-    "constraints" : {
-      "notEmpty" : true
-    },
-    "group" : "authentication",
-    "binding" : {
-      "name" : "data.connection.authentication.apiKeyLocation",
-      "type" : "zeebe:property"
-    },
-    "condition" : {
-      "property" : "data.connection.authentication.type",
-      "equals" : "apiKey",
-      "type" : "simple"
-    },
-    "type" : "Dropdown",
-    "choices" : [ {
-      "name" : "Header",
-      "value" : "HEADER"
-    }, {
-      "name" : "Query parameter",
-      "value" : "QUERY"
-    } ]
-  }, {
     "id" : "data.connection.authentication.name",
     "label" : "API key name",
-    "description" : "The name of the header or the query parameter.",
+    "description" : "The name of the header.",
     "optional" : false,
     "constraints" : {
       "notEmpty" : true
@@ -254,7 +228,7 @@
   }, {
     "id" : "data.connection.authentication.oauthTokenEndpoint",
     "label" : "OAuth 2.0 token endpoint",
-    "description" : "The OAuth token endpoint",
+    "description" : "The OAuth token endpoint.",
     "optional" : false,
     "constraints" : {
       "notEmpty" : true,
@@ -277,7 +251,7 @@
   }, {
     "id" : "data.connection.authentication.clientId",
     "label" : "Client ID",
-    "description" : "Your application's client ID from the OAuth client",
+    "description" : "Your application's client ID from the OAuth client.",
     "optional" : false,
     "constraints" : {
       "notEmpty" : true
@@ -296,7 +270,7 @@
   }, {
     "id" : "data.connection.authentication.clientSecret",
     "label" : "Client secret",
-    "description" : "Your application's client secret from the OAuth client",
+    "description" : "Your application's client secret from the OAuth client.",
     "optional" : false,
     "constraints" : {
       "notEmpty" : true
@@ -315,7 +289,7 @@
   }, {
     "id" : "data.connection.authentication.audience",
     "label" : "Audience",
-    "description" : "The unique identifier of the target API you want to access",
+    "description" : "The unique identifier of the target API you want to access.",
     "optional" : true,
     "group" : "authentication",
     "binding" : {
@@ -331,7 +305,7 @@
   }, {
     "id" : "data.connection.authentication.clientAuthentication",
     "label" : "Client authentication",
-    "description" : "Send client ID and client secret as Basic Auth request in the header, or as client credentials in the request body",
+    "description" : "Send client ID and client secret as Basic Auth request in the header, or as client credentials in the request body.",
     "optional" : false,
     "value" : "BASIC_AUTH_HEADER",
     "constraints" : {
@@ -358,7 +332,7 @@
   }, {
     "id" : "data.connection.authentication.scopes",
     "label" : "Scopes",
-    "description" : "The scopes which you want to request authorization for (e.g.read:contacts)",
+    "description" : "The scopes which you want to request authorization for, for example read:contacts.",
     "optional" : true,
     "group" : "authentication",
     "binding" : {

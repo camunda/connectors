@@ -50,11 +50,11 @@ class A2aElementTemplateTransformsTest {
         "inbound.clientResponse",
         "=request.body.kind = \"message\" or (is defined(request.body.status.state) and not(list contains([\"submitted\", \"working\"], request.body.status.state)))",
         "=internal_clientResponse.result.id",
-        "=request.body.id");
+        "=if request.body.kind = \"message\" then request.body.taskId else request.body.id");
     assertWebhookDefaults(file);
   }
 
-  /** R8: the webhook consumes unmatched pushes and requires authentication by default. */
+  /** The webhook consumes unmatched pushes and requires authentication by default. */
   private static void assertWebhookDefaults(String file) throws IOException {
     final var properties = properties(file);
     final var consume = property(properties, "consumeUnmatchedEvents");

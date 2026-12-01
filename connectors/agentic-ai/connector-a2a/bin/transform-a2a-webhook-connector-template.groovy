@@ -49,19 +49,6 @@ def updatedProperties = []
         // a message is a final answer, a task correlates once it is neither submitted nor working
         property.value = "=request.body.kind = \"message\" or (is defined(request.body.status.state) and not(list contains([\"submitted\", \"working\"], request.body.status.state)))"
         updatedProperties.add(property)
-        // answer non-final and duplicate pushes with HTTP 2xx, as the protocol requires
-        updatedProperties.add([
-                id: "consumeUnmatchedEvents",
-                label: "Consume unmatched events",
-                value: true,
-                group: property.group,
-                binding: [
-                        name: "consumeUnmatchedEvents",
-                        type: "zeebe:property"
-                ],
-                tooltip: "The remote agent pushes every status change. The webhook acknowledges the pushes that do not match the activation condition and drops them.",
-                type: "Boolean"
-        ])
     }  else if (property.id == "correlationKeyProcess") {
         property.value = "=internal_clientResponse.result.id"
         property.type = "Hidden"
@@ -69,7 +56,7 @@ def updatedProperties = []
         property.remove("constraints")
         updatedProperties.add(property)
     } else if (property.id == "correlationKeyPayload") {
-        property.value = "=request.body.id"
+        property.value = "=if request.body.kind = \"message\" then request.body.taskId else request.body.id"
         property.type = "Hidden"
         property.remove("feel")
         property.remove("constraints")

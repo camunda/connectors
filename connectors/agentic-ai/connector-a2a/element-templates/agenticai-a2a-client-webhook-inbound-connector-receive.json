@@ -25,7 +25,7 @@
   }, {
     "id" : "connection",
     "label" : "Remote agent",
-    "tooltip" : "Where the webhook loads the full task when a push has only a status. Without a server URL, the webhook correlates the status only."
+    "tooltip" : "Where the webhook loads the full task when a push has only a status. The webhook needs the server URL for this."
   }, {
     "id" : "authentication",
     "label" : "Authentication",
@@ -155,7 +155,7 @@
   }, {
     "id" : "inbound.connection.authentication.type",
     "label" : "Type",
-    "description" : "Choose the authentication type. Select 'None' if no authentication is necessary",
+    "description" : "Choose the authentication type. Select 'None' if no authentication is necessary.",
     "value" : "noAuth",
     "group" : "authentication",
     "binding" : {
@@ -234,35 +234,9 @@
     },
     "type" : "String"
   }, {
-    "id" : "inbound.connection.authentication.apiKeyLocation",
-    "label" : "API key location",
-    "optional" : false,
-    "value" : "HEADER",
-    "constraints" : {
-      "notEmpty" : true
-    },
-    "group" : "authentication",
-    "binding" : {
-      "name" : "inbound.connection.authentication.apiKeyLocation",
-      "type" : "zeebe:property"
-    },
-    "condition" : {
-      "property" : "inbound.connection.authentication.type",
-      "equals" : "apiKey",
-      "type" : "simple"
-    },
-    "type" : "Dropdown",
-    "choices" : [ {
-      "name" : "Header",
-      "value" : "HEADER"
-    }, {
-      "name" : "Query parameter",
-      "value" : "QUERY"
-    } ]
-  }, {
     "id" : "inbound.connection.authentication.name",
     "label" : "API key name",
-    "description" : "The name of the header or the query parameter.",
+    "description" : "The name of the header.",
     "optional" : false,
     "constraints" : {
       "notEmpty" : true
@@ -299,7 +273,7 @@
   }, {
     "id" : "inbound.connection.authentication.oauthTokenEndpoint",
     "label" : "OAuth 2.0 token endpoint",
-    "description" : "The OAuth token endpoint",
+    "description" : "The OAuth token endpoint.",
     "optional" : false,
     "constraints" : {
       "notEmpty" : true,
@@ -322,7 +296,7 @@
   }, {
     "id" : "inbound.connection.authentication.clientId",
     "label" : "Client ID",
-    "description" : "Your application's client ID from the OAuth client",
+    "description" : "Your application's client ID from the OAuth client.",
     "optional" : false,
     "constraints" : {
       "notEmpty" : true
@@ -341,7 +315,7 @@
   }, {
     "id" : "inbound.connection.authentication.clientSecret",
     "label" : "Client secret",
-    "description" : "Your application's client secret from the OAuth client",
+    "description" : "Your application's client secret from the OAuth client.",
     "optional" : false,
     "constraints" : {
       "notEmpty" : true
@@ -360,7 +334,7 @@
   }, {
     "id" : "inbound.connection.authentication.audience",
     "label" : "Audience",
-    "description" : "The unique identifier of the target API you want to access",
+    "description" : "The unique identifier of the target API you want to access.",
     "optional" : true,
     "group" : "authentication",
     "binding" : {
@@ -376,7 +350,7 @@
   }, {
     "id" : "inbound.connection.authentication.clientAuthentication",
     "label" : "Client authentication",
-    "description" : "Send client ID and client secret as Basic Auth request in the header, or as client credentials in the request body",
+    "description" : "Send client ID and client secret as Basic Auth request in the header, or as client credentials in the request body.",
     "optional" : false,
     "value" : "BASIC_AUTH_HEADER",
     "constraints" : {
@@ -403,7 +377,7 @@
   }, {
     "id" : "inbound.connection.authentication.scopes",
     "label" : "Scopes",
-    "description" : "The scopes which you want to request authorization for (e.g.read:contacts)",
+    "description" : "The scopes which you want to request authorization for, for example read:contacts.",
     "optional" : true,
     "group" : "authentication",
     "binding" : {
@@ -763,7 +737,7 @@
       "name" : "consumeUnmatchedEvents",
       "type" : "zeebe:property"
     },
-    "tooltip" : "The remote agent pushes every status change. The webhook acknowledges the pushes that do not match the activation condition and drops them.",
+    "tooltip" : "Unmatched events are rejected by default, allowing the upstream service to handle the error. Check this box to consume unmatched events and return a success response",
     "type" : "Boolean"
   }, {
     "id" : "correlationKeyProcess",
@@ -786,7 +760,7 @@
       "type" : "zeebe:property"
     },
     "type" : "Hidden",
-    "value" : "=request.body.id"
+    "value" : "=if request.body.kind = \"message\" then request.body.taskId else request.body.id"
   }, {
     "id" : "messageIdExpression",
     "label" : "Message ID expression",

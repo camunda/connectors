@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.a2a.client.common.A2aErrorCodes.ERR
 
 import io.camunda.connector.api.error.ConnectorException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -54,8 +55,7 @@ public final class A2aCardHostGuard {
   }
 
   private static String hostOf(String url) {
-    final var withScheme = url.contains("://") ? url : "dns://" + url;
-    final var host = URI.create(withScheme).getHost();
+    final var host = parse(url).getHost();
     if (host == null) {
       throw new ConnectorException(
           ERROR_CODE_A2A_CLIENT_AGENT_CARD_HOST_MISMATCH,
@@ -63,6 +63,22 @@ public final class A2aCardHostGuard {
               .formatted(url));
     }
     return normalize(host);
+  }
+
+  /**
+   * A gRPC target such as {@code host:443} is not a URL with a host, so it gets a scheme for
+   * parsing.
+   */
+  private static URI parse(String url) {
+    try {
+      final var uri = new URI(url);
+      if (uri.getHost() != null) {
+        return uri;
+      }
+    } catch (URISyntaxException e) {
+      // a target such as 127.0.0.1:443 is not a URI, so it is parsed with a scheme below
+    }
+    return URI.create("dns://" + url);
   }
 
   private static String normalize(String host) {

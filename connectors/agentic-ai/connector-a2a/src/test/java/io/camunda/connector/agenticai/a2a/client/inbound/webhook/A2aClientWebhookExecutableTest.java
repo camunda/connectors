@@ -896,7 +896,7 @@ class A2aClientWebhookExecutableTest {
     assertThat(request.params()).isEqualTo(params);
   }
 
-  // --- R8: every push event of a 1.0 agent
+  // --- every push event of a 1.0 agent
 
   private static final Map<String, Object> CONNECTION =
       Map.of(
@@ -1040,7 +1040,27 @@ class A2aClientWebhookExecutableTest {
     var body = (A2aTask) webhookExecutable.triggerWebhook(anyPayload()).request().body();
 
     assertThat(body.status().state()).isEqualTo(TaskState.COMPLETED);
+    assertThat(body.metadata())
+        .containsEntry(A2aClientWebhookExecutable.ARTIFACTS_MISSING_KEY, true);
     org.mockito.Mockito.verifyNoInteractions(agentCardFetcher, clientFactory);
+  }
+
+  @Test
+  void aConfigurationErrorFailsThePushAndIsNotRetried() {
+    when(agentCardFetcher.fetchAgentCardRaw(any()))
+        .thenThrow(
+            new io.camunda.connector.api.error.ConnectorException(
+                "A2A_CLIENT_AGENT_CARD_HOST_MISMATCH", "host differs"));
+    pushes(
+        new A2aTaskNotification.StatusUpdateNotification(
+            "t-1", "c-1", status(TaskState.COMPLETED)));
+    webhookExecutable.activate(activeContextWithConnection());
+
+    assertThatThrownBy(() -> webhookExecutable.triggerWebhook(anyPayload()))
+        .isInstanceOf(io.camunda.connector.api.error.ConnectorException.class)
+        .hasMessageContaining("host differs");
+    org.mockito.Mockito.verify(agentCardFetcher, org.mockito.Mockito.times(1))
+        .fetchAgentCardRaw(any());
   }
 
   @Test

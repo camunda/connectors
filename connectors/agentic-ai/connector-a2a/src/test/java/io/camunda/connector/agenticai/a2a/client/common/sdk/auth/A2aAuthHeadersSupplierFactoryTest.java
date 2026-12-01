@@ -14,7 +14,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthentication;
-import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthentication.ApiKeyLocation;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BasicAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BearerAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
@@ -54,19 +53,9 @@ class A2aAuthHeadersSupplierFactoryTest {
 
   @Test
   void sendsApiKeyInHeader() {
-    final var headers =
-        factory.create(new ApiKeyAuthentication(ApiKeyLocation.HEADER, "X-Api-Key", "k-1")).get();
+    final var headers = factory.create(new ApiKeyAuthentication("X-Api-Key", "k-1")).get();
 
     assertThat(headers).containsExactly(entry("X-Api-Key", "k-1"));
-  }
-
-  @Test
-  void failsClearlyForAnApiKeyInTheQuery() {
-    assertThatThrownBy(
-            () -> factory.create(new ApiKeyAuthentication(ApiKeyLocation.QUERY, "api_key", "k-1")))
-        .isInstanceOf(ConnectorException.class)
-        .hasMessageContaining("API key in the query")
-        .hasMessageContaining("'Header'");
   }
 
   @Test
@@ -110,7 +99,7 @@ class A2aAuthHeadersSupplierFactoryTest {
             " ",
             new BasicAuthentication("user", "secret-password").toString(),
             new BearerAuthentication("secret-token").toString(),
-            new ApiKeyAuthentication(ApiKeyLocation.HEADER, "X-Api-Key", "secret-key").toString(),
+            new ApiKeyAuthentication("X-Api-Key", "secret-key").toString(),
             oauth().toString());
 
     assertThat(printed)

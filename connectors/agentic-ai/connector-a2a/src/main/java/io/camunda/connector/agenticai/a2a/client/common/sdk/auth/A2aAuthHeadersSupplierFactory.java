@@ -6,10 +6,7 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk.auth;
 
-import static io.camunda.connector.agenticai.a2a.client.common.A2aErrorCodes.ERROR_CODE_A2A_CLIENT_AUTHENTICATION_UNSUPPORTED;
-
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthentication;
-import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthentication.ApiKeyLocation;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.Authentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BasicAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BearerAuthentication;
@@ -25,7 +22,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Turns an {@link Authentication} into a supplier of HTTP headers. The supplier runs for each
- * request, so a long-running client never sends an expired OAuth token.
+ * request, so each call asks the token resolver for a token.
  */
 public class A2aAuthHeadersSupplierFactory {
 
@@ -47,16 +44,7 @@ public class A2aAuthHeadersSupplierFactory {
       case BasicAuthentication basic ->
           () -> Map.of(AUTHORIZATION, "Basic " + basicCredentials(basic));
       case BearerAuthentication bearer -> () -> Map.of(AUTHORIZATION, "Bearer " + bearer.token());
-      case ApiKeyAuthentication apiKey -> {
-        // The SDK interceptors change headers and the payload, not the request URL. An API key in
-        // the query would need a wrapper around the HTTP client, and gRPC has no query.
-        if (apiKey.apiKeyLocation() != ApiKeyLocation.HEADER) {
-          throw new ConnectorException(
-              ERROR_CODE_A2A_CLIENT_AUTHENTICATION_UNSUPPORTED,
-              "The A2A client cannot send an API key in the query yet. Set the API key location to 'Header'.");
-        }
-        yield () -> Map.of(apiKey.name(), apiKey.value());
-      }
+      case ApiKeyAuthentication apiKey -> () -> Map.of(apiKey.name(), apiKey.value());
       case OAuthAuthentication oauth -> () -> oauthHeaders(oauth);
     };
   }
