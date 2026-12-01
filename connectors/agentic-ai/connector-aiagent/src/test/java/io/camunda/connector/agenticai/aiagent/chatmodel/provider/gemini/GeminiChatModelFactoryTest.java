@@ -31,6 +31,7 @@ import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsC
 import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.AzureProperties;
 import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.AzureProperties.CredentialCacheProperties;
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.request.shared.TimeoutConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.CustomProviderConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration;
@@ -92,6 +93,7 @@ class GeminiChatModelFactoryTest {
         new GeminiChatModelFactory(
             chatModelProperties,
             httpProxySupport,
+            new GoogleAuthHttpProxySupport(ProxyConfiguration.NONE),
             new GeminiContentRequestConverter(new GeminiContentConverter(new ObjectMapper())),
             new GeminiContentResponseConverter());
   }

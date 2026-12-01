@@ -40,6 +40,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend.GeminiApiBackend;
@@ -132,7 +133,7 @@ class GeminiChatModelFactoryClientTest {
 
   @Test
   void hiddenEndpointOverrideRedirectsRequestAndKeepsApiKeyHeaderAndSseQueryParam(
-      WireMockRuntimeInfo wireMock) {
+      WireMockRuntimeInfo wireMock) throws Exception {
     stubStreamGenerateContent();
 
     executeAgainst(noProxy(), wireMock.getHttpBaseUrl());
@@ -190,7 +191,7 @@ class GeminiChatModelFactoryClientTest {
                 try {
                   executeAgainst(
                       new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration()), backend);
-                } catch (RuntimeException expected) {
+                } catch (Exception expected) {
                   // only the recorded request line matters
                 }
               },
@@ -245,23 +246,29 @@ class GeminiChatModelFactoryClientTest {
     return httpProxySupport;
   }
 
-  private void executeAgainst(AgenticAiHttpProxySupport httpProxySupport, String endpoint) {
+  private void executeAgainst(AgenticAiHttpProxySupport httpProxySupport, String endpoint)
+      throws Exception {
     executeAgainst(httpProxySupport, new GeminiApiBackend(new GoogleGeminiApi(API_KEY, endpoint)));
   }
 
-  private void executeAgainst(AgenticAiHttpProxySupport httpProxySupport, GeminiBackend backend) {
-    final var factory =
-        new GeminiChatModelFactory(
-            chatModelProperties,
-            httpProxySupport,
-            new GeminiContentRequestConverter(new GeminiContentConverter(objectMapper)),
-            new GeminiContentResponseConverter());
-    final var configuration =
-        new GeminiChatModelConfiguration(
-            new GeminiConnection(backend, new GeminiModel(MODEL_ID, null), null));
+  private void executeAgainst(AgenticAiHttpProxySupport httpProxySupport, GeminiBackend backend)
+      throws Exception {
+    try (var googleAuthHttpProxySupport =
+        new GoogleAuthHttpProxySupport(httpProxySupport.getProxyConfiguration())) {
+      final var factory =
+          new GeminiChatModelFactory(
+              chatModelProperties,
+              httpProxySupport,
+              googleAuthHttpProxySupport,
+              new GeminiContentRequestConverter(new GeminiContentConverter(objectMapper)),
+              new GeminiContentResponseConverter());
+      final var configuration =
+          new GeminiChatModelConfiguration(
+              new GeminiConnection(backend, new GeminiModel(MODEL_ID, null), null));
 
-    try (ChatModel chatModel = factory.create(configuration)) {
-      chatModel.execute(new ChatRequest(executionContext(configuration), snapshot()));
+      try (ChatModel chatModel = factory.create(configuration)) {
+        chatModel.execute(new ChatRequest(executionContext(configuration), snapshot()));
+      }
     }
   }
 
