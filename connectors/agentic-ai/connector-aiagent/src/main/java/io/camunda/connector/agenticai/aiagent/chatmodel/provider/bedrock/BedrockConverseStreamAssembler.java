@@ -10,11 +10,11 @@ import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.ToolCallArguments;
 import io.camunda.connector.api.error.ConnectorException;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
@@ -277,22 +277,17 @@ public final class BedrockConverseStreamAssembler implements ConverseStreamRespo
   /**
    * Parses the fully-concatenated tool-use input JSON string into an AWS {@link Document},
    * following the same plain-Java-value-tree conversion pattern used elsewhere in this package
-   * (e.g. {@code BedrockConverseRequestConverter}). A blank concatenation (a no-argument tool call,
-   * per Converse's own "empty object" convention) becomes an empty {@code Document} map rather than
-   * a parse error.
+   * (e.g. {@code BedrockConverseRequestConverter}). {@link ToolCallArguments#read} decides what is
+   * a JSON object: a blank concatenation (a no-argument tool call, per Converse's own "empty
+   * object" convention) and the JSON value {@code null} become an empty {@code Document} map. Text
+   * that it rejects is kept as a string {@code Document}; {@link BedrockConverseResponseConverter}
+   * turns that into a marked tool call.
    */
   private Document parseToolUseInput(String concatenatedInput) {
-    if (concatenatedInput.isBlank()) {
-      return Document.fromMap(Map.of());
-    }
     try {
-      return toAwsDocument(objectMapper.readValue(concatenatedInput, Object.class));
+      return toAwsDocument(ToolCallArguments.read(objectMapper, concatenatedInput));
     } catch (JsonProcessingException e) {
-      throw new ConnectorException(
-          ERROR_CODE_FAILED_MODEL_CALL,
-          "Failed to parse Bedrock Converse streamed tool-use input JSON fragments: "
-              + e.getMessage(),
-          e);
+      return Document.fromString(concatenatedInput);
     }
   }
 

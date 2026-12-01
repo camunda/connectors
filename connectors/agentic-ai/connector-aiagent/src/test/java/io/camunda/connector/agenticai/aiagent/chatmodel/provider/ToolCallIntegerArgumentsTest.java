@@ -137,7 +137,7 @@ class ToolCallIntegerArgumentsTest {
             .metrics(ConverseMetrics.builder().latencyMs(1L).build())
             .build();
     return arguments(
-        new BedrockConverseResponseConverter()
+        new BedrockConverseResponseConverter(objectMapper)
             .toResult(response, EXECUTION_TIME)
             .assistantMessage()
             .toolCalls());
@@ -170,7 +170,7 @@ class ToolCallIntegerArgumentsTest {
             .usage(TokenUsage.builder().inputTokens(1).outputTokens(1).build())
             .build());
     return arguments(
-        new BedrockConverseResponseConverter()
+        new BedrockConverseResponseConverter(objectMapper)
             .toResult(assembler.converseResponse(), EXECUTION_TIME)
             .assistantMessage()
             .toolCalls());

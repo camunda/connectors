@@ -9,12 +9,14 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock;
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
 import static io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BEDROCK_CONVERSE_ID;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException.PartialResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContextWindowExceededException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.GuardrailInterventionException;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.ToolCallArguments;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
@@ -58,6 +60,12 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlock;
 public class BedrockConverseResponseConverter {
 
   private static final String METADATA_STOP_REASON = "stopReason";
+
+  private final ObjectMapper objectMapper;
+
+  public BedrockConverseResponseConverter(ObjectMapper objectMapper) {
+    this.objectMapper = objectMapper;
+  }
 
   public ChatResult toResult(ConverseResponse response, Duration executionTime) {
     final AssistantMessage assistantMessage = toAssistantMessage(response);
@@ -159,17 +167,22 @@ public class BedrockConverseResponseConverter {
    * Maps a {@code toolUse} block to a domain {@link ToolCall}.
    *
    * <p>{@link ToolCall#metadata()} is populated from {@link ToolUseBlock}'s unmapped fields, most
-   * notably {@code type}, which Converse's server-tool-use feature sets.
+   * notably {@code type}, which Converse's server-tool-use feature sets. An {@code input} that is a
+   * string, which {@link BedrockConverseStreamAssembler} keeps for text that is not a JSON object,
+   * gives a call that {@link ToolCall#withUnparsedArguments} marks.
    */
   private ToolCall toToolCall(ToolUseBlock toolUse) {
     // Captured once and reused for both arguments and residual metadata below, rather than each
     // independently walking the same ToolUseBlock's sdkFields() via
     // BedrockConverseSdkPojoCodec.capture().
     final Map<String, Object> captured = BedrockConverseSdkPojoCodec.capture(toolUse);
-    final Map<String, Object> arguments = toolUseArguments(captured);
     final Map<String, Object> metadata =
         residualMetadataFromCapture(captured, "toolUseId", "name", "input");
-    return new ToolCall(toolUse.toolUseId(), toolUse.name(), arguments, metadata);
+    if (captured.get("input") instanceof String text) {
+      return ToolCallArguments.toolCall(
+          objectMapper, BEDROCK_CONVERSE_ID, toolUse.toolUseId(), toolUse.name(), text, metadata);
+    }
+    return new ToolCall(toolUse.toolUseId(), toolUse.name(), toolUseArguments(captured), metadata);
   }
 
   /**

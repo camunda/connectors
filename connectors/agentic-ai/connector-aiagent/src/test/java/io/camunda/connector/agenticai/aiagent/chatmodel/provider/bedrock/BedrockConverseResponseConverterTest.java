@@ -59,7 +59,8 @@ class BedrockConverseResponseConverterTest {
 
   private static final Duration EXECUTION_TIME = Duration.ofMillis(42);
 
-  private final BedrockConverseResponseConverter converter = new BedrockConverseResponseConverter();
+  private final BedrockConverseResponseConverter converter =
+      new BedrockConverseResponseConverter(new ObjectMapper());
   private final BedrockConverseContentConverter contentConverter =
       new BedrockConverseContentConverter(new ObjectMapper());
 
