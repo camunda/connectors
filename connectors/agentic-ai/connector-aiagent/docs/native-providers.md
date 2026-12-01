@@ -449,6 +449,14 @@ Vertex AI backends) to throw `ContextWindowExceededException` instead of the gen
 `ERROR_CODE_FAILED_MODEL_CALL` — message-matching is inherently brittle against upstream wording
 changes, but the SDK exposes no more reliable signal for this condition.
 
+### Proxy for the service account token request
+
+With the `google-vertex-ai` backend and service account credentials, `GeminiChatModelFactory` builds the
+credentials with the HTTP transport of `GoogleAuthHttpProxySupport`, so the OAuth token request goes through the
+configured HTTP proxy, with its credentials, unless the token host is a non-proxy host. Application default
+credentials are resolved by the SDK itself and keep the default transport of the Google auth library, which only
+honors the JVM proxy settings.
+
 ### Timeout and retry
 
 `GeminiChatModelFactory.buildClient` always installs a `ClientOptions.customHttpClient` with a fixed
