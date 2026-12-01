@@ -7,11 +7,13 @@
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -24,6 +26,7 @@ import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.ProxyDetector;
 import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -245,11 +248,39 @@ class ManagedChannelFactoryTest {
   }
 
   @Test
-  void proxyDetectorReturnsNoProxyWhenNoneIsConfiguredForTheScheme() throws Exception {
-    final var detector = captureProxyDetector(true, proxyFor("http", null, null));
+  void keepsTheDefaultProxyDetectorWhenNoProxyIsConfiguredForTheScheme() {
+    assertThat(proxyDetectorInstalled(true, proxyFor("http", null, null))).isFalse();
+  }
 
-    assertThat(detector.proxyFor(InetSocketAddress.createUnresolved("agent.example.com", 443)))
-        .isNull();
+  @Test
+  void keepsTheDefaultProxyDetectorWhenNoProxyIsConfigured() {
+    assertThat(proxyDetectorInstalled(false, NO_PROXY)).isFalse();
+  }
+
+  @Test
+  void proxyDetectorResolvesTheProxyAddress() throws Exception {
+    final var detector = captureProxyDetector(false, proxyFor("http", null, null));
+
+    final var proxied =
+        (HttpConnectProxiedSocketAddress)
+            detector.proxyFor(InetSocketAddress.createUnresolved("agent.example.com", 50051));
+
+    assertThat(((InetSocketAddress) proxied.getProxyAddress()).isUnresolved()).isFalse();
+  }
+
+  @Test
+  void proxyDetectorFailsWhenTheProxyHostCannotBeResolved() {
+    final var detector =
+        captureProxyDetector(
+            false,
+            new AgenticAiHttpProxySupport(protocol ->
+                Optional.of(
+                    new ProxyConfiguration.ProxyDetails(
+                        "http", "unresolvable.invalid", 3128, null, null))));
+
+    assertThatThrownBy(
+            () -> detector.proxyFor(InetSocketAddress.createUnresolved("agent.example.com", 50051)))
+        .isInstanceOf(UnknownHostException.class);
   }
 
   @Test
@@ -278,6 +309,23 @@ class ManagedChannelFactoryTest {
             ? Optional.of(
                 new ProxyConfiguration.ProxyDetails(scheme, "localhost", 3128, user, password))
             : Optional.empty());
+  }
+
+  @SuppressWarnings({"rawtypes"})
+  private static boolean proxyDetectorInstalled(
+      boolean useTls, AgenticAiHttpProxySupport proxySupport) {
+    try (MockedStatic<ManagedChannelBuilder> staticMock = mockStatic(ManagedChannelBuilder.class)) {
+      ManagedChannelBuilder builder = mock(ManagedChannelBuilder.class, Answers.RETURNS_SELF);
+      staticMock.when(() -> ManagedChannelBuilder.forTarget("target")).thenReturn(builder);
+      when(builder.build()).thenReturn(mock(ManagedChannel.class));
+
+      new ManagedChannelFactory(useTls, proxySupport).create("target");
+
+      return !mockingDetails(builder).getInvocations().stream()
+          .filter(invocation -> invocation.getMethod().getName().equals("proxyDetector"))
+          .toList()
+          .isEmpty();
+    }
   }
 
   @SuppressWarnings({"rawtypes"})
