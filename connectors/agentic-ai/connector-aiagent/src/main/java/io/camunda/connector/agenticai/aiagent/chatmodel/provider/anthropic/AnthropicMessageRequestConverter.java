@@ -302,15 +302,20 @@ public class AnthropicMessageRequestConverter {
         .build();
   }
 
+  /**
+   * Sends {@code is_error: true} for a result flagged as a tool call error, and no key otherwise.
+   */
   private MessageParam toolResultParam(ToolCallResultMessage message) {
     final List<ContentBlockParam> blocks = new ArrayList<>();
     for (final ToolCallResultContent result : message.results()) {
-      blocks.add(
-          ContentBlockParam.ofToolResult(
-              ToolResultBlockParam.builder()
-                  .toolUseId(result.id())
-                  .contentOfBlocks(contentConverter.toToolResultBlocks(result.content()))
-                  .build()));
+      final var toolResult =
+          ToolResultBlockParam.builder()
+              .toolUseId(result.id())
+              .contentOfBlocks(contentConverter.toToolResultBlocks(result.content()));
+      if (result.isToolCallError()) {
+        toolResult.isError(true);
+      }
+      blocks.add(ContentBlockParam.ofToolResult(toolResult.build()));
     }
     return MessageParam.builder().role(MessageParam.Role.USER).contentOfBlockParams(blocks).build();
   }
