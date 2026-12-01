@@ -5,7 +5,7 @@
 
 ## Status
 
-**Proposed**. The initial implementation marks the runtime tool SPI as experimental: it may change in an incompatible
+**Proposed**. Extended by [ADR 021](021-flag-failed-tool-call-results-with-a-result-property.md). The initial implementation marks the runtime tool SPI as experimental: it may change in an incompatible
 way in a minor release. Before the 8.11 release we decide whether to remove the marker.
 
 ## Context and Problem Statement
