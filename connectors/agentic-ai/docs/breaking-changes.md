@@ -303,7 +303,8 @@ bean, inject the `AgentTaskExecutionContextFactory` or `AgentSubProcessExecution
 
 ### Conversation window
 
-`AgentConversation.window(int size)` keeps its signature. The request handler hands the snapshot to
+`AgentConversation.window(int size)` keeps its signature. The snapshot holds the tools of the configuration. The request
+handler leaves a tool whose input schema does not compile out of it, and hands it to
 `DocumentExpander.expand(snapshot, documentHandling, documentFactory)` before it calls the model, with the document
 factory of the job.
 `AgentConversation.nextRuntimeToolRound` takes a `UnaryOperator<AgentContext>` as a second parameter. The conversation
@@ -323,15 +324,20 @@ A `null` for an optional parameter counts as absent, and a call that fails with 
 with every `null` kept and admitted when that check passes. A number with a zero fraction counts as an integer, and
 `format` is not checked. The stored arguments do not change.
 
-A tool whose input schema does not compile, such as an invalid `pattern`, fails the agent job with the error
-code `TOOL_INPUT_SCHEMA_INVALID` before the model is called. A schema never loads a resource: a `$ref` to a
-resource outside the schema document does not compile. This applies to the tools of an MCP server too. The job also
-fails with this code when a gateway handler throws while it builds its validator. A validator that throws while it
-checks a call fails the job with this code during admission, after the model response.
+A tool whose input schema does not compile, such as an invalid `pattern`, is left out of the model request, and the
+agent rejects each call of it with the text `The tool '<name>' cannot be used because its input schema is invalid. The
+tool did not run. Do not call this tool again.` The agent keeps working with its other tools. The tool stays in
+`agentContext.toolDefinitions` and in the `CONFIGURATION` item of the agent instance history, and a warning in the log
+names the tool and the schema error in each round. A schema never loads a resource: a `$ref` to a resource outside the
+schema document does not compile. This applies to the tools of an MCP server too. The job fails with the error code
+`TOOL_INPUT_SCHEMA_INVALID` when a gateway handler throws another exception while it builds its validator, and when a
+validator throws while it checks a call, during admission, after the model response. When every tool of the agent is
+broken, the request carries no tools, and a provider may reject a conversation that holds earlier tool calls without a
+tool list.
 
 Migration: fix the schema of the tool, or the process that sends the arguments. To turn the check off for a
 runtime, set `camunda.connector.agenticai.tools.schema.argument-validation.enabled=false`; the runtime then logs a
-warning at startup.
+warning at startup, and it offers a tool whose input schema does not compile to the model.
 
 ### Runtime tools and tool names
 

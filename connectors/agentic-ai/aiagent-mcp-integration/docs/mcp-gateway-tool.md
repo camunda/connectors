@@ -121,7 +121,8 @@ Discovery tool call IDs use a different format: `MCP_toolsList_<elementId>` — 
 
 Before the model call, `McpClientGatewayToolHandler.argumentsValidator()` builds a validator from the input schema of
 the MCP tool. The agent rejects a call whose arguments break the schema, and the call never reaches the MCP server.
-A schema that does not compile, such as a remote `$ref`, fails the job with `TOOL_INPUT_SCHEMA_INVALID`.
+A schema that does not compile, such as a remote `$ref`, leaves the tool out of the model request, and the agent rejects
+each call of it.
 
 ## McpClientAgenticToolAutoConfiguration
 

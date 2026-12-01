@@ -111,8 +111,8 @@ early report and the later batch write for the same result dedup for free), fall
 deterministic hash of `elementId` + `completedAt` for id-less event results; `CONFIGURATION` items key
 off `AgentConfiguration.fingerprint()` itself, so an unchanged configuration resent verbatim dedups
 too. The fingerprint is a SHA-256 over a JSON serialization of the model, provider, system prompt,
-model-call limit and tool definitions. The tool definitions are those the agent offers: the process tools and the
-enabled runtime tools. The entries of every map are sorted by key, because the iteration order of a
+model-call limit and tool definitions. The tool definitions are those of the configuration: the process tools and the
+enabled runtime tools, also a tool whose input schema does not compile. The entries of every map are sorted by key, because the iteration order of a
 tool's input schema is unspecified after a record builder copied it. The order of the parameters, of the tools and of
 list values is significant, so the parameter order enters the hash as a list. The serialization is written and read
 once before hashing, so a number hashes the same for a fresh tool definition and for one loaded from the process

@@ -89,7 +89,7 @@ provider configuration, the system- and user-prompt configurations, and the docu
 response settings that shape the turn. Authoritative definition:
 [`AgentExecutionContext.java`](../../aiagent-model/src/main/java/io/camunda/connector/agenticai/aiagent/model/AgentExecutionContext.java).
 
-## ToolDefinition (a tool offered to the model)
+## ToolDefinition (a tool of the agent)
 
 `ToolDefinition` holds the `name`, the `description`, the JSON `inputSchema` and the `kind` (`ToolKind`: a BPMN element of
 the process or a runtime tool) of one tool. `ToolDefinition.documentParameters()` lists the document parameters of the

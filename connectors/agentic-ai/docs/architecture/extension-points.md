@@ -78,7 +78,8 @@ extensionProperties = {
     both fail, the problems of the first copy count.
   - The validator must accept every value that the input schema offered to the model allows.
 
-  An exception from the method or from the validator fails the job with `TOOL_INPUT_SCHEMA_INVALID`.
+  An `InvalidToolInputSchemaException` from the method leaves the tool out of the model request and rejects each call of
+  it. Any other exception from the method or from the validator fails the job with `TOOL_INPUT_SCHEMA_INVALID`.
 - `GatewayToolCallTransformer#transformToolCalls` maps the tool calls of the LLM to the gateway element, and
   `GatewayToolCallTransformer#transformToolCallResults` maps the results back to the tool names of the LLM.
 
@@ -426,8 +427,9 @@ module of the AI Agent is a small example.
   threads, and a `RuntimeToolContext` is safe to read concurrently.
 - *Mixed batches.* Runtime calls of a message that also calls process tools are executed in the job that composes the next turn
   ([What Happens When Tools Complete](agentic-loop.md#what-happens-when-tools-complete)); a message that calls runtime tools only has them executed in the same job and calls the model again.
-- *Failures.* A call of a tool that is not offered in the job is rejected and gets the error result "does not exist" from the
-  agent; it never reaches the tool, also when a tool of that name is enabled later. A call of a tool that is no longer
+- *Failures.* A call of a tool that is not configured in the job is rejected and gets the error result "does not exist" from the
+  agent; it never reaches the tool, also when a tool of that name is enabled later. A call of a configured tool whose input
+  schema does not compile is rejected with the text that the tool cannot be used. A call of a tool that is no longer
   enabled when it is executed ("is not available"), a `RuntimeToolException` and `RuntimeToolResult.error` give an error
   result the model reads.
 
