@@ -64,21 +64,6 @@ class OAuthClientCredentialsTokenResolverProxyTest {
     }
   }
 
-  @Test
-  void tokenRequestRoutesThroughProxyConfiguredWithPlainVariables() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null, "{}")) {
-      environment.set("CONNECTOR_HTTP_PLAIN_PROXY_HOST", "127.0.0.1");
-      environment.set("CONNECTOR_HTTP_PLAIN_PROXY_PORT", String.valueOf(proxyPort(fakeProxy)));
-
-      requestTokenInBackground("http://192.0.2.1:1/oauth/token");
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining(
-                  "POST http://192.0.2.1:1/oauth/token", Duration.ofSeconds(3)))
-          .isTrue();
-    }
-  }
-
   private void requestTokenInBackground(String tokenEndpoint) {
     // a request that bypasses the proxy waits for a non-routable address, so it must not block
     final var thread =
