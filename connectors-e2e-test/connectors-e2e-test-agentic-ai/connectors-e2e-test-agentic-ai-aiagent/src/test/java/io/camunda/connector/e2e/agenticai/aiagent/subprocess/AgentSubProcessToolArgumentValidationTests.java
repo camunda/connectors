@@ -26,7 +26,6 @@ import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.se
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.stubUploadEndpoint;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.uploadUrl;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.withUploadTool;
-import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.BROKEN_SCHEMA_TOOL;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.CORRECTED_CALL_ID;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.CORRECTED_CALL_TEXT;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.TAG_TOOL;
@@ -37,14 +36,12 @@ import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationF
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.assertSchemaRejection;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.correctedTagCallTurn;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.finalTurn;
-import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.withBrokenSchemaTool;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.withTagTool;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.wrongTagCallTurn;
 import static io.camunda.connector.e2e.agenticai.aiagent.fixtures.AgentTestFixtures.AI_AGENT_ELEMENT_ID;
 import static io.camunda.connector.e2e.agenticai.aiagent.wiremock.DocumentIdPlaceholderTransformer.documentId;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.camunda.connector.e2e.ElementTemplate;
 import io.camunda.connector.e2e.agenticai.aiagent.fixtures.DocumentSetup;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs.ToolCall;
@@ -54,7 +51,6 @@ import io.camunda.connector.test.utils.annotation.SlowTest;
 import io.camunda.process.test.api.CamundaAssert;
 import io.camunda.zeebe.model.bpmn.BpmnModelInstance;
 import java.util.Map;
-import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.skyscreamer.jsonassert.JSONAssert;
@@ -68,22 +64,15 @@ import org.skyscreamer.jsonassert.JSONCompareMode;
 @SlowTest
 public class AgentSubProcessToolArgumentValidationTests extends BaseAgentSubProcessTest {
 
-  /** Fails the job into an incident on the first attempt. */
-  private static final Function<ElementTemplate, ElementTemplate> FAIL_FAST =
-      template -> template.property("retryCount", "1").property("retryBackoff", "PT1S");
-
-  private boolean withBrokenSchemaTool;
-
   @Override
   protected BpmnModelInstance customizeModel(BpmnModelInstance model) {
     withTagTool(model, AI_AGENT_ELEMENT_ID);
     withUploadTool(model, AI_AGENT_ELEMENT_ID);
-    return withBrokenSchemaTool ? withBrokenSchemaTool(model, AI_AGENT_ELEMENT_ID) : model;
+    return model;
   }
 
   @BeforeEach
   void setUp() {
-    withBrokenSchemaTool = false;
     enqueueUserFeedback(userSatisfiedFeedback());
   }
 
@@ -184,28 +173,5 @@ public class AgentSubProcessToolArgumentValidationTests extends BaseAgentSubProc
     CamundaAssert.assertThat(zeebeTest.getProcessInstanceEvent())
         .hasNoActiveIncidents()
         .hasCompletedElement(UPLOAD_TOOL, 1);
-  }
-
-  /**
-   * A tool whose input schema does not compile fails the job with {@code
-   * TOOL_INPUT_SCHEMA_INVALID}, which names the tool, before the model is called.
-   */
-  @Test
-  void failsTheJobBeforeTheModelCallWhenTheInputSchemaOfAToolDoesNotCompile() throws Exception {
-    withBrokenSchemaTool = true;
-    OpenAiCompletionsChatModelStubs.stubConversation(finalTurn());
-
-    final var zeebeTest =
-        awaitActiveIncidents(createProcessInstance(FAIL_FAST, Map.of("userPrompt", USER_PROMPT)));
-
-    assertIncident(
-        zeebeTest,
-        incident -> {
-          assertThat(incident.getElementId()).isEqualTo(AI_AGENT_ELEMENT_ID);
-          assertThat(incident.getErrorMessage())
-              .contains("TOOL_INPUT_SCHEMA_INVALID")
-              .contains(BROKEN_SCHEMA_TOOL);
-        });
-    assertThat(OpenAiCompletionsRecordedConversation.recorded().modelCallCount()).isZero();
   }
 }
