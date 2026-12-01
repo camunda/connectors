@@ -426,7 +426,8 @@ module of the AI Agent is a small example.
 - *Failures.* A call of a tool that is not offered in the job is rejected and gets the error result "does not exist" from the
   agent; it never reaches the tool, also when a tool of that name is enabled later. A call of a tool that is no longer
   enabled when it is executed ("is not available"), a `RuntimeToolException` and `RuntimeToolResult.error` give an error
-  result the model reads.
+  result the model reads. The agent flags the result of a rejected call and each of these error results as a tool call
+  error ([ADR 021](../adr/021-flag-failed-tool-call-results-with-a-result-property.md)).
 
 **Document parameters.** A parameter that carries a document is declared with `DocumentParameter.documentSchema(...)`. The agent
 resolves it before the call: `RuntimeToolCall` holds the `AgentDocumentId` of the document, which `argumentsAs` binds to a

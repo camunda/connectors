@@ -330,11 +330,11 @@ composed.
 `ToolCall.resultSource()` derives who produces the tool call result of a call: `REJECTED` for a call with a rejection,
 whatever its kind, else `RUNTIME` or `PROCESS` after the kind. `ToolCall.isLocal()` is true for the local tool calls,
 `RUNTIME` and `REJECTED`, whose tool call result the agent produces itself. A rejected call gets its rejection as its
-tool call result (`ToolCallResultContent.forRejectedToolCall`) when its `ToolCallBatch` is created, and is never
+tool call result (`ToolCallResultContent.forRejectedToolCall`), flagged as a tool call error, when its `ToolCallBatch` is created, and is never
 executed. `LocalToolCallExecutor` executes the rest, the calls of runtime tools, through `RuntimeTools` and fails for
 any other result source; a call whose tool is no longer enabled when it is executed gets the error result `The tool
 '<name>' is not available.` Neither goes to the process. A runtime tool receives the `AgentDocumentId`s of its document parameters. The error is plain text in the tool call
-result; the tool call result has no error flag.
+result, which the agent flags as a tool call error ([ADR 021](../adr/021-flag-failed-tool-call-results-with-a-result-property.md)).
 
 Only the process tool calls are activated and handed to the process (`AgentResponse.toolCalls`, built from
 `AgentConversationTurn.processToolCalls()`). What happens to the local tool calls (`localToolCalls()`) depends
