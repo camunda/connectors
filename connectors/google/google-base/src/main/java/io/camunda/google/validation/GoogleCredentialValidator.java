@@ -11,12 +11,15 @@ import com.google.api.client.http.HttpRequest;
 import com.google.api.client.http.HttpResponse;
 import com.google.api.client.http.HttpResponseException;
 import com.google.api.client.http.javanet.NetHttpTransport;
+import com.google.api.services.drive.DriveScopes;
+import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.UserCredentials;
 import io.camunda.connector.api.validation.ConfigurationValidationResult;
 import io.camunda.connector.api.validation.ConfigurationValidationResult.ErrorCode;
 import io.camunda.connector.api.validation.ConfigurationValidator;
 import io.camunda.google.model.Authentication;
 import io.camunda.google.model.GoogleCredentialConfiguration;
+import io.camunda.google.supplier.util.GoogleServiceSupplierUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,7 +56,7 @@ public class GoogleCredentialValidator
       return ConfigurationValidationResult.failure(ErrorCode.INVALID_INPUT, MISSING_AUTH_MESSAGE);
     }
     switch (authentication.authType()) {
-      case BEARER, REFRESH -> {}
+      case BEARER, REFRESH, SERVICE_ACCOUNT -> {}
       default -> {
         return ConfigurationValidationResult.unsupported();
       }
@@ -88,6 +91,7 @@ public class GoogleCredentialValidator
     switch (authentication.authType()) {
       case BEARER -> introspectBearerToken(authentication.bearerToken());
       case REFRESH -> refreshAccessToken(authentication);
+      case SERVICE_ACCOUNT -> refreshServiceAccountToken(authentication);
       default -> {}
     }
   }
@@ -99,6 +103,13 @@ public class GoogleCredentialValidator
             .setClientSecret(authentication.oauthClientSecret())
             .setRefreshToken(authentication.oauthRefreshToken())
             .build();
+    credentials.refresh();
+  }
+
+  private static void refreshServiceAccountToken(Authentication authentication) throws Exception {
+    GoogleCredentials credentials =
+        ((GoogleCredentials) GoogleServiceSupplierUtil.getCredentials(authentication))
+            .createScoped(DriveScopes.DRIVE);
     credentials.refresh();
   }
 

@@ -24,9 +24,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 class GoogleCredentialValidatorTest {
 
   private static final Authentication BEARER =
-      new Authentication(AuthenticationType.BEARER, "token", null, null, null);
+      new Authentication(AuthenticationType.BEARER, "token", null, null, null, null);
   private static final Authentication REFRESH =
-      new Authentication(AuthenticationType.REFRESH, null, "client", "secret", "refresh");
+      new Authentication(AuthenticationType.REFRESH, null, "client", "secret", "refresh", null);
 
   private static GoogleCredentialConfiguration config(Authentication authentication) {
     return new GoogleCredentialConfiguration(authentication);
@@ -112,14 +112,28 @@ class GoogleCredentialValidatorTest {
   }
 
   @Test
-  void unsupportedWhenAuthTypeIsServiceAccount() {
+  void successWhenServiceAccountTokenCheckPasses() {
     var serviceAccount =
-        new Authentication(AuthenticationType.SERVICE_ACCOUNT, null, null, null, null);
+        new Authentication(AuthenticationType.SERVICE_ACCOUNT, null, null, null, null, "{}");
     var validator = new GoogleCredentialValidator(authentication -> {});
 
     var result = validator.validate(config(serviceAccount));
 
-    assertThat(result.status()).isEqualTo(Status.UNSUPPORTED);
+    assertThat(result.status()).isEqualTo(Status.SUCCESS);
+  }
+
+  @Test
+  void errorWhenServiceAccountKeyIsMalformedAndDoesNotLeakKey() {
+    var serviceAccount =
+        new Authentication(
+            AuthenticationType.SERVICE_ACCOUNT, null, null, null, null, "SENSITIVE-KEY");
+    var validator = new GoogleCredentialValidator();
+
+    var result = validator.validate(config(serviceAccount));
+
+    assertThat(result.status()).isEqualTo(Status.FAILURE);
+    assertThat(result.code()).isEqualTo("ERROR");
+    assertThat(result.message()).doesNotContain("SENSITIVE-KEY");
   }
 
   @Test

@@ -26,7 +26,8 @@ public record Authentication(
             constraints = @PropertyConstraints(notEmpty = true),
             choices = {
               @DropdownPropertyChoice(label = "Bearer token", value = "bearer"),
-              @DropdownPropertyChoice(label = "Refresh token", value = "refresh")
+              @DropdownPropertyChoice(label = "Refresh token", value = "refresh"),
+              @DropdownPropertyChoice(label = "Service account key", value = "service_account")
             })
         AuthenticationType authType,
     @TemplateProperty(
@@ -66,14 +67,31 @@ public record Authentication(
             constraints = @PropertyConstraints(notEmpty = true),
             condition =
                 @PropertyCondition(property = "authentication.authType", equals = "refresh"))
-        String oauthRefreshToken) {
+        String oauthRefreshToken,
+    @TemplateProperty(
+            id = "serviceAccountKey",
+            secret = true,
+            label = "Service account key (JSON)",
+            tooltip =
+                "The JSON key of a Google service account. Share the Drive files, folders or"
+                    + " spreadsheets the connector should access with the service account's email"
+                    + " address. Domain-wide delegation is not supported.",
+            group = "authentication",
+            feel = FeelMode.optional,
+            constraints = @PropertyConstraints(notEmpty = true),
+            condition =
+                @PropertyCondition(
+                    property = "authentication.authType",
+                    equals = "service_account"))
+        String serviceAccountKey) {
 
   @AssertTrue(message = "Credentials were incorrect")
   private boolean isCredentialsSupplied() {
     return StringUtils.isNotBlank(bearerToken)
         || (StringUtils.isNotBlank(oauthClientId)
             && StringUtils.isNotBlank(oauthClientSecret)
-            && StringUtils.isNotBlank(oauthRefreshToken));
+            && StringUtils.isNotBlank(oauthRefreshToken))
+        || StringUtils.isNotBlank(serviceAccountKey);
   }
 
   @Override
@@ -85,6 +103,7 @@ public record Authentication(
         + ", oauthClientId=[REDACTED]"
         + ", oauthClientSecret=[REDACTED]"
         + ", oauthRefreshToken=[REDACTED]"
+        + ", serviceAccountKey=[REDACTED]"
         + '}';
   }
 }

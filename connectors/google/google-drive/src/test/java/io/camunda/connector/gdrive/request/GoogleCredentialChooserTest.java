@@ -91,4 +91,30 @@ class GoogleCredentialChooserTest extends BaseTest {
 
     assertThat(request.getAuthentication().bearerToken()).isEqualTo("from-credential");
   }
+
+  @Test
+  void serviceAccountKey_bindsFromInlineAuthentication() {
+    String json =
+        "{\"authentication\":{\"authType\":\"service_account\",\"serviceAccountKey\":\"the-key\"},"
+            + RESOURCE
+            + "}";
+
+    GoogleDriveRequest request = bind(json);
+
+    assertThat(request.getAuthentication().authType())
+        .isEqualTo(AuthenticationType.SERVICE_ACCOUNT);
+    assertThat(request.getAuthentication().serviceAccountKey()).isEqualTo("the-key");
+  }
+
+  @Test
+  void serviceAccountKey_blank_failsValidation() {
+    String json =
+        "{\"authentication\":{\"authType\":\"service_account\",\"serviceAccountKey\":\" \"},"
+            + RESOURCE
+            + "}";
+
+    assertThatThrownBy(() -> bind(json))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("Credentials were incorrect");
+  }
 }

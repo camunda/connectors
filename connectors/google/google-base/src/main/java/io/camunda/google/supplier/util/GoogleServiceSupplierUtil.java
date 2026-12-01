@@ -13,10 +13,13 @@ import com.google.auth.Credentials;
 import com.google.auth.http.HttpCredentialsAdapter;
 import com.google.auth.oauth2.AccessToken;
 import com.google.auth.oauth2.GoogleCredentials;
+import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.auth.oauth2.UserCredentials;
 import io.camunda.google.model.Authentication;
 import io.camunda.google.model.AuthenticationType;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -28,7 +31,8 @@ public final class GoogleServiceSupplierUtil {
 
   public static HttpCredentialsAdapter getHttpHttpCredentialsAdapter(final Authentication auth) {
     Credentials creds = getCredentials(auth);
-    if (auth.authType() == AuthenticationType.BEARER) {
+    if (auth.authType() == AuthenticationType.BEARER
+        || auth.authType() == AuthenticationType.SERVICE_ACCOUNT) {
       creds = ((GoogleCredentials) creds).createScoped(DriveScopes.DRIVE);
     }
 
@@ -42,11 +46,25 @@ public final class GoogleServiceSupplierUtil {
       GoogleCredentials googleCredentials = new GoogleCredentials(accessToken);
       return googleCredentials;
     }
+    if (auth.authType() == AuthenticationType.SERVICE_ACCOUNT) {
+      return getServiceAccountCredentials(auth.serviceAccountKey());
+    }
     return UserCredentials.newBuilder()
         .setClientId(auth.oauthClientId())
         .setClientSecret(auth.oauthClientSecret())
         .setRefreshToken(auth.oauthRefreshToken())
         .build();
+  }
+
+  private static ServiceAccountCredentials getServiceAccountCredentials(final String key) {
+    try {
+      return ServiceAccountCredentials.fromStream(
+          new ByteArrayInputStream(key.getBytes(StandardCharsets.UTF_8)));
+    } catch (IOException | IllegalArgumentException e) {
+      // the message of the library exception can quote parts of the key, so it is not propagated
+      throw new IllegalArgumentException(
+          "The service account key is not a valid service account JSON key");
+    }
   }
 
   public static NetHttpTransport getNetHttpTransport() {
