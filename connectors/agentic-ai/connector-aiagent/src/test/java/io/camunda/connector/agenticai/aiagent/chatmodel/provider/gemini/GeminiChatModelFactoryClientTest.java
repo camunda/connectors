@@ -153,7 +153,9 @@ class GeminiChatModelFactoryClientTest {
       executeAgainst(
           new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration()), UNREACHABLE_ENDPOINT);
 
-      assertThat(fakeProxy.lastRequestLine()).contains("192.0.2.1");
+      assertThat(fakeProxy.lastRequestLine())
+          .isEqualTo(
+              "POST http://192.0.2.1:1/v1beta/models/gemini-3-pro-preview:streamGenerateContent?alt=sse HTTP/1.1");
     }
   }
 

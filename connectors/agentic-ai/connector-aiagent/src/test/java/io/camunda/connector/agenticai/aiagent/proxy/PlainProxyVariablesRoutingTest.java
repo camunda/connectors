@@ -34,8 +34,9 @@ import uk.org.webcompere.systemstubs.jupiter.SystemStub;
 import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
 
 /**
- * Only {@code CONNECTOR_HTTP_PLAIN_PROXY_*} is set, and the proxy support classes are built from
- * the auto-configured {@link AgenticAiHttpProxySupport}, as the Spring wiring does.
+ * Only the {@code CONNECTOR_HTTP_PLAIN_PROXY_*} and {@code CONNECTOR_HTTPS_PLAIN_PROXY_*} variables
+ * are set, and the proxy support classes are built from the auto-configured {@link
+ * AgenticAiHttpProxySupport}, as the Spring wiring does.
  */
 @ExtendWith(SystemStubsExtension.class)
 class PlainProxyVariablesRoutingTest {
@@ -111,7 +112,11 @@ class PlainProxyVariablesRoutingTest {
             });
           });
 
-      assertThat(fakeProxy.awaitRequestLineContaining("192.0.2.1", Duration.ofSeconds(3))).isTrue();
+      assertThat(
+              fakeProxy.awaitRequestLineContaining(
+                  "GET http://192.0.2.1:1/memories/memory-id/actor/actor-id/sessions/session-id/events/event-id HTTP/1.1",
+                  Duration.ofSeconds(3)))
+          .isTrue();
     }
   }
 
@@ -137,7 +142,10 @@ class PlainProxyVariablesRoutingTest {
                     new TokenRequestContext().addScopes("https://example.com/.default")));
           });
 
-      assertThat(fakeProxy.awaitRequestLineContaining("CONNECT", Duration.ofSeconds(3))).isTrue();
+      assertThat(
+              fakeProxy.awaitRequestLineContaining(
+                  "CONNECT login.microsoftonline.com:443 HTTP/1.1", Duration.ofSeconds(3)))
+          .isTrue();
     }
   }
 

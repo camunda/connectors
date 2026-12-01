@@ -347,7 +347,8 @@ class AnthropicChatModelFactoryClientTest {
                   null,
                   null)));
 
-      assertThat(fakeProxy.lastRequestLine()).contains("192.0.2.1");
+      assertThat(fakeProxy.lastRequestLine())
+          .isEqualTo("POST http://192.0.2.1:1/anthropic/v1/messages HTTP/1.1");
     }
   }
 
@@ -408,7 +409,8 @@ class AnthropicChatModelFactoryClientTest {
                   null,
                   new ApiKeyAuthentication("direct-secret-key"))));
 
-      assertThat(fakeProxy.lastRequestLine()).contains("192.0.2.1");
+      assertThat(fakeProxy.lastRequestLine())
+          .isEqualTo("POST http://192.0.2.1:1/v1/messages HTTP/1.1");
     }
   }
 

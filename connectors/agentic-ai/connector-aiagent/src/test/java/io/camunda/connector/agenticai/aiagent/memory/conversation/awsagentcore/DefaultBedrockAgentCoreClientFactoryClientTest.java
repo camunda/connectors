@@ -43,7 +43,9 @@ class DefaultBedrockAgentCoreClientFactoryClientTest {
         }
       }
 
-      assertThat(fakeProxy.lastRequestLine()).contains("192.0.2.1");
+      assertThat(fakeProxy.lastRequestLine())
+          .isEqualTo(
+              "GET http://192.0.2.1:1/memories/memory-id/actor/actor-id/sessions/session-id/events/event-id HTTP/1.1");
     }
   }
 }

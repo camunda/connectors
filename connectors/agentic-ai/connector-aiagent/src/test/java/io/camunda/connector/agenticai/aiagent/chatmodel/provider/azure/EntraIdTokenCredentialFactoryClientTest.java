@@ -40,7 +40,10 @@ class EntraIdTokenCredentialFactoryClientTest {
             credential.getTokenSync(
                 new TokenRequestContext().addScopes("https://example.com/.default")));
 
-        assertThat(fakeProxy.awaitRequestLineContaining("CONNECT", Duration.ofSeconds(5))).isTrue();
+        assertThat(
+                fakeProxy.awaitRequestLineContaining(
+                    "CONNECT login.microsoftonline.com:443 HTTP/1.1", Duration.ofSeconds(5)))
+            .isTrue();
       } finally {
         executor.shutdownNow();
       }
