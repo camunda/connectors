@@ -63,6 +63,16 @@ class ConfigurationValidationServiceTest {
     }
   }
 
+  @Configuration(id = "overflows", name = "Overflows")
+  record OverflowingConfig(String value) {}
+
+  static class OverflowingValidator implements ConfigurationValidator<OverflowingConfig> {
+    @Override
+    public ConfigurationValidationResult validate(OverflowingConfig configuration) {
+      throw new StackOverflowError(configuration.value());
+    }
+  }
+
   /** Fails if ever invoked — proves bean validation short-circuits before the validator runs. */
   static class ConstrainedValidator implements ConfigurationValidator<ConstrainedConfig> {
     @Override
@@ -546,7 +556,11 @@ class ConfigurationValidationServiceTest {
   private ConfigurationValidationService resolvedService() {
     var registry =
         new ConfigurationValidationRegistry(
-            List.of(new OkValidator(), new ConstrainedValidator(), recordingValidator));
+            List.of(
+                new OkValidator(),
+                new ConstrainedValidator(),
+                new OverflowingValidator(),
+                recordingValidator));
     return new ConfigurationValidationService(
         registry,
         ValidationUtil.discoverDefaultValidationProviderImplementation(),
@@ -587,6 +601,17 @@ class ConfigurationValidationServiceTest {
     assertThat(result.code()).isEqualTo("INVALID_INPUT");
     assertThat(result.message()).doesNotContain("supersecretvalue");
     assertThat(recordingValidator.seen).isNull();
+  }
+
+  @Test
+  void answersErrorWhenTheValidatorThrowsAnError() {
+    var result = resolvedService().validate("overflows", "{\"value\":\"supersecretvalue\"}");
+
+    assertThat(result.status()).isEqualTo(Status.FAILURE);
+    assertThat(result.code()).isEqualTo("ERROR");
+    assertThat(result.message())
+        .isEqualTo("Validation could not be completed.")
+        .doesNotContain("supersecretvalue");
   }
 
   @Test

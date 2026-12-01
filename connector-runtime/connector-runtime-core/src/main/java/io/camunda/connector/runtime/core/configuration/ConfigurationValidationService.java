@@ -225,8 +225,10 @@ public class ConfigurationValidationService {
         return ConfigurationValidationResult.failure(ErrorCode.ERROR, VALIDATOR_ERROR_MESSAGE);
       }
       return result;
-    } catch (Exception e) {
-      // Log only the exception type, never the throwable: a validator exception can wrap
+    } catch (Throwable e) {
+      // Throwable, not Exception: an Error (StackOverflowError, NoClassDefFoundError, ...) would
+      // otherwise leave the caller without an answer and reach the default handler, which prints
+      // its message. Log only the type, never the throwable: a validator exception can wrap
       // SDK/framework messages carrying credential material.
       LOG.warn(
           "Validator for configuration '{}' threw ({})", configurationId, e.getClass().getName());

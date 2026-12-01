@@ -20,6 +20,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.camunda.client.api.response.ProbeOutcome;
 import io.camunda.client.api.worker.probe.ActivatedProbe;
 import io.camunda.client.api.worker.probe.ProbeAnswer;
@@ -35,6 +38,7 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 class ConfigurationValidationProbeHandlerTest {
 
@@ -54,6 +58,8 @@ class ConfigurationValidationProbeHandlerTest {
             ConfigurationValidationResult.failure(
                 ConfigurationValidationResult.ErrorCode.UNAUTHORIZED, "The password is wrong.");
         case "unsupported" -> ConfigurationValidationResult.unsupported();
+        case "stack-overflow" ->
+            throw new StackOverflowError("injected-secret-value " + configuration.password());
         default -> throw new IllegalStateException("boom " + configuration.password());
       };
     }
@@ -131,6 +137,34 @@ class ConfigurationValidationProbeHandlerTest {
         .isEqualTo(
             new ConfigurationValidationResponse(
                 Status.FAILURE, "ERROR", "Validation could not be completed."));
+  }
+
+  @Test
+  void answersErrorWithoutLoggingTheMessageWhenTheValidatorThrowsAnError() {
+    var logger = (Logger) LoggerFactory.getLogger(ConfigurationValidationService.class);
+    var appender = new ListAppender<ILoggingEvent>();
+    appender.start();
+    logger.addAppender(appender);
+    final ConfigurationValidationResponse data;
+    try {
+      data = data(answer("{\"user\":\"u\",\"password\":\"stack-overflow\"}"));
+    } finally {
+      logger.detachAppender(appender);
+      appender.stop();
+    }
+
+    assertThat(data)
+        .isEqualTo(
+            new ConfigurationValidationResponse(
+                Status.FAILURE, "ERROR", "Validation could not be completed."));
+    assertThat(appender.list)
+        .singleElement()
+        .satisfies(event -> {
+          assertThat(event.getFormattedMessage())
+              .contains(StackOverflowError.class.getName())
+              .doesNotContain("injected-secret-value");
+          assertThat(event.getThrowableProxy()).isNull();
+        });
   }
 
   @Test
