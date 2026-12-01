@@ -358,6 +358,31 @@ class RealProviderSelectionTest {
             "google-gemini-vertex-ai-v2/gemini-3.8-flash");
   }
 
+  @Test
+  void shouldSelectTheErrorFlagRowsInAManualRunAndOnlyTheMantleRowInABedrockShard() {
+    setAllProviderCredentials();
+    environment.set("REAL_LLM_PROVIDER_GROUP", "");
+
+    assertThat(labels(RealProviderToolErrorFlagE2ETestIT.errorFlagProviders()))
+        .containsExactlyInAnyOrder(
+            "anthropic-v2/claude-sonnet-5-5",
+            "anthropic-bedrock-mantle-v2/claude-sonnet-5",
+            "anthropic-foundry-v2/claude-sonnet-5-5");
+
+    environment.set("REAL_LLM_PROVIDER_GROUP", "openai");
+
+    assertThat(RealProviderToolErrorFlagE2ETestIT.errorFlagProviders()).isEmpty();
+
+    environment.set("REAL_LLM_PROVIDER_GROUP", "vertex");
+
+    assertThat(RealProviderToolErrorFlagE2ETestIT.errorFlagProviders()).isEmpty();
+
+    environment.set("REAL_LLM_PROVIDER_GROUP", "bedrock");
+
+    assertThat(labels(RealProviderToolErrorFlagE2ETestIT.errorFlagProviders()))
+        .containsExactly("anthropic-bedrock-mantle-v2/claude-sonnet-5");
+  }
+
   private void setAllProviderCredentials() {
     environment
         .set("OPENAI_API_KEY", "key")

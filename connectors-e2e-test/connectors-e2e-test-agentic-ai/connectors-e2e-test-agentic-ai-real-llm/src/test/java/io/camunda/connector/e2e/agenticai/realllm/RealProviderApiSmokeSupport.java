@@ -125,7 +125,8 @@ abstract class RealProviderApiSmokeSupport {
     STRUCTURED_OUTPUT_WITH_TOOLS,
     REASONING,
     PROMPT_CACHING,
-    MULTIMODAL_USER_MESSAGE
+    MULTIMODAL_USER_MESSAGE,
+    TOOL_ERROR_FLAG
   }
 
   /**
@@ -485,6 +486,7 @@ abstract class RealProviderApiSmokeSupport {
         anthropicV2(
             "claude-sonnet-5-5",
             Map.of(
+                Capability.TOOL_ERROR_FLAG, Map.of(),
                 Capability.STRUCTURED_OUTPUT, Map.of(),
                 Capability.STRUCTURED_OUTPUT_WITH_TOOLS, Map.of(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
@@ -500,6 +502,7 @@ abstract class RealProviderApiSmokeSupport {
         anthropicBedrockMantleV2(
             "claude-sonnet-5",
             Map.of(
+                Capability.TOOL_ERROR_FLAG, Map.of(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
                 Capability.PROMPT_CACHING,
                     Map.of("provider.anthropic.model.parameters.promptCaching.enabled", "true"),
@@ -510,6 +513,7 @@ abstract class RealProviderApiSmokeSupport {
         anthropicFoundryV2(
             "claude-sonnet-5-5",
             Map.of(
+                Capability.TOOL_ERROR_FLAG, Map.of(),
                 Capability.STRUCTURED_OUTPUT, Map.of(),
                 Capability.STRUCTURED_OUTPUT_WITH_TOOLS, Map.of(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
