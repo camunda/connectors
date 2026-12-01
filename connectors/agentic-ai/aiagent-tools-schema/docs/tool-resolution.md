@@ -51,3 +51,4 @@ elements to another.
 - If `type` is unset, defaults to `"string"`
 - Required unless `options.required == false`
 - Output: `{type: "object", properties: {...}, required: [...]}`
+- The agent checks the nesting depth and the size of each generated schema when it loads the tools, before it maps the document types (see [Schema limits](../../docs/architecture/spring-auto-configuration.md#schema-limits))

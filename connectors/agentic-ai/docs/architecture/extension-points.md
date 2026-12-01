@@ -66,6 +66,9 @@ extensionProperties = {
 - Documents: `GatewayToolHandler#extractDocuments` runs after `transformToolCallResults`, only for agent
   instances without the documents feature. The default walks
   raw content trees with `ContentTreeDocumentWalker`; a handler with typed content must override it.
+- Schema limits: the default registry checks the nesting depth and the size of each input schema that
+  `handleToolDiscoveryResults` returns, and fails the job with `TOOL_INPUT_SCHEMA_INVALID` when one is over a limit
+  ([Schema limits](spring-auto-configuration.md#schema-limits)). A handler needs no check of its own.
 - `GatewayToolCallTransformer#transformToolCalls` maps the tool calls of the LLM to the gateway element, and
   `GatewayToolCallTransformer#transformToolCallResults` maps the results back to the tool names of the LLM.
 
@@ -304,6 +307,12 @@ This section points at code rather than transcribing the steps, so it cannot dri
 reference implementation and its wiring for the current exact procedure, and respect the invariants in
 [Architectural invariants](../design-guidelines.md#architectural-invariants).
 
+### Replace a bean that checks schema limits
+
+The default beans of `AgentToolsResolver`, `GatewayToolHandlerRegistry`, `RuntimeTools` and the execution context
+factories check the schema limits ([Schema limits](spring-auto-configuration.md#schema-limits)). A replacement bean gets
+no check unless it calls `JsonSchemaLimits` itself, and a limit of 0 fails the startup only through the default beans.
+
 ### Add an LLM provider
 
 **The SPI.** Implement `ChatModelFactory` (`supports(ChatModelConfiguration)` /
@@ -399,7 +408,9 @@ module of the AI Agent is a small example.
    not have the name while the tool is enabled: the agent job fails with `ERROR_CODE_RUNTIME_TOOL_NAME_CONFLICT`. No prefix
    is checked or reserved, only the exact name.
 2. Build the definition with `ToolDefinition.runtime(...)` and `LinkedHashMap`s for the schema: the order of a map such
-   as `Map.of` differs between JVMs, and the order of the parameters is part of the configuration fingerprint.
+   as `Map.of` differs between JVMs, and the order of the parameters is part of the configuration fingerprint. The
+   default runtime tools bean fails the startup when the schema is nested deeper or is larger than the limits of the tool
+   input schemas allow ([Schema limits](spring-auto-configuration.md#schema-limits)).
 3. Implement `call`. Return `RuntimeToolResult.error(...)` or throw a `RuntimeToolException` for a failure the model can
    act on; any other exception fails the job. Keep no state in the tool: an agent runs one job after the other, possibly
    on different workers.

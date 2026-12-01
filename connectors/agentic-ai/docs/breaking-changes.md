@@ -26,8 +26,9 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Turn input composer and response handler](#turn-input-composer-and-response-handler) | Custom `AgentConversationTurnInputComposer` and `AgentResponseHandler` |
 | [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that overrides `extractDocuments` |
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
-| [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers or the AI Agent connector functions |
+| [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers, the AI Agent connector functions, the tools resolver, the gateway tool handler registry, `RuntimeTools` or the execution context factory |
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
+| [Schema limits](#schema-limits) | Processes with a tool input schema or a response JSON schema that is deeper than 64 levels or larger than 256 KB, custom runtime tools with such a schema, custom gateway handlers that return one |
 | [Runtime tools and tool names](#runtime-tools-and-tool-names)                | Processes with a tool element named like a runtime tool        |
 | [Model classes](#model-classes)                                              | Code that constructs or pattern-matches the model records (`AgentContext`, `ToolCall`), switches over `Content` |
 | [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks |
@@ -272,6 +273,12 @@ never with a `DocumentFactory` bean. The
 auto-configuration provides these beans and the two built-in runtime tools, each `@ConditionalOnMissingBean`. A custom bean
 built with `new` needs the extra arguments; inject them as beans.
 
+The constructors of `AgentToolsResolverImpl`, `RuntimeTools` and `AgentExecutionContextFactory` take a
+`JsonSchemaLimits` as their last argument, and the constructors of `GatewayToolHandlerRegistryImpl` take it too: the
+constructor without arguments is now the constructor with the limits, and the constructor with the handlers takes the
+limits after them. Migration: build the limits from `AgenticAiToolSchemaProperties` for the tool schemas and from
+`AgenticAiConnectorsConfigurationProperties` for the response schema (see [Schema limits](#schema-limits)).
+
 The constructors of the AI Agent connector functions take the execution context factory of their flavor and the
 request handler:
 
@@ -296,6 +303,23 @@ bean, inject the `AgentTaskExecutionContextFactory` or `AgentSubProcessExecution
 factory of the job.
 `AgentConversation.nextRuntimeToolRound` takes a `UnaryOperator<AgentContext>` as a second parameter. The conversation
 applies it to its persisted context, and the next round continues with the context that it returns.
+
+### Schema limits
+
+The agent limits the nesting depth and the size of the input schema of a tool and of the response JSON schema. The
+defaults are a depth of 64 and a size of 256 KB (262144 bytes of compact JSON) for each of the two kinds, set by the properties in
+[Spring auto-configuration](architecture/spring-auto-configuration.md#schema-limits). The depth counts every map and
+list of the schema, also the values of `default`, `const` and `enum`. A schema over a limit fails the job:
+
+- A tool of the process (`fromAi`) or a gateway tool (MCP, A2A, a custom handler) fails with the error code
+  `TOOL_INPUT_SCHEMA_INVALID` when the tools load or the discovery results arrive. A migrated process instance reloads
+  its tools, and so does a task job on a new process definition.
+- The response JSON schema fails with the error code `RESPONSE_SCHEMA_INVALID`, in each job. A running sub-process
+  instance with a response schema over a limit fails at its next job after the upgrade.
+- A runtime tool with a schema over a limit fails the startup of the runtime.
+
+The tool definitions that a running instance already stores are not checked until its tools load again. Realistic schemas are far below the
+limits. Migration: reduce the nesting or the size of the schema, or raise the property named in the error message.
 
 ### Runtime tools and tool names
 

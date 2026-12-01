@@ -450,6 +450,7 @@ A lease token is required for every agent-instance write, and the connector fail
 - If different: calls `toolsResolver.updateToolDefinitions()` which re-resolves from the new process definition
 - Validates that no gateway tools were added/removed (not supported)
 - Validates that no tools were removed (not supported)
+- Fails with `TOOL_INPUT_SCHEMA_INVALID` when a reloaded tool input schema is over a size or depth limit
 - Updated/new tool definitions are merged
 
 ## Event Handling

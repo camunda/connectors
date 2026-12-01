@@ -6,7 +6,7 @@ The agentic AI connectors are wired by several Spring Boot auto-configurations, 
 
 | Auto-configuration                             | After                                                          | Provides                                                                                  |
 |------------------------------------------------|----------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| `AgenticAiCommonAutoConfiguration`             | —                                                              | `AgenticAiHttpProxySupport`, `AgenticAiHttpProperties`                                    |
+| `AgenticAiCommonAutoConfiguration`             | —                                                              | `AgenticAiHttpProxySupport`, `AgenticAiHttpProperties`, `AgenticAiToolSchemaProperties`  |
 | `AgenticAiToolsSchemaAutoConfiguration`        | common                                                         | Ad-hoc tool schema generation and process definition tool element resolution              |
 | `AdHocToolsSchemaConnectorAutoConfiguration`   | tools schema                                                   | `AdHocToolsSchemaFunction` (`ad-hoc-tools-schema-resolver.enabled`)                       |
 | `A2aClientAutoConfiguration`                   | common                                                         | A2A client connector configurations (see [`a2a-client.md`](../../connector-a2a/docs/a2a-client.md#spring-configuration))    |
@@ -49,6 +49,24 @@ the AI Agent Sub-process functions (`camunda.connector.agenticai.aiagent.job-wor
 | `camunda.connector.agenticai.aiagent.outbound-connector.enabled`  | `true`       | AI Agent Task connector (v1 and v2)     |
 | `camunda.connector.agenticai.aiagent.job-worker.enabled`          | `true`       | AI Agent Sub-process job worker (v1 and v2) |
 | `camunda.connector.agenticai.ad-hoc-tools-schema-resolver.enabled` | `true`     | Ad-Hoc Tools Schema connector     |
+
+## Schema limits
+
+| Property | Default | Limits |
+|----------|---------|--------|
+| `camunda.connector.agenticai.tools.schema.max-nesting-depth` | `64` | JSON nesting depth of the input schema of a tool of the process, a gateway tool or a runtime tool |
+| `camunda.connector.agenticai.tools.schema.max-size` | `256KB` | size of the same input schemas as compact JSON |
+| `camunda.connector.agenticai.aiagent.response-schema.max-nesting-depth` | `64` | JSON nesting depth of the response JSON schema |
+| `camunda.connector.agenticai.aiagent.response-schema.max-size` | `256KB` | size of the response JSON schema as compact JSON |
+
+The depth counts every map and list of the schema document, so a schema at the root has depth 1. Each schema level adds
+a map and a `properties` map, so 64 allows about 32 schema levels. The size is the number of UTF-8 bytes of the schema as
+compact JSON, and `256KB` is 262144 bytes. A schema over a limit fails with the error code `TOOL_INPUT_SCHEMA_INVALID` or
+`RESPONSE_SCHEMA_INVALID` ([Error codes](../../connector-aiagent/docs/error-codes.md)), except for a runtime tool, which
+fails the startup. The error message names the schema, the limit, the actual value and the property to raise. A value of
+0 or less fails the startup when the default beans are created. Other limits apply before the agent sees a schema: the
+connector runtime reads job variables with a depth limit of 1000, and the parse of a `fromAi` FEEL literal can fail from
+about 400 levels.
 
 ## Key Configuration Defaults
 
