@@ -17,6 +17,7 @@
 package io.camunda.connector.runtime.outbound.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -50,6 +51,26 @@ class ProbeWorkerManagerTest {
 
   @Configuration(id = "test:b:1", name = "B")
   record ConfigB(String value) {}
+
+  @Configuration(id = "test:bad id:1", name = "Bad")
+  record BadConfig(String value) {}
+
+  static class BadValidator implements ConfigurationValidator<BadConfig> {
+    @Override
+    public ConfigurationValidationResult validate(BadConfig configuration) {
+      return ConfigurationValidationResult.success();
+    }
+  }
+
+  @Configuration(id = "test:long:1", name = "Long")
+  record LongConfig(String value) {}
+
+  static class LongValidator implements ConfigurationValidator<LongConfig> {
+    @Override
+    public ConfigurationValidationResult validate(LongConfig configuration) {
+      return ConfigurationValidationResult.success();
+    }
+  }
 
   static class ValidatorA implements ConfigurationValidator<ConfigA> {
     @Override
@@ -172,5 +193,68 @@ class ProbeWorkerManagerTest {
 
     verify(worker).close();
     verify(secondWorker).close();
+  }
+
+  @Test
+  void skipsAValidatorWhoseProbeIdIsInvalidAndOpensTheOthers() {
+    var client = client();
+
+    manager(
+            List.of(new ValidatorA(), new BadValidator(), new ValidatorB()),
+            ProbeWorkerManager.DEFAULT_PROBE_ID_PREFIX)
+        .onStart(client, "default");
+
+    verify(step1).probeId(eq("validate-configuration/test:a:1"), any());
+    verify(step2).probeId(eq("validate-configuration/test:b:1"), any());
+    verify(step2, never()).probeId(eq("validate-configuration/test:bad id:1"), any());
+    verify(step2).open();
+  }
+
+  @Test
+  void opensNoWorkerWhenNoProbeIdIsValid() {
+    var client = client();
+
+    manager(List.of(new BadValidator()), ProbeWorkerManager.DEFAULT_PROBE_ID_PREFIX)
+        .onStart(client, "default");
+
+    verify(client, never()).newProbeWorker();
+  }
+
+  @Test
+  void skipsAProbeIdLongerThanTheClientAllows() {
+    var client = client();
+
+    var prefix = "p/".repeat(124);
+
+    manager(List.of(new ValidatorA(), new LongValidator()), prefix).onStart(client, "default");
+
+    // The prefix and "test:a:1" make 256 characters, the longest the client accepts; with
+    // "test:long:1" they make 259.
+    verify(step1).probeId(eq(prefix + "test:a:1"), any());
+    verify(step2, never()).probeId(eq(prefix + "test:long:1"), any());
+    verify(step2).open();
+  }
+
+  @Test
+  void rejectsAPrefixWithWhitespaceNamingTheProperty() {
+    assertThatThrownBy(() -> manager(List.of(new ValidatorA()), "hybrid eu/"))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining(ProbeWorkerManager.PROBE_ID_PREFIX_PROPERTY);
+  }
+
+  @Test
+  void rejectsAPrefixThatLeavesNoRoomForAConfigurationId() {
+    assertThatThrownBy(() -> manager(List.of(new ValidatorA()), "p".repeat(256)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining(ProbeWorkerManager.PROBE_ID_PREFIX_PROPERTY);
+  }
+
+  @Test
+  void appliesTheClientsProbeIdRules() {
+    assertThat(ProbeWorkerManager.isValidProbeId("validate-configuration/io.camunda:a:1")).isTrue();
+    assertThat(ProbeWorkerManager.isValidProbeId("")).isFalse();
+    assertThat(ProbeWorkerManager.isValidProbeId("*")).isFalse();
+    assertThat(ProbeWorkerManager.isValidProbeId("a\tb")).isFalse();
+    assertThat(ProbeWorkerManager.isValidProbeId("x".repeat(257))).isFalse();
   }
 }
