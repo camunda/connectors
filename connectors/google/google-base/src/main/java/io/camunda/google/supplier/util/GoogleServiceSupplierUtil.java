@@ -19,6 +19,7 @@ import io.camunda.google.model.Authentication;
 import io.camunda.google.model.AuthenticationType;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.Instant;
@@ -26,6 +27,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
 public final class GoogleServiceSupplierUtil {
+
+  private static final URI GOOGLE_TOKEN_SERVER_URI =
+      URI.create("https://oauth2.googleapis.com/token");
 
   private GoogleServiceSupplierUtil() {}
 
@@ -57,14 +61,24 @@ public final class GoogleServiceSupplierUtil {
   }
 
   private static ServiceAccountCredentials getServiceAccountCredentials(final String key) {
+    final ServiceAccountCredentials credentials;
     try {
-      return ServiceAccountCredentials.fromStream(
-          new ByteArrayInputStream(key.getBytes(StandardCharsets.UTF_8)));
+      credentials =
+          ServiceAccountCredentials.fromStream(
+              new ByteArrayInputStream(key.getBytes(StandardCharsets.UTF_8)));
     } catch (IOException | IllegalArgumentException e) {
       // the message of the library exception can quote parts of the key, so it is not propagated
       throw new IllegalArgumentException(
           "The service account key is not a valid service account JSON key");
     }
+    // The key names the endpoint its token request is sent to, and the key is supplied by the
+    // user. Anything but Google's own endpoint would let a crafted key make the runtime send
+    // requests to another host, and the error message would show the response.
+    if (!GOOGLE_TOKEN_SERVER_URI.equals(credentials.getTokenServerUri())) {
+      throw new IllegalArgumentException(
+          "The service account key must use the Google token endpoint " + GOOGLE_TOKEN_SERVER_URI);
+    }
+    return credentials;
   }
 
   public static NetHttpTransport getNetHttpTransport() {

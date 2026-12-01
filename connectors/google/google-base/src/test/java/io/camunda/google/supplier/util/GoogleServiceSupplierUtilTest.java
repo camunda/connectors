@@ -21,6 +21,8 @@ import java.security.KeyPairGenerator;
 import java.util.Base64;
 import java.util.Date;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class GoogleServiceSupplierUtilTest {
 
@@ -67,6 +69,31 @@ class GoogleServiceSupplierUtilTest {
   }
 
   @Test
+  void serviceAccountKey_withGoogleTokenUri_isAccepted() {
+    var auth =
+        serviceAccountAuthentication(serviceAccountKey("https://oauth2.googleapis.com/token"));
+
+    var credentials = GoogleServiceSupplierUtil.getCredentials(auth);
+
+    assertThat(credentials).isInstanceOf(ServiceAccountCredentials.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "http://169.254.169.254/latest/meta-data",
+        "https://internal.example.com/token",
+        "https://oauth2.googleapis.com.evil.example/token"
+      })
+  void serviceAccountKey_withOtherTokenUri_isRejected(String tokenUri) {
+    var auth = serviceAccountAuthentication(serviceAccountKey(tokenUri));
+
+    assertThatThrownBy(() -> GoogleServiceSupplierUtil.getCredentials(auth))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Google token endpoint");
+  }
+
+  @Test
   void serviceAccountKey_notJson_failsWithoutLeakingTheKey() {
     var auth = serviceAccountAuthentication("SENSITIVE-KEY");
 
@@ -96,6 +123,10 @@ class GoogleServiceSupplierUtilTest {
 
   /** Builds a syntactically valid key with a throwaway RSA key pair. It is never sent to Google. */
   private static String serviceAccountKey() {
+    return serviceAccountKey(null);
+  }
+
+  private static String serviceAccountKey(String tokenUri) {
     try {
       var generator = KeyPairGenerator.getInstance("RSA");
       generator.initialize(2048);
@@ -104,6 +135,7 @@ class GoogleServiceSupplierUtilTest {
               .encodeToString(generator.generateKeyPair().getPrivate().getEncoded());
       return "{\"type\":\"service_account\",\"project_id\":\"example-project\","
           + "\"private_key_id\":\"key-id\",\"client_id\":\"1234567890\","
+          + (tokenUri == null ? "" : "\"token_uri\":\"" + tokenUri + "\",")
           + "\"client_email\":\""
           + SERVICE_ACCOUNT_EMAIL
           + "\",\"private_key\":\"-----BEGIN PRIVATE KEY-----\\n"
