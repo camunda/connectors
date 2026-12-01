@@ -289,6 +289,20 @@ implements both interfaces. It maps the v1 provider configuration of a v1 reques
 A bean of either interface replaces it, so each enabled flavor needs a bean of its interface. Migration: in a custom function
 bean, inject the `AgentTaskExecutionContextFactory` or `AgentSubProcessExecutionContextFactory` bean.
 
+The A2A and Gemini factories route their requests through the configured HTTP proxy, so their constructors take
+the proxy support:
+
+- `A2aSdkClientFactoryImpl(TransportConfiguration, A2aHttpClientFactory)` is now
+  `A2aSdkClientFactoryImpl(TransportConfiguration, A2aHttpClientFactory, AgenticAiHttpProxySupport)`.
+- `ManagedChannelFactory(boolean)` is now `ManagedChannelFactory(boolean, AgenticAiHttpProxySupport)`.
+- `CustomJdkA2AHttpClient()` is removed. Use `CustomJdkA2AHttpClient(HttpClient)` with a client built through
+  `JdkHttpClientProxyConfigurator`.
+- `GeminiChatModelFactory(ChatModelProperties, AgenticAiHttpProxySupport, GeminiContentRequestConverter, GeminiContentResponseConverter)`
+  now also takes a `GoogleAuthHttpProxySupport` after the `AgenticAiHttpProxySupport`.
+
+The auto-configuration provides `GoogleAuthHttpProxySupport` as a `@ConditionalOnMissingBean` bean, and the existing
+`AgenticAiHttpProxySupport` bean for the A2A factories. Migration: in a custom bean, inject these beans.
+
 ### Conversation window
 
 `AgentConversation.window(int size)` keeps its signature. The request handler hands the snapshot to
