@@ -715,10 +715,23 @@ class DocsLintTest {
   }
 
   @Test
-  void aMissingMemberOfATypeWithAnExternalSupertypeIsNotReported() throws IOException {
+  void aMissingMemberOfATypeWithAnExternalSupertypeIsReported() throws IOException {
     writeSources(INHERITANCE);
 
-    assertThat(findStaleReferences("project/one/docs/a.md", "`Client#missing`")).isEmpty();
+    assertThat(messages(findStaleReferences("project/one/docs/a.md", "# A", "`Client#missing`")))
+        .containsExactly(
+            """
+            project/one/docs/a.md:2: member of `Client#missing` not found in the repo sources
+                why: c.Client extends Vendor, a dependency type. The member is misspelled, or it is inherited from that type
+                fix: check the member against the code. If Vendor declares it, name that type, for example `Vendor#missing`\
+            """);
+  }
+
+  @Test
+  void aMemberNamedOnTheExternalSupertypeIsNotReported() throws IOException {
+    writeSources(INHERITANCE);
+
+    assertThat(findStaleReferences("project/one/docs/a.md", "`Vendor#missing`")).isEmpty();
   }
 
   @Test

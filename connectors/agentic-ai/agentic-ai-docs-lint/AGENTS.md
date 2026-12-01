@@ -52,7 +52,7 @@ These rules do not apply to this module. A review must not flag code here for th
 - For a new rule, seed one defect in `AgenticAiDocsSmokeTest` that the config of `AgenticAiDocsTest`
   finds.
 - A violation fails the build, so a new rule passes on the current docs. Fix a stale doc in the same
-  change. A check does not report what it cannot verify.
+  change. A check does not report a member of a type that the repository sources do not declare.
 - Update the [README](README.md) when the checks, the markers or the types change, and the
   [docs checks section](../AGENTS.md#docs-checks) when the command changes.
 - Run `./mvnw test -f connectors/agentic-ai/pom.xml -pl agentic-ai-docs-lint`.

@@ -61,8 +61,8 @@ final class DocChecks {
   /**
    * Each {@code Type#member} in a code span must name a member of a type of the code, and a name
    * that matches several types must be qualified. Whitespace around the {@code #}, such as a line
-   * break inside the span, is ignored. A member of a type that the code does not declare, or that a
-   * type may inherit from such a type, is not checked.
+   * break inside the span, is ignored. A member of a type that the code does not declare is not
+   * checked. A member that a type may inherit from such a type must be named on that type.
    */
   static Stream<Finding> members(final Doc doc, final JavaSourceIndex index) {
     return doc.codeSpans().stream()
@@ -342,11 +342,28 @@ final class DocChecks {
               "the type of this name is an interface, and an interface has no constructor",
               "check the kind of the type in the code: " + names));
     }
-    if (candidates.stream()
-        .anyMatch(type ->
-            index.undeclaredSupertypes(type).keySet().stream()
-                .anyMatch(supertype -> index.jdkMembers(supertype).isEmpty()))) {
-      return Stream.empty();
+    final Optional<Map.Entry<String, String>> external =
+        candidates.stream()
+            .flatMap(type -> index.undeclaredSupertypes(type).entrySet().stream())
+            .filter(supertype -> index.jdkMembers(supertype.getKey()).isEmpty())
+            .findFirst();
+    if (external.isPresent()) {
+      return Stream.of(
+          new Violation(
+              doc.path(),
+              reference.line(),
+              "member of `" + reference.text() + "` not found in the repo sources",
+              external.get().getValue()
+                  + " extends "
+                  + external.get().getKey()
+                  + ", a dependency type. The member is misspelled, or it is inherited from that type",
+              "check the member against the code. If "
+                  + external.get().getKey()
+                  + " declares it, name that type, for example `"
+                  + external.get().getKey()
+                  + "#"
+                  + member
+                  + "`"));
     }
     final Set<String> members = new TreeSet<>();
     candidates.forEach(type -> members.addAll(index.members(type)));

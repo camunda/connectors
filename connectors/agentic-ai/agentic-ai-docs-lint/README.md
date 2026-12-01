@@ -42,10 +42,10 @@ module supports development only and is not deployed, so the architecture tests 
   name with `<!-- docs-lint: allow-names Name: reason -->`.
 - A member reference whose simple type name matches several types of the repository sources uses the qualified name.
 - The check loads no dependency classes, so it does not check a member of a type that the repository sources do not
-  declare, or a member that a type may inherit from such a type.
+  declare. A member that a type of the repository inherits from such a type is named on the type that declares it.
 - A doc that records removed code carries `<!-- docs-lint: history: reason -->`, which skips its types and members.
 
 ## Findings
 
 A failure names the file and line, why it fails and what to verify. The code is the source of truth. Each finding
-fails the test. The checks report only what they can verify against the repository sources.
+fails the test.
