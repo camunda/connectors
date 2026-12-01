@@ -436,6 +436,44 @@ class AnthropicChatModelFactoryClientTest {
     }
   }
 
+  @Test
+  void appliesConfiguredProxyToBuiltClientForBedrockMantleBackend() throws Exception {
+    try (var fakeProxy = new FakeProxyServer(null, null, SSE_RESPONSE_BODY)) {
+      final var realHttpProxySupport =
+          new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration());
+
+      // a request that bypasses the proxy waits for a non-routable address, so it runs in the
+      // background and the recorded request line is awaited instead
+      final var call =
+          new Thread(
+              () -> {
+                try {
+                  executeAgainst(
+                      realHttpProxySupport,
+                      new AnthropicAwsBedrockMantleBackend(
+                          new AnthropicAwsBedrockMantleBackend.AwsBedrockMantleBackend(
+                              "eu-central-1",
+                              "http://192.0.2.1:1/anthropic",
+                              new AwsAuthentication.AwsStaticCredentialsAuthentication(
+                                  "AKIAEXAMPLE", "secretExampleKey"),
+                              null,
+                              null,
+                              null)));
+                } catch (RuntimeException expected) {
+                  // only the recorded request line matters
+                }
+              },
+              "anthropic-bedrock-mantle-call");
+      call.setDaemon(true);
+      call.start();
+
+      assertThat(
+              fakeProxy.awaitRequestLineContaining(
+                  "POST http://192.0.2.1:1/anthropic/v1/messages", Duration.ofSeconds(3)))
+          .isTrue();
+    }
+  }
+
   private static OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver() {
     return new OAuthClientCredentialsTokenResolver(
         new io.camunda.connector.http.client.authentication.OAuthService(),

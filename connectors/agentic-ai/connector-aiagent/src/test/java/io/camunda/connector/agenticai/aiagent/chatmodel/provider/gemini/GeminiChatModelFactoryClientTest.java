@@ -41,16 +41,22 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend.GeminiApiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend.GeminiApiBackend.GoogleGeminiApi;
+import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend.GeminiVertexAiBackend;
+import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend.GeminiVertexAiBackend.GoogleVertexAi;
+import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiConnection;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiModel;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyPairGenerator;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -164,6 +170,65 @@ class GeminiChatModelFactoryClientTest {
     }
   }
 
+  @Test
+  void appliesConfiguredProxyToServiceAccountTokenRequest() throws Exception {
+    try (var fakeProxy = new FakeProxyServer(null, null, SSE_RESPONSE_BODY)) {
+      final var backend =
+          new GeminiVertexAiBackend(
+              new GoogleVertexAi(
+                  "project-id",
+                  "europe-west1",
+                  UNREACHABLE_ENDPOINT,
+                  new ServiceAccountCredentialsAuthentication(
+                      serviceAccountKeyJson("http://192.0.2.2:1/token"))));
+
+      // a token request that bypasses the proxy waits for a non-routable address, so it runs in
+      // the background and the recorded request line is awaited instead
+      final var call =
+          new Thread(
+              () -> {
+                try {
+                  executeAgainst(
+                      new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration()), backend);
+                } catch (RuntimeException expected) {
+                  // only the recorded request line matters
+                }
+              },
+              "gemini-vertex-service-account-call");
+      call.setDaemon(true);
+      call.start();
+
+      assertThat(
+              fakeProxy.awaitRequestLineContaining(
+                  "POST http://192.0.2.2:1/token", Duration.ofSeconds(3)))
+          .isTrue();
+    }
+  }
+
+  private static String serviceAccountKeyJson(String tokenUri) throws Exception {
+    final var generator = KeyPairGenerator.getInstance("RSA");
+    generator.initialize(2048);
+    final var privateKeyPem =
+        "-----BEGIN PRIVATE KEY-----\n"
+            + Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII))
+                .encodeToString(generator.generateKeyPair().getPrivate().getEncoded())
+            + "\n-----END PRIVATE KEY-----\n";
+    return objectMapperForKey()
+        .writeValueAsString(
+            Map.of(
+                "type", "service_account",
+                "project_id", "project-id",
+                "private_key_id", "key-id",
+                "private_key", privateKeyPem,
+                "client_email", "sa@project-id.iam.gserviceaccount.com",
+                "client_id", "1",
+                "token_uri", tokenUri));
+  }
+
+  private static ObjectMapper objectMapperForKey() {
+    return new ObjectMapper();
+  }
+
   private static void stubStreamGenerateContent() {
     stubFor(
         post(urlPathMatching(".*/v1beta/models/.+:streamGenerateContent"))
@@ -181,6 +246,10 @@ class GeminiChatModelFactoryClientTest {
   }
 
   private void executeAgainst(AgenticAiHttpProxySupport httpProxySupport, String endpoint) {
+    executeAgainst(httpProxySupport, new GeminiApiBackend(new GoogleGeminiApi(API_KEY, endpoint)));
+  }
+
+  private void executeAgainst(AgenticAiHttpProxySupport httpProxySupport, GeminiBackend backend) {
     final var factory =
         new GeminiChatModelFactory(
             chatModelProperties,
@@ -189,10 +258,7 @@ class GeminiChatModelFactoryClientTest {
             new GeminiContentResponseConverter());
     final var configuration =
         new GeminiChatModelConfiguration(
-            new GeminiConnection(
-                new GeminiApiBackend(new GoogleGeminiApi(API_KEY, endpoint)),
-                new GeminiModel(MODEL_ID, null),
-                null));
+            new GeminiConnection(backend, new GeminiModel(MODEL_ID, null), null));
 
     try (ChatModel chatModel = factory.create(configuration)) {
       chatModel.execute(new ChatRequest(executionContext(configuration), snapshot()));
