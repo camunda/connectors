@@ -87,11 +87,17 @@ public record Authentication(
 
   @AssertTrue(message = "Credentials were incorrect")
   private boolean isCredentialsSupplied() {
-    return StringUtils.isNotBlank(bearerToken)
-        || (StringUtils.isNotBlank(oauthClientId)
-            && StringUtils.isNotBlank(oauthClientSecret)
-            && StringUtils.isNotBlank(oauthRefreshToken))
-        || StringUtils.isNotBlank(serviceAccountKey);
+    // only the fields of the selected type count, so a field left over from another type neither
+    // satisfies nor breaks the check
+    if (authType == AuthenticationType.SERVICE_ACCOUNT) {
+      return StringUtils.isNotBlank(serviceAccountKey);
+    }
+    if (authType == AuthenticationType.BEARER) {
+      return StringUtils.isNotBlank(bearerToken);
+    }
+    return StringUtils.isNotBlank(oauthClientId)
+        && StringUtils.isNotBlank(oauthClientSecret)
+        && StringUtils.isNotBlank(oauthRefreshToken);
   }
 
   @Override

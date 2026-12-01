@@ -117,4 +117,54 @@ class GoogleCredentialChooserTest extends BaseTest {
         .isInstanceOf(ConnectorInputException.class)
         .hasMessageContaining("Credentials were incorrect");
   }
+
+  @Test
+  void serviceAccountKey_missingWithLeftoverBearerToken_failsValidation() {
+    String json =
+        "{\"authentication\":{\"authType\":\"service_account\",\"bearerToken\":\"leftover\"},"
+            + RESOURCE
+            + "}";
+
+    assertThatThrownBy(() -> bind(json))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("Credentials were incorrect");
+  }
+
+  @Test
+  void bearer_missingTokenWithLeftoverRefreshFields_failsValidation() {
+    String json =
+        "{\"authentication\":{\"authType\":\"bearer\",\"oauthClientId\":\"c\","
+            + "\"oauthClientSecret\":\"s\",\"oauthRefreshToken\":\"r\"},"
+            + RESOURCE
+            + "}";
+
+    assertThatThrownBy(() -> bind(json))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("Credentials were incorrect");
+  }
+
+  @Test
+  void refresh_missingFieldsWithLeftoverKey_failsValidation() {
+    String json =
+        "{\"authentication\":{\"authType\":\"refresh\",\"serviceAccountKey\":\"leftover\"},"
+            + RESOURCE
+            + "}";
+
+    assertThatThrownBy(() -> bind(json))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("Credentials were incorrect");
+  }
+
+  @Test
+  void serviceAccountKey_withLeftoverBearerToken_leftoverIsIgnored() {
+    String json =
+        "{\"authentication\":{\"authType\":\"service_account\",\"serviceAccountKey\":\"the-key\","
+            + "\"bearerToken\":\"leftover\"},"
+            + RESOURCE
+            + "}";
+
+    GoogleDriveRequest request = bind(json);
+
+    assertThat(request.getAuthentication().serviceAccountKey()).isEqualTo("the-key");
+  }
 }
