@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -42,8 +43,11 @@ import io.camunda.connector.runtime.core.document.InlineDocument;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class LocalToolCallExecutorTest {
 
@@ -136,6 +140,29 @@ class LocalToolCallExecutorTest {
                 execution.toolCallResult(),
                 List.of(),
                 List.of(new ToolCallEffect.AddDocumentContent(KNOWN_ID))));
+  }
+
+  static Stream<AgentContext> agentContexts() {
+    return Stream.of(AGENT_CONTEXT, TRACKED_AGENT_CONTEXT);
+  }
+
+  @ParameterizedTest
+  @MethodSource("agentContexts")
+  void anErrorResultIsFlaggedAndASuccessIsNot(AgentContext agentContext) {
+    var runtimeCalls = List.of(RUNTIME_CALL, SECOND_RUNTIME_CALL);
+    var now = OffsetDateTime.parse("2026-10-05T10:00:00Z");
+    when(runtimeTools.execute(executionContext, agentContext, runtimeCalls))
+        .thenReturn(
+            List.of(
+                execution(RUNTIME_CALL, "Sunny"),
+                new RuntimeToolExecution(
+                    SECOND_RUNTIME_CALL, RuntimeToolResult.error("no"), now, now)));
+
+    var entries = executor.execute(executionContext, agentContext, runtimeCalls);
+
+    assertThat(entries)
+        .extracting(entry -> entry.result().id(), entry -> entry.result().isToolCallError())
+        .containsExactly(tuple("runtime-1", false), tuple("runtime-2", true));
   }
 
   @Test

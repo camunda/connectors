@@ -9,8 +9,10 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ToolCallResultCompletedAtResolverTest {
@@ -39,6 +41,25 @@ class ToolCallResultCompletedAtResolverTest {
     var resolved = resolver.resolve(List.of(result));
 
     assertThat(resolved).singleElement().extracting("completedAt").isEqualTo(NOW);
+  }
+
+  @Test
+  void keepsTheToolCallErrorWhenItSetsTheCompletionTime() {
+    ToolCallResult result =
+        ToolCallResult.builder()
+            .id("call-1")
+            .name("tool")
+            .properties(Map.of(ToolCallResult.PROPERTY_ERROR, true))
+            .build();
+
+    var resolved = resolver.resolve(List.of(result));
+
+    assertThat(resolved)
+        .singleElement()
+        .satisfies(resolvedResult -> {
+          assertThat(resolvedResult.completedAt()).isEqualTo(NOW);
+          assertThat(ToolCallResultContent.from(resolvedResult).isToolCallError()).isTrue();
+        });
   }
 
   @Test

@@ -1347,6 +1347,27 @@ class AgentSubProcessRequestHandlerTest {
   }
 
   @Test
+  void flagsARejectedCallAndARuntimeToolErrorButNotTheProcessResultOfTheSameBatch() {
+    final var chatRequests =
+        handleBatchInTwoJobs(
+            List.of(
+                new ToolCall("call-1", "acme_toggle", Map.of()),
+                new ToolCall("call-2", "getWeather", Map.of("location", "MUC")),
+                new ToolCall("call-3", "acme_unknown", Map.of())),
+            () -> TOGGLE_ENABLED.set(false));
+
+    assertThat(chatRequests).hasSize(2);
+    assertThat(chatRequests.get(1).snapshot().messages().getLast())
+        .isInstanceOfSatisfying(
+            ToolCallResultMessage.class,
+            message ->
+                assertThat(message.results())
+                    .extracting(ToolCallResultContent::id, ToolCallResultContent::isToolCallError)
+                    .containsExactly(
+                        tuple("call-1", true), tuple("call-2", false), tuple("call-3", true)));
+  }
+
+  @Test
   void aCallOfAToolThatIsNotOfferedStaysRejectedWhenTheToolIsEnabledBetweenTheTwoJobs() {
     TOGGLE_ENABLED.set(false);
 

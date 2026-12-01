@@ -325,6 +325,31 @@ class DocumentExpanderTest {
   }
 
   @Test
+  void keepsTheFlagOfAToolCallResultWhenItExpandsItsDocuments() {
+    final var document = camundaDocument("hello");
+    final var agentDocuments =
+        agentDocumentsOf(document, AgentDocumentOrigin.toolCall("fetch", "call-1"));
+    final var reference = AgentDocumentContent.of(AgentDocumentId.of(document));
+    final var flagged =
+        ToolCallResultMessage.builder()
+            .results(
+                List.of(
+                    ToolCallResultContent.builder()
+                        .id("call-1")
+                        .name("fetch")
+                        .content(List.of(reference))
+                        .build()
+                        .asToolCallError()))
+            .build();
+
+    final var expanded = expander.expandMessages(List.of(flagged), agentDocuments, documentFactory);
+
+    final var result = ((ToolCallResultMessage) expanded.getFirst()).results().getFirst();
+    assertThat(result.content()).containsExactly(handleOf(agentDocuments, reference));
+    assertThat(result.isToolCallError()).isTrue();
+  }
+
+  @Test
   void aBlockInAToolResultBecomesTheHandleOfTheDocumentOfTheAgentDocuments() {
     final var document = camundaDocument("hello");
     final var agentDocuments =
