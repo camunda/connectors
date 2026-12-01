@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 
+import static io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BEDROCK_CONVERSE_ID;
 import static io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration.MISTRAL_ID;
 import static io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OPENAI_ID;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,6 +18,10 @@ import com.openai.core.ObjectMappers;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.responses.Response;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseContentConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseRequestConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseResponseConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseStreamAssembler;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentRequestConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.OpenAiContentConverter;
@@ -30,6 +35,10 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.r
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall.InvalidJsonArguments;
+import io.camunda.connector.agenticai.aiagent.request.v2.AwsAuthentication;
+import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseConnection;
+import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseModel;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiApi.OpenAiResponsesApi;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiApi.OpenAiResponsesApi.ResponsesParameters;
@@ -49,6 +58,20 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import software.amazon.awssdk.core.document.Document;
+import software.amazon.awssdk.services.bedrockruntime.model.ContentBlockDelta;
+import software.amazon.awssdk.services.bedrockruntime.model.ContentBlockDeltaEvent;
+import software.amazon.awssdk.services.bedrockruntime.model.ContentBlockStart;
+import software.amazon.awssdk.services.bedrockruntime.model.ContentBlockStartEvent;
+import software.amazon.awssdk.services.bedrockruntime.model.ContentBlockStopEvent;
+import software.amazon.awssdk.services.bedrockruntime.model.ConversationRole;
+import software.amazon.awssdk.services.bedrockruntime.model.ConverseStreamMetadataEvent;
+import software.amazon.awssdk.services.bedrockruntime.model.MessageStartEvent;
+import software.amazon.awssdk.services.bedrockruntime.model.MessageStopEvent;
+import software.amazon.awssdk.services.bedrockruntime.model.StopReason;
+import software.amazon.awssdk.services.bedrockruntime.model.TokenUsage;
+import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockDelta;
+import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlockStart;
 
 /**
  * Every provider converter reads the arguments of a tool call in one way: text that is not exactly
@@ -73,7 +96,8 @@ class InvalidToolCallArgumentsTest {
     return List.of(
         new Source("openai completions", OPENAI_ID, text -> openAiCompletions(OPENAI_ID, text)),
         new Source("mistral", MISTRAL_ID, text -> openAiCompletions(MISTRAL_ID, text)),
-        new Source("openai responses", OPENAI_ID, this::openAiResponses));
+        new Source("openai responses", OPENAI_ID, this::openAiResponses),
+        new Source("bedrock stream", BEDROCK_CONVERSE_ID, this::bedrockStream));
   }
 
   static Stream<Arguments> invalidTexts() {
@@ -110,7 +134,9 @@ class InvalidToolCallArgumentsTest {
     final var expected = ToolCall.builder().id(CALL_ID).name(TOOL).arguments(Map.of()).build();
 
     for (final var source : sources()) {
-      assertThat(source.toolCall().apply(text)).as(source.label()).isEqualTo(expected);
+      final var call = source.toolCall().apply(text);
+      final var withMetadata = call.metadata() == null ? call.withMetadata(Map.of()) : call;
+      assertThat(withMetadata).as(source.label()).isEqualTo(expected);
     }
   }
 
@@ -140,7 +166,8 @@ class InvalidToolCallArgumentsTest {
             Map.of(),
             Map.of(
                 OPENAI_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_OPENAI"),
-                MISTRAL_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_MISTRAL")));
+                MISTRAL_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_MISTRAL"),
+                BEDROCK_CONVERSE_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_BEDROCK")));
     final var snapshot =
         new ConversationSnapshot(
             List.of(AssistantMessage.builder().toolCalls(List.of(stored)).build()), List.of());
@@ -149,6 +176,7 @@ class InvalidToolCallArgumentsTest {
     assertThat(completionsArguments(MISTRAL_ID, snapshot)).isEqualTo("RAW_MISTRAL");
     assertThat(responsesArguments(snapshot)).isEqualTo("RAW_OPENAI");
     assertThat(geminiArguments(snapshot)).isEqualTo(Map.of());
+    assertThat(bedrockInput(snapshot)).isEmpty();
   }
 
   private ToolCall openAiCompletions(String namespace, String arguments) {
@@ -209,6 +237,38 @@ class InvalidToolCallArgumentsTest {
     }
   }
 
+  private ToolCall bedrockStream(String arguments) {
+    final var assembler = new BedrockConverseStreamAssembler(objectMapper);
+    assembler.visitMessageStart(
+        MessageStartEvent.builder().role(ConversationRole.ASSISTANT).build());
+    assembler.visitContentBlockStart(
+        ContentBlockStartEvent.builder()
+            .contentBlockIndex(0)
+            .start(
+                ContentBlockStart.fromToolUse(
+                    ToolUseBlockStart.builder().toolUseId(CALL_ID).name(TOOL).build()))
+            .build());
+    assembler.visitContentBlockDelta(
+        ContentBlockDeltaEvent.builder()
+            .contentBlockIndex(0)
+            .delta(
+                ContentBlockDelta.builder()
+                    .toolUse(ToolUseBlockDelta.builder().input(arguments).build())
+                    .build())
+            .build());
+    assembler.visitContentBlockStop(ContentBlockStopEvent.builder().contentBlockIndex(0).build());
+    assembler.visitMessageStop(MessageStopEvent.builder().stopReason(StopReason.TOOL_USE).build());
+    assembler.visitMetadata(
+        ConverseStreamMetadataEvent.builder()
+            .usage(TokenUsage.builder().inputTokens(1).outputTokens(1).build())
+            .build());
+    return single(
+        new BedrockConverseResponseConverter(objectMapper)
+            .toResult(assembler.converseResponse(), EXECUTION_TIME)
+            .assistantMessage()
+            .toolCalls());
+  }
+
   private String completionsArguments(String providerId, ConversationSnapshot snapshot) {
     final var converter =
         new OpenAiCompletionsRequestConverter(
@@ -256,6 +316,32 @@ class InvalidToolCallArgumentsTest {
       }
     }
     throw new AssertionError("no function_call item in " + body);
+  }
+
+  private Map<String, Document> bedrockInput(ConversationSnapshot snapshot) {
+    final var converter =
+        new BedrockConverseRequestConverter(
+            new BedrockConverseContentConverter(objectMapper), objectMapper);
+    final var model =
+        new BedrockConverseChatModelConfiguration(
+            new BedrockConverseConnection(
+                "eu-central-1",
+                null,
+                new AwsAuthentication.AwsDefaultCredentialsChainAuthentication(),
+                null,
+                null,
+                null,
+                null,
+                new BedrockConverseModel("us.amazon.nova-2-lite-v1:0", null)));
+    return converter
+        .toConverseStreamRequest(model, null, snapshot)
+        .messages()
+        .getFirst()
+        .content()
+        .getFirst()
+        .toolUse()
+        .input()
+        .asMap();
   }
 
   private Map<String, Object> geminiArguments(ConversationSnapshot snapshot) {

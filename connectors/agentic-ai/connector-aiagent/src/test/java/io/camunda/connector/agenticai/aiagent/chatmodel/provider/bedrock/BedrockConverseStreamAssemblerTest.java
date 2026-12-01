@@ -12,6 +12,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.api.error.ConnectorException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.bedrockruntime.model.CitationsDelta;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlock;
@@ -180,6 +182,29 @@ class BedrockConverseStreamAssemblerTest {
     assertThat(toolUse.name()).isEqualTo("get_weather");
     assertThat(toolUse.input().asMap().get("city").asString()).isEqualTo("Berlin");
     assertThat(toolUse.input().asMap().get("days").asNumber().stringValue()).isEqualTo("3");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{\"q\": \"a", "[1]"})
+  void keepsAToolUseInputThatIsNotAJsonObjectAsItsText(String text) {
+    assembler.visitMessageStart(
+        MessageStartEvent.builder().role(ConversationRole.ASSISTANT).build());
+    assembler.visitContentBlockStart(toolUseContentBlockStart(0, "tooluse_1", "get_weather"));
+    assembler.visitContentBlockDelta(toolUseInputDelta(0, "{\"city\": \"Berlin\"}"));
+    assembler.visitContentBlockStop(contentBlockStop(0));
+    assembler.visitContentBlockStart(toolUseContentBlockStart(1, "tooluse_2", "lookup"));
+    assembler.visitContentBlockDelta(toolUseInputDelta(1, text.substring(0, 1)));
+    assembler.visitContentBlockDelta(toolUseInputDelta(1, text.substring(1)));
+    assembler.visitContentBlockStop(contentBlockStop(1));
+    assembler.visitMessageStop(MessageStopEvent.builder().stopReason(StopReason.TOOL_USE).build());
+
+    final var content = assembler.converseResponse().output().message().content();
+
+    assertThat(content).hasSize(2);
+    assertThat(content.get(0).toolUse().input().asMap().get("city").asString()).isEqualTo("Berlin");
+    assertThat(content.get(1).toolUse().toolUseId()).isEqualTo("tooluse_2");
+    assertThat(content.get(1).toolUse().input().isString()).isTrue();
+    assertThat(content.get(1).toolUse().input().asString()).isEqualTo(text);
   }
 
   @Test
