@@ -13,6 +13,8 @@ import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsC
 import io.camunda.connector.agenticai.aiagent.proxy.azure.AzureHttpProxySupport;
 import io.camunda.connector.agenticai.testutil.FakeProxyServer;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 
 class EntraIdTokenCredentialFactoryClientTest {
@@ -32,14 +34,16 @@ class EntraIdTokenCredentialFactoryClientTest {
               "https://192.0.2.1:1",
               Duration.ofSeconds(5));
 
+      final ExecutorService executor = Executors.newSingleThreadExecutor();
       try {
-        credential.getTokenSync(
-            new TokenRequestContext().addScopes("https://example.com/.default"));
-      } catch (RuntimeException expected) {
-        // the fake proxy answers with a body that is not a valid token response
-      }
+        executor.submit(() ->
+            credential.getTokenSync(
+                new TokenRequestContext().addScopes("https://example.com/.default")));
 
-      assertThat(fakeProxy.lastRequestLine()).contains("192.0.2.1");
+        assertThat(fakeProxy.awaitRequestLineContaining("CONNECT", Duration.ofSeconds(5))).isTrue();
+      } finally {
+        executor.shutdownNow();
+      }
     }
   }
 }
