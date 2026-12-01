@@ -6,18 +6,28 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 
+import static io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.ANTHROPIC_ID;
 import static io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BEDROCK_CONVERSE_ID;
 import static io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration.MISTRAL_ID;
 import static io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OPENAI_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import com.anthropic.core.JsonValue;
+import com.anthropic.core.http.StreamResponse;
+import com.anthropic.models.messages.RawMessageStreamEvent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openai.core.ObjectMappers;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.responses.Response;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicContentConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicMessageRequestConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicMessageResponseConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicMessageStreamAssembler;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseRequestConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseResponseConverter;
@@ -35,6 +45,10 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.r
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall.InvalidJsonArguments;
+import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicBackend.AnthropicApiBackend;
+import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicConnection;
+import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicModel;
 import io.camunda.connector.agenticai.aiagent.request.v2.AwsAuthentication;
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseConnection;
@@ -97,7 +111,8 @@ class InvalidToolCallArgumentsTest {
         new Source("openai completions", OPENAI_ID, text -> openAiCompletions(OPENAI_ID, text)),
         new Source("mistral", MISTRAL_ID, text -> openAiCompletions(MISTRAL_ID, text)),
         new Source("openai responses", OPENAI_ID, this::openAiResponses),
-        new Source("bedrock stream", BEDROCK_CONVERSE_ID, this::bedrockStream));
+        new Source("bedrock stream", BEDROCK_CONVERSE_ID, this::bedrockStream),
+        new Source("anthropic stream", ANTHROPIC_ID, this::anthropicStream));
   }
 
   static Stream<Arguments> invalidTexts() {
@@ -167,7 +182,8 @@ class InvalidToolCallArgumentsTest {
             Map.of(
                 OPENAI_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_OPENAI"),
                 MISTRAL_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_MISTRAL"),
-                BEDROCK_CONVERSE_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_BEDROCK")));
+                BEDROCK_CONVERSE_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_BEDROCK"),
+                ANTHROPIC_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_ANTHROPIC")));
     final var snapshot =
         new ConversationSnapshot(
             List.of(AssistantMessage.builder().toolCalls(List.of(stored)).build()), List.of());
@@ -177,6 +193,7 @@ class InvalidToolCallArgumentsTest {
     assertThat(responsesArguments(snapshot)).isEqualTo("RAW_OPENAI");
     assertThat(geminiArguments(snapshot)).isEqualTo(Map.of());
     assertThat(bedrockInput(snapshot)).isEmpty();
+    assertThat(anthropicInput(snapshot)).isEmpty();
   }
 
   private ToolCall openAiCompletions(String namespace, String arguments) {
@@ -232,6 +249,75 @@ class InvalidToolCallArgumentsTest {
               .toResult(response, EXECUTION_TIME)
               .assistantMessage()
               .toolCalls());
+    } catch (Exception e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  private ToolCall anthropicStream(String arguments) {
+    final var events =
+        Stream.of(
+                """
+                {
+                  "type": "message_start",
+                  "message": {
+                    "id": "msg_1", "type": "message", "role": "assistant",
+                    "model": "claude-sonnet-4-6", "content": [],
+                    "stop_reason": null, "stop_sequence": null,
+                    "usage": {"input_tokens": 10, "output_tokens": 0}
+                  }
+                }
+                """,
+                """
+                {
+                  "type": "content_block_start", "index": 0,
+                  "content_block": {"type": "tool_use", "id": "call_1", "name": "lookup", "input": {}}
+                }
+                """,
+                """
+                {
+                  "type": "content_block_delta", "index": 0,
+                  "delta": {"type": "input_json_delta", "partial_json": %s}
+                }
+                """
+                    .formatted(json(arguments)),
+                """
+                {"type": "content_block_stop", "index": 0}
+                """,
+                """
+                {
+                  "type": "message_delta",
+                  "delta": {"stop_reason": "tool_use", "stop_sequence": null},
+                  "usage": {"output_tokens": 5}
+                }
+                """,
+                """
+                {"type": "message_stop"}
+                """)
+            .map(this::anthropicEvent);
+    @SuppressWarnings("unchecked")
+    final StreamResponse<RawMessageStreamEvent> stream = mock(StreamResponse.class);
+    when(stream.stream()).thenReturn(events);
+    return single(
+        new AnthropicMessageResponseConverter(objectMapper)
+            .toResult(
+                AnthropicMessageStreamAssembler.accumulating().assemble(stream), EXECUTION_TIME)
+            .assistantMessage()
+            .toolCalls());
+  }
+
+  private RawMessageStreamEvent anthropicEvent(String json) {
+    try {
+      return com.anthropic.core.ObjectMappers.jsonMapper()
+          .readValue(json, RawMessageStreamEvent.class);
+    } catch (Exception e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  private String json(String text) {
+    try {
+      return objectMapper.writeValueAsString(text);
     } catch (Exception e) {
       throw new AssertionError(e);
     }
@@ -342,6 +428,29 @@ class InvalidToolCallArgumentsTest {
         .toolUse()
         .input()
         .asMap();
+  }
+
+  private Map<String, JsonValue> anthropicInput(ConversationSnapshot snapshot) {
+    final var converter =
+        new AnthropicMessageRequestConverter(new AnthropicContentConverter(objectMapper));
+    final var model =
+        new AnthropicChatModelConfiguration(
+            new AnthropicConnection(
+                new AnthropicApiBackend(
+                    new AnthropicApiBackend.AnthropicApi("sk-ant-test", null, null, null, null)),
+                new AnthropicModel("claude-sonnet-4-6", null),
+                null));
+    return converter
+        .toMessageCreateParams(model, null, snapshot)
+        .messages()
+        .getFirst()
+        .content()
+        .asBlockParams()
+        .getFirst()
+        .toolUse()
+        .orElseThrow()
+        .input()
+        ._additionalProperties();
   }
 
   private Map<String, Object> geminiArguments(ConversationSnapshot snapshot) {

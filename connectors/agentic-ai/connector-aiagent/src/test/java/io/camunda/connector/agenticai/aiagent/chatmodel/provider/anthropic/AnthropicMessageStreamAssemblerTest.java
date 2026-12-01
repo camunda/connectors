@@ -10,6 +10,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.anthropic.core.JsonObject;
+import com.anthropic.core.JsonString;
 import com.anthropic.core.ObjectMappers;
 import com.anthropic.core.http.StreamResponse;
 import com.anthropic.models.messages.Message;
@@ -17,6 +19,8 @@ import com.anthropic.models.messages.RawMessageStreamEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The vendor SDK's {@link com.anthropic.helpers.MessageAccumulator} accumulates a full sequence of
@@ -212,5 +216,92 @@ class AnthropicMessageStreamAssemblerTest {
     } catch (JsonProcessingException e) {
       throw new IllegalStateException("Failed to serialize test assertion input", e);
     }
+  }
+
+  private static RawMessageStreamEvent inputJsonDelta(int index, String partialJson) {
+    try {
+      return eventFromJson(
+          """
+          {
+            "type": "content_block_delta",
+            "index": %d,
+            "delta": {"type": "input_json_delta", "partial_json": %s}
+          }
+          """
+              .formatted(index, ObjectMappers.jsonMapper().writeValueAsString(partialJson)));
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private static RawMessageStreamEvent toolUseStart(int index, String id) {
+    return eventFromJson(
+        """
+        {
+          "type": "content_block_start",
+          "index": %d,
+          "content_block": {"type": "tool_use", "id": "%s", "name": "myTool", "input": {}}
+        }
+        """
+            .formatted(index, id));
+  }
+
+  private static RawMessageStreamEvent blockStop(int index) {
+    return eventFromJson(
+        """
+        {"type": "content_block_stop", "index": %d}
+        """
+            .formatted(index));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{\"q\": \"a", "[1]"})
+  void keepsAToolUseInputThatIsNotAJsonObjectAsItsText(String text) {
+    final var first = text.substring(0, 1);
+    final var rest = text.substring(1);
+    @SuppressWarnings("unchecked")
+    final StreamResponse<RawMessageStreamEvent> stream = mock(StreamResponse.class);
+    when(stream.stream())
+        .thenReturn(
+            Stream.of(
+                eventFromJson(
+                    """
+                    {
+                      "type": "message_start",
+                      "message": {
+                        "id": "msg_123", "type": "message", "role": "assistant",
+                        "model": "claude-test-model", "content": [],
+                        "stop_reason": null, "stop_sequence": null,
+                        "usage": {"input_tokens": 10, "output_tokens": 0}
+                      }
+                    }
+                    """),
+                toolUseStart(0, "toolu_broken"),
+                toolUseStart(1, "toolu_valid"),
+                inputJsonDelta(0, first),
+                inputJsonDelta(1, "{\"a\":1}"),
+                inputJsonDelta(0, rest),
+                blockStop(0),
+                blockStop(1),
+                eventFromJson(
+                    """
+                    {
+                      "type": "message_delta",
+                      "delta": {"stop_reason": "tool_use", "stop_sequence": null},
+                      "usage": {"output_tokens": 5}
+                    }
+                    """),
+                eventFromJson("{\"type\": \"message_stop\"}")));
+
+    final Message assembled = assembler.assemble(stream);
+
+    assertThat(assembled.content()).hasSize(2);
+    final var broken = assembled.content().get(0).toolUse().orElseThrow();
+    assertThat(broken.id()).isEqualTo("toolu_broken");
+    assertThat(broken._input()).isEqualTo(JsonString.of(text));
+    final var valid = assembled.content().get(1).toolUse().orElseThrow();
+    assertThat(valid.id()).isEqualTo("toolu_valid");
+    assertThat(valid._input()).isInstanceOf(JsonObject.class);
+    assertThat(((JsonObject) valid._input()).values()).containsOnlyKeys("a");
   }
 }
