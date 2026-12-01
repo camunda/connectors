@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.TOOL_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -51,7 +52,8 @@ class ToolCallResultDocumentExtractorTest {
         .when(handler.isGatewayManaged(any()))
         .thenAnswer(inv -> MANAGED_TOOL.equals(inv.getArgument(0)));
     extractor =
-        new ToolCallResultDocumentExtractor(new GatewayToolHandlerRegistryImpl(List.of(handler)));
+        new ToolCallResultDocumentExtractor(
+            new GatewayToolHandlerRegistryImpl(List.of(handler), TOOL_SCHEMA_LIMITS));
   }
 
   @Test

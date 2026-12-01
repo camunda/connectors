@@ -63,6 +63,7 @@ import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeTools;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.builtin.LoadDocumentTool;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.builtin.ReturnDocumentTool;
 import io.camunda.connector.agenticai.common.configuration.AgenticAiCommonAutoConfiguration;
+import io.camunda.connector.agenticai.common.configuration.AgenticAiToolSchemaProperties;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.common.retry.CamundaApiRetry.Sleeper;
 import io.camunda.connector.agenticai.tools.schema.AdHocToolsSchemaResolver;
@@ -101,8 +102,9 @@ public class AgenticAiConnectorsAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public GatewayToolHandlerRegistry aiAgentGatewayToolHandlerRegistry(
-      List<GatewayToolHandler> gatewayToolHandlers) {
-    return new GatewayToolHandlerRegistryImpl(gatewayToolHandlers);
+      List<GatewayToolHandler> gatewayToolHandlers,
+      AgenticAiToolSchemaProperties toolSchemaProperties) {
+    return new GatewayToolHandlerRegistryImpl(gatewayToolHandlers, toolSchemaProperties.limits());
   }
 
   @Bean
@@ -124,8 +126,10 @@ public class AgenticAiConnectorsAutoConfiguration {
   public RuntimeTools aiAgentRuntimeTools(
       List<RuntimeTool> runtimeTools,
       @ConnectorsObjectMapper ObjectMapper objectMapper,
-      DocumentParameterResolver documentParameterResolver) {
-    return new RuntimeTools(runtimeTools, objectMapper, documentParameterResolver);
+      DocumentParameterResolver documentParameterResolver,
+      AgenticAiToolSchemaProperties toolSchemaProperties) {
+    return new RuntimeTools(
+        runtimeTools, objectMapper, documentParameterResolver, toolSchemaProperties.limits());
   }
 
   @Bean
@@ -144,8 +148,10 @@ public class AgenticAiConnectorsAutoConfiguration {
   @ConditionalOnMissingBean
   public AgentToolsResolver aiAgentToolsResolver(
       AdHocToolsSchemaResolver toolsSchemaResolver,
-      GatewayToolHandlerRegistry gatewayToolHandlers) {
-    return new AgentToolsResolverImpl(toolsSchemaResolver, gatewayToolHandlers);
+      GatewayToolHandlerRegistry gatewayToolHandlers,
+      AgenticAiToolSchemaProperties toolSchemaProperties) {
+    return new AgentToolsResolverImpl(
+        toolsSchemaResolver, gatewayToolHandlers, toolSchemaProperties.limits());
   }
 
   @Bean

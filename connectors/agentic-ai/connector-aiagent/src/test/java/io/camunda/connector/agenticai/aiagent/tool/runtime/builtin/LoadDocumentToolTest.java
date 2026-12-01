@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext.w
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.TOOL_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -73,7 +74,11 @@ class LoadDocumentToolTest {
   private final ObjectMapper objectMapper = objectMapperFor(InMemoryDocumentStore.INSTANCE);
   private final LoadDocumentTool tool = new LoadDocumentTool();
   private final RuntimeTools runtimeTools =
-      new RuntimeTools(List.of(tool), objectMapper, new DocumentParameterResolver(objectMapper));
+      new RuntimeTools(
+          List.of(tool),
+          objectMapper,
+          new DocumentParameterResolver(objectMapper),
+          TOOL_SCHEMA_LIMITS);
   private final LocalToolCallExecutor executor =
       new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer());
   private final ToolCallResultsInputBuilder inputBuilder = new ToolCallResultsInputBuilder();

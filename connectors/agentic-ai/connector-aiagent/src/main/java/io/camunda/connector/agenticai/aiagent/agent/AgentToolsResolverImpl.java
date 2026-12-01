@@ -6,12 +6,15 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
+import static io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry.TOOL_INPUT_SCHEMA_SUBJECT;
+
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.MisplacedDocumentTypeException;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.common.jsonschema.JsonSchemaLimits;
 import io.camunda.connector.agenticai.tools.schema.AdHocToolsSchemaResolver;
 import io.camunda.connector.agenticai.tools.schema.model.AdHocToolsSchemaResponse;
 import io.camunda.connector.api.error.ConnectorException;
@@ -33,12 +36,15 @@ public class AgentToolsResolverImpl implements AgentToolsResolver {
 
   private final AdHocToolsSchemaResolver toolsSchemaResolver;
   private final GatewayToolHandlerRegistry gatewayToolHandlers;
+  private final JsonSchemaLimits toolSchemaLimits;
 
   public AgentToolsResolverImpl(
       AdHocToolsSchemaResolver toolsSchemaResolver,
-      GatewayToolHandlerRegistry gatewayToolHandlers) {
+      GatewayToolHandlerRegistry gatewayToolHandlers,
+      JsonSchemaLimits toolSchemaLimits) {
     this.toolsSchemaResolver = toolsSchemaResolver;
     this.gatewayToolHandlers = gatewayToolHandlers;
+    this.toolSchemaLimits = toolSchemaLimits;
   }
 
   /**
@@ -46,16 +52,30 @@ public class AgentToolsResolverImpl implements AgentToolsResolver {
    * parameter becomes the schema of a document parameter (see {@link
    * DocumentParameter#fromDocumentType}).
    *
+   * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} when the input schema of
+   *     a tool is nested deeper or is larger than the limits of the tool input schemas allow. All
+   *     tools are checked before the document types are mapped.
    * @throws ConnectorException with code {@code DOCUMENT_PARAMETER_SCHEMA_INVALID} when a tool has
    *     the type {@code document} where no document parameter can sit
    */
   @Override
   public AdHocToolsSchemaResponse loadAdHocToolsSchema(AgentExecutionContext executionContext) {
     final var schema = toolsSchemaResolver.resolveAdHocToolsSchema(executionContext.toolElements());
+    schema.toolDefinitions().forEach(this::requireWithinLimits);
     return schema.withToolDefinitions(
         schema.toolDefinitions().stream()
             .map(AgentToolsResolverImpl::withDocumentParameters)
             .toList());
+  }
+
+  private void requireWithinLimits(ToolDefinition toolDefinition) {
+    try {
+      toolSchemaLimits.requireWithin(
+          TOOL_INPUT_SCHEMA_SUBJECT.formatted(toolDefinition.name()), toolDefinition.inputSchema());
+    } catch (IllegalArgumentException e) {
+      throw new ConnectorException(
+          AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID, e.getMessage(), e);
+    }
   }
 
   private static ToolDefinition withDocumentParameters(ToolDefinition toolDefinition) {

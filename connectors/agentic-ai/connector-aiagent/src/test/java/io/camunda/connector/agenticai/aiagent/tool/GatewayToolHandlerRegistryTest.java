@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.tool;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CALLS;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CALL_RESULTS;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_DEFINITIONS;
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.TOOL_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -49,16 +50,18 @@ class GatewayToolHandlerRegistryTest {
     @NullAndEmptySource
     @ValueSource(strings = " ")
     void throwsExceptionOnCreatingRegistry_whenHandlerHasEmptyType(String type) {
-      assertThatThrownBy(
-              () -> new GatewayToolHandlerRegistryImpl(List.of(gatewayToolHandler(type))))
+      assertThatThrownBy(() ->
+              new GatewayToolHandlerRegistryImpl(
+                  List.of(gatewayToolHandler(type)), TOOL_SCHEMA_LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("Invalid gateway tool handler type: '%s'".formatted(type));
     }
 
     @Test
     void throwsExceptionOnCreatingRegistry_whenHandlerHasDefaultType() {
-      assertThatThrownBy(
-              () -> new GatewayToolHandlerRegistryImpl(List.of(gatewayToolHandler("_default"))))
+      assertThatThrownBy(() ->
+              new GatewayToolHandlerRegistryImpl(
+                  List.of(gatewayToolHandler("_default")), TOOL_SCHEMA_LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("Invalid gateway tool handler type: '_default'");
     }
@@ -67,7 +70,7 @@ class GatewayToolHandlerRegistryTest {
     void throwsExceptionOnCreatingRegistry_whenHandlerHasDuplicateType() {
       assertThatThrownBy(() ->
               new GatewayToolHandlerRegistryImpl(
-                  List.of(gatewayToolHandler("A"), gatewayToolHandler("A"))))
+                  List.of(gatewayToolHandler("A"), gatewayToolHandler("A")), TOOL_SCHEMA_LIMITS))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("Duplicate gateway tool handler type: 'A'");
     }
@@ -76,7 +79,7 @@ class GatewayToolHandlerRegistryTest {
     @NullAndEmptySource
     @ValueSource(strings = " ")
     void throwsExceptionOnRegisteringHandler_whenHandlerHasEmptyType(String type) {
-      final var registry = new GatewayToolHandlerRegistryImpl();
+      final var registry = new GatewayToolHandlerRegistryImpl(TOOL_SCHEMA_LIMITS);
       assertThatThrownBy(() -> registry.register(gatewayToolHandler(type)))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("Invalid gateway tool handler type: '%s'".formatted(type));
@@ -84,7 +87,7 @@ class GatewayToolHandlerRegistryTest {
 
     @Test
     void throwsExceptionOnRegisteringHandler_whenHandlerHasDefaultType() {
-      final var registry = new GatewayToolHandlerRegistryImpl();
+      final var registry = new GatewayToolHandlerRegistryImpl(TOOL_SCHEMA_LIMITS);
       assertThatThrownBy(() -> registry.register(gatewayToolHandler("_default")))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("Invalid gateway tool handler type: '_default'");
@@ -92,7 +95,7 @@ class GatewayToolHandlerRegistryTest {
 
     @Test
     void throwsExceptionOnRegisteringHandler_whenHandlerHasDuplicateType() {
-      final var registry = new GatewayToolHandlerRegistryImpl();
+      final var registry = new GatewayToolHandlerRegistryImpl(TOOL_SCHEMA_LIMITS);
       registry.register(gatewayToolHandler("A"));
 
       assertThatThrownBy(() -> registry.register(gatewayToolHandler("A")))
@@ -152,7 +155,8 @@ class GatewayToolHandlerRegistryTest {
     void setUp() {
       when(handlerA.type()).thenReturn("handlerA");
       when(handlerB.type()).thenReturn("handlerB");
-      registry = new GatewayToolHandlerRegistryImpl(List.of(handlerA, handlerB));
+      registry =
+          new GatewayToolHandlerRegistryImpl(List.of(handlerA, handlerB), TOOL_SCHEMA_LIMITS);
     }
 
     @Nested
@@ -160,7 +164,7 @@ class GatewayToolHandlerRegistryTest {
 
       @Test
       void returnsUnmodifiedAgentContext_whenNoHandlersAreRegistered() {
-        final var emptyRegistry = new GatewayToolHandlerRegistryImpl();
+        final var emptyRegistry = new GatewayToolHandlerRegistryImpl(TOOL_SCHEMA_LIMITS);
         final var result =
             emptyRegistry.initiateToolDiscovery(AGENT_CONTEXT, GATEWAY_TOOL_DEFINITIONS);
 
@@ -240,7 +244,7 @@ class GatewayToolHandlerRegistryTest {
 
       @Test
       void returnsTrue_whenNoHandlersAreRegistered() {
-        final var emptyRegistry = new GatewayToolHandlerRegistryImpl();
+        final var emptyRegistry = new GatewayToolHandlerRegistryImpl(TOOL_SCHEMA_LIMITS);
 
         assertThat(emptyRegistry.allToolDiscoveryResultsPresent(AGENT_CONTEXT, TOOL_CALL_RESULTS))
             .isTrue();
@@ -749,7 +753,8 @@ class GatewayToolHandlerRegistryTest {
     void setUp() {
       when(handler1.type()).thenReturn("type1");
       when(handler2.type()).thenReturn("type2");
-      registry = new GatewayToolHandlerRegistryImpl(List.of(handler1, handler2));
+      registry =
+          new GatewayToolHandlerRegistryImpl(List.of(handler1, handler2), TOOL_SCHEMA_LIMITS);
     }
 
     @Test

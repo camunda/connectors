@@ -54,6 +54,10 @@ public interface RuntimeTool {
    *
    * <p>Build the schema with maps of a stable key order, such as {@link java.util.LinkedHashMap},
    * not {@link java.util.Map#of}, which serializes differently in different JVMs.
+   *
+   * <p>The default runtime tools bean checks the size and the nesting depth of the input schema
+   * against the limits of the tool input schemas when it registers the tool, and fails when one is
+   * over a limit.
    */
   ToolDefinition definition();
 

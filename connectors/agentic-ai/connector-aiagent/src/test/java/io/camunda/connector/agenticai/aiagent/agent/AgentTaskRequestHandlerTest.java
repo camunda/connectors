@@ -14,6 +14,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assista
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.systemMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.testutil.MessageAssertions.assertMessagesEqualIgnoringSystemMessageId;
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.TOOL_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -108,7 +109,8 @@ class AgentTaskRequestHandlerTest {
       new RuntimeTools(
           List.of(StubRuntimeTool.of("acme_lookup", (context, call) -> null)),
           TestObjectMapperSupplier.INSTANCE,
-          new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
+          new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+          TOOL_SCHEMA_LIMITS);
 
   @Spy private ToolCallResultsInputBuilder resultsInputBuilder = new ToolCallResultsInputBuilder();
 

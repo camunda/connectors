@@ -11,6 +11,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SY
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.TOOL_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -72,7 +73,8 @@ class GatewayToolDocumentParametersTest {
   @BeforeEach
   void setUp() {
     filesHandler = new FilesGatewayToolHandler();
-    gatewayToolHandlers = new GatewayToolHandlerRegistryImpl(List.of(filesHandler));
+    gatewayToolHandlers =
+        new GatewayToolHandlerRegistryImpl(List.of(filesHandler), TOOL_SCHEMA_LIMITS);
     responseHandler =
         new AgentResponseHandlerImpl(
             new ObjectMapper(),

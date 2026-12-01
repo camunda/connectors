@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.memory.conversation;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent.forRejectedToolCall;
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.TOOL_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -130,7 +131,7 @@ public abstract class ConversationStoreToolCallAdmissionTest {
         TurnReconstructor.reconstruct(scenario.loaded(), scenario.context().metadata());
     final var composer =
         new AgentConversationTurnInputComposerImpl(
-            new GatewayToolHandlerRegistryImpl(),
+            new GatewayToolHandlerRegistryImpl(TOOL_SCHEMA_LIMITS),
             new ToolCallResultsInputBuilder(),
             TestDocuments.objectHandleRenderer());
     final var weatherResult =

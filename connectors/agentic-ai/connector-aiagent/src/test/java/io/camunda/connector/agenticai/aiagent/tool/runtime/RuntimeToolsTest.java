@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext.w
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.TOOL_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -111,7 +112,8 @@ class RuntimeToolsTest {
     return new RuntimeTools(
         List.of(tools),
         TestObjectMapperSupplier.INSTANCE,
-        new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
+        new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+        TOOL_SCHEMA_LIMITS);
   }
 
   private static RuntimeTool tool(String name, Predicate<RuntimeToolContext> enabled) {

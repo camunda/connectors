@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext.w
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.TOOL_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
@@ -66,7 +67,8 @@ class ReturnDocumentToolTest {
   private final DocumentParameterResolver resolver =
       new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE);
   private final RuntimeTools runtimeTools =
-      new RuntimeTools(List.of(tool), TestObjectMapperSupplier.INSTANCE, resolver);
+      new RuntimeTools(
+          List.of(tool), TestObjectMapperSupplier.INSTANCE, resolver, TOOL_SCHEMA_LIMITS);
   private final LocalToolCallExecutor executor =
       new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer());
   private final ToolCallResultsInputBuilder inputBuilder = new ToolCallResultsInputBuilder();

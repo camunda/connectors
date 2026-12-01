@@ -17,6 +17,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.toolCal
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.testutil.MessageAssertions.assertMessagesEqualIgnoringSystemMessageId;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.TOOL_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -277,7 +278,8 @@ class AgentSubProcessRequestHandlerTest {
               new ReturnDocumentTool(),
               new LoadDocumentTool()),
           TestObjectMapperSupplier.INSTANCE,
-          new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
+          new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+          TOOL_SCHEMA_LIMITS);
 
   @Spy private ToolCallResultsInputBuilder resultsInputBuilder = new ToolCallResultsInputBuilder();
 

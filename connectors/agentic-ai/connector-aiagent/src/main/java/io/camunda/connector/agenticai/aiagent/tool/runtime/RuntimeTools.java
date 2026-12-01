@@ -29,6 +29,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectConten
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
+import io.camunda.connector.agenticai.common.jsonschema.JsonSchemaLimits;
 import io.camunda.connector.api.document.Document;
 import java.io.IOException;
 import java.io.Serial;
@@ -71,12 +72,15 @@ public class RuntimeTools {
   /**
    * @throws IllegalStateException if two tools have the same name, a name is blank or a definition
    *     is not of kind {@link ToolKind#RUNTIME}
+   * @throws IllegalArgumentException if the input schema of a definition is nested deeper or is
+   *     larger than the limits allow. The message names the tool and the limit.
    */
   public RuntimeTools(
       List<RuntimeTool> tools,
       ObjectMapper objectMapper,
-      DocumentParameterResolver documentParameterResolver) {
-    this.registrationsByName = register(tools);
+      DocumentParameterResolver documentParameterResolver,
+      JsonSchemaLimits toolSchemaLimits) {
+    this.registrationsByName = register(tools, toolSchemaLimits);
     this.argumentsMapper = RuntimeToolCallImpl.argumentsMapper(objectMapper);
     this.resultMapper =
         objectMapper
@@ -225,7 +229,8 @@ public class RuntimeTools {
         cause);
   }
 
-  private static Map<String, Registration> register(List<RuntimeTool> tools) {
+  private static Map<String, Registration> register(
+      List<RuntimeTool> tools, JsonSchemaLimits toolSchemaLimits) {
     final var registrations = new LinkedHashMap<String, Registration>();
     for (final var tool : tools) {
       final var definition = tool.definition();
@@ -238,6 +243,8 @@ public class RuntimeTools {
             "The runtime tool '%s' must declare the kind %s in its definition."
                 .formatted(name, ToolKind.RUNTIME));
       }
+      toolSchemaLimits.requireWithin(
+          "The input schema of the runtime tool '%s'".formatted(name), definition.inputSchema());
       if (registrations.putIfAbsent(name, new Registration(tool, definition)) != null) {
         throw new IllegalStateException(
             "More than one runtime tool is named '%s'; runtime tool names must be unique."

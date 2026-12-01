@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.TOOL_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -327,7 +328,8 @@ class LegacyDocumentConversationTest {
         new RuntimeTools(
             List.of(StubRuntimeTool.of("acme_lookup", (toolContext, call) -> null)),
             TestObjectMapperSupplier.INSTANCE,
-            new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
+            new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+            TOOL_SCHEMA_LIMITS);
 
     final var executionContext = TestAgentExecutionContext.withConfiguration(configuration);
     assertThat(runtimeTools.enabledDefinitions(executionContext, context)).isEmpty();

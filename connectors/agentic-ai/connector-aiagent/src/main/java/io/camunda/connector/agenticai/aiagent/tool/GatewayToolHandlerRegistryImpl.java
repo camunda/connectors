@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.tool;
 
+import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryResult;
@@ -15,6 +16,8 @@ import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
+import io.camunda.connector.agenticai.common.jsonschema.JsonSchemaLimits;
+import io.camunda.connector.api.error.ConnectorException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -31,11 +34,15 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
 
   private final Map<String, GatewayToolHandler> handlers = new LinkedHashMap<>();
 
-  public GatewayToolHandlerRegistryImpl() {
-    this(List.of());
+  private final JsonSchemaLimits toolSchemaLimits;
+
+  public GatewayToolHandlerRegistryImpl(JsonSchemaLimits toolSchemaLimits) {
+    this(List.of(), toolSchemaLimits);
   }
 
-  public GatewayToolHandlerRegistryImpl(List<GatewayToolHandler> handlers) {
+  public GatewayToolHandlerRegistryImpl(
+      List<GatewayToolHandler> handlers, JsonSchemaLimits toolSchemaLimits) {
+    this.toolSchemaLimits = toolSchemaLimits;
     handlers.forEach(this::register);
   }
 
@@ -120,6 +127,7 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
                   "No handler registered for gateway type: " + entry.getKey());
           final var gatewayToolDefinitions =
               handler.handleToolDiscoveryResults(agentContext, entry.getValue());
+          gatewayToolDefinitions.forEach(this::requireWithinLimits);
           mergedToolDefinitions.addAll(gatewayToolDefinitions);
         });
 
@@ -129,6 +137,16 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
 
     return new GatewayToolDiscoveryResult(
         agentContext.withToolDefinitions(mergedToolDefinitions), nonGatewayToolCallResults);
+  }
+
+  private void requireWithinLimits(ToolDefinition toolDefinition) {
+    try {
+      toolSchemaLimits.requireWithin(
+          TOOL_INPUT_SCHEMA_SUBJECT.formatted(toolDefinition.name()), toolDefinition.inputSchema());
+    } catch (IllegalArgumentException e) {
+      throw new ConnectorException(
+          AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID, e.getMessage(), e);
+    }
   }
 
   private Map<String, List<ToolCallResult>> groupToolCallResultsByGateway(

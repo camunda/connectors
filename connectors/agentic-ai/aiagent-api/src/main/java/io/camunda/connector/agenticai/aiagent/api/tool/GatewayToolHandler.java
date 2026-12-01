@@ -75,7 +75,11 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
   /** Defines whether this specific handler is able to handle the given tool call result. */
   boolean handlesToolDiscoveryResult(ToolCallResult toolCallResult);
 
-  /** Handles tool discovery results matching the handlesToolDiscoveryResult() predicate. */
+  /**
+   * Handles tool discovery results matching the handlesToolDiscoveryResult() predicate. The default
+   * registry checks the size and the nesting depth of the input schema of each returned definition
+   * against the limits of the tool input schemas, and fails the job when one is over a limit.
+   */
   List<ToolDefinition> handleToolDiscoveryResults(
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
 

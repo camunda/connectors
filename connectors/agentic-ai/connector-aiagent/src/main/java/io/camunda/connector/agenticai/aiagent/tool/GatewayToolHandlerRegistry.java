@@ -14,6 +14,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
+import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +24,9 @@ import java.util.Optional;
  * across multiple handlers.
  */
 public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
+
+  /** The subject of the size and depth limit errors of the input schema of a tool, by name. */
+  String TOOL_INPUT_SCHEMA_SUBJECT = "The input schema of the tool '%s'";
 
   /**
    * Determines whether a tool definition is managed by any registered gateway handler.
@@ -73,6 +77,14 @@ public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
   boolean allToolDiscoveryResultsPresent(
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
 
+  /**
+   * Adds the tool definitions that the handlers return for the tool discovery results to the tool
+   * definitions of the agent context, and returns the other tool call results unchanged.
+   *
+   * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} when the input schema of
+   *     a returned tool definition is nested deeper or is larger than the limits of the tool input
+   *     schemas allow.
+   */
   GatewayToolDiscoveryResult handleToolDiscoveryResults(
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
 }
