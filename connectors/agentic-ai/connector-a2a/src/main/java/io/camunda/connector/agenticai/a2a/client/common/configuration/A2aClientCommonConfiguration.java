@@ -24,6 +24,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObject
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverterImpl;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import io.camunda.connector.runtime.annotation.ConnectorsObjectMapper;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -37,8 +38,8 @@ public class A2aClientCommonConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public A2aPartConverter a2aPartConverter() {
-    return new A2aPartConverterImpl();
+  public A2aPartConverter a2aPartConverter(DocumentFactory documentFactory) {
+    return new A2aPartConverterImpl(documentFactory);
   }
 
   @Bean

@@ -8,15 +8,19 @@
 package io.camunda.connector.agenticai.a2a.client.common.sdk.convert;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aDataPart;
+import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aDocumentPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart;
+import io.camunda.connector.api.document.DocumentFactory;
+import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
+import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.util.List;
 import java.util.Map;
 import org.a2aproject.sdk.spec.DataPart;
 import org.a2aproject.sdk.spec.FilePart;
 import org.a2aproject.sdk.spec.FileWithBytes;
+import org.a2aproject.sdk.spec.FileWithUri;
 import org.a2aproject.sdk.spec.Part;
 import org.a2aproject.sdk.spec.TextPart;
 import org.junit.jupiter.api.Test;
@@ -25,7 +29,9 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 
 class A2aPartConverterTest {
 
-  private final A2aPartConverterImpl converter = new A2aPartConverterImpl();
+  private final DocumentFactory documentFactory =
+      new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
+  private final A2aPartConverterImpl converter = new A2aPartConverterImpl(documentFactory);
 
   @ParameterizedTest
   @NullAndEmptySource
@@ -111,24 +117,40 @@ class A2aPartConverterTest {
   }
 
   @Test
-  void unsupportedPartTypeThrowsRuntimeException() {
-    FileWithBytes fileWithBytes = new FileWithBytes("application/pdf", "file.pdf", "BASE64DATA==");
-    FilePart filePart = new FilePart(fileWithBytes, null);
+  void convertsARawPartIntoADocumentWithMediaTypeAndFileName() {
+    final var raw = "hello".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    final var filePart =
+        new FilePart(
+            new FileWithBytes(
+                "text/plain", "hello.txt", java.util.Base64.getEncoder().encodeToString(raw)),
+            Map.of("source", "agent"));
 
-    assertThatThrownBy(() -> converter.convert(filePart))
-        .isInstanceOf(RuntimeException.class)
-        .hasMessage("Only text and data parts are supported in the response yet.");
+    final var result = converter.convert(filePart);
+
+    assertThat(result).isInstanceOf(A2aDocumentPart.class);
+    final var documentPart = (A2aDocumentPart) result;
+    assertThat(documentPart.document().asByteArray()).isEqualTo(raw);
+    assertThat(documentPart.document().metadata().getContentType()).isEqualTo("text/plain");
+    assertThat(documentPart.document().metadata().getFileName()).isEqualTo("hello.txt");
+    assertThat(documentPart.metadata()).containsEntry("source", "agent");
   }
 
   @Test
-  void unsupportedPartTypeThrowsRuntimeExceptionWhenMultipleParts() {
-    TextPart textPart1 = new TextPart("First text", null);
-    FileWithBytes fileWithBytes = new FileWithBytes("application/pdf", "file.pdf", "BASE64DATA==");
-    FilePart filePart = new FilePart(fileWithBytes, null);
-    TextPart textPart2 = new TextPart("Second text", null);
+  void passesAUrlPartThroughAsAUrl() {
+    final var filePart =
+        new FilePart(
+            new FileWithUri(
+                "application/pdf", "report.pdf", "https://agent.example.com/report.pdf"),
+            null);
 
-    assertThatThrownBy(() -> converter.convert(List.of(textPart1, filePart, textPart2)))
-        .isInstanceOf(RuntimeException.class)
-        .hasMessage("Only text and data parts are supported in the response yet.");
+    final var result = converter.convert(filePart);
+
+    assertThat(result).isInstanceOf(A2aDataPart.class);
+    assertThat(((A2aDataPart) result).content())
+        .isEqualTo(
+            Map.of(
+                "url", "https://agent.example.com/report.pdf",
+                "filename", "report.pdf",
+                "mediaType", "application/pdf"));
   }
 }

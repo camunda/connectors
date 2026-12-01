@@ -8,11 +8,13 @@ package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aPartConverterImpl;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverterImpl;
+import io.camunda.connector.api.document.DocumentFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.a2aproject.sdk.jsonrpc.common.json.JsonUtil;
@@ -26,7 +28,8 @@ import org.junit.jupiter.api.Test;
 class A2aTaskNotificationParserTest {
 
   private final A2aTaskNotificationParser parser =
-      new A2aTaskNotificationParserImpl(new A2aSdkObjectConverterImpl(new A2aPartConverterImpl()));
+      new A2aTaskNotificationParserImpl(
+          new A2aSdkObjectConverterImpl(new A2aPartConverterImpl(mock(DocumentFactory.class))));
 
   @Test
   void parsesWrappedTaskNotification() throws Exception {

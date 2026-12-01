@@ -163,14 +163,18 @@ public class A2aDocumentToPartConverterTest {
   }
 
   @Test
-  void throwsExceptionOnUnsupportedContentType() {
+  void sendsOtherContentTypesAsRawFilePart() {
     when(document.metadata().getContentType()).thenReturn("application/zip");
-    when(document.reference().toString()).thenReturn("<REF>");
+    when(document.metadata().getFileName()).thenReturn("archive.zip");
+    when(document.asBase64()).thenReturn("UEsDBA==");
 
-    assertThatThrownBy(() -> converter.convert(document))
-        .isInstanceOf(A2aDocumentConversionException.class)
-        .hasMessage(
-            "Unsupported content type 'application/zip' for document with reference '<REF>'");
+    final var part = converter.convert(document);
+
+    assertThat(part).isInstanceOf(FilePart.class);
+    final var file = (FileWithBytes) ((FilePart) part).file();
+    assertThat(file.mimeType()).isEqualTo("application/zip");
+    assertThat(file.name()).isEqualTo("archive.zip");
+    assertThat(file.bytes()).isEqualTo("UEsDBA==");
   }
 
   @Test

@@ -40,14 +40,6 @@ public class A2aDocumentToPartConverterImpl implements A2aDocumentToPartConverte
   private static final List<ContentType> ADDITIONAL_TEXT_FILE_CONTENT_TYPES =
       List.of(ContentType.APPLICATION_XML, ContentType.create("application/yaml"));
 
-  private static final List<ContentType> PDF_AND_IMAGE_CONTENT_TYPES =
-      List.of(
-          ContentType.APPLICATION_PDF,
-          ContentType.IMAGE_JPEG,
-          ContentType.IMAGE_PNG,
-          ContentType.IMAGE_GIF,
-          ContentType.IMAGE_WEBP);
-
   public A2aDocumentToPartConverterImpl(ObjectMapper objectMapper) {
     this.objectMapper = objectMapper;
   }
@@ -67,18 +59,19 @@ public class A2aDocumentToPartConverterImpl implements A2aDocumentToPartConverte
           Map.of("contentType", contentType));
     }
 
-    if (isCompatibleWithAnyOf(contentType, PDF_AND_IMAGE_CONTENT_TYPES)) {
-      FileWithBytes fileWithBytes =
-          new FileWithBytes(
-              contentType.getMimeType(),
-              Objects.requireNonNullElse(camundaDocument.metadata().getFileName(), "document"),
-              camundaDocument.asBase64());
-      return new FilePart(fileWithBytes, null);
+    if (!contentType.getMimeType().contains("/")) {
+      throw new A2aDocumentConversionException(
+          "Unsupported content type '%s' for document with reference '%s'"
+              .formatted(contentType, camundaDocument.reference()));
     }
 
-    throw new A2aDocumentConversionException(
-        "Unsupported content type '%s' for document with reference '%s'"
-            .formatted(contentType, camundaDocument.reference()));
+    // every other document goes out as a raw part, and the remote agent decides what it accepts
+    FileWithBytes fileWithBytes =
+        new FileWithBytes(
+            contentType.getMimeType(),
+            Objects.requireNonNullElse(camundaDocument.metadata().getFileName(), "document"),
+            camundaDocument.asBase64());
+    return new FilePart(fileWithBytes, null);
   }
 
   private DataPart createDataPart(Document camundaDocument, ContentType contentType) {
