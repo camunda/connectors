@@ -79,4 +79,19 @@ class AwsHttpProxySupportTest {
 
     verifyNoInteractions(builder);
   }
+
+  @Test
+  void syncClientSendsProxyCredentialsUpFront() {
+    var withCredentials =
+        new AwsHttpProxySupport(protocol ->
+            Optional.of(new ProxyDetails("http", proxy.host(), proxy.port(), "user", "secret")));
+
+    try (StsClient sts =
+        AwsClientSupport.configureClient(StsClient.builder(), request(), withCredentials).build()) {
+      catchThrowable(sts::getCallerIdentity);
+    }
+
+    // base64 of user:secret, on the first request already
+    assertThat(proxy.proxyAuthorizations()).first().isEqualTo("Basic dXNlcjpzZWNyZXQ=");
+  }
 }

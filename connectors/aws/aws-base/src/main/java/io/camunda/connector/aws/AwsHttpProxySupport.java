@@ -85,7 +85,11 @@ public final class AwsHttpProxySupport {
             .endpoint(URI.create(details.scheme() + "://" + details.host() + ":" + details.port()))
             .nonProxyHosts(nonProxyHosts());
     if (details.hasCredentials()) {
-      proxy.username(details.user()).password(details.password());
+      // up front: a streamed request body (e.g. an S3 upload) cannot be resent after a 407
+      proxy
+          .username(details.user())
+          .password(details.password())
+          .preemptiveBasicAuthenticationEnabled(true);
     }
     return Apache5HttpClient.builder().proxyConfiguration(proxy.build());
   }

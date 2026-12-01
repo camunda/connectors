@@ -32,13 +32,18 @@ public final class GoogleHttpProxySupport {
 
   /**
    * For the Google API clients: trusts Google's bundled certificates, as {@code
-   * GoogleNetHttpTransport.newTrustedTransport()} does.
+   * GoogleNetHttpTransport.newTrustedTransport()} does. Through a connector proxy it trusts the JVM
+   * trust store instead, which also holds Google's public roots, so that a TLS-inspecting proxy
+   * whose CA was added to the JVM trust store works.
    */
   public static NetHttpTransport apiTransport(ProxyConfiguration proxyConfiguration) {
+    if (proxyConfiguration.getProxyDetails(ProxyConfiguration.SCHEME_HTTP).isPresent()
+        || proxyConfiguration.getProxyDetails(ProxyConfiguration.SCHEME_HTTPS).isPresent()) {
+      return jvmTrustTransport(proxyConfiguration);
+    }
     try {
       return new NetHttpTransport.Builder()
           .trustCertificates(GoogleUtils.getCertificateTrustStore())
-          .setConnectionFactory(connectionFactory(proxyConfiguration))
           .build();
     } catch (GeneralSecurityException | IOException e) {
       throw new IllegalStateException("An error occurred while creating the HTTP transport", e);

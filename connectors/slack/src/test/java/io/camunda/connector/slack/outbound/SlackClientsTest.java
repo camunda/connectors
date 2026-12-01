@@ -86,4 +86,62 @@ class SlackClientsTest {
       ProxySelector.setDefault(previous);
     }
   }
+
+  @Test
+  void connectorProxyWinsOverTheSdkProxyFromJvmSettings() {
+    var sdkProxy = RecordingProxy.start();
+    var previousHost = System.getProperty("http.proxyHost");
+    var previousPort = System.getProperty("http.proxyPort");
+    // the Slack SDK sets a fixed proxy from http.proxyHost
+    System.setProperty("http.proxyHost", sdkProxy.host());
+    System.setProperty("http.proxyPort", String.valueOf(sdkProxy.port()));
+    try (Slack slack =
+        SlackClients.create(
+            new SlackConfig(),
+            protocol ->
+                Optional.of(
+                    new ProxyDetails("http", proxy.host(), proxy.port(), "user", "secret")))) {
+      catchThrowable(() -> slack.methods("xoxb-token").authTest(r -> r));
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    } finally {
+      restore("http.proxyHost", previousHost);
+      restore("http.proxyPort", previousPort);
+      sdkProxy.close();
+    }
+
+    assertThat(proxy.requestLines()).isNotEmpty();
+    assertThat(sdkProxy.requestLines()).isEmpty();
+  }
+
+  @Test
+  void connectorCredentialsAreNotSentToTheJvmFallbackProxy() {
+    var config = new SlackConfig();
+    config.setMethodsEndpointUrlPrefix("http://slack.invalid/api/");
+    // connector proxy for https only: the http base URL falls back to the JVM proxy
+    ProxyConfiguration httpsOnly =
+        protocol ->
+            "https".equals(protocol)
+                ? Optional.of(new ProxyDetails("http", "connector.invalid", 3128, "user", "secret"))
+                : Optional.empty();
+
+    withJvmDefaultProxy(() -> {
+      try (Slack slack = SlackClients.create(config, httpsOnly)) {
+        catchThrowable(() -> slack.methods("xoxb-token").authTest(r -> r));
+      } catch (Exception e) {
+        throw new IllegalStateException(e);
+      }
+    });
+
+    assertThat(proxy.requestLines()).isNotEmpty();
+    assertThat(proxy.proxyAuthorizations()).allMatch(String::isEmpty);
+  }
+
+  private static void restore(String key, String previous) {
+    if (previous == null) {
+      System.clearProperty(key);
+    } else {
+      System.setProperty(key, previous);
+    }
+  }
 }

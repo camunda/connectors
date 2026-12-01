@@ -114,7 +114,8 @@ public class EnvironmentProxyConfiguration implements ProxyConfiguration {
 
       return Optional.of(
           new ProxyDetails(
-              System.getenv().getOrDefault(prefix + "SCHEME", DEFAULT_SCHEME),
+              // a set but empty scheme means the default as well
+              StringUtils.defaultIfBlank(System.getenv(prefix + "SCHEME"), DEFAULT_SCHEME),
               System.getenv(prefix + "HOST"),
               parsePort(prefix + "PORT"),
               System.getenv(prefix + "USER"),

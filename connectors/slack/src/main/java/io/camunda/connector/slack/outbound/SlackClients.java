@@ -9,7 +9,8 @@ package io.camunda.connector.slack.outbound;
 import com.slack.api.Slack;
 import com.slack.api.SlackConfig;
 import com.slack.api.util.http.SlackHttpClient;
-import io.camunda.connector.http.client.client.jdk.proxy.JdkProxySelector;
+import io.camunda.connector.http.client.client.jdk.proxy.HttpUrlConnectionProxySupport;
+import io.camunda.connector.http.client.client.jdk.proxy.JvmFallbackProxySelector;
 import io.camunda.connector.http.client.proxy.EnvironmentProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
@@ -40,7 +41,11 @@ final class SlackClients {
     OkHttpClient httpClient =
         SlackHttpClient.buildOkHttpClient(config)
             .newBuilder()
-            .proxySelector(new JdkProxySelector(proxyConfiguration))
+            // the SDK sets a fixed proxy from http.proxyHost / HTTPS_PROXY / HTTP_PROXY, which
+            // would
+            // win over the selector; the selector still falls back to the JVM settings
+            .proxy(null)
+            .proxySelector(new JvmFallbackProxySelector(proxyConfiguration))
             .proxyAuthenticator(proxyAuthenticator(proxyConfiguration))
             .build();
     return Slack.getInstance(config, new SlackHttpClient(httpClient));
@@ -61,6 +66,10 @@ final class SlackClients {
       return proxyConfiguration
           .getProxyDetails(request.url().scheme())
           .filter(ProxyDetails::hasCredentials)
+          // the credentials go to the connector proxy only, never to a JVM fallback proxy
+          .filter(details ->
+              route != null
+                  && HttpUrlConnectionProxySupport.isConnectorProxy(route.proxy(), details))
           .map(details ->
               request
                   .newBuilder()

@@ -74,6 +74,23 @@ class EnvironmentProxyConfigurationTest {
 
   @ParameterizedTest
   @MethodSource("protocolAndPlainFlag")
+  void shouldDefaultBlankSchemeToHttp(String protocol, boolean plain) throws Exception {
+    String prefix = prefix(protocol, plain);
+    withEnvironmentVariables(
+            prefix + "HOST", "proxy.example.com",
+            prefix + "PORT", "8080",
+            prefix + "SCHEME", " ")
+        .execute(() -> {
+          var details = createConfig(plain).getProxyDetails(protocol);
+
+          assertThat(details)
+              .isPresent()
+              .hasValueSatisfying(d -> assertThat(d.scheme()).isEqualTo("http"));
+        });
+  }
+
+  @ParameterizedTest
+  @MethodSource("protocolAndPlainFlag")
   void shouldReturnEmpty_whenHostSetButPortMissing(String protocol, boolean plain)
       throws Exception {
     String prefix = prefix(protocol, plain);

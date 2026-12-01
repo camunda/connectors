@@ -124,4 +124,25 @@ class HttpUrlConnectionProxySupportTest {
 
     assertThat(proxyAuthHeaders).isNotEmpty();
   }
+
+  @Test
+  void schemeWithoutConnectorProxyUsesTheJvmProxyWithoutConnectorCredentials() {
+    // connector proxy for https only, elsewhere: the http target falls back to the JVM proxy
+    ProxyConfiguration httpsOnly =
+        protocol ->
+            "https".equals(protocol)
+                ? Optional.of(new ProxyDetails("http", "connector.invalid", 3128, "user", "secret"))
+                : Optional.empty();
+
+    var previous = ProxySelector.getDefault();
+    ProxySelector.setDefault(ProxySelector.of(proxy.getAddress()));
+    try {
+      call(new HttpUrlConnectionProxySupport(httpsOnly));
+    } finally {
+      ProxySelector.setDefault(previous);
+    }
+
+    // the JVM proxy got the request, and its 407 was not answered with the connector credentials
+    assertThat(proxyAuthHeaders).containsExactly("null");
+  }
 }

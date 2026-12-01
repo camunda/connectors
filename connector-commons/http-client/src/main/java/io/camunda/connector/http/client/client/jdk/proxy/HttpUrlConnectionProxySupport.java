@@ -24,6 +24,7 @@ import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.io.IOException;
 import java.net.Authenticator;
 import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
 import java.net.PasswordAuthentication;
 import java.net.Proxy;
 import java.net.URISyntaxException;
@@ -37,20 +38,19 @@ import java.net.URL;
  * <ul>
  *   <li>No connector proxy configured: the connection is opened as before, so the JVM proxy
  *       settings keep applying.
- *   <li>Host matching the non-proxy hosts: the connection goes direct.
- *   <li>Otherwise: the connection goes through the proxy configured for the target URL's scheme,
- *       authenticating with that proxy's credentials.
+ *   <li>Otherwise the proxy is chosen by {@link JvmFallbackProxySelector}, and only the connector
+ *       proxy receives the connector proxy credentials.
  * </ul>
  */
 public class HttpUrlConnectionProxySupport {
 
   private final ProxyConfiguration proxyConfiguration;
-  private final JdkProxySelector proxySelector;
+  private final JvmFallbackProxySelector proxySelector;
   private final boolean configured;
 
   public HttpUrlConnectionProxySupport(ProxyConfiguration proxyConfiguration) {
     this.proxyConfiguration = proxyConfiguration;
-    this.proxySelector = new JdkProxySelector(proxyConfiguration);
+    this.proxySelector = new JvmFallbackProxySelector(proxyConfiguration);
     this.configured =
         proxyConfiguration.getProxyDetails(SCHEME_HTTP).isPresent()
             || proxyConfiguration.getProxyDetails(SCHEME_HTTPS).isPresent();
@@ -67,13 +67,20 @@ public class HttpUrlConnectionProxySupport {
       throw new IOException("Invalid URL: " + url, e);
     }
     var connection = (HttpURLConnection) url.openConnection(proxy);
-    if (proxy.type() != Proxy.Type.DIRECT) {
-      proxyConfiguration
-          .getProxyDetails(url.getProtocol())
-          .filter(ProxyDetails::hasCredentials)
-          .ifPresent(details -> connection.setAuthenticator(new ProxyCredentials(details)));
-    }
+    proxyConfiguration
+        .getProxyDetails(url.getProtocol())
+        .filter(ProxyDetails::hasCredentials)
+        .filter(details -> isConnectorProxy(proxy, details))
+        .ifPresent(details -> connection.setAuthenticator(new ProxyCredentials(details)));
     return connection;
+  }
+
+  /** The credentials go to the connector proxy only, never to a JVM fallback proxy. */
+  public static boolean isConnectorProxy(Proxy proxy, ProxyDetails details) {
+    return proxy.type() == Proxy.Type.HTTP
+        && proxy.address() instanceof InetSocketAddress address
+        && address.getHostString().equalsIgnoreCase(details.host())
+        && address.getPort() == details.port();
   }
 
   /**

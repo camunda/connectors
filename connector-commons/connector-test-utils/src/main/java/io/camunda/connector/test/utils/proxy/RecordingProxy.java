@@ -45,6 +45,7 @@ public final class RecordingProxy implements AutoCloseable {
 
   private final ServerSocket serverSocket;
   private final List<String> requestLines = new CopyOnWriteArrayList<>();
+  private final List<String> proxyAuthorizations = new CopyOnWriteArrayList<>();
 
   private RecordingProxy(ServerSocket serverSocket) {
     this.serverSocket = serverSocket;
@@ -74,6 +75,14 @@ public final class RecordingProxy implements AutoCloseable {
     return List.copyOf(requestLines);
   }
 
+  /**
+   * {@code Proxy-Authorization} header of each request, in arrival order; empty when the request
+   * carried none.
+   */
+  public List<String> proxyAuthorizations() {
+    return List.copyOf(proxyAuthorizations);
+  }
+
   private void acceptLoop() {
     while (!serverSocket.isClosed()) {
       try (Socket socket = serverSocket.accept();
@@ -83,6 +92,15 @@ public final class RecordingProxy implements AutoCloseable {
         String requestLine = reader.readLine();
         if (requestLine != null) {
           requestLines.add(requestLine);
+          String authorization = "";
+          for (String header = reader.readLine();
+              header != null && !header.isEmpty();
+              header = reader.readLine()) {
+            if (header.regionMatches(true, 0, "Proxy-Authorization:", 0, 20)) {
+              authorization = header.substring(20).trim();
+            }
+          }
+          proxyAuthorizations.add(authorization);
         }
         OutputStream out = socket.getOutputStream();
         out.write(RESPONSE);
