@@ -2315,6 +2315,36 @@ class AgentSubProcessRequestHandlerTest {
   }
 
   @Test
+  void leavesAToolWithABrokenSchemaOutOfTheModelRequestAndKeepsItInTheConfiguration() {
+    final var brokenTool =
+        new ToolDefinition(
+            "check",
+            "Check",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("code", Map.of("type", "string", "pattern", "(["))));
+    final var configuredTools =
+        Stream.concat(TOOL_DEFINITIONS.stream(), Stream.of(brokenTool)).toList();
+    final var context =
+        AgentContext.builder().state(AgentState.READY).toolDefinitions(configuredTools).build();
+    mockSystemPrompt();
+    mockProceed(USER_MESSAGE);
+    when(agentInitializer.initializeAgent(agentExecutionContext))
+        .thenReturn(new ReadyToConverse(context, List.of()));
+    mockChatModelExecution(assistantMessage("done"));
+    mockResponseHandler();
+
+    requestHandler.handleRequest(agentExecutionContext);
+
+    assertThat(chatModelRequestCaptor.getValue().snapshot().toolDefinitions())
+        .containsExactlyElementsOf(TOOL_DEFINITIONS);
+    assertThat(toolDefinitionsOfTheAgentInstanceHistory())
+        .containsExactlyElementsOf(configuredTools);
+  }
+
+  @Test
   void answersTheCallsOfToolsThatAreNotOfferedToAnAgentInstanceWithoutTheRuntimeToolsFeature() {
     final var legacyContext =
         AgentContext.builder().state(AgentState.READY).toolDefinitions(TOOL_DEFINITIONS).build();
