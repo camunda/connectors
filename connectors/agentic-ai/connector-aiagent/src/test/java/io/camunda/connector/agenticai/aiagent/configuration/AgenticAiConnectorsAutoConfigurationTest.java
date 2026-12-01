@@ -79,6 +79,7 @@ import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeTools;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.StubRuntimeTool;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.builtin.LoadDocumentTool;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.builtin.ReturnDocumentTool;
+import io.camunda.connector.agenticai.common.configuration.AgenticAiToolSchemaProperties;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.tools.schema.AdHocToolSchemaGenerator;
 import io.camunda.connector.agenticai.tools.schema.AdHocToolsSchemaResolver;
@@ -96,11 +97,13 @@ import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.context.properties.bind.validation.BindValidationException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
+import org.springframework.util.unit.DataSize;
 import org.springframework.validation.FieldError;
 
 class AgenticAiConnectorsAutoConfigurationTest {
@@ -681,5 +684,40 @@ class AgenticAiConnectorsAutoConfigurationTest {
 
   private Predicate<Class<?>> notAnyOf(Class<?>... classes) {
     return c -> Stream.of(classes).noneMatch(c::equals);
+  }
+
+  @Test
+  void schemaLimitsThatAreNotSetBindToTheirDefaults() {
+    contextRunner.run(context -> {
+      final var toolSchema = context.getBean(AgenticAiToolSchemaProperties.class);
+      assertThat(toolSchema.maxNestingDepth()).isEqualTo(64);
+      assertThat(toolSchema.maxSize()).isEqualTo(DataSize.ofKilobytes(256));
+    });
+  }
+
+  @ParameterizedTest
+  @MethodSource("schemaLimitsOfZero")
+  void aSchemaLimitOfZeroFailsTheStartup(String property, String message) {
+    contextRunner
+        .withPropertyValues(property + "=0")
+        .run(context ->
+            assertThat(context)
+                .hasFailed()
+                .getFailure()
+                .rootCause()
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(message));
+  }
+
+  static Stream<Arguments> schemaLimitsOfZero() {
+    return Stream.of(
+        Arguments.of(
+            "camunda.connector.agenticai.tools.schema.max-nesting-depth",
+            "The property camunda.connector.agenticai.tools.schema.max-nesting-depth must be at"
+                + " least 1, but is 0."),
+        Arguments.of(
+            "camunda.connector.agenticai.tools.schema.max-size",
+            "The property camunda.connector.agenticai.tools.schema.max-size must be at least 1"
+                + " byte, but is 0 bytes."));
   }
 }

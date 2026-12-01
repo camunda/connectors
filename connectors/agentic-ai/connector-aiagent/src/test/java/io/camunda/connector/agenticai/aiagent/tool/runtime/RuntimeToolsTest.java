@@ -42,6 +42,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
 import io.camunda.connector.agenticai.aiagent.request.MemoryTemplateConfiguration;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
+import io.camunda.connector.agenticai.testutil.TestDeepSchemas;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
@@ -993,5 +994,21 @@ class RuntimeToolsTest {
         .extracting(RuntimeToolExecution::call, RuntimeToolExecution::result)
         .containsExactly(tuple(call, RuntimeToolResult.success("read")));
     assertThat(received).containsExactly(Map.of("file", "bogus"));
+  }
+
+  @Test
+  void aRuntimeToolWithASchemaNested2000LevelsFailsTheRegistration() {
+    final var deep =
+        StubRuntimeTool.of(
+            ToolDefinition.runtime(
+                "acme_deep", "A deep tool", TestDeepSchemas.inputSchemaNested(2000)),
+            (context, call) -> null);
+
+    assertThatThrownBy(() -> toolsOf(deep))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "The input schema of the runtime tool 'acme_deep' is nested 2002 levels deep, more than"
+                + " the limit of 64. Reduce the nesting of the schema, or raise the limit with the"
+                + " property camunda.connector.agenticai.tools.schema.max-nesting-depth.");
   }
 }

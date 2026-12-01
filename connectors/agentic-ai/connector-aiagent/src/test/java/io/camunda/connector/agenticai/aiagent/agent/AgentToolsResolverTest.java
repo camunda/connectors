@@ -20,16 +20,24 @@ import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.common.jsonschema.JsonSchemaLimits;
+import io.camunda.connector.agenticai.testutil.TestDeepSchemas;
 import io.camunda.connector.agenticai.tools.schema.AdHocToolsSchemaResolver;
 import io.camunda.connector.agenticai.tools.schema.model.AdHocToolsSchemaResponse;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -461,5 +469,104 @@ class AgentToolsResolverTest {
           .containsExactly("tool1", "tool2", "tool3");
       assertThat(result.toolDefinitions().get(0).description()).isEqualTo("Updated Tool 1");
     }
+  }
+
+  private static final String DEPTH_TEXT_TAIL =
+      " levels deep, more than the limit of %d. Reduce the nesting of the schema, or raise the limit"
+          + " with the property camunda.connector.agenticai.tools.schema.max-nesting-depth.";
+
+  private void stubTools(Map<String, Object> inputSchema) {
+    when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
+        .thenReturn(
+            new AdHocToolsSchemaResponse(
+                List.of(
+                    ToolDefinition.builder()
+                        .name("tool")
+                        .description("A tool")
+                        .inputSchema(inputSchema)
+                        .build()),
+                List.of()));
+  }
+
+  @Test
+  void aFromAiSchemaNested2000LevelsFailsWithTheToolInputSchemaError() {
+    stubTools(TestDeepSchemas.inputSchemaNested(2000));
+
+    assertThatThrownBy(() -> agentToolsResolver.loadAdHocToolsSchema(executionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "The input schema of the tool 'tool' is nested 2002"
+                          + DEPTH_TEXT_TAIL.formatted(64));
+            });
+  }
+
+  @Test
+  void aMigrationReloadOfATooDeepSchemaFailsWithTheToolInputSchemaError() {
+    stubTools(TestDeepSchemas.inputSchemaNested(2000));
+
+    assertThatThrownBy(
+            () -> agentToolsResolver.updateToolDefinitions(executionContext, AgentContext.empty()))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "The input schema of the tool 'tool' is nested 2002"
+                          + DEPTH_TEXT_TAIL.formatted(64));
+            });
+  }
+
+  @ParameterizedTest
+  @MethodSource("callersOfTheToolsLoad")
+  void aSchemaOverTheLimitWithAMisplacedDocumentTypeFailsWithTheToolInputSchemaError(
+      BiConsumer<AgentToolsResolverImpl, AgentExecutionContext> caller) {
+    Map<String, Object> schema =
+        Map.of(
+            "type",
+            "object",
+            "properties",
+            Map.of(
+                "body",
+                Map.of("anyOf", List.of(Map.of("type", "string"), Map.of("type", "document")))));
+    for (int i = 0; i < 3; i++) {
+      schema = Map.of("type", "object", "properties", Map.of("a", schema));
+    }
+    stubTools(schema);
+    final var resolver =
+        new AgentToolsResolverImpl(
+            toolsSchemaResolver,
+            gatewayToolHandlers,
+            new JsonSchemaLimits("camunda.connector.agenticai.tools.schema", 5, 262_144));
+
+    assertThatThrownBy(() -> caller.accept(resolver, executionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "The input schema of the tool 'tool' is nested 11"
+                          + DEPTH_TEXT_TAIL.formatted(5));
+            });
+  }
+
+  static Stream<Arguments> callersOfTheToolsLoad() {
+    return Stream.of(
+        Arguments.of(
+            Named.<BiConsumer<AgentToolsResolverImpl, AgentExecutionContext>>of(
+                "loadAdHocToolsSchema", AgentToolsResolverImpl::loadAdHocToolsSchema)),
+        Arguments.of(
+            Named.<BiConsumer<AgentToolsResolverImpl, AgentExecutionContext>>of(
+                "updateToolDefinitions",
+                (resolver, context) ->
+                    resolver.updateToolDefinitions(context, AgentContext.empty()))));
   }
 }

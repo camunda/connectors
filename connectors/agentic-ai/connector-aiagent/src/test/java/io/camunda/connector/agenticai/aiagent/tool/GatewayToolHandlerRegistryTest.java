@@ -18,6 +18,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
@@ -26,6 +27,8 @@ import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
+import io.camunda.connector.agenticai.testutil.TestDeepSchemas;
+import io.camunda.connector.api.error.ConnectorException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -317,6 +320,40 @@ class GatewayToolHandlerRegistryTest {
         assertThat(result.remainingToolCallResults())
             .hasSize(nonDiscoveryToolCallResults.size())
             .containsExactlyElementsOf(nonDiscoveryToolCallResults);
+      }
+
+      @Test
+      void aSchemaNested2000LevelsFromAnyHandlerFailsWithTheToolInputSchemaError() {
+        final var results =
+            List.of(
+                ToolCallResult.builder()
+                    .id("handlerA_discovery")
+                    .name("GatewayA")
+                    .content(Map.of())
+                    .build());
+        final var deepTool =
+            ToolDefinition.builder()
+                .name("MCP_x___deep")
+                .description("A deep tool")
+                .inputSchema(TestDeepSchemas.inputSchemaNested(2000))
+                .build();
+        when(handlerA.handlesToolDiscoveryResult(any(ToolCallResult.class))).thenReturn(true);
+        when(handlerA.handleToolDiscoveryResults(AGENT_CONTEXT, results))
+            .thenReturn(List.of(deepTool));
+
+        assertThatThrownBy(() -> registry.handleToolDiscoveryResults(AGENT_CONTEXT, results))
+            .isInstanceOfSatisfying(
+                ConnectorException.class,
+                e -> {
+                  assertThat(e.getErrorCode())
+                      .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+                  assertThat(e.getMessage())
+                      .isEqualTo(
+                          "The input schema of the tool 'MCP_x___deep' is nested 2002 levels deep,"
+                              + " more than the limit of 64. Reduce the nesting of the schema, or"
+                              + " raise the limit with the property"
+                              + " camunda.connector.agenticai.tools.schema.max-nesting-depth.");
+                });
       }
     }
 
