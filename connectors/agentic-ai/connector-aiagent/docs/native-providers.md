@@ -354,6 +354,15 @@ An over-length request is rejected outright with an HTTP 400 (`BadRequestExcepti
 `OpenAiChatModel.execute` catches it directly and throws `ContextWindowExceededException` with no
 `PartialResult` (the request was rejected before any response body could be converted).
 
+Both API families and Mistral send the arguments of a tool call as text. `ToolCallArguments.toolCall` reads blank
+text and the JSON value `null` as empty arguments. It reads any other text as one JSON object, without unwrapping an
+array and without text after the object. Text that fails this, for example arguments that a `LENGTH` stop cut off or
+`[{"q":"a"}]`, gives a call that `ToolCall.withUnparsedArguments` marks (see
+[`ToolCallAdmission`](../../docs/architecture/agentic-loop.md#what-happens-when-tools-complete)). The raw text is kept
+under the metadata entry of the provider (`openai` or `mistral`), and the request converter of the family sends it back
+as the arguments of the call, only for the provider that stored it. After a provider change, the new provider gets
+empty arguments.
+
 `OpenAiErrorCodes` reads the error code from the raw error body, because the SDK's own accessor for the
 code throws when the endpoint answers a code that is not a JSON string. OpenAI-compatible endpoints such as
 OpenRouter answer a numeric code. Only a string code can match `context_length_exceeded`. Any other code

@@ -134,6 +134,11 @@ Change the host command as follows:
 - **Prompt caching**: Bedrock prompt caching runs in its provider shard. OpenAI and Gemini prompt caching stay
   manual because their cache placement is opportunistic: unset `REAL_LLM_PROVIDER_GROUP`, provide only the
   credentials of the provider under test, and use `-Dgroups=prompt-caching`.
+- **Invalid tool arguments replay**: `RealProviderInvalidToolArgumentsReplayE2ETestIT` uses the `core-smoke` group
+  and runs for the OpenAI Completions and Responses rows in the `openai` shard. The Mistral row and the two OpenAI
+  Foundry rows are manual only, because no CI shard holds their credentials: set `MISTRAL_API_KEY` or
+  `OPENAI_FOUNDRY_API_KEY` and `OPENAI_FOUNDRY_ENDPOINT`, set `REAL_LLM_PROVIDER_GROUP` to `mistral` or `openai`, and
+  run with `-Dgroups=core-smoke`.
 - **Tool-result documents**: use `-Dgroups=document-tool-results` and set the credentials of the rows to
   exercise. Always set `REAL_LLM_PROVIDER_GROUP` to the intended provider group; otherwise every row whose
   credentials are available can run. With `REAL_LLM_PROVIDER_GROUP=openai`, it selects only the OpenAI document
