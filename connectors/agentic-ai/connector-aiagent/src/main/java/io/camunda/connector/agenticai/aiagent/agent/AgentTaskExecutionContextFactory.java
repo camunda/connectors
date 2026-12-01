@@ -12,7 +12,9 @@ import io.camunda.connector.api.outbound.OutboundConnectorContext;
 
 /**
  * Builds the AI Agent Task execution context of one job from the connector context of the job and
- * the bound request. The connector context gives the job context and the document factory.
+ * the bound request. The connector context gives the job context and the document factory. Each
+ * method fails with a {@code ConnectorException} with the code {@code RESPONSE_SCHEMA_INVALID} when
+ * the response JSON schema is over a size or depth limit.
  */
 public interface AgentTaskExecutionContextFactory {
 

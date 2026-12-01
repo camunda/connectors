@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent;
 
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.RESPONSE_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -88,7 +89,8 @@ class AgentTaskV1FunctionTest {
     when(providerConfigurationMapper.map(V1_PROVIDER)).thenReturn(V2_PROVIDER);
     var function =
         new AgentTaskV1Function(
-            new AgentExecutionContextFactory(toolElementsResolver, providerConfigurationMapper),
+            new AgentExecutionContextFactory(
+                toolElementsResolver, providerConfigurationMapper, RESPONSE_SCHEMA_LIMITS),
             agentRequestHandler);
 
     function.execute(context);

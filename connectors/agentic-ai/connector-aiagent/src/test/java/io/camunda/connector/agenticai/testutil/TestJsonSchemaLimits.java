@@ -14,5 +14,9 @@ public final class TestJsonSchemaLimits {
   public static final JsonSchemaLimits TOOL_SCHEMA_LIMITS =
       new JsonSchemaLimits("camunda.connector.agenticai.tools.schema", 64, 262_144);
 
+  /** The limits of the response schema with the default values of the properties. */
+  public static final JsonSchemaLimits RESPONSE_SCHEMA_LIMITS =
+      new JsonSchemaLimits("camunda.connector.agenticai.aiagent.response-schema", 64, 262_144);
+
   private TestJsonSchemaLimits() {}
 }

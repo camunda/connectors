@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.AD_HOC_TOOL_ELEMENTS;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CALL_RESULTS;
+import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.RESPONSE_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -171,7 +172,8 @@ class AgentExecutionContextFactoryTest {
     return new AgentExecutionContextFactory(
         toolElementsResolver,
         new V1ToV2ProviderConfigurationMapperImpl(
-            new ChatModelProperties(new ApiProperties(DEFAULT_TIMEOUT), null)));
+            new ChatModelProperties(new ApiProperties(DEFAULT_TIMEOUT), null)),
+        RESPONSE_SCHEMA_LIMITS);
   }
 
   private void assertTaskContext(

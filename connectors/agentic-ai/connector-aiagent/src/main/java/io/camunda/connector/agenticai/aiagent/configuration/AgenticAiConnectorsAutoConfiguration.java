@@ -330,8 +330,12 @@ public class AgenticAiConnectorsAutoConfiguration {
   })
   public AgentExecutionContextFactory aiAgentExecutionContextFactory(
       ProcessDefinitionAdHocToolElementsResolver toolElementsResolver,
-      V1ToV2ProviderConfigurationMapper v1ProviderConfigurationMapper) {
-    return new AgentExecutionContextFactory(toolElementsResolver, v1ProviderConfigurationMapper);
+      V1ToV2ProviderConfigurationMapper v1ProviderConfigurationMapper,
+      AgenticAiConnectorsConfigurationProperties configuration) {
+    return new AgentExecutionContextFactory(
+        toolElementsResolver,
+        v1ProviderConfigurationMapper,
+        configuration.aiagent().responseSchema().limits());
   }
 
   @Bean
