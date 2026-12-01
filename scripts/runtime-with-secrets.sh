@@ -2,6 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# IDE run windows do not load ~/.bashrc, so load asdf here and install any tool version pinned in .tool-versions that is missing.
+if [ -f "$HOME/.asdf/asdf.sh" ]; then
+  set +u; . "$HOME/.asdf/asdf.sh"; set -u
+  for tool in java maven vault jq; do
+    asdf where "$tool" >/dev/null 2>&1 || { echo "Installing pinned $tool version (asdf)..." >&2; asdf install "$tool" >&2 || true; }
+  done
+fi
+
 export VAULT_ADDR="${VAULT_ADDR:-https://vault.int.camunda.com/}"
 MOUNT="${CONNECTOR_SECRETS_MOUNT:-secret}"
 VAULT_PATH="${CONNECTOR_SECRETS_PATH:-products/connectors/local-testing}"
@@ -65,6 +73,8 @@ if [ "$BUILD" = 1 ]; then
 fi
 
 export CAMUNDA_CONNECTOR_SECRETPROVIDER_ENVIRONMENT_PREFIX="$PREFIX"
+export CAMUNDA_CONNECTOR_MANAGEDCODE_ENABLED="${CAMUNDA_CONNECTOR_MANAGEDCODE_ENABLED:-true}"
+export CAMUNDA_CONNECTOR_MANAGEDCODE_PROVIDER="${CAMUNDA_CONNECTOR_MANAGEDCODE_PROVIDER:-local}"
 export CAMUNDA_CLIENT_MODE="${CAMUNDA_CLIENT_MODE:-self-managed}"
 export CAMUNDA_CLIENT_REST_ADDRESS="${CAMUNDA_CLIENT_REST_ADDRESS:-http://localhost:8080}"
 export CAMUNDA_CLIENT_GRPC_ADDRESS="${CAMUNDA_CLIENT_GRPC_ADDRESS:-http://localhost:26500}"
