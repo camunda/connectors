@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_RealAgentPush" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="A2A_Real_Agent_Push" name="A2A real agent, push notification" isExecutable="true">
+    <bpmn:startEvent id="Start" name="Start">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Ask_Agent" name="Ask the remote agent">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="Wait_For_Push" name="Wait for the push">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_Push" messageRef="Message_Push" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="End" name="Done">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start" targetRef="Ask_Agent" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Ask_Agent" targetRef="Wait_For_Push" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Wait_For_Push" targetRef="End" />
+  </bpmn:process>
+  <bpmn:message id="Message_Push" name="push" />
+  <bpmndi:BPMNDiagram id="Diagram_A2A_Real_Agent_Push">
+    <bpmndi:BPMNPlane id="Plane_A2A_Real_Agent_Push" bpmnElement="A2A_Real_Agent_Push">
+      <bpmndi:BPMNShape id="Start_di" bpmnElement="Start"><dc:Bounds x="180" y="100" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Ask_Agent_di" bpmnElement="Ask_Agent"><dc:Bounds x="270" y="78" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Wait_For_Push_di" bpmnElement="Wait_For_Push"><dc:Bounds x="430" y="100" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_di" bpmnElement="End"><dc:Bounds x="520" y="100" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1"><di:waypoint x="216" y="118" /><di:waypoint x="270" y="118" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2"><di:waypoint x="370" y="118" /><di:waypoint x="430" y="118" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3"><di:waypoint x="466" y="118" /><di:waypoint x="520" y="118" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
