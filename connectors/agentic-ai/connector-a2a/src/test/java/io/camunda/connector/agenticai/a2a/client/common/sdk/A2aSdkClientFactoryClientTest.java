@@ -70,11 +70,12 @@ class A2aSdkClientFactoryClientTest {
   }
 
   private static void sendMessage(FakeProxyServer fakeProxy, AgentCard agentCard, boolean useTls) {
+    final var proxySupport = new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration());
     final var factory =
         new A2aSdkClientFactoryImpl(
             new TransportConfiguration(new GrpcConfiguration(useTls)),
-            new A2aHttpClientFactory(
-                new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration())));
+            new A2aHttpClientFactory(proxySupport),
+            proxySupport);
     final var client =
         factory.buildClient(
             agentCard,

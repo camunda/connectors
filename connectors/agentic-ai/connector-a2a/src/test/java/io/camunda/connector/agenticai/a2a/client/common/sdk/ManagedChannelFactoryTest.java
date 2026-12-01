@@ -17,21 +17,31 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.a2a.client.common.sdk.grpc.ManagedChannelFactory;
+import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.grpc.HttpConnectProxiedSocketAddress;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import io.grpc.ProxyDetector;
+import java.net.InetSocketAddress;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Answers;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 class ManagedChannelFactoryTest {
 
+  private static final AgenticAiHttpProxySupport NO_PROXY =
+      new AgenticAiHttpProxySupport(ProxyConfiguration.NONE);
+
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void shouldCreateMultipleChannels(boolean useTls) {
-    var factory = new ManagedChannelFactory(useTls);
+    var factory = new ManagedChannelFactory(useTls, NO_PROXY);
 
     ManagedChannel channel1 = factory.create("localhost:50051");
     ManagedChannel channel2 = factory.create("localhost:50052");
@@ -48,7 +58,7 @@ class ManagedChannelFactoryTest {
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void usesPlaintextOrTransportSecurityBuilder(boolean useTls) {
-    var factory = new ManagedChannelFactory(useTls);
+    var factory = new ManagedChannelFactory(useTls, NO_PROXY);
     try (MockedStatic<ManagedChannelBuilder> staticMock = mockStatic(ManagedChannelBuilder.class)) {
       ManagedChannelBuilder builder = mock(ManagedChannelBuilder.class, Answers.RETURNS_SELF);
       ManagedChannel mockedChannel = mock(ManagedChannel.class);
@@ -75,7 +85,7 @@ class ManagedChannelFactoryTest {
   @SuppressWarnings({"rawtypes"})
   @Test
   void shouldShutdownAllChannelsOnClose() throws Exception {
-    var factory = new ManagedChannelFactory(true);
+    var factory = new ManagedChannelFactory(true, NO_PROXY);
 
     try (MockedStatic<ManagedChannelBuilder> staticMock = mockStatic(ManagedChannelBuilder.class)) {
       ManagedChannelBuilder builder = mock(ManagedChannelBuilder.class, Answers.RETURNS_SELF);
@@ -105,7 +115,7 @@ class ManagedChannelFactoryTest {
   @SuppressWarnings({"rawtypes"})
   @Test
   void shouldForceShutdownIfAwaitTerminationTimesOut() throws Exception {
-    var factory = new ManagedChannelFactory(true);
+    var factory = new ManagedChannelFactory(true, NO_PROXY);
 
     try (MockedStatic<ManagedChannelBuilder> staticMock = mockStatic(ManagedChannelBuilder.class)) {
       ManagedChannelBuilder builder = mock(ManagedChannelBuilder.class, Answers.RETURNS_SELF);
@@ -128,7 +138,7 @@ class ManagedChannelFactoryTest {
   @SuppressWarnings({"rawtypes"})
   @Test
   void shouldHandleInterruptedExceptionDuringShutdown() throws Exception {
-    var factory = new ManagedChannelFactory(false);
+    var factory = new ManagedChannelFactory(false, NO_PROXY);
 
     try (MockedStatic<ManagedChannelBuilder> staticMock = mockStatic(ManagedChannelBuilder.class)) {
       ManagedChannelBuilder builder = mock(ManagedChannelBuilder.class, Answers.RETURNS_SELF);
@@ -155,7 +165,7 @@ class ManagedChannelFactoryTest {
   @SuppressWarnings({"rawtypes"})
   @Test
   void shouldContinueShutdownEvenIfOneChannelThrows() throws Exception {
-    var factory = new ManagedChannelFactory(true);
+    var factory = new ManagedChannelFactory(true, NO_PROXY);
 
     try (MockedStatic<ManagedChannelBuilder> staticMock = mockStatic(ManagedChannelBuilder.class)) {
       ManagedChannelBuilder builder = mock(ManagedChannelBuilder.class, Answers.RETURNS_SELF);
@@ -188,7 +198,7 @@ class ManagedChannelFactoryTest {
 
   @Test
   void shouldClearChannelsAfterClose() {
-    var factory = new ManagedChannelFactory(true);
+    var factory = new ManagedChannelFactory(true, NO_PROXY);
 
     factory.create("localhost:50051");
     factory.create("localhost:50052");
@@ -201,9 +211,88 @@ class ManagedChannelFactoryTest {
 
   @Test
   void shouldHandleCloseWithNoChannels() {
-    var factory = new ManagedChannelFactory(true);
+    var factory = new ManagedChannelFactory(true, NO_PROXY);
 
     // Should not throw
     factory.close();
+  }
+
+  @Test
+  void proxyDetectorReturnsConnectProxyWithCredentialsForTheSchemeOfTheChannel() throws Exception {
+    final var detector = captureProxyDetector(false, proxyFor("http", "user", "secret"));
+
+    final var proxied =
+        (HttpConnectProxiedSocketAddress)
+            detector.proxyFor(InetSocketAddress.createUnresolved("agent.example.com", 50051));
+
+    assertThat(proxied.getProxyAddress()).isEqualTo(new InetSocketAddress("localhost", 3128));
+    assertThat(proxied.getTargetAddress())
+        .isEqualTo(InetSocketAddress.createUnresolved("agent.example.com", 50051));
+    assertThat(proxied.getUsername()).isEqualTo("user");
+    assertThat(proxied.getPassword()).isEqualTo("secret");
+  }
+
+  @Test
+  void proxyDetectorUsesTheHttpsProxyWhenTlsIsEnabled() throws Exception {
+    final var detector = captureProxyDetector(true, proxyFor("https", null, null));
+
+    final var proxied =
+        (HttpConnectProxiedSocketAddress)
+            detector.proxyFor(InetSocketAddress.createUnresolved("agent.example.com", 443));
+
+    assertThat(proxied.getUsername()).isNull();
+    assertThat(proxied.getPassword()).isNull();
+  }
+
+  @Test
+  void proxyDetectorReturnsNoProxyWhenNoneIsConfiguredForTheScheme() throws Exception {
+    final var detector = captureProxyDetector(true, proxyFor("http", null, null));
+
+    assertThat(detector.proxyFor(InetSocketAddress.createUnresolved("agent.example.com", 443)))
+        .isNull();
+  }
+
+  @Test
+  void proxyDetectorReturnsNoProxyForNonProxyHosts() throws Exception {
+    final var previous = System.getProperty("http.nonProxyHosts");
+    System.setProperty("http.nonProxyHosts", "*.internal.example.com");
+    try {
+      final var detector = captureProxyDetector(false, proxyFor("http", null, null));
+
+      assertThat(
+              detector.proxyFor(
+                  InetSocketAddress.createUnresolved("agent.internal.example.com", 50051)))
+          .isNull();
+    } finally {
+      if (previous == null) {
+        System.clearProperty("http.nonProxyHosts");
+      } else {
+        System.setProperty("http.nonProxyHosts", previous);
+      }
+    }
+  }
+
+  private static AgenticAiHttpProxySupport proxyFor(String scheme, String user, String password) {
+    return new AgenticAiHttpProxySupport(protocol ->
+        scheme.equals(protocol)
+            ? Optional.of(
+                new ProxyConfiguration.ProxyDetails(scheme, "localhost", 3128, user, password))
+            : Optional.empty());
+  }
+
+  @SuppressWarnings({"rawtypes"})
+  private static ProxyDetector captureProxyDetector(
+      boolean useTls, AgenticAiHttpProxySupport proxySupport) {
+    try (MockedStatic<ManagedChannelBuilder> staticMock = mockStatic(ManagedChannelBuilder.class)) {
+      ManagedChannelBuilder builder = mock(ManagedChannelBuilder.class, Answers.RETURNS_SELF);
+      staticMock.when(() -> ManagedChannelBuilder.forTarget("target")).thenReturn(builder);
+      when(builder.build()).thenReturn(mock(ManagedChannel.class));
+
+      new ManagedChannelFactory(useTls, proxySupport).create("target");
+
+      final var captor = ArgumentCaptor.forClass(ProxyDetector.class);
+      verify(builder).proxyDetector(captor.capture());
+      return captor.getValue();
+    }
   }
 }
