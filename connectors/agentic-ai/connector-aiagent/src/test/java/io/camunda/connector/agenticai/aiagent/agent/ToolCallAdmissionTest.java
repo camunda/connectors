@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
+import static io.camunda.connector.agenticai.aiagent.chatmodel.LogEventsTestSupport.logsOf;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,7 +17,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.InvalidToolInputSchemaException;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolArgumentsValidator;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -26,6 +30,7 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
+import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall.InvalidJsonArguments;
@@ -875,8 +880,143 @@ class ToolCallAdmissionTest {
     return result;
   }
 
+  private static String brokenToolText(String name) {
+    return "The tool '%s' cannot be used because its input schema is invalid. The tool did not run."
+            .formatted(name)
+        + " Do not call this tool again.";
+  }
+
+  static Stream<Arguments> toolsWithABrokenSchema() {
+    final var brokenRuntimeTool =
+        ToolDefinition.runtime("acme_check", "Check", BROKEN_PATTERN_TOOL.inputSchema());
+    final var brokenGatewayHandler = mock(GatewayToolHandler.class);
+    when(brokenGatewayHandler.argumentsValidator(MCP_ADD_TOOL))
+        .thenThrow(
+            new InvalidToolInputSchemaException("the schema refers to https://example.com/s.json"));
+    return Stream.of(
+        Arguments.of("process tool", BROKEN_PATTERN_TOOL, null),
+        Arguments.of("runtime tool", brokenRuntimeTool, null),
+        Arguments.of("gateway tool", MCP_ADD_TOOL, brokenGatewayHandler));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("toolsWithABrokenSchema")
+  void aCallOfAToolWithABrokenSchemaIsRejected(
+      String kind, ToolDefinition tool, GatewayToolHandler handler) {
+    final var registry = mock(GatewayToolHandlerRegistry.class);
+    if (handler != null) {
+      when(registry.handlerForToolDefinition(tool.name())).thenReturn(Optional.of(handler));
+    }
+    final var resolver = mock(DocumentParameterResolver.class);
+    final var strictAdmission = new ToolCallAdmission(resolver, registry, true);
+    final var call = new ToolCall("c1", tool.name(), Map.of("code", "x"));
+
+    final var compiled = strictAdmission.compile(List.of(PROCESS_TOOL, tool));
+    final var admitted = strictAdmission.admit(WITHOUT_DOCUMENTS, compiled, messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(call.withKind(tool.kind()).withRejection(brokenToolText(tool.name())));
+    verifyNoInteractions(resolver);
+    if (handler != null) {
+      verify(handler, times(1)).argumentsValidator(tool);
+    }
+  }
+
   @Test
-  void withTheArgumentCheckOffABadCallIsAdmittedAndABrokenSchemaRaisesNoIncident() {
+  void aCallOfAToolWithABrokenSchemaAndInvalidJsonGetsTheBrokenSchemaText() {
+    final var call = markedCall("check", "{\"code\": ");
+
+    final var admitted =
+        admission.admit(
+            WITHOUT_DOCUMENTS,
+            admission.compile(List.of(PROCESS_TOOL, BROKEN_PATTERN_TOOL)),
+            messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call.withRejection(brokenToolText("check")));
+  }
+
+  @Test
+  void aToolWithABrokenSchemaIsLeftOutOfTheModelRequestAndTheOthersKeepTheirOrder() {
+    final var messages = List.<Message>of(messageWith(new ToolCall("p1", "getWeather", Map.of())));
+    final var snapshot =
+        new ConversationSnapshot(
+            messages, List.of(PROCESS_TOOL, BROKEN_PATTERN_TOOL, RUNTIME_TOOL));
+
+    final var narrowed =
+        admission
+            .compile(List.of(PROCESS_TOOL, BROKEN_PATTERN_TOOL, RUNTIME_TOOL))
+            .withUsableTools(snapshot);
+
+    assertThat(narrowed)
+        .isEqualTo(new ConversationSnapshot(messages, List.of(PROCESS_TOOL, RUNTIME_TOOL)));
+  }
+
+  @Test
+  void ofTwoToolsWithTheSameNameOnlyTheFirstCanReachTheModelRequest() {
+    final var usable = new ToolDefinition("check", "Check", Map.of("type", "object"));
+    final var usableFirst = List.of(usable, BROKEN_PATTERN_TOOL);
+    final var brokenFirst = List.of(BROKEN_PATTERN_TOOL, usable);
+
+    assertThat(admission.compile(usableFirst).usableDefinitions()).containsExactly(usable);
+    assertThat(admission.compile(brokenFirst).usableDefinitions()).isEmpty();
+  }
+
+  @Test
+  void compileLogsOneWarningForEachToolLeftOutOfTheRequest() {
+    final var otherBrokenTool =
+        new ToolDefinition("verify", "Verify", BROKEN_PATTERN_TOOL.inputSchema());
+
+    final var events =
+        logsOf(
+            ToolCallAdmission.class,
+            () ->
+                admission.compile(
+                    List.of(PROCESS_TOOL, BROKEN_PATTERN_TOOL, otherBrokenTool, RUNTIME_TOOL)));
+
+    assertThat(events).hasSize(2);
+    assertThat(events).allSatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.WARN));
+    assertThat(events.get(0).getFormattedMessage())
+        .contains("'check'")
+        .contains("Unclosed character class");
+    assertThat(events.get(1).getFormattedMessage())
+        .contains("'verify'")
+        .contains("Unclosed character class");
+  }
+
+  @Test
+  void ofTwoEqualDefinitionsOfOneNameOnlyOneReachesTheModelRequest() {
+    final var compiled = admission.compile(List.of(PROCESS_TOOL, PROCESS_TOOL, RUNTIME_TOOL));
+
+    assertThat(compiled.usableDefinitions()).containsExactly(PROCESS_TOOL, RUNTIME_TOOL);
+  }
+
+  @Test
+  void aBrokenDuplicateOfAUsableNameIsNeitherCompiledNorLogged() {
+    final var usable = new ToolDefinition("check", "Check", Map.of("type", "object"));
+
+    final var events =
+        logsOf(
+            ToolCallAdmission.class, () -> admission.compile(List.of(usable, BROKEN_PATTERN_TOOL)));
+
+    assertThat(events).isEmpty();
+  }
+
+  @Test
+  void withTheArgumentCheckOffOfTwoDifferentDefinitionsOfOneNameOnlyTheFirstIsOffered() {
+    final var off =
+        new ToolCallAdmission(
+            new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+            mock(GatewayToolHandlerRegistry.class),
+            false);
+    final var first = new ToolDefinition("check", "First", Map.of("type", "object"));
+
+    final var compiled = off.compile(List.of(first, BROKEN_PATTERN_TOOL));
+
+    assertThat(compiled.usableDefinitions()).containsExactly(first);
+  }
+
+  @Test
+  void withTheArgumentCheckOffABadCallIsAdmittedAndABrokenToolStaysInTheRequest() {
     final var off =
         new ToolCallAdmission(
             new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
@@ -884,10 +1024,16 @@ class ToolCallAdmissionTest {
             false);
     final var call = new ToolCall("p1", "search", Map.of("tags", "a, b"));
 
-    final var offered = off.compile(List.of(SEARCH_TOOL, BROKEN_PATTERN_TOOL));
-    final var admitted = off.admit(WITHOUT_DOCUMENTS, offered, messageWith(call));
+    final var compiled = off.compile(List.of(SEARCH_TOOL, BROKEN_PATTERN_TOOL));
+    final var admitted = off.admit(WITHOUT_DOCUMENTS, compiled, messageWith(call));
+    final var brokenCall = new ToolCall("p2", "check", Map.of("code", "x"));
+    final var snapshot =
+        new ConversationSnapshot(List.of(), List.of(SEARCH_TOOL, BROKEN_PATTERN_TOOL));
 
     assertThat(admitted.toolCalls()).containsExactly(call);
+    assertThat(off.admit(WITHOUT_DOCUMENTS, compiled, messageWith(brokenCall)).toolCalls())
+        .containsExactly(brokenCall);
+    assertThat(compiled.withUsableTools(snapshot)).isEqualTo(snapshot);
   }
 
   private static ToolCall markedCall(String tool, String text) {
