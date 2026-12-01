@@ -7,6 +7,18 @@ description: Use when a connector needs to be tested. Verifies with a canary BPM
 
 Never ask for, read or print secret values. Never run `scripts/runtime-with-secrets.sh` yourself and never read the runtime's `/proc/<pid>/environ`. The developer starts the runtime.
 
+## 0. Look up the connector in the table
+
+Read `docs/how-to-test-a-connector.md` and find the row of the requested connector. Use it as the test plan:
+
+- **Secrets** lists the secret names the test needs. Check them against `.available-secrets.md` in step 2.
+- **Notes** tells you which resource to use (table, bucket, repository, test account) and any constraints. Use exactly that resource and never create or touch others.
+- **Local service** in the Notes (kafka, rabbitmq, jdbc) means there are no credentials: start the service yourself in Docker (a throwaway container on localhost, removed after the test), point the BPMN at it and skip the Vault secrets. For http, soap, operate, orchestration and webhook, use a local or mock endpoint or the local engine on localhost:8080 and the runtime on 8085.
+- **Setup for out-of-the-box testing** is only information: ✅ means a test worked before, so a failure points to an expired secret or a changed resource; ⏳ and 💳 mean the setup is blocked or waiting for billing, so say why from the Notes and stop unless the developer insists. A connector in the sections below the main table (manual steps, blocked by getting access, not set up) follows that section: for manual steps, follow the How to; for the others say why from the Reason and stop unless the developer insists.
+- If the connector has no row, say so and work from its element template.
+
+The table is read-only for this skill. Never edit it.
+
 ## 1. Verify the setup with the canary
 
 The only proof that the runtime has the secrets is a run that uses one, so deploy and run `canary.bpmn` (next to this file) first. Use `rtk proxy curl` if a hook rewrites curl output.
@@ -30,6 +42,12 @@ Gate setup, once, in the Beeceptor dashboard for `camunda`: a mock rule for `GET
 - Use only names listed in `.available-secrets.md`, as `{{secrets.NAME}}`. If a needed secret is missing, tell the developer to add it to Vault and restart the runtime.
 - Take the task type and input names from the connector's element template under `connectors/**/element-templates/`.
 - Keep `resultExpression` to non-sensitive fields, like a status code, so responses that echo credentials are not stored.
+- The BPMN must open in Camunda Modeler. Use `canary.bpmn` as the structural model and always include:
+  - the `bpmn`, `bpmndi`, `dc`, `di` and `zeebe` namespaces;
+  - a `bpmndi:BPMNDiagram` with a `BPMNShape` (`dc:Bounds`) for every start/end event, task and gateway, and a `BPMNEdge` (two or more `di:waypoint`) for every sequence flow. Without it the Modeler cannot draw the file. Lay elements out left to right with about 50px between them;
+  - `bpmn:incoming` and `bpmn:outgoing` on every element for each of its flows, in the order `extensionElements`, `incoming`, `outgoing`;
+  - bind each connector task to its template with `zeebe:modelerTemplate` and `zeebe:modelerTemplateVersion` (from the template's `id` and `version`), and set `zeebe:taskDefinition`, `zeebe:ioMapping` inputs and `zeebe:taskHeaders` (`resultVariable`, `resultExpression`, `errorExpression`) as the template defines them.
+- Escape XML in attribute values (`"` as `&quot;`, `&` as `&amp;`, `<` as `&lt;`). Before deploying, check that the file parses (`python3 -I -c "import xml.dom.minidom,sys;xml.dom.minidom.parse(sys.argv[1])" file.bpmn`) and that every `bpmn:process` element id has a shape or edge in the diagram.
 - Save the file in the scratchpad. Copy it to `diagrams/` only if asked.
 - SageMaker is billed per hour while its endpoint exists, so it is never left running. When SageMaker should be tested, tell the developer to start the endpoint manually and to stop it again afterwards. Do not create or delete endpoints yourself.
 - Comprehend uses the `async` mode with a custom classifier that was trained on short product-review sentences with two labels, `POSITIVE` and `NEGATIVE`, for example `POSITIVE,Fantastic service and fast delivery` and `NEGATIVE,Terrible quality and hard to use`. Assert on one of those labels with clearly positive or negative review text, never on other topics. Input and output S3 locations must not overlap, so use `comprehend/input/` for input and `comprehend-output/` for output. The classifier and role ARNs are expected in the secrets list; if they are missing, tell the developer to add them to Vault.
