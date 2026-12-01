@@ -78,6 +78,16 @@ class ToolCallResultTest {
   }
 
   @Test
+  void aCancelledResultIsInterruptedAndNotFlagged() {
+    ToolCallResultContent result =
+        ToolCallResultContent.from(
+            ToolCallResult.forCancelledToolCall("call-1", "search", OffsetDateTime.now()));
+
+    assertThat(result.properties()).isEqualTo(Map.of(ToolCallResult.PROPERTY_INTERRUPTED, true));
+    assertThat(result.isToolCallError()).isFalse();
+  }
+
+  @Test
   void shouldRoundTripCompletedAt() throws Exception {
     // given
     OffsetDateTime completedAt = OffsetDateTime.parse("2026-07-02T11:55:00.522622+02:00");

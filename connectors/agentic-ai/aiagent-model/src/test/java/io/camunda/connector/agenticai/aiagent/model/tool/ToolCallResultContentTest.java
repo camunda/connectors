@@ -28,11 +28,16 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 
 class ToolCallResultContentTest {
 
@@ -104,6 +109,138 @@ class ToolCallResultContentTest {
       assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
       assertThat(result.content()).containsExactly(TextContent.textContent("Found 3 items"));
     }
+
+    @Test
+    void fromKeepsTheToolCallErrorOfAProcessResult() {
+      ToolCallResult toolCallResult =
+          ToolCallResult.builder()
+              .id("call-1")
+              .name("search")
+              .content("failed")
+              .properties(Map.of(ToolCallResult.PROPERTY_ERROR, true))
+              .build();
+
+      ToolCallResultContent result = ToolCallResultContent.from(toolCallResult);
+
+      assertThat(result.properties()).isEqualTo(Map.of(ToolCallResult.PROPERTY_ERROR, true));
+      assertThat(result.isToolCallError()).isTrue();
+    }
+  }
+
+  @Nested
+  class ToolCallError {
+
+    static Stream<Arguments> notFlaggedProperties() {
+      return Stream.of(
+          Arguments.of("absent", Map.<String, Object>of()),
+          Arguments.of("false", Map.<String, Object>of("toolCallError", false)),
+          Arguments.of("the string true", Map.<String, Object>of("toolCallError", "true")),
+          Arguments.of("the number 1", Map.<String, Object>of("toolCallError", 1)));
+    }
+
+    private ToolCallResultContent resultWith(Map<String, Object> properties) {
+      return ToolCallResultContent.builder()
+          .id("call-1")
+          .content(List.of(TextContent.textContent("x")))
+          .properties(properties)
+          .build();
+    }
+
+    @Test
+    void theBooleanTrueIsFlagged() {
+      assertThat(resultWith(Map.of("toolCallError", true)).isToolCallError()).isTrue();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("notFlaggedProperties")
+    void readsOnlyTheBooleanTrueAsAToolCallError(String ignored, Map<String, Object> properties) {
+      assertThat(resultWith(properties).isToolCallError()).isFalse();
+    }
+
+    @Test
+    void asToolCallErrorKeepsTheOtherPropertiesAndFlagsTheResult() {
+      ToolCallResultContent original =
+          resultWith(Map.of(ToolCallResult.PROPERTY_INTERRUPTED, true, "custom", "value"));
+
+      ToolCallResultContent flagged = original.asToolCallError();
+
+      assertThat(flagged.properties())
+          .isEqualTo(
+              Map.of(
+                  ToolCallResult.PROPERTY_INTERRUPTED,
+                  true,
+                  "custom",
+                  "value",
+                  ToolCallResult.PROPERTY_ERROR,
+                  true));
+      assertThat(flagged.isToolCallError()).isTrue();
+      assertThat(original.isToolCallError()).isFalse();
+    }
+
+    @Test
+    void anUnflaggedResultSerializesWithoutAToolCallErrorKeyAndAFlaggedResultWithOneKey()
+        throws Exception {
+      ToolCallResultContent unflagged = resultWith(Map.of());
+      ToolCallResultContent flagged = unflagged.asToolCallError();
+
+      String unflaggedJson = objectMapper.writeValueAsString(unflagged);
+      String flaggedJson = objectMapper.writeValueAsString(flagged);
+
+      JSONAssert.assertEquals(
+          "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}]}",
+          unflaggedJson,
+          JSONCompareMode.STRICT);
+      JSONAssert.assertEquals(
+          "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}],"
+              + "\"toolCallError\":true}",
+          flaggedJson,
+          JSONCompareMode.STRICT);
+      assertThat(flaggedJson.split("\"toolCallError\"", -1)).hasSize(2);
+      assertThat(objectMapper.readValue(flaggedJson, ToolCallResultContent.class))
+          .isEqualTo(flagged)
+          .extracting(ToolCallResultContent::isToolCallError)
+          .isEqualTo(true);
+    }
+
+    @Test
+    void aResultWithATopLevelErrorAndAStringToolCallErrorLoadsAndIsNotFlagged() throws Exception {
+      String json =
+          """
+          {
+            "id": "call-1",
+            "content": [{"type": "text", "text": "x"}],
+            "error": "boom",
+            "toolCallError": "true"
+          }
+          """;
+
+      ToolCallResultContent result = objectMapper.readValue(json, ToolCallResultContent.class);
+
+      assertThat(result.isToolCallError()).isFalse();
+      assertThat(result.properties()).isEqualTo(Map.of("error", "boom", "toolCallError", "true"));
+    }
+
+    @Test
+    void withDocumentsAsReferencesKeepsTheFlag() {
+      Document document =
+          new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
+              .create(
+                  DocumentCreationRequest.from("content".getBytes(StandardCharsets.UTF_8))
+                      .contentType("text/plain")
+                      .fileName("report.txt")
+                      .build());
+      ToolCallResultContent flagged =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(List.of(DocumentContent.documentContent(document)))
+              .build()
+              .asToolCallError();
+
+      ToolCallResultContent converted = flagged.withDocumentsAsReferences();
+
+      assertThat(converted.content()).hasOnlyElementsOfType(AgentDocumentContent.class);
+      assertThat(converted.isToolCallError()).isTrue();
+    }
   }
 
   @Nested
@@ -126,6 +263,18 @@ class ToolCallResultContentTest {
                   .completedAt(completedAt)
                   .build()
                   .asToolCallError());
+    }
+
+    @Test
+    void theResultOfARejectedCallIsFlagged() {
+      ToolCall toolCall =
+          new ToolCall("call-1", "acme_unknown", Map.of())
+              .withRejection("The tool 'acme_unknown' does not exist.");
+
+      ToolCallResultContent result =
+          ToolCallResultContent.forRejectedToolCall(toolCall, OffsetDateTime.now());
+
+      assertThat(result.isToolCallError()).isTrue();
     }
 
     @Test
