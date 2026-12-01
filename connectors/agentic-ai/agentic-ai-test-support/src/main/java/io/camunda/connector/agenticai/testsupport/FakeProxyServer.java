@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  * authenticator has to respond. Every other request gets {@code 200} with the given response body
  * as {@code text/event-stream}. The proxy answers a plain absolute-URI request and does not open a
  * {@code CONNECT} tunnel. A {@code CONNECT} request is recorded and answered without opening a
- * tunnel.
+ * tunnel. The proxy listens on {@code 127.0.0.1}.
  */
 public final class FakeProxyServer implements AutoCloseable {
   private final ServerSocket serverSocket;
@@ -48,7 +48,7 @@ public final class FakeProxyServer implements AutoCloseable {
     this.username = username;
     this.password = password;
     this.responseBody = responseBody;
-    this.serverSocket = new ServerSocket(0, 0, InetAddress.getLoopbackAddress());
+    this.serverSocket = new ServerSocket(0, 0, InetAddress.getByAddress(new byte[] {127, 0, 0, 1}));
     this.acceptThread = new Thread(this::acceptLoop, "fake-proxy-accept");
     this.acceptThread.setDaemon(true);
     this.acceptThread.start();
@@ -75,10 +75,15 @@ public final class FakeProxyServer implements AutoCloseable {
   }
 
   public ProxyConfiguration toProxyConfiguration() {
+    return toProxyConfiguration("127.0.0.1");
+  }
+
+  /** Same as {@link #toProxyConfiguration()}, with the given host name for the proxy address. */
+  public ProxyConfiguration toProxyConfiguration(String proxyHost) {
     return scheme ->
         Optional.of(
             new ProxyConfiguration.ProxyDetails(
-                scheme, "127.0.0.1", serverSocket.getLocalPort(), username, password));
+                scheme, proxyHost, serverSocket.getLocalPort(), username, password));
   }
 
   private void acceptLoop() {
