@@ -164,8 +164,8 @@ class AgenticAiConnectorsAutoConfigurationTest {
   private static final String ARGUMENT_CHECK_OFF_WARNING =
       "The check of tool call arguments against the input schema is off"
           + " (camunda.connector.agenticai.tools.schema.argument-validation.enabled=false). The agent"
-          + " admits calls whose arguments do not match the schema, and a tool with an input schema"
-          + " that does not compile raises no incident.";
+          + " admits calls whose arguments do not match the schema, and offers a tool whose input"
+          + " schema does not compile to the model.";
 
   private final ApplicationContextRunner contextRunner =
       new ApplicationContextRunner()

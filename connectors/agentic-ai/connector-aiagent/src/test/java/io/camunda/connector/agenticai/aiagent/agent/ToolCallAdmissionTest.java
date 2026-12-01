@@ -876,18 +876,6 @@ class ToolCallAdmissionTest {
   }
 
   @Test
-  void aSchemaThatDoesNotCompileFailsTheJobBeforeTheModelCall() {
-    assertThatThrownBy(() -> admission.compile(List.of(PROCESS_TOOL, BROKEN_PATTERN_TOOL)))
-        .isInstanceOfSatisfying(
-            ConnectorException.class,
-            e -> {
-              assertThat(e.getErrorCode()).isEqualTo("TOOL_INPUT_SCHEMA_INVALID");
-              assertThat(e.getMessage())
-                  .startsWith("Invalid tool 'check': the input schema does not compile: ");
-            });
-  }
-
-  @Test
   void withTheArgumentCheckOffABadCallIsAdmittedAndABrokenSchemaRaisesNoIncident() {
     final var off =
         new ToolCallAdmission(

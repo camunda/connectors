@@ -404,20 +404,21 @@ public abstract class BaseAgentRequestHandler<
       AgentConfiguration agentConfiguration,
       AgentConversation conversation,
       ChatModel chatModel) {
-    final var offeredTools = toolCallAdmission.compile(agentConfiguration.toolDefinitions());
+    final var compiledTools = toolCallAdmission.compile(agentConfiguration.toolDefinitions());
     LOGGER.debug(
         "Sending turn (iterationKey={}) to the model", conversation.currentTurn().iterationKey());
 
     final var snapshot =
         documentExpander.expand(
-            conversation.window(agentConfiguration.contextWindowSize()),
+            compiledTools.withUsableTools(
+                conversation.window(agentConfiguration.contextWindowSize())),
             conversation.persistedContext().documentHandling(),
             executionContext.documentFactory());
     final var chatResult = executeChatModel(chatModel, executionContext, snapshot);
 
     final var assistantMessage =
         toolCallAdmission.admit(
-            conversation.persistedContext(), offeredTools, chatResult.assistantMessage());
+            conversation.persistedContext(), compiledTools, chatResult.assistantMessage());
     return new ModelResponse(
         conversation.ingest(assistantMessage, chatResult.metrics()), chatResult);
   }

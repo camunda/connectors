@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
+import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.InvalidToolInputSchemaException;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolArgumentsValidator;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
@@ -28,13 +29,13 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Admits the tool calls of an assistant message from the model, before the message enters the
- * conversation: each call gets the kind of the offered tool of its name, and a rejection when no
- * tool has the name, when the model sent its arguments as text that is not a JSON object, when its
- * arguments do not match the input schema of the tool, or, for an agent instance that tracks its
- * documents, when a document parameter does not name a known document. The decision is persisted
- * with the call and never made again.
+ * conversation: each call gets the kind of the tool of its name, and a rejection when no tool has
+ * the name, when the input schema of the tool does not compile, when the model sent its arguments
+ * as text that is not a JSON object, when its arguments do not match the input schema of the tool,
+ * or, for an agent instance that tracks its documents, when a document parameter does not name a
+ * known document. The decision is persisted with the call and never made again.
  *
- * <p>Admission has two phases. {@link #compile} builds one validator per offered tool before the
+ * <p>Admission has two phases. {@link #compile} builds one validator per usable tool before the
  * model is called, and {@link #admit} checks the calls of the answer with these validators only.
  */
 public class ToolCallAdmission {
@@ -44,8 +45,8 @@ public class ToolCallAdmission {
   private static final String ARGUMENT_CHECK_OFF_WARNING =
       "The check of tool call arguments against the input schema is off"
           + " (camunda.connector.agenticai.tools.schema.argument-validation.enabled=false). The agent"
-          + " admits calls whose arguments do not match the schema, and a tool with an input schema"
-          + " that does not compile raises no incident.";
+          + " admits calls whose arguments do not match the schema, and offers a tool whose input"
+          + " schema does not compile to the model.";
 
   private static final int EXCERPT_LENGTH = 200;
 
@@ -55,9 +56,9 @@ public class ToolCallAdmission {
 
   /**
    * @param argumentCheckEnabled whether the arguments of a call are checked against the input
-   *     schema of its tool. When it is {@code false}, {@link #compile} compiles no schema, no call
-   *     is rejected because of the input schema, and the constructor logs a warning. A call whose
-   *     arguments are not a JSON object is still rejected.
+   *     schema of its tool. When it is {@code false}, {@link #compile} compiles no schema, so no
+   *     tool is broken and no call is rejected because of the input schema, and the constructor
+   *     logs a warning. A call whose arguments are not a JSON object is still rejected.
    */
   public ToolCallAdmission(
       DocumentParameterResolver documentParameterResolver,
@@ -71,41 +72,70 @@ public class ToolCallAdmission {
     }
   }
 
-  /** The offered tools by name, each with the validator of its arguments. */
-  public record OfferedTools(Map<String, Tool> byName) {
+  /**
+   * The tools of the agent in this round, each usable with its validator or broken.
+   *
+   * @param byName the tools by name
+   * @param usableDefinitions the definitions of the usable tools, in the order of the input of
+   *     {@link #compile}
+   */
+  public record CompiledTools(Map<String, Tool> byName, List<ToolDefinition> usableDefinitions) {
 
-    public OfferedTools {
+    public CompiledTools {
       byName = Collections.unmodifiableMap(new LinkedHashMap<>(byName));
+      usableDefinitions = List.copyOf(usableDefinitions);
     }
 
-    /** An offered tool and the validator of its arguments. */
-    public record Tool(ToolDefinition definition, ToolArgumentsValidator validator) {}
+    /** Returns the snapshot with the usable tools only. */
+    public ConversationSnapshot withUsableTools(ConversationSnapshot snapshot) {
+      return new ConversationSnapshot(snapshot.messages(), usableDefinitions);
+    }
+
+    /** A tool of the agent. */
+    public sealed interface Tool {
+
+      ToolDefinition definition();
+
+      /** A tool with the validator of its arguments. */
+      record Usable(ToolDefinition definition, ToolArgumentsValidator validator) implements Tool {}
+
+      /** A tool whose input schema does not compile. */
+      record Broken(ToolDefinition definition) implements Tool {}
+    }
   }
 
   /**
-   * Builds the validator of each offered tool. A tool of a gateway gets the validator of its
-   * handler, and other tools get a validator of their input schema. When two offered tools have the
-   * same name, the first one counts.
+   * Builds the validator of each tool. A tool of a gateway gets the validator of its handler, and
+   * other tools get a validator of their input schema. A tool whose validator build throws {@link
+   * InvalidToolInputSchemaException} is broken: it is not in {@link
+   * CompiledTools#usableDefinitions()}, and a warning names it and the schema error. Only the first
+   * definition of a name is compiled and offered, with the argument check on or off. A later
+   * definition of the same name is ignored.
    *
-   * @param offeredTools the tools offered to the model in this round
-   * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} when the input schema of
-   *     an offered tool does not compile, or when a gateway handler throws while it builds the
-   *     validator. The message names the tool and the schema error, or the class of the exception
-   *     of the handler. The exception is the cause.
+   * @param toolDefinitions the tools of the agent in this round
+   * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} when a gateway handler
+   *     throws another exception while it builds the validator. The message names the tool and the
+   *     class of the exception. The exception is the cause.
    */
-  public OfferedTools compile(List<ToolDefinition> offeredTools) {
-    final var tools = new LinkedHashMap<String, OfferedTools.Tool>();
-    for (final var definition : offeredTools) {
-      tools.putIfAbsent(
-          definition.name(), new OfferedTools.Tool(definition, validatorOf(definition)));
+  public CompiledTools compile(List<ToolDefinition> toolDefinitions) {
+    final var tools = new LinkedHashMap<String, CompiledTools.Tool>();
+    for (final var definition : toolDefinitions) {
+      tools.computeIfAbsent(definition.name(), name -> toolOf(definition));
     }
-    return new OfferedTools(tools);
+    final var usableDefinitions =
+        tools.values().stream()
+            .filter(CompiledTools.Tool.Usable.class::isInstance)
+            .map(CompiledTools.Tool::definition)
+            .toList();
+    return new CompiledTools(tools, usableDefinitions);
   }
 
   /**
    * Admits the calls of the message.
    *
-   * <p>A call of a tool that is not offered is rejected first. A call that carries an {@link
+   * <p>A call of a tool that is not in {@code compiledTools} is rejected first. A call of a broken
+   * tool is rejected next with a fixed text that tells the model not to call the tool again. It
+   * gets no validator call and no document resolution. A call that carries an {@link
    * ToolCall.InvalidJsonArguments} marker is rejected with one text that quotes the first 200
    * characters of its raw arguments. It gets no schema check and no document resolution, also when
    * the argument check is off. Any other call is rejected with one text when its arguments do not
@@ -115,38 +145,40 @@ public class ToolCallAdmission {
    * arguments with every null kept match it. The arguments of the call do not change.
    *
    * @param agentContext the agent context the message is answered with
-   * @param offeredTools the tools offered to the model in this round, from {@link #compile}
+   * @param compiledTools the tools of the agent in this round, from {@link #compile}
    * @return the message with every call admitted or rejected; a message without calls as it is
    * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} when a validator throws
    *     while it checks a call. The message names the tool and the class of the exception, and the
    *     exception is the cause.
    */
   public AssistantMessage admit(
-      AgentContext agentContext, OfferedTools offeredTools, AssistantMessage message) {
+      AgentContext agentContext, CompiledTools compiledTools, AssistantMessage message) {
     if (!message.hasToolCalls()) {
       return message;
     }
     return message.withToolCalls(
         message.toolCalls().stream()
-            .map(call -> admit(agentContext, offeredTools.byName().get(call.name()), call))
+            .map(call -> admit(agentContext, compiledTools.byName().get(call.name()), call))
             .toList());
   }
 
-  private ToolArgumentsValidator validatorOf(ToolDefinition definition) {
+  private CompiledTools.Tool toolOf(ToolDefinition definition) {
     if (!argumentCheckEnabled) {
-      return ToolArgumentsValidator.allowAll();
+      return new CompiledTools.Tool.Usable(definition, ToolArgumentsValidator.allowAll());
     }
     try {
-      return gatewayToolHandlerRegistry
-          .handlerForToolDefinition(definition.name())
-          .map(handler -> Objects.requireNonNull(handler.argumentsValidator(definition)))
-          .orElseGet(() -> ToolArgumentsValidator.forSchema(definition.inputSchema()));
+      final var validator =
+          gatewayToolHandlerRegistry
+              .handlerForToolDefinition(definition.name())
+              .map(handler -> Objects.requireNonNull(handler.argumentsValidator(definition)))
+              .orElseGet(() -> ToolArgumentsValidator.forSchema(definition.inputSchema()));
+      return new CompiledTools.Tool.Usable(definition, validator);
     } catch (InvalidToolInputSchemaException e) {
-      throw new ConnectorException(
-          AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID,
-          "Invalid tool '%s': the input schema does not compile: %s"
-              .formatted(definition.name(), e.getMessage()),
-          e);
+      LOGGER.warn(
+          "The tool '{}' is left out of the model request because its input schema does not compile: {}",
+          definition.name(),
+          e.getMessage());
+      return new CompiledTools.Tool.Broken(definition);
     } catch (RuntimeException e) {
       throw new ConnectorException(
           AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID,
@@ -170,12 +202,21 @@ public class ToolCallAdmission {
   }
 
   private ToolCall admit(
-      AgentContext agentContext, OfferedTools.@Nullable Tool tool, ToolCall call) {
+      AgentContext agentContext, CompiledTools.@Nullable Tool tool, ToolCall call) {
     if (tool == null) {
       return call.withRejection("The tool '%s' does not exist.".formatted(call.name()));
     }
+    final var admitted = call.withKind(tool.definition().kind());
+    return switch (tool) {
+      case CompiledTools.Tool.Broken broken ->
+          admitted.withRejection(brokenToolRejection(broken.definition().name()));
+      case CompiledTools.Tool.Usable usable -> admitUsable(agentContext, usable, call, admitted);
+    };
+  }
+
+  private ToolCall admitUsable(
+      AgentContext agentContext, CompiledTools.Tool.Usable tool, ToolCall call, ToolCall admitted) {
     final var definition = tool.definition();
-    final var admitted = call.withKind(definition.kind());
     if (call.invalidJsonArguments() != null) {
       return admitted.withRejection(invalidJsonRejection(call.invalidJsonArguments()));
     }
@@ -185,6 +226,12 @@ public class ToolCallAdmission {
             .flatMap(Optional::stream)
             .toList();
     return rejection.isEmpty() ? admitted : admitted.withRejection(String.join(" ", rejection));
+  }
+
+  private static String brokenToolRejection(String toolName) {
+    return ("The tool '%s' cannot be used because its input schema is invalid. The tool did not"
+            + " run. Do not call this tool again.")
+        .formatted(toolName);
   }
 
   private static String invalidJsonRejection(ToolCall.InvalidJsonArguments invalid) {
@@ -206,7 +253,9 @@ public class ToolCallAdmission {
   }
 
   private Optional<String> schemaRejection(
-      OfferedTools.Tool tool, ToolCall call, DocumentParameterResolver.Resolution resolution) {
+      CompiledTools.Tool.Usable tool,
+      ToolCall call,
+      DocumentParameterResolver.Resolution resolution) {
     if (!argumentCheckEnabled) {
       return Optional.empty();
     }

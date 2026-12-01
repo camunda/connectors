@@ -17,10 +17,10 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A tool definition, being a single tool offered to the model.
+ * A tool definition, being a single tool of the agent.
  *
- * <p>{@code kind} is the kind of tool offered; the agent instance history reads it. It is written
- * to JSON only for a {@link ToolKind#RUNTIME} definition; a missing value reads as {@link
+ * <p>{@code kind} is the kind of the tool; the agent instance history reads it. It is written to
+ * JSON only for a {@link ToolKind#RUNTIME} definition; a missing value reads as {@link
  * ToolKind#PROCESS}.
  *
  * <p>A parameter that carries a document has the schema {@link DocumentParameter#documentSchema}.

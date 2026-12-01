@@ -46,8 +46,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The runtime tools registered as beans: offers the enabled ones to the model and executes their
- * calls, the one place a {@link RuntimeTool} is called. An agent instance created without the
+ * The runtime tools registered as beans: configures the enabled ones for the agent and executes
+ * their calls, the one place a {@link RuntimeTool} is called. An agent instance created without the
  * runtime tools feature (see {@code AgentFeatures#RUNTIME_TOOLS}) has none.
  */
 public class RuntimeTools {

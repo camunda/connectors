@@ -12,6 +12,8 @@ import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 /**
  * What a {@link ChatModel} needs for one round-trip against a provider.
  *
+ * <p>A chat model offers exactly the tools of the snapshot.
+ *
  * <p>The snapshot never holds an {@link
  * io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent}: the agent
  * expands every such block into the handle text of its document and, where the document is

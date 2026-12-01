@@ -45,9 +45,9 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    * Use {@link ToolArgumentsValidator#forSchema} for the input schema of the tool, or {@link
    * ToolArgumentsValidator#allowAll()} when the handler checks nothing.
    *
-   * <p>The runtime calls this method before it calls the model, once for each offered tool of this
-   * handler in each round, and calls {@link ToolArgumentsValidator#validate} on the answer of the
-   * model. It does not call this method when the check of tool call arguments is switched off.
+   * <p>The runtime calls this method before it calls the model, once for each tool of this handler
+   * in each round, and calls {@link ToolArgumentsValidator#validate} on the answer of the model. It
+   * does not call this method when the check of tool call arguments is switched off.
    *
    * <p>The validator receives the prepared copy of the arguments: a document handle sent as a JSON
    * string is already decoded to an object, and an optional parameter that the model sent as {@code
@@ -60,10 +60,11 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    * passes. When both fail, the problems of the first copy count. The validator must accept every
    * value that the input schema offered to the model allows.
    *
-   * @param toolDefinition the tool definition, as offered to the model
-   * @throws InvalidToolInputSchemaException when the input schema cannot be used. The runtime fails
-   *     the job with the error code {@code TOOL_INPUT_SCHEMA_INVALID}. Any other {@link
-   *     RuntimeException}, from this method or from the validator, does the same.
+   * @param toolDefinition the tool definition of the agent
+   * @throws InvalidToolInputSchemaException when the input schema cannot be used. The runtime
+   *     leaves the tool out of the model request and rejects each call of it. Any other {@link
+   *     RuntimeException}, from this method or from the validator, fails the job with the error
+   *     code {@code TOOL_INPUT_SCHEMA_INVALID}.
    */
   ToolArgumentsValidator argumentsValidator(ToolDefinition toolDefinition);
 
