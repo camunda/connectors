@@ -65,6 +65,20 @@ class A2aTaskNotificationParserTest {
   }
 
   @Test
+  void ignoresTimelineFieldsOfALaterProtocolVersionInTaskPush() {
+    String body =
+        "{\"task\":{\"id\":\"t1\",\"contextId\":\"c1\",\"status\":{\"state\":\"TASK_STATE_SUBMITTED\",\"timestamp\":\"2026-12-01T14:37:39.818Z\"},\"timeline\":[{\"message\":{\"messageId\":\"m\",\"role\":\"ROLE_USER\",\"parts\":[{\"text\":\"x\"}]},\"generation\":\"1\"}],\"metadata\":{},\"generation\":\"1\"}}";
+    assertThat(parser.parse(body.getBytes(StandardCharsets.UTF_8))).isNotNull();
+  }
+
+  @Test
+  void ignoresGenerationFieldOfALaterProtocolVersionInStatusPush() {
+    String body =
+        "{\"statusUpdate\":{\"taskId\":\"t1\",\"contextId\":\"c1\",\"status\":{\"state\":\"TASK_STATE_COMPLETED\",\"timestamp\":\"2026-12-01T14:37:40.819Z\"},\"generation\":\"4\"}}";
+    assertThat(parser.parse(body.getBytes(StandardCharsets.UTF_8))).isNotNull();
+  }
+
+  @Test
   void rejectsInvalidJson() {
     assertThatThrownBy(() -> parser.parse("invalid json".getBytes(StandardCharsets.UTF_8)))
         .isInstanceOf(IllegalArgumentException.class);
