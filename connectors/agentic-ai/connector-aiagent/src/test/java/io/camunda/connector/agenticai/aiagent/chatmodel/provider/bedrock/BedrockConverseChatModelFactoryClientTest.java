@@ -68,7 +68,9 @@ class BedrockConverseChatModelFactoryClientTest {
                             .content(ContentBlock.fromText("hi"))
                             .build()));
 
-        assertThat(fakeProxy.awaitRequestLineContaining("192.0.2.1", Duration.ofSeconds(5)))
+        assertThat(
+                fakeProxy.awaitRequestLineContaining(
+                    "CONNECT 192.0.2.1:1 HTTP/1.1", Duration.ofSeconds(5)))
             .isTrue();
         call.cancel(true);
       } finally {

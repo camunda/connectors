@@ -266,7 +266,8 @@ class MistralChatModelFactoryClientTest {
               new MistralApiConnection(
                   "mistral-secret-key", "http://192.0.2.1:1", null, null, null)));
 
-      assertThat(fakeProxy.lastRequestLine()).contains("192.0.2.1");
+      assertThat(fakeProxy.lastRequestLine())
+          .isEqualTo("POST http://192.0.2.1:1/chat/completions HTTP/1.1");
     }
   }
 
