@@ -201,12 +201,15 @@ The A2A client connectors use the A2A protocol 1.0 and the A2A Java SDK 1.x
   and `2` (webhook). Existing processes need a manual update to the new template versions.
 - The connectors send the `A2A-Version: 1.0` header on every request.
 - The Agent Card of the server must list its endpoints in `supportedInterfaces`.
-- The A2A webhook connector accepts only the A2A 1.0 push notification payload of a task.
-  The task is wrapped in a `task` property.
+- The A2A webhook connector accepts the A2A 1.0 push notification payloads: a task, a message, a status update and
+  an artifact update. A final or interrupted status update makes the webhook load the full task from the remote agent, so the
+  webhook template needs the server URL. The templates set `consumeUnmatchedEvents`, and the webhook authorization
+  defaults to Basic. The correlation keys use the task id only, and a message correlates on its `taskId`.
 - A2A 1.0 supports one authentication scheme for each push notification configuration.
   The connector uses the first value of `authenticationSchemes` and logs a warning when you set more.
-- Open question: the 0.3 header `X-A2A-Notification-Token` is not defined in A2A 1.0. The connector keeps
-  the existing push configuration and adds no new header.
+- The 0.3 header `X-A2A-Notification-Token` is not part of the correlation keys any more. The connector keeps
+  sending the token in the push configuration, and the webhook ignores the header.
+- The response retrieval of the outbound connector defaults to blocking instead of polling.
 - The A2A SDK types are limited to the package `a2a.client.common.sdk`. The beans
   `A2aAgentCardFetcher`, `A2aMessageSender` and `A2aSdkClientFactory` now use the connector types
   `A2aSdkAgentCard`, `A2aSdkClientListener` and `A2aOutgoingMessage` instead of SDK types.
