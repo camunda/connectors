@@ -40,6 +40,7 @@ import io.camunda.connector.http.client.authentication.OAuthTokenCache;
 import io.camunda.connector.http.client.authentication.OAuthTokenCacheHolder;
 import io.camunda.connector.http.client.authentication.cacheimpl.CaffeineOAuthTokenCache;
 import io.camunda.connector.http.client.client.apache.CustomApacheHttpClient;
+import io.camunda.connector.http.client.proxy.EnvironmentProxyConfiguration;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.runtime.annotation.ConnectorsObjectMapper;
 import io.camunda.connector.runtime.annotation.OutboundConnectorObjectMapper;
@@ -172,13 +173,17 @@ public class ConnectorsAutoConfiguration {
 
   /**
    * Resolves OAuth2 client-credentials access tokens, backed by the shared {@link OAuthTokenCache}.
+   * The token request honors the {@code CONNECTOR_HTTP(S)_PROXY_*} and the {@code
+   * CONNECTOR_HTTP(S)_PLAIN_PROXY_*} variables.
    */
   @Bean
   @ConditionalOnMissingBean
   public OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver(
       OAuthTokenCache oAuthTokenCache) {
     return new OAuthClientCredentialsTokenResolver(
-        new OAuthService(), oAuthTokenCache, new CustomApacheHttpClient());
+        new OAuthService(),
+        oAuthTokenCache,
+        new CustomApacheHttpClient(EnvironmentProxyConfiguration.withPlainProxySupport()));
   }
 
   /**
