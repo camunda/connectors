@@ -27,6 +27,7 @@ import dev.langchain4j.model.chat.response.ChatResponseMetadata;
 import dev.langchain4j.model.output.FinishReason;
 import dev.langchain4j.model.output.TokenUsage;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.tool.ToolCallConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.tool.ToolCallConverterImpl;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
@@ -53,6 +54,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -545,6 +547,123 @@ class ChatMessageConverterTest {
         .isEqualTo(Map.of("thought_signature_toolCallId", "own-signature"));
     assertThat(readerCalls)
         .containsExactly(entry("toolCallId", Map.of("thoughtSignature", "own-signature")));
+  }
+
+  private static final ToolCall.InvalidJsonArguments INVALID_ARGUMENTS =
+      new ToolCall.InvalidJsonArguments("{\"q\": \"a", "the JSON ends");
+
+  private static ToolCall markedCall() {
+    return new ToolCall(
+        "toolCallId", "toolName", Map.of(), null, ToolCall.DEFAULT_KIND, null, INVALID_ARGUMENTS);
+  }
+
+  @Test
+  void toAssistantMessage_withCodecThatWritesData_mergesTheRawArgumentsIntoTheProviderEntry() {
+    final var toolExecutionRequest =
+        ToolExecutionRequest.builder().id("toolCallId").name("toolName").build();
+    final var aiMessage =
+        AiMessage.builder()
+            .toolExecutionRequests(List.of(toolExecutionRequest))
+            .attributes(Map.of("anything", "x"))
+            .build();
+    final var codec =
+        new ToolCallMetadataCodec(
+            (toolCallId, attributes) ->
+                Map.of(
+                    "thoughtSignature",
+                    "c2lnbmF0dXJl",
+                    ToolCall.METADATA_INVALID_ARGUMENTS,
+                    "codec-value"),
+            (toolCallId, providerMetadata) -> Map.of());
+    when(toolCallConverter.asToolCall(toolExecutionRequest)).thenReturn(markedCall());
+
+    final var toolCall =
+        chatMessageConverter
+            .toAssistantMessage(
+                ChatResponse.builder().aiMessage(aiMessage).build(), PROVIDER, codec)
+            .toolCalls()
+            .getFirst();
+
+    assertThat(toolCall)
+        .isEqualTo(
+            markedCall()
+                .withMetadata(
+                    Map.of(
+                        PROVIDER,
+                        Map.of(
+                            "thoughtSignature",
+                            "c2lnbmF0dXJl",
+                            ToolCall.METADATA_INVALID_ARGUMENTS,
+                            "{\"q\": \"a"))));
+  }
+
+  @Test
+  void fromAssistantMessage_neverPassesTheRawArgumentsToTheReader() {
+    final var withData =
+        ToolCall.builder()
+            .id("toolCallId")
+            .name("toolName")
+            .metadata(
+                Map.of(
+                    PROVIDER,
+                    Map.of(
+                        "thoughtSignature",
+                        "own-signature",
+                        ToolCall.METADATA_INVALID_ARGUMENTS,
+                        "{\"q\": \"a")))
+            .build();
+    final var onlyRaw =
+        ToolCall.builder()
+            .id("otherCallId")
+            .name("toolName")
+            .metadata(Map.of(PROVIDER, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "{\"q\": \"a")))
+            .build();
+    final var assistantMessage =
+        AssistantMessage.builder().toolCalls(List.of(withData, onlyRaw)).build();
+    final var readerCalls = new ArrayList<Map.Entry<String, Map<?, ?>>>();
+    final var codec =
+        new ToolCallMetadataCodec(
+            (toolCallId, attributes) -> Map.of(),
+            (toolCallId, providerMetadata) -> {
+              readerCalls.add(entry(toolCallId, providerMetadata));
+              return THOUGHT_SIGNATURE_CODEC.reader().read(toolCallId, providerMetadata);
+            });
+    when(toolCallConverter.asToolExecutionRequest(withData))
+        .thenReturn(mock(ToolExecutionRequest.class));
+    when(toolCallConverter.asToolExecutionRequest(onlyRaw))
+        .thenReturn(mock(ToolExecutionRequest.class));
+
+    final var attributes =
+        chatMessageConverter.fromAssistantMessage(assistantMessage, PROVIDER, codec).attributes();
+
+    assertThat(attributes).isEqualTo(Map.of("thought_signature_toolCallId", "own-signature"));
+    assertThat(readerCalls)
+        .containsExactly(entry("toolCallId", Map.of("thoughtSignature", "own-signature")));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {PROVIDER, OTHER_PROVIDER})
+  void
+      fromAssistantMessage_withInvalidRawArguments_replaysEmptyArgumentsForTheOwnAndForAnotherProvider(
+          String provider) {
+    final var converter =
+        new ChatMessageConverterImpl(
+            contentConverter, new ToolCallConverterImpl(objectMapper), objectMapper);
+    final var stored =
+        markedCall()
+            .withUnparsedArguments(PROVIDER, INVALID_ARGUMENTS)
+            .withInvalidJsonArguments(null);
+
+    final var aiMessage =
+        converter.fromAssistantMessage(
+            AssistantMessage.builder().toolCalls(List.of(stored)).build(),
+            provider,
+            ToolCallMetadataCodec.NONE);
+
+    assertThat(aiMessage.toolExecutionRequests())
+        .singleElement()
+        .extracting(ToolExecutionRequest::arguments)
+        .isEqualTo("{}");
   }
 
   @Test

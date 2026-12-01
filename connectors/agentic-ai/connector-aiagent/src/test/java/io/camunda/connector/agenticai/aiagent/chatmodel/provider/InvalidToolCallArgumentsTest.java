@@ -23,6 +23,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openai.core.ObjectMappers;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.responses.Response;
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.response.ChatResponse;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicMessageRequestConverter;
@@ -34,6 +37,10 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.Bedrock
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseStreamAssembler;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentRequestConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ChatMessageConverterImpl;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ContentConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ToolCallMetadataCodec;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.tool.ToolCallConverterImpl;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.OpenAiContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.CompletionsRequestSpec;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsContentChunkStrategy;
@@ -101,6 +108,7 @@ class InvalidToolCallArgumentsTest {
   private static final String CALL_ID = "call_1";
   private static final String TOOL = "lookup";
   private static final String SECRET = "ZQX_SECRET";
+  private static final String BRIDGE_PROVIDER = "acme";
 
   private final ObjectMapper objectMapper = TestObjectMapperSupplier.INSTANCE;
 
@@ -112,7 +120,8 @@ class InvalidToolCallArgumentsTest {
         new Source("mistral", MISTRAL_ID, text -> openAiCompletions(MISTRAL_ID, text)),
         new Source("openai responses", OPENAI_ID, this::openAiResponses),
         new Source("bedrock stream", BEDROCK_CONVERSE_ID, this::bedrockStream),
-        new Source("anthropic stream", ANTHROPIC_ID, this::anthropicStream));
+        new Source("anthropic stream", ANTHROPIC_ID, this::anthropicStream),
+        new Source("langchain4j bridge", BRIDGE_PROVIDER, this::langChain4jBridge));
   }
 
   static Stream<Arguments> invalidTexts() {
@@ -183,7 +192,8 @@ class InvalidToolCallArgumentsTest {
                 OPENAI_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_OPENAI"),
                 MISTRAL_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_MISTRAL"),
                 BEDROCK_CONVERSE_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_BEDROCK"),
-                ANTHROPIC_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_ANTHROPIC")));
+                ANTHROPIC_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_ANTHROPIC"),
+                BRIDGE_PROVIDER, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_BRIDGE")));
     final var snapshot =
         new ConversationSnapshot(
             List.of(AssistantMessage.builder().toolCalls(List.of(stored)).build()), List.of());
@@ -194,6 +204,8 @@ class InvalidToolCallArgumentsTest {
     assertThat(geminiArguments(snapshot)).isEqualTo(Map.of());
     assertThat(bedrockInput(snapshot)).isEmpty();
     assertThat(anthropicInput(snapshot)).isEmpty();
+    assertThat(bridgeArguments(snapshot, BRIDGE_PROVIDER)).isEqualTo("{}");
+    assertThat(bridgeArguments(snapshot, OPENAI_ID)).isEqualTo("{}");
   }
 
   private ToolCall openAiCompletions(String namespace, String arguments) {
@@ -252,6 +264,40 @@ class InvalidToolCallArgumentsTest {
     } catch (Exception e) {
       throw new AssertionError(e);
     }
+  }
+
+  private ToolCall langChain4jBridge(String arguments) {
+    final var aiMessage =
+        AiMessage.builder()
+            .toolExecutionRequests(
+                List.of(
+                    ToolExecutionRequest.builder()
+                        .id(CALL_ID)
+                        .name(TOOL)
+                        .arguments(arguments)
+                        .build()))
+            .build();
+    return single(
+        bridge()
+            .toAssistantMessage(
+                ChatResponse.builder().aiMessage(aiMessage).build(),
+                BRIDGE_PROVIDER,
+                ToolCallMetadataCodec.NONE)
+            .toolCalls());
+  }
+
+  private String bridgeArguments(ConversationSnapshot snapshot, String provider) {
+    final var assistant = (AssistantMessage) snapshot.messages().getFirst();
+    return bridge()
+        .fromAssistantMessage(assistant, provider, ToolCallMetadataCodec.NONE)
+        .toolExecutionRequests()
+        .getFirst()
+        .arguments();
+  }
+
+  private ChatMessageConverterImpl bridge() {
+    return new ChatMessageConverterImpl(
+        mock(ContentConverter.class), new ToolCallConverterImpl(objectMapper), objectMapper);
   }
 
   private ToolCall anthropicStream(String arguments) {
