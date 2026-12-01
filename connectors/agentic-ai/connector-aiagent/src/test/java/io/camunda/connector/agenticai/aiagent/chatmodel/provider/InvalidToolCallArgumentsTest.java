@@ -1,0 +1,280 @@
+/*
+ * Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH
+ * under one or more contributor license agreements. Licensed under a proprietary license.
+ * See the License.txt file for more information. You may not use this file
+ * except in compliance with the proprietary license.
+ */
+package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
+
+import static io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration.MISTRAL_ID;
+import static io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OPENAI_ID;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.openai.core.ObjectMappers;
+import com.openai.models.chat.completions.ChatCompletion;
+import com.openai.models.responses.Response;
+import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentRequestConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.OpenAiContentConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.CompletionsRequestSpec;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsContentChunkStrategy;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsContentDialect;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsRequestConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsResponseConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses.OpenAiResponsesRequestConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses.OpenAiResponsesResponseConverter;
+import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall.InvalidJsonArguments;
+import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiApi.OpenAiResponsesApi;
+import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiApi.OpenAiResponsesApi.ResponsesParameters;
+import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiBackend.OpenAiApiBackend;
+import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiBackend.OpenAiApiBackend.OpenAiApiConnection;
+import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiConnection;
+import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiModel;
+import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiRequestCustomizations;
+import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/**
+ * Every provider converter reads the arguments of a tool call in one way: text that is not exactly
+ * one JSON object (a one-element array and text after the object included) gives a marked call with
+ * empty arguments and the raw text in the metadata entry of the provider, and blank text or {@code
+ * null} gives empty arguments without a marker. The marker never quotes the arguments. Each request
+ * converter sends the raw text only for the provider that stored it.
+ */
+class InvalidToolCallArgumentsTest {
+
+  private static final Duration EXECUTION_TIME = Duration.ofMillis(42);
+
+  private static final String CALL_ID = "call_1";
+  private static final String TOOL = "lookup";
+  private static final String SECRET = "ZQX_SECRET";
+
+  private final ObjectMapper objectMapper = TestObjectMapperSupplier.INSTANCE;
+
+  private record Source(String label, String namespace, Function<String, ToolCall> toolCall) {}
+
+  private List<Source> sources() {
+    return List.of(
+        new Source("openai completions", OPENAI_ID, text -> openAiCompletions(OPENAI_ID, text)),
+        new Source("mistral", MISTRAL_ID, text -> openAiCompletions(MISTRAL_ID, text)),
+        new Source("openai responses", OPENAI_ID, this::openAiResponses));
+  }
+
+  static Stream<Arguments> invalidTexts() {
+    return Stream.of(
+        Arguments.of("{\"q\": \"a", "the JSON ends before it is complete at line 1, column 9"),
+        Arguments.of("[1]", "the value is not a JSON object at line 1, column 1"),
+        Arguments.of("[{\"q\":\"a\"}]", "the value is not a JSON object at line 1, column 1"),
+        Arguments.of("{\"q\":\"a\"} x", "unexpected character at line 1, column 11"),
+        Arguments.of("{\"a\":1}{\"a\":2}", "the value is not a JSON object at line 1, column 8"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("invalidTexts")
+  void eachConverterMarksArgumentsThatAreNotAJsonObject(String text, String parserMessage) {
+    assertSoftly(softly -> {
+      for (final var source : sources()) {
+        final var expected =
+            ToolCall.builder()
+                .id(CALL_ID)
+                .name(TOOL)
+                .arguments(Map.of())
+                .build()
+                .withUnparsedArguments(
+                    source.namespace(), new InvalidJsonArguments(text, parserMessage));
+
+        softly.assertThat(source.toolCall().apply(text)).as(source.label()).isEqualTo(expected);
+      }
+    });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "  ", "null"})
+  void eachConverterReadsBlankArgumentsAndJsonNullAsAnEmptyObjectWithoutAMarker(String text) {
+    final var expected = ToolCall.builder().id(CALL_ID).name(TOOL).arguments(Map.of()).build();
+
+    for (final var source : sources()) {
+      assertThat(source.toolCall().apply(text)).as(source.label()).isEqualTo(expected);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"" + SECRET + "\": 1",
+        "{\"a\": \"" + SECRET + "\" 1}",
+        "{\"a\": " + SECRET + "}",
+        "{\"a\": \"" + SECRET
+      })
+  void theParserMessageNeverQuotesTheArguments(String text) {
+    for (final var source : sources()) {
+      final var marker = source.toolCall().apply(text).invalidJsonArguments();
+
+      assertThat(marker).as(source.label()).isNotNull();
+      assertThat(marker.parserMessage()).as(source.label()).doesNotContain(SECRET);
+    }
+  }
+
+  @Test
+  void eachRequestConverterReplaysTheRawTextOnlyForItsOwnProvider() {
+    final var stored =
+        new ToolCall(
+            CALL_ID,
+            TOOL,
+            Map.of(),
+            Map.of(
+                OPENAI_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_OPENAI"),
+                MISTRAL_ID, Map.of(ToolCall.METADATA_INVALID_ARGUMENTS, "RAW_MISTRAL")));
+    final var snapshot =
+        new ConversationSnapshot(
+            List.of(AssistantMessage.builder().toolCalls(List.of(stored)).build()), List.of());
+
+    assertThat(completionsArguments(OPENAI_ID, snapshot)).isEqualTo("RAW_OPENAI");
+    assertThat(completionsArguments(MISTRAL_ID, snapshot)).isEqualTo("RAW_MISTRAL");
+    assertThat(responsesArguments(snapshot)).isEqualTo("RAW_OPENAI");
+    assertThat(geminiArguments(snapshot)).isEqualTo(Map.of());
+  }
+
+  private ToolCall openAiCompletions(String namespace, String arguments) {
+    try {
+      final var completion =
+          ObjectMappers.jsonMapper()
+              .readValue(
+                  """
+                  {
+                    "id": "chatcmpl_1", "object": "chat.completion", "created": 0, "model": "gpt-4o",
+                    "choices": [{
+                      "index": 0, "finish_reason": "tool_calls",
+                      "message": {"role": "assistant", "content": null, "tool_calls": [
+                        {"id": "call_1", "type": "function",
+                         "function": {"name": "lookup", "arguments": %s}}
+                      ]}
+                    }],
+                    "usage": null
+                  }
+                  """
+                      .formatted(objectMapper.writeValueAsString(arguments)),
+                  ChatCompletion.class);
+      return single(
+          new OpenAiCompletionsResponseConverter(
+                  namespace, objectMapper, OpenAiCompletionsContentDialect.none())
+              .toResult(completion, EXECUTION_TIME)
+              .assistantMessage()
+              .toolCalls());
+    } catch (Exception e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  private ToolCall openAiResponses(String arguments) {
+    try {
+      final var response =
+          ObjectMappers.jsonMapper()
+              .readValue(
+                  """
+                  {
+                    "id": "resp_1", "object": "response", "created_at": 0, "model": "gpt-5",
+                    "output": [{
+                      "type": "function_call", "id": "fc_1", "call_id": "call_1", "name": "lookup",
+                      "arguments": %s, "status": "completed"
+                    }],
+                    "parallel_tool_calls": true, "tool_choice": "auto", "tools": [], "usage": null
+                  }
+                  """
+                      .formatted(objectMapper.writeValueAsString(arguments)),
+                  Response.class);
+      return single(
+          new OpenAiResponsesResponseConverter(objectMapper)
+              .toResult(response, EXECUTION_TIME)
+              .assistantMessage()
+              .toolCalls());
+    } catch (Exception e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  private String completionsArguments(String providerId, ConversationSnapshot snapshot) {
+    final var converter =
+        new OpenAiCompletionsRequestConverter(
+            providerId,
+            new OpenAiContentConverter(objectMapper),
+            OpenAiCompletionsContentChunkStrategy.openAi(objectMapper),
+            objectMapper,
+            OpenAiCompletionsContentDialect.none());
+    final var spec =
+        new CompletionsRequestSpec(
+            "gpt-4o",
+            null,
+            null,
+            null,
+            null,
+            null,
+            new OpenAiRequestCustomizations(null, null, null));
+    final JsonNode body =
+        ObjectMappers.jsonMapper().valueToTree(converter.toRequest(spec, null, snapshot)._body());
+    return body.path("messages")
+        .get(0)
+        .path("tool_calls")
+        .get(0)
+        .path("function")
+        .path("arguments")
+        .asText();
+  }
+
+  private String responsesArguments(ConversationSnapshot snapshot) {
+    final var converter =
+        new OpenAiResponsesRequestConverter(new OpenAiContentConverter(objectMapper), objectMapper);
+    final var model =
+        new OpenAiChatModelConfiguration(
+            new OpenAiConnection(
+                new OpenAiResponsesApi(new ResponsesParameters(null, null, null, null)),
+                new OpenAiApiBackend(
+                    new OpenAiApiConnection("sk-test", null, null, null, null, null, null)),
+                new OpenAiModel("gpt-5"),
+                null));
+    final JsonNode body =
+        ObjectMappers.jsonMapper().valueToTree(converter.toRequest(model, null, snapshot)._body());
+    for (final var item : body.path("input")) {
+      if ("function_call".equals(item.path("type").asText())) {
+        return item.path("arguments").asText();
+      }
+    }
+    throw new AssertionError("no function_call item in " + body);
+  }
+
+  private Map<String, Object> geminiArguments(ConversationSnapshot snapshot) {
+    final var converter =
+        new GeminiContentRequestConverter(new GeminiContentConverter(objectMapper));
+    return converter
+        .toContents(snapshot)
+        .getFirst()
+        .parts()
+        .orElseThrow()
+        .getFirst()
+        .functionCall()
+        .orElseThrow()
+        .args()
+        .orElseThrow();
+  }
+
+  private static ToolCall single(List<ToolCall> toolCalls) {
+    assertThat(toolCalls).hasSize(1);
+    return toolCalls.getFirst();
+  }
+}
