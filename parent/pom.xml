@@ -1416,10 +1416,11 @@ See: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv
                 <regex>^26\.94\.0$</regex>
                 <regexMessage>
 version.google-libraries-bom was changed! Check if the conscrypt CVE-2026-132784 override can be removed.
-If the new Google libraries BOM resolves org.conscrypt:conscrypt-openjdk-uber &gt;= 2.10.0 everywhere (confirm with
-`mvn dependency:tree -Dincludes=org.conscrypt` on the saas bundle, not just the BOM), remove the
-version.conscrypt property, the conscrypt-openjdk-uber dependencyManagement entry, and this enforcer rule from
-parent/pom.xml.
+First temporarily remove the conscrypt-openjdk-uber dependencyManagement entry (the override masks the real
+resolved version), then run `mvn dependency:tree -Dincludes=org.conscrypt` on the saas bundle. If every path
+resolves org.conscrypt:conscrypt-openjdk-uber &gt;= 2.10.0, remove the version.conscrypt property, the
+conscrypt-openjdk-uber dependencyManagement entry, and this enforcer rule from parent/pom.xml. Otherwise
+restore the entry and update the regex of this rule to the new BOM version.
 See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
                 </regexMessage>
               </requireProperty>
