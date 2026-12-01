@@ -5,7 +5,7 @@
   "metadata" : {
     "keywords" : [ ]
   },
-  "version" : 2,
+  "version" : 0,
   "category" : {
     "id" : "connectors",
     "name" : "Connectors"
@@ -124,14 +124,14 @@
   }, {
     "id" : "tenantId",
     "label" : "Tenant id",
-    "optional" : false,
-    "value" : "=null",
+    "optional" : true,
+    "feel" : "optional",
     "group" : "default",
     "binding" : {
       "name" : "tenantId",
       "type" : "zeebe:input"
     },
-    "type" : "Hidden"
+    "type" : "String"
   }, {
     "id" : "requestTimeout",
     "label" : "Request timeout",
