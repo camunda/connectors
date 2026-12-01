@@ -28,6 +28,7 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall.InvalidJsonArguments;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
@@ -65,6 +66,12 @@ class ToolCallAdmissionTest {
 
   private static final ToolDefinition SEARCH_TOOL =
       new ToolDefinition("search", "Search", searchSchema());
+
+  private static final ToolDefinition LOOKUP_TOOL =
+      new ToolDefinition(
+          "lookup",
+          "Lookup",
+          Map.of("type", "object", "properties", Map.of("q", Map.of("type", "string"))));
 
   private static final ToolDefinition INVITE_TOOL =
       new ToolDefinition(
@@ -893,6 +900,107 @@ class ToolCallAdmissionTest {
     final var admitted = off.admit(WITHOUT_DOCUMENTS, offered, messageWith(call));
 
     assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  private static ToolCall markedCall(String tool, String text) {
+    return new ToolCall("c1", tool, Map.of())
+        .withUnparsedArguments("openai", new InvalidJsonArguments(text, "the parser reason"));
+  }
+
+  private static String invalidJsonText(String excerpt) {
+    return "The arguments of this call were not valid JSON and were discarded. The tool did not"
+        + " run. You sent: "
+        + excerpt
+        + " (parser: the parser reason). Call the tool again with the complete JSON object of its"
+        + " arguments.";
+  }
+
+  @Test
+  void aCallWithInvalidJsonToAToolWithOnlyOptionalParametersIsRejected() {
+    final var resolver = mock(DocumentParameterResolver.class);
+    final var strictAdmission =
+        new ToolCallAdmission(resolver, mock(GatewayToolHandlerRegistry.class), true);
+    final var process =
+        new ToolCall("p1", "lookup", Map.of())
+            .withUnparsedArguments(
+                "openai",
+                new InvalidJsonArguments(
+                    "{\"q\": \"a", "the JSON ends before it is complete at line 1, column 9"));
+    final var runtime = markedCall("acme_note", "{");
+
+    final var admitted =
+        strictAdmission.admit(
+            KNOWING_REPORT,
+            strictAdmission.compile(List.of(LOOKUP_TOOL, RUNTIME_TOOL)),
+            messageWith(process, runtime));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            process.withRejection(
+                "The arguments of this call were not valid JSON and were discarded. The tool did"
+                    + " not run. You sent: {\"q\": \"a (parser: the JSON ends before it is complete"
+                    + " at line 1, column 9). Call the tool again with the complete JSON object of"
+                    + " its arguments."),
+            runtime.withKind(ToolKind.RUNTIME).withRejection(invalidJsonText("{")));
+    verifyNoInteractions(resolver);
+  }
+
+  @Test
+  void aCallWithInvalidJsonToAToolWithRequiredParametersGetsOnlyTheInvalidJsonText() {
+    final var call = markedCall("search", "{\"tags\": [\"a\"");
+
+    final var admitted =
+        admission.admit(
+            WITHOUT_DOCUMENTS, admission.compile(List.of(SEARCH_TOOL)), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(call.withRejection(invalidJsonText("{\"tags\": [\"a\"")));
+  }
+
+  static Stream<Arguments> longInvalidJson() {
+    final var ascii = "a".repeat(500);
+    final var splitPair = "a".repeat(199) + "\uD83D\uDE00" + "b";
+    return Stream.of(
+        Arguments.of(ascii, "a".repeat(200)), Arguments.of(splitPair, "a".repeat(199)));
+  }
+
+  @ParameterizedTest
+  @MethodSource("longInvalidJson")
+  void anInvalidJsonRejectionQuotesOnlyTheFirst200Characters(String text, String excerpt) {
+    final var call = markedCall("search", text);
+
+    final var admitted =
+        admission.admit(
+            WITHOUT_DOCUMENTS, admission.compile(List.of(SEARCH_TOOL)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call.withRejection(invalidJsonText(excerpt)));
+  }
+
+  @Test
+  void withTheArgumentCheckOffACallWithInvalidJsonIsStillRejected() {
+    final var off =
+        new ToolCallAdmission(
+            new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+            mock(GatewayToolHandlerRegistry.class),
+            false);
+    final var call = markedCall("search", "{");
+
+    final var admitted =
+        off.admit(WITHOUT_DOCUMENTS, off.compile(List.of(SEARCH_TOOL)), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call.withRejection(invalidJsonText("{")));
+  }
+
+  @Test
+  void aCallOfAnUnknownToolWithInvalidJsonGetsTheUnknownToolText() {
+    final var call = markedCall("acme_unknown", "{");
+
+    final var admitted =
+        admission.admit(
+            WITHOUT_DOCUMENTS, admission.compile(List.of(PROCESS_TOOL)), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(call.withRejection("The tool 'acme_unknown' does not exist."));
   }
 
   private static ToolCallAdmission gatewayAdmission(
