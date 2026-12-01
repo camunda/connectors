@@ -108,13 +108,21 @@ class ToolCallConverterTest {
   }
 
   @Test
-  void throwsExceptionWhenToolExecutionRequestArgumentsCannotBeDeserialized() {
+  void asToolCallMarksArgumentsThatAreNotValidJson() {
     final var toolExecutionRequest =
         ToolExecutionRequest.builder().id("123456").name("toolName").arguments("{{}").build();
 
-    assertThatThrownBy(() -> toolCallConverter.asToolCall(toolExecutionRequest))
-        .isInstanceOf(ConnectorException.class)
-        .hasMessageStartingWith("Failed to deserialize tool call results for tool 'toolName'");
+    assertThat(toolCallConverter.asToolCall(toolExecutionRequest))
+        .isEqualTo(
+            new ToolCall(
+                "123456",
+                "toolName",
+                Map.of(),
+                null,
+                ToolCall.DEFAULT_KIND,
+                null,
+                new ToolCall.InvalidJsonArguments(
+                    "{{}", "unexpected character at line 1, column 2")));
   }
 
   @Nested

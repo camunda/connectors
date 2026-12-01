@@ -11,6 +11,7 @@ import static io.camunda.connector.agenticai.common.json.JacksonExceptionMessage
 import static io.camunda.connector.agenticai.common.json.ObjectMapperConstants.STRING_OBJECT_MAP_TYPE_REFERENCE;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
@@ -23,6 +24,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.ProviderCont
 import io.camunda.connector.agenticai.aiagent.model.message.content.ReasoningContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall.InvalidJsonArguments;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.api.error.ConnectorException;
@@ -68,15 +70,20 @@ public class ToolCallConverterImpl implements ToolCallConverter {
         toolExecutionRequest.arguments());
   }
 
-  private ToolCall asToolCall(String id, String name, String inputJson) {
+  private ToolCall asToolCall(String id, String name, @Nullable String inputJson) {
+    if (StringUtils.isBlank(inputJson)) {
+      return new ToolCall(id, name, Map.of());
+    }
     try {
       Map<String, Object> arguments =
-          objectMapper.readValue(inputJson, STRING_OBJECT_MAP_TYPE_REFERENCE);
-      return new ToolCall(id, name, arguments);
+          objectMapper
+              .readerFor(STRING_OBJECT_MAP_TYPE_REFERENCE)
+              .without(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)
+              .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+              .readValue(inputJson);
+      return new ToolCall(id, name, arguments == null ? Map.of() : arguments);
     } catch (JsonProcessingException e) {
-      throw new ConnectorException(
-          "Failed to deserialize tool call results for tool '%s': %s"
-              .formatted(name, humanReadableJsonProcessingExceptionMessage(e)));
+      return new ToolCall(id, name, Map.of()).markedInvalid(InvalidJsonArguments.of(inputJson, e));
     } catch (Exception e) {
       throw new ConnectorException(
           "Failed to deserialize tool call results for tool '%s': %s"

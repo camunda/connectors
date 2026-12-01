@@ -14,6 +14,13 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 public interface ToolCallConverter {
   ToolExecutionRequest asToolExecutionRequest(ToolCall toolCall);
 
+  /**
+   * The call of the request. Blank arguments and the JSON value {@code null} give empty arguments.
+   * The arguments are read as one JSON object, without unwrapping an array and without text after
+   * the object. Any other arguments give a call with empty arguments and the {@link
+   * ToolCall.InvalidJsonArguments} marker. The converter knows no provider, so the caller stores
+   * the raw text in the metadata.
+   */
   ToolCall asToolCall(ToolExecutionRequest toolExecutionRequest);
 
   ToolExecutionResultMessage asToolExecutionResultMessage(ToolCallResultContent toolCallResult);

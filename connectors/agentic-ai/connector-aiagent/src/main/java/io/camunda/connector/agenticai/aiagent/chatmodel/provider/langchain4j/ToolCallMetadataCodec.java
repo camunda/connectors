@@ -19,6 +19,11 @@ import java.util.Map;
  * Reader} only the entry of that provider. A provider can therefore never read the data of another
  * provider, for example after a process instance migration switches the provider.
  *
+ * <p>The key {@code ToolCall#METADATA_INVALID_ARGUMENTS} is reserved for the raw arguments of a
+ * tool call that the model sent as text that is not a JSON object. The converter writes it into the
+ * same entry, and it wins when the {@link Writer} returns the same key. The converter does not pass
+ * it to the {@link Reader}.
+ *
  * @param writer extracts the data to persist from the attributes of a response
  * @param reader restores the attributes of a replayed message from the persisted data
  */

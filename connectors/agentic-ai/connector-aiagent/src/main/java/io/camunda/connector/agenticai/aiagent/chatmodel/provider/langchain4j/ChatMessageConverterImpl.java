@@ -156,13 +156,21 @@ public class ChatMessageConverterImpl implements ChatMessageConverter {
         continue;
       }
 
-      if (toolCall.metadata().get(provider) instanceof Map<?, ?> providerMetadata
-          && !providerMetadata.isEmpty()) {
-        attributes.putAll(toolCallMetadataCodec.reader().read(toolCall.id(), providerMetadata));
+      if (toolCall.metadata().get(provider) instanceof Map<?, ?> providerMetadata) {
+        final var restorable = withoutInvalidArguments(providerMetadata);
+        if (!restorable.isEmpty()) {
+          attributes.putAll(toolCallMetadataCodec.reader().read(toolCall.id(), restorable));
+        }
       }
     }
 
     return attributes;
+  }
+
+  private static Map<?, ?> withoutInvalidArguments(Map<?, ?> providerMetadata) {
+    final var restorable = new LinkedHashMap<Object, Object>(providerMetadata);
+    restorable.remove(ToolCall.METADATA_INVALID_ARGUMENTS);
+    return restorable;
   }
 
   @Override
@@ -214,15 +222,17 @@ public class ChatMessageConverterImpl implements ChatMessageConverter {
       AiMessage aiMessage,
       String provider,
       ToolCallMetadataCodec toolCallMetadataCodec) {
-    if (CollectionUtils.isEmpty(aiMessage.attributes())) {
-      return toolCall;
-    }
-
     final var providerMetadata =
-        toolCallMetadataCodec.writer().write(toolCall.id(), aiMessage.attributes());
-    return providerMetadata.isEmpty()
-        ? toolCall
-        : toolCall.withMetadata(Map.of(provider, providerMetadata));
+        CollectionUtils.isEmpty(aiMessage.attributes())
+            ? Map.<String, Object>of()
+            : toolCallMetadataCodec.writer().write(toolCall.id(), aiMessage.attributes());
+    final var withCodecMetadata =
+        providerMetadata.isEmpty()
+            ? toolCall
+            : toolCall.withMetadata(Map.of(provider, providerMetadata));
+    return toolCall.invalidJsonArguments() == null
+        ? withCodecMetadata
+        : withCodecMetadata.withUnparsedArguments(provider, toolCall.invalidJsonArguments());
   }
 
   private static StopReason toStopReason(FinishReason finishReason) {
