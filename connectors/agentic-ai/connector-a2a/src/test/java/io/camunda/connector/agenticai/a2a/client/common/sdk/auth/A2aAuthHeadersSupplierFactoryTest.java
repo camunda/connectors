@@ -61,11 +61,12 @@ class A2aAuthHeadersSupplierFactoryTest {
   }
 
   @Test
-  void leavesTheHeadersAloneForAnApiKeyInTheQuery() {
-    final var headers =
-        factory.create(new ApiKeyAuthentication(ApiKeyLocation.QUERY, "api_key", "k-1")).get();
-
-    assertThat(headers).isEmpty();
+  void failsClearlyForAnApiKeyInTheQuery() {
+    assertThatThrownBy(
+            () -> factory.create(new ApiKeyAuthentication(ApiKeyLocation.QUERY, "api_key", "k-1")))
+        .isInstanceOf(ConnectorException.class)
+        .hasMessageContaining("API key in the query")
+        .hasMessageContaining("'Header'");
   }
 
   @Test
