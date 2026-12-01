@@ -209,26 +209,38 @@ class GenerateElementTemplateTest {
   }
 
   @ParameterizedTest
+  // value, valid on the task, valid in the credential
   @CsvSource({
-    "https://myorg-myaccount.snowflakecomputing.com, true",
-    "https://xy12345.eu-central-1.privatelink.snowflakecomputing.com, true",
-    "=snowflakeAccountUrl, true",
-    "https://myorg-myaccount.snowflakecomputing.com/, false",
-    "https://myorg-myaccount.snowflakecomputing.com/api/v2, false",
-    "https://myorg-myaccount.snowflakecomputing.com#account, false",
-    "https://myorg-myaccount.snowflakecomputing.com?region=eu, false",
-    "http://myorg-myaccount.snowflakecomputing.com, false",
-    "myorg-myaccount, false"
+    "https://myorg-myaccount.snowflakecomputing.com, true, true",
+    "https://xy12345.eu-central-1.privatelink.snowflakecomputing.com, true, true",
+    // Credential values are never FEEL.
+    "=snowflakeAccountUrl, true, false",
+    "=x, true, false",
+    // Credential forms offer camunda.secrets.NAME for every field; the task field takes FEEL.
+    "camunda.secrets.SNOWFLAKE_ACCOUNT_URL, false, true",
+    "camunda.secrets.snowflake-account-url, false, true",
+    "camunda.secrets., false, false",
+    "camunda.secrets.ACCOUNT/api, false, false",
+    // The runtime rejects the legacy secret syntax in a credential.
+    "{{secrets.SNOWFLAKE_ACCOUNT_URL}}, false, false",
+    "secrets.SNOWFLAKE_ACCOUNT_URL, false, false",
+    "https://myorg-myaccount.snowflakecomputing.com/, false, false",
+    "https://myorg-myaccount.snowflakecomputing.com/api/v2, false, false",
+    "https://h/path, false, false",
+    "https://myorg-myaccount.snowflakecomputing.com#account, false, false",
+    "https://myorg-myaccount.snowflakecomputing.com?region=eu, false, false",
+    "http://myorg-myaccount.snowflakecomputing.com, false, false",
+    "myorg-myaccount, false, false"
   })
-  void accountUrlIsARequiredHostWithoutAPath(String value, boolean valid) {
+  void accountUrlIsARequiredHostWithoutAPath(
+      String value, boolean validOnTask, boolean validInCredential) {
     Property accountUrl = property("baseUrl");
 
     assertThat(accountUrl.getValue()).isNull();
     assertThat(accountUrl.getConstraints().notEmpty()).isTrue();
     assertThat(Pattern.matches(accountUrl.getConstraints().pattern().value(), value))
-        .isEqualTo(valid);
+        .isEqualTo(validOnTask);
 
-    // The credential takes the same URLs, as a literal: credential values are never FEEL.
     Property credentialAccountUrl =
         GenerateElementTemplate.credentialType().properties().stream()
             .filter(p -> "baseUrl".equals(p.getId()))
@@ -236,7 +248,7 @@ class GenerateElementTemplateTest {
             .orElseThrow();
     assertThat(credentialAccountUrl.getConstraints().notEmpty()).isTrue();
     assertThat(Pattern.matches(credentialAccountUrl.getConstraints().pattern().value(), value))
-        .isEqualTo(valid && !value.startsWith("="));
+        .isEqualTo(validInCredential);
   }
 
   @Test

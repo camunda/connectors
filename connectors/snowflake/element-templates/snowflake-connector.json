@@ -836,8 +836,8 @@
           "constraints" : {
             "notEmpty" : true,
             "pattern" : {
-              "value" : "^https://[^/?#\\s]+$",
-              "message" : "Enter an https:// URL without a path, query or trailing slash."
+              "value" : "^(https://[^/?#\\s]+|camunda\\.secrets\\.[A-Za-z0-9_-]+)$",
+              "message" : "Enter an https:// URL without a path, query or trailing slash, or a secret reference camunda.secrets.NAME."
             }
           },
           "group" : "authentication",
