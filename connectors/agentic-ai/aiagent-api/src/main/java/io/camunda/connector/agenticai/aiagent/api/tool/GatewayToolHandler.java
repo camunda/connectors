@@ -40,6 +40,21 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    */
   String resolveElementId(String toolName);
 
+  /**
+   * Maps the tool call results of the gateway elements of this handler back to the tool names of
+   * the LLM.
+   *
+   * <p>Returns one result for each input result, in the same order. Returns the results that this
+   * handler does not manage unchanged. Each result that it manages keeps the {@code id} of its
+   * input result and sets the {@code name} and the {@code content}. The simplest way is to derive
+   * it from the input result with {@code withName} and {@code withContent}. It does not need to
+   * copy the {@code completedAt}, the {@code properties} or the {@code elementId} of the input
+   * result. The agent keeps the values that the handler sets.
+   */
+  @Override
+  List<ToolCallResult> transformToolCallResults(
+      AgentContext agentContext, List<ToolCallResult> toolCallResults);
+
   GatewayToolDiscoveryInitiationResult initiateToolDiscovery(
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions);
 
@@ -68,6 +83,10 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    * Extracts {@link Document} instances from a tool call result managed by this handler. Called
    * after {@link #transformToolCallResults} so the {@code toolCallResult.content()} carries this
    * handler's transformed shape (typically a typed domain object).
+   *
+   * <p>The agent calls this method only for agent instances without the {@code documents} feature.
+   * An instance with the feature finds the documents of a result the way it renders them as handles
+   * for the model, at any depth and also inside typed records, and does not call it.
    *
    * <p>The default implementation delegates to {@link ContentTreeDocumentWalker}, which walks
    * {@link java.util.Map}, {@link java.util.Collection}, {@code Object[]} and {@link Document}

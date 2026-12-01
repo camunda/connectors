@@ -32,10 +32,8 @@
 
   <properties>
     <version.record-builder>53</version.record-builder>
-    <version.errorprone>2.52.0</version.errorprone>
-    <version.nullaway>0.14.3</version.nullaway>
     <version.java-uuid-generator>5.2.0</version.java-uuid-generator>
-    <version.groovy>6.0.0</version.groovy>
+    <version.groovy>6.0.1</version.groovy>
     <version.gmavenplus-plugin>5.1.0</version.gmavenplus-plugin>
     <version.archunit>1.5.1</version.archunit>
 
@@ -58,7 +56,18 @@
     <module>connector-aiagent</module>
     <module>agentic-ai-bundle</module>
     <module>agentic-ai-archunit-tests</module>
+    <module>agentic-ai-docs-lint</module>
   </modules>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>io.soabase.record-builder</groupId>
+        <artifactId>record-builder-core</artifactId>
+        <version>${version.record-builder}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <build>
     <pluginManagement>
@@ -86,7 +95,7 @@
               <path>
                 <groupId>com.google.errorprone</groupId>
                 <artifactId>error_prone_core</artifactId>
-                <version>${version.errorprone}</version>
+                <version>${version.error-prone}</version>
                 <classifier>with-dependencies</classifier>
               </path>
             </annotationProcessorPaths>
@@ -102,7 +111,7 @@
                   <!-- Fail on ErrorProne warnings; -Xlint:-options drops the JDK-dependent "system modules path" warning -->
                   <arg>-Werror</arg>
                   <arg>-Xlint:-options</arg>
-                  <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:TreatGeneratedAsUnannotated=true -XepExcludedPaths:.*/target/generated-sources/.*</arg>
+                  <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -Xep:InvalidParam:ERROR -Xep:InvalidThrows:ERROR -Xep:InvalidLink:ERROR -Xep:InvalidInlineTag:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:TreatGeneratedAsUnannotated=true -XepDisableWarningsInGeneratedCode</arg>
                 </compilerArgs>
               </configuration>
             </execution>

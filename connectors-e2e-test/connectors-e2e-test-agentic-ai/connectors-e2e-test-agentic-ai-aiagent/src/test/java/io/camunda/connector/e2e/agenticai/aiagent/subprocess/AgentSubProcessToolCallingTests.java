@@ -16,28 +16,37 @@
  */
 package io.camunda.connector.e2e.agenticai.aiagent.subprocess;
 
-import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentContentBlockJson;
-import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertExtractedDocumentsUserMessage;
-import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.parseDocumentReference;
-import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.parseExternalDocumentReference;
+import static io.camunda.connector.e2e.agenticai.aiagent.AgentToolSpecifications.SUPERFLUX_PRODUCT_TOOL_NAME;
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.assertNoDocumentInternalsInLlmRequests;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertHandleOf;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.parseDocumentHandle;
+import static io.camunda.connector.e2e.agenticai.aiagent.fixtures.AgentTestFixtures.AI_AGENT_ELEMENT_ID;
 import static io.camunda.connector.e2e.agenticai.aiagent.fixtures.AgentTestFixtures.FEEDBACK_LOOP_RESPONSE_TEXT;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.camunda.client.api.search.enums.IncidentErrorType;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
-import io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.ExtractedDocument;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs.ToolCall;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs.Turn;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsRecordedConversation;
 import io.camunda.connector.e2e.agenticai.assertj.AgentSubProcessResponseAssert;
 import io.camunda.connector.test.utils.annotation.SlowTest;
+import io.camunda.process.test.api.CamundaAssert;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 @SlowTest
 public class AgentSubProcessToolCallingTests extends BaseAgentSubProcessTest {
+
+  private static final String USER_PROMPT = "Call a tool that does not exist";
+  private static final String AI_TOOL_CALL_TEXT = "I will call my tools.";
+  private static final String AI_FINAL_TEXT = "I got the results.";
+  private static final String UNKNOWN_TOOL_NAME = "does_not_exist";
+  private static final ToolCall UNKNOWN_CALL = ToolCall.of("unknown-1", UNKNOWN_TOOL_NAME, "{}");
+  private static final String UNKNOWN_TOOL_ERROR = "The tool 'does_not_exist' does not exist.";
+  private static final ToolCall SUPERFLUX_CALL =
+      ToolCall.of("flux-1", SUPERFLUX_PRODUCT_TOOL_NAME, "{\"a\": 5, \"b\": 3}");
 
   @Test
   void executesAgentWithToolCallingAndUserFeedback() throws Exception {
@@ -58,21 +67,10 @@ public class AgentSubProcessToolCallingTests extends BaseAgentSubProcessTest {
     assertNoToolCallVariableLeakToProcessScope(zeebeTest);
   }
 
-  @ParameterizedTest
-  @CsvSource({
-    "test.csv,text,text/csv",
-    "test.gif,base64,image/gif",
-    "test.jpg,base64,image/jpeg",
-    "test.json,text,application/json",
-    "test.pdf,base64,application/pdf",
-    "test.png,base64,image/png",
-    "test.txt,text,text/plain",
-    "test.webp,base64,image/webp",
-    "test.xml,text,application/xml",
-    "test.yaml,text,application/yaml"
-  })
-  void supportsDocumentResponsesFromToolCalls(String filename, String type, String mimeType)
-      throws Exception {
+  @Test
+  void supportsDocumentResponsesFromToolCalls() throws Exception {
+    final var filename = "test.pdf";
+    final var mimeType = "application/pdf";
     final var initialUserPrompt = "Go and download a document!";
     final var aiToolCallText =
         "The user asked me to download a document. I will call the Download_A_File tool to do so.";
@@ -102,53 +100,46 @@ public class AgentSubProcessToolCallingTests extends BaseAgentSubProcessTest {
                 Map.of("userPrompt", initialUserPrompt)));
 
     final var recorded = OpenAiCompletionsRecordedConversation.recorded();
+    assertNoDocumentInternalsInLlmRequests(recorded.providerNeutralRequests());
     assertThat(recorded.modelCallCount()).isEqualTo(3);
 
     final var lastMessages = recorded.lastRequest().messages();
-    assertThat(lastMessages).hasSize(7);
+    assertThat(lastMessages).hasSize(6);
 
     assertThat(lastMessages.get(0).role()).isEqualTo("system");
     assertThat(lastMessages.get(1).role()).isEqualTo("user");
     assertThat(lastMessages.get(2).role()).isEqualTo("assistant");
 
-    // tool result: document reference serialized as JSON
+    // tool result: the document shown as its handle, its content is not part of the conversation
     final var toolResultText = lastMessages.get(3).content();
-    final var documentReference = parseDocumentReference(toolResultText);
+    final var documentHandle = parseDocumentHandle(toolResultText);
     assertThat(lastMessages.get(3).role()).isEqualTo("tool");
     assertThat(lastMessages.get(3).toolCallId()).isEqualTo("aaa111");
-    assertThat(documentReference.metadata().contentType()).isEqualTo(mimeType);
 
-    // document user message: extracted document content (decoded from wire format)
-    assertExtractedDocumentsUserMessage(
-        lastMessages.get(4),
-        ExtractedDocument.forToolCall(
-            "aaa111",
-            "Download_A_File",
-            documentReference,
-            block -> assertDocumentContentBlockJson(block, type, mimeType)));
-
-    assertThat(lastMessages.get(5).role()).isEqualTo("assistant");
-    assertThat(lastMessages.get(6).role()).isEqualTo("user");
-    assertThat(lastMessages.get(6).textContent()).isEqualTo("What is the content type?");
+    assertThat(lastMessages.get(4).role()).isEqualTo("assistant");
+    assertThat(lastMessages.get(5).role()).isEqualTo("user");
+    assertThat(lastMessages.get(5).textContent()).isEqualTo("What is the content type?");
 
     assertAgentResponse(
         zeebeTest,
-        agentResponse ->
-            AgentSubProcessResponseAssert.assertThat(agentResponse)
-                .isReady()
-                .hasMetrics(new AgentMetrics(3, new AgentMetrics.TokenUsage(121, 242), 1))
-                .hasResponseMessageText(aiFinalResponseText)
-                .hasResponseText(aiFinalResponseText));
+        agentResponse -> {
+          AgentSubProcessResponseAssert.assertThat(agentResponse)
+              .isReady()
+              .hasMetrics(new AgentMetrics(3, new AgentMetrics.TokenUsage(121, 242), 1))
+              .hasResponseMessageText(aiFinalResponseText)
+              .hasResponseText(aiFinalResponseText)
+              .hasOnlyAgentDocumentSatisfying(
+                  document -> assertHandleOf(document, documentHandle, null, mimeType, null));
+        });
 
     assertThat(userFeedbackJobWorkerCounter.get()).isEqualTo(2);
   }
 
   @Test
-  void supportsExternalDocumentReferenceResponsesFromToolCalls() throws Exception {
-    final var initialUserPrompt = "Reference an external document!";
+  void raisesAnIncidentWhenAToolReturnsAnExternalDocument() throws Exception {
     final var docUrl = wireMock.getHttpBaseUrl() + "/test.pdf";
-    final var docName = "Quarterly Report";
-    final var aiFinalResponseText = "Referenced the external document.";
+    final var message =
+        "Only Camunda documents can be passed to the AI Agent, but the result of the tool 'External_File_Reference' contains an external document.";
 
     OpenAiCompletionsChatModelStubs.stubConversation(
         Turn.toolCalls(
@@ -158,42 +149,111 @@ public class AgentSubProcessToolCallingTests extends BaseAgentSubProcessTest {
             ToolCall.of(
                 "ext111",
                 "External_File_Reference",
-                "{\"url\": \"%s\", \"name\": \"%s\"}".formatted(docUrl, docName))),
-        Turn.text(aiFinalResponseText, 11, 22));
+                "{\"url\": \"%s\", \"name\": \"Quarterly Report\"}".formatted(docUrl))));
 
+    final var zeebeTest =
+        awaitActiveIncidents(
+            createProcessInstance(Map.of("userPrompt", "Reference an external document!")));
+
+    assertIncident(
+        zeebeTest,
+        incident -> {
+          assertThat(incident.getElementId()).isEqualTo(AI_AGENT_ELEMENT_ID);
+          assertThat(incident.getErrorType())
+              .isEqualTo(IncidentErrorType.AD_HOC_SUB_PROCESS_NO_RETRIES);
+          // the incident message ends with the variables of the error, in no fixed order
+          assertThat(incident.getErrorMessage())
+              .startsWith(message + " | Error variables: {error={")
+              .contains(
+                  "message=" + message,
+                  "code=UNSUPPORTED_DOCUMENT_REFERENCE",
+                  "type=io.camunda.connector.api.error.ConnectorException");
+        });
+    assertThat(OpenAiCompletionsRecordedConversation.recorded().modelCallCount()).isEqualTo(1);
+  }
+
+  @Test
+  void answersACallOfAnUnknownToolWithAnErrorAndCallsTheModelAgain() throws Exception {
+    assertUnknownToolIsAnswered(Map.of("userPrompt", USER_PROMPT));
+  }
+
+  /**
+   * An agent instance created without the runtime tools feature has no features in its persisted
+   * context: the agent starts with that context instead of creating a new one.
+   */
+  @Test
+  void answersACallOfAnUnknownToolForAnAgentInstanceWithoutTheRuntimeToolsFeature()
+      throws Exception {
+    assertUnknownToolIsAnswered(
+        Map.of(
+            "userPrompt",
+            USER_PROMPT,
+            "agent",
+            Map.of("context", Map.of("state", "INITIALIZING"))));
+  }
+
+  @Test
+  void answersAnUnknownToolNextToAToolOfTheProcessInCallOrder() throws Exception {
+    OpenAiCompletionsChatModelStubs.stubConversation(
+        Turn.toolCalls(AI_TOOL_CALL_TEXT, 10, 20, UNKNOWN_CALL, SUPERFLUX_CALL),
+        Turn.text(AI_FINAL_TEXT, 11, 22));
     enqueueUserFeedback(userSatisfiedFeedback());
 
     final var zeebeTest =
-        awaitProcessCompletion(
-            createProcessInstance(
-                elementTemplate ->
-                    elementTemplate.property("retryCount", "3").property("retryBackoff", "PT2S"),
-                Map.of("userPrompt", initialUserPrompt)));
+        awaitProcessCompletion(createProcessInstance(Map.of("userPrompt", USER_PROMPT)));
 
     final var recorded = OpenAiCompletionsRecordedConversation.recorded();
     assertThat(recorded.modelCallCount()).isEqualTo(2);
 
-    final var lastMessages = recorded.lastRequest().messages();
-    assertThat(lastMessages).hasSize(5);
+    assertConversationMessages(
+        recorded.lastRequest(),
+        ExpectedMessage.system(expectedSystemPrompt()),
+        ExpectedMessage.user(USER_PROMPT),
+        ExpectedMessage.assistantWithToolCalls(
+            AI_TOOL_CALL_TEXT, UNKNOWN_TOOL_NAME, SUPERFLUX_PRODUCT_TOOL_NAME),
+        ExpectedMessage.toolCallResult("unknown-1", UNKNOWN_TOOL_ERROR),
+        ExpectedMessage.toolCallResult("flux-1", "24"));
 
-    assertThat(lastMessages.get(0).role()).isEqualTo("system");
-    assertThat(lastMessages.get(1).role()).isEqualTo("user");
-    assertThat(lastMessages.get(2).role()).isEqualTo("assistant");
+    CamundaAssert.assertThat(zeebeTest.getProcessInstanceEvent())
+        .hasNoActiveIncidents()
+        .hasCompletedElement(SUPERFLUX_PRODUCT_TOOL_NAME, 1)
+        .hasNotActivatedElements(UNKNOWN_TOOL_NAME);
 
-    // tool result: external document reference serialized as { url, name }
-    final var toolResultText = lastMessages.get(3).content();
-    final var externalRef = parseExternalDocumentReference(toolResultText);
-    assertThat(externalRef.url()).isEqualTo(docUrl);
-    assertThat(externalRef.name()).isEqualTo(docName);
+    assertAgentResponse(
+        zeebeTest,
+        agentResponse ->
+            AgentSubProcessResponseAssert.assertThat(agentResponse)
+                .isReady()
+                .hasLastIterationKey(2)
+                .hasResponseText(AI_FINAL_TEXT));
 
-    // document user message: external doc rendered with content block
-    assertExtractedDocumentsUserMessage(
-        lastMessages.get(4),
-        ExtractedDocument.forExternalToolCall(
-            "ext111",
-            "External_File_Reference",
-            externalRef,
-            block -> assertDocumentContentBlockJson(block, "base64", "application/pdf")));
+    assertThat(userFeedbackJobWorkerCounter.get()).isEqualTo(1);
+  }
+
+  /**
+   * The agent answers the call in the same job and calls the model again. The call never reaches
+   * the process: no element of that name is requested for activation, so no incident is raised.
+   */
+  private void assertUnknownToolIsAnswered(Map<String, Object> processVariables) throws Exception {
+    OpenAiCompletionsChatModelStubs.stubConversation(
+        Turn.toolCalls(AI_TOOL_CALL_TEXT, 10, 20, UNKNOWN_CALL), Turn.text(AI_FINAL_TEXT, 11, 22));
+    enqueueUserFeedback(userSatisfiedFeedback());
+
+    final var zeebeTest = awaitProcessCompletion(createProcessInstance(processVariables));
+
+    final var recorded = OpenAiCompletionsRecordedConversation.recorded();
+    assertThat(recorded.modelCallCount()).isEqualTo(2);
+
+    assertConversationMessages(
+        recorded.lastRequest(),
+        ExpectedMessage.system(expectedSystemPrompt()),
+        ExpectedMessage.user(USER_PROMPT),
+        ExpectedMessage.assistantWithToolCalls(AI_TOOL_CALL_TEXT, UNKNOWN_TOOL_NAME),
+        ExpectedMessage.toolCallResult("unknown-1", UNKNOWN_TOOL_ERROR));
+
+    CamundaAssert.assertThat(zeebeTest.getProcessInstanceEvent())
+        .hasNoActiveIncidents()
+        .hasNotActivatedElements(UNKNOWN_TOOL_NAME);
 
     assertAgentResponse(
         zeebeTest,
@@ -201,8 +261,7 @@ public class AgentSubProcessToolCallingTests extends BaseAgentSubProcessTest {
             AgentSubProcessResponseAssert.assertThat(agentResponse)
                 .isReady()
                 .hasMetrics(new AgentMetrics(2, new AgentMetrics.TokenUsage(21, 42), 1))
-                .hasResponseMessageText(aiFinalResponseText)
-                .hasResponseText(aiFinalResponseText));
+                .hasResponseText(AI_FINAL_TEXT));
 
     assertThat(userFeedbackJobWorkerCounter.get()).isEqualTo(1);
   }

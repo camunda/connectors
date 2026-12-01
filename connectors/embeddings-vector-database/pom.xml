@@ -24,7 +24,7 @@
   </licenses>
 
   <properties>
-    <version.apache-tika>3.3.3</version.apache-tika>
+    <version.apache-tika>3.4.0</version.apache-tika>
   </properties>
 
   <dependencies>
@@ -66,6 +66,14 @@
     <dependency>
       <groupId>dev.langchain4j</groupId>
       <artifactId>langchain4j-azure-ai-search</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.langchain4j</groupId>
+      <artifactId>langchain4j-community-s3-vectors</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.langchain4j</groupId>
+      <artifactId>langchain4j-community-dynamodb</artifactId>
     </dependency>
     <dependency>
       <groupId>dev.langchain4j</groupId>
@@ -155,13 +163,19 @@
     </dependency>
     <dependency>
       <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3vectors</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>dynamodb</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
       <artifactId>apache-client</artifactId>
-      <version>${version.aws-sdk2}</version>
     </dependency>
     <dependency>
       <groupId>software.amazon.awssdk</groupId>
       <artifactId>http-client-spi</artifactId>
-      <version>${version.aws-sdk2}</version>
     </dependency>
     <dependency>
       <groupId>com.azure</groupId>
@@ -175,7 +189,6 @@
     <dependency>
       <groupId>org.apache.httpcomponents</groupId>
       <artifactId>httpclient</artifactId>
-      <version>${version.httpclient}</version>
     </dependency>
     <dependency>
       <groupId>org.apache.httpcomponents</groupId>
@@ -200,7 +213,6 @@
     <dependency>
       <groupId>commons-io</groupId>
       <artifactId>commons-io</artifactId>
-      <version>${version.commons-io}</version>
     </dependency>
     <dependency>
       <groupId>org.apache.commons</groupId>
@@ -248,9 +260,39 @@
   <build>
     <plugins>
       <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <!-- GHSA-vqvm-6237-5phf guard: fails if Apache Tika is bumped, as a reminder to check
+               whether the dd-plist override in parent/pom.xml can be removed (see
+               version.dd-plist). Tika 3.4.0 still ships dd-plist 1.30. -->
+          <execution>
+            <id>dd-plist-override-guard</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules combine.self="override">
+                <requireProperty>
+                  <property>version.apache-tika</property>
+                  <regex>^3\.4\.0$</regex>
+                  <regexMessage>
+version.apache-tika was changed! Check if the dd-plist GHSA-vqvm-6237-5phf override can be removed.
+If the new Apache Tika version ships com.googlecode.plist:dd-plist &gt;= 1.31 (confirm with
+`mvn dependency:tree -Dincludes=com.googlecode.plist:dd-plist`, not just the property), remove the
+version.dd-plist property and the dd-plist dependencyManagement entry from parent/pom.xml, and this
+enforcer execution from connectors/embeddings-vector-database/pom.xml.
+See: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf
+                  </regexMessage>
+                </requireProperty>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
         <groupId>io.camunda.connector</groupId>
         <artifactId>element-template-generator-maven-plugin</artifactId>
-        <version>${project.version}</version>
         <configuration>
           <connectors>
             <connector>

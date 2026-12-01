@@ -35,12 +35,17 @@ jobs:
       pull-requests: write
       checks: read
       statuses: read
+      # Vault JWT login. Only pr-review-agent's config job (no AI) uses it; the
+      # agent's job gets the Anthropic key as a single-use wrapping token.
+      id-token: write
     # No release tag exists yet; pinned to main.
-    uses: camunda/pr-review-agent/.github/workflows/pr-review.yml@db54401cbcea61e9464656d7e9f760b4bec2f2b5 # main
+    uses: camunda/pr-review-agent/.github/workflows/pr-review.yml@4caf7de55bd31b4cc233f7702ee4a1e342752691 # main
     with:
       config: idp-extraction
       force_shadow_mode: true
+      vault_auth_method: jwt
     secrets:
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
-      VAULT_ROLE_ID: ${{ secrets.VAULT_ROLE_ID }}
-      VAULT_SECRET_ID: ${{ secrets.VAULT_SECRET_ID }}
+      VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
+      VAULT_JWT_ROLE: ${{ secrets.VAULT_JWT_ROLE }}
+      VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}

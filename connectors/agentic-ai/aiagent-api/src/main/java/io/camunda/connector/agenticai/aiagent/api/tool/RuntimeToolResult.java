@@ -1,0 +1,106 @@
+/*
+ * Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH
+ * under one or more contributor license agreements. Licensed under a proprietary license.
+ * See the License.txt file for more information. You may not use this file
+ * except in compliance with the proprietary license.
+ */
+package io.camunda.connector.agenticai.aiagent.api.tool;
+
+import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
+import io.camunda.connector.agenticai.common.annotation.Experimental;
+import io.camunda.connector.api.document.Document;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * The outcome of a runtime tool call: a {@link Success} or an {@link Error}. The model reads {@link
+ * #content()} as the tool result. An error is plain text. A result is immutable: a {@code with}
+ * method returns a changed copy. {@link Experimental}, see {@link RuntimeTool}.
+ *
+ * <p>The agent shows text as it is and an {@link
+ * io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent object} as JSON.
+ *
+ * <h2>Documents</h2>
+ *
+ * <p>A result holds a document as the {@link Document} of the connector SDK, also in an object.
+ * Return Camunda documents only.
+ *
+ * <h2>Effects</h2>
+ *
+ * <p>A {@link Success} can carry effects. The agent applies them in call order after all calls of
+ * the assistant message ran. An {@link Error} has no effects. A failed job discards the effects,
+ * and the retry applies them again. {@link ToolCallEffect} lists the effects.
+ */
+@Experimental
+public sealed interface RuntimeToolResult {
+
+  /** A successful result with a text as its content; a blank text gives no content. */
+  static Success success(String text) {
+    return new Success(ToolCallResultContent.contentFromObject(Objects.requireNonNull(text)));
+  }
+
+  /**
+   * A successful result with the given blocks as its content, in the order the model reads them:
+   * text, objects and documents.
+   */
+  static Success success(List<Content> content) {
+    return new Success(content);
+  }
+
+  /**
+   * An error result for a failure the model can act on. {@code message} is what the model reads, so
+   * it says what to change; a blank message gives the text "The tool failed.".
+   */
+  static RuntimeToolResult error(String message) {
+    return new Error(message);
+  }
+
+  List<Content> content();
+
+  /**
+   * A successful result.
+   *
+   * @param content the content the model reads as the tool result
+   * @param effects what the agent does besides, in the order they were added
+   */
+  record Success(List<Content> content, List<ToolCallEffect> effects) implements RuntimeToolResult {
+
+    public Success {
+      content = List.copyOf(content);
+      effects = List.copyOf(effects);
+    }
+
+    /** A successful result without effects. */
+    public Success(List<Content> content) {
+      this(content, List.of());
+    }
+
+    /**
+     * Returns a copy with {@code effect} added after the effects of this result, for example {@code
+     * success(text).withEffect(ToolCallEffect.addDocumentContent(id))}.
+     */
+    public Success withEffect(ToolCallEffect effect) {
+      final var updated = new ArrayList<>(effects);
+      updated.add(Objects.requireNonNull(effect, "effect must not be null"));
+      return new Success(content, updated);
+    }
+  }
+
+  // the SPI names the variants Success and Error; callers use RuntimeToolResult.Error
+  @SuppressWarnings("AvoidCommonTypeNames")
+  record Error(String message) implements RuntimeToolResult {
+
+    private static final String BLANK_MESSAGE = "The tool failed.";
+
+    public Error {
+      Objects.requireNonNull(message);
+    }
+
+    @Override
+    public List<Content> content() {
+      return ToolCallResultContent.contentFromObject(message.isBlank() ? BLANK_MESSAGE : message);
+    }
+  }
+}

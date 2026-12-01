@@ -7,10 +7,9 @@
 package io.camunda.connector.agenticai.aiagent;
 
 import io.camunda.connector.agenticai.aiagent.agent.AgentResponse;
-import io.camunda.connector.agenticai.aiagent.agent.AgentTaskExecutionContext;
+import io.camunda.connector.agenticai.aiagent.agent.AgentTaskExecutionContextFactory;
 import io.camunda.connector.agenticai.aiagent.agent.AgentTaskRequestHandler;
 import io.camunda.connector.agenticai.aiagent.request.AgentTaskV2Request;
-import io.camunda.connector.agenticai.tools.schema.processdefinition.ProcessDefinitionAdHocToolElementsResolver;
 import io.camunda.connector.api.annotation.OutboundConnector;
 import io.camunda.connector.api.outbound.OutboundConnectorContext;
 import io.camunda.connector.generator.java.annotation.ElementTemplate;
@@ -31,8 +30,8 @@ import io.camunda.connector.generator.java.annotation.ElementTemplate.PropertyGr
     keywords = {"AI", "Agent", "agentic orchestration", "LLM"},
     documentationRef =
         "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-task/",
-    engineVersion = "^8.10",
-    version = 1,
+    engineVersion = "^8.11",
+    version = 5,
     category = @ElementTemplate.Category(id = "aiTools", name = "AI Tools"),
     inputDataClass = AgentTaskV2Request.class,
     outputDataClass = AgentResponse.class,
@@ -70,6 +69,12 @@ import io.camunda.connector.generator.java.annotation.ElementTemplate.PropertyGr
               "Tools are optional features the AI Agent can use to perform specific tasks. Configure this if the agent should participate in a tools feedback loop.",
           openByDefault = false),
       @PropertyGroup(
+          id = "documents",
+          label = "Documents",
+          tooltip =
+              "Configure how the AI Agent gives the documents of the conversation to the model.",
+          openByDefault = false),
+      @PropertyGroup(
           id = "memory",
           label = "Memory",
           tooltip = "Configuration of the Agent's short-term/conversational memory.",
@@ -84,22 +89,20 @@ import io.camunda.connector.generator.java.annotation.ElementTemplate.PropertyGr
     },
     icon = "aiagent.svg")
 public class AgentTaskV2Function implements AgentConnectorFunction {
-  private final ProcessDefinitionAdHocToolElementsResolver toolElementsResolver;
+  private final AgentTaskExecutionContextFactory executionContextFactory;
   private final AgentTaskRequestHandler agentRequestHandler;
 
   public AgentTaskV2Function(
-      ProcessDefinitionAdHocToolElementsResolver toolElementsResolver,
+      AgentTaskExecutionContextFactory executionContextFactory,
       AgentTaskRequestHandler agentRequestHandler) {
-    this.toolElementsResolver = toolElementsResolver;
+    this.executionContextFactory = executionContextFactory;
     this.agentRequestHandler = agentRequestHandler;
   }
 
   @Override
   public AgentTaskConnectorResponse execute(OutboundConnectorContext context) {
     var request = context.bindVariables(AgentTaskV2Request.class);
-    var executionContext =
-        new AgentTaskExecutionContext(
-            context.getJobContext(), request.data(), request.provider(), toolElementsResolver);
+    var executionContext = executionContextFactory.taskContext(context, request);
     return agentRequestHandler.handleRequest(executionContext);
   }
 }

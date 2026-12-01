@@ -8,6 +8,7 @@ package io.camunda.connector.managedscript;
 
 import io.camunda.connector.managedscript.api.ExecutionRequest;
 import io.camunda.connector.managedscript.api.ExecutionResponse;
+import io.camunda.connector.managedscript.api.ExecutorReference;
 import io.camunda.connector.managedscript.api.ManagedCodeProvider;
 import io.camunda.connector.managedscript.api.ScriptLanguage;
 import java.util.ArrayDeque;
@@ -15,6 +16,8 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /** A provider that answers with queued responses and records what it is asked. */
 class FakeProvider implements ManagedCodeProvider {
@@ -23,9 +26,11 @@ class FakeProvider implements ManagedCodeProvider {
 
   private final String name;
   private final Deque<ExecutionResponse> responses = new ArrayDeque<>();
-  private final Deque<RuntimeException> ensureFailures = new ArrayDeque<>();
+  private final Deque<RuntimeException> ensureFailures = new ConcurrentLinkedDeque<>();
   final List<Call> calls = new ArrayList<>();
-  int ensureCalls;
+
+  /** The languages it was asked to make ready, from the threads of the readiness. */
+  final List<ScriptLanguage> ensured = new CopyOnWriteArrayList<>();
 
   FakeProvider() {
     this("fake");
@@ -33,6 +38,10 @@ class FakeProvider implements ManagedCodeProvider {
 
   FakeProvider(String name) {
     this.name = name;
+  }
+
+  int ensureCalls() {
+    return ensured.size();
   }
 
   FakeProvider respond(ExecutionResponse... queued) {
@@ -51,11 +60,19 @@ class FakeProvider implements ManagedCodeProvider {
   }
 
   @Override
-  public void ensureExecutors() {
-    ensureCalls++;
+  public void ensureExecutors(ScriptLanguage language) {
+    ensured.add(language);
     if (!ensureFailures.isEmpty()) {
       throw ensureFailures.poll();
     }
+  }
+
+  @Override
+  public List<ExecutorReference> executors() {
+    return List.of(
+        new ExecutorReference(ScriptLanguage.PYTHON, name + "-py-0123456789ab", null),
+        new ExecutorReference(
+            ScriptLanguage.JAVASCRIPT, name + "-js-0123456789ab", "/logs/" + name + "-js"));
   }
 
   @Override

@@ -14,9 +14,11 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.camunda.client.CamundaClient;
+import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.connector.api.outbound.JobContext;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.managedscript.ManagedScriptJobHandler.Outcome;
+import io.camunda.connector.managedscript.ScriptResources.ResourceAccessDeniedException;
 import io.camunda.connector.managedscript.ScriptResources.ResourceNotVisibleException;
 import io.camunda.connector.managedscript.ScriptResources.ScriptResource;
 import io.camunda.connector.managedscript.api.ErrorCode;
@@ -25,9 +27,15 @@ import io.camunda.connector.managedscript.api.ExecutionResponse;
 import io.camunda.connector.managedscript.api.ProvisioningException;
 import io.camunda.connector.managedscript.api.ScriptLanguage;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -36,6 +44,8 @@ class ManagedScriptJobHandlerTest {
 
   private static final long SCRIPT_KEY = 2251799813685300L;
   private static final Duration BACKOFF = Duration.ofSeconds(10);
+  private static final Duration PROVISIONING_TIMEOUT = Duration.ofMillis(300);
+  private static final Duration READINESS_BACKOFF = Duration.ofMillis(10);
   private static final String SCRIPT_HEADER =
       "[{\"resourceKey\":\"%d\",\"resourceType\":\"ManagedScript\",\"linkName\":\"script\"}]"
           .formatted(SCRIPT_KEY);
@@ -44,9 +54,15 @@ class ManagedScriptJobHandlerTest {
   private final FakeProvider provider = new FakeProvider();
   private final Map<Long, ScriptResource> stored = new HashMap<>();
   private final AtomicInteger fetches = new AtomicInteger();
+  private final List<ExecutorReadiness> readinesses = new ArrayList<>();
   private final ManagedScriptJobHandler handler = handler(Duration.ofMillis(200));
 
   private ListAppender<ILoggingEvent> logs;
+
+  @AfterEach
+  void closeReadiness() {
+    readinesses.forEach(ExecutorReadiness::close);
+  }
 
   @AfterEach
   void detachLogs() {
@@ -161,6 +177,27 @@ class ManagedScriptJobHandlerTest {
   }
 
   @Test
+  void raisesAnIncidentNamingThePermissionWhenCamundaDeniesReadingTheScript() {
+    final var handler =
+        handler(
+            provider,
+            new ExecutorReadiness(provider, READINESS_BACKOFF, Duration.ZERO),
+            new ScriptResources(
+                16,
+                (camundaClient, resourceKey, timeout) -> {
+                  throw new ResourceAccessDeniedException(
+                      resourceKey, new ClientHttpException(403, "Forbidden"));
+                },
+                Duration.ofMillis(200),
+                Duration.ofMillis(10)));
+
+    final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    final var failed = assertFailed(outcome, ErrorCode.PLATFORM_REJECTED, 0);
+    assertThat(failed.message()).contains("READ permission on the RESOURCE resource type");
+  }
+
+  @Test
   void waitsForTheScriptToBecomeVisible() {
     final var handler = handler(Duration.ofSeconds(5));
     final var script = new ScriptResource("sum.py", "x");
@@ -196,8 +233,78 @@ class ManagedScriptJobHandlerTest {
     handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
     handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
 
-    assertThat(provider.ensureCalls).isEqualTo(1);
+    assertThat(provider.ensureCalls()).isEqualTo(1);
     assertThat(provider.calls).hasSize(2);
+  }
+
+  @Test
+  void waitsForTheExecutorThenFailsWithItsRetriesUnchanged() {
+    store("sum.py", "x");
+    final var release = new CountDownLatch(1);
+    final var handler = handler(blockingUntil(release, ScriptLanguage.PYTHON));
+
+    final var start = System.nanoTime();
+    final var pending = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    final var failed = assertFailed(pending, ErrorCode.PROVISIONING_PENDING, 3);
+    assertThat(failed.backoff()).isEqualTo(BACKOFF);
+    assertThat(Duration.ofNanos(System.nanoTime() - start))
+        .isGreaterThanOrEqualTo(PROVISIONING_TIMEOUT);
+    release.countDown();
+    assertThat(handler.handle(client, "default", job(SCRIPT_HEADER), Map.of()))
+        .isInstanceOf(Outcome.Completed.class);
+  }
+
+  @Test
+  void runsAJobWhoseExecutorIsReadyWhileAnotherLanguageIsNot() {
+    store("sum.js", "export function execute() { return {}; }");
+    final var blocked = blockingUntil(new CountDownLatch(1), ScriptLanguage.PYTHON);
+    final var handler = handler(blocked);
+    // Python is being made ready, and blocks in the provider: one thread for both languages would
+    // keep the JavaScript job waiting behind it.
+    readinesses.getLast().start(ScriptLanguage.PYTHON);
+    Awaitility.await()
+        .atMost(Duration.ofSeconds(5))
+        .until(() -> blocked.ensured.contains(ScriptLanguage.PYTHON));
+
+    final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    assertThat(outcome).isInstanceOf(Outcome.Completed.class);
+  }
+
+  @Test
+  void triesARetryableFailureAgainInTheBackground() {
+    store("sum.py", "x");
+    provider
+        .failEnsure(new ProvisioningException(ErrorCode.PLATFORM_THROTTLED, "slow down"))
+        .failEnsure(new ProvisioningException(ErrorCode.PLATFORM_UNAVAILABLE, "service error"));
+
+    final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    assertThat(outcome).isInstanceOf(Outcome.Completed.class);
+    assertThat(provider.ensureCalls()).isEqualTo(3);
+  }
+
+  @Test
+  void givesALastingRetryableFailureToTheWaitingJobs() {
+    store("sum.py", "x");
+    final var failing =
+        new FakeProvider() {
+          @Override
+          public void ensureExecutors(ScriptLanguage language) {
+            super.ensureExecutors(language);
+            throw new ProvisioningException(ErrorCode.PLATFORM_UNAVAILABLE, "service error");
+          }
+        };
+    final var handler = handler(failing);
+
+    final var first = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    sleep(PROVISIONING_TIMEOUT.multipliedBy(2).toMillis());
+    final var lasting = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    assertFailed(first, ErrorCode.PROVISIONING_PENDING, 3);
+    final var failed = assertFailed(lasting, ErrorCode.PLATFORM_UNAVAILABLE, null);
+    assertThat(failed.message()).contains("service error");
   }
 
   @Test
@@ -213,13 +320,145 @@ class ManagedScriptJobHandlerTest {
             "1",
             "FAILED",
             null,
-            new ExecutionResponse.Error("PLATFORM_THROTTLED", "slow down", null, false, false)));
+            new ExecutionResponse.Error("PLATFORM_UNAVAILABLE", "try later", null, false, false)));
 
     final var script = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
-    final var throttled = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    final var unavailable = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
 
     assertFailed(script, ErrorCode.SCRIPT_ERROR, 0);
-    assertFailed(throttled, ErrorCode.PLATFORM_THROTTLED, null);
+    assertFailed(unavailable, ErrorCode.PLATFORM_UNAVAILABLE, null);
+  }
+
+  @Test
+  void keepsTheRetriesOfAThrottledJobWithTheOperatorBackoff() {
+    store("sum.py", "x");
+    provider.respond(throttled());
+
+    final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    final var failed = assertFailed(outcome, ErrorCode.PLATFORM_THROTTLED, 3);
+    assertThat(failed.backoff()).isEqualTo(BACKOFF);
+  }
+
+  @Test
+  void consumesARetryOnceTheThrottlingHasLastedTwiceTheProvisioningTimeout() {
+    store("sum.py", "x");
+    provider.respond(throttled(), throttled());
+
+    final var first = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    sleep(PROVISIONING_TIMEOUT.multipliedBy(2).toMillis() + 50);
+    final var lasting = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    assertFailed(first, ErrorCode.PLATFORM_THROTTLED, 3);
+    final var failed = assertFailed(lasting, ErrorCode.PLATFORM_THROTTLED, null);
+    assertThat(failed.backoff()).isZero();
+  }
+
+  @Test
+  void measuresTheThrottlingAgainAfterACallThatWasNotThrottled() {
+    store("sum.py", "x");
+    provider.respond(throttled(), ExecutionResponse.completed(Map.of()), throttled());
+
+    handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    sleep(PROVISIONING_TIMEOUT.multipliedBy(2).toMillis() + 50);
+    handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    final var throttledAgain = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    assertFailed(throttledAgain, ErrorCode.PLATFORM_THROTTLED, 3);
+  }
+
+  @Test
+  void measuresTheThrottlingAgainAfterAMissingExecutor() {
+    store("sum.py", "x");
+    provider.respond(
+        throttled(), ExecutionResponse.failed(ErrorCode.DEPLOYMENT_MISSING, "gone"), throttled());
+
+    handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    sleep(PROVISIONING_TIMEOUT.multipliedBy(2).toMillis() + 50);
+    final var throttledAgain = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    final var failed = assertFailed(throttledAgain, ErrorCode.PLATFORM_THROTTLED, 3);
+    assertThat(failed.backoff()).isEqualTo(BACKOFF);
+  }
+
+  @Test
+  void turnsAwayAJobBeyondTheLimitOfItsTenantWhileTheExecutorIsMadeReady() throws Exception {
+    store("sum.py", "x");
+    final var release = new CountDownLatch(1);
+    final var blocked = blockingUntil(release, ScriptLanguage.PYTHON);
+    final var limited =
+        handler(
+            blocked,
+            new ExecutorReadiness(blocked, READINESS_BACKOFF, Duration.ZERO),
+            resources(Duration.ofMillis(200)),
+            new TenantLimiter(1));
+
+    final var waiting =
+        CompletableFuture.supplyAsync(
+            () -> limited.handle(client, "default", job(SCRIPT_HEADER, "tenant-a"), Map.of()));
+    Awaitility.await().until(() -> blocked.ensureCalls() > 0);
+    final long start = System.nanoTime();
+    final var beyond = limited.handle(client, "default", job(SCRIPT_HEADER, "tenant-a"), Map.of());
+    final var elapsed = Duration.ofNanos(System.nanoTime() - start);
+    release.countDown();
+
+    assertFailed(beyond, ErrorCode.CONCURRENCY_LIMITED, 3);
+    assertThat(elapsed).isLessThan(PROVISIONING_TIMEOUT);
+    assertThat(waiting.get(5, TimeUnit.SECONDS)).isInstanceOf(Outcome.Completed.class);
+  }
+
+  @Test
+  void failsAJobBeyondTheLimitOfItsTenantWithItsRetriesUnchanged() throws Exception {
+    store("sum.py", "x");
+    final var entered = new CountDownLatch(1);
+    final var release = new CountDownLatch(1);
+    final var executions = new AtomicInteger();
+    final var blocking =
+        new FakeProvider() {
+          @Override
+          public ExecutionResponse execute(ScriptLanguage language, ExecutionRequest request) {
+            final var response = super.execute(language, request);
+            if (executions.incrementAndGet() == 1) {
+              entered.countDown();
+              try {
+                release.await();
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+            }
+            return response;
+          }
+        };
+    final var limited =
+        handler(
+            blocking,
+            new ExecutorReadiness(blocking, READINESS_BACKOFF, Duration.ZERO),
+            resources(Duration.ofMillis(200)),
+            new TenantLimiter(1));
+
+    final var running =
+        CompletableFuture.supplyAsync(
+            () -> limited.handle(client, "default", job(SCRIPT_HEADER, "tenant-a"), Map.of()));
+    assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+    final var sameTenant =
+        limited.handle(client, "default", job(SCRIPT_HEADER, "tenant-a"), Map.of());
+    final var otherTenant =
+        limited.handle(client, "default", job(SCRIPT_HEADER, "tenant-b"), Map.of());
+    final var otherPhysicalTenant =
+        limited.handle(client, "other", job(SCRIPT_HEADER, "tenant-a"), Map.of());
+    release.countDown();
+    final var first = running.get(5, TimeUnit.SECONDS);
+    final var afterwards =
+        limited.handle(client, "default", job(SCRIPT_HEADER, "tenant-a"), Map.of());
+
+    final var failed = assertFailed(sameTenant, ErrorCode.CONCURRENCY_LIMITED, 3);
+    assertThat(failed.backoff()).isEqualTo(BACKOFF);
+    assertThat(failed.message()).contains("tenant-a");
+    assertThat(otherTenant).isInstanceOf(Outcome.Completed.class);
+    assertThat(otherPhysicalTenant).isInstanceOf(Outcome.Completed.class);
+    assertThat(first).isInstanceOf(Outcome.Completed.class);
+    assertThat(afterwards).isInstanceOf(Outcome.Completed.class);
+    assertThat(executions).hasValue(4);
   }
 
   @Test
@@ -265,20 +504,65 @@ class ManagedScriptJobHandlerTest {
   }
 
   @Test
-  void mapsAProvisioningFailureByItsCodeAndTriesAgainWithTheNextJob() {
+  void failsWaitingJobsWithoutRetriesOnAPermanentFailureAndTriesAgainAfterTheBackoff() {
     store("sum.py", "x");
-    provider
-        .failEnsure(new ProvisioningException(ErrorCode.PLATFORM_REJECTED, "role missing"))
-        .failEnsure(new ProvisioningException(ErrorCode.PLATFORM_UNAVAILABLE, "service error"));
+    provider.failEnsure(new ProvisioningException(ErrorCode.PLATFORM_REJECTED, "role missing"));
 
     final var rejected = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
-    final var unavailable = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    sleep(READINESS_BACKOFF.multipliedBy(3).toMillis());
     final var completed = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
 
-    assertFailed(rejected, ErrorCode.PLATFORM_REJECTED, 0);
-    assertFailed(unavailable, ErrorCode.PLATFORM_UNAVAILABLE, null);
+    final var failed = assertFailed(rejected, ErrorCode.PLATFORM_REJECTED, 0);
+    assertThat(failed.message()).contains("The executor of python is not ready: role missing");
     assertThat(completed).isInstanceOf(Outcome.Completed.class);
-    assertThat(provider.ensureCalls).isEqualTo(3);
+    assertThat(provider.ensureCalls()).isEqualTo(2);
+  }
+
+  @Test
+  void keepsAPermanentFailureForTheJobsWithinTheBackoff() {
+    store("sum.py", "x");
+    provider.failEnsure(new ProvisioningException(ErrorCode.PLATFORM_REJECTED, "role missing"));
+    final var handler =
+        handler(
+            provider,
+            new ExecutorReadiness(provider, Duration.ofMinutes(1), Duration.ZERO),
+            resources(Duration.ofMillis(200)));
+
+    handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    final var second = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    assertFailed(second, ErrorCode.PLATFORM_REJECTED, 0);
+    assertThat(provider.ensureCalls()).isEqualTo(1);
+  }
+
+  @Test
+  void waitsWhileTheGrantsOfANewClusterPropagateThenRejects() {
+    store("sum.py", "x");
+    final var denying =
+        new FakeProvider() {
+          @Override
+          public void ensureExecutors(ScriptLanguage language) {
+            super.ensureExecutors(language);
+            throw ProvisioningException.permissionDenied("AccessDenied", null);
+          }
+        };
+    final var window = PROVISIONING_TIMEOUT.multipliedBy(6);
+    final var handler =
+        handler(
+            denying,
+            new ExecutorReadiness(denying, READINESS_BACKOFF, window),
+            resources(Duration.ofMillis(200)));
+
+    final var first = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    // Longer than twice the provisioning timeout, but within the window.
+    sleep(PROVISIONING_TIMEOUT.multipliedBy(2).toMillis());
+    final var second = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    sleep(window.toMillis());
+    final var afterTheWindow = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    assertFailed(first, ErrorCode.PROVISIONING_PENDING, 3);
+    assertFailed(second, ErrorCode.PROVISIONING_PENDING, 3);
+    assertFailed(afterTheWindow, ErrorCode.PLATFORM_REJECTED, 0);
   }
 
   @Test
@@ -299,17 +583,13 @@ class ManagedScriptJobHandlerTest {
   void consumesARetryOnAnUnexpectedException() {
     store("sum.py", "x");
     final var handler =
-        new ManagedScriptJobHandler(
+        handler(
             new FakeProvider() {
               @Override
               public ExecutionResponse execute(ScriptLanguage language, ExecutionRequest request) {
                 throw new IllegalStateException("unexpected");
               }
-            },
-            resources(Duration.ofMillis(200)),
-            ConnectorsObjectMapperSupplier.getCopy(),
-            Duration.ofSeconds(30),
-            BACKOFF);
+            });
 
     final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
 
@@ -317,19 +597,56 @@ class ManagedScriptJobHandlerTest {
   }
 
   @Test
-  void consumesARetryWhenTheExecutorIsMissingAndLetsTheNextJobMakeItReady() {
+  void waitsOutADeniedInvocationWithinTheGrantPropagationWindowOnly() {
+    store("sum.py", "x");
+    final var denying =
+        new FakeProvider() {
+          @Override
+          public ExecutionResponse execute(ScriptLanguage language, ExecutionRequest request) {
+            throw ProvisioningException.permissionDenied("AccessDenied on Invoke", null);
+          }
+        };
+    final var withinWindow =
+        handler(
+            denying,
+            new ExecutorReadiness(denying, READINESS_BACKOFF, Duration.ofMinutes(2)),
+            resources(Duration.ofMillis(200)));
+    final var afterWindow = handler(denying);
+
+    final var pending = withinWindow.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    final var rejected = afterWindow.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    final var failed = assertFailed(pending, ErrorCode.PROVISIONING_PENDING, 3);
+    assertThat(failed.message()).contains("AccessDenied on Invoke");
+    assertFailed(rejected, ErrorCode.PLATFORM_REJECTED, 0);
+  }
+
+  @Test
+  void makesAMissingExecutorReadyAgainWithinTheJob() {
     store("sum.py", "x");
     provider.respond(
         ExecutionResponse.failed(ErrorCode.DEPLOYMENT_MISSING, "gone"),
         ExecutionResponse.completed(Map.of("sum", 5)));
 
-    final var missing = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
-    final var completed = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+    final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
 
-    final var failed = assertFailed(missing, ErrorCode.DEPLOYMENT_MISSING, null);
+    assertThat(outcome).isEqualTo(new Outcome.Completed(Map.of("sum", 5)));
+    assertThat(provider.ensureCalls()).isEqualTo(2);
+    assertThat(provider.calls).hasSize(2);
+  }
+
+  @Test
+  void consumesARetryWhenTheExecutorIsStillMissing() {
+    store("sum.py", "x");
+    provider.respond(
+        ExecutionResponse.failed(ErrorCode.DEPLOYMENT_MISSING, "gone"),
+        ExecutionResponse.failed(ErrorCode.DEPLOYMENT_MISSING, "gone again"));
+
+    final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    final var failed = assertFailed(outcome, ErrorCode.DEPLOYMENT_MISSING, null);
     assertThat(failed.backoff()).isEqualTo(Duration.ZERO);
-    assertThat(completed).isEqualTo(new Outcome.Completed(Map.of("sum", 5)));
-    assertThat(provider.ensureCalls).isEqualTo(2);
+    assertThat(provider.ensureCalls()).isEqualTo(2);
   }
 
   @Test
@@ -340,6 +657,24 @@ class ManagedScriptJobHandlerTest {
     final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
 
     assertFailed(outcome, ErrorCode.INVALID_RESULT, 0);
+  }
+
+  @Test
+  void failsWithoutRetriesWhenTheExecutorRejectsTheContractVersionOfTheRequest() {
+    // A runtime only calls the executor of its own wrapper: a rejected version is a bug or a
+    // tampered executor, not a step of an upgrade, so nothing is made ready again or retried.
+    store("sum.py", "x");
+    provider.respond(
+        ExecutionResponse.failed(
+            ErrorCode.UNSUPPORTED_CONTRACT_VERSION,
+            "contract version \"2\" is not supported, expected 1"));
+
+    final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
+
+    final var failed = assertFailed(outcome, ErrorCode.UNSUPPORTED_CONTRACT_VERSION, 0);
+    assertThat(failed.message()).contains("contract version \"2\" is not supported");
+    assertThat(provider.calls).hasSize(1);
+    assertThat(provider.ensureCalls()).isEqualTo(1);
   }
 
   @Test
@@ -364,17 +699,13 @@ class ManagedScriptJobHandlerTest {
         ExecutionResponse.completed(Map.of("out", "OUTPUT_SENTINEL")),
         scriptFailure("SCRIPT_ERROR", "MESSAGE_SENTINEL", "TRACE_SENTINEL"));
     final var throwing =
-        new ManagedScriptJobHandler(
+        handler(
             new FakeProvider() {
               @Override
               public ExecutionResponse execute(ScriptLanguage language, ExecutionRequest request) {
                 throw new IllegalStateException("INPUT_SENTINEL in an exception message");
               }
-            },
-            resources(Duration.ofMillis(200)),
-            ConnectorsObjectMapperSupplier.getCopy(),
-            Duration.ofSeconds(30),
-            BACKOFF);
+            });
 
     handler.handle(client, "default", job(SCRIPT_HEADER), Map.of("in", "INPUT_SENTINEL"));
     handler.handle(client, "default", job(SCRIPT_HEADER), Map.of("in", "INPUT_SENTINEL"));
@@ -411,12 +742,57 @@ class ManagedScriptJobHandlerTest {
   }
 
   private ManagedScriptJobHandler handler(Duration visibilityTimeout) {
+    return handler(
+        provider,
+        new ExecutorReadiness(provider, READINESS_BACKOFF, Duration.ZERO),
+        resources(visibilityTimeout));
+  }
+
+  private ManagedScriptJobHandler handler(FakeProvider provider) {
+    return handler(
+        provider,
+        new ExecutorReadiness(provider, READINESS_BACKOFF, Duration.ZERO),
+        resources(Duration.ofMillis(200)));
+  }
+
+  private ManagedScriptJobHandler handler(
+      FakeProvider provider, ExecutorReadiness readiness, ScriptResources resources) {
+    return handler(provider, readiness, resources, TenantLimiter.unlimited());
+  }
+
+  private ManagedScriptJobHandler handler(
+      FakeProvider provider,
+      ExecutorReadiness readiness,
+      ScriptResources resources,
+      TenantLimiter tenants) {
+    readinesses.add(readiness);
     return new ManagedScriptJobHandler(
         provider,
-        resources(visibilityTimeout),
+        readiness,
+        resources,
         ConnectorsObjectMapperSupplier.getCopy(),
+        PROVISIONING_TIMEOUT,
         Duration.ofSeconds(30),
-        BACKOFF);
+        BACKOFF,
+        tenants);
+  }
+
+  /** A provider whose executor of the language is ready only once the latch is released. */
+  private static FakeProvider blockingUntil(CountDownLatch release, ScriptLanguage blocked) {
+    return new FakeProvider() {
+      @Override
+      public void ensureExecutors(ScriptLanguage language) {
+        super.ensureExecutors(language);
+        if (language == blocked) {
+          try {
+            release.await();
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ProvisioningException(ErrorCode.PLATFORM_INTERRUPTED, "stopped");
+          }
+        }
+      }
+    };
   }
 
   private ScriptResources resources(Duration visibilityTimeout) {
@@ -444,6 +820,16 @@ class ManagedScriptJobHandlerTest {
 
   private static JobContext job(String linkedResources) {
     return job(Map.of("linkedResources", linkedResources));
+  }
+
+  private static JobContext job(String linkedResources, String tenantId) {
+    final var job = job(linkedResources);
+    lenient().when(job.getTenantId()).thenReturn(tenantId);
+    return job;
+  }
+
+  private static ExecutionResponse throttled() {
+    return scriptFailure("PLATFORM_THROTTLED", "no instance available", null);
   }
 
   private static JobContext job(Map<String, String> headers) {

@@ -10,8 +10,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import io.camunda.client.CamundaClient;
 import io.camunda.connector.api.outbound.JobContext;
+import io.camunda.connector.managedscript.ScriptResources.ResourceAccessDeniedException;
 import io.camunda.connector.managedscript.ScriptResources.ResourceNotVisibleException;
 import io.camunda.connector.managedscript.api.ErrorCode;
+import io.camunda.connector.managedscript.api.ErrorCode.Retries;
 import io.camunda.connector.managedscript.api.ExecutionRequest;
 import io.camunda.connector.managedscript.api.ExecutionResponse;
 import io.camunda.connector.managedscript.api.ManagedCodeProvider;
@@ -20,6 +22,11 @@ import io.camunda.connector.managedscript.api.ScriptLanguage;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,9 +35,15 @@ import org.slf4j.LoggerFactory;
  * executor of its language. Returns the job outcome instead of completing or failing the job, which
  * the connector runtime does.
  *
- * <p>The executors are made ready by the first job that needs them, and by the next job after one
- * is reported missing. Logs never contain the script, its input or its output, nor failure
- * messages, which can quote them.
+ * <p>A job waits for the executor of its language up to the provisioning timeout, which also covers
+ * making it ready again once after it was reported missing. Logs never contain the script, its
+ * input or its output, nor failure messages, which can quote them.
+ *
+ * <p>A job beyond the scripts its tenant may run at once fails with {@code CONCURRENCY_LIMITED},
+ * and a job whose executor is throttled with {@code PLATFORM_THROTTLED}; both keep their retries,
+ * so that a burst over a cap delays jobs instead of raising incidents. A throttle that has lasted
+ * longer than twice the provisioning timeout consumes a retry, so that a cap that is too low for
+ * the load ends in an incident.
  */
 final class ManagedScriptJobHandler {
 
@@ -50,24 +63,34 @@ final class ManagedScriptJobHandler {
   }
 
   private final ManagedCodeProvider provider;
+  private final ExecutorReadiness readiness;
   private final ScriptResources resources;
   private final ObjectReader linksReader;
+  private final Duration provisioningTimeout;
   private final Duration executionTimeout;
   private final Duration retryBackoff;
-  private final Object executorsLock = new Object();
-  private boolean executorsReady;
+  private final TenantLimiter tenants;
+
+  /** Since when the executor of each language has been throttled, without a call in between. */
+  private final Map<ScriptLanguage, Long> throttledSinceNanos = new ConcurrentHashMap<>();
 
   ManagedScriptJobHandler(
       ManagedCodeProvider provider,
+      ExecutorReadiness readiness,
       ScriptResources resources,
       ObjectMapper objectMapper,
+      Duration provisioningTimeout,
       Duration executionTimeout,
-      Duration retryBackoff) {
+      Duration retryBackoff,
+      TenantLimiter tenants) {
     this.provider = provider;
+    this.readiness = readiness;
     this.resources = resources;
     this.linksReader = LinkedResources.reader(objectMapper);
+    this.provisioningTimeout = provisioningTimeout;
     this.executionTimeout = executionTimeout;
     this.retryBackoff = retryBackoff;
+    this.tenants = tenants;
   }
 
   /**
@@ -90,17 +113,46 @@ final class ManagedScriptJobHandler {
             ErrorCode.UNSUPPORTED_DEPENDENCIES, "Managed scripts do not support dependencies yet");
       }
       resourceKey = links.scriptResourceKey();
-      final var script = resources.get(camundaClient, physicalTenantId, resourceKey);
-      language = languageOf(script.name());
-      outcome = execute(job, input, language, script.content());
+      // Admitted before any wait, so that a tenant's jobs beyond its limit leave the worker at
+      // once.
+      final var permit = tenants.tryAcquire(physicalTenantId, job.getTenantId());
+      if (permit.isEmpty()) {
+        outcome =
+            failed(
+                job,
+                ErrorCode.CONCURRENCY_LIMITED,
+                "Tenant '%s' already runs %d scripts at once on this runtime; the job will be retried"
+                    .formatted(job.getTenantId(), tenants.limit()),
+                null,
+                null);
+      } else {
+        try (var held = permit.get()) {
+          final var script = resources.get(camundaClient, physicalTenantId, resourceKey);
+          language = languageOf(script.name());
+          outcome = execute(job, input, language, script.content());
+        }
+      }
     } catch (InvalidJobException e) {
       outcome = failed(job, e.code(), e.getMessage(), null, language);
     } catch (ResourceNotVisibleException e) {
       outcome = failed(job, ErrorCode.PLATFORM_UNAVAILABLE, e.getMessage(), null, language);
+    } catch (ResourceAccessDeniedException e) {
+      // A missing authorization: the incident names it, and is resolved once it is granted.
+      outcome = failed(job, ErrorCode.PLATFORM_REJECTED, e.getMessage(), null, language);
     } catch (ProvisioningException e) {
+      // A denial of the invocation, while the grants of a new cluster propagate, is waited out.
+      final var code =
+          e.permissionDenied() && readiness.withinGrantPropagationWindow()
+              ? ErrorCode.PROVISIONING_PENDING
+              : e.code();
       outcome =
           failed(
-              job, e.code(), "The executors are not available: " + e.getMessage(), null, language);
+              job,
+              code,
+              "The executor of %s is not ready: %s"
+                  .formatted(language == null ? "the script" : language.language(), e.getMessage()),
+              null,
+              language);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       outcome =
@@ -133,7 +185,8 @@ final class ManagedScriptJobHandler {
   }
 
   private Outcome execute(
-      JobContext job, Map<String, Object> input, ScriptLanguage language, String source) {
+      JobContext job, Map<String, Object> input, ScriptLanguage language, String source)
+      throws InterruptedException {
     final var request =
         new ExecutionRequest(
             Long.toString(job.getJobKey()),
@@ -141,27 +194,67 @@ final class ManagedScriptJobHandler {
             input == null ? Map.of() : input,
             executionContext(job),
             executionTimeout.toMillis());
-    ensureExecutors();
-    final var response = provider.execute(language, request);
+    // One budget for the job, so that a missing executor does not double its wait.
+    final long deadline = System.nanoTime() + provisioningTimeout.toNanos();
+    var ready = readiness.start(language);
+    awaitExecutor(language, ready, deadline);
+    var response = invoke(language, request);
     if (response != null && response.isDeploymentMissing()) {
-      // The job consumes a retry, and the next job makes the executors ready again.
-      synchronized (executorsLock) {
-        executorsReady = false;
-      }
+      // Made ready again once within the job; missing again, it consumes a retry.
+      ready = readiness.restart(language, ready);
+      awaitExecutor(language, ready, deadline);
+      response = invoke(language, request);
     }
     return outcome(job, language, response);
   }
 
-  private void ensureExecutors() {
-    synchronized (executorsLock) {
-      if (!executorsReady) {
-        provider.ensureExecutors();
-        executorsReady = true;
+  /** Calls the executor; any answer but a throttle ends the throttling of the language. */
+  private ExecutionResponse invoke(ScriptLanguage language, ExecutionRequest request) {
+    final ExecutionResponse response;
+    try {
+      response = provider.execute(language, request);
+    } catch (RuntimeException e) {
+      throttledSinceNanos.remove(language);
+      throw e;
+    }
+    if (!isThrottled(response)) {
+      throttledSinceNanos.remove(language);
+    }
+    return response;
+  }
+
+  private static boolean isThrottled(ExecutionResponse response) {
+    return response != null
+        && response.error() != null
+        && ErrorCode.PLATFORM_THROTTLED.name().equals(response.error().code());
+  }
+
+  private void awaitExecutor(
+      ScriptLanguage language, CompletableFuture<Void> ready, long deadlineNanos)
+      throws InterruptedException {
+    try {
+      // A bounded wait on the shared attempt: a timeout must not complete or cancel it.
+      ready.get(Math.max(0, deadlineNanos - System.nanoTime()), TimeUnit.NANOSECONDS);
+    } catch (TimeoutException e) {
+      // A retryable failure that lasts must end in an incident.
+      final var lasting = readiness.lastingFailure(language, provisioningTimeout.multipliedBy(2));
+      if (lasting.isPresent()) {
+        throw lasting.get();
       }
+      throw new ProvisioningException(
+          ErrorCode.PROVISIONING_PENDING,
+          "still being made ready after %s; the job will be retried"
+              .formatted(provisioningTimeout));
+    } catch (ExecutionException e) {
+      if (e.getCause() instanceof ProvisioningException failure) {
+        throw failure;
+      }
+      throw new IllegalStateException(e.getCause());
     }
   }
 
   private Outcome outcome(JobContext job, ScriptLanguage language, ExecutionResponse response) {
+    final boolean throttled = isThrottled(response);
     if (response == null || response.outcome() == null) {
       return failed(
           job, ErrorCode.INVALID_RESULT, "The provider returned no outcome", null, language);
@@ -199,14 +292,38 @@ final class ManagedScriptJobHandler {
           null,
           language);
     }
+    if (throttled && !throttlingLasts(language)) {
+      return failed(job, code.get(), error.message(), null, language, Retries.UNCHANGED);
+    }
     return failed(job, code.get(), error.message(), error.stackTrace(), language);
+  }
+
+  /**
+   * Whether the executor of the language has been throttled for longer than twice the provisioning
+   * timeout, with no call answered otherwise in between. A cap reached under a burst frees up as
+   * scripts end; one reached for that long is too low for the load.
+   */
+  private boolean throttlingLasts(ScriptLanguage language) {
+    final long now = System.nanoTime();
+    final long since = throttledSinceNanos.computeIfAbsent(language, key -> now);
+    return now - since > provisioningTimeout.multipliedBy(2).toNanos();
   }
 
   /** Fails the job with the retries that the error code calls for. */
   private Outcome.Failed failed(
       JobContext job, ErrorCode code, String message, String stackTrace, ScriptLanguage language) {
+    return failed(job, code, message, stackTrace, language, code.retries());
+  }
+
+  private Outcome.Failed failed(
+      JobContext job,
+      ErrorCode code,
+      String message,
+      String stackTrace,
+      ScriptLanguage language,
+      Retries retries) {
     final var text = IncidentMessage.format(code, message, stackTrace, language);
-    return switch (code.retries()) {
+    return switch (retries) {
       case NONE_LEFT -> new Outcome.Failed(code.name(), text, 0, Duration.ZERO);
       // The modeler sets the backoff next to the retries a job consumes.
       case CONSUME_ONE -> new Outcome.Failed(code.name(), text, null, Duration.ZERO);

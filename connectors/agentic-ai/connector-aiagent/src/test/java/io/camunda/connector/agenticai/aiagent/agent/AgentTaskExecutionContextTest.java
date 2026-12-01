@@ -7,16 +7,23 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.AD_HOC_TOOL_ELEMENTS;
+import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
+import io.camunda.connector.agenticai.aiagent.model.request.DocumentsConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.AgentTaskRequestData;
-import io.camunda.connector.agenticai.aiagent.request.AgentTaskV1Request;
 import io.camunda.connector.agenticai.aiagent.request.ToolsConfiguration;
+import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
+import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.tools.schema.processdefinition.ProcessDefinitionAdHocToolElementsResolver;
+import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.api.outbound.JobContext;
 import java.util.List;
 import java.util.stream.Stream;
@@ -34,10 +41,11 @@ class AgentTaskExecutionContextTest {
   private static final Long PROCESS_DEFINITION_KEY = 123456789L;
   private static final String CONTAINER_ELEMENT_ID = "test-container-element-id";
 
+  private static final DocumentsConfiguration DOCUMENTS =
+      new DocumentsConfiguration(true, DocumentDelivery.REFERENCE);
+
   @Mock(answer = RETURNS_DEEP_STUBS)
   private JobContext jobContext;
-
-  @Mock private AgentTaskV1Request agentRequest;
 
   @Mock(answer = RETURNS_DEEP_STUBS)
   private AgentTaskRequestData agentRequestData;
@@ -48,9 +56,61 @@ class AgentTaskExecutionContextTest {
 
   @BeforeEach
   void setUp() {
-    when(agentRequest.data()).thenReturn(agentRequestData);
     executionContext =
-        new AgentTaskExecutionContext(jobContext, agentRequest, toolElementsResolver);
+        new AgentTaskExecutionContext(
+            jobContext,
+            TestDocuments.documentFactory(),
+            agentRequestData,
+            TEST_CHAT_MODEL,
+            toolElementsResolver,
+            TestAgentFeatures.DOCUMENT_REFERENCES_ON);
+  }
+
+  @Test
+  void exposesTheNewInstanceFeaturesItWasCreatedWith() {
+    assertThat(executionContext.newInstanceFeatures())
+        .containsExactly(AgentFeatures.RUNTIME_TOOLS, AgentFeatures.DOCUMENTS);
+
+    final var withoutFeatures =
+        new AgentTaskExecutionContext(
+            jobContext,
+            TestDocuments.documentFactory(),
+            agentRequestData,
+            TEST_CHAT_MODEL,
+            toolElementsResolver,
+            List.of());
+
+    assertThat(withoutFeatures.newInstanceFeatures()).isEmpty();
+  }
+
+  @Test
+  void takesTheDocumentConfigurationFromTheRequestData() {
+    when(agentRequestData.documents()).thenReturn(DOCUMENTS);
+    final var context =
+        new AgentTaskExecutionContext(
+            jobContext,
+            TestDocuments.documentFactory(),
+            agentRequestData,
+            TEST_CHAT_MODEL,
+            toolElementsResolver,
+            List.of());
+
+    assertThat(context.configuration().documents()).isEqualTo(DOCUMENTS);
+  }
+
+  @Test
+  void exposesTheDocumentFactoryOfTheJob() {
+    final var documentFactory = mock(DocumentFactory.class);
+    final var context =
+        new AgentTaskExecutionContext(
+            jobContext,
+            documentFactory,
+            agentRequestData,
+            TEST_CHAT_MODEL,
+            toolElementsResolver,
+            TestAgentFeatures.DOCUMENT_REFERENCES_ON);
+
+    assertThat(context.documentFactory()).isSameAs(documentFactory);
   }
 
   @ParameterizedTest

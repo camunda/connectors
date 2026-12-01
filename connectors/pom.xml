@@ -24,21 +24,26 @@
     <module>aws</module>
     <module>box</module>
     <module>csv</module>
+    <module>elevenlabs</module>
     <module>email</module>
     <module>google</module>
     <module>http</module>
     <module>jdbc</module>
     <module>kafka</module>
     <module>managed-script</module>
+    <module>managed-script-aws</module>
+    <module>managed-script-gcp</module>
     <module>microsoft/azure-blobstorage</module>
     <module>microsoft/common</module>
     <module>microsoft/email-inbound</module>
     <module>microsoft/teams</module>
+    <module>mixpanel</module>
     <module>camunda-message</module>
     <module>rabbitmq</module>
     <module>salesforce</module>
     <module>sendgrid</module>
     <module>slack</module>
+    <module>snowflake</module>
     <module>soap</module>
     <module>webhook</module>
     <module>idp-extraction</module>
@@ -117,18 +122,6 @@ except in compliance with the proprietary license.</license.inlineheader>
       <scope>test</scope>
     </dependency>
   </dependencies>
-
-  <dependencyManagement>
-    <dependencies>
-      <dependency>
-        <groupId>com.google.cloud</groupId>
-        <artifactId>libraries-bom</artifactId>
-        <version>${version.google-libraries-bom}</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-    </dependencies>
-  </dependencyManagement>
 
 
   <build>

@@ -13,16 +13,22 @@ import io.camunda.connector.agenticai.aiagent.AgentTaskV1Function;
 import io.camunda.connector.agenticai.aiagent.AgentTaskV2Function;
 import io.camunda.connector.agenticai.aiagent.agent.AgentConversationTurnInputComposer;
 import io.camunda.connector.agenticai.aiagent.agent.AgentConversationTurnInputComposerImpl;
+import io.camunda.connector.agenticai.aiagent.agent.AgentExecutionContextFactory;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializer;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializerImpl;
 import io.camunda.connector.agenticai.aiagent.agent.AgentResponseHandler;
 import io.camunda.connector.agenticai.aiagent.agent.AgentResponseHandlerImpl;
+import io.camunda.connector.agenticai.aiagent.agent.AgentSubProcessExecutionContextFactory;
 import io.camunda.connector.agenticai.aiagent.agent.AgentSubProcessRequestHandler;
+import io.camunda.connector.agenticai.aiagent.agent.AgentTaskExecutionContextFactory;
 import io.camunda.connector.agenticai.aiagent.agent.AgentTaskRequestHandler;
 import io.camunda.connector.agenticai.aiagent.agent.AgentToolsResolver;
 import io.camunda.connector.agenticai.aiagent.agent.AgentToolsResolverImpl;
+import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
+import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultCompletedAtResolver;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultDocumentExtractor;
+import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceClient;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceHistoryMapper;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceToolMapper;
@@ -31,10 +37,13 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelFactory;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationStore;
 import io.camunda.connector.agenticai.aiagent.api.systemprompt.SystemPromptContributor;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeTool;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModelRegistry;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModelRegistryImpl;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.configuration.AgenticAiNativeProvidersConfiguration;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.configuration.AgenticAiLangChain4JFrameworkConfiguration;
+import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
+import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
+import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistry;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistryImpl;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.awsagentcore.AwsAgentCoreConversationStore;
@@ -50,6 +59,9 @@ import io.camunda.connector.agenticai.aiagent.systemprompt.SystemPromptComposer;
 import io.camunda.connector.agenticai.aiagent.systemprompt.SystemPromptComposerImpl;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
+import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeTools;
+import io.camunda.connector.agenticai.aiagent.tool.runtime.builtin.LoadDocumentTool;
+import io.camunda.connector.agenticai.aiagent.tool.runtime.builtin.ReturnDocumentTool;
 import io.camunda.connector.agenticai.common.configuration.AgenticAiCommonAutoConfiguration;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.common.retry.CamundaApiRetry.Sleeper;
@@ -70,22 +82,62 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Scope;
+import org.springframework.core.env.Environment;
 
 @AutoConfiguration(
     after = {AgenticAiCommonAutoConfiguration.class, AgenticAiToolsSchemaAutoConfiguration.class})
 @ConditionalOnBooleanProperty(value = "camunda.connector.agenticai.enabled", matchIfMissing = true)
 @EnableConfigurationProperties(AgenticAiConnectorsConfigurationProperties.class)
-@Import({
-  AgenticAiLangChain4JFrameworkConfiguration.class,
-  AgenticAiNativeProvidersConfiguration.class
-})
+@Import(AgenticAiNativeProvidersConfiguration.class)
 public class AgenticAiConnectorsAutoConfiguration {
+
+  @Bean
+  @ConditionalOnMissingBean
+  public AgenticAiRemovedPropertiesWarning agenticAiRemovedPropertiesWarning(
+      Environment environment) {
+    return new AgenticAiRemovedPropertiesWarning(environment);
+  }
 
   @Bean
   @ConditionalOnMissingBean
   public GatewayToolHandlerRegistry aiAgentGatewayToolHandlerRegistry(
       List<GatewayToolHandler> gatewayToolHandlers) {
     return new GatewayToolHandlerRegistryImpl(gatewayToolHandlers);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public ToolCallAdmission aiAgentToolCallAdmission(
+      DocumentParameterResolver documentParameterResolver) {
+    return new ToolCallAdmission(documentParameterResolver);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public LocalToolCallExecutor aiAgentLocalToolCallExecutor(
+      RuntimeTools runtimeTools, ObjectHandleRenderer objectHandleRenderer) {
+    return new LocalToolCallExecutor(runtimeTools, objectHandleRenderer);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public RuntimeTools aiAgentRuntimeTools(
+      List<RuntimeTool> runtimeTools,
+      @ConnectorsObjectMapper ObjectMapper objectMapper,
+      DocumentParameterResolver documentParameterResolver) {
+    return new RuntimeTools(runtimeTools, objectMapper, documentParameterResolver);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean(name = "aiAgentLoadDocumentRuntimeTool")
+  public RuntimeTool aiAgentLoadDocumentRuntimeTool() {
+    return new LoadDocumentTool();
+  }
+
+  @Bean
+  @ConditionalOnMissingBean(name = "aiAgentReturnDocumentRuntimeTool")
+  public RuntimeTool aiAgentReturnDocumentRuntimeTool() {
+    return new ReturnDocumentTool();
   }
 
   @Bean
@@ -99,8 +151,8 @@ public class AgenticAiConnectorsAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public AgentInstanceHistoryMapper aiAgentInstanceHistoryMapper(
-      GatewayToolHandlerRegistry gatewayToolHandlers) {
-    return new AgentInstanceHistoryMapper(gatewayToolHandlers);
+      GatewayToolHandlerRegistry gatewayToolHandlers, ObjectHandleRenderer objectHandleRenderer) {
+    return new AgentInstanceHistoryMapper(gatewayToolHandlers, objectHandleRenderer);
   }
 
   @Bean
@@ -209,16 +261,47 @@ public class AgenticAiConnectorsAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public AgentConversationTurnInputComposer aiAgentConversationTurnInputComposer(
-      GatewayToolHandlerRegistry gatewayToolHandlers) {
-    return new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+      GatewayToolHandlerRegistry gatewayToolHandlers,
+      ToolCallResultsInputBuilder toolCallResultsInputBuilder,
+      ObjectHandleRenderer objectHandleRenderer) {
+    return new AgentConversationTurnInputComposerImpl(
+        gatewayToolHandlers, toolCallResultsInputBuilder, objectHandleRenderer);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public ToolCallResultsInputBuilder aiAgentToolCallResultsInputBuilder() {
+    return new ToolCallResultsInputBuilder();
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public ObjectHandleRenderer aiAgentObjectHandleRenderer(
+      @ConnectorsObjectMapper ObjectMapper objectMapper) {
+    return new ObjectHandleRenderer(objectMapper);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public DocumentParameterResolver aiAgentDocumentParameterResolver(
+      @ConnectorsObjectMapper ObjectMapper objectMapper) {
+    return new DocumentParameterResolver(objectMapper);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public DocumentExpander aiAgentDocumentExpander(ObjectHandleRenderer objectHandleRenderer) {
+    return new DocumentExpander(objectHandleRenderer);
   }
 
   @Bean
   @ConditionalOnMissingBean
   public AgentResponseHandler aiAgentResponseHandler(
       @ConnectorsObjectMapper ObjectMapper objectMapper,
-      GatewayToolHandlerRegistry gatewayToolHandlers) {
-    return new AgentResponseHandlerImpl(objectMapper, gatewayToolHandlers);
+      GatewayToolHandlerRegistry gatewayToolHandlers,
+      DocumentParameterResolver documentParameterResolver) {
+    return new AgentResponseHandlerImpl(
+        objectMapper, gatewayToolHandlers, documentParameterResolver);
   }
 
   @Bean
@@ -235,6 +318,17 @@ public class AgenticAiConnectorsAutoConfiguration {
   }
 
   @Bean
+  @ConditionalOnMissingBean({
+    AgentTaskExecutionContextFactory.class,
+    AgentSubProcessExecutionContextFactory.class
+  })
+  public AgentExecutionContextFactory aiAgentExecutionContextFactory(
+      ProcessDefinitionAdHocToolElementsResolver toolElementsResolver,
+      V1ToV2ProviderConfigurationMapper v1ProviderConfigurationMapper) {
+    return new AgentExecutionContextFactory(toolElementsResolver, v1ProviderConfigurationMapper);
+  }
+
+  @Bean
   @ConditionalOnMissingBean
   @ConditionalOnBooleanProperty(
       value = "camunda.connector.agenticai.aiagent.outbound-connector.enabled",
@@ -246,7 +340,11 @@ public class AgenticAiConnectorsAutoConfiguration {
       ChatModelRegistry chatModelRegistry,
       SystemPromptComposer systemPromptComposer,
       AgentResponseHandler responseHandler,
-      AgentInstanceClient agentInstanceClient) {
+      AgentInstanceClient agentInstanceClient,
+      RuntimeTools runtimeTools,
+      ToolCallAdmission toolCallAdmission,
+      LocalToolCallExecutor localToolCallExecutor,
+      DocumentExpander documentExpander) {
     return new AgentTaskRequestHandler(
         agentInitializer,
         conversationStoreRegistry,
@@ -254,7 +352,11 @@ public class AgenticAiConnectorsAutoConfiguration {
         chatModelRegistry,
         systemPromptComposer,
         responseHandler,
-        agentInstanceClient);
+        agentInstanceClient,
+        runtimeTools,
+        toolCallAdmission,
+        localToolCallExecutor,
+        documentExpander);
   }
 
   @Bean
@@ -265,15 +367,9 @@ public class AgenticAiConnectorsAutoConfiguration {
       matchIfMissing = true)
   @SuppressWarnings("deprecation")
   public AgentTaskV1Function aiAgentTaskV1Function(
-      ProcessDefinitionAdHocToolElementsResolver toolElementsResolver,
-      AgentTaskRequestHandler agentRequestHandler,
-      V1ToV2ProviderConfigurationMapper v1ProviderConfigurationMapper,
-      AgenticAiConnectorsConfigurationProperties configuration) {
-    return new AgentTaskV1Function(
-        toolElementsResolver,
-        agentRequestHandler,
-        v1ProviderConfigurationMapper,
-        configuration.aiagent().rewriteV1ProviderConfigToV2());
+      AgentTaskExecutionContextFactory executionContextFactory,
+      AgentTaskRequestHandler agentRequestHandler) {
+    return new AgentTaskV1Function(executionContextFactory, agentRequestHandler);
   }
 
   @Bean
@@ -288,7 +384,11 @@ public class AgenticAiConnectorsAutoConfiguration {
       ChatModelRegistry chatModelRegistry,
       SystemPromptComposer systemPromptComposer,
       AgentResponseHandler responseHandler,
-      AgentInstanceClient agentInstanceClient) {
+      AgentInstanceClient agentInstanceClient,
+      RuntimeTools runtimeTools,
+      ToolCallAdmission toolCallAdmission,
+      LocalToolCallExecutor localToolCallExecutor,
+      DocumentExpander documentExpander) {
     return new AgentSubProcessRequestHandler(
         agentInitializer,
         conversationStoreRegistry,
@@ -296,7 +396,11 @@ public class AgenticAiConnectorsAutoConfiguration {
         chatModelRegistry,
         systemPromptComposer,
         responseHandler,
-        agentInstanceClient);
+        agentInstanceClient,
+        runtimeTools,
+        toolCallAdmission,
+        localToolCallExecutor,
+        documentExpander);
   }
 
   @Bean
@@ -307,13 +411,9 @@ public class AgenticAiConnectorsAutoConfiguration {
       matchIfMissing = true)
   @SuppressWarnings("deprecation")
   public AgentSubProcessV1Function aiAgentSubProcessV1Function(
-      AgentSubProcessRequestHandler agentRequestHandler,
-      V1ToV2ProviderConfigurationMapper v1ProviderConfigurationMapper,
-      AgenticAiConnectorsConfigurationProperties configuration) {
-    return new AgentSubProcessV1Function(
-        agentRequestHandler,
-        v1ProviderConfigurationMapper,
-        configuration.aiagent().rewriteV1ProviderConfigToV2());
+      AgentSubProcessExecutionContextFactory executionContextFactory,
+      AgentSubProcessRequestHandler agentRequestHandler) {
+    return new AgentSubProcessV1Function(executionContextFactory, agentRequestHandler);
   }
 
   @Bean
@@ -324,9 +424,9 @@ public class AgenticAiConnectorsAutoConfiguration {
       value = "camunda.connector.agenticai.aiagent.outbound-connector.enabled",
       matchIfMissing = true)
   public AgentTaskV2Function aiAgentTaskV2Function(
-      ProcessDefinitionAdHocToolElementsResolver toolElementsResolver,
+      AgentTaskExecutionContextFactory executionContextFactory,
       AgentTaskRequestHandler agentRequestHandler) {
-    return new AgentTaskV2Function(toolElementsResolver, agentRequestHandler);
+    return new AgentTaskV2Function(executionContextFactory, agentRequestHandler);
   }
 
   @Bean
@@ -337,7 +437,8 @@ public class AgenticAiConnectorsAutoConfiguration {
       value = "camunda.connector.agenticai.aiagent.job-worker.enabled",
       matchIfMissing = true)
   public AgentSubProcessV2Function aiAgentSubProcessV2Function(
+      AgentSubProcessExecutionContextFactory executionContextFactory,
       AgentSubProcessRequestHandler agentRequestHandler) {
-    return new AgentSubProcessV2Function(agentRequestHandler);
+    return new AgentSubProcessV2Function(executionContextFactory, agentRequestHandler);
   }
 }

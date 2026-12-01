@@ -149,6 +149,63 @@ class McpRemoteClientRegistryTest {
   }
 
   @Test
+  void createsStreamableHttpRemoteMcpClientWithoutTimeout() {
+    final var registry = new McpRemoteClientRegistry(createClientConfig(), clientFactory);
+
+    when(clientFactory.createClient(
+            CLIENT_ID.toString(),
+            new McpClientConfiguration(
+                true,
+                McpClientType.HTTP,
+                null,
+                new StreamableHttpMcpClientTransportConfiguration(
+                    STREAMABLE_HTTP_URL, HTTP_HEADERS, NO_AUTHENTICATION, null),
+                null,
+                null,
+                null,
+                null)))
+        .thenReturn(client);
+
+    final var resolvedClient =
+        registry.getClient(
+            CLIENT_ID,
+            new StreamableHttpMcpRemoteClientTransportConfiguration(
+                new StreamableHttpMcpRemoteClientConnection(
+                    null, STREAMABLE_HTTP_URL, HTTP_HEADERS, null)),
+            false);
+
+    assertThat(resolvedClient).isNotNull().isSameAs(this.client);
+  }
+
+  @Test
+  void createsSseRemoteMcpClientWithoutTimeout() {
+    final var registry = new McpRemoteClientRegistry(createClientConfig(), clientFactory);
+
+    when(clientFactory.createClient(
+            CLIENT_ID.toString(),
+            new McpClientConfiguration(
+                true,
+                McpClientType.SSE,
+                null,
+                null,
+                new SseHttpMcpClientTransportConfiguration(
+                    SSE_URL, HTTP_HEADERS, NO_AUTHENTICATION, null),
+                null,
+                null,
+                null)))
+        .thenReturn(client);
+
+    final var resolvedClient =
+        registry.getClient(
+            CLIENT_ID,
+            new SseHttpMcpRemoteClientTransportConfiguration(
+                new SseHttpMcpRemoteClientConnection(null, SSE_URL, HTTP_HEADERS, null)),
+            false);
+
+    assertThat(resolvedClient).isNotNull().isSameAs(this.client);
+  }
+
+  @Test
   void returnsCachedValue() {
     final var registry = new McpRemoteClientRegistry(createClientConfig(), clientFactory);
 
@@ -184,7 +241,6 @@ class McpRemoteClientRegistryTest {
     // with cache disabled or size=0, getClient with cacheable=true still doesn't cache
     final var resolvedClient1 =
         registry.getClient(CLIENT_ID, STREAMABLE_HTTP_TRANSPORT_CONFIG, true);
-    Thread.sleep(Duration.ofMillis(10));
     final var resolvedClient2 =
         registry.getClient(CLIENT_ID, STREAMABLE_HTTP_TRANSPORT_CONFIG, true);
 
@@ -195,6 +251,31 @@ class McpRemoteClientRegistryTest {
     // verify clients are created twice
     verify(clientFactory, times(2))
         .createClient(CLIENT_ID.toString(), EXPECTED_STREAMABLE_HTTP_CLIENT_CONFIGURATION);
+
+    // neither client was ever put in the cache: a cache entry would be evicted and closed
+    // asynchronously, possibly while the caller still uses the client
+    assertThat(getCache(registry).asMap()).isEmpty();
+    verify(client, never()).close();
+    verify(client2, never()).close();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "true,3,true,true",
+    "true,3,false,false",
+    "false,3,true,false",
+    "true,0,true,false",
+    "false,0,true,false"
+  })
+  void cachesOnlyRequestedClientsAndOnlyWhenCachingIsEnabled(
+      boolean enabled, long maximumSize, boolean cacheable, boolean expected) {
+    final var registry =
+        new McpRemoteClientRegistry(
+            createClientConfig(
+                new ClientCacheConfiguration(enabled, maximumSize, Duration.ofMinutes(10))),
+            clientFactory);
+
+    assertThat(registry.shouldCache(cacheable)).isEqualTo(expected);
   }
 
   @Test

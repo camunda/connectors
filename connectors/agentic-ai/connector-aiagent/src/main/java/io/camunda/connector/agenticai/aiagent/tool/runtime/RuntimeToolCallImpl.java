@@ -1,0 +1,96 @@
+/*
+ * Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH
+ * under one or more contributor license agreements. Licensed under a proprietary license.
+ * See the License.txt file for more information. You may not use this file
+ * except in compliance with the proprietary license.
+ */
+package io.camunda.connector.agenticai.aiagent.tool.runtime;
+
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.module.SimpleModule;
+import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolCall;
+import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolException;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import java.io.IOException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class RuntimeToolCallImpl implements RuntimeToolCall {
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(RuntimeToolCallImpl.class);
+
+  private final String id;
+  private final String name;
+  private final Map<String, Object> arguments;
+  private final ObjectMapper argumentsMapper;
+
+  public RuntimeToolCallImpl(
+      String id, String name, Map<String, Object> arguments, ObjectMapper argumentsMapper) {
+    this.id = id;
+    this.name = name;
+    this.arguments = Collections.unmodifiableMap(new LinkedHashMap<>(arguments));
+    this.argumentsMapper = argumentsMapper;
+  }
+
+  /**
+   * A copy of the mapper that binds the arguments of a call. It ignores arguments the type has no
+   * property for, as a model sends them now and then, and hands an {@link AgentDocumentId} on as
+   * the object it is, so that it binds to a property of the type {@link AgentDocumentId} and to a
+   * property of the type {@link Object} alike, instead of as the string it is serialized to.
+   */
+  public static ObjectMapper argumentsMapper(ObjectMapper objectMapper) {
+    return objectMapper
+        .copy()
+        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .registerModule(new SimpleModule().addSerializer(new AgentDocumentIdAsObjectSerializer()));
+  }
+
+  @Override
+  public String id() {
+    return id;
+  }
+
+  @Override
+  public String name() {
+    return name;
+  }
+
+  @Override
+  public Map<String, Object> arguments() {
+    return arguments;
+  }
+
+  @Override
+  public <A> A argumentsAs(Class<A> type) {
+    try {
+      return argumentsMapper.convertValue(arguments, type);
+    } catch (IllegalArgumentException e) {
+      LOGGER.debug(
+          "The arguments of the call '{}' of the tool '{}' do not fit {}", id, name, type, e);
+      throw new RuntimeToolException("Invalid arguments for tool '%s'.".formatted(name), e);
+    }
+  }
+
+  private static final class AgentDocumentIdAsObjectSerializer
+      extends JsonSerializer<AgentDocumentId> {
+
+    @Override
+    public Class<AgentDocumentId> handledType() {
+      return AgentDocumentId.class;
+    }
+
+    @Override
+    public void serialize(AgentDocumentId id, JsonGenerator gen, SerializerProvider provider)
+        throws IOException {
+      // convertValue writes to a token buffer, which keeps the object as an embedded value
+      gen.writeEmbeddedObject(id);
+    }
+  }
+}

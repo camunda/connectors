@@ -44,7 +44,9 @@ import io.camunda.connector.http.rest.model.HttpJsonRequest;
       "groupSetCookieHeaders",
       "ignoreNullValues",
       "followRedirects",
-      "authenticationConfiguration"
+      "authenticationConfiguration",
+      "serviceAuthenticationConfiguration",
+      "relativeUrl"
     },
     type = HttpJsonFunction.TYPE)
 @ElementTemplate(

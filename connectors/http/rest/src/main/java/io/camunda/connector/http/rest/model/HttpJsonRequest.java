@@ -21,7 +21,9 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty.PropertyT
 import io.camunda.connector.http.base.model.HttpCommonRequest;
 import io.camunda.connector.http.base.model.auth.Authentication;
 import io.camunda.connector.http.base.model.auth.RestAuthenticationConfiguration;
+import io.camunda.connector.http.base.model.auth.ServiceAuthenticationConfiguration;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 
 public class HttpJsonRequest extends HttpCommonRequest {
 
@@ -48,6 +50,26 @@ public class HttpJsonRequest extends HttpCommonRequest {
   }
 
   /**
+   * The credential bound by the templates of connectors that wrap {@code http-json} for one known
+   * service. It is not offered by the generic REST template, so the generator must not emit a
+   * chooser for it; those connectors' own templates declare the chooser and the credential type.
+   * The explicit {@code type} makes the generator treat the field as a leaf, which is what lets
+   * {@code ignore} apply instead of the credential's fields being expanded.
+   */
+  @TemplateProperty(ignore = true, type = PropertyType.Hidden)
+  @Valid
+  private ServiceAuthenticationConfiguration serviceAuthenticationConfiguration;
+
+  public ServiceAuthenticationConfiguration getServiceAuthenticationConfiguration() {
+    return serviceAuthenticationConfiguration;
+  }
+
+  public void setServiceAuthenticationConfiguration(
+      ServiceAuthenticationConfiguration serviceAuthenticationConfiguration) {
+    this.serviceAuthenticationConfiguration = serviceAuthenticationConfiguration;
+  }
+
+  /**
    * Per-connector consumption of the bound authentication credential: when a credential
    * (configuration) is bound, its authentication takes precedence; the inline authentication is the
    * fallback. Per-field inline override is not modeled because authentication is a whole object.
@@ -57,7 +79,30 @@ public class HttpJsonRequest extends HttpCommonRequest {
     if (authenticationConfiguration != null) {
       return authenticationConfiguration.authentication();
     }
+    if (serviceAuthenticationConfiguration != null) {
+      return serviceAuthenticationConfiguration.authentication();
+    }
     return super.getAuthentication();
+  }
+
+  /**
+   * The part of the URL after the base URL held by a bound service credential. It must start with a
+   * slash, so that it can only extend the path of the base URL, never its host. The credential's
+   * base URL has its trailing slashes removed, so the two are simply concatenated. Templates of
+   * connectors whose credential carries the base (a ServiceNow instance, a Databricks host, ...)
+   * send this instead of an absolute {@code url} once a credential is chosen. Like the credential
+   * itself, it is not offered by the generic REST template.
+   */
+  @TemplateProperty(ignore = true)
+  @Pattern(regexp = "^/.*", message = "Must start with '/'")
+  private String relativeUrl;
+
+  public String getRelativeUrl() {
+    return relativeUrl;
+  }
+
+  public void setRelativeUrl(String relativeUrl) {
+    this.relativeUrl = relativeUrl == null || relativeUrl.isBlank() ? null : relativeUrl;
   }
 
   /**
@@ -66,7 +111,8 @@ public class HttpJsonRequest extends HttpCommonRequest {
    * who sets an inline URL on the task means it. Binding the credential and pointing the task
    * elsewhere are both decisions of the same author, so no origin check constrains the override -
    * for an OAuth credential, which need not carry a URL at all, the inline value is often the only
-   * source.
+   * source. As for the authentication, a bound REST credential takes precedence over a service
+   * credential, so the URL and the authentication never come from different credentials.
    */
   @Override
   public String getUrl() {
@@ -74,6 +120,14 @@ public class HttpJsonRequest extends HttpCommonRequest {
     if (inlineUrl != null && !inlineUrl.isBlank()) {
       return inlineUrl;
     }
-    return authenticationConfiguration != null ? authenticationConfiguration.url() : null;
+    if (authenticationConfiguration != null) {
+      return authenticationConfiguration.url();
+    }
+    if (serviceAuthenticationConfiguration != null
+        && serviceAuthenticationConfiguration.baseUrl() != null
+        && relativeUrl != null) {
+      return serviceAuthenticationConfiguration.baseUrl() + relativeUrl;
+    }
+    return null;
   }
 }

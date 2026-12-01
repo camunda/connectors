@@ -15,56 +15,63 @@ import io.camunda.connector.agenticai.aiagent.model.tool.AdHocToolElement;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.request.AgentSubProcessRequestData;
 import io.camunda.connector.agenticai.aiagent.request.AgentSubProcessResponseConfiguration;
-import io.camunda.connector.agenticai.aiagent.request.AgentSubProcessV1Request;
+import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.api.outbound.JobContext;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 public class AgentSubProcessExecutionContext implements AgentExecutionContext {
   private final JobContext jobContext;
+  private final DocumentFactory documentFactory;
   private final AgentSubProcessRequestData data;
   private final AgentContext initialAgentContext;
   private final List<ToolCallResult> initialToolCallResults;
   private final List<AdHocToolElement> toolElements;
   private final AgentConfiguration configuration;
-
-  public AgentSubProcessExecutionContext(
-      final JobContext jobContext, final AgentSubProcessV1Request request) {
-    this(
-        jobContext,
-        request.data(),
-        request.agentContext(),
-        request.toolCallResults(),
-        request.toolElements(),
-        request.provider());
-  }
+  private final List<String> newInstanceFeatures;
 
   public AgentSubProcessExecutionContext(
       JobContext jobContext,
+      DocumentFactory documentFactory,
       AgentSubProcessRequestData data,
       AgentContext initialAgentContext,
       List<ToolCallResult> initialToolCallResults,
       List<AdHocToolElement> toolElements,
-      ChatModelConfiguration chatModel) {
+      ChatModelConfiguration chatModel,
+      List<String> newInstanceFeatures) {
     this.jobContext = jobContext;
+    this.documentFactory = documentFactory;
     this.data = data;
     this.initialAgentContext = initialAgentContext;
     this.initialToolCallResults = initialToolCallResults;
     this.toolElements = toolElements;
+    this.newInstanceFeatures = newInstanceFeatures;
     this.configuration =
         new AgentConfiguration(
             chatModel,
             data.systemPrompt(),
             data.userPrompt(),
+            data.documents(),
             data.memory(),
             data.limits(),
             data.events(),
-            data.response());
+            data.response(),
+            List.of());
   }
 
   @Override
   public JobContext jobContext() {
     return jobContext;
+  }
+
+  @Override
+  public DocumentFactory documentFactory() {
+    return documentFactory;
+  }
+
+  @Override
+  public List<String> newInstanceFeatures() {
+    return newInstanceFeatures;
   }
 
   @Override

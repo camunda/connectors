@@ -10,10 +10,10 @@ import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.De
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.DiscoverTools;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.ReadyToConverse;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceClient;
-import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceKey;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
+import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetadata;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
@@ -72,8 +72,9 @@ public class AgentInitializerImpl implements AgentInitializer {
   }
 
   /**
-   * Builds the initial agent context for a new agent, provisioning an agent instance on the engine
-   * when the job carries a non-blank {@code agentDefinitionKey} custom header.
+   * Builds the initial agent context for a new agent, which is created with the current features
+   * (see {@link AgentContext#features()}), provisioning an agent instance on the engine when the
+   * job carries a non-blank {@code agentDefinitionKey} custom header.
    */
   private AgentContext createAgentContext(AgentExecutionContext executionContext) {
     final var jobContext = executionContext.jobContext();
@@ -82,13 +83,15 @@ public class AgentInitializerImpl implements AgentInitializer {
     if (hasAgentDefinitionKeyHeader(jobContext)) {
       final var agentInstanceKey = provisionAgentInstance(executionContext);
       LOGGER.debug("Created agent instance {}", agentInstanceKey.value());
-      metadata = metadata.withAgentInstanceKey(agentInstanceKey.value());
+      metadata = metadata.withAgentInstanceKey(agentInstanceKey);
     } else {
       LOGGER.warn(
           "Skipping agent instance creation: element was not marked with an agent definition");
     }
 
-    return AgentContext.empty().withMetadata(metadata);
+    return AgentContext.empty()
+        .withMetadata(metadata)
+        .withFeatures(executionContext.newInstanceFeatures());
   }
 
   private boolean hasAgentDefinitionKeyHeader(JobContext jobContext) {
@@ -137,7 +140,7 @@ public class AgentInitializerImpl implements AgentInitializer {
       AgentContext agentContext,
       List<ToolCallResult> initialToolCallResults) {
     // add ad-hoc tool definitions to agent context
-    final var adHocToolsSchema = toolsResolver.loadAdHocToolsSchema(executionContext, agentContext);
+    final var adHocToolsSchema = toolsResolver.loadAdHocToolsSchema(executionContext);
     agentContext = agentContext.withToolDefinitions(adHocToolsSchema.toolDefinitions());
 
     if (CollectionUtils.isEmpty(adHocToolsSchema.gatewayToolDefinitions())) {

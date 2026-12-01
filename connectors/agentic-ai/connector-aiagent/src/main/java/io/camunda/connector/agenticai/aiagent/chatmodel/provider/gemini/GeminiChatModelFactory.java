@@ -75,6 +75,12 @@ public class GeminiChatModelFactory implements ChatModelFactory {
   private static final String GOOGLE_CLOUD_PLATFORM_SCOPE =
       "https://www.googleapis.com/auth/cloud-platform";
 
+  /**
+   * The SDK defaults the Gemini API to {@code v1} since 2.0. The provider uses {@code v1beta}, the
+   * version it was built and tested against.
+   */
+  private static final String GEMINI_API_VERSION = "v1beta";
+
   private static final String DEFAULT_GEMINI_API_BASE_URL =
       "https://generativelanguage.googleapis.com";
 
@@ -117,6 +123,9 @@ public class GeminiChatModelFactory implements ChatModelFactory {
     final var httpOptionsBuilder = HttpOptions.builder();
     if (endpointOverride != null) {
       httpOptionsBuilder.baseUrl(endpointOverride);
+    }
+    if (backend instanceof GeminiApiBackend) {
+      httpOptionsBuilder.apiVersion(GEMINI_API_VERSION);
     }
     httpOptionsBuilder.timeout(toGeminiTimeoutMillis(timeout));
 
@@ -167,11 +176,10 @@ public class GeminiChatModelFactory implements ChatModelFactory {
   /**
    * Resolves the host the SDK will actually target, so the proxy can be skipped when it matches a
    * configured non-proxy host pattern. {@code com.google.genai.types.ProxyOptions} -- the SDK's own
-   * proxy mechanism, which does understand a bypass list, see the v1 Vertex AI provider's {@code
-   * ChatModelHttpProxySupport#createGoogleGenAiProxyOptions} -- is never used here, because
-   * supplying a {@code customHttpClient} (required for the timeout/streaming behavior documented on
-   * {@link #CONNECT_TIMEOUT}) makes the SDK ignore it entirely, so the same bypass has to be
-   * reimplemented against the raw OkHttp client instead.
+   * proxy mechanism, which has no bypass list -- is never used here, because supplying a {@code
+   * customHttpClient} (required for the timeout/streaming behavior documented on {@link
+   * #CONNECT_TIMEOUT}) makes the SDK ignore it entirely, so the proxy and its bypass are applied to
+   * the raw OkHttp client instead.
    */
   private static String resolveTargetHost(
       GeminiBackend backend, @Nullable String endpointOverride) {

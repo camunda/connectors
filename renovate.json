@@ -60,6 +60,23 @@
       "automerge": true
     },
     {
+      "description": "Automerge major updates too (as separate PRs, not grouped) once CI is green, on main only, for all managers including github-actions. Major updates on stable/* branches are disabled by the rule below. Rules below that disable updates (per-package major holds and the io.camunda* hold on stable/*) still apply.",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Do not raise major updates on stable/* branches. Majors are only for main; they risk breaking the stable lines and flooded the repo when this rule was dropped in #10136.",
+      "matchBaseBranches": [
+        "stable/*"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
       "matchManagers": [
         "maven",
         "dockerfile"
@@ -81,26 +98,6 @@
         "pinDigest"
       ],
       "automerge": true
-    },
-    {
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "major",
-        "minor",
-        "patch"
-      ],
-      "automerge": false
-    },
-    {
-      "matchBaseBranches": [
-        "stable/*"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "enabled": false
     },
     {
       "matchBaseBranches": [
@@ -165,6 +162,23 @@
       "enabled": false
     },
     {
+      "description": "Disable major version updates for anthropic-java — 3.x sends Anthropic API version 2026-10-21 by default, in which the temperature, top_p and top_k request parameters are removed (a request that sends any of them returns a 400 error). The AI Agent connector still exposes these parameters for models that accept them, so they cannot be dropped while the old API version and those models need to be supported. Tracked in camunda/connectors#10236. Re-enable once the parameters can be removed from the connector configuration.",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "matchPackageNames": [
+        "com.anthropic:anthropic-java*"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Keep the Connectors images on an LTS JDK. Non-LTS releases lose upstream security updates within six months, and release branches are cut from main, so a non-LTS base on main ends up shipped unsupported (see camunda/connectors#10560). Since JDK 21 an LTS ships every four releases (21, 25, 29, 33, ...), i.e. every major that is 1 modulo 4. The regex allows only those two-digit majors: an even tens digit with units 1, 5 or 9, or an odd tens digit with units 3 or 7. Minor, patch and digest updates within an LTS line still apply.",
+      "matchPackageNames": [
+        "reg.mini.dev/1212/openjre-base"
+      ],
+      "allowedVersions": "/^v([2468][159]|[3579][37])\\./"
+    },
+    {
         "description": "kafka-clients: stay on the Apache versioning track. The Confluent Platform builds (-ce/-ccs/-cp suffixes, e.g. 8.2.1-ce) are republished under the same org.apache.kafka coordinates via artifacts.camunda.com and must not be treated as upgrades to the Apache releases (x.y.z).",
         "matchPackageNames": [
           "org.apache.kafka:kafka-clients"
@@ -179,6 +193,36 @@
       "enabled": false
     },
     {
+      "description": "google-auth-library 1.58.0 declares a compile dependency on com.google.api:api-common 2.74.0, which was never published to Maven Central. On stable/8.8, connector-commons/http-client uses the auth library without importing libraries-bom, so nothing manages api-common down to a published version and dependency resolution fails. Skip only this release on stable/8.8; later ones should reference a published api-common. Renovate reads this file from the default branch, so the rule has to live here (see camunda/connectors#10429).",
+      "matchBaseBranches": [
+        "stable/8.8"
+      ],
+      "matchPackageNames": [
+        "com.google.auth:google-auth-library-oauth2-http"
+      ],
+      "allowedVersions": "!/^1\\.58\\.0$/"
+    },
+    {
+      "description": "hibernate-validator 9.2 pulls in hibernate-accessor, a multi-release jar whose pre-Java-24 classes need io.smallrye:smallrye-classfile, which it does not declare. The stable/8.8 bundle is built with maven-shade-plugin, which drops the Multi-Release manifest entry, so the JVM loads those classes and the runtime fails to start with NoClassDefFoundError: io/smallrye/classfile/ClassFileElement (INC-9269, camunda/connectors#10721). stable/8.9 and later use Spring Boot repackaging and are unaffected. Keep stable/8.8 on 9.1.x. Renovate reads this file from the default branch, so the rule has to live here.",
+      "matchBaseBranches": [
+        "stable/8.8"
+      ],
+      "matchPackageNames": [
+        "org.hibernate.validator:hibernate-validator"
+      ],
+      "allowedVersions": "<9.2.0"
+    },
+    {
+      "description": "Keep Spring Boot on 4.1.x on stable/8.9. Spring Boot 4.2 removed org.springframework.boot.env.EnvironmentPostProcessor, and camunda-spring-boot-starter 8.9.x up to and including 8.9.29 still registers CamundaClientPropertiesPostProcessor under that key, so on 4.2 an OIDC setup without an explicit camunda.client.auth.method silently runs without credentials (camunda/connectors#10745). stable/8.9's parent/pom.xml has an enforcer guard for this, and every grouped 8.9 PR that bumped to 4.2.0 went red on it (camunda/connectors#10787). Remove this rule, and that guard, once stable/8.9's version.camunda includes the camunda/camunda#70542 backport (first starter release after 8.9.29). Renovate reads this file from the default branch, so the rule has to live here.",
+      "matchBaseBranches": [
+        "stable/8.9"
+      ],
+      "matchPackageNames": [
+        "org.springframework.boot:*"
+      ],
+      "allowedVersions": "<4.2.0"
+    },
+    {
       "description": "Disable minor/major updates for maven-surefire-plugin and maven-failsafe-plugin — 3.6.0 breaks the build in two ways. First, it removed the `hourly` RunOrder configured in parent/pom.xml, so every module fails at surefire:test before a single test runs. Second, once a supported runOrder is set, Byte Buddy can no longer self-attach its agent inside the forked JVM (\"Could not self-attach to current VM using external process\"), so System Stubs' EnvironmentVariableMocker and Mockito's inline MockMaker both fail to initialise — 390 errors in connector-runtime-core alone. Upgrading needs a real migration: a supported runOrder plus an explicit -javaagent (or surefire classloader settings) so the agent no longer relies on self-attach. Patch updates on the 3.5.x line are unaffected. maven-failsafe-plugin is listed because connectors-e2e-test-agentic-ai pins it to the same plugin.version.maven-surefire-plugin property, so leaving it unblocked would let Renovate bump the shared property through that dependency instead.",
       "matchUpdateTypes": [
         "major",
@@ -187,6 +231,50 @@
       "matchPackageNames": [
         "org.apache.maven.plugins:maven-surefire-plugin",
         "org.apache.maven.plugins:maven-failsafe-plugin"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "LangChain4j community modules are built against one LangChain4j core release (1.x.y-betaN needs core 1.x.y), so version.langchain4j-community must move together with version.langchain4j. Group them in one PR without automerge, so a core bump that arrives before the matching community release is reviewed instead of merged.",
+      "matchPackageNames": [
+        "dev.langchain4j:langchain4j-bom",
+        "/^dev\\.langchain4j:langchain4j-community-/"
+      ],
+      "groupName": "langchain4j",
+      "automerge": false
+    },
+    {
+      "description": "LangChain4j community modules are only published as beta versions; without this, Renovate never moves them to the next core release's beta.",
+      "matchPackageNames": [
+        "/^dev\\.langchain4j:langchain4j-community-/"
+      ],
+      "ignoreUnstable": false
+    },
+    {
+      "description": "Disable minor/patch updates for the A2A Java SDK — 0.3.4 (published to Maven Central without the .Final suffix) changed A2AHttpClient's getAsyncSSE/postAsyncSSE to take Consumer<ServerSentEvent> instead of Consumer<String> and removed Task.TYPE_REFERENCE, so the agentic-ai CustomJdkA2AHttpClient and A2aClientWebhookExecutable no longer compile. Upgrading needs a code migration of our forked JDK HTTP client's SSE handling. Re-enable once that lands.",
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "matchPackageNames": [
+        "io.github.a2asdk:**"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Disable minor/major updates for the Google Cloud libraries-bom in parent/pom.xml on stable/8.7 — 26.91.0's gax-httpjson calls NetHttpTransport.Builder.setSecurityProvider, which only exists in google-http-client 2.2.0+, but stable/8.6 and stable/8.7 deliberately stay on google-http-client 1.45.2 (see the google-http-client rule above). connector-google-gemini's vertexai tests fail with NoSuchMethodError. secret-providers/pom.xml has its own independently-versioned libraries-bom and is unaffected.",
+      "matchBaseBranches": [
+        "stable/8.7"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "matchPackageNames": [
+        "com.google.cloud:libraries-bom"
+      ],
+      "matchFileNames": [
+        "parent/pom.xml"
       ],
       "enabled": false
     }

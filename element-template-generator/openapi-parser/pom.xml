@@ -15,7 +15,7 @@
   <packaging>jar</packaging>
 
   <properties>
-    <version.swagger-parser>2.1.48</version.swagger-parser>
+    <version.swagger-parser>2.1.49</version.swagger-parser>
     <version.swagger-models>3.0.0</version.swagger-models>
   </properties>
 
@@ -59,6 +59,11 @@
     <dependency>
       <groupId>com.fasterxml.jackson.dataformat</groupId>
       <artifactId>jackson-dataformat-yaml</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>com.jayway.jsonpath</groupId>
+      <artifactId>json-path</artifactId>
     </dependency>
 
     <dependency>

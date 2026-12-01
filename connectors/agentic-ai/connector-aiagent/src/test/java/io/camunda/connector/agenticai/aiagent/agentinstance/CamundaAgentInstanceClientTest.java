@@ -12,6 +12,7 @@ import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_AGENT_INSTANCE_UPDATE_FAILED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
@@ -25,7 +26,10 @@ import io.camunda.client.CamundaClient;
 import io.camunda.client.api.ProblemDetail;
 import io.camunda.client.api.command.AgentInstanceHistoryContent;
 import io.camunda.client.api.command.AgentInstanceHistoryItem;
+import io.camunda.client.api.command.AgentInstanceHistoryMetrics;
+import io.camunda.client.api.command.AgentInstanceHistoryToolCall;
 import io.camunda.client.api.command.AgentInstanceUpdateStatus;
+import io.camunda.client.api.command.AgentTool;
 import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.client.api.command.CreateAgentInstanceCommandStep1;
 import io.camunda.client.api.command.CreateAgentInstanceCommandStep1.CreateAgentInstanceCommandStep2;
@@ -40,12 +44,19 @@ import io.camunda.client.api.command.UpdateAgentInstanceCommandStep1.UpdateAgent
 import io.camunda.client.api.response.CreateAgentInstanceResponse;
 import io.camunda.client.api.search.enums.AgentInstanceHistoryRole;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn;
+import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
+import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics.TokenUsage;
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageUtil;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -58,7 +69,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
-import io.camunda.connector.agenticai.aiagent.request.v1.OpenAiProviderConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiApi.OpenAiCompletionsApi;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiBackend;
@@ -69,11 +80,18 @@ import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiCustomEndpointAuthentication.ApiKeyAuthentication;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.common.retry.RetriesProperties;
+import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
+import io.camunda.connector.agenticai.testutil.TestDocuments;
+import io.camunda.connector.api.document.DocumentCreationRequest;
+import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.error.ConnectorRetryException;
 import io.camunda.connector.api.outbound.JobContext;
+import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
+import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import io.camunda.connector.runtime.tenant.PhysicalTenantClientSelector;
 import io.camunda.connector.runtime.test.outbound.TestJobContext;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -100,6 +118,11 @@ class CamundaAgentInstanceClientTest {
   private static final RetriesProperties RETRIES_CONFIGURATION =
       new RetriesProperties(4, Duration.ofSeconds(1));
 
+  private static final HistoryDocuments NEW_INSTANCE =
+      HistoryDocuments.of(
+          TestAgentExecutionContext.withLimits(),
+          AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON));
+
   private static final long ELEMENT_INSTANCE_KEY = 77L;
 
   private static final long JOB_KEY = 88L;
@@ -107,6 +130,16 @@ class CamundaAgentInstanceClientTest {
   private static final long AGENT_INSTANCE_KEY = 999L;
 
   private static final String DEFAULT_LEASE_TOKEN = "lease-token-default";
+
+  private static OpenAiChatModelConfiguration openAiChatModel(String model) {
+    return new OpenAiChatModelConfiguration(
+        new OpenAiChatModelConfiguration.OpenAiConnection(
+            new OpenAiCompletionsApi(null),
+            new OpenAiApiBackend(
+                new OpenAiApiConnection("sk-test", null, null, null, null, null, null)),
+            new OpenAiChatModelConfiguration.OpenAiModel(model),
+            null));
+  }
 
   @Mock private CamundaClient camundaClient;
 
@@ -138,7 +171,8 @@ class CamundaAgentInstanceClientTest {
   @BeforeEach
   void setUp() {
     recordedSleeps = new ArrayList<>();
-    var historyMapper = new AgentInstanceHistoryMapper(gatewayToolHandlers);
+    var historyMapper =
+        new AgentInstanceHistoryMapper(gatewayToolHandlers, TestDocuments.objectHandleRenderer());
     var toolMapper = new AgentInstanceToolMapper(gatewayToolHandlers);
     client =
         new CamundaAgentInstanceClient(
@@ -169,7 +203,8 @@ class CamundaAgentInstanceClientTest {
                 selector,
                 RETRIES_CONFIGURATION,
                 recordedSleeps::add,
-                new AgentInstanceHistoryMapper(gatewayToolHandlers),
+                new AgentInstanceHistoryMapper(
+                    gatewayToolHandlers, TestDocuments.objectHandleRenderer()),
                 new AgentInstanceToolMapper(gatewayToolHandlers))
             .create(executionContext);
 
@@ -228,7 +263,7 @@ class CamundaAgentInstanceClientTest {
                 .isEqualTo(executionContext.configuration().fingerprint());
             assertThat(item.getLoopIteration()).isEqualTo(1);
             assertThat(item.getModel()).isEqualTo("gpt-4o");
-            assertThat(item.getProvider()).isEqualTo(OpenAiProviderConfiguration.OPENAI_ID);
+            assertThat(item.getProvider()).isEqualTo("openai/completions/openai-api");
             assertThat(item.getSystemPrompt())
                 .singleElement()
                 .isInstanceOfSatisfying(
@@ -592,9 +627,7 @@ class CamundaAgentInstanceClientTest {
         @Nullable Integer maxModelCalls,
         String model) {
       return new AgentConfiguration(
-              new OpenAiProviderConfiguration(
-                  new OpenAiProviderConfiguration.OpenAiConnection(
-                      null, null, new OpenAiProviderConfiguration.OpenAiModel(model, null))),
+              openAiChatModel(model),
               new PromptConfiguration.SystemPromptConfiguration(systemPrompt),
               null,
               null,
@@ -647,6 +680,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           configuration,
           null,
+          NEW_INSTANCE,
           userTurn("hi", configuration.fingerprint()),
           Optional.empty(),
           TURN_INGESTION_TIMESTAMP);
@@ -668,6 +702,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
           turn,
           Optional.of(precedingTurn(configuration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -698,6 +733,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLeaseToken("lease-token-abc"),
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(configuration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -721,6 +757,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(configuration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -748,6 +785,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
           userTurn("hi", configuration.fingerprint()),
           Optional.empty(),
           TURN_INGESTION_TIMESTAMP);
@@ -765,7 +803,7 @@ class CamundaAgentInstanceClientTest {
       // a CONFIGURATION item has no natural content of its own
       assertThat(configurationItem.getContent()).isEmpty();
       assertThat(configurationItem.getModel()).isEqualTo("gpt-4o");
-      assertThat(configurationItem.getProvider()).isEqualTo(OpenAiProviderConfiguration.OPENAI_ID);
+      assertThat(configurationItem.getProvider()).isEqualTo("openai/completions/openai-api");
       assertThat(configurationItem.getSystemPrompt())
           .singleElement()
           .isInstanceOfSatisfying(
@@ -782,6 +820,30 @@ class CamundaAgentInstanceClientTest {
     }
 
     @Test
+    void reportsTheRuntimeToolsWithoutAnElementIdNextToTheToolsOfTheProcess() {
+      givenUpdateCommand();
+      final var tools =
+          List.of(
+              ToolDefinition.builder().name("getWeather").description("d").build(),
+              ToolDefinition.runtime("acme_lookup", "d", Map.of()));
+      final var configuration = configuration("Be nice.", tools);
+
+      client.applyTurnStart(
+          TestAgentExecutionContext.withLimits(),
+          configuration,
+          AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
+          userTurn("hi", configuration.fingerprint()),
+          Optional.empty(),
+          TURN_INGESTION_TIMESTAMP);
+
+      verify(updateCommandStep4).history(historyCaptor.capture());
+      assertThat(historyCaptor.getValue().get(0).getTools())
+          .extracting(AgentTool::getName, AgentTool::getElementId)
+          .containsExactly(tuple("getWeather", "getWeather"), tuple("acme_lookup", null));
+    }
+
+    @Test
     void shouldPrependConfigurationItemWhenSystemPromptChanged() {
       givenUpdateCommand();
       final var previousConfiguration = configuration("Be nice.", List.of());
@@ -791,6 +853,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(previousConfiguration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -814,6 +877,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(previousConfiguration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -834,6 +898,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(previousConfiguration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -855,6 +920,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(previousConfiguration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -887,6 +953,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(previousConfiguration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -941,6 +1008,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
           turn,
           Optional.of(previousTurn),
           TURN_INGESTION_TIMESTAMP);
@@ -958,6 +1026,101 @@ class CamundaAgentInstanceClientTest {
                     assertThat(tc.getArguments())
                         .containsExactlyEntriesOf(Map.of("city", "Berlin")));
           });
+    }
+
+    @Test
+    void shouldReportRuntimeAndProcessResultsOfOneAssistantMessageAsToolResultsInCallOrder() {
+      givenUpdateCommand();
+      final var configuration = configuration("Be nice.", List.of());
+      final var runtimeCompletedAt = OffsetDateTime.parse("2026-07-02T09:59:40Z");
+      final var processCompletedAt = OffsetDateTime.parse("2026-07-02T09:59:50Z");
+      final var runtimeResult =
+          ToolCallResultContent.builder()
+              .id("runtime")
+              .name("acme_lookup")
+              .content(List.of(TextContent.textContent("Found the customer.")))
+              .completedAt(runtimeCompletedAt)
+              .build();
+      final var processResult =
+          ToolCallResultContent.builder()
+              .id("real")
+              .name("getWeather")
+              .elementId("getWeather")
+              .content(List.of(TextContent.textContent("sunny")))
+              .completedAt(processCompletedAt)
+              .build();
+      final var turn =
+          new AgentConversationTurn(
+              2,
+              List.of(
+                  ToolCallResultMessage.builder()
+                      .results(List.of(runtimeResult, processResult))
+                      .build()),
+              null,
+              AgentMetrics.empty(),
+              configuration.fingerprint());
+      final var previousTurn =
+          new AgentConversationTurn(
+              1,
+              List.of(),
+              AssistantMessage.builder()
+                  .toolCalls(
+                      List.of(
+                          ToolCall.builder()
+                              .id("runtime")
+                              .name("acme_lookup")
+                              .arguments(Map.of("customerId", "42"))
+                              .kind(ToolKind.RUNTIME)
+                              .build(),
+                          ToolCall.builder()
+                              .id("real")
+                              .name("getWeather")
+                              .arguments(Map.of("city", "Berlin"))
+                              .build()))
+                  .build(),
+              AgentMetrics.empty(),
+              configuration.fingerprint());
+
+      client.applyTurnStart(
+          TestAgentExecutionContext.withLimits(),
+          configuration,
+          AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
+          turn,
+          Optional.of(previousTurn),
+          TURN_INGESTION_TIMESTAMP);
+
+      verify(updateCommandStep4).history(historyCaptor.capture());
+      // the configuration is unchanged; each result is one item correlated to its own call
+      assertThat(historyCaptor.getValue())
+          .satisfiesExactly(
+              runtime -> {
+                assertThat(runtime.getRole()).isEqualTo(AgentInstanceHistoryRole.TOOL_RESULT);
+                assertThat(runtime.getHistoryItemId()).isEqualTo("runtime");
+                assertThat(runtime.getLoopIteration()).isEqualTo(2);
+                assertThat(runtime.getProducedAt()).isEqualTo(runtimeCompletedAt);
+                assertThat(runtime.getToolCalls())
+                    .singleElement()
+                    .satisfies(tc -> {
+                      assertThat(tc.getToolCallId()).isEqualTo("runtime");
+                      assertThat(tc.getToolName()).isEqualTo("acme_lookup");
+                      // a runtime tool call has no BPMN element
+                      assertThat(tc.getElementId()).isNull();
+                      assertThat(tc.getArguments())
+                          .containsExactlyEntriesOf(Map.of("customerId", "42"));
+                    });
+              },
+              real -> {
+                assertThat(real.getRole()).isEqualTo(AgentInstanceHistoryRole.TOOL_RESULT);
+                assertThat(real.getHistoryItemId()).isEqualTo("real");
+                assertThat(real.getProducedAt()).isEqualTo(processCompletedAt);
+                assertThat(real.getToolCalls())
+                    .singleElement()
+                    .satisfies(tc -> {
+                      assertThat(tc.getToolCallId()).isEqualTo("real");
+                      assertThat(tc.getElementId()).isEqualTo("getWeather");
+                    });
+              });
     }
 
     @Test
@@ -986,6 +1149,7 @@ class CamundaAgentInstanceClientTest {
                   TestAgentExecutionContext.withLimits(),
                   configuration,
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+                  NEW_INSTANCE,
                   turn,
                   Optional.empty(),
                   TURN_INGESTION_TIMESTAMP))
@@ -1094,6 +1258,17 @@ class CamundaAgentInstanceClientTest {
 
     @Captor private ArgumentCaptor<List<AgentInstanceHistoryItem>> historyCaptor;
 
+    private AgentConfiguration configuration() {
+      return new AgentConfiguration(
+          openAiChatModel("gpt-4o"),
+          new PromptConfiguration.SystemPromptConfiguration("Be nice."),
+          null,
+          null,
+          null,
+          null,
+          null);
+    }
+
     @Test
     void shouldSkipWhenAgentInstanceKeyIsNull() {
       final var previousTurn =
@@ -1107,7 +1282,10 @@ class CamundaAgentInstanceClientTest {
       client.applyToolCallResults(
           TestAgentExecutionContext.withLimits(),
           null,
-          List.of(ToolCallResult.builder().id("a").name("getWeather").build()),
+          NEW_INSTANCE,
+          List.of(
+              ToolCallResultContent.from(
+                  ToolCallResult.builder().id("a").name("getWeather").build())),
           previousTurn);
 
       verifyNoInteractions(camundaClient);
@@ -1143,7 +1321,8 @@ class CamundaAgentInstanceClientTest {
       client.applyToolCallResults(
           TestAgentExecutionContext.withLimits(),
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
-          List.of(arrivedResult),
+          NEW_INSTANCE,
+          List.of(ToolCallResultContent.from(arrivedResult)),
           previousTurn);
 
       verify(updateCommandStep2, never()).status(any());
@@ -1162,6 +1341,219 @@ class CamundaAgentInstanceClientTest {
     }
 
     @Test
+    void shouldWriteTheResultOfARuntimeToolAsTheSameItemInEveryWriteThatCarriesIt() {
+      givenUpdateCommand();
+      final var configuration = configuration();
+      final var completedAt = OffsetDateTime.parse("2026-07-02T09:59:40Z");
+      final var runtimeResult =
+          ToolCallResultContent.builder()
+              .id("runtime")
+              .name("acme_lookup")
+              .content(List.of(TextContent.textContent("Found the customer.")))
+              .completedAt(completedAt)
+              .build();
+      final var processResult =
+          ToolCallResultContent.builder()
+              .id("real")
+              .name("getWeather")
+              .elementId("getWeather")
+              .content(List.of(TextContent.textContent("sunny")))
+              .completedAt(OffsetDateTime.parse("2026-07-02T09:59:50Z"))
+              .build();
+      final var assistantTurn =
+          new AgentConversationTurn(
+              1,
+              List.of(),
+              AssistantMessage.builder()
+                  .toolCalls(
+                      List.of(
+                          ToolCall.builder()
+                              .id("runtime")
+                              .name("acme_lookup")
+                              .arguments(Map.of("customerId", "42"))
+                              .kind(ToolKind.RUNTIME)
+                              .build(),
+                          ToolCall.builder()
+                              .id("real")
+                              .name("getWeather")
+                              .arguments(Map.of("city", "Berlin"))
+                              .build()))
+                  .build(),
+              AgentMetrics.empty(),
+              configuration.fingerprint());
+      final var nextTurn =
+          new AgentConversationTurn(
+              2,
+              List.of(
+                  ToolCallResultMessage.builder()
+                      .results(List.of(runtimeResult, processResult))
+                      .build()),
+              null,
+              AgentMetrics.empty(),
+              configuration.fingerprint());
+
+      // one write carries the result of the runtime tool on its own
+      client.applyToolCallResults(
+          TestAgentExecutionContext.withLimits(),
+          AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
+          List.of(runtimeResult),
+          assistantTurn);
+      // the other write carries it together with the result of the process, with the turn start
+      client.applyTurnStart(
+          TestAgentExecutionContext.withLimits(),
+          configuration,
+          AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          NEW_INSTANCE,
+          nextTurn,
+          Optional.of(assistantTurn),
+          OffsetDateTime.parse("2026-07-02T10:00:00Z"));
+
+      verify(updateCommandStep4, times(2)).history(historyCaptor.capture());
+      final var alone = historyCaptor.getAllValues().get(0).getFirst();
+      final var merged = historyCaptor.getAllValues().get(1).getFirst();
+      // everything the engine's dedup by history item id would otherwise have to pick between
+      // is identical, so it is irrelevant which of the two writes it keeps
+      assertThat(alone.getHistoryItemId()).isEqualTo("runtime");
+      assertThat(alone.getLoopIteration()).isEqualTo(2);
+      assertThat(alone.getProducedAt()).isEqualTo(completedAt);
+      assertThat(merged).usingRecursiveComparison().isEqualTo(alone);
+    }
+
+    @Test
+    void shouldReportTheArgumentsOfACallAsTheModelSentThemInEveryWriteOfTheCall() {
+      givenUpdateCommand();
+      final var configuration = configuration();
+      final var document =
+          new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
+              .create(
+                  DocumentCreationRequest.from("content".getBytes(StandardCharsets.UTF_8))
+                      .contentType("text/plain")
+                      .fileName("report.txt")
+                      .build());
+      final var documentTag = "<doc id=\"" + AgentDocumentId.of(document) + "\" />";
+      final var firstDocuments =
+          AgentDocuments.empty()
+              .register(
+                  List.of(
+                      AgentDocument.of(
+                          document, AgentDocumentOrigin.toolCall("Download", "download"))));
+      final var laterDocuments =
+          firstDocuments.register(
+              List.of(
+                  AgentDocument.of(
+                      new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
+                          .create(
+                              DocumentCreationRequest.from("other".getBytes(StandardCharsets.UTF_8))
+                                  .fileName("other.txt")
+                                  .build()),
+                      AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
+      final var first =
+          new HistoryDocuments(
+              new DocumentHandling.Tracked(firstDocuments),
+              new DocumentRestorer(TestAgentExecutionContext.withLimits().documentFactory()));
+      final var later =
+          new HistoryDocuments(
+              new DocumentHandling.Tracked(laterDocuments),
+              new DocumentRestorer(TestAgentExecutionContext.withLimits().documentFactory()));
+
+      final var runtimeResult =
+          ToolCallResultContent.builder()
+              .id("runtime")
+              .name("acme_lookup")
+              .content(List.of(TextContent.textContent("Found the customer.")))
+              .completedAt(OffsetDateTime.parse("2026-07-02T09:59:40Z"))
+              .build();
+      final var assistantTurn =
+          new AgentConversationTurn(
+              1,
+              List.of(),
+              AssistantMessage.builder()
+                  .toolCalls(
+                      List.of(
+                          ToolCall.builder()
+                              .id("runtime")
+                              .name("acme_lookup")
+                              .arguments(Map.of("customerId", "42", "document", documentTag))
+                              .kind(ToolKind.RUNTIME)
+                              .build()))
+                  .build(),
+              AgentMetrics.empty(),
+              configuration.fingerprint());
+      final var nextTurn =
+          new AgentConversationTurn(
+              2,
+              List.of(ToolCallResultMessage.builder().results(List.of(runtimeResult)).build()),
+              null,
+              AgentMetrics.empty(),
+              configuration.fingerprint());
+      final var key = AgentInstanceKey.of(AGENT_INSTANCE_KEY);
+
+      client.applyTurnCompletion(
+          TestAgentExecutionContext.withLimits(),
+          key,
+          assistantTurn,
+          OffsetDateTime.parse("2026-07-02T09:59:30Z"),
+          AgentInstanceUpdateStatus.TOOL_CALLING);
+      client.applyToolCallResults(
+          TestAgentExecutionContext.withLimits(),
+          key,
+          first,
+          List.of(runtimeResult),
+          assistantTurn);
+      client.applyTurnStart(
+          TestAgentExecutionContext.withLimits(),
+          configuration,
+          key,
+          later,
+          nextTurn,
+          Optional.of(assistantTurn),
+          OffsetDateTime.parse("2026-07-02T10:00:00Z"));
+
+      verify(updateCommandStep4, times(3)).history(historyCaptor.capture());
+      final Map<String, Object> expectedArguments =
+          Map.of("customerId", "42", "document", documentTag);
+      final var expectedToolCall =
+          new AgentInstanceHistoryToolCall()
+              .toolCallId("runtime")
+              .toolName("acme_lookup")
+              .arguments(expectedArguments);
+      final var expectedAssistantItem =
+          new AgentInstanceHistoryItem()
+              .historyItemId(
+                  AgentInstanceHistoryItemIds.forMessage(assistantTurn.assistantMessage()))
+              .role(AgentInstanceHistoryRole.ASSISTANT)
+              .content(List.of())
+              .toolCalls(List.of(expectedToolCall))
+              .metrics(
+                  new AgentInstanceHistoryMetrics()
+                      .inputTokens(0)
+                      .outputTokens(0)
+                      .reasoningTokenCount(0)
+                      .cacheCreationTokenCount(0)
+                      .cacheReadTokenCount(0)
+                      .durationMs(0))
+              .producedAt(OffsetDateTime.parse("2026-07-02T09:59:30Z"))
+              .loopIteration(1);
+      final var expectedResultItem =
+          new AgentInstanceHistoryItem()
+              .historyItemId("runtime")
+              .role(AgentInstanceHistoryRole.TOOL_RESULT)
+              .content(List.of(AgentInstanceHistoryContent.text("Found the customer.")))
+              .toolCalls(List.of(expectedToolCall))
+              .producedAt(OffsetDateTime.parse("2026-07-02T09:59:40Z"))
+              .loopIteration(2);
+      // the engine keeps the first write of a history item id, the later write is identical
+      assertThat(historyCaptor.getAllValues())
+          .usingRecursiveComparison()
+          .isEqualTo(
+              List.of(
+                  List.of(expectedAssistantItem),
+                  List.of(expectedResultItem),
+                  List.of(expectedResultItem)));
+    }
+
+    @Test
     void shouldThrowWhenArrivedToolCallResultHasNoOriginatingToolCall() {
       final var previousTurn =
           new AgentConversationTurn(
@@ -1175,7 +1567,10 @@ class CamundaAgentInstanceClientTest {
               client.applyToolCallResults(
                   TestAgentExecutionContext.withLimits(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
-                  List.of(ToolCallResult.builder().id("orphan").name("getWeather").build()),
+                  NEW_INSTANCE,
+                  List.of(
+                      ToolCallResultContent.from(
+                          ToolCallResult.builder().id("orphan").name("getWeather").build())),
                   previousTurn))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("No originating tool call found")
@@ -1205,9 +1600,7 @@ class CamundaAgentInstanceClientTest {
 
     private AgentConfiguration configuration() {
       return new AgentConfiguration(
-          new OpenAiProviderConfiguration(
-              new OpenAiProviderConfiguration.OpenAiConnection(
-                  null, null, new OpenAiProviderConfiguration.OpenAiModel("gpt-4o", null))),
+          openAiChatModel("gpt-4o"),
           new PromptConfiguration.SystemPromptConfiguration("Be nice."),
           null,
           null,
@@ -1226,6 +1619,7 @@ class CamundaAgentInstanceClientTest {
                   TestAgentExecutionContext.withLimits(),
                   configuration(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+                  NEW_INSTANCE,
                   userMessageTurn(),
                   Optional.empty(),
                   TURN_INGESTION_TIMESTAMP))
@@ -1279,12 +1673,14 @@ class CamundaAgentInstanceClientTest {
               client.applyToolCallResults(
                   TestAgentExecutionContext.withLimits(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+                  NEW_INSTANCE,
                   List.of(
-                      ToolCallResult.builder()
-                          .id("a")
-                          .name("getWeather")
-                          .completedAt(TURN_INGESTION_TIMESTAMP)
-                          .build()),
+                      ToolCallResultContent.from(
+                          ToolCallResult.builder()
+                              .id("a")
+                              .name("getWeather")
+                              .completedAt(TURN_INGESTION_TIMESTAMP)
+                              .build())),
                   previousTurn))
           .isInstanceOfSatisfying(
               ConnectorRetryException.class, e -> assertThat(e.getRetries()).isEqualTo(0));
@@ -1317,6 +1713,7 @@ class CamundaAgentInstanceClientTest {
                   TestAgentExecutionContext.withLimits(),
                   configuration(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+                  NEW_INSTANCE,
                   userMessageTurn(),
                   Optional.empty(),
                   TURN_INGESTION_TIMESTAMP))
@@ -1338,6 +1735,7 @@ class CamundaAgentInstanceClientTest {
                   TestAgentExecutionContext.withLimits(),
                   configuration(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+                  NEW_INSTANCE,
                   userMessageTurn(),
                   Optional.empty(),
                   TURN_INGESTION_TIMESTAMP))
@@ -1378,10 +1776,7 @@ class CamundaAgentInstanceClientTest {
           new LimitsConfiguration(10), DEFAULT_LEASE_TOKEN, chatModel);
     }
 
-    private static final ChatModelConfiguration DEFAULT_CHAT_MODEL =
-        new OpenAiProviderConfiguration(
-            new OpenAiProviderConfiguration.OpenAiConnection(
-                null, null, new OpenAiProviderConfiguration.OpenAiModel("gpt-4o", null)));
+    private static final ChatModelConfiguration DEFAULT_CHAT_MODEL = openAiChatModel("gpt-4o");
 
     private final TestJobContext jobContext;
 
@@ -1416,6 +1811,16 @@ class CamundaAgentInstanceClientTest {
     @Override
     public JobContext jobContext() {
       return jobContext;
+    }
+
+    @Override
+    public DocumentFactory documentFactory() {
+      return TestDocuments.documentFactory();
+    }
+
+    @Override
+    public List<String> newInstanceFeatures() {
+      return TestAgentFeatures.DOCUMENT_REFERENCES_ON;
     }
 
     @Override

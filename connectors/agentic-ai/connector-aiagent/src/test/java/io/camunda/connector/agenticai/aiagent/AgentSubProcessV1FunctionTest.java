@@ -8,11 +8,12 @@ package io.camunda.connector.agenticai.aiagent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.camunda.connector.agenticai.aiagent.agent.AgentExecutionContextFactory;
 import io.camunda.connector.agenticai.aiagent.agent.AgentSubProcessExecutionContext;
 import io.camunda.connector.agenticai.aiagent.agent.AgentSubProcessRequestHandler;
+import io.camunda.connector.agenticai.aiagent.model.request.DocumentsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.AgentSubProcessRequestData;
@@ -62,6 +63,7 @@ class AgentSubProcessV1FunctionTest {
           null,
           null,
           null,
+          null,
           null);
 
   private static final AgentSubProcessV1Request REQUEST =
@@ -81,28 +83,20 @@ class AgentSubProcessV1FunctionTest {
   }
 
   @Test
-  void routesThroughNativeProviderWhenSwitchIsEnabled() throws Exception {
+  void routesThroughNativeProvider() throws Exception {
     when(providerConfigurationMapper.map(V1_PROVIDER)).thenReturn(V2_PROVIDER);
     var function =
-        new AgentSubProcessV1Function(agentRequestHandler, providerConfigurationMapper, true);
+        new AgentSubProcessV1Function(
+            new AgentExecutionContextFactory(null, providerConfigurationMapper),
+            agentRequestHandler);
 
     function.execute(context);
 
     verify(agentRequestHandler).handleRequest(executionContextCaptor.capture());
     var chatModel = executionContextCaptor.getValue().configuration().chatModel();
     assertThat(chatModel).isInstanceOf(AnthropicChatModelConfiguration.class).isSameAs(V2_PROVIDER);
-  }
-
-  @Test
-  void keepsV1ProviderConfigurationWhenSwitchIsDisabled() throws Exception {
-    var function =
-        new AgentSubProcessV1Function(agentRequestHandler, providerConfigurationMapper, false);
-
-    function.execute(context);
-
-    verify(agentRequestHandler).handleRequest(executionContextCaptor.capture());
-    verifyNoInteractions(providerConfigurationMapper);
-    var chatModel = executionContextCaptor.getValue().configuration().chatModel();
-    assertThat(chatModel).isSameAs(V1_PROVIDER);
+    assertThat(executionContextCaptor.getValue().newInstanceFeatures()).isEmpty();
+    assertThat(executionContextCaptor.getValue().configuration().documents())
+        .isEqualTo(DocumentsConfiguration.REFERENCES_OFF);
   }
 }
