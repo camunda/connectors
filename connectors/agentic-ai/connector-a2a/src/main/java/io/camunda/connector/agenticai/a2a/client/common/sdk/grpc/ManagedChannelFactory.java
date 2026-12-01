@@ -6,19 +6,32 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk.grpc;
 
+import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.grpc.HttpConnectProxiedSocketAddress;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 
-/** Factory that creates and tracks gRPC channels, providing cleanup functionality. */
+/**
+ * Factory that creates and tracks gRPC channels, providing cleanup functionality. The channels
+ * connect through the HTTP proxy configured for the scheme of the channel (https with TLS, http
+ * without), unless the target host is a non-proxy host.
+ */
 public class ManagedChannelFactory implements AutoCloseable {
   private final boolean useTls;
+  private final AgenticAiHttpProxySupport proxySupport;
   private final List<ManagedChannel> createdChannels;
 
-  public ManagedChannelFactory(boolean useTls) {
+  public ManagedChannelFactory(boolean useTls, AgenticAiHttpProxySupport proxySupport) {
     this.useTls = useTls;
+    this.proxySupport = proxySupport;
     this.createdChannels = new ArrayList<>();
   }
 
@@ -29,7 +42,7 @@ public class ManagedChannelFactory implements AutoCloseable {
    * @return the created channel
    */
   public ManagedChannel create(String target) {
-    var builder = ManagedChannelBuilder.forTarget(target);
+    var builder = ManagedChannelBuilder.forTarget(target).proxyDetector(this::detectProxy);
     if (useTls) {
       builder = builder.useTransportSecurity();
     } else {
@@ -38,6 +51,26 @@ public class ManagedChannelFactory implements AutoCloseable {
     ManagedChannel channel = builder.build();
     createdChannels.add(channel);
     return channel;
+  }
+
+  private @Nullable HttpConnectProxiedSocketAddress detectProxy(SocketAddress targetAddress) {
+    if (!(targetAddress instanceof InetSocketAddress target)
+        || NonProxyHosts.isNonProxyHost(target.getHostString())) {
+      return null;
+    }
+
+    final var scheme = useTls ? ProxyConfiguration.SCHEME_HTTPS : ProxyConfiguration.SCHEME_HTTP;
+    return proxySupport
+        .getProxyConfiguration()
+        .getProxyDetails(scheme)
+        .map(proxy ->
+            HttpConnectProxiedSocketAddress.newBuilder()
+                .setProxyAddress(new InetSocketAddress(proxy.host(), proxy.port()))
+                .setTargetAddress(target)
+                .setUsername(proxy.hasCredentials() ? proxy.user() : null)
+                .setPassword(proxy.hasCredentials() ? proxy.password() : null)
+                .build())
+        .orElse(null);
   }
 
   @Override
