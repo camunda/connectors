@@ -18,7 +18,7 @@ import io.camunda.connector.agenticai.aiagent.request.shared.TimeoutConfiguratio
 import io.camunda.connector.agenticai.aiagent.request.v2.AwsAuthentication;
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseConnection;
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseModel;
-import io.camunda.connector.agenticai.testutil.FakeProxyServer;
+import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
