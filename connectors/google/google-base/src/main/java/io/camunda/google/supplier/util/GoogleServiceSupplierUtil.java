@@ -25,11 +25,15 @@ import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.Set;
 
 public final class GoogleServiceSupplierUtil {
 
-  private static final URI GOOGLE_TOKEN_SERVER_URI =
-      URI.create("https://oauth2.googleapis.com/token");
+  // The current endpoint, and the one that older key files name. Both are Google's.
+  private static final Set<URI> GOOGLE_TOKEN_SERVER_URIS =
+      Set.of(
+          URI.create("https://oauth2.googleapis.com/token"),
+          URI.create("https://accounts.google.com/o/oauth2/token"));
 
   private GoogleServiceSupplierUtil() {}
 
@@ -66,17 +70,18 @@ public final class GoogleServiceSupplierUtil {
       credentials =
           ServiceAccountCredentials.fromStream(
               new ByteArrayInputStream(key.getBytes(StandardCharsets.UTF_8)));
-    } catch (IOException | IllegalArgumentException e) {
-      // the message of the library exception can quote parts of the key, so it is not propagated
+    } catch (IOException | RuntimeException e) {
+      // the message of the library exception can quote parts of the key, and a field of the wrong
+      // type surfaces as a ClassCastException, so any failure becomes the same message
       throw new IllegalArgumentException(
           "The service account key is not a valid service account JSON key");
     }
     // The key names the endpoint its token request is sent to, and the key is supplied by the
-    // user. Anything but Google's own endpoint would let a crafted key make the runtime send
+    // user. Anything but a Google endpoint would let a crafted key make the runtime send
     // requests to another host, and the error message would show the response.
-    if (!GOOGLE_TOKEN_SERVER_URI.equals(credentials.getTokenServerUri())) {
+    if (!GOOGLE_TOKEN_SERVER_URIS.contains(credentials.getTokenServerUri())) {
       throw new IllegalArgumentException(
-          "The service account key must use the Google token endpoint " + GOOGLE_TOKEN_SERVER_URI);
+          "The service account key must use a Google token endpoint: " + GOOGLE_TOKEN_SERVER_URIS);
     }
     return credentials;
   }

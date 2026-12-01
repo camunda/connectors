@@ -68,10 +68,14 @@ class GoogleServiceSupplierUtilTest {
         .containsExactly(DriveScopes.DRIVE);
   }
 
-  @Test
-  void serviceAccountKey_withGoogleTokenUri_isAccepted() {
-    var auth =
-        serviceAccountAuthentication(serviceAccountKey("https://oauth2.googleapis.com/token"));
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://oauth2.googleapis.com/token",
+        "https://accounts.google.com/o/oauth2/token"
+      })
+  void serviceAccountKey_withGoogleTokenUri_isAccepted(String tokenUri) {
+    var auth = serviceAccountAuthentication(serviceAccountKey(tokenUri));
 
     var credentials = GoogleServiceSupplierUtil.getCredentials(auth);
 
@@ -100,6 +104,21 @@ class GoogleServiceSupplierUtilTest {
     assertThatThrownBy(() -> GoogleServiceSupplierUtil.getCredentials(auth))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageNotContaining("SENSITIVE-KEY");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"type\":1}",
+        "{\"type\":\"service_account\",\"client_id\":1,\"client_email\":\"a@b.c\"}",
+        "{\"type\":\"service_account\",\"private_key\":12345}"
+      })
+  void serviceAccountKey_withWrongFieldTypes_failsWithTheFriendlyMessage(String key) {
+    var auth = serviceAccountAuthentication(key);
+
+    assertThatThrownBy(() -> GoogleServiceSupplierUtil.getCredentials(auth))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("The service account key is not a valid service account JSON key");
   }
 
   @Test

@@ -73,9 +73,10 @@ public record Authentication(
             secret = true,
             label = "Service account key (JSON)",
             tooltip =
-                "The JSON key of a Google service account. Share the Drive files, folders or"
-                    + " spreadsheets the connector should access with the service account's email"
-                    + " address. Domain-wide delegation is not supported.",
+                "The JSON key of a Google service account. The service account needs access to"
+                    + " what the connector uses: for Google Drive and Google Sheets, share the"
+                    + " files or folders with its email address; for Gemini, give it an IAM role"
+                    + " on the project. Domain-wide delegation is not supported.",
             group = "authentication",
             feel = FeelMode.optional,
             constraints = @PropertyConstraints(notEmpty = true),

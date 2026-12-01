@@ -123,7 +123,7 @@ class GoogleCredentialValidatorTest {
   }
 
   @Test
-  void errorWhenServiceAccountKeyIsMalformedAndDoesNotLeakKey() {
+  void invalidInputWhenServiceAccountKeyIsMalformedAndDoesNotLeakKey() {
     var serviceAccount =
         new Authentication(
             AuthenticationType.SERVICE_ACCOUNT, null, null, null, null, "SENSITIVE-KEY");
@@ -132,7 +132,7 @@ class GoogleCredentialValidatorTest {
     var result = validator.validate(config(serviceAccount));
 
     assertThat(result.status()).isEqualTo(Status.FAILURE);
-    assertThat(result.code()).isEqualTo("ERROR");
+    assertThat(result.code()).isEqualTo("INVALID_INPUT");
     assertThat(result.message()).doesNotContain("SENSITIVE-KEY");
   }
 
