@@ -1681,7 +1681,7 @@ release: bump both properties together in parent/pom.xml.
                 </execution>
               </executions>
               <configuration>
-                <excludeArtifacts>connector-runtime-bundle-saas,connector-runtime-bundle,connector-runtime-application,element-template-validator,agentic-ai-archunit-tests,agentic-ai-docs-lint</excludeArtifacts>
+                <excludeArtifacts>connector-runtime-bundle-saas,connector-runtime-bundle,connector-runtime-application,element-template-validator,agentic-ai-archunit-tests,agentic-ai-docs-lint,agentic-ai-test-support</excludeArtifacts>
               </configuration>
             </plugin>
           </plugins>

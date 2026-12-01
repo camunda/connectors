@@ -57,6 +57,7 @@
     <module>agentic-ai-bundle</module>
     <module>agentic-ai-archunit-tests</module>
     <module>agentic-ai-docs-lint</module>
+    <module>agentic-ai-test-support</module>
   </modules>
 
   <dependencyManagement>

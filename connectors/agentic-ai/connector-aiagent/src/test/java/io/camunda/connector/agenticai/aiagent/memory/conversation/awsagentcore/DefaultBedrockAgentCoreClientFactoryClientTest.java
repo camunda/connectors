@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.camunda.connector.agenticai.aiagent.proxy.aws.AwsSdkHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfiguration.AwsAgentCoreAuthentication.AwsStaticCredentialsAuthentication;
 import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfiguration.AwsAgentCoreMemoryStorageConfiguration;
-import io.camunda.connector.agenticai.testutil.FakeProxyServer;
+import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import org.junit.jupiter.api.Test;
 
 class DefaultBedrockAgentCoreClientFactoryClientTest {

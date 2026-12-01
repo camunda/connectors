@@ -189,6 +189,12 @@
       <artifactId>spring-boot-validation</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>io.camunda.connector.agenticai</groupId>
+      <artifactId>agentic-ai-test-support</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -203,6 +209,7 @@
                 <!-- needed on the compile classpath for the RecordBuilder annotation processor to
                      resolve the @AgenticAiRecord meta-annotation; no bytecode reference remains -->
                 <ignoredDependency>io.soabase.record-builder:record-builder-core</ignoredDependency>
+                <ignoredDependency>io.camunda.connector.agenticai:agentic-ai-test-support</ignoredDependency>
               </ignoredDependencies>
             </configuration>
           </execution>
