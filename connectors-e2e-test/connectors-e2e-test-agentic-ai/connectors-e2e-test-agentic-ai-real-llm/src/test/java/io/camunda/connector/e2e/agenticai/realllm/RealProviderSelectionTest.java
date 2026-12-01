@@ -358,6 +358,28 @@ class RealProviderSelectionTest {
             "google-gemini-vertex-ai-v2/gemini-3.8-flash");
   }
 
+  @Test
+  void shouldSelectTheFiveReplayRowsInAManualRunAndNoneInAVertexOrBedrockShard() {
+    setAllProviderCredentials();
+    environment.set("REAL_LLM_PROVIDER_GROUP", "");
+
+    assertThat(labels(RealProviderInvalidToolArgumentsReplayE2ETestIT.replayProviders()))
+        .containsExactlyInAnyOrder(
+            "openai-completions-v2/gpt-5.5",
+            "openai-responses-v2/gpt-6.1-sol",
+            "openai-foundry-completions-v2/gpt-5.5",
+            "openai-foundry-responses-v2/gpt-6.1-sol",
+            "mistral-v2/mistral-large-2512");
+
+    environment.set("REAL_LLM_PROVIDER_GROUP", "vertex");
+
+    assertThat(RealProviderInvalidToolArgumentsReplayE2ETestIT.replayProviders()).isEmpty();
+
+    environment.set("REAL_LLM_PROVIDER_GROUP", "bedrock");
+
+    assertThat(RealProviderInvalidToolArgumentsReplayE2ETestIT.replayProviders()).isEmpty();
+  }
+
   private void setAllProviderCredentials() {
     environment
         .set("OPENAI_API_KEY", "key")

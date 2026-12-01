@@ -125,7 +125,8 @@ abstract class RealProviderApiSmokeSupport {
     STRUCTURED_OUTPUT_WITH_TOOLS,
     REASONING,
     PROMPT_CACHING,
-    MULTIMODAL_USER_MESSAGE
+    MULTIMODAL_USER_MESSAGE,
+    INVALID_TOOL_ARGUMENTS_REPLAY
   }
 
   /**
@@ -573,7 +574,8 @@ abstract class RealProviderApiSmokeSupport {
                 Capability.STRUCTURED_OUTPUT_WITH_TOOLS, Map.of(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
                 Capability.PROMPT_CACHING, Map.of(),
-                Capability.REASONING, Map.of("provider.openai.api.responses.effort", "high"))),
+                Capability.REASONING, Map.of("provider.openai.api.responses.effort", "high"),
+                Capability.INVALID_TOOL_ARGUMENTS_REPLAY, Map.of())),
         // gpt-6-astra defaults to reasoning and rejects function tools on Chat Completions unless
         // reasoning_effort is "none". Keep the latest proven tool-capable model on this API family.
         openAiCompletionsV2(
@@ -582,7 +584,8 @@ abstract class RealProviderApiSmokeSupport {
                 Capability.STRUCTURED_OUTPUT, Map.of(),
                 Capability.STRUCTURED_OUTPUT_WITH_TOOLS, Map.of(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
-                Capability.PROMPT_CACHING, Map.of())),
+                Capability.PROMPT_CACHING, Map.of(),
+                Capability.INVALID_TOOL_ARGUMENTS_REPLAY, Map.of())),
         // An older model, on both API families, for completeness.
         openAiResponsesV2(
             "gpt-4.1",
@@ -606,14 +609,16 @@ abstract class RealProviderApiSmokeSupport {
                 Capability.STRUCTURED_OUTPUT_WITH_TOOLS, Map.of(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
                 Capability.PROMPT_CACHING, Map.of(),
-                Capability.REASONING, Map.of("provider.openai.api.responses.effort", "high"))),
+                Capability.REASONING, Map.of("provider.openai.api.responses.effort", "high"),
+                Capability.INVALID_TOOL_ARGUMENTS_REPLAY, Map.of())),
         openAiFoundryCompletionsV2(
             "gpt-5.5",
             Map.of(
                 Capability.STRUCTURED_OUTPUT, Map.of(),
                 Capability.STRUCTURED_OUTPUT_WITH_TOOLS, Map.of(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
-                Capability.PROMPT_CACHING, Map.of())),
+                Capability.PROMPT_CACHING, Map.of(),
+                Capability.INVALID_TOOL_ARGUMENTS_REPLAY, Map.of())),
         openAiFoundryResponsesV2(
             "gpt-4.1",
             Map.of(
@@ -636,7 +641,8 @@ abstract class RealProviderApiSmokeSupport {
             Map.of(
                 Capability.STRUCTURED_OUTPUT, Map.of(),
                 Capability.STRUCTURED_OUTPUT_WITH_TOOLS, Map.of(),
-                Capability.MULTIMODAL_USER_MESSAGE, Map.of())),
+                Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
+                Capability.INVALID_TOOL_ARGUMENTS_REPLAY, Map.of())),
         mistralV2(
             "mistral-medium-3-5",
             Map.of(
