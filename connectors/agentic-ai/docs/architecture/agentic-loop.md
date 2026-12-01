@@ -120,7 +120,7 @@ The loop operates as a distributed state machine between the connector runtime a
      into the turn. Before the model call, `ToolCallAdmission.compile` builds the validator of each offered
      tool in each round (for a gateway tool, `GatewayToolHandler.argumentsValidator`), and fails the job with `TOOL_INPUT_SCHEMA_INVALID` when a schema does not compile or a gateway handler throws. Before the ingest,
      `ToolCallAdmission.admit` admits the tool calls of the assistant message: each gets the kind
-     of its tool, or a rejection when the tool is not offered, its arguments do not match the input schema of the tool, or a document parameter is not a known document
+     of its tool, or a rejection when the tool is not offered, its arguments are not valid JSON, they do not match the input schema of the tool, or a document parameter is not a known document
      (see [What Happens When Tools Complete](#what-happens-when-tools-complete) and [Document parameters](../../connector-aiagent/docs/document-parameters.md)). If the result is a `ChatResult.Continuation`
      rather than `Completed`, the handler loops — persisting the round as its own turn and re-calling the model with no new
      input — until a `Completed` result ends the turn (see [`chat-model.md`](../../connector-aiagent/docs/chat-model.md#turn-based-continuation-loop)). The same happens when every
@@ -317,7 +317,11 @@ is a BPMN element, `RUNTIME` for a tool the agent executes itself ([Add a runtim
 call to the kind of the tool of its name in the tool list of the job (the tools of the process and the enabled runtime
 tools; for an instance without the feature, the tools of the process). A call whose name is not in the list gets a
 `rejection`, the error text that is its tool call result (`The tool '<name>' does not exist.`); its kind stays
-`PROCESS`. For an agent instance with the `documents` feature, a call of a tool of either kind with a document parameter
+`PROCESS`. A call that carries the `ToolCall.invalidJsonArguments` marker (the model sent its arguments as text that is
+not a JSON object) comes next. It is rejected with a text that holds the first 200 characters of the raw arguments and a fixed
+reason with a line and a column (`The arguments of this call were not valid JSON and were discarded. The tool did not run. You sent: <excerpt> (parser: <reason>). Call the tool again with the complete JSON object of its arguments.`),
+keeps its kind, and gets no schema check and no document resolution. This rejection applies with the argument check off.
+For an agent instance with the `documents` feature, a call of a tool of either kind with a document parameter
 ([Document parameters](../../connector-aiagent/docs/document-parameters.md)) whose value is not the handle of a known document is rejected the same way, with an error message that names
 the parameter, and keeps its kind. A call of a tool of the process, a runtime tool or a gateway tool whose arguments do not match the input
 schema of the tool is rejected with a text that names the tool, each parameter path and the failed rule, never a value

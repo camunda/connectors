@@ -22,6 +22,10 @@ and [ADR 018](../../docs/adr/018-document-flow.md); in short, an instance withou
 instance: the process never activates an element for the call of an unknown tool, so an instance that handed it to the
 process would wait for a result that never comes, and the engine raises no incident. This is a deliberate exception to
 gating a persisted shape on a feature.
+A tool call whose arguments the model sent as text that is not a JSON object carries a marker, `ToolCall.invalidJsonArguments`,
+for the job that received it. The marker is never persisted. The stored call has empty arguments, and the raw text sits
+under the key `invalidArguments` in the metadata entry of the provider that sent it, such as `metadata.openai.invalidArguments`.
+A stored call without the key replays its stored arguments.
 `RuntimeTools` and the conversation read the features from the `AgentContext`; they are not part of the configuration
 fingerprint.
 

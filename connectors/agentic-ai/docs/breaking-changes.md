@@ -396,8 +396,9 @@ warning at startup.
   three arguments: `AgentContext` (`documents`, the `AgentDocuments`, `features`, a list, and, as its last component,
   `responseDocuments`, a list of selections with a `key`), `AgentResponse` and `AgentSubProcessResponse` (`responseDocuments`, a map by key; the order of its
   entries is not specified), `ToolCall` (`kind`, a `ToolKind`: `PROCESS` or `RUNTIME`, `PROCESS`
-  by default, and `rejection`, an optional error text, none by default; the canonical constructor has the six components
-  `id`, `name`, `arguments`, `metadata`, `kind` and `rejection`) and `ToolDefinition` (`kind`, `PROCESS` by default; a
+  by default, and `rejection`, an optional error text, none by default; the canonical constructor has the seven components
+  `id`, `name`, `arguments`, `metadata`, `kind`, `rejection` and `invalidJsonArguments`, a transient marker that is
+  never persisted; the constructor with the first six components stays) and `ToolDefinition` (`kind`, `PROCESS` by default; a
   runtime tool declares `RUNTIME`, for example with `ToolDefinition.runtime(...)`). The agent sets the kind and the
   rejection of the tool calls of an assistant message once, when it receives the message. `ToolCall.resultSource()`
   (`PROCESS`, `RUNTIME` or `REJECTED`) and `ToolCall.isLocal()` derive who produces the tool call result; neither is
