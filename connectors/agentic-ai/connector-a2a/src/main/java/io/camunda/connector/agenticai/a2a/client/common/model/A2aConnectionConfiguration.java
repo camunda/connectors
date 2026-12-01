@@ -38,12 +38,15 @@ public record A2aConnectionConfiguration(
             feel = FeelMode.optional,
             optional = true)
         String agentCardLocation,
-    @TemplateProperty(
+    @FEEL
+        @TemplateProperty(
             group = "connection",
             label = "Authenticate Agent Card request",
             description =
                 "Send the credentials when the Agent Card is fetched. Use this when a gateway protects the card.",
             type = TemplateProperty.PropertyType.Boolean,
+            defaultValue = "false",
+            defaultValueType = TemplateProperty.DefaultValueType.Boolean,
             optional = true)
         @Nullable Boolean authenticateAgentCardRequest,
     @FEEL

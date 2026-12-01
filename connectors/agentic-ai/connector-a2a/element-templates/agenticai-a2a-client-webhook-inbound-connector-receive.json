@@ -132,6 +132,7 @@
     "label" : "Authenticate Agent Card request",
     "description" : "Send the credentials when the Agent Card is fetched. Use this when a gateway protects the card.",
     "optional" : true,
+    "value" : false,
     "feel" : "static",
     "group" : "connection",
     "binding" : {
