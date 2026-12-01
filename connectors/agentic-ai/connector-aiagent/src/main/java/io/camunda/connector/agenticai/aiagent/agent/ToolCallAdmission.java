@@ -29,9 +29,10 @@ import org.slf4j.LoggerFactory;
 /**
  * Admits the tool calls of an assistant message from the model, before the message enters the
  * conversation: each call gets the kind of the offered tool of its name, and a rejection when no
- * tool has the name, when its arguments do not match the input schema of the tool, or, for an agent
- * instance that tracks its documents, when a document parameter does not name a known document. The
- * decision is persisted with the call and never made again.
+ * tool has the name, when the model sent its arguments as text that is not a JSON object, when its
+ * arguments do not match the input schema of the tool, or, for an agent instance that tracks its
+ * documents, when a document parameter does not name a known document. The decision is persisted
+ * with the call and never made again.
  *
  * <p>Admission has two phases. {@link #compile} builds one validator per offered tool before the
  * model is called, and {@link #admit} checks the calls of the answer with these validators only.
@@ -46,6 +47,8 @@ public class ToolCallAdmission {
           + " admits calls whose arguments do not match the schema, and a tool with an input schema"
           + " that does not compile raises no incident.";
 
+  private static final int EXCERPT_LENGTH = 200;
+
   private final DocumentParameterResolver documentParameterResolver;
   private final GatewayToolHandlerRegistry gatewayToolHandlerRegistry;
   private final boolean argumentCheckEnabled;
@@ -53,7 +56,8 @@ public class ToolCallAdmission {
   /**
    * @param argumentCheckEnabled whether the arguments of a call are checked against the input
    *     schema of its tool. When it is {@code false}, {@link #compile} compiles no schema, no call
-   *     is rejected because of its arguments, and the constructor logs a warning.
+   *     is rejected because of the input schema, and the constructor logs a warning. A call whose
+   *     arguments are not a JSON object is still rejected.
    */
   public ToolCallAdmission(
       DocumentParameterResolver documentParameterResolver,
@@ -101,11 +105,14 @@ public class ToolCallAdmission {
   /**
    * Admits the calls of the message.
    *
-   * <p>A call is rejected with one text when its arguments do not match the input schema, and with
-   * the text of the document resolution when a document parameter is invalid. A schema problem at
-   * or below an invalid document parameter is left out. The check admits the call when the
-   * arguments without their optional nulls match the schema, or when the arguments with every null
-   * kept match it. The arguments of the call do not change.
+   * <p>A call of a tool that is not offered is rejected first. A call that carries an {@link
+   * ToolCall.InvalidJsonArguments} marker is rejected with one text that quotes the first 200
+   * characters of its raw arguments. It gets no schema check and no document resolution, also when
+   * the argument check is off. Any other call is rejected with one text when its arguments do not
+   * match the input schema, and with the text of the document resolution when a document parameter
+   * is invalid. A schema problem at or below an invalid document parameter is left out. The check
+   * admits the call when the arguments without their optional nulls match the schema, or when the
+   * arguments with every null kept match it. The arguments of the call do not change.
    *
    * @param agentContext the agent context the message is answered with
    * @param offeredTools the tools offered to the model in this round, from {@link #compile}
@@ -169,12 +176,33 @@ public class ToolCallAdmission {
     }
     final var definition = tool.definition();
     final var admitted = call.withKind(definition.kind());
+    if (call.invalidJsonArguments() != null) {
+      return admitted.withRejection(invalidJsonRejection(call.invalidJsonArguments()));
+    }
     final var resolution = documentParameterResolver.resolve(agentContext, definition, call);
     final var rejection =
         Stream.of(schemaRejection(tool, call, resolution), documentRejection(resolution))
             .flatMap(Optional::stream)
             .toList();
     return rejection.isEmpty() ? admitted : admitted.withRejection(String.join(" ", rejection));
+  }
+
+  private static String invalidJsonRejection(ToolCall.InvalidJsonArguments invalid) {
+    return ("The arguments of this call were not valid JSON and were discarded. The tool did not"
+            + " run. You sent: %s (parser: %s). Call the tool again with the complete JSON object"
+            + " of its arguments.")
+        .formatted(excerpt(invalid.text()), invalid.parserMessage());
+  }
+
+  private static String excerpt(String text) {
+    if (text.length() <= EXCERPT_LENGTH) {
+      return text;
+    }
+    final var end =
+        Character.isHighSurrogate(text.charAt(EXCERPT_LENGTH - 1))
+            ? EXCERPT_LENGTH - 1
+            : EXCERPT_LENGTH;
+    return text.substring(0, end);
   }
 
   private Optional<String> schemaRejection(
