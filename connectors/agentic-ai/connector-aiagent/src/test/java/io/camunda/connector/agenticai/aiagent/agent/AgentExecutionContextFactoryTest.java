@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.AD_HOC_
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CALL_RESULTS;
 import static io.camunda.connector.agenticai.testutil.TestJsonSchemaLimits.RESPONSE_SCHEMA_LIMITS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
@@ -25,10 +26,14 @@ import io.camunda.connector.agenticai.aiagent.model.request.EventHandlingConfigu
 import io.camunda.connector.agenticai.aiagent.model.request.LimitsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.TextResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.AgentSubProcessRequestData;
+import io.camunda.connector.agenticai.aiagent.request.AgentSubProcessResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.AgentSubProcessV1Request;
 import io.camunda.connector.agenticai.aiagent.request.AgentSubProcessV2Request;
 import io.camunda.connector.agenticai.aiagent.request.AgentTaskRequestData;
+import io.camunda.connector.agenticai.aiagent.request.AgentTaskResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.AgentTaskV1Request;
 import io.camunda.connector.agenticai.aiagent.request.AgentTaskV2Request;
 import io.camunda.connector.agenticai.aiagent.request.ToolsConfiguration;
@@ -41,14 +46,24 @@ import io.camunda.connector.agenticai.aiagent.request.v1.AnthropicProviderConfig
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicBackend.AnthropicApiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicBackend.AnthropicApiBackend.AnthropicApi;
+import io.camunda.connector.agenticai.common.jsonschema.JsonSchemaLimits;
+import io.camunda.connector.agenticai.testutil.TestDeepSchemas;
 import io.camunda.connector.agenticai.tools.schema.processdefinition.ProcessDefinitionAdHocToolElementsResolver;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.outbound.JobContext;
 import io.camunda.connector.api.outbound.OutboundConnectorContext;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -166,6 +181,148 @@ class AgentExecutionContextFactoryTest {
                     SUB_PROCESS_DATA));
 
     assertSubProcessContext(executionContext, V2_PROVIDER);
+  }
+
+  private static final String DEPTH_TEXT_TAIL =
+      " levels deep, more than the limit of 64. Reduce the nesting of the schema, or raise the limit"
+          + " with the property"
+          + " camunda.connector.agenticai.aiagent.response-schema.max-nesting-depth.";
+
+  @ParameterizedTest
+  @MethodSource("factoryMethodsWithAResponseSchema")
+  void aResponseSchemaNested2000LevelsFailsWithTheResponseSchemaError(
+      BiConsumer<AgentExecutionContextFactory, OutboundConnectorContext> build) {
+    assertThatThrownBy(() -> build.accept(factory(), context))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_RESPONSE_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo("The response JSON schema is nested 2000" + DEPTH_TEXT_TAIL);
+            });
+  }
+
+  static Stream<Arguments> factoryMethodsWithAResponseSchema() {
+    final var schema = TestDeepSchemas.nested(2000, "string");
+    final var taskResponse = new AgentTaskResponseConfiguration(json(schema), null);
+    final var subProcessResponse =
+        new AgentSubProcessResponseConfiguration(json(schema), null, null);
+    return Stream.of(
+        Arguments.of(
+            Named.<BiConsumer<AgentExecutionContextFactory, OutboundConnectorContext>>of(
+                "task v1",
+                (factory, context) ->
+                    factory.taskContext(
+                        context, new AgentTaskV1Request(V1_PROVIDER, taskData(taskResponse))))),
+        Arguments.of(
+            Named.<BiConsumer<AgentExecutionContextFactory, OutboundConnectorContext>>of(
+                "task v2",
+                (factory, context) ->
+                    factory.taskContext(
+                        context, new AgentTaskV2Request(V2_PROVIDER, taskData(taskResponse))))),
+        Arguments.of(
+            Named.<BiConsumer<AgentExecutionContextFactory, OutboundConnectorContext>>of(
+                "sub-process v1",
+                (factory, context) ->
+                    factory.subProcessContext(
+                        context,
+                        new AgentSubProcessV1Request(
+                            AD_HOC_TOOL_ELEMENTS,
+                            AGENT_CONTEXT,
+                            TOOL_CALL_RESULTS,
+                            V1_PROVIDER,
+                            subProcessData(subProcessResponse))))),
+        Arguments.of(
+            Named.<BiConsumer<AgentExecutionContextFactory, OutboundConnectorContext>>of(
+                "sub-process v2",
+                (factory, context) ->
+                    factory.subProcessContext(
+                        context,
+                        new AgentSubProcessV2Request(
+                            AD_HOC_TOOL_ELEMENTS,
+                            AGENT_CONTEXT,
+                            TOOL_CALL_RESULTS,
+                            V2_PROVIDER,
+                            subProcessData(subProcessResponse))))));
+  }
+
+  @Test
+  void aResponseSchemaOverTheSizeLimitFailsWithTheResponseSizeText() {
+    final var limits =
+        new JsonSchemaLimits("camunda.connector.agenticai.aiagent.response-schema", 64, 10);
+    final var response =
+        new AgentSubProcessResponseConfiguration(json(Map.of("type", "object")), null, null);
+
+    assertThatThrownBy(() ->
+            new AgentExecutionContextFactory(
+                    toolElementsResolver,
+                    new V1ToV2ProviderConfigurationMapperImpl(
+                        new ChatModelProperties(new ApiProperties(DEFAULT_TIMEOUT), null)),
+                    limits)
+                .subProcessContext(
+                    context,
+                    new AgentSubProcessV2Request(
+                        AD_HOC_TOOL_ELEMENTS,
+                        AGENT_CONTEXT,
+                        TOOL_CALL_RESULTS,
+                        V2_PROVIDER,
+                        subProcessData(response))))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_RESPONSE_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "The response JSON schema has 17 bytes as compact JSON, more than the limit"
+                          + " of 10 bytes. Reduce the size of the schema, or raise the limit with"
+                          + " the property"
+                          + " camunda.connector.agenticai.aiagent.response-schema.max-size.");
+            });
+  }
+
+  @ParameterizedTest(name = "{1}")
+  @MethodSource("responsesWithoutAJsonSchema")
+  void aTextFormatAndAJsonFormatWithoutASchemaPassTheResponseSchemaCheck(
+      AgentTaskResponseConfiguration response, String description) {
+    final var executionContext =
+        factory().taskContext(context, new AgentTaskV2Request(V2_PROVIDER, taskData(response)));
+
+    assertThat(executionContext.configuration().response()).isEqualTo(response);
+  }
+
+  static Stream<Arguments> responsesWithoutAJsonSchema() {
+    return Stream.of(
+        Arguments.of(null, "no response configuration"),
+        Arguments.of(
+            new AgentTaskResponseConfiguration(new TextResponseFormatConfiguration(true), null),
+            "a text format"),
+        Arguments.of(
+            new AgentTaskResponseConfiguration(json(null), null),
+            "a JSON format without a schema"));
+  }
+
+  private static JsonResponseFormatConfiguration json(Map<String, Object> schema) {
+    return new JsonResponseFormatConfiguration(schema, null);
+  }
+
+  private static AgentTaskRequestData taskData(AgentTaskResponseConfiguration response) {
+    return new AgentTaskRequestData(
+        AGENT_CONTEXT,
+        SYSTEM_PROMPT,
+        USER_PROMPT,
+        new ToolsConfiguration(CONTAINER_ELEMENT_ID, TOOL_CALL_RESULTS),
+        DOCUMENTS,
+        null,
+        LIMITS,
+        response);
+  }
+
+  private static AgentSubProcessRequestData subProcessData(
+      AgentSubProcessResponseConfiguration response) {
+    return new AgentSubProcessRequestData(
+        SYSTEM_PROMPT, USER_PROMPT, DOCUMENTS, null, LIMITS, EVENTS, response);
   }
 
   private AgentExecutionContextFactory factory() {

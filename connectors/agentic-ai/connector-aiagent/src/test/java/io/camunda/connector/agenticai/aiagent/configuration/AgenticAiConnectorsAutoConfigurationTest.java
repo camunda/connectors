@@ -692,6 +692,13 @@ class AgenticAiConnectorsAutoConfigurationTest {
       final var toolSchema = context.getBean(AgenticAiToolSchemaProperties.class);
       assertThat(toolSchema.maxNestingDepth()).isEqualTo(64);
       assertThat(toolSchema.maxSize()).isEqualTo(DataSize.ofKilobytes(256));
+      final var responseSchema =
+          context
+              .getBean(AgenticAiConnectorsConfigurationProperties.class)
+              .aiagent()
+              .responseSchema();
+      assertThat(responseSchema.maxNestingDepth()).isEqualTo(64);
+      assertThat(responseSchema.maxSize()).isEqualTo(DataSize.ofKilobytes(256));
     });
   }
 
@@ -718,6 +725,14 @@ class AgenticAiConnectorsAutoConfigurationTest {
         Arguments.of(
             "camunda.connector.agenticai.tools.schema.max-size",
             "The property camunda.connector.agenticai.tools.schema.max-size must be at least 1"
-                + " byte, but is 0 bytes."));
+                + " byte, but is 0 bytes."),
+        Arguments.of(
+            "camunda.connector.agenticai.aiagent.response-schema.max-nesting-depth",
+            "The property camunda.connector.agenticai.aiagent.response-schema.max-nesting-depth must"
+                + " be at least 1, but is 0."),
+        Arguments.of(
+            "camunda.connector.agenticai.aiagent.response-schema.max-size",
+            "The property camunda.connector.agenticai.aiagent.response-schema.max-size must be at"
+                + " least 1 byte, but is 0 bytes."));
   }
 }

@@ -18,10 +18,15 @@ public final class TestDeepSchemas {
    * string form of a map is recursive.
    */
   public static Map<String, Object> inputSchemaNested(int levels) {
-    Map<String, Object> nested = Map.of("type", "document");
+    return Map.of("type", "object", "properties", Map.of("deep", nested(levels, "document")));
+  }
+
+  /** A schema of {@code levels} nested maps, the innermost with the given type. */
+  public static Map<String, Object> nested(int levels, String innermostType) {
+    Map<String, Object> nested = Map.of("type", innermostType);
     for (int i = 1; i < levels; i++) {
       nested = Map.of("a", nested);
     }
-    return Map.of("type", "object", "properties", Map.of("deep", nested));
+    return nested;
   }
 }
