@@ -18,6 +18,7 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelFactory;
 import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend.GeminiApiBackend;
@@ -135,7 +136,7 @@ public class GeminiChatModelFactory implements ChatModelFactory {
       case GeminiApiBackend apiBackend ->
           clientBuilder.apiKey(apiBackend.googleGeminiApi().apiKey());
       case GeminiVertexAiBackend vertexAiBackend ->
-          applyVertexAiBackend(clientBuilder, vertexAiBackend);
+          applyVertexAiBackend(clientBuilder, vertexAiBackend, httpProxySupport);
     }
 
     final var okHttpClientBuilder =
@@ -197,7 +198,9 @@ public class GeminiChatModelFactory implements ChatModelFactory {
   }
 
   private static void applyVertexAiBackend(
-      Client.Builder clientBuilder, GeminiVertexAiBackend vertexAiBackend) {
+      Client.Builder clientBuilder,
+      GeminiVertexAiBackend vertexAiBackend,
+      AgenticAiHttpProxySupport httpProxySupport) {
     final var googleVertexAi = vertexAiBackend.googleVertexAi();
     clientBuilder
         .vertexAI(true)
@@ -207,18 +210,22 @@ public class GeminiChatModelFactory implements ChatModelFactory {
     // application default credentials are left unset here - the SDK resolves them itself when
     // the client is built
     if (googleVertexAi.authentication() instanceof ServiceAccountCredentialsAuthentication sac) {
-      clientBuilder.credentials(createServiceAccountCredentials(sac));
+      clientBuilder.credentials(createServiceAccountCredentials(sac, httpProxySupport));
     }
   }
 
   private static GoogleCredentials createServiceAccountCredentials(
-      ServiceAccountCredentialsAuthentication sac) {
+      ServiceAccountCredentialsAuthentication sac, AgenticAiHttpProxySupport httpProxySupport) {
+    final var transportFactory =
+        new GoogleAuthHttpProxySupport(httpProxySupport.getProxyConfiguration())
+            .httpTransportFactory();
     try {
       // Credentials read from a key file carry no scopes. google-genai only scopes the
       // application default credentials it resolves itself and passes these through verbatim,
       // so without this the token request fails with invalid_scope.
       return ServiceAccountCredentials.fromStream(
-              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)))
+              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)),
+              transportFactory)
           .createScoped(GOOGLE_CLOUD_PLATFORM_SCOPE);
     } catch (IOException e) {
       throw new ConnectorInputException(

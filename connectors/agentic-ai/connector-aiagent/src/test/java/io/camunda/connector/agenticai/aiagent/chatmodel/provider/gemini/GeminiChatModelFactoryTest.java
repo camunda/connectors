@@ -331,7 +331,7 @@ class GeminiChatModelFactoryTest {
       final var scopedSac = mock(GoogleCredentials.class);
       when(mockedSac.createScoped("https://www.googleapis.com/auth/cloud-platform"))
           .thenReturn(scopedSac);
-      sacMock.when(() -> ServiceAccountCredentials.fromStream(any())).thenReturn(mockedSac);
+      sacMock.when(() -> ServiceAccountCredentials.fromStream(any(), any())).thenReturn(mockedSac);
 
       final var clientBuilder =
           createVertexAiChatModel(
@@ -419,7 +419,7 @@ class GeminiChatModelFactoryTest {
     try (MockedStatic<ServiceAccountCredentials> sacMock =
         mockStatic(ServiceAccountCredentials.class)) {
       sacMock
-          .when(() -> ServiceAccountCredentials.fromStream(any()))
+          .when(() -> ServiceAccountCredentials.fromStream(any(), any()))
           .thenThrow(new IOException("bad key"));
 
       assertThatThrownBy(() ->
