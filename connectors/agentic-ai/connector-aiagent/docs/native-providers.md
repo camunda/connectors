@@ -455,7 +455,9 @@ With the `google-vertex-ai` backend and service account credentials, `GeminiChat
 credentials with the HTTP transport of `GoogleAuthHttpProxySupport`, so the OAuth token request goes through the
 configured HTTP proxy, with its credentials, unless the token host is a non-proxy host. Application default
 credentials are resolved by the SDK itself and keep the default transport of the Google auth library, which only
-honors the JVM proxy settings.
+honors the JVM proxy settings. `GoogleAuthHttpProxySupport` is a replaceable bean that owns one transport and
+shuts it down when the application context closes. When the HTTP and the HTTPS proxy share host and port but have
+different credentials, the credentials of the HTTPS proxy apply to both.
 
 ### Timeout and retry
 
