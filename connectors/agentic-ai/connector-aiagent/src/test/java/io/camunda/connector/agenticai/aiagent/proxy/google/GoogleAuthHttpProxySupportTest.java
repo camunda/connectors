@@ -9,15 +9,20 @@ package io.camunda.connector.agenticai.aiagent.proxy.google;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.api.client.http.GenericUrl;
+import com.google.api.client.http.HttpTransport;
 import com.google.api.client.http.apache.ApacheHttpTransport;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class GoogleAuthHttpProxySupportTest {
+
+  private static final String PROXY_AUTHORIZATION = "Basic cHJveHktdXNlcjpwcm94eS1zZWNyZXQ=";
 
   @Test
   void createsTheDefaultTransportWhenNoProxyIsConfigured() {
@@ -27,29 +32,103 @@ class GoogleAuthHttpProxySupportTest {
   }
 
   @Test
+  void returnsTheSameTransportOnEveryCall() throws Exception {
+    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
+        var support = new GoogleAuthHttpProxySupport(fakeProxy.toProxyConfiguration())) {
+      final var factory = support.httpTransportFactory();
+
+      assertThat(factory.create()).isSameAs(factory.create());
+    }
+  }
+
+  @Test
+  void createsANewTransportAfterClose() throws Exception {
+    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
+        var support = new GoogleAuthHttpProxySupport(fakeProxy.toProxyConfiguration())) {
+      final var factory = support.httpTransportFactory();
+      final var first = factory.create();
+
+      support.close();
+
+      assertThat(factory.create()).isNotSameAs(first);
+    }
+  }
+
+  @Test
   void answersTheProxyAuthenticationChallengeWithTheConfiguredCredentials() throws Exception {
-    try (var fakeProxy = new FakeProxyServer("proxy-user", "proxy-secret", "{}")) {
-      final var transport =
-          new GoogleAuthHttpProxySupport(fakeProxy.toProxyConfiguration())
-              .httpTransportFactory()
-              .create();
+    try (var fakeProxy = new FakeProxyServer("proxy-user", "proxy-secret", "{}");
+        var support = new GoogleAuthHttpProxySupport(fakeProxy.toProxyConfiguration())) {
+      final var transport = support.httpTransportFactory().create();
 
       assertThat(transport).isInstanceOf(ApacheHttpTransport.class);
-      try {
-        transport
-            .createRequestFactory()
-            .buildGetRequest(new GenericUrl("http://192.0.2.2:1/token"))
-            .execute();
-      } catch (IOException expected) {
-        // the fake proxy does not speak the token protocol, only the recorded request matters
-      }
+      get(transport, "http://192.0.2.2:1/token");
 
       assertThat(
               fakeProxy.awaitRequestLineContaining(
                   "GET http://192.0.2.2:1/token", Duration.ofSeconds(3)))
           .isTrue();
-      assertThat(fakeProxy.lastProxyAuthorizationHeader())
-          .isEqualTo("Basic cHJveHktdXNlcjpwcm94eS1zZWNyZXQ=");
+      assertThat(fakeProxy.lastProxyAuthorizationHeader()).isEqualTo(PROXY_AUTHORIZATION);
+    }
+  }
+
+  @Test
+  void answersTheProxyAuthenticationChallengeOfAProxyConfiguredByHostName() throws Exception {
+    try (var fakeProxy = new FakeProxyServer("proxy-user", "proxy-secret", "{}");
+        var support = new GoogleAuthHttpProxySupport(fakeProxy.toProxyConfiguration("localhost"))) {
+      get(support.httpTransportFactory().create(), "http://192.0.2.2:1/token");
+
+      assertThat(
+              fakeProxy.awaitRequestLineContaining(
+                  "GET http://192.0.2.2:1/token", Duration.ofSeconds(3)))
+          .isTrue();
+      assertThat(fakeProxy.lastProxyAuthorizationHeader()).isEqualTo(PROXY_AUTHORIZATION);
+    }
+  }
+
+  @Test
+  void tunnelsHttpsTokenRequestsThroughTheProxyWithTheConfiguredCredentials() throws Exception {
+    try (var fakeProxy = new FakeProxyServer("proxy-user", "proxy-secret", "{}");
+        var support = new GoogleAuthHttpProxySupport(fakeProxy.toProxyConfiguration())) {
+      get(support.httpTransportFactory().create(), "https://192.0.2.2:1/token");
+
+      assertThat(
+              fakeProxy.awaitRequestLineContaining(
+                  "CONNECT 192.0.2.2:1 HTTP/1.1", Duration.ofSeconds(3)))
+          .isTrue();
+      assertThat(fakeProxy.lastProxyAuthorizationHeader()).isEqualTo(PROXY_AUTHORIZATION);
+    }
+  }
+
+  @Test
+  void appliesTheCredentialsOfTheHttpsProxyWhenBothProxiesShareHostAndPort() throws Exception {
+    try (var fakeProxy = new FakeProxyServer("proxy-user", "proxy-secret", "{}")) {
+      final var shared = fakeProxy.toProxyConfiguration().getProxyDetails("http").orElseThrow();
+      final ProxyConfiguration proxies =
+          scheme ->
+              Optional.of(
+                  new ProxyDetails(
+                      scheme,
+                      shared.host(),
+                      shared.port(),
+                      "http".equals(scheme) ? "http-user" : "proxy-user",
+                      "http".equals(scheme) ? "http-secret" : "proxy-secret"));
+      try (var support = new GoogleAuthHttpProxySupport(proxies)) {
+        get(support.httpTransportFactory().create(), "http://192.0.2.2:1/token");
+
+        assertThat(
+                fakeProxy.awaitRequestLineContaining(
+                    "GET http://192.0.2.2:1/token", Duration.ofSeconds(3)))
+            .isTrue();
+        assertThat(fakeProxy.lastProxyAuthorizationHeader()).isEqualTo(PROXY_AUTHORIZATION);
+      }
+    }
+  }
+
+  private static void get(HttpTransport transport, String url) {
+    try {
+      transport.createRequestFactory().buildGetRequest(new GenericUrl(url)).execute();
+    } catch (IOException expected) {
+      // the fake proxy does not speak the token protocol, only the recorded request matters
     }
   }
 }
