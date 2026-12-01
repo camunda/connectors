@@ -28,6 +28,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
 | [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers or the AI Agent connector functions |
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
+| [Tool call error flag](#tool-call-error-flag) | Processes on the Anthropic provider whose model reads a rejected call, a runtime tool error or a flagged process tool result |
 | [Runtime tools and tool names](#runtime-tools-and-tool-names)                | Processes with a tool element named like a runtime tool        |
 | [Model classes](#model-classes)                                              | Code that constructs or pattern-matches the model records (`AgentContext`, `ToolCall`), switches over `Content` |
 | [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks |
@@ -296,6 +297,16 @@ bean, inject the `AgentTaskExecutionContextFactory` or `AgentSubProcessExecution
 factory of the job.
 `AgentConversation.nextRuntimeToolRound` takes a `UnaryOperator<AgentContext>` as a second parameter. The conversation
 applies it to its persisted context, and the next round continues with the context that it returns.
+
+### Tool call error flag
+
+The agent flags the result of a rejected call and the result of a runtime tool error as a tool call error. An agent on the
+Anthropic provider (all its backends) sends these results with `is_error: true` in the `tool_result` block. A process tool
+result with the top-level key `toolCallError: true` is sent the same way. Other
+providers send the text as before. Before, no result carried `is_error`.
+
+Migration: none needed. A model may now treat these results as errors more clearly than before. The flag is stored as
+the key `toolCallError` of the tool call result, and an older runtime ignores it.
 
 ### Runtime tools and tool names
 

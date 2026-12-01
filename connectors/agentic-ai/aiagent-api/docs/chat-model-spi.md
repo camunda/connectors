@@ -18,6 +18,9 @@ per-invocation resources without a shared singleton lifecycle. A `ChatModelFacto
 (`aiagent/api/chatmodel/ChatModelFactory.java`) exposes `supports(ChatModelConfiguration)` and
 `create(ChatModelConfiguration)`.
 
+The tool call results in the snapshot can be flagged as tool call errors. A provider that has an error field for tool
+results may map `ToolCallResultContent.isToolCallError()` to it. A provider without one sends the content.
+
 `ChatModelConfiguration` is a neutral descriptor a factory inspects to decide whether it can serve a
 request. It exposes just `provider()` (the provider discriminator) and `model()` (the model
 identifier) — enough for routing and agent-instance reporting — and is the type carried through
