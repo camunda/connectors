@@ -124,7 +124,8 @@ class ToolCallResultContentTest {
                   .content(
                       List.of(TextContent.textContent("The tool 'acme_unknown' does not exist.")))
                   .completedAt(completedAt)
-                  .build());
+                  .build()
+                  .asToolCallError());
     }
 
     @Test

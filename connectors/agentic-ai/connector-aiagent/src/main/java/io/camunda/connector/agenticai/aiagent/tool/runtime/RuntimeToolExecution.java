@@ -15,13 +15,21 @@ import java.time.OffsetDateTime;
 public record RuntimeToolExecution(
     ToolCall call, RuntimeToolResult result, OffsetDateTime startedAt, OffsetDateTime completedAt) {
 
-  /** The tool call result that becomes part of the conversation. */
+  /**
+   * The tool call result that becomes part of the conversation. The result of a {@link
+   * RuntimeToolResult.Error} is flagged as a tool call error.
+   */
   public ToolCallResultContent toolCallResult() {
-    return ToolCallResultContent.builder()
-        .id(call.id())
-        .name(call.name())
-        .content(result.content())
-        .completedAt(completedAt)
-        .build();
+    final var toolCallResult =
+        ToolCallResultContent.builder()
+            .id(call.id())
+            .name(call.name())
+            .content(result.content())
+            .completedAt(completedAt)
+            .build();
+    return switch (result) {
+      case RuntimeToolResult.Success ignored -> toolCallResult;
+      case RuntimeToolResult.Error ignored -> toolCallResult.asToolCallError();
+    };
   }
 }

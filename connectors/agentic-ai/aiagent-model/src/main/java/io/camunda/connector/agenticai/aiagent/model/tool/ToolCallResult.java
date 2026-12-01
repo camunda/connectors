@@ -26,6 +26,10 @@ import org.jspecify.annotations.Nullable;
  * ToolCallResultContent}, the persisted element type this is lifted into via {@link
  * ToolCallResultContent#from(ToolCallResult)}, which carries a structured {@code List<Content>}
  * instead.
+ *
+ * <p>The properties {@link #PROPERTY_INTERRUPTED} and {@link #PROPERTY_ERROR} mark a result as
+ * interrupted or as a tool call error. A result lifted with {@link
+ * ToolCallResultContent#from(ToolCallResult)} keeps them.
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCallResult.ToolCallResultJacksonProxyBuilder.class)
@@ -46,6 +50,7 @@ public record ToolCallResult(
     implements ToolCallResultBuilder.With {
 
   public static final String PROPERTY_INTERRUPTED = "interrupted";
+  public static final String PROPERTY_ERROR = "toolCallError";
   public static final String CONTENT_NO_RESULT =
       "Tool execution succeeded, but returned no result.";
   public static final String CONTENT_CANCELLED = "Tool execution was canceled.";

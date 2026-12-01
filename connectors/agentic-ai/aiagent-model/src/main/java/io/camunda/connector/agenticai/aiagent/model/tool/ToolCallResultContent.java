@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.model.tool;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
@@ -70,7 +71,7 @@ public record ToolCallResultContent(
   }
 
   /**
-   * The tool call result of a rejected call: its rejection as text.
+   * The tool call result of a rejected call: its rejection as text, flagged as a tool call error.
    *
    * @throws IllegalArgumentException if the call is not rejected
    */
@@ -85,7 +86,8 @@ public record ToolCallResultContent(
         .name(toolCall.name())
         .content(contentFromObject(toolCall.rejection()))
         .completedAt(completedAt)
-        .build();
+        .build()
+        .asToolCallError();
   }
 
   /**
@@ -118,6 +120,23 @@ public record ToolCallResultContent(
       case Document document -> List.of(DocumentContent.documentContent(document));
       default -> List.of(ObjectContent.objectContent(content));
     };
+  }
+
+  /**
+   * Whether the result is flagged as a tool call error: the property {@link
+   * ToolCallResult#PROPERTY_ERROR} is the boolean {@code true}. Any other value, or no value, is
+   * not flagged.
+   */
+  @JsonIgnore
+  public boolean isToolCallError() {
+    return Boolean.TRUE.equals(properties.get(ToolCallResult.PROPERTY_ERROR));
+  }
+
+  /** The result flagged as a tool call error, with its other properties kept. */
+  public ToolCallResultContent asToolCallError() {
+    final var flagged = new HashMap<>(properties);
+    flagged.put(ToolCallResult.PROPERTY_ERROR, true);
+    return withProperties(flagged);
   }
 
   /**

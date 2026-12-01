@@ -51,7 +51,8 @@ public sealed interface RuntimeToolResult {
 
   /**
    * An error result for a failure the model can act on. {@code message} is what the model reads, so
-   * it says what to change; a blank message gives the text "The tool failed.".
+   * it says what to change; a blank message gives the text "The tool failed.". The agent flags the
+   * tool call result as an error.
    */
   static RuntimeToolResult error(String message) {
     return new Error(message);
