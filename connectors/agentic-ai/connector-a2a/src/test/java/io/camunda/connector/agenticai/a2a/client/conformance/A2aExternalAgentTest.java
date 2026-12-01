@@ -268,6 +268,89 @@ class A2aExternalAgentTest {
                 }));
   }
 
+  /** R8: shows what a real 1.0 agent pushes, so the webhook parses the real payloads. */
+  @TestFactory
+  Stream<DynamicTest> pushNotificationsOfTheAgent() {
+    return BINDINGS.stream()
+        .filter(b -> !b.equals("GRPC"))
+        .map(binding ->
+            DynamicTest.dynamicTest(
+                "push notifications [" + binding + "]",
+                () -> record(binding, "push-notification", () -> capturePushes(binding))));
+  }
+
+  private void capturePushes(String binding) {
+    final var received = new java.util.concurrent.CopyOnWriteArrayList<String>();
+    final var bodies = new java.util.concurrent.CopyOnWriteArrayList<String>();
+    final com.sun.net.httpserver.HttpServer listener;
+    try {
+      listener =
+          com.sun.net.httpserver.HttpServer.create(
+              new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+    } catch (java.io.IOException e) {
+      throw new IllegalStateException(e);
+    }
+    listener.createContext(
+        "/push",
+        exchange -> {
+          try (exchange) {
+            final var body =
+                new String(
+                    exchange.getRequestBody().readAllBytes(),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            bodies.add(body);
+            received.add("headers=" + exchange.getRequestHeaders().entrySet() + "\nbody=" + body);
+            exchange.sendResponseHeaders(200, -1);
+          }
+        });
+    listener.start();
+    try {
+      final var raw = fetcher.fetchAgentCardRaw(connection(agentUrl, new NoAuthentication()));
+      final var card = onlyBinding(raw, binding);
+      final var params =
+          A2aSendMessageOperationParameters.builder().text("tck-long-running hello").build();
+      final var settings =
+          new A2aCommonSendMessageConfiguration(
+              new A2aResponseRetrievalMode.Notification(
+                  "http://127.0.0.1:" + listener.getAddress().getPort() + "/push",
+                  "push-token-1",
+                  List.of("Bearer"),
+                  "push-credentials-1"),
+              3,
+              Duration.ofSeconds(30));
+      sender.sendMessage(card, new SendMessageOperationConfiguration(params, settings));
+      final var deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+      while (!bodies.stream().anyMatch(b -> b.contains("TASK_STATE_COMPLETED"))
+          && System.nanoTime() < deadline) {
+        try {
+          Thread.sleep(250);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new IllegalStateException(e);
+        }
+      }
+      RESULTS.put("push " + binding + " count", String.valueOf(received.size()));
+      for (int i = 0; i < received.size(); i++) {
+        RESULTS.put("push " + binding + " #" + i, received.get(i).replace("\n", " | "));
+      }
+      assertThat(received).isNotEmpty();
+      // R8: the webhook parser accepts every payload that the real agent pushes
+      final var parser =
+          new io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotificationParserImpl(
+              new A2aSdkObjectConverterImpl(
+                  new A2aPartConverterImpl(
+                      new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE))));
+      final var parsed =
+          bodies.stream()
+              .map(b -> parser.parse(b.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+              .toList();
+      assertThat(parsed).isNotEmpty();
+      assertThat(bodies).anyMatch(b -> b.contains("TASK_STATE_COMPLETED"));
+    } finally {
+      listener.stop(0);
+    }
+  }
+
   @Test
   void theCardOfTheSecuredAgentStaysPublic() {
     if (authAgentUrl == null || authAgentUrl.isBlank()) {
