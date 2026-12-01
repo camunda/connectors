@@ -238,7 +238,10 @@ public class OpenAiResponsesRequestConverter {
               ResponseFunctionToolCall.builder()
                   .callId(toolCall.id())
                   .name(toolCall.name())
-                  .arguments(contentConverter.writeAsJson(toolCall.arguments()))
+                  .arguments(
+                      toolCall
+                          .unparsedArguments(OPENAI_ID)
+                          .orElseGet(() -> contentConverter.writeAsJson(toolCall.arguments())))
                   .build()));
     }
     return items;

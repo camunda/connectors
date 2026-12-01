@@ -230,7 +230,11 @@ public class OpenAiCompletionsRequestConverter {
                   .function(
                       ChatCompletionMessageFunctionToolCall.Function.builder()
                           .name(toolCall.name())
-                          .arguments(contentConverter.writeAsJson(toolCall.arguments()))
+                          .arguments(
+                              toolCall
+                                  .unparsedArguments(providerId)
+                                  .orElseGet(
+                                      () -> contentConverter.writeAsJson(toolCall.arguments())))
                           .build())
                   .build()));
     }
