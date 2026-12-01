@@ -7,7 +7,7 @@
     <groupId>io.camunda.connector</groupId>
     <artifactId>secret-providers</artifactId>
     <relativePath>../pom.xml</relativePath>
-    <version>8.10.11</version>
+    <version>8.10.12-SNAPSHOT</version>
   </parent>
 
   <artifactId>gcp-secret-provider</artifactId>
