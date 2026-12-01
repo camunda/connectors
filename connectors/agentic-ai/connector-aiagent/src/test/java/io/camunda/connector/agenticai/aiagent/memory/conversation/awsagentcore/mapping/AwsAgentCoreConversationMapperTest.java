@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.memory.conversation.awsagentcore.
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.PROCESS_CALL_ID;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.RUNTIME_CALL_ID;
+import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessageWithMixedToolKinds;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -390,6 +391,25 @@ class AwsAgentCoreConversationMapperTest {
         .extracting(ToolCall::id, ToolCall::kind)
         .containsExactly(
             tuple(RUNTIME_CALL_ID, ToolKind.RUNTIME), tuple(PROCESS_CALL_ID, ToolKind.PROCESS));
+  }
+
+  @Test
+  void shouldRoundTripTheRawArgumentsButNotTheMarkerOfAToolCall() {
+    // given
+    final var marked =
+        new ToolCall("call-1", "search", Map.of())
+            .withUnparsedArguments(
+                "openai", new ToolCall.InvalidJsonArguments("{\"q\": \"a", "the JSON ends"));
+    AssistantMessage original = assistantMessage("Let me search", List.of(marked));
+
+    // when
+    List<PayloadType> payloads = conversationMapper.toPayloads(original);
+    Event event = Event.builder().payload(payloads).build();
+    AssistantMessage reconstructed =
+        (AssistantMessage) conversationMapper.fromEvent(event).orElseThrow();
+
+    // then
+    assertThat(reconstructed.toolCalls()).containsExactly(marked.withInvalidJsonArguments(null));
   }
 
   @Test

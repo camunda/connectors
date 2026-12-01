@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.memory.conversation.document;
 
 import static io.camunda.connector.agenticai.TestPhysicalTenantClientSelectors.singleTenant;
+import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessageWithMixedToolKinds;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
@@ -583,6 +584,45 @@ class CamundaDocumentConversationStoreTest {
             assertThat(loaded.toolCalls())
                 .extracting(ToolCall::kind)
                 .containsExactly(ToolKind.RUNTIME, ToolKind.PROCESS);
+          });
+    }
+  }
+
+  @Test
+  void keepsTheRawArgumentsButNotTheMarkerWhenTheStoredConversationIsLoadedAgain()
+      throws Exception {
+    mockJobContext();
+    final var marked =
+        new ToolCall("call-1", "search", Map.of())
+            .withUnparsedArguments(
+                "openai", new ToolCall.InvalidJsonArguments("{\"q\": \"a", "the JSON ends"));
+    final var assistantMessage = assistantMessage("Searching", List.of(marked));
+
+    final var storedDocument = mock(Document.class);
+    when(documentFactory.create(documentCreationRequestCaptor.capture()))
+        .thenReturn(storedDocument);
+
+    final var agentContext = AgentContext.empty();
+    AgentContext storedAgentContext;
+    try (var session = store.createSession(executionContext, agentContext)) {
+      session.loadMessages(agentContext);
+      var storedConversation =
+          session.storeMessages(
+              agentContext,
+              ConversationStoreRequest.of(List.of(userMessage("hi"), assistantMessage)));
+      storedAgentContext = agentContext.withConversation(storedConversation);
+    }
+
+    final var storedContent = documentCreationRequestCaptor.getValue().content().readAllBytes();
+    when(storedDocument.asInputStream()).thenReturn(new ByteArrayInputStream(storedContent));
+
+    try (var session = store.createSession(executionContext, storedAgentContext)) {
+      final var loadedMessages = session.loadMessages(storedAgentContext).messages();
+
+      assertThat(loadedMessages.getLast())
+          .asInstanceOf(InstanceOfAssertFactories.type(AssistantMessage.class))
+          .satisfies(loaded -> {
+            assertThat(loaded.toolCalls()).containsExactly(marked.withInvalidJsonArguments(null));
           });
     }
   }
