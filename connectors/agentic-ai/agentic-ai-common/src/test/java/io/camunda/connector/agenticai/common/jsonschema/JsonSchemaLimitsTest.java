@@ -9,7 +9,9 @@ package io.camunda.connector.agenticai.common.jsonschema;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -114,6 +116,26 @@ class JsonSchemaLimitsTest {
             e ->
                 assertThat(e.getMessage())
                     .isEqualTo(
-                        "The schema has 262145 bytes as JSON, more than the limit of 262144 bytes. Reduce the size of the schema."));
+                        "The schema is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema."));
+  }
+
+  @Test
+  void rejectsASchemaThatSharesSubSchemasWithoutSerializingItCompletely() {
+    Map<String, Object> schema = Map.of("type", "string");
+    for (int level = 1; level < 40; level++) {
+      schema = Map.of("first", schema, "second", schema);
+    }
+    final var sharing = schema;
+
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(5),
+        () ->
+            assertThatThrownBy(() -> JsonSchemaLimits.requireWithinLimits(SUBJECT, sharing))
+                .isInstanceOfSatisfying(
+                    IllegalArgumentException.class,
+                    e ->
+                        assertThat(e.getMessage())
+                            .isEqualTo(
+                                "The schema is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema.")));
   }
 }

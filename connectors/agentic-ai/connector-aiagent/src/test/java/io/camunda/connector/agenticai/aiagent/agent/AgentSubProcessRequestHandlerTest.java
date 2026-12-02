@@ -1682,7 +1682,7 @@ class AgentSubProcessRequestHandlerTest {
                   .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
               assertThat(e.getMessage())
                   .isEqualTo(
-                      "The input schema of the tool '%s' has 262178 bytes as JSON, more than the limit of 262144 bytes. Reduce the size of the schema."
+                      "The input schema of the tool '%s' is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema."
                           .formatted(toolName));
             });
 

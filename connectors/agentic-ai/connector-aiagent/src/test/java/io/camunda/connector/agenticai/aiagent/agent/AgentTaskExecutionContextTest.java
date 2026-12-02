@@ -188,7 +188,7 @@ class AgentTaskExecutionContextTest {
                   .isEqualTo(AgentErrorCodes.ERROR_CODE_RESPONSE_SCHEMA_INVALID);
               assertThat(e.getMessage())
                   .isEqualTo(
-                      "The response JSON schema has 262178 bytes as JSON, more than the limit of 262144 bytes. Reduce the size of the schema.");
+                      "The response JSON schema is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema.");
             });
   }
 

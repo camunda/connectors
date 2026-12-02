@@ -7,11 +7,12 @@
 package io.camunda.connector.agenticai.common.jsonschema;
 
 import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.StreamWriteConstraints;
 import com.fasterxml.jackson.core.exc.StreamConstraintsException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Map;
 
 /**
@@ -43,10 +44,13 @@ public final class JsonSchemaLimits {
    * @throws IllegalStateException when the schema cannot be serialized for a different reason
    */
   public static void requireWithinLimits(String subject, Map<String, Object> schema) {
-    final byte[] json;
     try {
-      json = SCHEMA_MAPPER.writeValueAsBytes(schema);
-    } catch (JsonProcessingException e) {
+      SCHEMA_MAPPER.writeValue(new CountingSink(MAX_BYTES), schema);
+    } catch (SizeLimitExceededException e) {
+      throw new IllegalArgumentException(
+          "%s is larger than the limit of %d bytes as JSON. Reduce the size of the schema."
+              .formatted(subject, MAX_BYTES));
+    } catch (IOException e) {
       if (hasCause(e, StreamConstraintsException.class)) {
         throw new IllegalArgumentException(
             "%s is nested deeper than %d levels. Reduce the nesting of the schema."
@@ -55,11 +59,6 @@ public final class JsonSchemaLimits {
       }
       throw new IllegalStateException(
           "Failed to check the schema limits: the schema cannot be serialized", e);
-    }
-    if (json.length > MAX_BYTES) {
-      throw new IllegalArgumentException(
-          "%s has %d bytes as JSON, more than the limit of %d bytes. Reduce the size of the schema."
-              .formatted(subject, json.length, MAX_BYTES));
     }
   }
 
@@ -70,5 +69,34 @@ public final class JsonSchemaLimits {
       }
     }
     return false;
+  }
+
+  private static final class SizeLimitExceededException extends IOException {}
+
+  private static final class CountingSink extends OutputStream {
+
+    private final long maxBytes;
+    private long count;
+
+    private CountingSink(long maxBytes) {
+      this.maxBytes = maxBytes;
+    }
+
+    @Override
+    public void write(int b) throws IOException {
+      add(1);
+    }
+
+    @Override
+    public void write(byte[] bytes, int offset, int length) throws IOException {
+      add(length);
+    }
+
+    private void add(int length) throws IOException {
+      count += length;
+      if (count > maxBytes) {
+        throw new SizeLimitExceededException();
+      }
+    }
   }
 }
