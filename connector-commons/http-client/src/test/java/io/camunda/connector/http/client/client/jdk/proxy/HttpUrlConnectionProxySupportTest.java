@@ -17,9 +17,11 @@
 package io.camunda.connector.http.client.client.jdk.proxy;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.sun.net.httpserver.HttpServer;
+import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.io.IOException;
@@ -94,6 +96,24 @@ class HttpUrlConnectionProxySupportTest {
 
     // base64 of http-user:http-secret
     assertThat(proxyAuthHeaders).containsExactly("null", "Basic aHR0cC11c2VyOmh0dHAtc2VjcmV0");
+  }
+
+  @Test
+  void invalidHttpEntryFailsOnlyHttpRequests() throws IOException {
+    ProxyConfiguration invalidHttp =
+        protocol -> {
+          if ("http".equals(protocol)) {
+            throw new ConnectorInputException("invalid http proxy port");
+          }
+          return Optional.of(proxyWith(null, null));
+        };
+    var support = new HttpUrlConnectionProxySupport(invalidHttp);
+
+    var connection = support.open(URI.create("https://target.invalid/path").toURL());
+
+    assertThat(connection).isNotNull();
+    assertThatThrownBy(() -> support.open(URI.create(TARGET).toURL()))
+        .isInstanceOf(ConnectorInputException.class);
   }
 
   @Test

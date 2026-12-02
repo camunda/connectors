@@ -16,6 +16,7 @@
  */
 package io.camunda.connector.http.client.proxy;
 
+import io.camunda.connector.api.error.ConnectorInputException;
 import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 
@@ -27,6 +28,22 @@ public interface ProxyConfiguration {
   ProxyConfiguration NONE = protocol -> Optional.empty();
 
   Optional<ProxyDetails> getProxyDetails(String protocol);
+
+  /**
+   * Whether a proxy is set for HTTP or HTTPS. An invalid entry counts as set, so that it fails only
+   * the requests of its own protocol, when they look up their proxy.
+   */
+  default boolean isConfigured() {
+    return isConfigured(SCHEME_HTTP) || isConfigured(SCHEME_HTTPS);
+  }
+
+  private boolean isConfigured(String protocol) {
+    try {
+      return getProxyDetails(protocol).isPresent();
+    } catch (ConnectorInputException e) {
+      return true;
+    }
+  }
 
   record ProxyDetails(String scheme, String host, int port, String user, String password) {
     public boolean hasCredentials() {

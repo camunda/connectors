@@ -37,8 +37,7 @@ public final class GoogleHttpProxySupport {
    * public roots, so that a TLS-inspecting proxy whose CA was added to the JVM trust store works.
    */
   public static NetHttpTransport apiTransport(ProxyConfiguration proxyConfiguration) {
-    if (proxyConfiguration.getProxyDetails(ProxyConfiguration.SCHEME_HTTP).isPresent()
-        || proxyConfiguration.getProxyDetails(ProxyConfiguration.SCHEME_HTTPS).isPresent()) {
+    if (proxyConfiguration.isConfigured()) {
       return jvmTrustTransport(proxyConfiguration);
     }
     try {
