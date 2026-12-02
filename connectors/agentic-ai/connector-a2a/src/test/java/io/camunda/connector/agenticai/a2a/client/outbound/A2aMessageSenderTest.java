@@ -93,7 +93,7 @@ class A2aMessageSenderTest {
             any(),
             assertArg(config -> {
               assertThat(config.blocking())
-                  .isEqualTo(retrievalMode instanceof A2aResponseRetrievalMode.Blocking);
+                  .isEqualTo(retrievalMode instanceof A2aResponseRetrievalMode.Synchronous);
               assertThat(config.pushNotificationConfig()).isNull();
             }));
     verify(client).close();
@@ -101,7 +101,8 @@ class A2aMessageSenderTest {
 
   private static Stream<A2aResponseRetrievalMode> provideBlockingAndPollingModes() {
     return Stream.of(
-        new A2aResponseRetrievalMode.Blocking(), new A2aResponseRetrievalMode.Polling());
+        new A2aResponseRetrievalMode.Synchronous(),
+        new A2aResponseRetrievalMode.Asynchronous(null, null, null, null));
   }
 
   @ParameterizedTest
@@ -112,7 +113,7 @@ class A2aMessageSenderTest {
     var credentials = "bXl1c2VyOm15cGFzc3dvcmQ=";
     var token = "a-token";
     var notification =
-        new A2aResponseRetrievalMode.Notification(
+        new A2aResponseRetrievalMode.Asynchronous(
             webhookUrl, token, authenticationSchemes, credentials);
 
     var operation =

@@ -166,7 +166,7 @@
             <zeebe:input source="aiAgentTool" target="data.connectorMode.type" />
             <zeebe:input source="=toolCall.operation" target="data.connectorMode.toolOperation.operation" />
             <zeebe:input source="=toolCall.params" target="data.connectorMode.toolOperation.params" />
-            <zeebe:input source="polling" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type" />
+            <zeebe:input source="asynchronous" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type" />
             <zeebe:input source="=3" target="data.connectorMode.toolOperation.sendMessageSettings.historyLength" />
             <zeebe:input source="PT1M" target="data.connectorMode.toolOperation.sendMessageSettings.timeout" />
           </zeebe:ioMapping>
@@ -204,7 +204,7 @@
             <zeebe:input source="aiAgentTool" target="data.connectorMode.type" />
             <zeebe:input source="=toolCall.operation" target="data.connectorMode.toolOperation.operation" />
             <zeebe:input source="=toolCall.params" target="data.connectorMode.toolOperation.params" />
-            <zeebe:input source="polling" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type" />
+            <zeebe:input source="asynchronous" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type" />
             <zeebe:input source="=3" target="data.connectorMode.toolOperation.sendMessageSettings.historyLength" />
             <zeebe:input source="PT1M" target="data.connectorMode.toolOperation.sendMessageSettings.timeout" />
           </zeebe:ioMapping>
@@ -275,7 +275,7 @@
             <zeebe:input source="aiAgentTool" target="data.connectorMode.type" />
             <zeebe:input source="=toolCall.operation" target="data.connectorMode.toolOperation.operation" />
             <zeebe:input source="=toolCall.params" target="data.connectorMode.toolOperation.params" />
-            <zeebe:input source="notification" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type" />
+            <zeebe:input source="asynchronous" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type" />
             <zeebe:input source="=webhookUrl" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.webhookUrl" />
             <zeebe:input target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.authenticationSchemes" />
             <zeebe:input target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.credentials" />

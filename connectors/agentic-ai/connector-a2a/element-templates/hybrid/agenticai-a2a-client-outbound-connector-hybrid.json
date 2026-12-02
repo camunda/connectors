@@ -534,8 +534,8 @@
   }, {
     "id" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
     "label" : "Response retrieval",
-    "description" : "How to receive the final response from the remote agent.",
-    "value" : "blocking",
+    "description" : "How to receive the final response from the remote agent. Synchronous waits for it in the same step. Asynchronous returns the task at once.",
+    "value" : "synchronous",
     "group" : "operation",
     "binding" : {
       "name" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
@@ -554,23 +554,17 @@
     },
     "type" : "Dropdown",
     "choices" : [ {
-      "name" : "Blocking",
-      "value" : "blocking"
+      "name" : "Synchronous",
+      "value" : "synchronous"
     }, {
-      "name" : "Polling",
-      "value" : "polling"
-    }, {
-      "name" : "Notification",
-      "value" : "notification"
+      "name" : "Asynchronous",
+      "value" : "asynchronous"
     } ]
   }, {
     "id" : "data.connectorMode.operation.settings.responseRetrievalMode.webhookUrl",
     "label" : "Webhook URL",
-    "description" : "The webhook URL where the remote agent will send the response.",
-    "optional" : false,
-    "constraints" : {
-      "notEmpty" : true
-    },
+    "description" : "Optional. The webhook URL where the remote agent pushes the response. Leave it empty to read the task with the polling connector.",
+    "optional" : true,
     "feel" : "optional",
     "group" : "operation",
     "binding" : {
@@ -580,7 +574,7 @@
     "condition" : {
       "allMatch" : [ {
         "property" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
-        "equals" : "notification",
+        "equals" : "asynchronous",
         "type" : "simple"
       }, {
         "property" : "data.connectorMode.operation.type",
@@ -607,7 +601,7 @@
     "condition" : {
       "allMatch" : [ {
         "property" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
-        "equals" : "notification",
+        "equals" : "asynchronous",
         "type" : "simple"
       }, {
         "property" : "data.connectorMode.operation.type",
@@ -624,7 +618,7 @@
     "id" : "data.connectorMode.operation.settings.responseRetrievalMode.authenticationSchemes",
     "label" : "Authentication schemes",
     "description" : "A list of authentication schemes required by the webhook.",
-    "optional" : false,
+    "optional" : true,
     "feel" : "required",
     "group" : "operation",
     "binding" : {
@@ -634,7 +628,7 @@
     "condition" : {
       "allMatch" : [ {
         "property" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
-        "equals" : "notification",
+        "equals" : "asynchronous",
         "type" : "simple"
       }, {
         "property" : "data.connectorMode.operation.type",
@@ -651,7 +645,7 @@
     "id" : "data.connectorMode.operation.settings.responseRetrievalMode.credentials",
     "label" : "Authentication credentials",
     "description" : "Credentials to authenticate the webhook request.",
-    "optional" : false,
+    "optional" : true,
     "feel" : "optional",
     "group" : "operation",
     "binding" : {
@@ -661,7 +655,7 @@
     "condition" : {
       "allMatch" : [ {
         "property" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
-        "equals" : "notification",
+        "equals" : "asynchronous",
         "type" : "simple"
       }, {
         "property" : "data.connectorMode.operation.type",
@@ -764,8 +758,8 @@
   }, {
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
     "label" : "Response retrieval",
-    "description" : "How to receive the final response from the remote agent.",
-    "value" : "blocking",
+    "description" : "How to receive the final response from the remote agent. Synchronous waits for it in the same step. Asynchronous returns the task at once.",
+    "value" : "synchronous",
     "group" : "operation",
     "binding" : {
       "name" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
@@ -778,23 +772,17 @@
     },
     "type" : "Dropdown",
     "choices" : [ {
-      "name" : "Blocking",
-      "value" : "blocking"
+      "name" : "Synchronous",
+      "value" : "synchronous"
     }, {
-      "name" : "Polling",
-      "value" : "polling"
-    }, {
-      "name" : "Notification",
-      "value" : "notification"
+      "name" : "Asynchronous",
+      "value" : "asynchronous"
     } ]
   }, {
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.webhookUrl",
     "label" : "Webhook URL",
-    "description" : "The webhook URL where the remote agent will send the response.",
-    "optional" : false,
-    "constraints" : {
-      "notEmpty" : true
-    },
+    "description" : "Optional. The webhook URL where the remote agent pushes the response. Leave it empty to read the task with the polling connector.",
+    "optional" : true,
     "feel" : "optional",
     "group" : "operation",
     "binding" : {
@@ -804,7 +792,7 @@
     "condition" : {
       "allMatch" : [ {
         "property" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
-        "equals" : "notification",
+        "equals" : "asynchronous",
         "type" : "simple"
       }, {
         "property" : "data.connectorMode.type",
@@ -827,7 +815,7 @@
     "condition" : {
       "allMatch" : [ {
         "property" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
-        "equals" : "notification",
+        "equals" : "asynchronous",
         "type" : "simple"
       }, {
         "property" : "data.connectorMode.type",
@@ -840,7 +828,7 @@
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.authenticationSchemes",
     "label" : "Authentication schemes",
     "description" : "A list of authentication schemes required by the webhook.",
-    "optional" : false,
+    "optional" : true,
     "feel" : "required",
     "group" : "operation",
     "binding" : {
@@ -850,7 +838,7 @@
     "condition" : {
       "allMatch" : [ {
         "property" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
-        "equals" : "notification",
+        "equals" : "asynchronous",
         "type" : "simple"
       }, {
         "property" : "data.connectorMode.type",
@@ -863,7 +851,7 @@
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.credentials",
     "label" : "Authentication credentials",
     "description" : "Credentials to authenticate the webhook request.",
-    "optional" : false,
+    "optional" : true,
     "feel" : "optional",
     "group" : "operation",
     "binding" : {
@@ -873,7 +861,7 @@
     "condition" : {
       "allMatch" : [ {
         "property" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
-        "equals" : "notification",
+        "equals" : "asynchronous",
         "type" : "simple"
       }, {
         "property" : "data.connectorMode.type",

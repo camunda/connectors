@@ -16,7 +16,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientListener;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Notification;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Asynchronous;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aSendMessageOperationParameters;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration.SendMessageOperationConfiguration;
 import io.camunda.connector.api.error.ConnectorException;
@@ -84,15 +84,15 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
     final var retrievalMode = settings.responseRetrievalMode();
 
     A2aSdkClientConfig.PushNotificationConfig pushNotificationConfig = null;
-    if (retrievalMode instanceof Notification notification) {
+    if (retrievalMode instanceof Asynchronous asynchronous && asynchronous.hasWebhook()) {
       pushNotificationConfig =
           new A2aSdkClientConfig.PushNotificationConfig(
-              notification.webhookUrl(),
-              notification.token(),
-              notification.authenticationSchemes(),
-              notification.credentials());
+              asynchronous.webhookUrl(),
+              asynchronous.token(),
+              asynchronous.authenticationSchemes(),
+              asynchronous.credentials());
     }
-    final var blocking = retrievalMode instanceof A2aResponseRetrievalMode.Blocking;
+    final var blocking = retrievalMode instanceof A2aResponseRetrievalMode.Synchronous;
     return new A2aSdkClientConfig(settings.historyLength(), blocking, pushNotificationConfig);
   }
 

@@ -187,7 +187,9 @@ class A2aExternalAgentTest {
         A2aSendMessageOperationParameters.builder().text("tck-long-running hello").build();
     final var settings =
         new A2aCommonSendMessageConfiguration(
-            new A2aResponseRetrievalMode.Polling(), 3, Duration.ofSeconds(30));
+            new A2aResponseRetrievalMode.Asynchronous(null, null, null, null),
+            3,
+            Duration.ofSeconds(30));
     final var first =
         sender.sendMessage(card, new SendMessageOperationConfiguration(params, settings));
     final var task = assertTask(first);
@@ -311,7 +313,7 @@ class A2aExternalAgentTest {
           A2aSendMessageOperationParameters.builder().text("tck-long-running hello").build();
       final var settings =
           new A2aCommonSendMessageConfiguration(
-              new A2aResponseRetrievalMode.Notification(
+              new A2aResponseRetrievalMode.Asynchronous(
                   "http://127.0.0.1:" + listener.getAddress().getPort() + "/push",
                   "push-token-1",
                   List.of("Bearer"),
@@ -405,7 +407,7 @@ class A2aExternalAgentTest {
     final var params = A2aSendMessageOperationParameters.builder().text(text).build();
     final var settings =
         new A2aCommonSendMessageConfiguration(
-            new A2aResponseRetrievalMode.Blocking(), 3, Duration.ofSeconds(30));
+            new A2aResponseRetrievalMode.Synchronous(), 3, Duration.ofSeconds(30));
     return sender.sendMessage(card, new SendMessageOperationConfiguration(params, settings));
   }
 

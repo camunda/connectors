@@ -9,7 +9,7 @@
           <zeebe:input source="standalone" target="data.connectorMode.type" />
           <zeebe:input source="sendMessage" target="data.connectorMode.operation.type" />
           <zeebe:input source="Book a single hotel room" target="data.connectorMode.operation.params.text" />
-          <zeebe:input source="polling" target="data.connectorMode.operation.settings.responseRetrievalMode.type" />
+          <zeebe:input source="asynchronous" target="data.connectorMode.operation.settings.responseRetrievalMode.type" />
           <zeebe:input source="=3" target="data.connectorMode.operation.settings.historyLength" />
           <zeebe:input source="PT1M" target="data.connectorMode.operation.settings.timeout" />
         </zeebe:ioMapping>
@@ -116,7 +116,7 @@
           <zeebe:input source="standalone" target="data.connectorMode.type" />
           <zeebe:input source="sendMessage" target="data.connectorMode.operation.type" />
           <zeebe:input source="Book a single hotel room" target="data.connectorMode.operation.params.text" />
-          <zeebe:input source="notification" target="data.connectorMode.operation.settings.responseRetrievalMode.type" />
+          <zeebe:input source="asynchronous" target="data.connectorMode.operation.settings.responseRetrievalMode.type" />
           <zeebe:input source="=webhookUrl" target="data.connectorMode.operation.settings.responseRetrievalMode.webhookUrl" />
           <zeebe:input source="=token" target="data.connectorMode.operation.settings.responseRetrievalMode.token" />
           <zeebe:input target="data.connectorMode.operation.settings.responseRetrievalMode.authenticationSchemes" />

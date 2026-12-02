@@ -16,8 +16,7 @@ import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSendMess
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkAgentCard;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aClientRequest;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Notification;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Polling;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Asynchronous;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aConnectorModeConfiguration.StandaloneModeConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aConnectorModeConfiguration.ToolModeConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aSendMessageOperationParameters;
@@ -80,18 +79,17 @@ public class A2aClientRequestHandlerImpl implements A2aClientRequestHandler {
     A2aClientResponseBuilder responseBuilder =
         A2aClientResponse.builder().result(a2aSendMessageResult);
     if (sendMessageOperation.settings().responseRetrievalMode()
-        instanceof Notification notification) {
-      if (StringUtils.isNotBlank(notification.token())) {
-        responseBuilder.pushNotificationData(
-            new A2aClientResponse.PushNotificationData(notification.token()));
-      }
-    } else if (sendMessageOperation.settings().responseRetrievalMode() instanceof Polling) {
+        instanceof Asynchronous asynchronous) {
       String taskOrMessageId =
           switch (a2aSendMessageResult) {
             case A2aTask task -> task.id();
             case A2aMessage message -> message.messageId();
           };
       responseBuilder.pollingData(new A2aClientResponse.PollingData(taskOrMessageId));
+      if (asynchronous.hasWebhook() && StringUtils.isNotBlank(asynchronous.token())) {
+        responseBuilder.pushNotificationData(
+            new A2aClientResponse.PushNotificationData(asynchronous.token()));
+      }
     }
     return responseBuilder.build();
   }

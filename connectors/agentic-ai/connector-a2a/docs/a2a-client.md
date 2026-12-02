@@ -88,9 +88,8 @@ Discriminated by `type`:
 
 ### A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode (sealed)
 
-- `Blocking` — waits synchronously for completion
-- `Polling` — returns immediately; polling inbound connector retrieves result later
-- `Notification` — configures webhook URL for push notifications
+- `Synchronous` — waits for completion in the same step. This is the default.
+- `Asynchronous` — returns the task at once. The polling connector reads the result later. When a webhook URL is set, the agent also pushes the result to the webhook connector.
 
 ## SDK Client Layer
 
@@ -173,14 +172,14 @@ so a task with files can create the same documents more than once.
 
 ## Async Patterns
 
-### Blocking (synchronous)
+### Synchronous
 
-- `responseRetrievalMode = Blocking`
+- `responseRetrievalMode = Synchronous`
 - SDK polls internally; `A2aMessageSenderImpl` blocks on `CompletableFuture` with configurable timeout
 - Full result returned synchronously from the outbound connector
 - Best for short-lived agent interactions
 
-### Polling
+### Asynchronous, polling
 
 ```
 A2A Client Outbound (sendMessage) → get taskId (submitted/working)
@@ -196,7 +195,7 @@ Result correlation
   - `A2aPollingTask` (inner, default 10s): polls task status per instance
 - Direct correlation shortcuts: messages and terminal-state tasks are correlated immediately
 
-### Push Notification (webhook)
+### Asynchronous, push notification (webhook)
 
 ```
 A2A Client Outbound (sendMessage) → get notification token

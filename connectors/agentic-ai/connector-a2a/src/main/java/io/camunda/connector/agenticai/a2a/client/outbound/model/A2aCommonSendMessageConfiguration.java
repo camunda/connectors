@@ -13,7 +13,6 @@ import io.camunda.connector.generator.java.annotation.TemplateDiscriminatorPrope
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
 import io.camunda.connector.generator.java.annotation.TemplateSubType;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.time.Duration;
@@ -43,42 +42,35 @@ public record A2aCommonSendMessageConfiguration(
   @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
   @JsonSubTypes({
     @JsonSubTypes.Type(
-        value = A2aResponseRetrievalMode.Blocking.class,
-        name = A2aResponseRetrievalMode.Blocking.BLOCKING_ID),
+        value = A2aResponseRetrievalMode.Synchronous.class,
+        name = A2aResponseRetrievalMode.Synchronous.SYNCHRONOUS_ID),
     @JsonSubTypes.Type(
-        value = A2aResponseRetrievalMode.Polling.class,
-        name = A2aResponseRetrievalMode.Polling.POLLING_ID),
-    @JsonSubTypes.Type(
-        value = A2aResponseRetrievalMode.Notification.class,
-        name = A2aResponseRetrievalMode.Notification.NOTIFICATION_ID)
+        value = A2aResponseRetrievalMode.Asynchronous.class,
+        name = A2aResponseRetrievalMode.Asynchronous.ASYNCHRONOUS_ID)
   })
   @TemplateDiscriminatorProperty(
       group = "operation",
       label = "Response retrieval",
       name = "type",
-      description = "How to receive the final response from the remote agent.",
-      defaultValue = A2aResponseRetrievalMode.Blocking.BLOCKING_ID)
+      description =
+          "How to receive the final response from the remote agent. Synchronous waits for it in the same step. Asynchronous returns the task at once.",
+      defaultValue = A2aResponseRetrievalMode.Synchronous.SYNCHRONOUS_ID)
   public sealed interface A2aResponseRetrievalMode {
-    @TemplateSubType(id = Blocking.BLOCKING_ID, label = "Blocking")
-    record Blocking() implements A2aResponseRetrievalMode {
+    @TemplateSubType(id = Synchronous.SYNCHRONOUS_ID, label = "Synchronous")
+    record Synchronous() implements A2aResponseRetrievalMode {
       @TemplateProperty(ignore = true)
-      public static final String BLOCKING_ID = "blocking";
+      public static final String SYNCHRONOUS_ID = "synchronous";
     }
 
-    @TemplateSubType(id = Polling.POLLING_ID, label = "Polling")
-    record Polling() implements A2aResponseRetrievalMode {
-      @TemplateProperty(ignore = true)
-      public static final String POLLING_ID = "polling";
-    }
-
-    @TemplateSubType(id = Notification.NOTIFICATION_ID, label = "Notification")
-    record Notification(
-        @NotBlank
-            @TemplateProperty(
+    @TemplateSubType(id = Asynchronous.ASYNCHRONOUS_ID, label = "Asynchronous")
+    record Asynchronous(
+        @TemplateProperty(
                 group = "operation",
                 label = "Webhook URL",
-                description = "The webhook URL where the remote agent will send the response.",
-                feel = FeelMode.optional)
+                description =
+                    "Optional. The webhook URL where the remote agent pushes the response. Leave it empty to read the task with the polling connector.",
+                feel = FeelMode.optional,
+                optional = true)
             String webhookUrl,
         @TemplateProperty(
                 group = "operation",
@@ -92,22 +84,28 @@ public record A2aCommonSendMessageConfiguration(
                 group = "operation",
                 label = "Authentication schemes",
                 description = "A list of authentication schemes required by the webhook.",
-                feel = FeelMode.required)
+                feel = FeelMode.required,
+                optional = true)
             List<String> authenticationSchemes,
         @TemplateProperty(
                 group = "operation",
                 label = "Authentication credentials",
                 description = "Credentials to authenticate the webhook request.",
-                feel = FeelMode.optional)
+                feel = FeelMode.optional,
+                optional = true)
             String credentials)
         implements A2aResponseRetrievalMode {
       @TemplateProperty(ignore = true)
-      public static final String NOTIFICATION_ID = "notification";
+      public static final String ASYNCHRONOUS_ID = "asynchronous";
 
-      public Notification {
+      public Asynchronous {
         if (authenticationSchemes == null) {
           authenticationSchemes = List.of();
         }
+      }
+
+      public boolean hasWebhook() {
+        return webhookUrl != null && !webhookUrl.isBlank();
       }
     }
   }
