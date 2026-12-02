@@ -10,9 +10,11 @@ on the module's classes).
 The agentic AI ecosystem evolves quickly. The APIs used for these customizations can change between
 minor releases.
 
-This list is curated: it covers the public SPIs (`aiagent-api` and the model types in `aiagent-model`),
-not every moved class or changed signature. A bean or a provider class in `connector-aiagent` is not a
-public SPI. Compile your extension against the new version to find the rest.
+This list is curated: it covers the public SPIs (`aiagent-api`, the model types in `aiagent-model` and the
+LangChain4j bridge of [ADR 019](adr/019-langchain4j-extension-bridge.md)), and the changes to defaults, limits,
+configuration properties and public formats that existing deployments rely on. It does not cover every moved
+class or changed signature. A bean or a provider class in `connector-aiagent` is not a public SPI. Compile your
+extension against the new version to find the rest.
 
 ## Camunda 8.10 to 8.11
 
