@@ -60,6 +60,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -176,7 +177,7 @@ class OpenAiChatModelFactoryTest {
   }
 
   private static OpenAiChatModelConfiguration responsesApiConfig(
-      String modelId, TimeoutConfiguration timeouts) {
+      String modelId, @Nullable TimeoutConfiguration timeouts) {
     return new OpenAiChatModelConfiguration(
         new OpenAiChatModelConfiguration.OpenAiConnection(
             new OpenAiResponsesApi(new ResponsesParameters(null, null, null, null)),

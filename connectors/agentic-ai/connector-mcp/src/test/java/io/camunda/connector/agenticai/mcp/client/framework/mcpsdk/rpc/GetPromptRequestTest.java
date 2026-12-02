@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client.framework.mcpsdk.rpc;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -159,7 +160,7 @@ class GetPromptRequestTest {
 
   @Test
   void throwsConnectorException_whenParamsAreNull() {
-    assertThatThrownBy(() -> testee.execute(mcpClient, EMPTY_FILTER, null, Map.of()))
+    assertThatThrownBy(() -> testee.execute(mcpClient, EMPTY_FILTER, castToNonNull(null), Map.of()))
         .isInstanceOfSatisfying(
             ConnectorException.class,
             exception -> {
@@ -346,7 +347,8 @@ class GetPromptRequestTest {
                     McpSchema.Role.USER,
                     new McpSchema.ImageContent(
                         null,
-                        Base64.getEncoder().encodeToString("some binary".getBytes()),
+                        Base64.getEncoder()
+                            .encodeToString("some binary".getBytes(StandardCharsets.UTF_8)),
                         "image/png")))),
         Arguments.argumentSet(
             "with text resource",
@@ -397,6 +399,7 @@ class GetPromptRequestTest {
                         new McpSchema.BlobResourceContents(
                             "uri",
                             "audio/mpeg",
-                            Base64.getEncoder().encodeToString("blob".getBytes())))))));
+                            Base64.getEncoder()
+                                .encodeToString("blob".getBytes(StandardCharsets.UTF_8))))))));
   }
 }

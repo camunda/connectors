@@ -122,6 +122,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -508,9 +509,12 @@ class AgentSubProcessRequestHandlerTest {
     final var interruptedMessage =
         toolCallResultMessage(
             toolCallResults.stream()
-                .map(tc ->
-                    ToolCallResult.forCancelledToolCall(
-                        tc.id(), tc.name(), OffsetDateTime.parse("2026-07-02T10:00:00Z")))
+                .map(tc -> {
+                  assertThat(tc.id()).isNotNull();
+                  assertThat(tc.name()).isNotNull();
+                  return ToolCallResult.forCancelledToolCall(
+                      tc.id(), tc.name(), OffsetDateTime.parse("2026-07-02T10:00:00Z"));
+                })
                 .toList());
     mockProceed(interruptedMessage);
 
@@ -1245,6 +1249,7 @@ class AgentSubProcessRequestHandlerTest {
     verify(agentInstanceClient)
         .applyTurnCompletion(eq(agentExecutionContext), any(), turnCaptor.capture(), any(), any());
     assertThat(turnCaptor.getValue().toolCalls()).isEqualTo(tagged);
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().conversation())
         .isInstanceOfSatisfying(
             InProcessConversationContext.class,
@@ -1499,6 +1504,7 @@ class AgentSubProcessRequestHandlerTest {
     verify(runtimeTools, times(1)).execute(any(), any(), anyList());
     assertThat(chatModelRequestCaptor.getAllValues().get(2).snapshot().messages().getLast())
         .isInstanceOf(ToolCallResultMessage.class);
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().responseMessage()).isEqualTo(doneMessage);
     assertThat(response.responseValue().context().metrics().modelCalls()).isEqualTo(3);
 
@@ -1680,6 +1686,7 @@ class AgentSubProcessRequestHandlerTest {
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     verify(chatModel, times(1)).execute(any());
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().toolCalls())
         .containsExactly(ToolCallProcessVariable.from(hiddenCall));
     verify(runtimeTools, never()).execute(any(), any(), anyList());
@@ -1710,6 +1717,7 @@ class AgentSubProcessRequestHandlerTest {
             processCall.withKind(ToolKind.PROCESS),
             rejectedAsUnknown(unknownCall));
     // only the call of the process goes to the process
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().toolCalls())
         .containsExactly(ToolCallProcessVariable.from(processCall));
   }
@@ -1928,6 +1936,7 @@ class AgentSubProcessRequestHandlerTest {
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().documents().all()).isEmpty();
     assertThat(response.responseValue().context().features()).isEmpty();
   }
@@ -1952,6 +1961,7 @@ class AgentSubProcessRequestHandlerTest {
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
+    assertThat(response.responseValue()).isNotNull();
     final var context = response.responseValue().context();
     assertThat(context.documents().all())
         .singleElement()
@@ -2062,6 +2072,7 @@ class AgentSubProcessRequestHandlerTest {
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     // the document is registered with the call that returned it
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().documents().all())
         .singleElement()
         .satisfies(entry -> {
@@ -2197,6 +2208,7 @@ class AgentSubProcessRequestHandlerTest {
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().documents().all()).isEmpty();
     assertThat(chatModelRequestCaptor.getAllValues().get(1).snapshot().messages().getLast())
         .isInstanceOfSatisfying(
@@ -2228,7 +2240,9 @@ class AgentSubProcessRequestHandlerTest {
           .execute(any());
       mockResponseHandler();
 
-      runs.add(requestHandler.handleRequest(agentExecutionContext).responseValue().context());
+      final var responseValue = requestHandler.handleRequest(agentExecutionContext).responseValue();
+      assertThat(responseValue).isNotNull();
+      runs.add(responseValue.context());
     }
 
     assertThat(runs.get(0).documents().all()).hasSize(1);
@@ -2308,6 +2322,7 @@ class AgentSubProcessRequestHandlerTest {
 
     assertThat(chatModelRequestCaptor.getValue().snapshot().toolDefinitions())
         .containsExactlyElementsOf(TOOL_DEFINITIONS);
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().features()).isEmpty();
   }
 
@@ -2337,6 +2352,7 @@ class AgentSubProcessRequestHandlerTest {
 
     verify(chatModel, times(2)).execute(any());
     verify(runtimeTools, never()).execute(any(), any(), anyList());
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().toolCalls()).isEmpty();
     assertThat(chatModelRequestCaptor.getAllValues().get(1).snapshot().messages().getLast())
         .isInstanceOfSatisfying(
@@ -2377,6 +2393,7 @@ class AgentSubProcessRequestHandlerTest {
     assertThat(turnCaptor.getValue().toolCalls())
         .containsExactly(rejectedAsUnknown(unknownCall), processCall.withKind(ToolKind.PROCESS));
     // only the call of the process goes to the process
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().toolCalls())
         .containsExactly(ToolCallProcessVariable.from(processCall));
     verify(runtimeTools, never()).execute(any(), any(), anyList());
@@ -2655,6 +2672,7 @@ class AgentSubProcessRequestHandlerTest {
 
     // the stored conversation keeps the follow-up message as the document reference with the
     // delivery content only
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().conversation())
         .isInstanceOfSatisfying(
             InProcessConversationContext.class,
@@ -2732,6 +2750,7 @@ class AgentSubProcessRequestHandlerTest {
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     verify(chatModel, times(2)).execute(any());
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().responseDocuments()).containsExactly(selection);
     // the result the model reads is the text of the tool, whatever the effect
     assertThat(chatModelRequestCaptor.getAllValues().get(1).snapshot().messages().getLast())
@@ -2798,6 +2817,7 @@ class AgentSubProcessRequestHandlerTest {
             "acme_select_document",
             ReturnDocumentTool.NAME,
             LoadDocumentTool.NAME);
+    assertThat(response.responseValue()).isNotNull();
     final var context = response.responseValue().context();
     assertThat(context.toolDefinitions())
         .extracting(ToolDefinition::name)
@@ -2839,6 +2859,7 @@ class AgentSubProcessRequestHandlerTest {
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     verify(chatModel, times(2)).execute(any());
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().responseDocuments()).isEmpty();
     assertThat(chatModelRequestCaptor.getAllValues().get(1).snapshot().messages().getLast())
         .isInstanceOfSatisfying(
@@ -2871,6 +2892,7 @@ class AgentSubProcessRequestHandlerTest {
     // no extra model call: only the call of the process is handed out, and the call of the
     // built-in tool runs when the results of the process arrived
     verify(chatModel, times(1)).execute(any());
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().toolCalls())
         .containsExactly(ToolCallProcessVariable.from(processCall));
     assertThat(response.responseValue().context().responseDocuments()).isEmpty();
@@ -3183,6 +3205,7 @@ class AgentSubProcessRequestHandlerTest {
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(initialContext, List.of()));
     final var firstJob = requestHandler.handleRequest(agentExecutionContext);
+    assertThat(firstJob.responseValue()).isNotNull();
     assertThat(firstJob.responseValue().toolCalls())
         .extracting(call -> call.metadata().id())
         .containsExactly(processCall.id());
@@ -3200,6 +3223,7 @@ class AgentSubProcessRequestHandlerTest {
         .thenReturn(
             new ReadyToConverse(firstJob.responseValue().context(), List.of(arrivedResult)));
     final var secondJob = requestHandler.handleRequest(agentExecutionContext);
+    assertThat(secondJob.responseValue()).isNotNull();
 
     return new MixedBatchRun(
         chatModelRequestCaptor.getAllValues(), secondJob.responseValue().context());
@@ -3250,6 +3274,7 @@ class AgentSubProcessRequestHandlerTest {
           final var conversation = i.getArgument(0, AgentConversation.class);
           final var lastTurn = conversation.lastTurn().orElseThrow();
           final var assistantMessage = lastTurn.assistantMessage();
+          assertThat(assistantMessage).isNotNull();
           final var toolCalls =
               lastTurn.processToolCalls().stream().map(ToolCallProcessVariable::from).toList();
           return AgentResponse.builder()
@@ -3261,7 +3286,7 @@ class AgentSubProcessRequestHandlerTest {
         });
   }
 
-  private static String textOf(AssistantMessage assistantMessage) {
+  private static @Nullable String textOf(AssistantMessage assistantMessage) {
     if (assistantMessage.content() == null) {
       return null;
     }

@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.tool.runtime.builtin;
 import static io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext.withConfiguration;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -57,7 +58,8 @@ class ReturnDocumentToolTest {
       "Parameter 'document' is required: pass the handle of a document from the conversation.";
 
   private static final AgentConfiguration CONFIGURATION =
-      new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null);
+      new AgentConfiguration(
+          TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
 
   private static final AgentContext WITH_DOCUMENTS =
       AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
@@ -149,11 +151,16 @@ class ReturnDocumentToolTest {
     assertThat(schema.keySet()).containsExactly("type", "properties", "required");
     @SuppressWarnings("unchecked")
     final var properties = (Map<String, Object>) schema.get("properties");
+    assertThat(properties).isNotNull();
     assertThat(properties.keySet()).containsExactly("key", "document", "description");
-    assertThat(((Map<String, Object>) properties.get("key")).keySet())
-        .containsExactly("type", "description");
-    assertThat(((Map<String, Object>) properties.get("document")).keySet())
-        .containsExactly("type", "description", "properties", "required");
+    @SuppressWarnings("unchecked")
+    final var key = (Map<String, Object>) properties.get("key");
+    assertThat(key).isNotNull();
+    assertThat(key.keySet()).containsExactly("type", "description");
+    @SuppressWarnings("unchecked")
+    final var document = (Map<String, Object>) properties.get("document");
+    assertThat(document).isNotNull();
+    assertThat(document.keySet()).containsExactly("type", "description", "properties", "required");
   }
 
   @Test

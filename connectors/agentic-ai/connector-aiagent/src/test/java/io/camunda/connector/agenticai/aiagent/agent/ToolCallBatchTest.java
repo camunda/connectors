@@ -97,13 +97,16 @@ class ToolCallBatchTest {
     assertThat(batch.unanswered()).containsExactly(FIRST_CALL, runtimeCall);
     assertThat(batch.entriesById()).containsOnlyKeys("rejected", "rejected-runtime");
     var rejected = batch.entriesById().get("rejected");
+    assertThat(rejected).isNotNull();
+    final var completedAt = rejected.result().completedAt();
+    assertThat(completedAt).isNotNull();
     assertThat(rejected)
         .isEqualTo(
             ToolCallBatch.Entry.from(
-                ToolCallResultContent.forRejectedToolCall(
-                    rejectedCall, rejected.result().completedAt())));
+                ToolCallResultContent.forRejectedToolCall(rejectedCall, completedAt)));
     assertThat(rejected.result().content())
         .containsExactly(textContent("The tool 'unknownTool' does not exist."));
+    assertThat(batch.entriesById().get("rejected-runtime")).isNotNull();
     assertThat(batch.entriesById().get("rejected-runtime").result().content())
         .containsExactly(textContent("The call is not allowed."));
   }

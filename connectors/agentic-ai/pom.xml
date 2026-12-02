@@ -33,7 +33,7 @@
   <properties>
     <version.record-builder>53</version.record-builder>
     <version.java-uuid-generator>5.2.0</version.java-uuid-generator>
-    <version.groovy>6.0.0</version.groovy>
+    <version.groovy>6.0.1</version.groovy>
     <version.gmavenplus-plugin>5.1.0</version.gmavenplus-plugin>
     <version.archunit>1.5.1</version.archunit>
 
@@ -57,6 +57,7 @@
     <module>agentic-ai-bundle</module>
     <module>agentic-ai-archunit-tests</module>
     <module>agentic-ai-docs-lint</module>
+    <module>agentic-ai-test-support</module>
   </modules>
 
   <dependencyManagement>
@@ -118,7 +119,15 @@
             <execution>
               <id>default-testCompile</id>
               <configuration>
-                <compilerArgs/>
+                <compilerArgs>
+                  <arg>-XDcompilePolicy=simple</arg>
+                  <arg>-XDshould-stop.ifError=FLOW</arg>
+                  <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                  <arg>-Werror</arg>
+                  <arg>-Xlint:-options</arg>
+                  <!-- A test passes null on purpose through TestNulls.castToNonNull -->
+                  <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:TreatGeneratedAsUnannotated=true -XepOpt:NullAway:HandleTestAssertionLibraries=true -XepOpt:NullAway:ExcludedFieldAnnotations=uk.org.webcompere.systemstubs.jupiter.SystemStub -XepOpt:NullAway:CastToNonNullMethod=io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull -XepDisableWarningsInGeneratedCode</arg>
+                </compilerArgs>
               </configuration>
             </execution>
           </executions>

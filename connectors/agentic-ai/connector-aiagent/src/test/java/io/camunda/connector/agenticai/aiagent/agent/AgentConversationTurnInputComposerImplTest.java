@@ -11,6 +11,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CA
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -91,7 +92,8 @@ class AgentConversationTurnInputComposerImplTest {
           .conversation(InProcessConversationContext.builder("conv").build())
           .build();
   private static final AgentConfiguration CONFIG =
-      new AgentConfiguration(null, null, null, null, null, null, null);
+      new AgentConfiguration(
+          castToNonNull(null), castToNonNull(null), castToNonNull(null), null, null, null, null);
 
   @BeforeEach
   void setUp() {
@@ -239,9 +241,9 @@ class AgentConversationTurnInputComposerImplTest {
   void interruptToolCalls_withPartialResultsAndEvent_cancelsMissingAndProceeds() {
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.INTERRUPT_TOOL_CALLS),
@@ -335,9 +337,9 @@ class AgentConversationTurnInputComposerImplTest {
   void waitForToolResults_allResultsPresentWithEvent_appendsEventAsUserMessage() {
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.WAIT_FOR_TOOL_CALL_RESULTS),
@@ -369,9 +371,9 @@ class AgentConversationTurnInputComposerImplTest {
     // in WAIT mode an event must not force proceeding while tool results are still missing
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.WAIT_FOR_TOOL_CALL_RESULTS),
@@ -398,9 +400,9 @@ class AgentConversationTurnInputComposerImplTest {
   void interruptToolCalls_withNoEvents_stillWaitsForMissingResults() {
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.INTERRUPT_TOOL_CALLS),
@@ -450,7 +452,7 @@ class AgentConversationTurnInputComposerImplTest {
     var transformedResults =
         TOOL_CALL_RESULTS.stream()
             .map(r ->
-                r.name().equals("getWeather")
+                "getWeather".equals(r.name())
                     ? r.withContent("TRANSFORMED: " + r.content()).withElementId(r.name())
                     : r.withElementId(r.name()))
             .toList();
@@ -676,9 +678,9 @@ class AgentConversationTurnInputComposerImplTest {
   void waitForToolResults_toolAndEventDocuments_emitsTheToolResultsThenTheEventWithHandles() {
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.WAIT_FOR_TOOL_CALL_RESULTS),
@@ -728,9 +730,9 @@ class AgentConversationTurnInputComposerImplTest {
   void toolResultTurn_documentsAreIngestedWithTheirSourceFollowedByEventDocuments() {
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.WAIT_FOR_TOOL_CALL_RESULTS),
@@ -787,7 +789,14 @@ class AgentConversationTurnInputComposerImplTest {
   @Test
   void eventTurn_documentInATypedRecordOfTheEvent_ofATrackedInstance_isRegisteredWithItsHandle() {
     var config =
-        new AgentConfiguration(null, null, null, null, null, WAIT_FOR_TOOL_CALL_RESULTS, null);
+        new AgentConfiguration(
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
+            null,
+            null,
+            WAIT_FOR_TOOL_CALL_RESULTS,
+            null);
     var eventDoc = createDocument("event data", "application/pdf", "event.pdf");
     var payload = new EventPayload("event", eventDoc);
     var history =
@@ -810,7 +819,14 @@ class AgentConversationTurnInputComposerImplTest {
   @Test
   void eventTurn_documentInATypedRecordOfTheEvent_ofAnUntrackedInstance_isNotFound() {
     var config =
-        new AgentConfiguration(null, null, null, null, null, WAIT_FOR_TOOL_CALL_RESULTS, null);
+        new AgentConfiguration(
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
+            null,
+            null,
+            WAIT_FOR_TOOL_CALL_RESULTS,
+            null);
     var eventDoc = createDocument("event data", "application/pdf", "event.pdf");
     var payload = new EventPayload("event", eventDoc);
     var untracked =
@@ -849,9 +865,9 @@ class AgentConversationTurnInputComposerImplTest {
 
   private static final AgentConfiguration INTERRUPTING_CONFIG =
       new AgentConfiguration(
-          null,
-          null,
-          null,
+          castToNonNull(null),
+          castToNonNull(null),
+          castToNonNull(null),
           null,
           null,
           new EventHandlingConfiguration(EventHandlingBehavior.INTERRUPT_TOOL_CALLS),
