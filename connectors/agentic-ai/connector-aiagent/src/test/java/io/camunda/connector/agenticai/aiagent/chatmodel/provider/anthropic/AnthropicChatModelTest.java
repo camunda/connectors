@@ -720,36 +720,82 @@ class AnthropicChatModelTest {
   class Parameters {
 
     @ParameterizedTest
-    @MethodSource("samplingParameters")
-    void sendsSamplingParameters(@Nullable AnthropicModelParameters parameters, String expectedBody)
+    @MethodSource("unsetOptions")
+    void sendsNoOptionalFieldForAnUnsetOption(
+        AnthropicChatModelConfiguration configuration, @Nullable ResponseConfiguration response)
         throws Exception {
       httpClient.response = eventStream(TEXT_ANSWER_STREAM);
 
-      chatModel(configuration(parameters)).execute(request());
+      chatModel(configuration)
+          .execute(request(new ConversationSnapshot(List.of(), List.of()), response));
 
-      JSONAssert.assertEquals(expectedBody, httpClient.requestBodies.getFirst(), true);
+      JSONAssert.assertEquals(
+          """
+          {"model": "claude-sonnet-4-6", "max_tokens": 4096, "messages": [], "stream": true}
+          """,
+          httpClient.requestBodies.getFirst(),
+          true);
     }
 
-    static Stream<Arguments> samplingParameters() {
+    static Stream<Arguments> unsetOptions() {
       return Stream.of(
+          arguments(configuration(null), null),
           arguments(
-              null,
-              """
-              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "messages": [], "stream": true}
-              """),
+              configuration(new AnthropicModelParameters(null, null, null, null, null, null, null)),
+              null),
           arguments(
-              new AnthropicModelParameters(null, null, null, 2048, 0.5, 0.9, 40),
-              """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 2048,
-                "temperature": 0.5,
-                "top_p": 0.9,
-                "top_k": 40,
-                "messages": [],
-                "stream": true
-              }
-              """));
+              configuration(
+                  new AnthropicModelParameters(
+                      null, new AnthropicThinking(null, null, null), null, null, null, null, null)),
+              null),
+          arguments(
+              configuration(
+                  new AnthropicModelParameters(
+                      null,
+                      new AnthropicThinking(ThinkingMode.MODEL_DEFAULT, null, null),
+                      null,
+                      null,
+                      null,
+                      null,
+                      null)),
+              null),
+          arguments(
+              configuration(
+                  new AnthropicModelParameters(
+                      null, new AnthropicThinking(null, 4096, null), null, null, null, null, null)),
+              null),
+          arguments(
+              configuration(
+                  new AnthropicModelParameters(
+                      AnthropicEffort.MODEL_DEFAULT, null, null, null, null, null, null)),
+              null),
+          arguments(
+              configuration(
+                  new AnthropicModelParameters(
+                      null, null, new AnthropicPromptCaching(false), null, null, null, null)),
+              null),
+          arguments(
+              configuration(null),
+              new AgentTaskResponseConfiguration(
+                  new JsonResponseFormatConfiguration(Map.of(), null), null)),
+          arguments(
+              configuration(null),
+              new AgentTaskResponseConfiguration(new TextResponseFormatConfiguration(true), null)));
+    }
+
+    @Test
+    void sendsSamplingParameters() throws Exception {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+
+      chatModel(configuration(new AnthropicModelParameters(null, null, null, 2048, 0.5, 0.9, 40)))
+          .execute(request());
+
+      JSONAssert.assertEquals(
+          """
+          {"model": "claude-sonnet-4-6", "max_tokens": 2048, "temperature": 0.5, "top_p": 0.9, "top_k": 40, "messages": [], "stream": true}
+          """,
+          httpClient.requestBodies.getFirst(),
+          true);
     }
 
     @ParameterizedTest
@@ -770,72 +816,27 @@ class AnthropicChatModelTest {
           arguments(
               new AnthropicThinking(ThinkingMode.ENABLED, 2048, null),
               """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "thinking": {"type": "enabled", "budget_tokens": 2048},
-                "messages": [],
-                "stream": true
-              }
+              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "thinking": {"type": "enabled", "budget_tokens": 2048}, "messages": [], "stream": true}
               """),
           arguments(
               new AnthropicThinking(ThinkingMode.ADAPTIVE, null, ThinkingDisplay.SUMMARIZED),
               """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "thinking": {"type": "adaptive", "display": "summarized"},
-                "messages": [],
-                "stream": true
-              }
+              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "thinking": {"type": "adaptive", "display": "summarized"}, "messages": [], "stream": true}
               """),
           arguments(
               new AnthropicThinking(ThinkingMode.ADAPTIVE, null, ThinkingDisplay.OMITTED),
               """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "thinking": {"type": "adaptive", "display": "omitted"},
-                "messages": [],
-                "stream": true
-              }
+              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "thinking": {"type": "adaptive", "display": "omitted"}, "messages": [], "stream": true}
               """),
           arguments(
               new AnthropicThinking(ThinkingMode.ADAPTIVE, null, null),
               """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "thinking": {"type": "adaptive"},
-                "messages": [],
-                "stream": true
-              }
+              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "thinking": {"type": "adaptive"}, "messages": [], "stream": true}
               """),
           arguments(
               new AnthropicThinking(ThinkingMode.DISABLED, null, null),
               """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "thinking": {"type": "disabled"},
-                "messages": [],
-                "stream": true
-              }
-              """),
-          arguments(
-              new AnthropicThinking(null, null, null),
-              """
-              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "messages": [], "stream": true}
-              """),
-          arguments(
-              new AnthropicThinking(ThinkingMode.MODEL_DEFAULT, null, null),
-              """
-              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "messages": [], "stream": true}
-              """),
-          arguments(
-              new AnthropicThinking(null, 4096, null),
-              """
-              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "messages": [], "stream": true}
+              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "thinking": {"type": "disabled"}, "messages": [], "stream": true}
               """));
     }
 
@@ -857,113 +858,60 @@ class AnthropicChatModelTest {
           arguments(
               AnthropicEffort.LOW,
               """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "output_config": {"effort": "low"},
-                "messages": [],
-                "stream": true
-              }
+              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "output_config": {"effort": "low"}, "messages": [], "stream": true}
               """),
           arguments(
               AnthropicEffort.MEDIUM,
               """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "output_config": {"effort": "medium"},
-                "messages": [],
-                "stream": true
-              }
+              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "output_config": {"effort": "medium"}, "messages": [], "stream": true}
               """),
           arguments(
               AnthropicEffort.HIGH,
               """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "output_config": {"effort": "high"},
-                "messages": [],
-                "stream": true
-              }
+              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "output_config": {"effort": "high"}, "messages": [], "stream": true}
               """),
           arguments(
               AnthropicEffort.XHIGH,
               """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "output_config": {"effort": "xhigh"},
-                "messages": [],
-                "stream": true
-              }
+              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "output_config": {"effort": "xhigh"}, "messages": [], "stream": true}
               """),
           arguments(
               AnthropicEffort.MAX,
               """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "output_config": {"effort": "max"},
-                "messages": [],
-                "stream": true
-              }
-              """),
-          arguments(
-              AnthropicEffort.MODEL_DEFAULT,
-              """
-              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "messages": [], "stream": true}
+              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "output_config": {"effort": "max"}, "messages": [], "stream": true}
               """));
     }
 
-    @ParameterizedTest
-    @MethodSource("responseFormats")
-    void mapsResponseFormatToOutputConfig(ResponseConfiguration response, String expectedBody)
-        throws Exception {
+    @Test
+    void mapsResponseFormatToOutputConfig() throws Exception {
       httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+      final var response =
+          new AgentTaskResponseConfiguration(
+              new JsonResponseFormatConfiguration(
+                  Map.of(
+                      "type", "object", "properties", Map.of("answer", Map.of("type", "string"))),
+                  "Answer"),
+              null);
 
       chatModel.execute(request(new ConversationSnapshot(List.of(), List.of()), response));
 
-      JSONAssert.assertEquals(expectedBody, httpClient.requestBodies.getFirst(), true);
-    }
-
-    static Stream<Arguments> responseFormats() {
-      return Stream.of(
-          arguments(
-              new AgentTaskResponseConfiguration(
-                  new JsonResponseFormatConfiguration(
-                      Map.of(
-                          "type",
-                          "object",
-                          "properties",
-                          Map.of("answer", Map.of("type", "string"))),
-                      "Answer"),
-                  null),
-              """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "output_config": {
-                  "format": {
-                    "type": "json_schema",
-                    "schema": {"type": "object", "properties": {"answer": {"type": "string"}}}
-                  }
-                },
-                "messages": [],
-                "stream": true
+      JSONAssert.assertEquals(
+          """
+          {
+            "model": "claude-sonnet-4-6",
+            "max_tokens": 4096,
+            "output_config": {
+              "format": {
+                "type": "json_schema",
+                "schema": {"type": "object", "properties": {"answer": {"type": "string"}}}
               }
-              """),
-          arguments(
-              new AgentTaskResponseConfiguration(
-                  new JsonResponseFormatConfiguration(Map.of(), null), null),
-              """
-              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "messages": [], "stream": true}
-              """),
-          arguments(
-              new AgentTaskResponseConfiguration(new TextResponseFormatConfiguration(true), null),
-              """
-              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "messages": [], "stream": true}
-              """));
+            },
+            "messages": [],
+            "stream": true
+          }
+          """,
+          httpClient.requestBodies.getFirst(),
+          true);
     }
 
     @Test
@@ -1008,43 +956,22 @@ class AnthropicChatModelTest {
           true);
     }
 
-    @ParameterizedTest
-    @MethodSource("promptCaching")
-    void mapsPromptCaching(@Nullable AnthropicPromptCaching promptCaching, String expectedBody)
-        throws Exception {
+    @Test
+    void mapsPromptCaching() throws Exception {
       httpClient.response = eventStream(TEXT_ANSWER_STREAM);
 
       chatModel(
               configuration(
-                  new AnthropicModelParameters(null, null, promptCaching, null, null, null, null)))
+                  new AnthropicModelParameters(
+                      null, null, new AnthropicPromptCaching(true), null, null, null, null)))
           .execute(request());
 
-      JSONAssert.assertEquals(expectedBody, httpClient.requestBodies.getFirst(), true);
-    }
-
-    static Stream<Arguments> promptCaching() {
-      return Stream.of(
-          arguments(
-              new AnthropicPromptCaching(true),
-              """
-              {
-                "model": "claude-sonnet-4-6",
-                "max_tokens": 4096,
-                "cache_control": {"type": "ephemeral"},
-                "messages": [],
-                "stream": true
-              }
-              """),
-          arguments(
-              new AnthropicPromptCaching(false),
-              """
-              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "messages": [], "stream": true}
-              """),
-          arguments(
-              null,
-              """
-              {"model": "claude-sonnet-4-6", "max_tokens": 4096, "messages": [], "stream": true}
-              """));
+      JSONAssert.assertEquals(
+          """
+          {"model": "claude-sonnet-4-6", "max_tokens": 4096, "cache_control": {"type": "ephemeral"}, "messages": [], "stream": true}
+          """,
+          httpClient.requestBodies.getFirst(),
+          true);
     }
 
     @Test
@@ -1510,7 +1437,7 @@ class AnthropicChatModelTest {
     }
 
     @Test
-    void keepsServerToolBlocksAsProviderContentInOrder() {
+    void keepsServerToolBlocksAsProviderContentInOrderBesideAClientToolCall() {
       httpClient.response =
           eventStream(
               events(
@@ -1525,9 +1452,10 @@ class AnthropicChatModelTest {
                         "tool_use_id": "srvtoolu_01",
                         "content": {"type": "code_execution_result", "stdout": "1\\n", "stderr": "", "return_code": 0}
                       },
-                      {"type": "text", "text": "done"}
+                      {"type": "text", "text": "done"},
+                      {"type": "tool_use", "id": "toolu_1", "name": "get_weather", "input": {"city": "Berlin"}}
                     ],
-                    "stop_reason": "end_turn",
+                    "stop_reason": "tool_use",
                     "usage": {"input_tokens": 1, "output_tokens": 1}
                   }
                   """));
@@ -1576,55 +1504,6 @@ class AnthropicChatModelTest {
                                           0L)),
                                   null),
                               TextContent.textContent("done")))
-                      .modelId("claude-sonnet-4-6")
-                      .messageId("msg_1")
-                      .stopReason(StopReason.STOP)
-                      .metadata(Map.of("anthropic", Map.of("stopReason", "end_turn")))
-                      .build(),
-                  new AgentMetrics(1, new AgentMetrics.TokenUsage(1, 1), 0, null)));
-    }
-
-    @Test
-    void mapsClientToolUseNextToServerToolUse() {
-      httpClient.response =
-          eventStream(
-              events(
-                  """
-                  {
-                    "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
-                    "content": [
-                      {"type": "server_tool_use", "id": "srvtoolu_01", "name": "code_execution", "input": {"code": "print(1)"}},
-                      {"type": "tool_use", "id": "toolu_1", "name": "get_weather", "input": {"city": "Berlin"}}
-                    ],
-                    "stop_reason": "tool_use",
-                    "usage": {"input_tokens": 1, "output_tokens": 1}
-                  }
-                  """));
-
-      final var result = chatModel.execute(REQUEST);
-
-      assertThat(result)
-          .usingRecursiveComparison()
-          .withStrictTypeChecking()
-          .ignoringFields(
-              "assistantMessage.id", "assistantMessage.metadata.timestamp", "metrics.executionTime")
-          .isEqualTo(
-              new ChatResult.Completed(
-                  AssistantMessage.builder()
-                      .content(
-                          List.of(
-                              new ProviderContent(
-                                  "anthropic",
-                                  Map.of(
-                                      "id",
-                                      "srvtoolu_01",
-                                      "name",
-                                      "code_execution",
-                                      "type",
-                                      "server_tool_use",
-                                      "input",
-                                      Map.of("code", "print(1)")),
-                                  null)))
                       .toolCalls(
                           List.of(new ToolCall("toolu_1", "get_weather", Map.of("city", "Berlin"))))
                       .modelId("claude-sonnet-4-6")
