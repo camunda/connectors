@@ -14,8 +14,6 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallBuilder;
 import java.util.LinkedHashMap;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class ToolCallArgumentsTest {
 
@@ -34,12 +32,34 @@ class ToolCallArgumentsTest {
         .isEqualTo(ToolCall.builder().id("c1").name("tag").arguments(arguments).build());
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"", "  ", "null"})
-  void blankArgumentsAndTheJsonValueNullAreNoArguments(String argumentsJson) {
-    final var call = ToolCallArguments.toolCall(objectMapper, "c1", "tag", argumentsJson);
+  @Test
+  void theJsonValueNullIsNoArguments() {
+    final var call = ToolCallArguments.toolCall(objectMapper, "c1", "tag", "null");
 
     assertThat(call).isEqualTo(call().build());
+  }
+
+  @Test
+  void emptyArgumentsAreRejected() {
+    final var call = ToolCallArguments.toolCall(objectMapper, "c1", "tag", "");
+
+    assertThat(call)
+        .isEqualTo(
+            call()
+                .rejection(
+                    "The arguments of this call were not valid JSON and were discarded. The tool"
+                        + " did not run. You sent:  (parser: No content to map due to end-of-input"
+                        + " (line: 1)). Call the tool again with the complete JSON object of its"
+                        + " arguments.")
+                .build());
+  }
+
+  @Test
+  void blankArgumentsAreRejected() {
+    final var call = ToolCallArguments.toolCall(objectMapper, "c1", "tag", "  ");
+
+    assertThat(call.arguments()).isEmpty();
+    assertThat(call.rejection()).contains("You sent:    (parser: ");
   }
 
   @Test
