@@ -6,7 +6,7 @@
     <groupId>io.camunda.connector</groupId>
     <artifactId>connector-parent</artifactId>
     <relativePath>../../parent/pom.xml</relativePath>
-    <version>8.7.35-SNAPSHOT</version>
+    <version>8.7.38-SNAPSHOT</version>
   </parent>
 
   <name>element-template-generator-core</name>
@@ -45,7 +45,7 @@
     <dependency>
       <groupId>io.pebbletemplates</groupId>
       <artifactId>pebble</artifactId>
-      <version>4.1.3</version>
+      <version>4.2.0</version>
     </dependency>
     <!-- Markdown generator -->
     <dependency>

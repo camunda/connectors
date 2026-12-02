@@ -1,4 +1,4 @@
-FROM reg.mini.dev/1212/openjre-base:v21.0.13-dev@sha256:a347d52285f7eac8e42a94f536c107a51d08fbab6692e3cf8934fb2780efcd73
+FROM reg.mini.dev/1212/openjre-base:v21.0.13-dev@sha256:8e821c13f5f1481a1172e3dbe167e3f8b170abfcfb0760ff917b2fe819425358
 
 # If you don't have access to Minimus hardened base images, you can use public
 # base images like this instead on your own risk:
