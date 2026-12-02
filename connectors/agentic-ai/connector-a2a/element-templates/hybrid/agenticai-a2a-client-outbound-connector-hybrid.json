@@ -494,7 +494,6 @@
     "constraints" : {
       "notEmpty" : true
     },
-    "feel" : "optional",
     "group" : "operation",
     "binding" : {
       "name" : "data.connectorMode.toolOperation.operation",
@@ -512,7 +511,6 @@
     "description" : "The parameters used to build the message that will be sent to the remote agent.",
     "optional" : false,
     "value" : "=toolCall.params",
-    "feel" : "optional",
     "group" : "operation",
     "binding" : {
       "name" : "data.connectorMode.toolOperation.params",
