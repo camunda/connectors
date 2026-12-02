@@ -141,7 +141,9 @@ class DocumentHistoryViewTest {
 
     for (final var arrived : List.of(first, second)) {
       final var deferred = deferredItem(arrived);
-      final var atTurnStart = itemOf(turnStartItems(first, second), arrived.id());
+      final var id = arrived.id();
+      assertThat(id).isNotNull();
+      final var atTurnStart = itemOf(turnStartItems(first, second), id);
 
       assertThat(deferred).usingRecursiveComparison().isEqualTo(atTurnStart);
       // the new document gets its full handle and its document block

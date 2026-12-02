@@ -195,6 +195,7 @@ class DocumentMarkerCodecTest {
 
     @SuppressWarnings("unchecked")
     final var handle = (Map<String, Object>) ((Map<String, Object>) rendered.tree()).get("file");
+    assertThat(handle).isNotNull();
     assertThat(handle.keySet()).containsExactly("type", "id", "fileName", "contentType");
   }
 
