@@ -6,6 +6,8 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
+import static io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.TOOL_ARGUMENT_VALIDATION_ENABLED_PROPERTY;
+
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
@@ -34,9 +36,6 @@ public class ToolCallAdmission {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(ToolCallAdmission.class);
 
-  private static final String VALIDATION_PROPERTY =
-      "camunda.connector.agenticai.aiagent.tool-argument-validation.enabled";
-
   /**
    * Stands in for a document parameter: the document resolution checks its value, except for null.
    */
@@ -60,7 +59,7 @@ public class ToolCallAdmission {
       LOGGER.warn(
           "The check of tool call arguments against the input schema of the tool is off ({}=false)."
               + " The AI Agent admits calls whose arguments do not match the schema.",
-          VALIDATION_PROPERTY);
+          TOOL_ARGUMENT_VALIDATION_ENABLED_PROPERTY);
     }
   }
 
@@ -104,7 +103,8 @@ public class ToolCallAdmission {
           AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID,
           ("The input schema of the tool '%s' does not compile: %s. To turn the check of tool call"
                   + " arguments off, set %s=false.")
-              .formatted(definition.name(), e.getMessage(), VALIDATION_PROPERTY),
+              .formatted(
+                  definition.name(), e.getMessage(), TOOL_ARGUMENT_VALIDATION_ENABLED_PROPERTY),
           e);
     }
   }

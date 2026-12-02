@@ -16,9 +16,15 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 @Validated
-@ConfigurationProperties(prefix = "camunda.connector.agenticai")
+@ConfigurationProperties(prefix = AgenticAiConnectorsConfigurationProperties.PREFIX)
 public record AgenticAiConnectorsConfigurationProperties(
     @Valid @DefaultValue AiAgentProperties aiagent) {
+
+  public static final String PREFIX = "camunda.connector.agenticai";
+
+  /** The property path of {@link AiAgentProperties.ToolArgumentValidationProperties#enabled()}. */
+  public static final String TOOL_ARGUMENT_VALIDATION_ENABLED_PROPERTY =
+      PREFIX + ".aiagent.tool-argument-validation.enabled";
 
   /** AI Agent connector settings. */
   public record AiAgentProperties(
