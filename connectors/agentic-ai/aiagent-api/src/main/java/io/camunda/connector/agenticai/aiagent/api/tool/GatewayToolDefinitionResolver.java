@@ -21,14 +21,7 @@ import java.util.List;
  * io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler}.
  */
 public interface GatewayToolDefinitionResolver {
-  /** The name of the extension property that sets the gateway type of an element. */
   String GATEWAY_TYPE_EXTENSION = GatewayToolConstants.GATEWAY_TYPE_EXTENSION;
 
-  /**
-   * Resolves the gateway tool definitions for the supported elements.
-   *
-   * @param elements the root activities of the ad-hoc sub-process
-   * @return a gateway tool definition for each supported element, or an empty list
-   */
   List<GatewayToolDefinition> resolveGatewayToolDefinitions(List<AdHocToolElement> elements);
 }

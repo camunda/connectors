@@ -26,23 +26,6 @@ import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/**
- * The state of an agent that is kept between turns in the {@code agentContext} process variable.
- *
- * @param schemaVersion the version of the persisted shape, see {@link #CURRENT_SCHEMA_VERSION}
- * @param state the lifecycle state of the agent
- * @param metadata the metadata of the agent, or {@code null} if none is set
- * @param metrics the metrics of the agent
- * @param toolDefinitions the tool definitions of the process; must not contain a {@link
- *     ToolKind#RUNTIME} tool
- * @param conversation the storage cursor of the conversation, or {@code null} if none is set
- * @param documents the agent documents, used when the agent instance supports {@link
- *     AgentFeatures#DOCUMENTS}
- * @param features the features the agent instance was created with, see {@link AgentFeatures}
- * @param properties the custom properties of the agent
- * @param responseDocuments the documents selected for the final response, in the order they were
- *     selected; the keys are unique
- */
 @AgenticAiRecord
 @JsonDeserialize(builder = AgentContext.AgentContextJacksonProxyBuilder.class)
 public record AgentContext(
@@ -82,17 +65,8 @@ public record AgentContext(
    */
   public static final int UNVERSIONED_SCHEMA_VERSION = 0;
 
-  /** The state of a new agent context. */
   public static final AgentState DEFAULT_STATE = AgentState.INITIALIZING;
 
-  /**
-   * Creates an agent context and checks its components.
-   *
-   * @throws NullPointerException when a component other than {@code metadata}, {@code conversation}
-   *     or {@code properties} is {@code null}
-   * @throws IllegalArgumentException when {@code toolDefinitions} contains a {@link
-   *     ToolKind#RUNTIME} tool
-   */
   public AgentContext {
     Objects.requireNonNull(state, "Agent state must not be null");
     Objects.requireNonNull(metrics, "Agent metrics must not be null");
@@ -114,22 +88,10 @@ public record AgentContext(
         });
   }
 
-  /**
-   * Returns whether the agent instance was created with the given feature.
-   *
-   * @param feature the feature, see {@link AgentFeatures}
-   * @return {@code true} when {@link #features()} contains the feature
-   */
   public boolean supports(String feature) {
     return features.contains(feature);
   }
 
-  /**
-   * Returns the key of the agent instance created on the engine.
-   *
-   * @return the agent instance key of the metadata, or {@code null} when there is no metadata or no
-   *     agent instance key
-   */
   public @Nullable AgentInstanceKey agentInstanceKey() {
     return metadata != null ? metadata.agentInstanceKey() : null;
   }
@@ -137,9 +99,6 @@ public record AgentContext(
   /**
    * How the agent instance handles the documents of its conversation: it tracks them when it was
    * created with the {@link AgentFeatures#DOCUMENTS} feature.
-   *
-   * @return {@link DocumentHandling.Tracked} with the documents when the agent instance supports
-   *     {@link AgentFeatures#DOCUMENTS}, otherwise {@link DocumentHandling.Untracked}
    */
   @JsonIgnore
   public DocumentHandling documentHandling() {
@@ -148,12 +107,7 @@ public record AgentContext(
         : new DocumentHandling.Untracked();
   }
 
-  /**
-   * Returns the tool definition with the given name.
-   *
-   * @param name the tool name
-   * @return the tool definition with the given name, or empty if the agent context has none
-   */
+  /** The tool definition with the given name, or empty if the agent context has none. */
   public Optional<ToolDefinition> toolDefinition(String name) {
     return toolDefinitions.stream().filter(tool -> tool.name().equals(name)).findFirst();
   }
@@ -161,9 +115,6 @@ public record AgentContext(
   /**
    * Returns the agent context with the document selected for the final response. A selection under
    * a key that is already used replaces that selection in place; any other is added at the end.
-   *
-   * @param selection the document selection
-   * @return a copy with the updated response documents
    */
   public AgentContext withResponseDocument(ResponseDocumentSelection selection) {
     final var selections = new ArrayList<>(responseDocuments);
@@ -181,42 +132,20 @@ public record AgentContext(
     return withResponseDocuments(selections);
   }
 
-  /**
-   * Returns a copy with the given property added, or replaced if the key is already set.
-   *
-   * @param key the property key
-   * @param value the property value
-   * @return a copy with the updated properties
-   */
   public AgentContext withProperty(String key, Object value) {
     final var properties = new LinkedHashMap<>(properties());
     properties.put(key, value);
     return withProperties(properties);
   }
 
-  /**
-   * Returns an agent context built from an empty builder.
-   *
-   * @return an agent context with the default values
-   */
   public static AgentContext empty() {
     return builder().build();
   }
 
-  /**
-   * Returns a new builder.
-   *
-   * @return a new builder
-   */
   public static AgentContextBuilder builder() {
     return AgentContextBuilder.builder();
   }
 
-  /** The builder Jackson uses to deserialize an agent context. */
   @JsonPOJOBuilder(withPrefix = "")
-  public static class AgentContextJacksonProxyBuilder extends AgentContextBuilder {
-
-    /** Creates a new builder. */
-    public AgentContextJacksonProxyBuilder() {}
-  }
+  public static class AgentContextJacksonProxyBuilder extends AgentContextBuilder {}
 }

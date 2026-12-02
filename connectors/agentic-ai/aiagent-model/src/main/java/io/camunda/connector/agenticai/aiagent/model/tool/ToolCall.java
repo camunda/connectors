@@ -27,14 +27,6 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code rejection} is the error text that is the tool call result of a call that must not be
  * carried out, such as the call of a tool that does not exist. It is written to JSON only when set.
  * Both are set once, when the agent admits the call.
- *
- * @param id the id of the call. The agent matches a tool call result to the call by this id.
- * @param name the name of the called tool
- * @param arguments the arguments the model passed to the tool
- * @param metadata data of the model provider stored with the call, or {@code null}
- * @param kind the kind of the tool the call names
- * @param rejection the error text that is the result of a call that must not be carried out, or
- *     {@code null}
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCall.ToolCallJacksonProxyBuilder.class)
@@ -51,25 +43,12 @@ public record ToolCall(
 
   public static final ToolKind DEFAULT_KIND = ToolKind.PROCESS;
 
-  /**
-   * A call as the model sent it, before the agent admits it.
-   *
-   * @param id the id of the call
-   * @param name the name of the called tool
-   * @param arguments the arguments the model passed to the tool
-   */
+  /** A call as the model sent it, before the agent admits it. */
   public ToolCall(String id, String name, Map<String, Object> arguments) {
     this(id, name, arguments, null, DEFAULT_KIND, null);
   }
 
-  /**
-   * A call as the model sent it, before the agent admits it.
-   *
-   * @param id the id of the call
-   * @param name the name of the called tool
-   * @param arguments the arguments the model passed to the tool
-   * @param metadata data of the model provider stored with the call, or {@code null}
-   */
+  /** A call as the model sent it, before the agent admits it. */
   public ToolCall(
       String id,
       String name,
@@ -88,12 +67,7 @@ public record ToolCall(
     REJECTED
   }
 
-  /**
-   * A rejection takes precedence over the kind.
-   *
-   * @return {@link ResultSource#REJECTED} for a rejected call, otherwise the source that matches
-   *     the kind
-   */
+  /** A rejection takes precedence over the kind. */
   @JsonIgnore
   public ResultSource resultSource() {
     if (rejection != null) {
@@ -105,11 +79,7 @@ public record ToolCall(
     };
   }
 
-  /**
-   * Whether the agent produces the tool call result itself: the process never gets the call.
-   *
-   * @return {@code true} if the result source is not {@link ResultSource#PROCESS}
-   */
+  /** Whether the agent produces the tool call result itself: the process never gets the call. */
   @JsonIgnore
   public boolean isLocal() {
     return resultSource() != ResultSource.PROCESS;
@@ -130,11 +100,6 @@ public record ToolCall(
         rejection);
   }
 
-  /**
-   * Returns a new builder.
-   *
-   * @return a {@link ToolCallJacksonProxyBuilder} with the kind {@link #DEFAULT_KIND}
-   */
   public static ToolCallBuilder builder() {
     return new ToolCallJacksonProxyBuilder();
   }
@@ -148,9 +113,6 @@ public record ToolCall(
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallJacksonProxyBuilder extends ToolCallBuilder {
     private @Nullable Map<String, Object> arguments;
-
-    /** Creates a builder with the kind {@link ToolCall#DEFAULT_KIND}. */
-    public ToolCallJacksonProxyBuilder() {}
 
     @Override
     public ToolCallBuilder arguments(@Nullable Map<String, Object> arguments) {

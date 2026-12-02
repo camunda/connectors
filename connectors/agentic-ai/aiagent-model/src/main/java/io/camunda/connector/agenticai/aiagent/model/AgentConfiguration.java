@@ -39,16 +39,6 @@ import org.jspecify.annotations.Nullable;
  * #toolDefinitions()}, which the handler fills in once tool resolution has run (see {@link
  * #withToolDefinitions}) with the tools of the process and the enabled runtime tools, and which
  * then becomes the authoritative source of the current tool list for the rest of the invocation.
- *
- * @param chatModel the configuration of the chat model to call
- * @param systemPrompt the system prompt
- * @param userPrompt the user prompt
- * @param documents how the agent handles the documents of its conversation
- * @param memory the memory configuration, or {@code null} if none is set
- * @param limits the limits configuration, or {@code null} if none is set
- * @param events the event handling configuration, or {@code null} if none is set
- * @param response the response configuration, or {@code null} if none is set
- * @param toolDefinitions the tool definitions of the invocation
  */
 public record AgentConfiguration(
     ChatModelConfiguration chatModel,
@@ -61,10 +51,7 @@ public record AgentConfiguration(
     @Nullable ResponseConfiguration response,
     List<ToolDefinition> toolDefinitions) {
 
-  /** The context window size used when {@link #memory()} sets none. */
   public static final int DEFAULT_CONTEXT_WINDOW_SIZE = 20;
-
-  /** The maximum number of model calls used when {@link #limits()} sets none. */
   public static final int DEFAULT_MAX_MODEL_CALLS = 10;
 
   private static final ObjectMapper FINGERPRINT_MAPPER =
@@ -78,17 +65,7 @@ public record AgentConfiguration(
           .defaultPropertyInclusion(JsonInclude.Value.ALL_ALWAYS)
           .build();
 
-  /**
-   * A configuration with document references off and without tool definitions.
-   *
-   * @param chatModel the configuration of the chat model to call
-   * @param systemPrompt the system prompt
-   * @param userPrompt the user prompt
-   * @param memory the memory configuration, or {@code null} if none is set
-   * @param limits the limits configuration, or {@code null} if none is set
-   * @param events the event handling configuration, or {@code null} if none is set
-   * @param response the response configuration, or {@code null} if none is set
-   */
+  /** A configuration with document references off and without tool definitions. */
   public AgentConfiguration(
       ChatModelConfiguration chatModel,
       SystemPromptConfiguration systemPrompt,
@@ -109,36 +86,19 @@ public record AgentConfiguration(
         List.of());
   }
 
-  /**
-   * Returns the context window size of the memory configuration.
-   *
-   * @return the context window size, or {@link #DEFAULT_CONTEXT_WINDOW_SIZE} when {@link #memory()}
-   *     or its context window size is {@code null}
-   */
   public int contextWindowSize() {
     return Optional.ofNullable(memory)
         .map(MemoryConfiguration::contextWindowSize)
         .orElse(DEFAULT_CONTEXT_WINDOW_SIZE);
   }
 
-  /**
-   * Returns the maximum number of model calls of the limits configuration.
-   *
-   * @return the maximum number of model calls, or {@link #DEFAULT_MAX_MODEL_CALLS} when {@link
-   *     #limits()} or its maximum number of model calls is {@code null}
-   */
   public int maxModelCalls() {
     return Optional.ofNullable(limits)
         .map(LimitsConfiguration::maxModelCalls)
         .orElse(DEFAULT_MAX_MODEL_CALLS);
   }
 
-  /**
-   * Returns a copy carrying the given tool definitions in place of the current ones.
-   *
-   * @param toolDefinitions the tool definitions of the copy
-   * @return the copy with the given tool definitions
-   */
+  /** Returns a copy carrying the given tool definitions in place of the current ones. */
   public AgentConfiguration withToolDefinitions(List<ToolDefinition> toolDefinitions) {
     return new AgentConfiguration(
         chatModel,
@@ -171,10 +131,6 @@ public record AgentConfiguration(
    * <p>The mapper is configured for the fingerprint alone and does not inherit the settings of the
    * connectors mapper: a date or a duration is written as ISO text, never as a timestamp, so that
    * it does not turn into a decimal number.
-   *
-   * @return the SHA-256 digest of the attributes as lower-case hex
-   * @throws IllegalStateException when the attributes cannot be serialized or SHA-256 is not
-   *     available
    */
   public String fingerprint() {
     try {

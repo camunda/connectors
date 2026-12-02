@@ -31,20 +31,12 @@ public record ResponseDocumentSelection(
 
   private static final Pattern KEY = Pattern.compile(KEY_PATTERN);
 
-  /**
-   * Whether {@code key} matches {@link #KEY_PATTERN}.
-   *
-   * @param key the key to check
-   * @return {@code true} if the key matches
-   */
+  /** Whether {@code key} matches {@link #KEY_PATTERN}. */
   public static boolean isValidKey(String key) {
     return KEY.matcher(key).matches();
   }
 
   /**
-   * Creates a selection.
-   *
-   * @throws NullPointerException if {@code key} or {@code agentDocumentId} is {@code null}
    * @throws IllegalArgumentException if the key does not match {@link #KEY_PATTERN}
    */
   public ResponseDocumentSelection {

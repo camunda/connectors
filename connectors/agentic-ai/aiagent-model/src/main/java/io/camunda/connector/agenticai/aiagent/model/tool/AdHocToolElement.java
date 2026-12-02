@@ -16,15 +16,6 @@ import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 
-/**
- * An element of an ad-hoc sub-process that the agent can call as a tool.
- *
- * @param elementId the id of the BPMN element
- * @param elementName the name of the BPMN element, or {@code null}
- * @param documentation the documentation of the BPMN element, or {@code null}
- * @param properties the extension properties of the BPMN element
- * @param parameters the parameters of the tool, read from the {@code fromAi} calls of the element
- */
 @AgenticAiRecord
 @JsonDeserialize(builder = AdHocToolElement.AdHocToolElementJacksonProxyBuilder.class)
 public record AdHocToolElement(
@@ -49,20 +40,10 @@ public record AdHocToolElement(
         .orElse(elementName);
   }
 
-  /**
-   * Returns a new builder.
-   *
-   * @return an empty builder
-   */
   public static AdHocToolElementBuilder builder() {
     return AdHocToolElementBuilder.builder();
   }
 
-  /** The builder with which Jackson reads an element from JSON. */
   @JsonPOJOBuilder(withPrefix = "")
-  public static class AdHocToolElementJacksonProxyBuilder extends AdHocToolElementBuilder {
-
-    /** Creates an empty builder. */
-    public AdHocToolElementJacksonProxyBuilder() {}
-  }
+  public static class AdHocToolElementJacksonProxyBuilder extends AdHocToolElementBuilder {}
 }

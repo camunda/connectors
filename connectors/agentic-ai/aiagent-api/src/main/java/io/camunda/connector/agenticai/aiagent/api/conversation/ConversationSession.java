@@ -27,7 +27,6 @@ public interface ConversationSession extends AutoCloseable {
    * referenced by the {@link ConversationContext} in the given {@code agentContext} — not "latest"
    * or "most recent", which would break retry safety.
    *
-   * @param agentContext the agent context whose conversation context points to the messages
    * @return the loaded messages, or {@link ConversationLoadResult#empty()} if no previous
    *     conversation exists
    */
@@ -39,14 +38,9 @@ public interface ConversationSession extends AutoCloseable {
    * {@code AgentContext} via {@code agentContext.withConversation(returnedContext)}.
    *
    * <p>Must write to a new location — never overwrite the data referenced by the current context.
-   *
-   * @param agentContext the current agent context
-   * @param request the messages to store
-   * @return the conversation context that points to the stored messages
    */
   ConversationContext storeMessages(AgentContext agentContext, ConversationStoreRequest request);
 
-  /** Releases the resources of this session. The default implementation does nothing. */
   @Override
   default void close() {}
 }

@@ -27,29 +27,17 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public sealed interface StopReason
     permits StopReason.KnownStopReason, StopReason.UnknownStopReason {
 
-  /** See {@link KnownStopReason#STOP}. */
   StopReason STOP = KnownStopReason.STOP;
-
-  /** See {@link KnownStopReason#LENGTH}. */
   StopReason LENGTH = KnownStopReason.LENGTH;
-
-  /** See {@link KnownStopReason#TOOL_USE}. */
   StopReason TOOL_USE = KnownStopReason.TOOL_USE;
 
-  /**
-   * The wire value: a known constant's name, or the verbatim vendor string when unrecognised.
-   *
-   * @return the wire value
-   */
+  /** The wire value: a known constant's name, or the verbatim vendor string when unrecognised. */
   @JsonValue
   String value();
 
   /**
    * Resolves a wire value to a {@link KnownStopReason} constant, falling back to an {@link
    * UnknownStopReason} carrying the value verbatim when it doesn't match a known constant.
-   *
-   * @param value the wire value
-   * @return the stop reason
    */
   @JsonCreator
   static StopReason of(String value) {
@@ -75,10 +63,6 @@ public sealed interface StopReason
     }
   }
 
-  /**
-   * A vendor stop reason that doesn't map to any {@link KnownStopReason}, carried verbatim.
-   *
-   * @param value the vendor stop reason
-   */
+  /** A vendor stop reason that doesn't map to any {@link KnownStopReason}, carried verbatim. */
   record UnknownStopReason(String value) implements StopReason {}
 }

@@ -4,7 +4,6 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-/** The tools of an agent: tool elements, tool definitions, tool calls and tool call results. */
 @NullMarked
 package io.camunda.connector.agenticai.aiagent.model.tool;
 

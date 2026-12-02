@@ -26,13 +26,6 @@ import org.jspecify.annotations.Nullable;
  * ToolCallResultContent}, the persisted element type this is lifted into via {@link
  * ToolCallResultContent#from(ToolCallResult)}, which carries a structured {@code List<Content>}
  * instead.
- *
- * @param id the id of the tool call this result belongs to, or {@code null}
- * @param name the name of the called tool, or {@code null}
- * @param elementId the id of the BPMN element that produced the result, or {@code null}
- * @param content the value the tool returned, or {@code null}
- * @param completedAt when the tool call completed, or {@code null}
- * @param properties further properties of the result, written to JSON as top-level fields
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCallResult.ToolCallResultJacksonProxyBuilder.class)
@@ -57,15 +50,6 @@ public record ToolCallResult(
       "Tool execution succeeded, but returned no result.";
   public static final String CONTENT_CANCELLED = "Tool execution was canceled.";
 
-  /**
-   * The result of a canceled tool call: the content {@link #CONTENT_CANCELLED} and the property
-   * {@link #PROPERTY_INTERRUPTED} set to {@code true}.
-   *
-   * @param id the id of the tool call
-   * @param name the name of the called tool
-   * @param completedAt when the tool call was canceled
-   * @return the result of the canceled tool call
-   */
   public static ToolCallResult forCancelledToolCall(
       String id, String name, OffsetDateTime completedAt) {
     return ToolCallResult.builder()
@@ -77,11 +61,6 @@ public record ToolCallResult(
         .build();
   }
 
-  /**
-   * Returns a new builder.
-   *
-   * @return an empty builder
-   */
   public static ToolCallResultBuilder builder() {
     return ToolCallResultBuilder.builder();
   }
@@ -92,9 +71,6 @@ public record ToolCallResult(
    * <p>The returned result has the {@code completedAt} of {@code input} when this result has none.
    * Its {@code properties} are the entries of {@code input} and then the entries of this result,
    * which win on the same key. All other values are the values of this result.
-   *
-   * @param input the result to take the missing values from
-   * @return this result with the missing values of {@code input}
    */
   public ToolCallResult withMissingValuesFrom(ToolCallResult input) {
     final var mergedProperties = new HashMap<>(input.properties());
@@ -120,16 +96,6 @@ public record ToolCallResult(
   public static class ToolCallResultJacksonProxyBuilder extends ToolCallResultBuilder {
     private final Map<String, Object> unknownProperties = new HashMap<>();
 
-    /** Creates an empty builder. */
-    public ToolCallResultJacksonProxyBuilder() {}
-
-    /**
-     * Collects an unknown JSON field. At build time, it is added to {@code properties}, unless
-     * {@code properties} has an entry with the same key.
-     *
-     * @param key the name of the field
-     * @param value the value of the field
-     */
     @JsonAnySetter
     public void set(String key, Object value) {
       unknownProperties.put(key, value);

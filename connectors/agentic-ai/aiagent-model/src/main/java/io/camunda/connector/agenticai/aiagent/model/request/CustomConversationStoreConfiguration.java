@@ -11,10 +11,6 @@ import java.util.Map;
 /** Configuration of a custom conversation store implementation. */
 public interface CustomConversationStoreConfiguration extends ConversationStoreConfiguration {
 
-  /**
-   * Parameters passed to the custom conversation store implementation.
-   *
-   * @return the parameters
-   */
+  /** Parameters passed to the custom conversation store implementation. */
   Map<String, Object> parameters();
 }

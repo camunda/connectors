@@ -55,12 +55,6 @@ public record AgentDocumentHandle(
   /** The JSON field of the {@link #id()}. */
   public static final String FIELD_ID = "id";
 
-  /**
-   * Creates a handle. A blank {@code fileName} or {@code contentType} becomes {@code null}.
-   *
-   * @throws IllegalArgumentException if {@code type} is not {@link #TYPE}
-   * @throws NullPointerException if {@code id} is {@code null}
-   */
   public AgentDocumentHandle {
     if (!TYPE.equals(type)) {
       throw new IllegalArgumentException("A document handle has the type '" + TYPE + "'");
@@ -73,31 +67,17 @@ public record AgentDocumentHandle(
   /**
    * The handle of the document with the given id, read from the known documents; the id only for a
    * document the agent does not know.
-   *
-   * @param documents the documents the agent knows
-   * @param id the id of the document
-   * @return the handle
    */
   public static AgentDocumentHandle of(AgentDocuments documents, AgentDocumentId id) {
     return documents.find(id).map(AgentDocumentHandle::of).orElseGet(() -> of(id));
   }
 
-  /**
-   * The handle of a document the agent does not know: the id only.
-   *
-   * @param id the id of the document
-   * @return the handle
-   */
+  /** The handle of a document the agent does not know: the id only. */
   public static AgentDocumentHandle of(AgentDocumentId id) {
     return new AgentDocumentHandle(TYPE, id.value(), null, null, null);
   }
 
-  /**
-   * The handle of a document known to the agent.
-   *
-   * @param document the document
-   * @return the handle, with the descriptors read from the reference of the document
-   */
+  /** The handle of a document known to the agent. */
   public static AgentDocumentHandle of(AgentDocument document) {
     return of(document.id(), AgentDocument.Descriptors.of(document.reference()));
   }
@@ -105,8 +85,6 @@ public record AgentDocumentHandle(
   /**
    * The handle of a document, read from its reference without reading its content.
    *
-   * @param document the document
-   * @return the handle
    * @throws UnsupportedDocumentReferenceException if the document is not a Camunda document
    */
   public static AgentDocumentHandle of(Document document) {

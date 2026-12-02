@@ -21,25 +21,16 @@ import java.util.Optional;
 @Experimental
 public interface RuntimeToolContext {
 
-  /**
-   * The configuration, prompts and limits of the invocation.
-   *
-   * @return the execution context
-   */
+  /** The configuration, prompts and limits of the invocation. */
   AgentExecutionContext executionContext();
 
-  /**
-   * The agent context at the time of the call. It does not change while the call is executed.
-   *
-   * @return the agent context
-   */
+  /** The agent context at the time of the call. It does not change while the call is executed. */
   AgentContext agentContext();
 
   /**
    * The document with this id, such as the value of a document parameter of the call. A result can
    * hold the document.
    *
-   * @param id the id of the document
    * @return empty when the agent does not know the id
    */
   Optional<Document> document(AgentDocumentId id);

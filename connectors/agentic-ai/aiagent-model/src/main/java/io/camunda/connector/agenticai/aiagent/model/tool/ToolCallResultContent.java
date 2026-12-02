@@ -49,13 +49,6 @@ import org.jspecify.annotations.Nullable;
  * path always re-persists this type in its structured shape — a conversation touched again after
  * upgrading is rewritten into the new format on its next write, even if it was originally read from
  * 8.9 data.
- *
- * @param id the id of the tool call this result belongs to, or {@code null}
- * @param name the name of the called tool, or {@code null}
- * @param content the content blocks of the result
- * @param elementId the id of the BPMN element that produced the result, or {@code null}
- * @param completedAt when the tool call completed, or {@code null}
- * @param properties further properties of the result, written to JSON as top-level fields
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCallResultContent.ToolCallResultContentJacksonProxyBuilder.class)
@@ -72,11 +65,6 @@ public record ToolCallResultContent(
         Map<String, Object> properties)
     implements ToolCallResultContentBuilder.With {
 
-  /**
-   * Returns a new builder.
-   *
-   * @return an empty builder
-   */
   public static ToolCallResultContentBuilder builder() {
     return ToolCallResultContentBuilder.builder();
   }
@@ -84,9 +72,6 @@ public record ToolCallResultContent(
   /**
    * The tool call result of a rejected call: its rejection as text.
    *
-   * @param toolCall the rejected call
-   * @param completedAt when the call completed
-   * @return the result with the id and the name of the call
    * @throws IllegalArgumentException if the call is not rejected
    */
   public static ToolCallResultContent forRejectedToolCall(
@@ -106,9 +91,6 @@ public record ToolCallResultContent(
   /**
    * Forward normalization: lifts a live {@link ToolCallResult}'s untyped {@code content} into the
    * structured {@link Content} list, preserving every other field verbatim.
-   *
-   * @param result the result a tool returned
-   * @return the result with its content as content blocks, see {@link #contentFromObject}
    */
   public static ToolCallResultContent from(ToolCallResult result) {
     return builder()
@@ -128,9 +110,6 @@ public record ToolCallResultContent(
    * #from(ToolCallResult)}) and of runtime tools take this path. The mirror-image lift for raw JSON
    * nodes read from legacy (Camunda 8.9) data lives in {@code
    * AgentContextSchemaMigration#liftLegacyContent}.
-   *
-   * @param content the value of the tool result, or {@code null}
-   * @return the content blocks, empty or with one block
    */
   public static List<Content> contentFromObject(@Nullable Object content) {
     return switch (content) {
@@ -147,7 +126,6 @@ public record ToolCallResultContent(
    * Documents nested in an {@link ObjectContent} stay documents. A result that holds no top-level
    * document is returned as it is, so applying this twice gives the same result.
    *
-   * @return the result with its top-level documents as references, or this result
    * @throws
    *     io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException
    *     if the reference type of a document is not supported
@@ -186,16 +164,6 @@ public record ToolCallResultContent(
       extends ToolCallResultContentBuilder {
     private final Map<String, Object> unknownProperties = new HashMap<>();
 
-    /** Creates an empty builder. */
-    public ToolCallResultContentJacksonProxyBuilder() {}
-
-    /**
-     * Collects an unknown JSON field. At build time, it is added to {@code properties}, unless
-     * {@code properties} has an entry with the same key.
-     *
-     * @param key the name of the field
-     * @param value the value of the field
-     */
     @JsonAnySetter
     public void set(String key, Object value) {
       unknownProperties.put(key, value);

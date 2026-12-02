@@ -19,11 +19,6 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Example use case: MCP Client is a gateway to multiple tools exposed by the connected MCP
  * server
- *
- * @param type the gateway type. A gateway tool handler reads the definitions of its own type.
- * @param name the name of the gateway tool
- * @param description the description of the gateway tool, or {@code null}
- * @param properties further properties of the definition
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = GatewayToolDefinition.GatewayToolDefinitionJacksonProxyBuilder.class)
@@ -34,21 +29,11 @@ public record GatewayToolDefinition(
     @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, Object> properties)
     implements GatewayToolDefinitionBuilder.With {
 
-  /**
-   * Returns a new builder.
-   *
-   * @return an empty builder
-   */
   public static GatewayToolDefinitionBuilder builder() {
     return GatewayToolDefinitionBuilder.builder();
   }
 
-  /** The builder with which Jackson reads a definition from JSON. */
   @JsonPOJOBuilder(withPrefix = "")
   public static class GatewayToolDefinitionJacksonProxyBuilder
-      extends GatewayToolDefinitionBuilder {
-
-    /** Creates an empty builder. */
-    public GatewayToolDefinitionJacksonProxyBuilder() {}
-  }
+      extends GatewayToolDefinitionBuilder {}
 }

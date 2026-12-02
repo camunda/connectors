@@ -17,21 +17,10 @@ import io.camunda.connector.agenticai.common.annotation.Experimental;
 @Experimental
 public class RuntimeToolException extends RuntimeException {
 
-  /**
-   * Creates the exception.
-   *
-   * @param message the message that the model reads
-   */
   public RuntimeToolException(String message) {
     super(message);
   }
 
-  /**
-   * Creates the exception with a cause.
-   *
-   * @param message the message that the model reads
-   * @param cause the cause
-   */
   public RuntimeToolException(String message, Throwable cause) {
     super(message, cause);
   }

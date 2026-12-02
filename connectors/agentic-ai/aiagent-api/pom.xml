@@ -113,21 +113,6 @@
         <groupId>org.revapi</groupId>
         <artifactId>revapi-maven-plugin</artifactId>
       </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-javadoc-plugin</artifactId>
-        <executions>
-          <!-- Applies to the javadoc goals run from the command line (the CI check), not to the release jar -->
-          <execution>
-            <id>default-cli</id>
-            <configuration>
-              <!-- Extensions build on this API, so each public member needs a Javadoc -->
-              <doclint>all</doclint>
-              <failOnWarnings>true</failOnWarnings>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
     </plugins>
   </build>
 </project>

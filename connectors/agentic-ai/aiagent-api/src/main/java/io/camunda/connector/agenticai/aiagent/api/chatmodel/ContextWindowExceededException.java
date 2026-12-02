@@ -11,23 +11,10 @@ import org.jspecify.annotations.Nullable;
 /** The model's total context window (input + output tokens) was exceeded. */
 public final class ContextWindowExceededException extends ChatModelRejectedException {
 
-  /**
-   * Creates the exception.
-   *
-   * @param message the message
-   * @param partialResult the result that the provider built before the rejection, or {@code null}
-   */
   public ContextWindowExceededException(String message, @Nullable PartialResult partialResult) {
     super(message, partialResult);
   }
 
-  /**
-   * Creates the exception with a cause.
-   *
-   * @param message the message
-   * @param cause the cause
-   * @param partialResult the result that the provider built before the rejection, or {@code null}
-   */
   public ContextWindowExceededException(
       String message, Throwable cause, @Nullable PartialResult partialResult) {
     super(message, cause, partialResult);

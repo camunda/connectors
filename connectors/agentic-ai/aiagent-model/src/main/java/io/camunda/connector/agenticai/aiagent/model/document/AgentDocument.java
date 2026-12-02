@@ -40,11 +40,6 @@ import org.jspecify.annotations.Nullable;
 public record AgentDocument(
     AgentDocumentId id, AgentDocumentOrigin origin, CamundaDocumentReferenceModel reference) {
 
-  /**
-   * Creates an agent document.
-   *
-   * @throws NullPointerException if {@code id}, {@code origin} or {@code reference} is {@code null}
-   */
   public AgentDocument {
     Objects.requireNonNull(id, "id must not be null");
     Objects.requireNonNull(origin, "origin must not be null");
@@ -56,20 +51,12 @@ public record AgentDocument(
    * content of a Camunda document cannot change and its metadata is known without reading it,
    * unlike an external document, which is read from its URL again in every job, and an inline
    * document, which holds its content in the reference.
-   *
-   * @param reference the document reference to check
-   * @return {@code true} if the reference is a Camunda document reference
    */
   public static boolean isSupported(DocumentReference reference) {
     return reference instanceof CamundaDocumentReference;
   }
 
-  /**
-   * Whether the agent supports the document, see {@link #isSupported(DocumentReference)}.
-   *
-   * @param document the document to check
-   * @return {@code true} if the reference of the document is a Camunda document reference
-   */
+  /** Whether the agent supports the document, see {@link #isSupported(DocumentReference)}. */
   public static boolean isSupported(Document document) {
     return isSupported(document.reference());
   }
@@ -78,9 +65,6 @@ public record AgentDocument(
    * The agent document of a document, with the reference in the form it has once persisted and read
    * again.
    *
-   * @param document the document
-   * @param origin where the document entered the conversation
-   * @return the agent document, with the id from {@link AgentDocumentId#of(Document)}
    * @throws UnsupportedDocumentReferenceException if the document is not supported, see {@link
    *     #isSupported(DocumentReference)}
    */
@@ -89,12 +73,7 @@ public record AgentDocument(
     return new AgentDocument(id, origin, toModel((CamundaDocumentReference) document.reference()));
   }
 
-  /**
-   * The document the reference points to, restored with the given factory.
-   *
-   * @param documentFactory the factory that resolves the reference
-   * @return the document
-   */
+  /** The document the reference points to, restored with the given factory. */
   public Document toDocument(DocumentFactory documentFactory) {
     return documentFactory.resolve(reference);
   }
@@ -121,13 +100,6 @@ public record AgentDocument(
   public record Descriptors(
       @Nullable String fileName, @Nullable String contentType, @Nullable Long size) {
 
-    /**
-     * The descriptors read from the metadata of the reference. All of them are {@code null} when
-     * the reference has no metadata.
-     *
-     * @param reference the Camunda document reference
-     * @return the descriptors
-     */
     public static Descriptors of(CamundaDocumentReference reference) {
       final DocumentMetadata metadata = reference.getMetadata();
       if (metadata == null) {

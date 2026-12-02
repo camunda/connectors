@@ -27,37 +27,15 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface UserPromptDeliveryAvailable {
 
-  /**
-   * The message of the violation.
-   *
-   * @return the message
-   */
   String message() default
       "The user prompt delivery \"Reference\" requires the option \"Use document references\". Select this option, or select the user prompt delivery \"Content\".";
 
-  /**
-   * The validation groups of the constraint.
-   *
-   * @return the groups
-   */
   Class<?>[] groups() default {};
 
-  /**
-   * The payload of the constraint.
-   *
-   * @return the payload
-   */
   Class<? extends Payload>[] payload() default {};
 
-  /**
-   * Checks a {@link DocumentsConfiguration}: the user prompt delivery {@link
-   * DocumentDelivery#REFERENCE} is valid only with document references.
-   */
   class Validator
       implements ConstraintValidator<UserPromptDeliveryAvailable, DocumentsConfiguration> {
-
-    /** Creates the validator. */
-    public Validator() {}
 
     @Override
     public boolean isValid(DocumentsConfiguration documents, ConstraintValidatorContext context) {

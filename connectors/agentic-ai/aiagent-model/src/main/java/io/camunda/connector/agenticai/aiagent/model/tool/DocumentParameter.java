@@ -75,7 +75,6 @@ public record DocumentParameter(List<Step> path) {
           "$defs",
           "definitions");
 
-  /** Creates a document parameter with an immutable copy of the path. */
   public DocumentParameter {
     path = List.copyOf(path);
   }
@@ -83,11 +82,7 @@ public record DocumentParameter(List<Step> path) {
   /** A step from a schema node to the schema of a nested value. */
   public sealed interface Step {
 
-    /**
-     * The schema of the object property {@code name}.
-     *
-     * @param name the name of the property
-     */
+    /** The schema of the object property {@code name}. */
     record Property(String name) implements Step {}
 
     /** The schema of the elements of an array. */
@@ -97,9 +92,6 @@ public record DocumentParameter(List<Step> path) {
   /**
    * The document parameters of the input schema of a tool, in schema order. The input schema itself
    * is no parameter.
-   *
-   * @param inputSchema the input schema of the tool
-   * @return the document parameters, empty if there are none
    */
   public static List<DocumentParameter> findAll(Map<String, Object> inputSchema) {
     final var parameters = new ArrayList<DocumentParameter>();
@@ -123,8 +115,6 @@ public record DocumentParameter(List<Step> path) {
    * The values of {@code const}, {@code enum}, {@code default}, {@code examples} and {@code
    * dependentRequired} are data, so a type there is left as it is.
    *
-   * @param inputSchema the authored input schema of the tool
-   * @return a copy of the input schema with the document schemas in place
    * @throws MisplacedDocumentTypeException if a parameter has the type anywhere else, such as in an
    *     {@code anyOf} alternative or in a {@code type} array: the model provider does not know it
    */
@@ -189,10 +179,6 @@ public record DocumentParameter(List<Step> path) {
    * sit is replaced by what the mapper returns for it, given the step to the child. These are the
    * schemas of the object properties and, for a node without properties, the {@code items} schema.
    * The other entries keep their order and values.
-   *
-   * @param node the schema node
-   * @param mapper maps the step to a child and the child schema to the new child schema
-   * @return the copy of the schema node
    */
   public static Map<String, Object> mapChildren(
       Map<String, Object> node, BiFunction<Step, Map<String, Object>, Map<String, Object>> mapper) {

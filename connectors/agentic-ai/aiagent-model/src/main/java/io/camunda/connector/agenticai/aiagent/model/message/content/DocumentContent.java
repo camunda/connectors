@@ -28,23 +28,12 @@ public record DocumentContent(
     Document document,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @Nullable Map<String, Object> metadata)
     implements Content {
-  /**
-   * Creates the block.
-   *
-   * @throws IllegalArgumentException if {@code document} is {@code null}
-   */
   public DocumentContent {
     if (document == null) {
       throw new IllegalArgumentException("Document cannot be null");
     }
   }
 
-  /**
-   * The block of the given document.
-   *
-   * @param document the document
-   * @return the block, without metadata
-   */
   public static DocumentContent documentContent(Document document) {
     return new DocumentContent(document, null);
   }

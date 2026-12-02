@@ -31,24 +31,14 @@ public sealed interface ToolCallEffect {
    *
    * @param id the id of a document the agent knows when the batch starts, or of a document the same
    *     result returns ({@link AgentDocumentId#of(Document)}). An unknown id fails the job.
-   * @return the effect
    */
   static ToolCallEffect addDocumentContent(AgentDocumentId id) {
     return new AddDocumentContent(id);
   }
 
-  /**
-   * See {@link #addDocumentContent}.
-   *
-   * @param id the id of the document
-   */
+  /** See {@link #addDocumentContent}. */
   record AddDocumentContent(AgentDocumentId id) implements ToolCallEffect {
 
-    /**
-     * Creates the effect.
-     *
-     * @param id the id of the document, not {@code null}
-     */
     public AddDocumentContent {
       Objects.requireNonNull(id, "id must not be null");
     }
@@ -66,7 +56,6 @@ public sealed interface ToolCallEffect {
    * @param id the id of a document the agent knows when the batch starts, or of a document the same
    *     result returns. An unknown id fails the job.
    * @param description a short description of the document, or {@code null}
-   * @return the effect
    * @throws IllegalArgumentException if the key does not match the pattern
    */
   static ToolCallEffect selectResponseDocument(
@@ -74,18 +63,9 @@ public sealed interface ToolCallEffect {
     return new SelectResponseDocument(new ResponseDocumentSelection(key, id, description));
   }
 
-  /**
-   * See {@link #selectResponseDocument}.
-   *
-   * @param selection the key, the document id and the description of the selection
-   */
+  /** See {@link #selectResponseDocument}. */
   record SelectResponseDocument(ResponseDocumentSelection selection) implements ToolCallEffect {
 
-    /**
-     * Creates the effect.
-     *
-     * @param selection the selection, not {@code null}
-     */
     public SelectResponseDocument {
       Objects.requireNonNull(selection, "selection must not be null");
     }

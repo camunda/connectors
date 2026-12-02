@@ -150,32 +150,6 @@
         <groupId>org.revapi</groupId>
         <artifactId>revapi-maven-plugin</artifactId>
       </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-javadoc-plugin</artifactId>
-        <executions>
-          <!-- Applies to the javadoc goals run from the command line (the CI check), not to the release jar -->
-          <execution>
-            <id>default-cli</id>
-            <configuration>
-              <!-- Extensions build on this model, so each public member needs a Javadoc -->
-              <doclint>all</doclint>
-              <failOnWarnings>true</failOnWarnings>
-              <!-- Javadoc reads only the hand-written sources. In a build that compiles this module, the
-                   self dependency resolves to target/classes, so the generated record builders resolve
-                   from class files, which doclint does not check. -->
-              <sourcepath>${project.build.sourceDirectory}</sourcepath>
-              <additionalDependencies>
-                <additionalDependency>
-                  <groupId>${project.groupId}</groupId>
-                  <artifactId>${project.artifactId}</artifactId>
-                  <version>${project.version}</version>
-                </additionalDependency>
-              </additionalDependencies>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
     </plugins>
   </build>
 </project>

@@ -13,17 +13,9 @@ import org.jspecify.annotations.Nullable;
  */
 public interface MemoryConfiguration {
 
-  /**
-   * The conversation store configuration, or {@code null} to use the default store.
-   *
-   * @return the store configuration, or {@code null}
-   */
+  /** The conversation store configuration, or {@code null} to use the default store. */
   @Nullable ConversationStoreConfiguration storage();
 
-  /**
-   * Maximum number of recent conversation messages which are passed to the model.
-   *
-   * @return the number of messages, or {@code null} for the default
-   */
+  /** Maximum number of recent conversation messages which are passed to the model. */
   @Nullable Integer contextWindowSize();
 }

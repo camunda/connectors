@@ -25,27 +25,13 @@ public abstract sealed class ChatModelRejectedException extends RuntimeException
         ContentFilteredException,
         GuardrailInterventionException {
 
-  /** The result that the provider built before the rejection, or {@code null}. */
   private final @Nullable PartialResult partialResult;
 
-  /**
-   * Creates the exception.
-   *
-   * @param message the message
-   * @param partialResult the result that the provider built before the rejection, or {@code null}
-   */
   protected ChatModelRejectedException(String message, @Nullable PartialResult partialResult) {
     super(message);
     this.partialResult = partialResult;
   }
 
-  /**
-   * Creates the exception with a cause.
-   *
-   * @param message the message
-   * @param cause the cause
-   * @param partialResult the result that the provider built before the rejection, or {@code null}
-   */
   protected ChatModelRejectedException(
       String message, Throwable cause, @Nullable PartialResult partialResult) {
     super(message, cause);
@@ -56,18 +42,11 @@ public abstract sealed class ChatModelRejectedException extends RuntimeException
    * The assistant message and metrics the provider had already built when it recognized the
    * rejection, if any. {@code null} when the provider rejected the request outright before any
    * content could be produced (e.g. an HTTP error with no response body to convert).
-   *
-   * @return the partial result, or {@code null}
    */
   public @Nullable PartialResult partialResult() {
     return partialResult;
   }
 
-  /**
-   * An {@link AssistantMessage} and {@link AgentMetrics} pair salvaged before the rejection.
-   *
-   * @param assistantMessage the assistant message that the provider built
-   * @param metrics the metrics of the model call
-   */
+  /** An {@link AssistantMessage} and {@link AgentMetrics} pair salvaged before the rejection. */
   public record PartialResult(AssistantMessage assistantMessage, AgentMetrics metrics) {}
 }

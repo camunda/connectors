@@ -9,11 +9,6 @@ package io.camunda.connector.agenticai.aiagent.model.document;
 /** Two different documents get the same {@link AgentDocumentId}. */
 public class AgentDocumentIdCollisionException extends RuntimeException {
 
-  /**
-   * Creates the exception for the id that two documents share.
-   *
-   * @param id the shared id
-   */
   public AgentDocumentIdCollisionException(AgentDocumentId id) {
     super(
         "The document id '%s' is shared by two different documents, so the document cannot be told apart from the one the agent already knows."

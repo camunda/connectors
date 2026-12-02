@@ -6,12 +6,8 @@
  */
 package io.camunda.connector.agenticai.aiagent.model;
 
-/** The lifecycle state of an agent, see {@link AgentContext#state()}. */
 public enum AgentState {
-  /** The agent has not loaded its tool definitions yet. */
   INITIALIZING,
-  /** The agent waits for the results of the tool discovery tool calls. */
   TOOL_DISCOVERY,
-  /** The agent has its tool definitions and handles requests. */
   READY
 }

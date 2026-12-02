@@ -8,21 +8,8 @@ package io.camunda.connector.agenticai.aiagent.model.request;
 
 import org.jspecify.annotations.Nullable;
 
-/** What the agent returns as its response. */
 public interface ResponseConfiguration {
-
-  /**
-   * The format of the model response.
-   *
-   * @return the response format
-   */
   ResponseFormatConfiguration format();
 
-  /**
-   * Whether the response includes the assistant message of the model.
-   *
-   * @return {@code true} to include the assistant message; {@code false} or {@code null} to leave
-   *     it out
-   */
   @Nullable Boolean includeAssistantMessage();
 }

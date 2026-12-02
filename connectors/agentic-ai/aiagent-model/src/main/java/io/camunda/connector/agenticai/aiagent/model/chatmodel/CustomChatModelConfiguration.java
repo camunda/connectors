@@ -15,17 +15,9 @@ import java.util.Map;
  */
 public interface CustomChatModelConfiguration extends ChatModelConfiguration {
 
-  /**
-   * Identifier of the custom provider implementation.
-   *
-   * @return the provider type
-   */
+  /** Identifier of the custom provider implementation. */
   String providerType();
 
-  /**
-   * Provider-specific parameters, empty if none are configured.
-   *
-   * @return the parameters
-   */
+  /** Provider-specific parameters, empty if none are configured. */
   Map<String, Object> parameters();
 }

@@ -4,7 +4,6 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-/** The gateway tool SPI and the runtime tool SPI. */
 @NullMarked
 package io.camunda.connector.agenticai.aiagent.api.tool;
 

@@ -24,11 +24,6 @@ import org.jspecify.annotations.Nullable;
  * ToolKind#PROCESS}.
  *
  * <p>A parameter that carries a document has the schema {@link DocumentParameter#documentSchema}.
- *
- * @param name the name with which the model calls the tool
- * @param description what the tool does, shown to the model, or {@code null}
- * @param inputSchema the JSON Schema of the arguments of the tool
- * @param kind the kind of tool offered
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolDefinition.ToolDefinitionJacksonProxyBuilder.class)
@@ -43,55 +38,26 @@ public record ToolDefinition(
 
   public static final ToolKind DEFAULT_KIND = ToolKind.PROCESS;
 
-  /**
-   * A definition of the kind {@link #DEFAULT_KIND}.
-   *
-   * @param name the name with which the model calls the tool
-   * @param description what the tool does, shown to the model, or {@code null}
-   * @param inputSchema the JSON Schema of the arguments of the tool
-   */
   public ToolDefinition(
       String name, @Nullable String description, Map<String, Object> inputSchema) {
     this(name, description, inputSchema, DEFAULT_KIND);
   }
 
-  /**
-   * A definition of the kind {@link ToolKind#RUNTIME}.
-   *
-   * @param name the name with which the model calls the tool
-   * @param description what the tool does, shown to the model, or {@code null}
-   * @param inputSchema the JSON Schema of the arguments of the tool
-   * @return the runtime tool definition
-   */
   public static ToolDefinition runtime(
       String name, @Nullable String description, Map<String, Object> inputSchema) {
     return new ToolDefinition(name, description, inputSchema, ToolKind.RUNTIME);
   }
 
-  /**
-   * The parameters of the input schema that carry a document, in schema order.
-   *
-   * @return the document parameters, empty if there are none
-   */
+  /** The parameters of the input schema that carry a document, in schema order. */
   @JsonIgnore
   public List<DocumentParameter> documentParameters() {
     return DocumentParameter.findAll(inputSchema);
   }
 
-  /**
-   * Returns a new builder.
-   *
-   * @return a builder with the kind {@link #DEFAULT_KIND}
-   */
   public static ToolDefinitionBuilder builder() {
     return ToolDefinitionBuilder.builder();
   }
 
-  /** The builder with which Jackson reads a definition from JSON. */
   @JsonPOJOBuilder(withPrefix = "")
-  public static class ToolDefinitionJacksonProxyBuilder extends ToolDefinitionBuilder {
-
-    /** Creates a builder with the kind {@link ToolDefinition#DEFAULT_KIND}. */
-    public ToolDefinitionJacksonProxyBuilder() {}
-  }
+  public static class ToolDefinitionJacksonProxyBuilder extends ToolDefinitionBuilder {}
 }

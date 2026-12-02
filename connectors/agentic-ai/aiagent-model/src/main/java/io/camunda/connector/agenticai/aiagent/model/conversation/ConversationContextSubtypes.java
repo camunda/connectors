@@ -20,11 +20,5 @@ import java.util.List;
  */
 public interface ConversationContextSubtypes {
 
-  /**
-   * Returns the subtypes this provider contributes.
-   *
-   * @return the subtype classes, each annotated with {@link
-   *     com.fasterxml.jackson.annotation.JsonTypeName}
-   */
   List<Class<? extends ConversationContext>> subtypes();
 }

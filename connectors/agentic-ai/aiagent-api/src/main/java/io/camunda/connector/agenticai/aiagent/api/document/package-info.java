@@ -4,7 +4,6 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-/** Helpers to find the documents in the content of a tool call result. */
 @NullMarked
 package io.camunda.connector.agenticai.aiagent.api.document;
 

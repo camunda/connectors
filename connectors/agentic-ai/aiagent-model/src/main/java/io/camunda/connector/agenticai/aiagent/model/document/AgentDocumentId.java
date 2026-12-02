@@ -35,24 +35,12 @@ public record AgentDocumentId(@JsonValue String value) {
   private static final int ID_HEX_CHARS = 12;
   private static final HexFormat HEX_FORMAT = HexFormat.of();
 
-  /**
-   * Creates a document id.
-   *
-   * @throws IllegalArgumentException if {@code value} is {@code null} or blank
-   */
   public AgentDocumentId {
     if (value == null || value.isBlank()) {
       throw new IllegalArgumentException("Document id cannot be null or empty");
     }
   }
 
-  /**
-   * The document id with the given value. Deserializes a document id from its JSON string.
-   *
-   * @param value the id
-   * @return the document id
-   * @throws IllegalArgumentException if {@code value} is {@code null} or blank
-   */
   @JsonCreator
   public static AgentDocumentId of(String value) {
     return new AgentDocumentId(value);
@@ -61,8 +49,6 @@ public record AgentDocumentId(@JsonValue String value) {
   /**
    * The stable id of the given document, see {@link #of(DocumentReference)}.
    *
-   * @param document the document
-   * @return the id
    * @throws UnsupportedDocumentReferenceException if the document is not a Camunda document
    */
   public static AgentDocumentId of(Document document) {
@@ -81,8 +67,6 @@ public record AgentDocumentId(@JsonValue String value) {
    * big-endian length followed by its UTF-8 bytes. An absent part is written as the length {@code
    * -1} and no bytes, so it differs from every present part.
    *
-   * @param reference the document reference
-   * @return the id
    * @throws UnsupportedDocumentReferenceException if the reference is not a Camunda document
    *     reference
    */

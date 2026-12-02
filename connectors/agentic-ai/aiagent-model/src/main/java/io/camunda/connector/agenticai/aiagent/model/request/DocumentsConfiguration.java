@@ -55,13 +55,6 @@ public record DocumentsConfiguration(
   public static final DocumentsConfiguration REFERENCES_OFF =
       new DocumentsConfiguration(false, DocumentDelivery.CONTENT);
 
-  /**
-   * Creates the configuration.
-   *
-   * @param references whether a new agent instance tracks its documents
-   * @param userPromptDelivery how the model gets the documents of the user prompt. {@code null} is
-   *     {@link DocumentDelivery#CONTENT}.
-   */
   public DocumentsConfiguration(boolean references, @Nullable DocumentDelivery userPromptDelivery) {
     this.references = references;
     // the template sets no delivery while document references are off
