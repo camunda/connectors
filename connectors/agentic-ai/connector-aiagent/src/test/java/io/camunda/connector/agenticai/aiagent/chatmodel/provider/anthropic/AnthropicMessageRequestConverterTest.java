@@ -6,21 +6,26 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic;
 
+import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.anthropic.core.JsonValue;
 import com.anthropic.core.ObjectMappers;
 import com.anthropic.models.messages.MessageParam;
 import com.anthropic.models.messages.ThinkingConfigAdaptive;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
+import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ProviderContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ReasoningContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
@@ -42,18 +47,27 @@ import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfi
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicModel.ThinkingDisplay;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicModel.ThinkingMode;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicCustomEndpointAuthentication.NoAuthentication;
+import io.camunda.connector.agenticai.testutil.TestDocuments;
+import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
+import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.error.ConnectorException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.skyscreamer.jsonassert.JSONAssert;
 
 class AnthropicMessageRequestConverterTest {
 
-  private final ObjectMapper objectMapper = new ObjectMapper();
   private final AnthropicContentConverter contentConverter =
-      new AnthropicContentConverter(objectMapper);
+      new AnthropicContentConverter(TestObjectMapperSupplier.INSTANCE);
   private final AnthropicMessageRequestConverter converter =
       new AnthropicMessageRequestConverter(contentConverter);
 
@@ -896,5 +910,233 @@ class AnthropicMessageRequestConverterTest {
             new ConversationSnapshot(List.of(), List.of()));
 
     assertThat(requestBodyAsJson(params).path("hidden_field").asText()).isEqualTo("hidden_value");
+  }
+
+  private static Document document(
+      String documentId, @Nullable String contentType, String content) {
+    return TestDocuments.documentFactory()
+        .create(
+            DocumentCreationRequest.from(content.getBytes(StandardCharsets.UTF_8))
+                .documentId(documentId)
+                .contentType(contentType)
+                .build());
+  }
+
+  @ParameterizedTest
+  @MethodSource("documentBlocks")
+  void mapsDocumentContentToNativeBlock(Document document, String expectedContent)
+      throws Exception {
+    final var snapshot =
+        new ConversationSnapshot(
+            List.of(
+                UserMessage.builder()
+                    .content(List.of(new DocumentContent(document, null)))
+                    .build()),
+            List.of());
+
+    final var params = converter.toMessageCreateParams(model(null), null, snapshot);
+
+    JSONAssert.assertEquals(
+        expectedContent, requestBodyAsJson(params).at("/messages/0/content").toString(), true);
+  }
+
+  static Stream<Arguments> documentBlocks() {
+    return Stream.of(
+        arguments(
+            document("image-png", "image/png", "ABC"),
+            """
+            [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "QUJD"}}]
+            """),
+        arguments(
+            document("image-png-charset", "image/png; charset=UTF-8", "ABC"),
+            """
+            [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "QUJD"}}]
+            """),
+        arguments(
+            document("pdf", "application/pdf", "PDFCONTENT"),
+            """
+            [{"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "UERGQ09OVEVOVA=="}}]
+            """),
+        arguments(
+            document("text", "text/plain", "plain text content"),
+            """
+            [{"type": "document", "source": {"type": "text", "media_type": "text/plain", "data": "plain text content"}}]
+            """));
+  }
+
+  @ParameterizedTest
+  @MethodSource("documentsWithoutSupportedContentType")
+  void rejectsDocumentWithoutSupportedContentType(Document document, String expectedMessage) {
+    final var snapshot =
+        new ConversationSnapshot(
+            List.of(
+                UserMessage.builder()
+                    .content(List.of(new DocumentContent(document, null)))
+                    .build()),
+            List.of());
+
+    final var exception =
+        catchThrowableOfType(
+            ConnectorException.class,
+            () -> converter.toMessageCreateParams(model(null), null, snapshot));
+
+    assertThat(exception.getErrorCode()).isEqualTo(ERROR_CODE_FAILED_MODEL_CALL);
+    assertThat(exception).hasMessage(expectedMessage);
+  }
+
+  static Stream<Arguments> documentsWithoutSupportedContentType() {
+    return Stream.of(
+        arguments(
+            document("zip", "application/zip", "PK"),
+            """
+            Unsupported content type 'application/zip' for document with reference \
+            'CamundaDocumentReferenceImpl[storeId=in-memory, documentId=zip, contentHash=2, \
+            metadata=DocumentMetadataImpl{contentType='application/zip', expiresAt=null, size=null, \
+            fileName='null', processDefinitionId='null', processInstanceKey=null, customProperties=null}]'\
+            """),
+        arguments(
+            document("untyped", null, "PK"),
+            """
+            Content type is unset for document with reference \
+            'CamundaDocumentReferenceImpl[storeId=in-memory, documentId=untyped, contentHash=2, \
+            metadata=DocumentMetadataImpl{contentType='null', expiresAt=null, size=null, \
+            fileName='null', processDefinitionId='null', processInstanceKey=null, customProperties=null}]'\
+            """));
+  }
+
+  @Test
+  void mapsObjectContentToJsonTextBlock() throws Exception {
+    final var snapshot =
+        new ConversationSnapshot(
+            List.of(
+                UserMessage.builder()
+                    .content(List.of(new ObjectContent(Map.of("key", "value"), null)))
+                    .build()),
+            List.of());
+
+    final var params = converter.toMessageCreateParams(model(null), null, snapshot);
+
+    JSONAssert.assertEquals(
+        """
+        [{"type": "text", "text": "{\\"key\\":\\"value\\"}"}]
+        """,
+        requestBodyAsJson(params).at("/messages/0/content").toString(),
+        true);
+  }
+
+  @ParameterizedTest
+  @MethodSource("anthropicReasoningBlocks")
+  void replaysAnthropicReasoningContentAsNativeBlock(
+      ReasoningContent reasoning, String expectedContent) throws Exception {
+    final var snapshot =
+        new ConversationSnapshot(
+            List.of(AssistantMessage.builder().content(List.of(reasoning)).build()), List.of());
+
+    final var params = converter.toMessageCreateParams(model(null), null, snapshot);
+
+    JSONAssert.assertEquals(
+        expectedContent, requestBodyAsJson(params).at("/messages/0/content").toString(), true);
+  }
+
+  static Stream<Arguments> anthropicReasoningBlocks() {
+    return Stream.of(
+        arguments(
+            new ReasoningContent(
+                "anthropic",
+                Map.of("type", "thinking", "signature", "sig-123"),
+                "Let me think it through",
+                null),
+            """
+            [{"type": "thinking", "thinking": "Let me think it through", "signature": "sig-123"}]
+            """),
+        arguments(
+            new ReasoningContent(
+                "anthropic",
+                Map.of(
+                    "type",
+                    "thinking",
+                    "thinking",
+                    "Let me think it through",
+                    "signature",
+                    "sig-123"),
+                null,
+                null),
+            """
+            [{"type": "thinking", "thinking": "Let me think it through", "signature": "sig-123"}]
+            """),
+        arguments(
+            new ReasoningContent(
+                "anthropic",
+                Map.of("type", "redacted_thinking", "data", "encrypted-blob"),
+                null,
+                null),
+            """
+            [{"type": "redacted_thinking", "data": "encrypted-blob"}]
+            """));
+  }
+
+  @ParameterizedTest
+  @MethodSource("contentOfAnotherProvider")
+  void dropsContentOfAnotherProvider(Content content) throws Exception {
+    final var snapshot =
+        new ConversationSnapshot(
+            List.of(AssistantMessage.builder().content(List.of(content)).build()), List.of());
+
+    final var params = converter.toMessageCreateParams(model(null), null, snapshot);
+
+    JSONAssert.assertEquals(
+        "[]", requestBodyAsJson(params).at("/messages/0/content").toString(), true);
+  }
+
+  static Stream<Arguments> contentOfAnotherProvider() {
+    return Stream.of(
+        arguments(
+            new ReasoningContent("openai", Map.of("type", "reasoning", "id", "rs_1"), null, null)),
+        arguments(
+            new ProviderContent("openai", Map.of("type", "web_search_call", "id", "ws_1"), null)));
+  }
+
+  @ParameterizedTest
+  @MethodSource("toolResultTextBlocks")
+  void mapsToolResultContentToTextBlock(Content content, String expectedContent) throws Exception {
+    final var snapshot =
+        new ConversationSnapshot(
+            List.of(
+                ToolCallResultMessage.builder()
+                    .results(
+                        List.of(
+                            ToolCallResultContent.builder()
+                                .id("toolu_1")
+                                .name("get_weather")
+                                .content(List.of(content))
+                                .build()))
+                    .build()),
+            List.of());
+
+    final var params = converter.toMessageCreateParams(model(null), null, snapshot);
+
+    JSONAssert.assertEquals(
+        expectedContent,
+        requestBodyAsJson(params).at("/messages/0/content/0/content").toString(),
+        true);
+  }
+
+  static Stream<Arguments> toolResultTextBlocks() {
+    return Stream.of(
+        arguments(
+            new DocumentContent(document("tool-result-image", "image/jpeg", "ABC"), null),
+            """
+            [{"type": "text", "text": "{\\"storeId\\":\\"in-memory\\",\\"documentId\\":\\"tool-result-image\\",\\"contentHash\\":\\"3\\",\\"metadata\\":{\\"contentType\\":\\"image/jpeg\\"},\\"camunda.document.type\\":\\"camunda\\"}"}]
+            """),
+        arguments(
+            new ObjectContent(Map.of("a", 1), null),
+            """
+            [{"type": "text", "text": "{\\"a\\":1}"}]
+            """),
+        arguments(
+            new ReasoningContent("anthropic", Map.of("thinking", "some reasoning"), null, null),
+            """
+            [{"type": "text", "text": "{\\"type\\":\\"reasoning\\",\\"provider\\":\\"anthropic\\",\\"payload\\":{\\"thinking\\":\\"some reasoning\\"}}"}]
+            """));
   }
 }
