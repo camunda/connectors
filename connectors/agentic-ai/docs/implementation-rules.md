@@ -100,6 +100,8 @@ The existing owner is the class that already holds the responsibility.
   the requirement and why the existing owner cannot meet it. (P5)
 - Leave optional variants, configuration and future extension points out unless the issue or the
   request needs them.
+- When the issue or the request asks for more than the user goal needs, say so at design time.
+  Propose a lighter way to reach the goal and ask before you build the heavier one. (P5)
 - Add no error handling for a value that the types or input validation already exclude. Example: in
   `@NullMarked` code, write no `if (message == null)` check for a parameter without `@Nullable`.
 
