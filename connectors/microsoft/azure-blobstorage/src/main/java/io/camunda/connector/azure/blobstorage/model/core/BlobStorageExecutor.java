@@ -46,7 +46,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -190,7 +189,7 @@ public class BlobStorageExecutor {
                 .clientId(oAuthAuthentication.clientId())
                 .clientSecret(oAuthAuthentication.clientSecret());
         httpClients
-            .forScheme(ProxyConfiguration.SCHEME_HTTPS)
+            .forUrl(ProxiedHttpClients.ENTRA_ID_AUTHORITY)
             .ifPresent(credentialBuilder::httpClient);
         ClientSecretCredential credential = credentialBuilder.build();
         var builder =
@@ -211,6 +210,9 @@ public class BlobStorageExecutor {
    * default client.
    */
   static final class ProxiedHttpClients {
+    // the default authority of ClientSecretCredential
+    static final String ENTRA_ID_AUTHORITY = "https://login.microsoftonline.com/";
+
     private final ProxyConfiguration proxyConfiguration;
     private final Map<String, Optional<HttpClient>> clients = new ConcurrentHashMap<>();
 
@@ -220,10 +222,19 @@ public class BlobStorageExecutor {
 
     Optional<HttpClient> forUrl(String url) {
       String scheme = null;
+      String host = null;
       try {
-        scheme = url == null ? null : URI.create(url.trim()).getScheme();
+        URI uri = url == null ? null : URI.create(url.trim());
+        if (uri != null) {
+          scheme = uri.getScheme();
+          host = uri.getHost();
+        }
       } catch (IllegalArgumentException ignored) {
         // the SDK rejects the URL itself
+      }
+      // matched here rather than by azure-core, whose parser reads suffix wildcards differently
+      if (host != null && NonProxyHosts.isNonProxyHost(host)) {
+        return Optional.empty();
       }
       return forScheme(scheme == null ? ProxyConfiguration.SCHEME_HTTPS : scheme);
     }
@@ -239,10 +250,6 @@ public class BlobStorageExecutor {
             var proxy =
                 new ProxyOptions(
                     ProxyOptions.Type.HTTP, new InetSocketAddress(details.host(), details.port()));
-            proxy.setNonProxyHosts(
-                NonProxyHosts.getNonProxyHostsPatterns()
-                    .distinct()
-                    .collect(Collectors.joining("|")));
             if (details.hasCredentials()) {
               proxy.setCredentials(details.user(), details.password());
             }

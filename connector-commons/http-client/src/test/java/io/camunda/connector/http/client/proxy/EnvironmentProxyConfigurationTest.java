@@ -266,6 +266,23 @@ class EnvironmentProxyConfigurationTest {
   }
 
   @Test
+  void shouldKeepTheOtherProtocol_whenOnePortIsInvalid() throws Exception {
+    withEnvironmentVariables(
+            "CONNECTOR_HTTP_PROXY_HOST", "proxy.example.com",
+            "CONNECTOR_HTTP_PROXY_PORT", "3128",
+            "CONNECTOR_HTTPS_PROXY_HOST", "proxy.example.com",
+            "CONNECTOR_HTTPS_PROXY_PORT", "99999")
+        .execute(() -> {
+          var config = EnvironmentProxyConfiguration.withDefaults();
+          assertThat(config.getProxyDetails("http"))
+              .hasValueSatisfying(d -> assertThat(d.port()).isEqualTo(3128));
+          assertThatThrownBy(() -> config.getProxyDetails("https"))
+              .isInstanceOf(ConnectorInputException.class)
+              .hasMessageContaining("CONNECTOR_HTTPS_PROXY_PORT");
+        });
+  }
+
+  @Test
   void shouldReturnEmpty_whenNoEnvVarsSet() throws Exception {
     withEnvironmentVariables()
         .execute(() -> {
