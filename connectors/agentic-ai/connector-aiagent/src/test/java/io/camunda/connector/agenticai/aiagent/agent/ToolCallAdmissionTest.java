@@ -50,7 +50,7 @@ class ToolCallAdmissionTest {
   private static final String BOGUS_DOC = mustBeHandle("doc");
 
   private static final String INVALID_JSON =
-      "The arguments of this call were not valid JSON and were discarded.";
+      "The arguments of this call were not a JSON object and were discarded.";
 
   private static final AgentContext WITHOUT_DOCUMENTS =
       AgentContext.empty().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS));

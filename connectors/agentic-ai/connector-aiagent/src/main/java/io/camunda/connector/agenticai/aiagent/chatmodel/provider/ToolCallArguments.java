@@ -91,7 +91,7 @@ public final class ToolCallArguments {
   }
 
   private static String rejection(String argumentsJson, JsonProcessingException e) {
-    return ("The arguments of this call were not valid JSON and were discarded. The tool did not"
+    return ("The arguments of this call were not a JSON object and were discarded. The tool did not"
             + " run. You sent: %s (parser: %s). Call the tool again with the complete JSON object"
             + " of its arguments.")
         .formatted(echo(argumentsJson), humanReadableJsonProcessingExceptionMessage(e));

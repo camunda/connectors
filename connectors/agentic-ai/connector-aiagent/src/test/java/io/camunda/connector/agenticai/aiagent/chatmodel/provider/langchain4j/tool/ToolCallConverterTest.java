@@ -129,7 +129,7 @@ class ToolCallConverterTest {
     assertThat(toolCall.arguments()).isEmpty();
     assertThat(toolCall.rejection())
         .startsWith(
-            "The arguments of this call were not valid JSON and were discarded. The tool did not"
+            "The arguments of this call were not a JSON object and were discarded. The tool did not"
                 + " run. You sent: {{} (parser: ");
   }
 

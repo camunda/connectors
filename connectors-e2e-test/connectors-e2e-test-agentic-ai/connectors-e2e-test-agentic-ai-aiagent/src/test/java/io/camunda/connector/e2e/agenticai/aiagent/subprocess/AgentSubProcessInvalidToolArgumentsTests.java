@@ -37,8 +37,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * A tool call whose arguments are not valid JSON is rejected before the tool element is activated.
- * The process is the default one with the {@code Tag_Items} tool added.
+ * A tool call whose arguments are not a JSON object is rejected before the tool element is
+ * activated. The process is the default one with the {@code Tag_Items} tool added.
  */
 @SlowTest
 public class AgentSubProcessInvalidToolArgumentsTests extends BaseAgentSubProcessTest {
@@ -86,7 +86,7 @@ public class AgentSubProcessInvalidToolArgumentsTests extends BaseAgentSubProces
     assertThat(invalidCall.argumentsJson()).isEqualTo("{}");
     assertThat(lastRequest.messages().get(3).textContent())
         .startsWith(
-            "The arguments of this call were not valid JSON and were discarded. The tool did not"
+            "The arguments of this call were not a JSON object and were discarded. The tool did not"
                 + " run. You sent: "
                 + INVALID_ARGUMENTS
                 + " (parser: ")

@@ -89,7 +89,7 @@ class ToolCallArgumentsTest {
         .isEqualTo(
             call()
                 .rejection(
-                    "The arguments of this call were not valid JSON and were discarded. The tool"
+                    "The arguments of this call were not a JSON object and were discarded. The tool"
                         + " did not run. You sent:  (parser: No content to map due to end-of-input"
                         + " (line: 1)). Call the tool again with the complete JSON object of its"
                         + " arguments.")
@@ -112,7 +112,7 @@ class ToolCallArgumentsTest {
         .isEqualTo(
             call()
                 .rejection(
-                    "The arguments of this call were not valid JSON and were discarded. The tool"
+                    "The arguments of this call were not a JSON object and were discarded. The tool"
                         + " did not run. You sent: {\"tags\": [\"a\" (parser: Unexpected"
                         + " end-of-input: expected close marker for Array (start marker at [Source:"
                         + " REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled);"
