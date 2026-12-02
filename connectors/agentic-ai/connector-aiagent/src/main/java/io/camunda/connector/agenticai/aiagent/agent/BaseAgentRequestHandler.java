@@ -192,15 +192,20 @@ public abstract class BaseAgentRequestHandler<
   }
 
   /**
-   * @throws ConnectorException if a tool of the process has the name of an enabled runtime tool, or
-   *     with code {@code DOCUMENT_PARAMETER_SCHEMA_INVALID} if the agent instance does not track
-   *     its documents and a tool takes a document
+   * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} if the input schema of a
+   *     tool is over the limits of {@link ToolInputSchemaLimits#requireWithinLimits}, with code
+   *     {@code RUNTIME_TOOL_NAME_CONFLICT} if a tool of the process has the name of an enabled
+   *     runtime tool, or with code {@code DOCUMENT_PARAMETER_SCHEMA_INVALID} if the agent instance
+   *     does not track its documents and a tool takes a document
    */
   private List<ToolDefinition> toolDefinitions(
       AgentExecutionContext executionContext, AgentContext agentContext) {
     final var processToolDefinitions = agentContext.toolDefinitions();
     final var runtimeToolDefinitions =
         runtimeTools.enabledDefinitions(executionContext, agentContext);
+    final var toolDefinitions =
+        Stream.concat(processToolDefinitions.stream(), runtimeToolDefinitions.stream()).toList();
+    requireToolInputSchemasWithinLimits(toolDefinitions);
     final var runtimeToolNames =
         runtimeToolDefinitions.stream().map(ToolDefinition::name).collect(Collectors.toSet());
     processToolDefinitions.stream()
@@ -213,14 +218,16 @@ public abstract class BaseAgentRequestHandler<
               "Tool name conflict: the tool '%s' of the process has the name of a runtime tool of the AI Agent. Rename the tool in the process."
                   .formatted(name));
         });
-    final var toolDefinitions =
-        Stream.concat(processToolDefinitions.stream(), runtimeToolDefinitions.stream()).toList();
     switch (agentContext.documentHandling()) {
       case DocumentHandling.Tracked ignored -> {}
       case DocumentHandling.Untracked ignored ->
           toolDefinitions.forEach(BaseAgentRequestHandler::requireNoDocumentParameter);
     }
     return toolDefinitions;
+  }
+
+  private static void requireToolInputSchemasWithinLimits(List<ToolDefinition> toolDefinitions) {
+    toolDefinitions.forEach(ToolInputSchemaLimits::requireWithinLimits);
   }
 
   /** A tool takes a document only when the agent instance tracks its documents. */
