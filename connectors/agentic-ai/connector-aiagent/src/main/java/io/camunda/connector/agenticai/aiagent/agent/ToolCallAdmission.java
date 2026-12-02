@@ -31,9 +31,10 @@ import org.slf4j.LoggerFactory;
 /**
  * Admits the tool calls of an assistant message from the model, before the message enters the
  * conversation: each call gets the kind of the offered tool of its name, and a rejection when no
- * tool has the name, when its arguments do not match the input schema of the tool, or, for an agent
- * instance that tracks its documents, when a document parameter does not name a known document. The
- * decision is persisted with the call and never made again.
+ * tool has the name, when its arguments do not match the input schema of the tool (unless the check
+ * of the arguments is switched off), or, for an agent instance that tracks its documents, when a
+ * document parameter does not name a known document. The decision is persisted with the call and
+ * never made again.
  */
 public class ToolCallAdmission {
 
@@ -48,7 +49,9 @@ public class ToolCallAdmission {
   /**
    * @param argumentValidationEnabled whether the arguments of a call are checked against the input
    *     schema of its tool. When it is {@code false}, no schema is compiled, no call is rejected
-   *     because of its arguments, and the constructor logs a warning.
+   *     because its arguments do not match the input schema of its tool, and the constructor logs a
+   *     warning. A call of a tool that is not offered, and a call with an invalid document
+   *     parameter, are still rejected.
    */
   public ToolCallAdmission(
       DocumentParameterResolver documentParameterResolver, boolean argumentValidationEnabled) {
