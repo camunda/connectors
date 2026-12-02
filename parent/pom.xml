@@ -102,7 +102,7 @@ limitations under the License.</license.inlineheader>
     <version.jackson3-bom>3.3.0</version.jackson3-bom>
     <version.hibernate-validator>9.2.0.Final</version.hibernate-validator>
     <version.jsonassert>1.5.3</version.jsonassert>
-    <version.greenmail>2.1.15</version.greenmail>
+    <version.greenmail>2.1.16</version.greenmail>
     <version.xmlunit>2.14.0</version.xmlunit>
     <version.json>20260814</version.json>
     <version.failsafe>3.3.2</version.failsafe>
@@ -116,7 +116,7 @@ limitations under the License.</license.inlineheader>
          runtime by the <if> conditionals in logback-spring.xml, so it is pinned here. -->
     <version.janino>3.1.12</version.janino>
 
-    <version.aws-sdk2>2.59.13</version.aws-sdk2>
+    <version.aws-sdk2>2.59.15</version.aws-sdk2>
     <version.aws-lambda-java-events>3.16.1</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
 
@@ -857,7 +857,7 @@ limitations under the License.</license.inlineheader>
       <dependency>
         <groupId>org.checkerframework</groupId>
         <artifactId>checker-qual</artifactId>
-        <version>4.4.0</version>
+        <version>4.5.0</version>
       </dependency>
       <dependency>
         <groupId>org.codehaus.mojo</groupId>
