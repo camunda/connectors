@@ -37,7 +37,8 @@ public record A2aCommonSendMessageConfiguration(
             group = "advanced",
             label = "Response timeout",
             description = "An ISO-8601 duration, for example <code>PT1M</code>.",
-            tooltip = "How long to wait for the response of the remote agent.",
+            tooltip =
+                "How long a synchronous send waits for the agent to finish the task. Set the job timeout of this task higher than this value.",
             defaultValue = "PT1M")
         Duration timeout) {
 
@@ -56,7 +57,7 @@ public record A2aCommonSendMessageConfiguration(
       name = "type",
       description = "How to receive the final response from the remote agent.",
       tooltip =
-          "Synchronous waits for the response in the same step. Asynchronous returns the task at once. Enter a Webhook ID to receive the result with the webhook connector, or leave it empty to use the polling connector.",
+          "Synchronous holds this task until the agent finishes the task. Asynchronous returns the task at once. Enter a Webhook ID to receive the result with the webhook connector, or leave it empty to use the polling connector.",
       defaultValue = A2aResponseRetrievalMode.Synchronous.SYNCHRONOUS_ID)
   public sealed interface A2aResponseRetrievalMode {
     @TemplateSubType(id = Synchronous.SYNCHRONOUS_ID, label = "Synchronous")

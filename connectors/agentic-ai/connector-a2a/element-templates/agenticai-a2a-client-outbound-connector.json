@@ -443,7 +443,7 @@
         "type" : "simple"
       } ]
     },
-    "tooltip" : "Synchronous waits for the response in the same step. Asynchronous returns the task at once. Enter a Webhook ID to receive the result with the webhook connector, or leave it empty to use the polling connector.",
+    "tooltip" : "Synchronous holds this task until the agent finishes the task. Asynchronous returns the task at once. Enter a Webhook ID to receive the result with the webhook connector, or leave it empty to use the polling connector.",
     "type" : "Dropdown",
     "choices" : [ {
       "name" : "Synchronous",
@@ -534,7 +534,7 @@
       "equals" : "aiAgentTool",
       "type" : "simple"
     },
-    "tooltip" : "Synchronous waits for the response in the same step. Asynchronous returns the task at once. Enter a Webhook ID to receive the result with the webhook connector, or leave it empty to use the polling connector.",
+    "tooltip" : "Synchronous holds this task until the agent finishes the task. Asynchronous returns the task at once. Enter a Webhook ID to receive the result with the webhook connector, or leave it empty to use the polling connector.",
     "type" : "Dropdown",
     "choices" : [ {
       "name" : "Synchronous",
@@ -836,7 +836,7 @@
         "type" : "simple"
       } ]
     },
-    "tooltip" : "How long to wait for the response of the remote agent.",
+    "tooltip" : "How long a synchronous send waits for the agent to finish the task. Set the job timeout of this task higher than this value.",
     "type" : "String"
   }, {
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.webhookUrl",
@@ -967,7 +967,7 @@
       "equals" : "aiAgentTool",
       "type" : "simple"
     },
-    "tooltip" : "How long to wait for the response of the remote agent.",
+    "tooltip" : "How long a synchronous send waits for the agent to finish the task. Set the job timeout of this task higher than this value.",
     "type" : "String"
   }, {
     "id" : "version",

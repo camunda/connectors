@@ -9,17 +9,23 @@ package io.camunda.connector.agenticai.a2a.client.outbound;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.assertArg;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.camunda.connector.agenticai.a2a.client.common.A2aErrorCodes;
 import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSendMessageResult;
+import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
+import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aOutgoingMessage;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkAgentCard;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClient;
@@ -36,6 +42,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -179,6 +186,112 @@ class A2aMessageSenderTest {
                   .isEqualTo(derived.basicCredentials());
               assertThat(config.pushNotificationConfig().authSchemes()).containsExactly("Basic");
             }));
+  }
+
+  @Nested
+  class SynchronousWaitForTheTask {
+
+    private final A2aMessageSenderImpl waitingSender() {
+      return new A2aMessageSenderImpl(
+          clientFactory, A2aPushNotificationResolver.unconfigured(), Duration.ofMillis(5));
+    }
+
+    private SendMessageOperationConfiguration operation(
+        A2aResponseRetrievalMode mode, Duration timeout) {
+      return new SendMessageOperationConfiguration(
+          A2aSendMessageOperationParametersBuilder.builder().text("hello").build(),
+          new A2aCommonSendMessageConfiguration(mode, 3, timeout));
+    }
+
+    private A2aTask task(A2aTaskStatus.TaskState state) {
+      return A2aTask.builder()
+          .id("task-1")
+          .contextId("ctx-1")
+          .status(A2aTaskStatus.builder().state(state).build())
+          .build();
+    }
+
+    @Test
+    void waitsUntilTheTaskCompletes() {
+      mockClientSendMessage(task(A2aTaskStatus.TaskState.WORKING));
+      when(client.getTask("task-1", 3))
+          .thenReturn(task(A2aTaskStatus.TaskState.WORKING))
+          .thenReturn(task(A2aTaskStatus.TaskState.COMPLETED));
+
+      var result =
+          waitingSender()
+              .sendMessage(
+                  agentCard,
+                  operation(new A2aResponseRetrievalMode.Synchronous(), Duration.ofSeconds(5)));
+
+      assertThat(result).isInstanceOf(A2aTask.class);
+      assertThat(((A2aTask) result).status().state()).isEqualTo(A2aTaskStatus.TaskState.COMPLETED);
+      verify(client, times(2)).getTask("task-1", 3);
+      verify(client).close();
+    }
+
+    @Test
+    void returnsAFinalTaskWithoutPolling() {
+      mockClientSendMessage(task(A2aTaskStatus.TaskState.COMPLETED));
+
+      var result =
+          waitingSender()
+              .sendMessage(
+                  agentCard,
+                  operation(new A2aResponseRetrievalMode.Synchronous(), Duration.ofSeconds(5)));
+
+      assertThat(((A2aTask) result).status().state()).isEqualTo(A2aTaskStatus.TaskState.COMPLETED);
+      verify(client, never()).getTask(any(), anyInt());
+    }
+
+    @Test
+    void returnsAnInterruptedTaskWithoutPolling() {
+      mockClientSendMessage(task(A2aTaskStatus.TaskState.INPUT_REQUIRED));
+
+      var result =
+          waitingSender()
+              .sendMessage(
+                  agentCard,
+                  operation(new A2aResponseRetrievalMode.Synchronous(), Duration.ofSeconds(5)));
+
+      assertThat(((A2aTask) result).status().state())
+          .isEqualTo(A2aTaskStatus.TaskState.INPUT_REQUIRED);
+      verify(client, never()).getTask(any(), anyInt());
+    }
+
+    @Test
+    void failsWithTheTimeoutErrorWhenTheTaskKeepsWorking() {
+      mockClientSendMessage(task(A2aTaskStatus.TaskState.WORKING));
+      when(client.getTask("task-1", 3)).thenReturn(task(A2aTaskStatus.TaskState.WORKING));
+      final var sender = waitingSender();
+      final var operation =
+          operation(new A2aResponseRetrievalMode.Synchronous(), Duration.ofMillis(150));
+
+      assertThatThrownBy(() -> sender.sendMessage(agentCard, operation))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e ->
+                  assertThat(e.getErrorCode())
+                      .isEqualTo(A2aErrorCodes.ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT))
+          .hasMessageContaining("working");
+      verify(client).close();
+    }
+
+    @Test
+    void anAsynchronousSendReturnsTheWorkingTaskAtOnce() {
+      mockClientSendMessage(task(A2aTaskStatus.TaskState.WORKING));
+
+      var result =
+          waitingSender()
+              .sendMessage(
+                  agentCard,
+                  operation(
+                      new A2aResponseRetrievalMode.Asynchronous(null, null, null, null, null),
+                      Duration.ofSeconds(5)));
+
+      assertThat(((A2aTask) result).status().state()).isEqualTo(A2aTaskStatus.TaskState.WORKING);
+      verify(client, never()).getTask(any(), anyInt());
+    }
   }
 
   public static Stream<Arguments> provideAuthenticationSchemes() {

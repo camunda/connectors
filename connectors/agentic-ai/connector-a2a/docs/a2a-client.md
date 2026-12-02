@@ -175,9 +175,12 @@ so a task with files can create the same documents more than once.
 ### Synchronous
 
 - `responseRetrievalMode = Synchronous`
-- SDK polls internally; `A2aMessageSenderImpl` blocks on `CompletableFuture` with configurable timeout
-- Full result returned synchronously from the outbound connector
-- Best for short-lived agent interactions
+- `A2aMessageSenderImpl` sends a blocking request and waits on a `CompletableFuture` for the answer
+- If the agent answers with a task in the state `submitted` or `working`, the sender calls GetTask with a growing pause (500 ms, up to 5 s) until the task reaches a final or interrupted state
+- A final state is `completed`, `failed`, `canceled`, or `rejected`. An interrupted state is `input-required` or `auth-required`. Both end the wait and return the task.
+- One response timeout covers the send and the wait. When it ends first, the send fails with the error code `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`.
+- The job stays open until the task ends, so the job timeout of the task must be higher than the response timeout
+- Best for tasks that finish within minutes. Use Asynchronous for longer tasks.
 
 ### Asynchronous, polling
 
