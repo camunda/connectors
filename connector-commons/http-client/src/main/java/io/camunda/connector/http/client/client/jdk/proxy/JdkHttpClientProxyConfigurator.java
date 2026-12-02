@@ -62,7 +62,7 @@ public class JdkHttpClientProxyConfigurator {
    * @return the same builder, for chaining
    */
   public HttpClient.Builder configure(HttpClient.Builder builder) {
-    boolean hasProxy = proxyConfiguration.isConfigured();
+    boolean hasProxy = ProxyConfiguration.isConfigured(proxyConfiguration);
 
     if (hasProxy) {
       builder

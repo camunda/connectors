@@ -52,7 +52,7 @@ final class SlackClients {
   }
 
   private static boolean isConfigured(ProxyConfiguration proxyConfiguration) {
-    return proxyConfiguration.isConfigured();
+    return ProxyConfiguration.isConfigured(proxyConfiguration);
   }
 
   private static Authenticator proxyAuthenticator(ProxyConfiguration proxyConfiguration) {
