@@ -11,6 +11,7 @@ import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -82,7 +83,7 @@ public final class AwsHttpProxySupport {
             .useSystemPropertyValues(false)
             .useEnvironmentVariableValues(false)
             .scheme(details.scheme())
-            .endpoint(URI.create(details.scheme() + "://" + details.host() + ":" + details.port()))
+            .endpoint(proxyEndpoint(details))
             .nonProxyHosts(nonProxyHosts());
     if (details.hasCredentials()) {
       // up front: a streamed request body (e.g. an S3 upload) cannot be resent after a 407
@@ -107,6 +108,15 @@ public final class AwsHttpProxySupport {
       proxy.username(details.user()).password(details.password());
     }
     return NettyNioAsyncHttpClient.builder().proxyConfiguration(proxy.build());
+  }
+
+  // the URI constructor brackets IPv6 literals: the SDK ignores a proxy endpoint without a host
+  static URI proxyEndpoint(ProxyDetails details) {
+    try {
+      return new URI(details.scheme(), null, details.host(), details.port(), null, null, null);
+    } catch (URISyntaxException e) {
+      throw new IllegalArgumentException("Invalid proxy host: " + details.host(), e);
+    }
   }
 
   // both AWS HTTP clients match non-proxy hosts as regular expressions
