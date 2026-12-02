@@ -92,6 +92,127 @@ class CompiledJsonSchemaTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
+  private static final String SHARED_ID_A =
+      "{\"$id\": \"https://example.com/shared\", \"type\": \"object\", \"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}";
+
+  private static final String SHARED_ID_B =
+      "{\"$id\": \"https://example.com/shared\", \"type\": \"object\", \"properties\": {\"b\": {\"type\": \"integer\"}}, \"required\": [\"b\"]}";
+
+  private static void assertJudgesOnlyByA(CompiledJsonSchema compiled) {
+    assertThat(compiled.problems(Map.of("a", "text"))).isEmpty();
+    assertThat(compiled.problems(Map.of("b", 1)))
+        .containsExactly("required property 'a' not found");
+    assertThat(compiled.problems(Map.of("a", 1)))
+        .containsExactly("a: integer found, string expected");
+  }
+
+  private static void assertJudgesOnlyByB(CompiledJsonSchema compiled) {
+    assertThat(compiled.problems(Map.of("b", 1))).isEmpty();
+    assertThat(compiled.problems(Map.of("a", "text")))
+        .containsExactly("required property 'b' not found");
+    assertThat(compiled.problems(Map.of("b", "x")))
+        .containsExactly("b: string found, integer expected");
+  }
+
+  @Test
+  void twoSchemasWithTheSameIdJudgeOnlyByTheirOwnContentInEitherOrder() {
+    final var firstA = CompiledJsonSchema.compile(json(SHARED_ID_A));
+    final var thenB = CompiledJsonSchema.compile(json(SHARED_ID_B));
+    final var firstB = CompiledJsonSchema.compile(json(SHARED_ID_B));
+    final var thenA = CompiledJsonSchema.compile(json(SHARED_ID_A));
+
+    assertJudgesOnlyByA(firstA);
+    assertJudgesOnlyByB(thenB);
+    assertJudgesOnlyByB(firstB);
+    assertJudgesOnlyByA(thenA);
+  }
+
+  @Test
+  void aSchemaRecompiledWithTheSameIdAndChangedContentUsesTheNewContent() {
+    final var before = CompiledJsonSchema.compile(json(SHARED_ID_A));
+    final var after = CompiledJsonSchema.compile(json(SHARED_ID_B));
+
+    assertJudgesOnlyByA(before);
+    assertJudgesOnlyByB(after);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"$ref\": \"https://example.com/shared\"}",
+        "{\"$id\": \"https://example.com/second\", \"$ref\": \"https://example.com/shared\"}",
+        "{\"properties\": {\"x\": {\"$ref\": \"https://example.com/shared\"}}}",
+        "{\"$id\": \"https://example.com/second\", \"$ref\": \"shared\"}",
+        "{\"$id\": \"https://example.com/other/second\", \"$ref\": \"../shared\"}",
+        "{\"$id\": \"https://example.com/second\", \"properties\": {\"x\": {\"$ref\": \"shared\"}}}"
+      })
+  void aRefToTheIdOfAnotherToolSchemaNeverResolvesToItsContent(String second) {
+    CompiledJsonSchema.compile(json(SHARED_ID_A));
+
+    assertThatThrownBy(() -> CompiledJsonSchema.compile(json(second)))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"shared", "./shared"})
+  void aRelativeIdWithoutALeadingSlashFailsToCompile(String id) {
+    assertThatThrownBy(() -> CompiledJsonSchema.compile(json(schemaWithId(id))))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/shared", "urn:example:shared", "shared-schema"})
+  void aRefToTheNonAbsoluteIdOfAnotherToolSchemaNeverResolvesToItsContent(String id) {
+    try {
+      CompiledJsonSchema.compile(json(schemaWithId(id)));
+    } catch (IllegalArgumentException ignored) {
+    }
+
+    assertThatThrownBy(() ->
+            CompiledJsonSchema.compile(
+                json("{\"properties\": {\"x\": {\"$ref\": \"" + id + "\"}}}")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            CompiledJsonSchema.compile(json("{\"$id\": \"/second\", \"$ref\": \"" + id + "\"}")))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void aLocalRefAgainstARelativeIdResolvesToTheOwnDocument() {
+    CompiledJsonSchema.compile(
+        json(
+            "{\"$id\": \"/shared\", \"$defs\": {\"x\": {\"type\": \"string\"}}, \"properties\": {\"a\": {\"$ref\": \"#/$defs/x\"}}}"));
+    final var other =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"$id\": \"/shared\", \"$defs\": {\"x\": {\"type\": \"integer\"}}, \"properties\": {\"a\": {\"$ref\": \"#/$defs/x\"}}}"));
+
+    assertThat(other.problems(Map.of("a", 1))).isEmpty();
+    assertThat(other.problems(Map.of("a", "text")))
+        .containsExactly("a: string found, integer expected");
+  }
+
+  private static String schemaWithId(String id) {
+    return "{\"$id\": \""
+        + id
+        + "\", \"type\": \"object\", \"properties\": {\"a\": {\"type\": \"string\"}}, \"required\": [\"a\"]}";
+  }
+
+  @Test
+  void aRefToItsOwnIdResolvesToItsOwnContentWhateverTheOtherSchemaSays() {
+    CompiledJsonSchema.compile(json(SHARED_ID_A));
+    final var own =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"$id\": \"https://example.com/shared\", \"properties\": {\"b\": {\"$ref\": \"#/$defs/n\"}, \"c\": {\"$ref\": \"https://example.com/shared#/$defs/n\"}}, \"$defs\": {\"n\": {\"type\": \"integer\"}}, \"required\": [\"b\"]}"));
+
+    assertThat(own.problems(Map.of("b", 1, "c", 2))).isEmpty();
+    assertThat(own.problems(Map.of("b", 1, "c", "x")))
+        .containsExactly("c: string found, integer expected");
+    assertThat(own.problems(Map.of("a", "text")))
+        .containsExactly("required property 'b' not found");
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {
