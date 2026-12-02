@@ -194,25 +194,28 @@ High-frequency traps (detail behind each link):
   [`agentic-loop.md`](docs/architecture/agentic-loop.md#job-completion--the-heart-of-the-distributed-loop).
 - **Events have `id = null`**: tool-call results without an id are event results.
   [`agentic-loop.md`](docs/architecture/agentic-loop.md#event-handling).
-- **Agent instance features gate behavior per instance**: never add one to an existing context. Resolve
-  `AgentContext.documentHandling()` (`Untracked` or `Tracked`) as
-  [Decide a mode once per step](docs/implementation-rules.md#code-design) says. Gate a new public format or persisted
-  state on an agent instance feature and keep the legacy path covered by `LegacyDocumentConversationTest`; tool call admission is the
-  one exception. [`data-model.md`](aiagent-model/docs/data-model.md), [ADR 016](docs/adr/016-runtime-tools.md),
-  [ADR 018](docs/adr/018-document-flow.md).
+- **Agent instance features gate behavior per instance**: never add one to an existing context. Whether an instance
+  tracks its documents (`AgentContext.tracksDocuments()`) is fixed when it is created. The request handler resolves the
+  `DocumentHandling` of the instance once per job (`DocumentHandlingResolver`), and the steps call it instead of reading
+  the fact. The agent instance history gets the fact through `HistoryDocuments`, which the request handler builds from
+  the agent context. Gate a new public format or persisted state on an agent instance feature and keep the legacy path
+  covered by `LegacyDocumentConversationTest`; tool call admission is the one exception.
+  [`data-model.md`](aiagent-model/docs/data-model.md), [ADR 016](docs/adr/016-runtime-tools.md),
+  [ADR 018](docs/adr/018-document-flow.md), [ADR 021](docs/adr/021-document-handling-per-agent-instance.md).
 - **Tool calls are admitted once, for every agent instance**: `ToolCallAdmission` sets `ToolCall.kind` and
   `ToolCall.rejection`; nothing computes them again, every conversation store keeps both, and a rejected call is never
   executed. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
   [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [ADR 016](docs/adr/016-runtime-tools.md).
-- **Documents are persisted as references and expanded for the model**: a `Tracked` instance stores document blocks
-  that `DocumentExpander` expands after the window, and accepts only Camunda documents. A provider never receives an
-  `AgentDocumentContent`: every provider content converter fails with `UnexpandedAgentDocumentException` on one. Name
-  new document types per [document type naming](aiagent-model/docs/data-model.md#document-type-naming). Details:
+- **Documents are persisted as references and expanded for the model**: an instance that tracks its documents stores
+  document blocks that `DocumentExpander` expands after the window, and accepts only Camunda documents, checked in one
+  step (`AgentDocument.ingest`). A provider never receives an `AgentDocumentContent`: every provider content converter
+  fails with `UnexpandedAgentDocumentException` on one. Name new document types per [document type
+  naming](aiagent-model/docs/data-model.md#document-type-naming). Details:
   [`data-model.md`](aiagent-model/docs/data-model.md),
   [`extension-points.md`](docs/architecture/extension-points.md#document-extraction-from-tool-call-results),
   [`conversation-memory.md`](connector-aiagent/docs/conversation-memory.md#agentconversation-conversationsnapshot--messagewindowfilter),
-  [`agent-instance.md`](connector-aiagent/docs/agent-instance.md#conversation-history-items),
-  [ADR 018](docs/adr/018-document-flow.md).
+  [`agent-instance.md`](connector-aiagent/docs/agent-instance.md#conversation-history-items), [ADR
+  018](docs/adr/018-document-flow.md).
 - **`Message.id()` is random per construction**: two freshly built messages with equal content always have different
   ids, so a test that compares an independently built expected message fails on `id`. A persisted and reloaded message
   keeps its own id.

@@ -156,7 +156,7 @@ public class AgentTaskToolCallingTests extends BaseAgentTaskTest {
               .contains(
                   "message=" + message,
                   "code=UNSUPPORTED_DOCUMENT_REFERENCE",
-                  "type=io.camunda.connector.api.error.ConnectorException");
+                  "type=io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException");
         });
     assertThat(OpenAiCompletionsRecordedConversation.recorded().modelCallCount()).isEqualTo(1);
   }

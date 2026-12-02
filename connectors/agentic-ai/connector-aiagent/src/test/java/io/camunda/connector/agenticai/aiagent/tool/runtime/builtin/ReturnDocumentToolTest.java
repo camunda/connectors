@@ -13,10 +13,10 @@ import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch;
-import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.agent.TurnInput;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
@@ -69,9 +69,9 @@ class ReturnDocumentToolTest {
       new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE);
   private final RuntimeTools runtimeTools =
       new RuntimeTools(List.of(tool), TestObjectMapperSupplier.INSTANCE, resolver);
-  private final LocalToolCallExecutor executor =
-      new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer());
-  private final ToolCallResultsInputBuilder inputBuilder = new ToolCallResultsInputBuilder();
+  private final LocalToolCallExecutor executor = new LocalToolCallExecutor(runtimeTools);
+  private final DocumentHandlingResolver documentHandlingResolver =
+      TestDocuments.documentHandlingResolver();
 
   private final Document report = createDocument("report", "report.txt");
   private final Document summary = createDocument("summary", "summary.txt");
@@ -99,7 +99,7 @@ class ReturnDocumentToolTest {
       return ((ToolCallResultMessage) input.messages().getFirst()).results();
     }
 
-    /** The response documents of the agent context after the input is applied. */
+    /** The response documents of the agent context with the documents of the input added. */
     List<ResponseDocumentSelection> responseDocuments() {
       return agentContext.responseDocuments();
     }
@@ -272,8 +272,15 @@ class ReturnDocumentToolTest {
     // the batch answers a rejected call with its rejection, so nothing is left to execute
     final var batch = ToolCallBatch.of(admitted);
     final var entries =
-        executor.execute(withConfiguration(CONFIGURATION), agentContext, batch.unanswered());
-    final var input = inputBuilder.build(agentContext, batch.withEntries(entries));
+        executor.execute(
+            withConfiguration(CONFIGURATION),
+            agentContext,
+            documentHandlingResolver.resolve(agentContext),
+            batch.unanswered());
+    final var input =
+        documentHandlingResolver
+            .resolve(agentContext)
+            .toolCallResultsInput(agentContext, batch.withEntries(entries));
 
     assertThat(admitted.getFirst().rejection())
         .isEqualTo(
@@ -288,7 +295,7 @@ class ReturnDocumentToolTest {
           assertThat(entry.effects()).isEmpty();
         });
     assertThat(input.responseDocuments()).isEmpty();
-    assertThat(input.applyTo(agentContext).responseDocuments()).isEmpty();
+    assertThat(input.agentContextWithDocuments(agentContext).responseDocuments()).isEmpty();
   }
 
   @Test
@@ -336,9 +343,14 @@ class ReturnDocumentToolTest {
 
   private Run run(AgentContext agentContext, ToolCall... calls) {
     final var entries =
-        executor.execute(withConfiguration(CONFIGURATION), agentContext, List.of(calls));
+        executor.execute(
+            withConfiguration(CONFIGURATION),
+            agentContext,
+            documentHandlingResolver.resolve(agentContext),
+            List.of(calls));
     final var batch = ToolCallBatch.of(List.of(calls)).withEntries(entries);
-    final var input = inputBuilder.build(agentContext, batch);
-    return new Run(entries, input, input.applyTo(agentContext));
+    final var input =
+        documentHandlingResolver.resolve(agentContext).toolCallResultsInput(agentContext, batch);
+    return new Run(entries, input, input.agentContextWithDocuments(agentContext));
   }
 }

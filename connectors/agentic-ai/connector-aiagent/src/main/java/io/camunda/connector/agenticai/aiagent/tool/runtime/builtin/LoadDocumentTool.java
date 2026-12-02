@@ -18,7 +18,6 @@ import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.LinkedHashMap;
@@ -28,8 +27,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The built-in {@code c8__load_document} tool. The model calls it to read the content of a known
- * document, which it otherwise sees as a handle only. It is offered to every agent instance with
- * the documents feature.
+ * document, which it otherwise sees as a handle only. It takes a document, so it is offered to
+ * every agent instance with the documents feature.
  *
  * <p>A call for a known document returns no text of its own: it asks the agent to add the content
  * of the document ({@link ToolCallEffect#addDocumentContent}). The agent writes into the tool
@@ -73,13 +72,10 @@ public final class LoadDocumentTool implements RuntimeTool {
     return DEFINITION;
   }
 
-  /** The tool works with the agent documents: only an agent that tracks its documents has it. */
+  /** The tool takes a document: only an agent instance that tracks its documents is offered it. */
   @Override
   public boolean isEnabled(RuntimeToolContext context) {
-    return switch (context.agentContext().documentHandling()) {
-      case DocumentHandling.Tracked ignored -> true;
-      case DocumentHandling.Untracked ignored -> false;
-    };
+    return context.agentContext().tracksDocuments();
   }
 
   @Override

@@ -163,20 +163,22 @@ public final class DocumentFlowAssertions {
               final JsonNode reported = OBJECT_MAPPER.valueToTree(object.getObject());
               assertThat(reported).isEqualTo(resultTheModelRead);
             });
-    // The chip is checked by its identity only: it must be the document whose handle the model
+    // The document block is checked by its identity only: it must be the document whose handle the
+    // model
     // read.
-    // The history mapper builds the whole chip, and its unit tests compare the full shape.
+    // The history mapper builds the whole document block, and its unit tests compare the full
+    // shape.
     final var handle = parseDocumentHandle(messagesAfter(requests, DOWNLOAD).getLast().content());
     assertThat(downloaded.getContent().get(1))
         .isInstanceOfSatisfying(
             AgentInstanceHistoryContent.DocumentContent.class,
-            chip -> assertThat(agentDocumentIdOf(chip)).isEqualTo(handle.id()));
+            documentBlock -> assertThat(agentDocumentIdOf(documentBlock)).isEqualTo(handle.id()));
   }
 
-  /** The id the agent gives the document of a history chip. */
+  /** The id the agent gives the document of a history document block. */
   private static AgentDocumentId agentDocumentIdOf(
-      AgentInstanceHistoryContent.DocumentContent chip) {
-    final var reference = chip.getDocumentReference();
+      AgentInstanceHistoryContent.DocumentContent documentBlock) {
+    final var reference = documentBlock.getDocumentReference();
     return AgentDocumentId.of(
         new CamundaDocumentReferenceImpl(
             reference.getStoreId(), reference.getDocumentId(), reference.getContentHash(), null));
