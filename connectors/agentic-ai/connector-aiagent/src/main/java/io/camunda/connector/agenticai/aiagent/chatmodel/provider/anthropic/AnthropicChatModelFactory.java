@@ -13,6 +13,7 @@ import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.http.ProxyAuthenticator;
 import com.anthropic.foundry.backends.FoundryBackend;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelFactory;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.azure.FoundryCredentialResolver;
@@ -47,22 +48,19 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
 
   private final ChatModelProperties config;
   private final AgenticAiHttpProxySupport httpProxySupport;
-  private final AnthropicMessageRequestConverter requestConverter;
-  private final AnthropicMessageResponseConverter responseConverter;
+  private final ObjectMapper objectMapper;
   private final OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver;
   private final FoundryCredentialResolver foundryCredentialResolver;
 
   public AnthropicChatModelFactory(
       ChatModelProperties config,
       AgenticAiHttpProxySupport httpProxySupport,
-      AnthropicMessageRequestConverter requestConverter,
-      AnthropicMessageResponseConverter responseConverter,
+      ObjectMapper objectMapper,
       OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver,
       FoundryCredentialResolver foundryCredentialResolver) {
     this.config = config;
     this.httpProxySupport = httpProxySupport;
-    this.requestConverter = requestConverter;
-    this.responseConverter = responseConverter;
+    this.objectMapper = objectMapper;
     this.oAuthClientCredentialsTokenResolver = oAuthClientCredentialsTokenResolver;
     this.foundryCredentialResolver = foundryCredentialResolver;
   }
@@ -86,7 +84,7 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
             httpProxySupport,
             oAuthClientCredentialsTokenResolver,
             foundryCredentialResolver);
-    return new AnthropicChatModel(client, model, requestConverter, responseConverter);
+    return new AnthropicChatModel(client, model, objectMapper);
   }
 
   private static AnthropicClient buildClient(

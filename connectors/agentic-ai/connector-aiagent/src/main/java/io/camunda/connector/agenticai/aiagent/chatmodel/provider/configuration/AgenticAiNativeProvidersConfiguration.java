@@ -11,9 +11,6 @@ import static io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelC
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicChatModelFactory;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicContentConverter;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicMessageRequestConverter;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicMessageResponseConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.azure.EntraIdTokenCredentialFactory;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.azure.FoundryCredentialResolver;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseChatModelFactory;
@@ -61,14 +58,10 @@ public class AgenticAiNativeProvidersConfiguration {
       OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver,
       FoundryCredentialResolver foundryCredentialResolver,
       @ConnectorsObjectMapper ObjectMapper objectMapper) {
-    final var contentConverter = new AnthropicContentConverter(objectMapper);
-    final var requestConverter = new AnthropicMessageRequestConverter(contentConverter);
-    final var responseConverter = new AnthropicMessageResponseConverter(objectMapper);
     return new AnthropicChatModelFactory(
         configuration.aiagent().chatModel(),
         httpProxySupport,
-        requestConverter,
-        responseConverter,
+        objectMapper,
         oAuthClientCredentialsTokenResolver,
         foundryCredentialResolver);
   }

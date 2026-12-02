@@ -77,8 +77,7 @@ class AnthropicChatModelFactoryTest {
         new AnthropicChatModelFactory(
             chatModelProperties,
             httpProxySupport,
-            new AnthropicMessageRequestConverter(new AnthropicContentConverter(objectMapper)),
-            new AnthropicMessageResponseConverter(objectMapper),
+            objectMapper,
             oAuthClientCredentialsTokenResolver,
             new FoundryCredentialResolver(
                 new EntraIdTokenCredentialFactory(

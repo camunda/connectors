@@ -38,6 +38,8 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContextWindowExceede
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
@@ -45,6 +47,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.StopReason.UnknownSt
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
+import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -96,6 +99,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.skyscreamer.jsonassert.JSONAssert;
 
 class AnthropicChatModelTest {
+
+  private static final Content UNEXPANDED_DOCUMENT =
+      new AgentDocumentContent(AgentDocumentId.of("doc-1"), DocumentDelivery.CONTENT, null);
 
   private static final ChatRequest REQUEST =
       request(
@@ -1947,6 +1953,39 @@ class AnthropicChatModelTest {
       assertThat(httpClient.requests).isEmpty();
     }
 
+    @Test
+    void rejectsUnexpandedDocumentReferenceInUserMessage() {
+      final var request =
+          request(UserMessage.builder().content(List.of(UNEXPANDED_DOCUMENT)).build());
+
+      assertThatThrownBy(() -> chatModel.execute(request))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("AgentDocumentContent")
+          .hasMessageContaining("expanded");
+      assertThat(httpClient.requests).isEmpty();
+    }
+
+    @Test
+    void rejectsUnexpandedDocumentReferenceInToolResult() {
+      final var request =
+          request(
+              ToolCallResultMessage.builder()
+                  .results(
+                      List.of(
+                          ToolCallResultContent.builder()
+                              .id("toolu_1")
+                              .name("get_weather")
+                              .content(List.of(UNEXPANDED_DOCUMENT))
+                              .build()))
+                  .build());
+
+      assertThatThrownBy(() -> chatModel.execute(request))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("AgentDocumentContent")
+          .hasMessageContaining("expanded");
+      assertThat(httpClient.requests).isEmpty();
+    }
+
     @ParameterizedTest
     @MethodSource("documentsWithoutSupportedContentType")
     void rejectsDocumentWithoutSupportedContentTypeBeforeTheCall(
@@ -2048,9 +2087,7 @@ class AnthropicChatModelTest {
                 .maxRetries(0)
                 .build()),
         configuration,
-        new AnthropicMessageRequestConverter(
-            new AnthropicContentConverter(TestObjectMapperSupplier.INSTANCE)),
-        new AnthropicMessageResponseConverter(TestObjectMapperSupplier.INSTANCE));
+        TestObjectMapperSupplier.INSTANCE);
   }
 
   private static AnthropicChatModelConfiguration configuration(

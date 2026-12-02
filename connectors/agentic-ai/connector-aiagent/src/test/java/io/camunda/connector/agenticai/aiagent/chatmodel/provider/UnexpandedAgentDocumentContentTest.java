@@ -10,7 +10,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ContentConverterImpl;
@@ -50,12 +49,6 @@ class UnexpandedAgentDocumentContentTest {
 
   static Stream<Named<Consumer<List<Content>>>> converters() {
     return Stream.of(
-        named(
-            "Anthropic user content",
-            content -> new AnthropicContentConverter(OBJECT_MAPPER).toContentBlockParams(content)),
-        named(
-            "Anthropic tool result",
-            content -> new AnthropicContentConverter(OBJECT_MAPPER).toToolResultBlocks(content)),
         named(
             "Bedrock user content",
             content -> new BedrockConverseContentConverter(OBJECT_MAPPER).toContentBlocks(content)),

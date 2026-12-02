@@ -484,8 +484,7 @@ class AnthropicChatModelFactoryClientTest {
         new AnthropicChatModelFactory(
             chatModelProperties,
             httpProxySupport,
-            new AnthropicMessageRequestConverter(new AnthropicContentConverter(objectMapper)),
-            new AnthropicMessageResponseConverter(objectMapper),
+            objectMapper,
             oAuthClientCredentialsTokenResolver(),
             foundryCredentialResolver);
     final var configuration =

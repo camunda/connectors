@@ -56,12 +56,12 @@ public class AnthropicChatModel implements ChatModel {
   public AnthropicChatModel(
       AnthropicClient client,
       AnthropicChatModelConfiguration configuration,
-      AnthropicMessageRequestConverter requestConverter,
-      AnthropicMessageResponseConverter responseConverter) {
+      ObjectMapper objectMapper) {
     this.client = client;
     this.configuration = configuration;
-    this.requestConverter = requestConverter;
-    this.responseConverter = responseConverter;
+    this.requestConverter =
+        new AnthropicMessageRequestConverter(new AnthropicContentConverter(objectMapper));
+    this.responseConverter = new AnthropicMessageResponseConverter(objectMapper);
     this.streamAssembler = AnthropicMessageStreamAssembler.accumulating();
   }
 
