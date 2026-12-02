@@ -64,7 +64,7 @@ public class ToolCallConverterImpl implements ToolCallConverter {
             .filter(StringUtils::isNotBlank)
             .orElse(UUID.randomUUID().toString()),
         toolExecutionRequest.name(),
-        toolExecutionRequest.arguments());
+        Optional.ofNullable(toolExecutionRequest.arguments()).orElse("{}"));
   }
 
   /**
