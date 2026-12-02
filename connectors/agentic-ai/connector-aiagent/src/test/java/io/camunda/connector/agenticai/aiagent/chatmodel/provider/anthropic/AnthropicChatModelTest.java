@@ -25,16 +25,23 @@ import com.anthropic.core.http.HttpResponse;
 import com.anthropic.errors.AnthropicInvalidDataException;
 import com.anthropic.errors.AnthropicIoException;
 import com.anthropic.errors.AnthropicServiceException;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext;
+import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException;
+import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException.PartialResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
+import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContextWindowExceededException;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
+import io.camunda.connector.agenticai.aiagent.model.message.StopReason.UnknownStopReason;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
@@ -1252,6 +1259,489 @@ class AnthropicChatModelTest {
                       .build(),
                   new AgentMetrics(1, new AgentMetrics.TokenUsage(10, 25), 1, null)));
     }
+
+    @Test
+    void dropsBlankText() {
+      httpClient.response =
+          eventStream(
+              events(
+                  """
+                  {
+                    "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                    "content": [
+                      {"type": "text", "text": "\\n\\n"},
+                      {"type": "tool_use", "id": "toolu_1", "name": "get_weather", "input": {"city": "Berlin"}}
+                    ],
+                    "stop_reason": "tool_use",
+                    "usage": {"input_tokens": 10, "output_tokens": 20}
+                  }
+                  """));
+
+      final var result = chatModel.execute(REQUEST);
+
+      assertThat(result)
+          .usingRecursiveComparison()
+          .withStrictTypeChecking()
+          .ignoringFields(
+              "assistantMessage.id", "assistantMessage.metadata.timestamp", "metrics.executionTime")
+          .isEqualTo(
+              new ChatResult.Completed(
+                  AssistantMessage.builder()
+                      .content(List.of())
+                      .toolCalls(
+                          List.of(new ToolCall("toolu_1", "get_weather", Map.of("city", "Berlin"))))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(StopReason.TOOL_USE)
+                      .metadata(Map.of("anthropic", Map.of("stopReason", "tool_use")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(10, 20), 1, null)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("stopReasons")
+    void mapsStopReason(String message, ChatResult expectedResult) {
+      httpClient.response = eventStream(events(message));
+
+      final var result = chatModel.execute(REQUEST);
+
+      assertThat(result)
+          .usingRecursiveComparison()
+          .withStrictTypeChecking()
+          .ignoringFields(
+              "assistantMessage.id", "assistantMessage.metadata.timestamp", "metrics.executionTime")
+          .isEqualTo(expectedResult);
+    }
+
+    static Stream<Arguments> stopReasons() {
+      return Stream.of(
+          arguments(
+              """
+              {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [{"type": "text", "text": "done"}],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1, "output_tokens": 1}
+              }
+              """,
+              new ChatResult.Completed(
+                  AssistantMessage.builder()
+                      .content(List.of(TextContent.textContent("done")))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(StopReason.STOP)
+                      .metadata(Map.of("anthropic", Map.of("stopReason", "end_turn")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(1, 1), 0, null))),
+          arguments(
+              """
+              {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [{"type": "text", "text": "cut off"}],
+                "stop_reason": "max_tokens",
+                "usage": {"input_tokens": 1, "output_tokens": 1}
+              }
+              """,
+              new ChatResult.Completed(
+                  AssistantMessage.builder()
+                      .content(List.of(TextContent.textContent("cut off")))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(StopReason.LENGTH)
+                      .metadata(Map.of("anthropic", Map.of("stopReason", "max_tokens")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(1, 1), 0, null))),
+          arguments(
+              """
+              {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [{"type": "text", "text": "??"}],
+                "stop_reason": "some_new_vendor_stop_reason",
+                "usage": {"input_tokens": 1, "output_tokens": 1}
+              }
+              """,
+              new ChatResult.Completed(
+                  AssistantMessage.builder()
+                      .content(List.of(TextContent.textContent("??")))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(new UnknownStopReason("some_new_vendor_stop_reason"))
+                      .metadata(
+                          Map.of("anthropic", Map.of("stopReason", "some_new_vendor_stop_reason")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(1, 1), 0, null))),
+          arguments(
+              """
+              {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [{"type": "text", "text": "partial answer"}],
+                "stop_reason": "pause_turn",
+                "usage": {"input_tokens": 5, "output_tokens": 5}
+              }
+              """,
+              new ChatResult.Continuation(
+                  AssistantMessage.builder()
+                      .content(List.of(TextContent.textContent("partial answer")))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(new UnknownStopReason("pause_turn"))
+                      .metadata(Map.of("anthropic", Map.of("stopReason", "pause_turn")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(5, 5), 0, null))),
+          arguments(
+              """
+              {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [{"type": "text", "text": "partial answer"}],
+                "stop_reason": null,
+                "usage": {"input_tokens": 5, "output_tokens": 5}
+              }
+              """,
+              new ChatResult.Completed(
+                  AssistantMessage.builder()
+                      .content(List.of(TextContent.textContent("partial answer")))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .metadata(Map.of())
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(5, 5), 0, null))));
+    }
+
+    @ParameterizedTest
+    @MethodSource("reasoningBlocks")
+    void mapsReasoningBlocks(String message, ReasoningContent expectedReasoning) {
+      httpClient.response = eventStream(events(message));
+
+      final var result = chatModel.execute(REQUEST);
+
+      assertThat(result)
+          .usingRecursiveComparison()
+          .withStrictTypeChecking()
+          .ignoringFields(
+              "assistantMessage.id", "assistantMessage.metadata.timestamp", "metrics.executionTime")
+          .isEqualTo(
+              new ChatResult.Completed(
+                  AssistantMessage.builder()
+                      .content(List.of(expectedReasoning, TextContent.textContent("the answer")))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(StopReason.STOP)
+                      .metadata(Map.of("anthropic", Map.of("stopReason", "end_turn")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(1, 1), 0, null)));
+    }
+
+    static Stream<Arguments> reasoningBlocks() {
+      return Stream.of(
+          arguments(
+              """
+              {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [
+                  {"type": "thinking", "thinking": "Let me think it through", "signature": "sig-123"},
+                  {"type": "text", "text": "the answer"}
+                ],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1, "output_tokens": 1}
+              }
+              """,
+              new ReasoningContent(
+                  "anthropic",
+                  Map.of("type", "thinking", "signature", "sig-123"),
+                  "Let me think it through",
+                  null)),
+          arguments(
+              """
+              {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [
+                  {"type": "thinking", "thinking": "", "signature": "sig-123"},
+                  {"type": "text", "text": "the answer"}
+                ],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1, "output_tokens": 1}
+              }
+              """,
+              new ReasoningContent(
+                  "anthropic",
+                  Map.of("type", "thinking", "thinking", "", "signature", "sig-123"),
+                  null,
+                  null)),
+          arguments(
+              """
+              {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [
+                  {"type": "thinking", "thinking": "   ", "signature": "sig-123"},
+                  {"type": "text", "text": "the answer"}
+                ],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1, "output_tokens": 1}
+              }
+              """,
+              new ReasoningContent(
+                  "anthropic",
+                  Map.of("type", "thinking", "thinking", "   ", "signature", "sig-123"),
+                  null,
+                  null)),
+          arguments(
+              """
+              {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [
+                  {"type": "redacted_thinking", "data": "encrypted-blob"},
+                  {"type": "text", "text": "the answer"}
+                ],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 1, "output_tokens": 1}
+              }
+              """,
+              new ReasoningContent(
+                  "anthropic",
+                  Map.of("type", "redacted_thinking", "data", "encrypted-blob"),
+                  null,
+                  null)));
+    }
+
+    @Test
+    void keepsServerToolBlocksAsProviderContentInOrder() {
+      httpClient.response =
+          eventStream(
+              events(
+                  """
+                  {
+                    "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                    "content": [
+                      {"type": "text", "text": "working"},
+                      {"type": "server_tool_use", "id": "srvtoolu_01", "name": "code_execution", "input": {"code": "print(1)"}},
+                      {
+                        "type": "code_execution_tool_result",
+                        "tool_use_id": "srvtoolu_01",
+                        "content": {"type": "code_execution_result", "stdout": "1\\n", "stderr": "", "return_code": 0}
+                      },
+                      {"type": "text", "text": "done"}
+                    ],
+                    "stop_reason": "end_turn",
+                    "usage": {"input_tokens": 1, "output_tokens": 1}
+                  }
+                  """));
+
+      final var result = chatModel.execute(REQUEST);
+
+      assertThat(result)
+          .usingRecursiveComparison()
+          .withStrictTypeChecking()
+          .ignoringFields(
+              "assistantMessage.id", "assistantMessage.metadata.timestamp", "metrics.executionTime")
+          .isEqualTo(
+              new ChatResult.Completed(
+                  AssistantMessage.builder()
+                      .content(
+                          List.of(
+                              TextContent.textContent("working"),
+                              new ProviderContent(
+                                  "anthropic",
+                                  Map.of(
+                                      "id",
+                                      "srvtoolu_01",
+                                      "name",
+                                      "code_execution",
+                                      "type",
+                                      "server_tool_use",
+                                      "input",
+                                      Map.of("code", "print(1)")),
+                                  null),
+                              new ProviderContent(
+                                  "anthropic",
+                                  Map.of(
+                                      "tool_use_id",
+                                      "srvtoolu_01",
+                                      "type",
+                                      "code_execution_tool_result",
+                                      "content",
+                                      Map.of(
+                                          "type",
+                                          "code_execution_result",
+                                          "stdout",
+                                          "1\n",
+                                          "stderr",
+                                          "",
+                                          "return_code",
+                                          0L)),
+                                  null),
+                              TextContent.textContent("done")))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(StopReason.STOP)
+                      .metadata(Map.of("anthropic", Map.of("stopReason", "end_turn")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(1, 1), 0, null)));
+    }
+
+    @Test
+    void mapsClientToolUseNextToServerToolUse() {
+      httpClient.response =
+          eventStream(
+              events(
+                  """
+                  {
+                    "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                    "content": [
+                      {"type": "server_tool_use", "id": "srvtoolu_01", "name": "code_execution", "input": {"code": "print(1)"}},
+                      {"type": "tool_use", "id": "toolu_1", "name": "get_weather", "input": {"city": "Berlin"}}
+                    ],
+                    "stop_reason": "tool_use",
+                    "usage": {"input_tokens": 1, "output_tokens": 1}
+                  }
+                  """));
+
+      final var result = chatModel.execute(REQUEST);
+
+      assertThat(result)
+          .usingRecursiveComparison()
+          .withStrictTypeChecking()
+          .ignoringFields(
+              "assistantMessage.id", "assistantMessage.metadata.timestamp", "metrics.executionTime")
+          .isEqualTo(
+              new ChatResult.Completed(
+                  AssistantMessage.builder()
+                      .content(
+                          List.of(
+                              new ProviderContent(
+                                  "anthropic",
+                                  Map.of(
+                                      "id",
+                                      "srvtoolu_01",
+                                      "name",
+                                      "code_execution",
+                                      "type",
+                                      "server_tool_use",
+                                      "input",
+                                      Map.of("code", "print(1)")),
+                                  null)))
+                      .toolCalls(
+                          List.of(new ToolCall("toolu_1", "get_weather", Map.of("city", "Berlin"))))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(StopReason.TOOL_USE)
+                      .metadata(Map.of("anthropic", Map.of("stopReason", "tool_use")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(1, 1), 1, null)));
+    }
+
+    @Test
+    void mapsTokenUsage() {
+      httpClient.response =
+          eventStream(
+              events(
+                  """
+                  {
+                    "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                    "content": [{"type": "text", "text": "ok"}],
+                    "stop_reason": "end_turn",
+                    "usage": {
+                      "input_tokens": 100,
+                      "output_tokens": 50,
+                      "cache_read_input_tokens": 3,
+                      "cache_creation_input_tokens": 4,
+                      "output_tokens_details": {"thinking_tokens": 5}
+                    }
+                  }
+                  """));
+
+      final var result = chatModel.execute(REQUEST);
+
+      assertThat(result)
+          .usingRecursiveComparison()
+          .withStrictTypeChecking()
+          .ignoringFields(
+              "assistantMessage.id", "assistantMessage.metadata.timestamp", "metrics.executionTime")
+          .isEqualTo(
+              new ChatResult.Completed(
+                  AssistantMessage.builder()
+                      .content(List.of(TextContent.textContent("ok")))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(StopReason.STOP)
+                      .metadata(Map.of("anthropic", Map.of("stopReason", "end_turn")))
+                      .build(),
+                  new AgentMetrics(
+                      1,
+                      AgentMetrics.TokenUsage.builder()
+                          .inputTokenCount(100)
+                          .outputTokenCount(50)
+                          .cacheReadTokenCount(3)
+                          .cacheCreationTokenCount(4)
+                          .reasoningTokenCount(5)
+                          .build(),
+                      0,
+                      null)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("noArgumentToolCalls")
+    void mapsNoArgumentToolCallToEmptyArguments(String events) {
+      httpClient.response = eventStream(events);
+
+      final var result = chatModel.execute(REQUEST);
+
+      assertThat(result)
+          .usingRecursiveComparison()
+          .withStrictTypeChecking()
+          .ignoringFields(
+              "assistantMessage.id", "assistantMessage.metadata.timestamp", "metrics.executionTime")
+          .isEqualTo(
+              new ChatResult.Completed(
+                  AssistantMessage.builder()
+                      .content(List.of())
+                      .toolCalls(List.of(new ToolCall("toolu_1", "now", Map.of())))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(StopReason.TOOL_USE)
+                      .metadata(Map.of("anthropic", Map.of("stopReason", "tool_use")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(1, 1), 1, null)));
+    }
+
+    static Stream<Arguments> noArgumentToolCalls() {
+      return Stream.of(
+          arguments(
+              """
+              event: message_start
+              data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":1,"output_tokens":0}}}
+
+              event: content_block_start
+              data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_1","name":"now","input":{}}}
+
+              event: content_block_delta
+              data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":""}}
+
+              event: content_block_stop
+              data: {"type":"content_block_stop","index":0}
+
+              event: message_delta
+              data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":1}}
+
+              event: message_stop
+              data: {"type":"message_stop"}
+
+              """),
+          arguments(
+              """
+              event: message_start
+              data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":1,"output_tokens":0}}}
+
+              event: content_block_start
+              data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_1","name":"now"}}
+
+              event: message_delta
+              data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":1}}
+
+              event: message_stop
+              data: {"type":"message_stop"}
+
+              """));
+    }
   }
 
   @Nested
@@ -1353,26 +1843,74 @@ class AnthropicChatModelTest {
       assertThat(exception.getCause()).isInstanceOf(AnthropicInvalidDataException.class);
     }
 
-    @Test
-    void propagatesRejectionOfTheResponseUnwrapped() {
-      httpClient.response =
-          eventStream(
-              """
-              event: message_start
-              data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":1}}}
+    @ParameterizedTest
+    @MethodSource("rejections")
+    void propagatesRejectionOfTheResponseUnwrapped(
+        String message,
+        Class<? extends ChatModelRejectedException> expectedType,
+        String expectedMessage,
+        PartialResult expectedPartialResult) {
+      httpClient.response = eventStream(events(message));
 
-              event: message_delta
-              data: {"type":"message_delta","delta":{"stop_reason":"refusal","stop_sequence":null},"usage":{"output_tokens":1}}
+      final var exception =
+          catchThrowableOfType(ChatModelRejectedException.class, () -> chatModel.execute(REQUEST));
 
-              event: message_stop
-              data: {"type":"message_stop"}
-
-              """);
-
-      assertThatThrownBy(() -> chatModel.execute(REQUEST))
-          .isExactlyInstanceOf(ContentFilteredException.class)
-          .hasMessage("Model response was blocked by provider content filtering.")
+      assertThat(exception)
+          .isExactlyInstanceOf(expectedType)
+          .hasMessage(expectedMessage)
           .hasNoCause();
+      assertThat(exception.partialResult())
+          .usingRecursiveComparison()
+          .withStrictTypeChecking()
+          .ignoringFields(
+              "assistantMessage.id", "assistantMessage.metadata.timestamp", "metrics.executionTime")
+          .isEqualTo(expectedPartialResult);
+    }
+
+    static Stream<Arguments> rejections() {
+      return Stream.of(
+          arguments(
+              """
+              {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [{"type": "text", "text": "I can't help with that"}],
+                "stop_reason": "refusal",
+                "usage": {"input_tokens": 1, "output_tokens": 1}
+              }
+              """,
+              ContentFilteredException.class,
+              "Model response was blocked by provider content filtering.",
+              new PartialResult(
+                  AssistantMessage.builder()
+                      .content(List.of(TextContent.textContent("I can't help with that")))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(new UnknownStopReason("refusal"))
+                      .metadata(Map.of("anthropic", Map.of("stopReason", "refusal")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(1, 1), 0, null))),
+          arguments(
+              """
+              {
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-6",
+                "content": [{"type": "text", "text": "partial answer"}],
+                "stop_reason": "model_context_window_exceeded",
+                "usage": {"input_tokens": 1, "output_tokens": 1}
+              }
+              """,
+              ContextWindowExceededException.class,
+              "Model's context window was exceeded before it could finish generating a response.",
+              new PartialResult(
+                  AssistantMessage.builder()
+                      .content(List.of(TextContent.textContent("partial answer")))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(new UnknownStopReason("model_context_window_exceeded"))
+                      .metadata(
+                          Map.of(
+                              "anthropic", Map.of("stopReason", "model_context_window_exceeded")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(1, 1), 0, null))));
     }
 
     @Test
@@ -1579,6 +2117,67 @@ class AnthropicChatModelTest {
 
   private static FakeHttpResponse eventStream(String events) {
     return new FakeHttpResponse(200, "text/event-stream", events);
+  }
+
+  /**
+   * Splits a complete Messages API response into the SSE events of the streaming endpoint. Each
+   * content block is sent whole in its start event, except the {@code input} of a tool use block,
+   * which the stream only delivers as an input JSON delta.
+   */
+  private static String events(String message) {
+    final var messageStart = (ObjectNode) readTree(message);
+    final var content = messageStart.remove("content");
+    final var stopReason = messageStart.remove("stop_reason");
+    messageStart.putArray("content");
+    messageStart.putNull("stop_reason");
+
+    final var events = new StringBuilder();
+    appendEvent(events, event("message_start").set("message", messageStart));
+    for (int index = 0; index < content.size(); index++) {
+      final var block = (ObjectNode) content.get(index).deepCopy();
+      final var input = block.remove("input");
+      if (input != null) {
+        block.putObject("input");
+      }
+      appendEvent(
+          events, event("content_block_start").put("index", index).set("content_block", block));
+      if (input != null) {
+        final var delta = event("content_block_delta").put("index", index);
+        delta
+            .putObject("delta")
+            .put("type", "input_json_delta")
+            .put("partial_json", input.toString());
+        appendEvent(events, delta);
+      }
+      appendEvent(events, event("content_block_stop").put("index", index));
+    }
+    final var messageDelta = event("message_delta");
+    messageDelta.putObject("delta").set("stop_reason", stopReason);
+    messageDelta.set("usage", messageStart.get("usage"));
+    appendEvent(events, messageDelta);
+    appendEvent(events, event("message_stop"));
+    return events.toString();
+  }
+
+  private static ObjectNode event(String type) {
+    return TestObjectMapperSupplier.INSTANCE.createObjectNode().put("type", type);
+  }
+
+  private static void appendEvent(StringBuilder events, ObjectNode event) {
+    events
+        .append("event: ")
+        .append(event.get("type").asText())
+        .append("\ndata: ")
+        .append(event)
+        .append("\n\n");
+  }
+
+  private static JsonNode readTree(String json) {
+    try {
+      return TestObjectMapperSupplier.INSTANCE.readTree(json);
+    } catch (JsonProcessingException e) {
+      throw new IllegalArgumentException(e);
+    }
   }
 
   private static final class FakeHttpClient implements HttpClient {
