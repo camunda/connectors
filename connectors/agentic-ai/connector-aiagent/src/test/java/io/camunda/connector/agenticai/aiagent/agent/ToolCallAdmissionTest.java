@@ -28,6 +28,7 @@ import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.error.ConnectorException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -558,6 +559,57 @@ class ToolCallAdmissionTest {
                     + " "
                     + schemaRejection(
                         "attach", "message.caption: integer found, string expected")));
+  }
+
+  @Test
+  void aNullForARequiredDocumentParameterIsRejected() {
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("doc", null);
+    final var call = new ToolCall("p1", "upload", arguments);
+
+    final var admitted =
+        admission.admit(KNOWING_REPORT, List.of(PROCESS_UPLOAD_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(schemaRejection("upload", "required property 'doc' not found")));
+  }
+
+  @Test
+  void aNullInAnArrayOfDocumentsIsRejected() {
+    final var files = new ArrayList<Object>();
+    files.add(null);
+    final var call = new ToolCall("p1", "attach", Map.of("files", files));
+
+    final var admitted =
+        admission.admit(KNOWING_REPORT, List.of(PROCESS_ATTACH_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(
+                mustBeHandle("files[0]")
+                    + " "
+                    + schemaRejection(
+                        "attach",
+                        "files[0]: must not be valid to the schema {\"type\":\"null\"}")));
+  }
+
+  @Test
+  void aRefToTheSchemaOfADocumentParameterAcceptsAnyValueThatIsNotNull() {
+    final var schema = new LinkedHashMap<String, Object>(documentSchema());
+    schema.put(
+        "properties",
+        Map.of(
+            "doc",
+            DocumentParameter.documentSchema(null),
+            "copy",
+            Map.of("$ref", "#/properties/doc")));
+    final var tool = new ToolDefinition("upload", "Upload", schema);
+    final var call = new ToolCall("p1", "upload", Map.of("doc", REPORT_HANDLE, "copy", "bogus"));
+
+    final var admitted = admission.admit(KNOWING_REPORT, List.of(tool), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
   }
 
   private static String schemaRejection(String tool, String problems) {

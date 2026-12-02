@@ -10,12 +10,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
-import io.camunda.connector.agenticai.aiagent.agent.CompiledJsonSchema.Problem;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -129,9 +129,9 @@ class CompiledJsonSchemaTest {
         CompiledJsonSchema.compile(json("{\"properties\": {\"count\": {\"type\": \"integer\"}}}"));
 
     assertThat(compiled.problems(Map.of("count", 5.5d)))
-        .containsExactly(new Problem(List.of("count"), "number found, integer expected"));
+        .containsExactly("count: number found, integer expected");
     assertThat(compiled.problems(Map.of("count", new BigDecimal("5.5"))))
-        .containsExactly(new Problem(List.of("count"), "number found, integer expected"));
+        .containsExactly("count: number found, integer expected");
   }
 
   @ParameterizedTest
@@ -172,11 +172,11 @@ class CompiledJsonSchemaTest {
                 "{\"properties\": {\"tags\": {\"type\": \"array\"}, \"id\": {\"type\": [\"integer\", \"null\"]}, \"name\": {\"type\": \"string\", \"minLength\": 3}}}"));
 
     assertThat(compiled.problems(Map.of("tags", "a, b")))
-        .containsExactly(new Problem(List.of("tags"), "string found, array expected"));
+        .containsExactly("tags: string found, array expected");
     assertThat(compiled.problems(Map.of("id", "7")))
-        .containsExactly(new Problem(List.of("id"), "string found, [integer, null] expected"));
+        .containsExactly("id: string found, [integer, null] expected");
     assertThat(compiled.problems(Map.of("name", "ab")))
-        .containsExactly(new Problem(List.of("name"), "must be at least 3 characters long"));
+        .containsExactly("name: must be at least 3 characters long");
   }
 
   @Test
@@ -188,7 +188,7 @@ class CompiledJsonSchemaTest {
     Locale.setDefault(Locale.GERMAN);
     try {
       assertThat(compiled.problems(Map.of("name", "ab")))
-          .containsExactly(new Problem(List.of("name"), "must be at least 3 characters long"));
+          .containsExactly("name: must be at least 3 characters long");
     } finally {
       Locale.setDefault(previous);
     }
@@ -215,29 +215,15 @@ class CompiledJsonSchemaTest {
                 """));
 
     assertThat(compiled.problems(Map.of()))
-        .containsExactly(
-            new Problem(
-                List.of(), "required property 'a' not found; required property 'b' not found"));
+        .containsExactly("required property 'a' not found; required property 'b' not found");
     assertThat(compiled.problems(Map.of("a", 1, "b", 2, "v", true)))
-        .containsExactly(
-            new Problem(
-                List.of("v"), "boolean found, string expected; boolean found, integer expected"));
+        .containsExactly("v: boolean found, string expected; boolean found, integer expected");
     assertThat(
             compiled.problems(
                 Map.of("a", 1, "b", 2, "report", Map.of("files", List.of("x", 3), "extra", 1))))
         .containsExactlyInAnyOrder(
-            new Problem(
-                List.of("report"),
-                "property 'extra' is not defined in the schema and the schema does not allow additional properties"),
-            new Problem(List.of("report", "files", 1), "integer found, string expected"));
-  }
-
-  @Test
-  void theTextOfAProblemNamesItsPath() {
-    assertThat(new Problem(List.of("report", "files", 1), "expected string").text())
-        .isEqualTo("report.files[1]: expected string");
-    assertThat(new Problem(List.of(), "required property 'a' not found").text())
-        .isEqualTo("required property 'a' not found");
+            "report: property 'extra' is not defined in the schema and the schema does not allow additional properties",
+            "report.files[1]: integer found, string expected");
   }
 
   @Test
@@ -277,8 +263,7 @@ class CompiledJsonSchemaTest {
                 "x", secret));
 
     assertThat(problems).hasSize(9);
-    assertThat(problems)
-        .allSatisfy(problem -> assertThat(problem.text()).doesNotContain(secret, "42"));
+    assertThat(problems).allSatisfy(problem -> assertThat(problem).doesNotContain(secret, "42"));
   }
 
   @Test
@@ -286,8 +271,58 @@ class CompiledJsonSchemaTest {
     final var compiled =
         CompiledJsonSchema.compile(json("{\"type\": \"object\", \"minProperties\": 1}"));
 
-    assertThat(compiled.problems(Map.of()))
-        .containsExactly(new Problem(List.of(), "must have at least 1 properties"));
+    assertThat(compiled.problems(Map.of())).containsExactly("must have at least 1 properties");
+  }
+
+  @Test
+  void aNullThatTheSchemaRejectsIsIgnoredAndTheArgumentsStayAsTheyAre() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                """
+                {
+                  "properties": {
+                    "color": {"type": "string"},
+                    "level": {"type": ["integer", "null"]},
+                    "items": {"type": "array", "items": {"properties": {"weight": {"type": "number"}}}}
+                  },
+                  "required": ["level"]
+                }
+                """));
+    final var item = new HashMap<String, Object>();
+    item.put("weight", null);
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("color", null);
+    arguments.put("level", null);
+    arguments.put("items", List.of(item));
+
+    assertThat(compiled.problems(arguments)).isEmpty();
+    assertThat(arguments).containsEntry("color", null).containsEntry("level", null);
+    assertThat(item).containsEntry("weight", null);
+  }
+
+  @Test
+  void aNullIsStillAProblemWhenItIsTheOnlyValueOfARequiredParameter() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json("{\"properties\": {\"tags\": {\"type\": \"array\"}}, \"required\": [\"tags\"]}"));
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("tags", null);
+
+    assertThat(compiled.problems(arguments)).containsExactly("required property 'tags' not found");
+  }
+
+  @Test
+  void aNullThatTheSchemaRejectsAddsNoProblemToAnotherProblem() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"properties\": {\"tags\": {\"type\": \"array\"}, \"color\": {\"type\": \"string\"}}}"));
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("tags", "a, b");
+    arguments.put("color", null);
+
+    assertThat(compiled.problems(arguments)).containsExactly("tags: string found, array expected");
   }
 
   @SuppressWarnings("unchecked")

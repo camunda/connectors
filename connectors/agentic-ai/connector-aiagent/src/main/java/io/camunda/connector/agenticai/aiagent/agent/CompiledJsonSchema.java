@@ -11,13 +11,15 @@ import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SchemaRegistryConfig;
 import com.networknt.schema.SpecificationVersion;
-import com.networknt.schema.path.NodePath;
-import java.util.ArrayList;
+import com.networknt.schema.path.PathType;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A JSON Schema compiled for checking tool call arguments. The default dialect is 2020-12. A schema
@@ -39,6 +41,7 @@ final class CompiledJsonSchema {
                           .losslessNarrowing(true)
                           .formatAssertionsEnabled(false)
                           .locale(Locale.ENGLISH)
+                          .pathType(PathType.JSON_POINTER)
                           .build())
                   .schemaLoader(loader -> loader.block(iri -> true)));
 
@@ -66,56 +69,60 @@ final class CompiledJsonSchema {
   }
 
   /**
-   * Checks the arguments against the schema.
+   * Checks the arguments against the schema. When the check finds problems, it runs again without
+   * the {@code null} object entries that it reported, and the problems of this second run count. So
+   * a {@code null} for an optional parameter is no problem, a {@code null} that the schema allows
+   * stays, and a {@code null} for a required parameter that does not allow it is a missing required
+   * property. The arguments do not change.
    *
-   * @return one problem per path, in the order that the validator finds them, or an empty list when
-   *     the arguments are valid. A missing required property is a problem of the object that lacks
-   *     it. A problem never contains an argument value.
+   * @return the problems as texts, one per path in the order that the validator finds them, such as
+   *     {@code report.files[1]: integer found, string expected}, or an empty list when the
+   *     arguments are valid. The text of a problem of the arguments object has no path. A missing
+   *     required property is a problem of the object that lacks it. A problem never contains an
+   *     argument value.
    */
-  List<Problem> problems(Map<String, Object> arguments) {
-    final var messagesByPath = new LinkedHashMap<List<Object>, List<String>>();
-    for (final Error error : schema.validate(MAPPER.valueToTree(arguments))) {
-      messagesByPath
-          .computeIfAbsent(pathOf(error), path -> new ArrayList<>())
-          .add(error.getMessage());
+  List<String> problems(Map<String, Object> arguments) {
+    final var tree = MAPPER.valueToTree(arguments);
+    var errors = schema.validate(tree);
+    if (removeInvalidNullEntries(tree, errors)) {
+      errors = schema.validate(tree);
     }
-    return messagesByPath.entrySet().stream()
-        .map(entry -> new Problem(entry.getKey(), String.join("; ", entry.getValue())))
+    return errors.stream()
+        .collect(
+            Collectors.groupingBy(
+                CompiledJsonSchema::path,
+                LinkedHashMap::new,
+                Collectors.mapping(Error::getMessage, Collectors.joining("; "))))
+        .entrySet()
+        .stream()
+        .map(entry ->
+            entry.getKey().isEmpty() ? entry.getValue() : entry.getKey() + ": " + entry.getValue())
         .toList();
   }
 
-  private static List<Object> pathOf(Error error) {
-    final var path = new ArrayList<>();
-    final NodePath location = error.getInstanceLocation();
-    for (int i = 0; i < location.getNameCount(); i++) {
-      path.add(location.getElement(i));
+  private static boolean removeInvalidNullEntries(JsonNode arguments, List<Error> errors) {
+    var removed = false;
+    for (final var error : errors) {
+      final var location = error.getInstanceLocation();
+      if (error.getInstanceNode().isNull()
+          && arguments.at(location.getParent().toString()) instanceof ObjectNode object) {
+        removed |= object.remove(location.getName(location.getNameCount() - 1)) != null;
+      }
     }
-    return List.copyOf(path);
+    return removed;
   }
 
-  /**
-   * A problem of the arguments.
-   *
-   * @param path the property names and array indexes from the arguments object to the value, empty
-   *     for the arguments object
-   * @param message what is wrong at the path
-   */
-  record Problem(List<Object> path, String message) {
-
-    /** The problem as text, such as {@code report.files[1]: integer found, string expected}. */
-    String text() {
-      if (path.isEmpty()) {
-        return message;
+  /** The path of the problem, such as {@code report.files[1]}, empty for the arguments object. */
+  private static String path(Error error) {
+    final var location = error.getInstanceLocation();
+    final var path = new StringBuilder();
+    for (int i = 0; i < location.getNameCount(); i++) {
+      if (location.getElement(i) instanceof Integer index) {
+        path.append('[').append(index).append(']');
+      } else {
+        path.append(path.isEmpty() ? "" : ".").append(location.getName(i));
       }
-      final var text = new StringBuilder();
-      for (final var element : path) {
-        if (element instanceof Integer index) {
-          text.append('[').append(index).append(']');
-        } else {
-          text.append(text.isEmpty() ? "" : ".").append(element);
-        }
-      }
-      return text.append(": ").append(message).toString();
     }
+    return path.toString();
   }
 }
