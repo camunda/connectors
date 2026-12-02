@@ -16,18 +16,23 @@
  */
 package io.camunda.connector.e2e.agenticai.aiagent.subprocess;
 
+import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.CORRECTED_CALL_ID;
+import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.CORRECTED_CALL_TEXT;
+import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.INVALID_ARGUMENTS;
+import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.INVALID_CALL_ID;
+import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.INVALID_CALL_TEXT;
+import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.TAG_TOOL;
+import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.TAG_TOOL_RESULT;
+import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.USER_PROMPT;
+import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.stubInvalidThenCorrectedConversation;
+import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.withTagTool;
 import static io.camunda.connector.e2e.agenticai.aiagent.fixtures.AgentTestFixtures.AI_AGENT_ELEMENT_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs;
-import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs.ToolCall;
-import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs.Turn;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsRecordedConversation;
 import io.camunda.connector.test.utils.annotation.SlowTest;
 import io.camunda.process.test.api.CamundaAssert;
 import io.camunda.zeebe.model.bpmn.BpmnModelInstance;
-import io.camunda.zeebe.model.bpmn.instance.AdHocSubProcess;
-import io.camunda.zeebe.model.bpmn.instance.ScriptTask;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -38,31 +43,9 @@ import org.junit.jupiter.api.Test;
 @SlowTest
 public class AgentSubProcessInvalidToolArgumentsTests extends BaseAgentSubProcessTest {
 
-  private static final String TAG_TOOL = "Tag_Items";
-  private static final String TAG_TOOL_RESULT = "Tagged the items.";
-  private static final String USER_PROMPT = "Tag the items with a and b.";
-  private static final String INVALID_ARGUMENTS = "{\"tags\": [\"a\"";
-  private static final String INVALID_CALL_ID = "call_tag_invalid";
-  private static final String INVALID_CALL_TEXT =
-      "I will tag the items, but my arguments break off.";
-  private static final String CORRECTED_CALL_ID = "call_tag_corrected";
-  private static final String CORRECTED_CALL_TEXT = "I will tag the items with a list of tags.";
-  private static final String FINAL_TEXT = "I tagged the items.";
-
   @Override
   protected BpmnModelInstance customizeModel(BpmnModelInstance model) {
-    final var tool = model.newInstance(ScriptTask.class, TAG_TOOL);
-    tool.setName("Tag items");
-    tool.builder()
-        .zeebeInput(
-            "=fromAi(toolCall.tags, \"The tags to add\", \"array\", {items: {type: \"string\"}})",
-            "tags")
-        .zeebeExpression("=\"%s\"".formatted(TAG_TOOL_RESULT))
-        .zeebeResultVariable("toolCallResult")
-        .documentation("Adds tags to the items");
-    final AdHocSubProcess adHocSubProcess = model.getModelElementById(AI_AGENT_ELEMENT_ID);
-    adHocSubProcess.addChildElement(tool);
-    return model;
+    return withTagTool(model, AI_AGENT_ELEMENT_ID);
   }
 
   /**
@@ -73,15 +56,7 @@ public class AgentSubProcessInvalidToolArgumentsTests extends BaseAgentSubProces
    */
   @Test
   void rejectsArgumentsThatAreNotValidJsonAndActivatesTheCorrectedCallOnce() throws Exception {
-    OpenAiCompletionsChatModelStubs.stubConversation(
-        Turn.toolCalls(
-            INVALID_CALL_TEXT, 10, 20, ToolCall.of(INVALID_CALL_ID, TAG_TOOL, INVALID_ARGUMENTS)),
-        Turn.toolCalls(
-            CORRECTED_CALL_TEXT,
-            10,
-            20,
-            ToolCall.of(CORRECTED_CALL_ID, TAG_TOOL, "{\"tags\": [\"a\", \"b\"]}")),
-        Turn.text(FINAL_TEXT, 10, 20));
+    stubInvalidThenCorrectedConversation();
     enqueueUserFeedback(userSatisfiedFeedback());
 
     final var zeebeTest =
