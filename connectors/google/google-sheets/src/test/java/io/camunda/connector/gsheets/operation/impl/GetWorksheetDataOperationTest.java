@@ -59,12 +59,13 @@ class GetWorksheetDataOperationTest extends BaseTest {
       // When
       Object result =
           new GetWorksheetDataOperation(model)
-              .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null));
+              .execute(
+                  new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null));
 
       // Then
       mockedServiceSupplier.verify(() ->
           GoogleSheetsServiceSupplier.getGoogleSheetsService(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
 
       assertThat(result, instanceOf(GoogleSheetsResult.class));
       Object data = ((GoogleSheetsResult) result).getResponse();

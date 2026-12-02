@@ -31,7 +31,7 @@ class GoogleDocsServiceSupplierTest {
     String token = "Bearer_token";
 
     Authentication authentication =
-        new Authentication(AuthenticationType.BEARER, token, null, null, null);
+        new Authentication(AuthenticationType.BEARER, token, null, null, null, null);
     // When
     Drive drive = GoogleDriveServiceSupplier.createDriveClientInstance(authentication);
     // Then
@@ -46,7 +46,7 @@ class GoogleDocsServiceSupplierTest {
     // Given
     String token = "Bearer_token";
     Authentication authentication =
-        new Authentication(AuthenticationType.BEARER, token, null, null, null);
+        new Authentication(AuthenticationType.BEARER, token, null, null, null, null);
     // When
     Docs docs = GoogleDocsServiceSupplier.createDocsClientInstance(authentication);
     // Then
