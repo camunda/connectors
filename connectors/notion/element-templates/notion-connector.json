@@ -810,7 +810,7 @@
         "equals" : "post-page",
         "type" : "simple"
       },
-      "tooltip" : "Page properties as a FEEL context, keyed by property name. In a database, set the title property and any others. Under a page, only the title can be set, as <code>title</code>. See the <a href='https://developers.notion.com/reference/page-property-values' target='_blank'>property value formats</a>.",
+      "tooltip" : "Page properties as a FEEL context, keyed by property name. In a database, set the title property and any others. Under a page, only the title can be set, as <code>{title: {title: [{text: {content: \"...\"}}]}}</code>. See the <a href='https://developers.notion.com/reference/page-property-values' target='_blank'>property value formats</a>.",
       "placeholder" : "={\n  \"Name\": {title: [{text: {content: \"Onboard \" + employeeName}}]},\n  \"Status\": {status: {name: \"Not started\"}}\n}",
       "type" : "Text"
     },

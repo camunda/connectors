@@ -595,7 +595,7 @@ public class GenerateElementTemplate {
                 + "  \"Status\": {status: {name: \"Not started\"}}\n}",
             "Page properties as a FEEL context, keyed by property name. In a database, set the"
                 + " title property and any others. Under a page, only the title can be set, as"
-                + " <code>title</code>. See the <a href='"
+                + " <code>{title: {title: [{text: {content: \"...\"}}]}}</code>. See the <a href='"
                 + PROPERTIES_URL
                 + "' target='_blank'>property value formats</a>."),
         markdown(

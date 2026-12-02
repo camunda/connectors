@@ -140,7 +140,7 @@ class NotionTests {
                     """
                     {
                       "parent": {"page_id": "%s"},
-                      "properties": {"title": [{"text": {"content": "Meeting notes"}}]}
+                      "properties": {"title": {"title": [{"text": {"content": "Meeting notes"}}]}}
                     }\
                     """
                         .formatted(PAGE_ID)))
@@ -150,7 +150,8 @@ class NotionTests {
         template("post-page")
             .property("post-page_parentType", "page_id")
             .property("post-page_parentId", PAGE_ID)
-            .property("post-page_properties", "={title: [{text: {content: \"Meeting notes\"}}]}")
+            .property(
+                "post-page_properties", "={title: {title: [{text: {content: \"Meeting notes\"}}]}}")
             .property("resultExpression", "={createdPageId: response.body.id}")
             .writeTo(new File(tempDir, "create-under-page.json"));
 
