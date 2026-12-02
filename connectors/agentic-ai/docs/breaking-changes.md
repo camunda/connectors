@@ -346,11 +346,14 @@ model reads the rejection as the result of the call and can call the tool again,
 parameter without a type has the type `string`, so a number or a boolean for it is rejected. A `null` for an optional
 parameter passes, a number with a zero fraction passes an integer schema, and `format` is not checked.
 
-When the model calls a tool whose input schema does not compile, such as a schema with an invalid `pattern` or a `$ref`
-to a resource outside the schema, the job fails with `TOOL_INPUT_SCHEMA_INVALID`.
+When the model calls a tool whose input schema does not compile, such as a schema with an invalid `pattern`, a `$ref`
+to a resource outside the schema or an unknown `$schema`, the job fails with `TOOL_INPUT_SCHEMA_INVALID`.
 
-Migration: fix the schema of the tool, or the process that sends the arguments. To turn the check off for a runtime, set
-`camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false`; the runtime then logs a warning at startup.
+Migration: fix the schema of the tool (the `fromAi` definition, the MCP server or the runtime tool). Running instances
+keep the tool definitions stored in their agent context, so a fixed schema reaches them only through a process instance
+migration (process tool); for a gateway tool schema that does not compile, the way out is to turn the check off. To turn
+the check off for a runtime, set `camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false`; the
+runtime then logs a warning at startup.
 
 ### Model classes
 
