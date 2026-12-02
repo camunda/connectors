@@ -11,7 +11,6 @@ import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter.Step;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.api.error.ConnectorException;
@@ -42,6 +41,11 @@ public class ToolCallAdmission {
 
   private static final String VALIDATION_PROPERTY =
       "camunda.connector.agenticai.aiagent.tool-argument-validation.enabled";
+
+  /**
+   * Stands in for a document parameter: the document resolution checks its value, except for null.
+   */
+  private static final Map<String, Object> NOT_NULL = Map.of("not", Map.of("type", "null"));
 
   private final DocumentParameterResolver documentParameterResolver;
   private final boolean argumentValidationEnabled;
@@ -101,7 +105,8 @@ public class ToolCallAdmission {
 
   private static CompiledJsonSchema compile(ToolDefinition definition) {
     try {
-      return CompiledJsonSchema.compile(definition.inputSchema());
+      return CompiledJsonSchema.compile(
+          DocumentParameter.replaceDocumentSchemas(definition.inputSchema(), NOT_NULL));
     } catch (IllegalArgumentException e) {
       throw new ConnectorException(
           AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID,
@@ -123,7 +128,7 @@ public class ToolCallAdmission {
       rejections.add(invalid.message());
     }
     if (argumentValidationEnabled) {
-      final var problems = schemaProblems(compile(definition), definition, call.arguments());
+      final var problems = schemaProblems(compile(definition), call.arguments());
       if (!problems.isEmpty()) {
         rejections.add(schemaRejection(definition, problems));
       }
@@ -133,47 +138,13 @@ public class ToolCallAdmission {
   }
 
   private static List<Problem> schemaProblems(
-      CompiledJsonSchema schema, ToolDefinition definition, Map<String, Object> arguments) {
-    final var parameters = definition.documentParameters();
-    final var problems = problemsOutsideDocuments(schema, parameters, arguments);
+      CompiledJsonSchema schema, Map<String, Object> arguments) {
+    final var problems = schema.problems(arguments);
     if (problems.isEmpty()) {
       return problems;
     }
     final var paths = problems.stream().map(Problem::path).collect(Collectors.toSet());
-    return problemsOutsideDocuments(schema, parameters, withoutNullEntriesAt(arguments, paths));
-  }
-
-  private static List<Problem> problemsOutsideDocuments(
-      CompiledJsonSchema schema,
-      List<DocumentParameter> parameters,
-      Map<String, Object> arguments) {
-    return schema.problems(arguments).stream()
-        .filter(problem ->
-            parameters.stream()
-                .noneMatch(parameter -> isAtOrBelowAValueOf(parameter, problem.path(), arguments)))
-        .toList();
-  }
-
-  private static boolean isAtOrBelowAValueOf(
-      DocumentParameter parameter, List<Object> path, Map<String, Object> arguments) {
-    final var steps = parameter.path();
-    if (path.size() < steps.size()) {
-      return false;
-    }
-    @Nullable Object value = arguments;
-    for (int i = 0; i < steps.size() && value != null; i++) {
-      final var element = path.get(i);
-      value =
-          switch (steps.get(i)) {
-            case Step.Property(var name) ->
-                name.equals(element) && value instanceof Map<?, ?> object ? object.get(name) : null;
-            case Step.Items() ->
-                element instanceof Integer index && value instanceof List<?> list
-                    ? list.get(index)
-                    : null;
-          };
-    }
-    return value != null;
+    return schema.problems(withoutNullEntriesAt(arguments, paths));
   }
 
   private static String schemaRejection(ToolDefinition definition, List<Problem> problems) {
