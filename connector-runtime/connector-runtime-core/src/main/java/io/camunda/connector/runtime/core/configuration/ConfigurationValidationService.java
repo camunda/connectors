@@ -182,8 +182,10 @@ public class ConfigurationValidationService {
       configuration =
           objectMapper.treeToValue(
               objectMapper.readTree(resolvedConfiguration), registered.configurationClass());
-    } catch (Exception e) {
-      // Log only the exception type, never the throwable: binding errors can echo input values.
+    } catch (Throwable e) {
+      // Throwable, not Exception: an Error from a custom deserializer or a broken configuration
+      // class would otherwise leave the caller without an answer. Log only the type, never the
+      // throwable: binding errors can echo input values.
       LOG.warn(
           "Resolved configuration '{}' could not be bound ({})",
           configurationId,
@@ -199,9 +201,10 @@ public class ConfigurationValidationService {
     try {
       // Same object graph and constraints the normal binding path validates (JobHandlerContext).
       validationProvider.validate(configuration);
-    } catch (Exception e) {
-      // Log only the exception type, never the throwable: constraint-violation messages can
-      // interpolate the invalid (secret) value.
+    } catch (Throwable e) {
+      // Throwable, not Exception: an Error from a custom ConstraintValidator would otherwise leave
+      // the caller without an answer. Log only the type, never the throwable: constraint-violation
+      // messages can interpolate the invalid (secret) value.
       LOG.warn(
           "Resolved configuration '{}' failed input validation ({})",
           configurationId,

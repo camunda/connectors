@@ -23,6 +23,10 @@ import static org.mockito.Mockito.when;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonDeserializer;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import io.camunda.client.api.response.ProbeOutcome;
 import io.camunda.client.api.worker.probe.ActivatedProbe;
 import io.camunda.client.api.worker.probe.ProbeAnswer;
@@ -34,7 +38,16 @@ import io.camunda.connector.runtime.core.FeelEvaluationResultMapper;
 import io.camunda.connector.runtime.core.configuration.ConfigurationValidationRegistry;
 import io.camunda.connector.runtime.core.configuration.ConfigurationValidationService;
 import io.camunda.connector.runtime.core.validation.ValidationUtil;
+import jakarta.validation.Constraint;
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.Payload;
 import jakarta.validation.constraints.NotBlank;
+import java.io.IOException;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -65,10 +78,68 @@ class ConfigurationValidationProbeHandlerTest {
     }
   }
 
+  /**
+   * Throws an Error while a value is bound, as a broken custom deserializer can. Jackson wraps an
+   * Error thrown from a constructor, but lets one from a deserializer through.
+   */
+  public static class OverflowingDeserializer extends JsonDeserializer<String> {
+    @Override
+    public String deserialize(JsonParser parser, DeserializationContext context)
+        throws IOException {
+      throw new StackOverflowError("injected-secret-value " + parser.getValueAsString());
+    }
+  }
+
+  @Configuration(id = "test:binding-overflow:1", name = "Binding overflow")
+  record BindingOverflow(@JsonDeserialize(using = OverflowingDeserializer.class) String password) {}
+
+  static class BindingOverflowValidator implements ConfigurationValidator<BindingOverflow> {
+    @Override
+    public ConfigurationValidationResult validate(BindingOverflow configuration) {
+      throw new AssertionError("validator must not run when binding failed");
+    }
+  }
+
+  @Target(ElementType.FIELD)
+  @Retention(RetentionPolicy.RUNTIME)
+  @Constraint(validatedBy = OverflowingConstraintValidator.class)
+  @interface OverflowsOnValidation {
+    String message() default "overflows";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
+  }
+
+  /** Throws an Error during bean validation, as a broken custom constraint can. */
+  public static class OverflowingConstraintValidator
+      implements ConstraintValidator<OverflowsOnValidation, String> {
+    @Override
+    public boolean isValid(String value, ConstraintValidatorContext context) {
+      throw new StackOverflowError("injected-secret-value " + value);
+    }
+  }
+
+  @Configuration(id = "test:validation-overflow:1", name = "Validation overflow")
+  record ValidationOverflow(@OverflowsOnValidation String password) {}
+
+  static class ValidationOverflowValidator implements ConfigurationValidator<ValidationOverflow> {
+    @Override
+    public ConfigurationValidationResult validate(ValidationOverflow configuration) {
+      throw new AssertionError("validator must not run when bean validation failed");
+    }
+  }
+
   private final TestCredentialValidator validator = new TestCredentialValidator();
 
   private ProbeAnswer answer(String input) {
-    var registry = new ConfigurationValidationRegistry(List.of(validator));
+    return answer("test:credential:1", input);
+  }
+
+  private ProbeAnswer answer(String configurationId, String input) {
+    var registry =
+        new ConfigurationValidationRegistry(
+            List.of(validator, new BindingOverflowValidator(), new ValidationOverflowValidator()));
     var service =
         new ConfigurationValidationService(
             registry,
@@ -76,7 +147,7 @@ class ConfigurationValidationProbeHandlerTest {
             FeelEvaluationResultMapper.create());
     var probe = mock(ActivatedProbe.class);
     when(probe.getInput()).thenReturn(input);
-    return new ConfigurationValidationProbeHandler("test:credential:1", service).handle(probe);
+    return new ConfigurationValidationProbeHandler(configurationId, service).handle(probe);
   }
 
   private static ConfigurationValidationResponse data(ProbeAnswer answer) {
@@ -139,24 +210,20 @@ class ConfigurationValidationProbeHandlerTest {
                 Status.FAILURE, "ERROR", "Validation could not be completed."));
   }
 
-  @Test
-  void answersErrorWithoutLoggingTheMessageWhenTheValidatorThrowsAnError() {
+  /** Answers the probe and checks the one warning it logs names the Error but not its message. */
+  private ConfigurationValidationResponse answerLoggingOnlyTheErrorType(
+      String configurationId, String input) {
     var logger = (Logger) LoggerFactory.getLogger(ConfigurationValidationService.class);
     var appender = new ListAppender<ILoggingEvent>();
     appender.start();
     logger.addAppender(appender);
     final ConfigurationValidationResponse data;
     try {
-      data = data(answer("{\"user\":\"u\",\"password\":\"stack-overflow\"}"));
+      data = data(answer(configurationId, input));
     } finally {
       logger.detachAppender(appender);
       appender.stop();
     }
-
-    assertThat(data)
-        .isEqualTo(
-            new ConfigurationValidationResponse(
-                Status.FAILURE, "ERROR", "Validation could not be completed."));
     assertThat(appender.list)
         .singleElement()
         .satisfies(event -> {
@@ -165,6 +232,39 @@ class ConfigurationValidationProbeHandlerTest {
               .doesNotContain("injected-secret-value");
           assertThat(event.getThrowableProxy()).isNull();
         });
+    return data;
+  }
+
+  @Test
+  void answersErrorWithoutLoggingTheMessageWhenTheValidatorThrowsAnError() {
+    var data =
+        answerLoggingOnlyTheErrorType(
+            "test:credential:1", "{\"user\":\"u\",\"password\":\"stack-overflow\"}");
+
+    assertThat(data)
+        .isEqualTo(
+            new ConfigurationValidationResponse(
+                Status.FAILURE, "ERROR", "Validation could not be completed."));
+  }
+
+  @Test
+  void answersInvalidInputWithoutLoggingTheMessageWhenBindingThrowsAnError() {
+    var data = answerLoggingOnlyTheErrorType("test:binding-overflow:1", "{\"password\":\"p\"}");
+
+    assertThat(data)
+        .isEqualTo(
+            new ConfigurationValidationResponse(
+                Status.FAILURE, "INVALID_INPUT", "The resolved configuration is not valid."));
+  }
+
+  @Test
+  void answersInvalidInputWithoutLoggingTheMessageWhenBeanValidationThrowsAnError() {
+    var data = answerLoggingOnlyTheErrorType("test:validation-overflow:1", "{\"password\":\"p\"}");
+
+    assertThat(data)
+        .isEqualTo(
+            new ConfigurationValidationResponse(
+                Status.FAILURE, "INVALID_INPUT", "The resolved configuration is not valid."));
   }
 
   @Test
