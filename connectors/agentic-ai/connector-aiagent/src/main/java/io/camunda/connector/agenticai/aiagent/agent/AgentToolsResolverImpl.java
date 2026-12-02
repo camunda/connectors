@@ -48,7 +48,8 @@ public class AgentToolsResolverImpl implements AgentToolsResolver {
    * DocumentParameter#fromDocumentType}).
    *
    * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} when the input schema of
-   *     a tool is over the limits of {@link ToolInputSchemaLimits#requireWithinLimits}
+   *     a tool is over the limits of {@link ToolInputSchemaLimits#requireWithinLimits}, as authored
+   *     or after the document types are mapped
    * @throws ConnectorException with code {@code DOCUMENT_PARAMETER_SCHEMA_INVALID} when a tool has
    *     the type {@code document} where no document parameter can sit
    */
@@ -56,10 +57,12 @@ public class AgentToolsResolverImpl implements AgentToolsResolver {
   public AdHocToolsSchemaResponse loadAdHocToolsSchema(AgentExecutionContext executionContext) {
     final var schema = toolsSchemaResolver.resolveAdHocToolsSchema(executionContext.toolElements());
     requireToolInputSchemasWithinLimits(schema.toolDefinitions());
-    return schema.withToolDefinitions(
+    final var mappedToolDefinitions =
         schema.toolDefinitions().stream()
             .map(AgentToolsResolverImpl::withDocumentParameters)
-            .toList());
+            .toList();
+    requireToolInputSchemasWithinLimits(mappedToolDefinitions);
+    return schema.withToolDefinitions(mappedToolDefinitions);
   }
 
   private static void requireToolInputSchemasWithinLimits(List<ToolDefinition> toolDefinitions) {
