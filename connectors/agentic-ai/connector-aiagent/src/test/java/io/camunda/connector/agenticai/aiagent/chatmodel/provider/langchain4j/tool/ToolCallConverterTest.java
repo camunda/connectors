@@ -108,6 +108,17 @@ class ToolCallConverterTest {
   }
 
   @Test
+  void convertsAToolExecutionRequestWithoutArgumentsToACallWithoutArguments() {
+    final var toolExecutionRequest =
+        ToolExecutionRequest.builder().id("123456").name("toolName").arguments(null).build();
+
+    final ToolCall toolCall = toolCallConverter.asToolCall(toolExecutionRequest);
+
+    assertThat(toolCall)
+        .isEqualTo(ToolCall.builder().id("123456").name("toolName").arguments(Map.of()).build());
+  }
+
+  @Test
   void rejectsAToolExecutionRequestWhoseArgumentsAreNotValidJson() {
     final var toolExecutionRequest =
         ToolExecutionRequest.builder().id("123456").name("toolName").arguments("{{}").build();
