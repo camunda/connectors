@@ -1,9 +1,9 @@
 ---
-name: connector-review-docs-currency
+name: connector-quality-check-docs-currency
 description: Use when checking whether a connector's documentation in the camunda-docs repo still matches the current element template and code - fields, operations, defaults, versions, screenshots, links. Reports drift only; fixing is done separately with write-camunda-docs.
 ---
 
-# Connector review: docs are up to date
+# Connector quality check: docs are up to date
 
 Docs live in the camunda-docs checkout under `docs/components/connectors/out-of-the-box-connectors/<connector>.md`, plus versioned copies in `versioned_docs/` for released versions. Check the unversioned page against the **main** template, and note which supported minors need the same fix.
 
@@ -23,4 +23,4 @@ Docs live in the camunda-docs checkout under `docs/components/connectors/out-of-
 
 If nothing contradicts the template or code, the status is PASS: say in one sentence what matched and add no findings. A difference in wording that is not wrong is not a finding.
 
-Write to the section file the `connector-review` orchestrator names (or print it if run alone), in the finding format of `connector-review`: `- 🔴|🟠|🟡 **<title>**: <one sentence> (`file:line`)` then an indented `Fix:` line. At most two lines per finding, no tables, no references to scratchpad or BPMN files, no request ids or test data. 🔴 = high, 🟠 = medium, 🟡 = low. One finding per drift, each with the docs file:line and the template field it contradicts. High = docs tell users something that now fails; medium = missing or stale field; low = wording, links, screenshots. To fix, hand the list to `write-camunda-docs`.
+Write to the section file the `connector-quality-check` orchestrator names (or print it if run alone), in the finding format of `connector-quality-check`: `- 🔴|🟠|🟡 **<title>**: <one sentence> (`file:line`)` then an indented `Fix:` line. At most two lines per finding, no references to scratchpad or BPMN files, no request ids or test data. 🔴 = high, 🟠 = medium, 🟡 = low. One finding per drift, each with the docs file:line and the template field it contradicts. High = docs tell users something that now fails; medium = missing or stale field; low = wording, links, screenshots. To fix, hand the list to `write-camunda-docs`.

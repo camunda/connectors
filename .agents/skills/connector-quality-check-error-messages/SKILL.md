@@ -1,9 +1,9 @@
 ---
-name: connector-review-error-messages
+name: connector-quality-check-error-messages
 description: Use when checking that the most common connector failures (missing bucket, wrong region, bad credentials, missing permission, not-found resource, invalid input, timeout) produce clear, actionable incident messages in Operate. Provokes each failure on the local runtime and grades the message.
 ---
 
-# Connector review: incident messages
+# Connector quality check: incident messages
 
 Uses the `test-connector` skill for secrets, the canary, BPMN structure, deploying and incident lookup. Its rules apply: never read or print secret values, never create or touch resources other than those in the table row.
 
@@ -27,7 +27,7 @@ For each chosen pitfall, find where the connector produces its error: grep the m
 
 ## 2. Run and read
 
-Run each case as its own BPMN, changing one input (start from the BPMNs in `connector-review/<connector>/bpmn/` if they exist, else build them). Set `retries="0"` on the task definition so the incident appears at once. Read the message from `POST /v2/incidents/search` and the error type/code.
+Run each case as its own BPMN, changing one input (start from the BPMNs in `connector-quality-check/<connector>/bpmn/` if they exist, else build them). Set `retries="0"` on the task definition so the incident appears at once. Read the message from `POST /v2/incidents/search` and the error type/code.
 
 **Retry check (required, observed not inferred).** Run the bad-credentials case and the missing-resource case once more with the template's default retries. Record the seconds until the incident appears and compare with the same case at `retries="0"`. If it is slower by roughly the template's retry backoff or more, the error is being retried: a finding, because these errors cannot succeed on retry.
 
@@ -46,7 +46,7 @@ If a retried failure was expected to be a non-retryable error (or the opposite),
 
 ## Report
 
-Write to the section file the `connector-review` orchestrator names (or print it if run alone), in exactly this format (no tables):
+Write to the section file the `connector-quality-check` orchestrator names (or print it if run alone), in exactly this format:
 
 ```
 ## Error messages

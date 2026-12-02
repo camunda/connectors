@@ -1,9 +1,9 @@
 ---
-name: connector-review-setup-ease
+name: connector-quality-check-setup-ease
 description: Use when reviewing how easy a connector is to set up for a first-time user - element template fields, defaults, labels, help text (tooltips, placeholders, descriptions), required secrets, and the number of steps to a working task. Reads the element template and docs, runs nothing.
 ---
 
-# Connector review: ease of setup
+# Connector quality check: ease of setup
 
 Read the element template (`connectors/**/element-templates/*.json`) and the connector's docs page as a first-time modeler who has never seen the service. Do not read the connector code to fill gaps: if a user would need to, that is a finding.
 
@@ -28,4 +28,4 @@ Read the element template (`connectors/**/element-templates/*.json`) and the con
 
 ## Report
 
-Write to the section file the `connector-review` orchestrator names (or print it if run alone), in the finding format of `connector-review`: `- 🔴|🟠|🟡 **<title>**: <one sentence> (`file:line`)` then an indented `Fix:` line. At most two lines per finding, no tables, no references to scratchpad or BPMN files, no request ids or test data. 🔴 = high, 🟠 = medium, 🟡 = low. Every `Fix:` about help text names the mechanism: "add a tooltip ...", "add placeholder `x`", "move to a tooltip". Never just "add a description", unless the text is a value constraint. Findings only. Put "Minimal path: N required fields" in your chat reply, not in the section. High = a user cannot work out a required value; medium = ambiguous or misleading field; low = polish.
+Write to the section file the `connector-quality-check` orchestrator names (or print it if run alone), in the finding format of `connector-quality-check`: `- 🔴|🟠|🟡 **<title>**: <one sentence> (`file:line`)` then an indented `Fix:` line. At most two lines per finding, no references to scratchpad or BPMN files, no request ids or test data. 🔴 = high, 🟠 = medium, 🟡 = low. Every `Fix:` about help text names the mechanism: "add a tooltip ...", "add placeholder `x`", "move to a tooltip". Never just "add a description", unless the text is a value constraint. Findings only. Put "Minimal path: N required fields" in your chat reply, not in the section. High = a user cannot work out a required value; medium = ambiguous or misleading field; low = polish.

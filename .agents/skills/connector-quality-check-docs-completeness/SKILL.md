@@ -1,9 +1,9 @@
 ---
-name: connector-review-docs-completeness
+name: connector-quality-check-docs-completeness
 description: Use when checking that a connector's docs contain what users need to get it working - required service permissions or roles, authentication options, required resources, limits, error codes, and common pitfalls. Complements docs-currency, which checks accuracy.
 ---
 
-# Connector review: docs are complete
+# Connector quality check: docs are complete
 
 Currency asks "is it correct". This step asks "is the important thing there at all". Derive what is needed from the **code**, then look for it in the docs page (camunda-docs checkout, `docs/components/connectors/out-of-the-box-connectors/<connector>.md`).
 
@@ -19,6 +19,6 @@ Currency asks "is it correct". This step asks "is the important thing there at a
 
 ## Report
 
-Mark every claim in Evidence as `from code` (cite file:line) or `AWS/service knowledge, verify` (cite nothing you did not read). The second kind is never `high` until verified against the service's own docs.
+Mark every claim in a finding as `from code` (cite file:line) or `AWS/service knowledge, verify` (cite nothing you did not read). The second kind is never `high` until verified against the service's own docs.
 
-Write to the section file the `connector-review` orchestrator names (or print it if run alone), in the finding format of `connector-review`: `- 🔴|🟠|🟡 **<title>**: <one sentence> (`file:line`)` then an indented `Fix:` line. At most two lines per finding, no tables, no references to scratchpad or BPMN files, no request ids or test data. 🔴 = high, 🟠 = medium, 🟡 = low. High = a required permission, resource or auth step is not documented; medium = missing limits, error codes or example; low = pitfalls and nice-to-haves. Put the derived minimum permission list in the evidence so the docs author can paste it.
+Write to the section file the `connector-quality-check` orchestrator names (or print it if run alone), in the finding format of `connector-quality-check`: `- 🔴|🟠|🟡 **<title>**: <one sentence> (`file:line`)` then an indented `Fix:` line. At most two lines per finding, no references to scratchpad or BPMN files, no request ids or test data. 🔴 = high, 🟠 = medium, 🟡 = low. High = a required permission, resource or auth step is not documented; medium = missing limits, error codes or example; low = pitfalls and nice-to-haves. Put the derived minimum permission list in the evidence so the docs author can paste it.
