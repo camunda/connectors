@@ -27,8 +27,10 @@ class A2aSdkClientFactoryClientTest {
 
   @Test
   void jsonRpcTransportRoutesThroughConfiguredProxy() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null, "{}")) {
-      sendMessage(fakeProxy, agentCard(TransportProtocol.JSONRPC, "http://192.0.2.1:1/rpc"), false);
+    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
+        var ignored =
+            sendMessage(
+                fakeProxy, agentCard(TransportProtocol.JSONRPC, "http://192.0.2.1:1/rpc"), false)) {
 
       assertThat(
               fakeProxy.awaitRequestLineContaining(
@@ -39,8 +41,10 @@ class A2aSdkClientFactoryClientTest {
 
   @Test
   void restTransportRoutesThroughConfiguredProxy() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null, "{}")) {
-      sendMessage(fakeProxy, agentCard(TransportProtocol.HTTP_JSON, "http://192.0.2.1:1"), false);
+    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
+        var ignored =
+            sendMessage(
+                fakeProxy, agentCard(TransportProtocol.HTTP_JSON, "http://192.0.2.1:1"), false)) {
 
       assertThat(
               fakeProxy.awaitRequestLineContaining(
@@ -51,8 +55,9 @@ class A2aSdkClientFactoryClientTest {
 
   @Test
   void grpcTransportOpensConnectTunnelThroughConfiguredProxy() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null, "{}")) {
-      sendMessage(fakeProxy, agentCard(TransportProtocol.GRPC, "192.0.2.1:1"), false);
+    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
+        var ignored =
+            sendMessage(fakeProxy, agentCard(TransportProtocol.GRPC, "192.0.2.1:1"), false)) {
 
       assertThat(fakeProxy.awaitRequestLineContaining("CONNECT 192.0.2.1:1", Duration.ofSeconds(3)))
           .isTrue();
@@ -61,15 +66,17 @@ class A2aSdkClientFactoryClientTest {
 
   @Test
   void grpcTransportWithTlsOpensConnectTunnelThroughConfiguredProxy() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null, "{}")) {
-      sendMessage(fakeProxy, agentCard(TransportProtocol.GRPC, "192.0.2.1:1"), true);
+    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
+        var ignored =
+            sendMessage(fakeProxy, agentCard(TransportProtocol.GRPC, "192.0.2.1:1"), true)) {
 
       assertThat(fakeProxy.awaitRequestLineContaining("CONNECT 192.0.2.1:1", Duration.ofSeconds(3)))
           .isTrue();
     }
   }
 
-  private static void sendMessage(FakeProxyServer fakeProxy, AgentCard agentCard, boolean useTls) {
+  private static InFlightSend sendMessage(
+      FakeProxyServer fakeProxy, AgentCard agentCard, boolean useTls) {
     final var proxySupport = new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration());
     final var factory =
         new A2aSdkClientFactoryImpl(
@@ -82,7 +89,6 @@ class A2aSdkClientFactoryClientTest {
             (event, card) -> {},
             new A2aSdkClientConfigBuilder().historyLength(3).blocking(true).build());
 
-    // blocking calls can outlive the test (a bypassed gRPC call waits for a non-routable address)
     final var sender =
         new Thread(
             () -> {
@@ -97,8 +103,17 @@ class A2aSdkClientFactoryClientTest {
               }
             },
             "a2a-send-message");
-    sender.setDaemon(true);
     sender.start();
+    return new InFlightSend(client, sender);
+  }
+
+  private record InFlightSend(A2aSdkClient client, Thread sender) implements AutoCloseable {
+    @Override
+    public void close() throws InterruptedException {
+      client.close();
+      sender.interrupt();
+      sender.join(Duration.ofSeconds(5));
+    }
   }
 
   private static AgentCard agentCard(TransportProtocol transport, String url) {
