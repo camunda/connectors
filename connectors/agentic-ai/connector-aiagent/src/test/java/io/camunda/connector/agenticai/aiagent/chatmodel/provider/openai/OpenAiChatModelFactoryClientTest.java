@@ -75,6 +75,7 @@ import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.test.utils.annotation.SlowTest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
@@ -101,6 +102,7 @@ import org.junit.jupiter.api.Test;
  * {@code endpoint} override is exercised here the same way as the {@code custom} backend's
  * endpoint.
  */
+@SlowTest
 @WireMockTest
 class OpenAiChatModelFactoryClientTest {
 
