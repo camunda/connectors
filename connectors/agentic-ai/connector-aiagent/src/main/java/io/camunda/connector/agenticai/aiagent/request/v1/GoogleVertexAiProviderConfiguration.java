@@ -22,6 +22,7 @@ import jakarta.validation.constraints.AssertFalse;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import org.jspecify.annotations.Nullable;
 
 @TemplateSubType(id = GOOGLE_VERTEX_AI_ID, label = "Enterprise Agent Platform (Vertex AI)")
@@ -42,13 +43,23 @@ public record GoogleVertexAiProviderConfiguration(
               constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
           String projectId,
       @NotBlank
+          @Pattern(
+              regexp = "^[A-Za-z0-9-]+$",
+              message = "Must be a region name (letters, digits and hyphens only)")
           @TemplateProperty(
               group = "provider",
               label = "Region",
               description = "Specify the region where AI inference should take place",
               type = TemplateProperty.PropertyType.String,
               feel = FeelMode.optional,
-              constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
+              constraints =
+                  @TemplateProperty.PropertyConstraints(
+                      notEmpty = true,
+                      pattern =
+                          @TemplateProperty.Pattern(
+                              value = "^([A-Za-z0-9-]+|\\{\\{secrets\\.[A-Za-z0-9_]+\\}\\})$",
+                              message =
+                                  "Must be a region name (letters, digits and hyphens only)")))
           String region,
       @HttpUrl
           @TemplateProperty(

@@ -543,7 +543,11 @@
     "description" : "Specify the region where AI inference should take place",
     "optional" : false,
     "constraints" : {
-      "notEmpty" : true
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^([A-Za-z0-9-]+|\\{\\{secrets\\.[A-Za-z0-9_]+\\}\\})$",
+        "message" : "Must be a region name (letters, digits and hyphens only)"
+      }
     },
     "feel" : "optional",
     "group" : "provider",
