@@ -47,6 +47,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiModel;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.test.utils.annotation.SlowTest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
@@ -79,6 +80,7 @@ import org.junit.jupiter.api.Test;
  * credentials are present), so both the credential-less and the authenticating proxy paths are
  * covered below.
  */
+@SlowTest
 @WireMockTest
 class GeminiChatModelFactoryClientTest {
 
