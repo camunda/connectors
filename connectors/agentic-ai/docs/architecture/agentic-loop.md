@@ -325,8 +325,9 @@ with arguments that match its schema.`). Only the schemas of the called tools co
 fails the job with `TOOL_INPUT_SCHEMA_INVALID`. A call that fails the check is checked again without the `null` object
 entries that the first check reported, and the result of this second check counts, so a `null` for an optional parameter
 passes and a valid `null` adds no problem. A number with a
-zero fraction counts as an integer, and `format` is not checked. Problems at or below the value of a document parameter
-are left to the document check. The stored arguments do not change. The property
+zero fraction counts as an integer, and `format` is not checked. The check leaves out the schema of each document
+parameter, which accepts any value but `null`, and the document check rejects a wrong value. The stored arguments do not
+change. The property
 `camunda.connector.agenticai.aiagent.tool-argument-validation.enabled` turns the check off
 ([ADR 020](../adr/020-validate-tool-arguments-with-networknt.md)). A rejection can apply to a call of any kind. The agent admits the calls once, between the model result and
 `AgentConversation.ingest`, for every agent instance, with or without the `runtimeTools` feature, persists

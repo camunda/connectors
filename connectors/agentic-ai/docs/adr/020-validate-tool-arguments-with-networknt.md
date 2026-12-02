@@ -77,6 +77,8 @@ changes the managed version in the same pull request.
   the model call, with the error code `TOOL_INPUT_SCHEMA_INVALID`.
 * A schema that a provider accepts but that does not compile here, for example one with a `$ref` to another document,
   fails the job when the model calls the tool.
+* The check leaves out the schema of each document parameter, because the document resolution checks these values. A
+  `$ref` to the schema of a document parameter accepts any value but `null`.
 * `pattern` is an ECMA 262 expression in JSON Schema but runs on the JDK regular expression engine, so a pattern with
   syntax that only ECMA 262 knows does not compile.
 * `pattern` runs on the JDK regular expression engine without a time bound. A catastrophic pattern in a schema from an
