@@ -22,17 +22,14 @@ public final class ToolCallArguments {
   private ToolCallArguments() {}
 
   /**
-   * The call with the arguments parsed from {@code argumentsJson}. Blank text and the JSON value
-   * {@code null} give no arguments. When the text is not a JSON object, the call has no arguments
-   * and a {@link ToolCall#rejection()} that tells the model the first 200 characters of the text
-   * and the parser message.
+   * The call with the arguments parsed from {@code argumentsJson}. The JSON value {@code null}
+   * gives no arguments. When the text is not a JSON object, also when it is blank, the call has no
+   * arguments and a {@link ToolCall#rejection()} that tells the model the first 200 characters of
+   * the text and the parser message.
    */
   public static ToolCall toolCall(
       ObjectMapper objectMapper, String id, String name, String argumentsJson) {
     final var call = ToolCall.builder().id(id).name(name);
-    if (argumentsJson.isBlank()) {
-      return call.build();
-    }
     try {
       final Map<String, Object> arguments =
           objectMapper.readValue(argumentsJson, STRING_OBJECT_MAP_TYPE_REFERENCE);
