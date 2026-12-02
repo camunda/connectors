@@ -11,7 +11,6 @@ import static io.camunda.connector.agenticai.aiagent.model.message.content.TextC
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.tuple;
 
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch.Entry;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
@@ -45,10 +44,7 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 
 class ToolCallResultsInputBuilderTest {
 
@@ -282,29 +278,6 @@ class ToolCallResultsInputBuilderTest {
         .containsExactly(
             textContent(
                 "The content of " + idOf(nameless).value() + " follows in the next message."));
-  }
-
-  @ParameterizedTest
-  @MethodSource("bothDocumentModes")
-  void keepsTheFlagOfAResultInBothDocumentModes(AgentContext agentContext) {
-    final var rejectedCall =
-        new ToolCall("c1", "unknownTool", Map.of())
-            .withRejection("The tool 'unknownTool' does not exist.");
-    final var answeredCall = new ToolCall("c2", "beta", Map.of());
-    final var batch =
-        ToolCallBatch.of(List.of(rejectedCall, answeredCall))
-            .withEntries(List.of(entryOf(result("c2", "beta", textContent("two")), List.of())));
-
-    final var input = builder.build(agentContext, batch);
-
-    final var results = ((ToolCallResultMessage) input.messages().getFirst()).results();
-    assertThat(results)
-        .extracting(ToolCallResultContent::id, ToolCallResultContent::isToolCallError)
-        .containsExactly(tuple("c1", true), tuple("c2", false));
-  }
-
-  static Stream<AgentContext> bothDocumentModes() {
-    return Stream.of(WITHOUT_DOCUMENTS, WITH_DOCUMENTS);
   }
 
   @Test

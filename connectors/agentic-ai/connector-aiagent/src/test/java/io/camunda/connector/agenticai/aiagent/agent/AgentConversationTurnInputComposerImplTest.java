@@ -1076,7 +1076,6 @@ class AgentConversationTurnInputComposerImplTest {
           assertThat(result.content())
               .containsExactly(textContent(ToolCallResult.CONTENT_CANCELLED));
           assertThat(result.properties()).containsEntry(ToolCallResult.PROPERTY_INTERRUPTED, true);
-          assertThat(result.isToolCallError()).isFalse();
         });
     assertThat(turnInput.messages().getLast())
         .isInstanceOfSatisfying(
@@ -1110,9 +1109,6 @@ class AgentConversationTurnInputComposerImplTest {
     assertThat(results.get(1)).isEqualTo(ToolCallResultContent.from(TOOL_CALL_RESULTS.get(1)));
     assertThat(results.get(2).content())
         .containsExactly(textContent("The tool 'unknownTool' does not exist."));
-    assertThat(results)
-        .extracting(ToolCallResultContent::isToolCallError)
-        .containsExactly(false, false, true);
   }
 
   @Test

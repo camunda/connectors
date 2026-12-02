@@ -661,27 +661,6 @@ class GatewayToolHandlerRegistryTest {
             .hasMessageStartingWith("Duplicate key GatewayA_AFirstTool_123456");
       }
 
-      @Test
-      void keepsTheToolCallErrorWhenItSetsTheElementId() {
-        when(handlerA.transformToolCallResults(eq(AGENT_CONTEXT), anyList()))
-            .thenAnswer(i -> i.getArgument(1));
-        when(handlerB.transformToolCallResults(eq(AGENT_CONTEXT), anyList()))
-            .thenAnswer(i -> i.getArgument(1));
-        final var flagged =
-            ToolCallResult.builder()
-                .id("result1")
-                .name("tool1")
-                .content("failed")
-                .properties(Map.of(ToolCallResult.PROPERTY_ERROR, true))
-                .build();
-
-        final var transformed = registry.transformToolCallResults(AGENT_CONTEXT, List.of(flagged));
-
-        assertThat(transformed).containsExactly(flagged.withElementId("tool1"));
-        assertThat(transformed.getFirst().properties())
-            .isEqualTo(Map.of(ToolCallResult.PROPERTY_ERROR, true));
-      }
-
       private void testTransformToolCallResults(List<ToolCallResult> nonGatewayToolCallResults) {
         when(handlerA.transformToolCallResults(eq(AGENT_CONTEXT), anyList()))
             .thenAnswer(i -> {

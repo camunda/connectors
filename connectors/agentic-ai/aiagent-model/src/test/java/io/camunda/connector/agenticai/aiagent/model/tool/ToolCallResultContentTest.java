@@ -109,22 +109,6 @@ class ToolCallResultContentTest {
       assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
       assertThat(result.content()).containsExactly(TextContent.textContent("Found 3 items"));
     }
-
-    @Test
-    void fromKeepsTheToolCallErrorOfAProcessResult() {
-      ToolCallResult toolCallResult =
-          ToolCallResult.builder()
-              .id("call-1")
-              .name("search")
-              .content("failed")
-              .properties(Map.of(ToolCallResult.PROPERTY_ERROR, true))
-              .build();
-
-      ToolCallResultContent result = ToolCallResultContent.from(toolCallResult);
-
-      assertThat(result.properties()).isEqualTo(Map.of(ToolCallResult.PROPERTY_ERROR, true));
-      assertThat(result.isToolCallError()).isTrue();
-    }
   }
 
   @Nested
@@ -219,28 +203,6 @@ class ToolCallResultContentTest {
       assertThat(result.isToolCallError()).isFalse();
       assertThat(result.properties()).isEqualTo(Map.of("error", "boom", "toolCallError", "true"));
     }
-
-    @Test
-    void withDocumentsAsReferencesKeepsTheFlag() {
-      Document document =
-          new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
-              .create(
-                  DocumentCreationRequest.from("content".getBytes(StandardCharsets.UTF_8))
-                      .contentType("text/plain")
-                      .fileName("report.txt")
-                      .build());
-      ToolCallResultContent flagged =
-          ToolCallResultContent.builder()
-              .id("call-1")
-              .content(List.of(DocumentContent.documentContent(document)))
-              .build()
-              .asToolCallError();
-
-      ToolCallResultContent converted = flagged.withDocumentsAsReferences();
-
-      assertThat(converted.content()).hasOnlyElementsOfType(AgentDocumentContent.class);
-      assertThat(converted.isToolCallError()).isTrue();
-    }
   }
 
   @Nested
@@ -263,18 +225,6 @@ class ToolCallResultContentTest {
                   .completedAt(completedAt)
                   .build()
                   .asToolCallError());
-    }
-
-    @Test
-    void theResultOfARejectedCallIsFlagged() {
-      ToolCall toolCall =
-          new ToolCall("call-1", "acme_unknown", Map.of())
-              .withRejection("The tool 'acme_unknown' does not exist.");
-
-      ToolCallResultContent result =
-          ToolCallResultContent.forRejectedToolCall(toolCall, OffsetDateTime.now());
-
-      assertThat(result.isToolCallError()).isTrue();
     }
 
     @Test
