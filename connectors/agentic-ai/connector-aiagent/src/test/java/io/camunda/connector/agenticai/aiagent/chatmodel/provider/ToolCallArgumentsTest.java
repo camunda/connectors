@@ -10,8 +10,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallBuilder;
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ToolCallArgumentsTest {
@@ -26,6 +28,50 @@ class ToolCallArgumentsTest {
     arguments.put("note", null);
     assertThat(call)
         .isEqualTo(ToolCall.builder().id("c1").name("tag").arguments(arguments).build());
+  }
+
+  @Test
+  void numbersAreReadAsIntegerLongAndDouble() {
+    final var call =
+        ToolCallArguments.toolCall("c1", "tag", "{\"i\":1,\"l\":12345678901,\"d\":1.5}");
+
+    assertThat(call.arguments())
+        .containsEntry("i", 1)
+        .containsEntry("l", 12345678901L)
+        .containsEntry("d", 1.5);
+  }
+
+  @Test
+  void decimalNumbersKeepTheExactValueOfEveryNumber() {
+    final var call =
+        ToolCallArguments.toolCallWithDecimalNumbers(
+            "c1",
+            "tag",
+            "{\"a\":0.12345678901234567890123,\"i\":3,\"big\":123456789012345678901234567890,"
+                + "\"e\":1e3,\"nested\":{\"list\":[1,2.50,\"x\"]}}");
+
+    assertThat(call.arguments())
+        .containsEntry("a", new BigDecimal("0.12345678901234567890123"))
+        .containsEntry("i", new BigDecimal("3"))
+        .containsEntry("big", new BigDecimal("123456789012345678901234567890"))
+        .containsEntry("e", new BigDecimal("1e3"))
+        .containsEntry(
+            "nested", Map.of("list", List.of(new BigDecimal("1"), new BigDecimal("2.50"), "x")));
+  }
+
+  @Test
+  void decimalNumbersStillRejectArgumentsThatAreNotOneJsonObject() {
+    final var call = ToolCallArguments.toolCallWithDecimalNumbers("c1", "tag", "[1]");
+
+    assertThat(call.arguments()).isEmpty();
+    assertThat(call.rejection()).contains("You sent: [1] (parser: ");
+  }
+
+  @Test
+  void decimalNumbersGiveNoArgumentsForTheJsonValueNull() {
+    final var call = ToolCallArguments.toolCallWithDecimalNumbers("c1", "tag", "null");
+
+    assertThat(call).isEqualTo(call().build());
   }
 
   @Test
