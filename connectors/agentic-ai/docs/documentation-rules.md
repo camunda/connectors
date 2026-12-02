@@ -52,9 +52,11 @@ configuration property or an error code.
 
 1. Search the docs in scope and the Javadoc for the name of each changed type and member.
 2. Fix each match that the change makes wrong.
-3. For a breaking change for extension developers, add an entry to
+3. For a breaking change to a public SPI, add an entry to
    [`connectors/agentic-ai/docs/breaking-changes.md`](breaking-changes.md) under the release in development. Give the old API,
-   the new API and a migration hint.
+   the new API and a migration hint. A public SPI is an extension point in `aiagent-api` or a model type in
+   `aiagent-model` that it references. A bean or a provider class in `connector-aiagent`, for example a chat
+   model factory, is not a public SPI and needs no entry.
 4. For a template version bump, a move to `versioned/` or a new connector, update the element template
    READMEs by the rules in
    [`connectors/agentic-ai/connector-aiagent/docs/element-template-generation.md`](../connector-aiagent/docs/element-template-generation.md#element-template-readmes).
