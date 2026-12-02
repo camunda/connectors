@@ -1170,11 +1170,6 @@ the lz4-java dependencyManagement entry, and this enforcer rule from parent/pom.
 See: https://nvd.nist.gov/vuln/detail/CVE-2026-59949
                 </regexMessage>
               </requireProperty>
-<<<<<<< HEAD
-              <!-- CVE-2026-87823/87824/87825/87877 guard: fails if version.box-sdk is bumped,
-                   as a reminder to check whether the zstd-jni override can be removed
-                   (see version.zstd-jni). -->
-=======
               <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4 guard: fails if the Google libraries BOM is bumped, as a
                    reminder to check whether the conscrypt override can be removed (see version.conscrypt). -->
               <requireProperty>
@@ -1190,9 +1185,9 @@ restore the entry and update the regex of this rule to the new BOM version.
 See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
                 </regexMessage>
               </requireProperty>
-              <!-- LangChain4j community modules are built against one core release, so
-                   version.langchain4j-community must be ${version.langchain4j}-betaN. -->
->>>>>>> 9b602915 (fix(deps): pin conscrypt-openjdk-uber to 2.10.0 for CVE-2026-132784 (#11079))
+              <!-- CVE-2026-87823/87824/87825/87877 guard: fails if version.box-sdk is bumped,
+                   as a reminder to check whether the zstd-jni override can be removed
+                   (see version.zstd-jni). -->
               <requireProperty>
                 <property>version.box-sdk</property>
                 <regex>^4\.16\.4$</regex>
