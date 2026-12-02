@@ -49,7 +49,9 @@ class McpSdkClientFactoryProxyTest {
                           Duration.ofSeconds(1)),
                       null));
 
-      listToolsIgnoringFailure(client);
+      try (client) {
+        listToolsIgnoringFailure(client);
+      }
 
       assertThat(
               fakeProxy.awaitRequestLineContaining("http://192.0.2.1:1/mcp", Duration.ofSeconds(3)))
@@ -73,7 +75,9 @@ class McpSdkClientFactoryProxyTest {
                           Duration.ofSeconds(1)),
                       null));
 
-      listToolsIgnoringFailure(client);
+      try (client) {
+        listToolsIgnoringFailure(client);
+      }
 
       assertThat(fakeProxy.awaitRequestLineContaining("CONNECT 192.0.2.1:1", Duration.ofSeconds(3)))
           .isTrue();
@@ -96,7 +100,9 @@ class McpSdkClientFactoryProxyTest {
                           NO_AUTHENTICATION,
                           Duration.ofSeconds(1))));
 
-      listToolsIgnoringFailure(client);
+      try (client) {
+        listToolsIgnoringFailure(client);
+      }
 
       assertThat(
               fakeProxy.awaitRequestLineContaining("http://192.0.2.1:1/sse", Duration.ofSeconds(3)))
