@@ -211,7 +211,9 @@ High-frequency traps (detail behind each link):
   [ADR 018](docs/adr/018-document-flow.md), [ADR 021](docs/adr/021-document-handling-per-agent-instance.md).
 - **Tool calls are admitted once, for every agent instance**: `ToolCallAdmission` sets `ToolCall.kind` and
   `ToolCall.rejection`; nothing computes them again, every conversation store keeps both, and a rejected call is never
-  executed. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
+  executed. A `ChatModel` can set `ToolCall.rejection` for argument text that is not a JSON object, and the admission
+  keeps it for an offered tool. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
+  [`chat-model-spi.md`](aiagent-api/docs/chat-model-spi.md#tool-call-arguments),
   [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [ADR 016](docs/adr/016-runtime-tools.md).
 - **Documents are persisted as markers and expanded for the model**: an instance that tracks its documents stores each
   document as an `AgentDocumentMarker` inside object content, written once when the item arrives
