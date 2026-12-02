@@ -59,7 +59,8 @@ class BedrockConverseResponseConverterTest {
 
   private static final Duration EXECUTION_TIME = Duration.ofMillis(42);
 
-  private final BedrockConverseResponseConverter converter = new BedrockConverseResponseConverter();
+  private final BedrockConverseResponseConverter converter =
+      new BedrockConverseResponseConverter(new ObjectMapper());
   private final BedrockConverseContentConverter contentConverter =
       new BedrockConverseContentConverter(new ObjectMapper());
 
@@ -210,6 +211,36 @@ class BedrockConverseResponseConverterTest {
         converter.toResult(response, EXECUTION_TIME).assistantMessage().toolCalls();
 
     assertThat(toolCalls).containsExactly(new ToolCall("tooluse_now", "now", Map.of(), null));
+  }
+
+  @Test
+  void rejectsAToolUseWhoseInputIsTextThatIsNotValidJson() {
+    final var response =
+        response(
+            List.of(
+                ContentBlock.fromToolUse(
+                    ToolUseBlock.builder()
+                        .toolUseId("tooluse_1")
+                        .name("get_weather")
+                        .input(Document.fromString("{\"city\":"))
+                        .build())),
+            StopReason.TOOL_USE,
+            usage(1, 1));
+
+    final var toolCalls =
+        converter.toResult(response, EXECUTION_TIME).assistantMessage().toolCalls();
+
+    assertThat(toolCalls)
+        .singleElement()
+        .satisfies(call -> {
+          assertThat(call.id()).isEqualTo("tooluse_1");
+          assertThat(call.arguments()).isEmpty();
+          assertThat(call.metadata()).isNullOrEmpty();
+          assertThat(call.rejection())
+              .startsWith(
+                  "The arguments of this call were not valid JSON and were discarded. The"
+                      + " tool did not run. You sent: {\"city\": (parser: ");
+        });
   }
 
   @Test

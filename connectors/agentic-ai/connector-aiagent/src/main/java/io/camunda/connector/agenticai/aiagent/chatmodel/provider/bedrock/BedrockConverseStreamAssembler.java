@@ -279,7 +279,8 @@ public final class BedrockConverseStreamAssembler implements ConverseStreamRespo
    * following the same plain-Java-value-tree conversion pattern used elsewhere in this package
    * (e.g. {@code BedrockConverseRequestConverter}). A blank concatenation (a no-argument tool call,
    * per Converse's own "empty object" convention) becomes an empty {@code Document} map rather than
-   * a parse error.
+   * a parse error. Text that is not valid JSON becomes a string {@code Document}, which {@link
+   * BedrockConverseResponseConverter} turns into a rejected tool call.
    */
   private Document parseToolUseInput(String concatenatedInput) {
     if (concatenatedInput.isBlank()) {
@@ -288,11 +289,7 @@ public final class BedrockConverseStreamAssembler implements ConverseStreamRespo
     try {
       return toAwsDocument(objectMapper.readValue(concatenatedInput, Object.class));
     } catch (JsonProcessingException e) {
-      throw new ConnectorException(
-          ERROR_CODE_FAILED_MODEL_CALL,
-          "Failed to parse Bedrock Converse streamed tool-use input JSON fragments: "
-              + e.getMessage(),
-          e);
+      return Document.fromString(concatenatedInput);
     }
   }
 

@@ -83,7 +83,7 @@ public class AgenticAiNativeProvidersConfiguration {
     final var contentConverter = new BedrockConverseContentConverter(objectMapper);
     final var requestConverter =
         new BedrockConverseRequestConverter(contentConverter, objectMapper);
-    final var responseConverter = new BedrockConverseResponseConverter();
+    final var responseConverter = new BedrockConverseResponseConverter(objectMapper);
     return new BedrockConverseChatModelFactory(
         configuration.aiagent().chatModel(),
         awsSdkHttpProxySupport,
