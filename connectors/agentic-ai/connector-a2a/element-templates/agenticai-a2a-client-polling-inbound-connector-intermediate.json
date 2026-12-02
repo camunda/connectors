@@ -1,6 +1,6 @@
 {
   "$schema" : "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
-  "name" : "A2A Client Polling Intermediate Catch Event Connector (early access)",
+  "name" : "A2A Client Polling Intermediate Catch Event Connector",
   "id" : "io.camunda.connectors.agenticai.a2a.client.polling.intermediate.v0",
   "description" : "Agent-to-Agent (A2A) polling inbound connector. Supports polling asynchronous tasks, but can also directly correlate messages and synchronously completed tasks.",
   "documentationRef" : "https://docs.camunda.io/docs/8.10/components/early-access/alpha/a2a-client/a2a-client-polling-connector/",

@@ -22,7 +22,7 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
     type = "io.camunda.agenticai:a2aclient:1")
 @ElementTemplate(
     id = "io.camunda.connectors.agenticai.a2a.client.v0",
-    name = "A2A Client (early access)",
+    name = "A2A Client",
     description =
         "Agent-to-Agent (A2A) client, enabling discovering remote agents' Agent Cards as well as sending messages to remote agents.",
     documentationRef =

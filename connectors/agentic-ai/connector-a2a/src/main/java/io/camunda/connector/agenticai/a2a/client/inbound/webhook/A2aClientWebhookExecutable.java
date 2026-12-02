@@ -58,7 +58,7 @@ import org.slf4j.LoggerFactory;
 @ElementTemplate(
     id = "io.camunda.connectors.agenticai.a2a.client.webhook.v0",
     version = 2,
-    name = "A2A Client Webhook Connector (early access)",
+    name = "A2A Client Webhook Connector",
     description =
         "Agent-to-Agent (A2A) webhook inbound connector that can be used to receive callbacks from remote A2A servers.",
     documentationRef =
@@ -88,13 +88,12 @@ import org.slf4j.LoggerFactory;
           appliesTo = {BpmnType.INTERMEDIATE_THROW_EVENT, BpmnType.INTERMEDIATE_CATCH_EVENT},
           elementType = BpmnType.INTERMEDIATE_CATCH_EVENT,
           templateIdOverride = "io.camunda.connectors.agenticai.a2a.client.webhook.intermediate.v0",
-          templateNameOverride =
-              "A2A Client Webhook Intermediate Catch Event Connector (early access)"),
+          templateNameOverride = "A2A Client Webhook Intermediate Catch Event Connector"),
       @ConnectorElementType(
           appliesTo = BpmnType.RECEIVE_TASK,
           elementType = BpmnType.RECEIVE_TASK,
           templateIdOverride = "io.camunda.connectors.agenticai.a2a.client.webhook.receive.v0",
-          templateNameOverride = "A2A Client Webhook Receive Task Connector (early access)"),
+          templateNameOverride = "A2A Client Webhook Receive Task Connector"),
     })
 @InboundConnector(name = "A2A Webhook Connector", type = "io.camunda.agenticai:a2aclient:webhook:1")
 public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {

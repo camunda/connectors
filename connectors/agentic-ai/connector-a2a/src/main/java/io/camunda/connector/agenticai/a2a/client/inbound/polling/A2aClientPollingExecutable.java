@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
 @ElementTemplate(
     id = "io.camunda.connectors.agenticai.a2a.client.polling.v0",
     version = 1,
-    name = "A2A Client Polling Connector (early access)",
+    name = "A2A Client Polling Connector",
     description =
         "Agent-to-Agent (A2A) polling inbound connector. Supports polling asynchronous tasks, but can also directly correlate messages and synchronously completed tasks.",
     documentationRef =
@@ -44,13 +44,12 @@ import org.jspecify.annotations.Nullable;
           appliesTo = {BpmnType.INTERMEDIATE_THROW_EVENT, BpmnType.INTERMEDIATE_CATCH_EVENT},
           elementType = BpmnType.INTERMEDIATE_CATCH_EVENT,
           templateIdOverride = "io.camunda.connectors.agenticai.a2a.client.polling.intermediate.v0",
-          templateNameOverride =
-              "A2A Client Polling Intermediate Catch Event Connector (early access)"),
+          templateNameOverride = "A2A Client Polling Intermediate Catch Event Connector"),
       @ElementTemplate.ConnectorElementType(
           appliesTo = {BpmnType.RECEIVE_TASK},
           elementType = BpmnType.RECEIVE_TASK,
           templateIdOverride = "io.camunda.connectors.agenticai.a2a.client.polling.receive.v0",
-          templateNameOverride = "A2A Client Polling Receive Task Connector (early access)"),
+          templateNameOverride = "A2A Client Polling Receive Task Connector"),
     })
 @InboundConnector(name = "A2A Polling Connector", type = "io.camunda.agenticai:a2aclient:polling:1")
 public class A2aClientPollingExecutable
