@@ -9,23 +9,12 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
-import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
-import io.camunda.connector.api.document.Document;
-import io.camunda.connector.api.document.DocumentCreationRequest;
-import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
-import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class ToolCallBatchTest {
@@ -34,19 +23,6 @@ class ToolCallBatchTest {
   private static final ToolCall SECOND_CALL = new ToolCall("second", "getDateTime", Map.of());
   private static final ToolCall THIRD_CALL = new ToolCall("third", "getTime", Map.of());
   private static final List<ToolCall> CALLS = List.of(FIRST_CALL, SECOND_CALL, THIRD_CALL);
-
-  private final DocumentFactoryImpl documentFactory =
-      new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
-
-  private GatewayToolHandlerRegistry gatewayToolHandlers;
-  private ToolCallResultDocumentExtractor extractor;
-
-  @BeforeEach
-  void setUp() {
-    gatewayToolHandlers = mock(GatewayToolHandlerRegistry.class);
-    when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
-    extractor = new ToolCallResultDocumentExtractor(gatewayToolHandlers);
-  }
 
   private static ToolCallBatch.Entry entry(ToolCall call, String text) {
     return new ToolCallBatch.Entry(
@@ -57,14 +33,6 @@ class ToolCallBatchTest {
             .build(),
         ArrivedResultDocuments.none(),
         List.of());
-  }
-
-  private Document document(String name) {
-    return documentFactory.create(
-        DocumentCreationRequest.from(name.getBytes(StandardCharsets.UTF_8))
-            .contentType("text/plain")
-            .fileName(name + ".txt")
-            .build());
   }
 
   @Test
