@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic;
 import static io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.ANTHROPIC_ID;
 
 import com.anthropic.core.JsonObject;
+import com.anthropic.core.JsonString;
 import com.anthropic.core.JsonValue;
 import com.anthropic.core.ObjectMappers;
 import com.anthropic.models.messages.ContentBlock;
@@ -23,6 +24,7 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedExc
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContextWindowExceededException;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.ToolCallArguments;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason.UnknownStopReason;
@@ -152,6 +154,10 @@ public class AnthropicMessageResponseConverter {
   }
 
   private ToolCall toToolCall(ToolUseBlock toolUse) {
+    if (toolUse._input() instanceof JsonString argumentsJson) {
+      return ToolCallArguments.toolCall(
+          objectMapper, toolUse.id(), toolUse.name(), argumentsJson.value());
+    }
     return new ToolCall(toolUse.id(), toolUse.name(), toolUseArguments(toolUse));
   }
 

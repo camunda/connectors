@@ -206,6 +206,78 @@ class AnthropicMessageStreamAssemblerTest {
     assertThat(serialized).contains("\"a\"").contains("1");
   }
 
+  @Test
+  void keepsTheTextOfStreamedToolInputThatIsNotValidJsonAsAStringInput() {
+    final String truncated = "{\\\"a\\\":[1";
+
+    final Message assembled = assembler.assemble(streamOfToolUse(truncated));
+
+    final var toolUse = assembled.content().get(0).toolUse().orElseThrow();
+    assertThat(toolUse.id()).isEqualTo("toolu_1");
+    assertThat(toolUse._input().asString()).contains("{\"a\":[1");
+  }
+
+  @Test
+  void keepsTheInputOfAStreamedToolCallThatIsValidJson() {
+    final Message assembled = assembler.assemble(streamOfToolUse("{\\\"a\\\":1}"));
+
+    final var toolUse = assembled.content().get(0).toolUse().orElseThrow();
+    assertThat(toolUse._input()).isInstanceOf(com.anthropic.core.JsonObject.class);
+  }
+
+  private static StreamResponse<RawMessageStreamEvent> streamOfToolUse(String partialJson) {
+    final var events =
+        Stream.of(
+                """
+                {
+                  "type": "message_start",
+                  "message": {
+                    "id": "msg_123",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "claude-test-model",
+                    "content": [],
+                    "stop_reason": null,
+                    "stop_sequence": null,
+                    "usage": {"input_tokens": 10, "output_tokens": 0}
+                  }
+                }
+                """,
+                """
+                {
+                  "type": "content_block_start",
+                  "index": 0,
+                  "content_block": {"type": "tool_use", "id": "toolu_1", "name": "myTool", "input": {}}
+                }
+                """,
+                """
+                {
+                  "type": "content_block_delta",
+                  "index": 0,
+                  "delta": {"type": "input_json_delta", "partial_json": "%s"}
+                }
+                """
+                    .formatted(partialJson),
+                """
+                {"type": "content_block_stop", "index": 0}
+                """,
+                """
+                {
+                  "type": "message_delta",
+                  "delta": {"stop_reason": "max_tokens", "stop_sequence": null},
+                  "usage": {"output_tokens": 5}
+                }
+                """,
+                """
+                {"type": "message_stop"}
+                """)
+            .map(AnthropicMessageStreamAssemblerTest::eventFromJson);
+    @SuppressWarnings("unchecked")
+    final StreamResponse<RawMessageStreamEvent> stream = mock(StreamResponse.class);
+    when(stream.stream()).thenReturn(events);
+    return stream;
+  }
+
   private static String serializeInput(com.anthropic.core.JsonValue input) {
     try {
       return ObjectMappers.jsonMapper().writeValueAsString(input);
