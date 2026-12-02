@@ -31,9 +31,11 @@ public record A2aConnectionConfiguration(
     @FEEL
         @TemplateProperty(
             group = "connection",
-            label = "Agent card location",
-            description =
-                "Optional path to the agent card endpoint relative to the base server URL, defaults to <code>.well-known/agent-card.json</code>.",
+            label = "Custom agent card path",
+            description = "Relative to the server URL.",
+            tooltip =
+                "The path of the agent card, relative to the A2A server URL. Leave it empty to use the standard path.",
+            placeholder = ".well-known/agent-card.json",
             type = TemplateProperty.PropertyType.String,
             feel = FeelMode.optional,
             optional = true)
@@ -42,8 +44,8 @@ public record A2aConnectionConfiguration(
         @TemplateProperty(
             group = "connection",
             label = "Authenticate Agent Card request",
-            description =
-                "Send the credentials when the Agent Card is fetched. Use this when a gateway protects the card.",
+            description = "Send the credentials with the Agent Card request.",
+            tooltip = "Turn this on when a gateway protects the Agent Card.",
             type = TemplateProperty.PropertyType.Boolean,
             defaultValue = "false",
             defaultValueType = TemplateProperty.DefaultValueType.Boolean,
@@ -53,10 +55,9 @@ public record A2aConnectionConfiguration(
         @TemplateProperty(
             group = "connection",
             label = "Additional trusted hosts",
-            description =
-                "Hosts besides the server URL host that may receive credentials, as a list. Use this when the Agent Card declares an interface on another host.",
+            description = "Hosts besides the server URL host that may receive credentials.",
             tooltip =
-                "The client sends credentials only to interfaces on the host of the server URL. For a split deployment, list the other hosts here, for example <code>[\"grpc.example.com\"]</code>.",
+                "The client sends credentials only to interfaces on the host of the server URL. Use this when the Agent Card declares an interface on another host, for example <code>[\"grpc.example.com\"]</code>.",
             feel = FeelMode.required,
             optional = true)
         @Nullable List<String> additionalTrustedHosts,

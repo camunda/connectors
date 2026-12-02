@@ -85,8 +85,8 @@
     "type" : "String"
   }, {
     "id" : "data.connection.agentCardLocation",
-    "label" : "Agent card location",
-    "description" : "Optional path to the agent card endpoint relative to the base server URL, defaults to <code>.well-known/agent-card.json</code>.",
+    "label" : "Custom agent card path",
+    "description" : "Relative to the server URL.",
     "optional" : true,
     "feel" : "optional",
     "group" : "connection",
@@ -94,11 +94,13 @@
       "name" : "data.connection.agentCardLocation",
       "type" : "zeebe:input"
     },
+    "tooltip" : "The path of the agent card, relative to the A2A server URL. Leave it empty to use the standard path.",
+    "placeholder" : ".well-known/agent-card.json",
     "type" : "String"
   }, {
     "id" : "data.connection.authenticateAgentCardRequest",
     "label" : "Authenticate Agent Card request",
-    "description" : "Send the credentials when the Agent Card is fetched. Use this when a gateway protects the card.",
+    "description" : "Send the credentials with the Agent Card request.",
     "optional" : true,
     "value" : false,
     "feel" : "static",
@@ -107,11 +109,12 @@
       "name" : "data.connection.authenticateAgentCardRequest",
       "type" : "zeebe:input"
     },
+    "tooltip" : "Turn this on when a gateway protects the Agent Card.",
     "type" : "Boolean"
   }, {
     "id" : "data.connection.additionalTrustedHosts",
     "label" : "Additional trusted hosts",
-    "description" : "Hosts besides the server URL host that may receive credentials, as a list. Use this when the Agent Card declares an interface on another host.",
+    "description" : "Hosts besides the server URL host that may receive credentials.",
     "optional" : true,
     "feel" : "required",
     "group" : "connection",
@@ -119,7 +122,7 @@
       "name" : "data.connection.additionalTrustedHosts",
       "type" : "zeebe:input"
     },
-    "tooltip" : "The client sends credentials only to interfaces on the host of the server URL. For a split deployment, list the other hosts here, for example <code>[\"grpc.example.com\"]</code>.",
+    "tooltip" : "The client sends credentials only to interfaces on the host of the server URL. Use this when the Agent Card declares an interface on another host, for example <code>[\"grpc.example.com\"]</code>.",
     "type" : "String"
   }, {
     "id" : "data.connection.authentication.type",
@@ -413,7 +416,7 @@
   }, {
     "id" : "data.connectorMode.operation.params.text",
     "label" : "Text",
-    "description" : "The text to to be included in the message.",
+    "description" : "The text of the message.",
     "optional" : false,
     "constraints" : {
       "notEmpty" : true
@@ -534,7 +537,7 @@
   }, {
     "id" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
     "label" : "Response retrieval",
-    "description" : "How to receive the final response from the remote agent. Synchronous waits for it in the same step. Asynchronous returns the task at once.",
+    "description" : "How to receive the final response from the remote agent.",
     "value" : "synchronous",
     "group" : "operation",
     "binding" : {
@@ -552,6 +555,7 @@
         "type" : "simple"
       } ]
     },
+    "tooltip" : "Synchronous waits for the response in the same step. Asynchronous returns the task at once, and the polling or webhook connector receives the result.",
     "type" : "Dropdown",
     "choices" : [ {
       "name" : "Synchronous",
@@ -563,7 +567,7 @@
   }, {
     "id" : "data.connectorMode.operation.settings.responseRetrievalMode.webhookUrl",
     "label" : "Webhook URL",
-    "description" : "Optional. The webhook URL where the remote agent pushes the response. Leave it empty to read the task with the polling connector.",
+    "description" : "The URL where the remote agent sends the response.",
     "optional" : true,
     "feel" : "optional",
     "group" : "operation",
@@ -586,11 +590,12 @@
         "type" : "simple"
       } ]
     },
+    "tooltip" : "Optional. Leave it empty to read the task with the polling connector instead.",
     "type" : "String"
   }, {
     "id" : "data.connectorMode.operation.settings.responseRetrievalMode.token",
     "label" : "Token",
-    "description" : "A unique token for the task or session to validate incoming push notifications",
+    "description" : "A unique token to validate incoming notifications.",
     "optional" : true,
     "feel" : "optional",
     "group" : "operation",
@@ -671,7 +676,7 @@
   }, {
     "id" : "data.connectorMode.operation.settings.historyLength",
     "label" : "History length",
-    "description" : "The number of most recent messages from the task's history to retrieve in the response.",
+    "description" : "The number of recent messages to retrieve.",
     "optional" : false,
     "value" : 3,
     "feel" : "optional",
@@ -691,11 +696,12 @@
         "type" : "simple"
       } ]
     },
+    "tooltip" : "The number of most recent messages from the history of the task that the response includes.",
     "type" : "Number"
   }, {
     "id" : "data.connectorMode.operation.settings.timeout",
     "label" : "Response timeout",
-    "description" : "How long to wait for the remote agent response as ISO-8601 duration (example: <code>PT1M</code>).",
+    "description" : "An ISO-8601 duration, for example <code>PT1M</code>.",
     "optional" : false,
     "value" : "PT1M",
     "feel" : "optional",
@@ -715,6 +721,7 @@
         "type" : "simple"
       } ]
     },
+    "tooltip" : "How long to wait for the response of the remote agent.",
     "type" : "String"
   }, {
     "id" : "data.connectorMode.toolOperation.operation",
@@ -758,7 +765,7 @@
   }, {
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
     "label" : "Response retrieval",
-    "description" : "How to receive the final response from the remote agent. Synchronous waits for it in the same step. Asynchronous returns the task at once.",
+    "description" : "How to receive the final response from the remote agent.",
     "value" : "synchronous",
     "group" : "operation",
     "binding" : {
@@ -770,6 +777,7 @@
       "equals" : "aiAgentTool",
       "type" : "simple"
     },
+    "tooltip" : "Synchronous waits for the response in the same step. Asynchronous returns the task at once, and the polling or webhook connector receives the result.",
     "type" : "Dropdown",
     "choices" : [ {
       "name" : "Synchronous",
@@ -781,7 +789,7 @@
   }, {
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.webhookUrl",
     "label" : "Webhook URL",
-    "description" : "Optional. The webhook URL where the remote agent pushes the response. Leave it empty to read the task with the polling connector.",
+    "description" : "The URL where the remote agent sends the response.",
     "optional" : true,
     "feel" : "optional",
     "group" : "operation",
@@ -800,11 +808,12 @@
         "type" : "simple"
       } ]
     },
+    "tooltip" : "Optional. Leave it empty to read the task with the polling connector instead.",
     "type" : "String"
   }, {
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.token",
     "label" : "Token",
-    "description" : "A unique token for the task or session to validate incoming push notifications",
+    "description" : "A unique token to validate incoming notifications.",
     "optional" : true,
     "feel" : "optional",
     "group" : "operation",
@@ -873,7 +882,7 @@
   }, {
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.historyLength",
     "label" : "History length",
-    "description" : "The number of most recent messages from the task's history to retrieve in the response.",
+    "description" : "The number of recent messages to retrieve.",
     "optional" : false,
     "value" : 3,
     "feel" : "optional",
@@ -887,11 +896,12 @@
       "equals" : "aiAgentTool",
       "type" : "simple"
     },
+    "tooltip" : "The number of most recent messages from the history of the task that the response includes.",
     "type" : "Number"
   }, {
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.timeout",
     "label" : "Response timeout",
-    "description" : "How long to wait for the remote agent response as ISO-8601 duration (example: <code>PT1M</code>).",
+    "description" : "An ISO-8601 duration, for example <code>PT1M</code>.",
     "optional" : false,
     "value" : "PT1M",
     "feel" : "optional",
@@ -905,6 +915,7 @@
       "equals" : "aiAgentTool",
       "type" : "simple"
     },
+    "tooltip" : "How long to wait for the response of the remote agent.",
     "type" : "String"
   }, {
     "id" : "version",

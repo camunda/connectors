@@ -6,24 +6,6 @@
       "reason": "Existing finding, accepted when agentic-ai was enabled. Fix in https://github.com/camunda/connectors/issues/8422."
     },
     {
-      "rule": "double-word",
-      "template": "agenticai-a2a-client-outbound-connector.json",
-      "property": "data.connectorMode.operation.params.text",
-      "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
-    },
-    {
-      "rule": "trailing-period",
-      "template": "agenticai-a2a-client-outbound-connector.json",
-      "property": "data.connectorMode.operation.settings.responseRetrievalMode.token",
-      "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
-    },
-    {
-      "rule": "trailing-period",
-      "template": "agenticai-a2a-client-outbound-connector.json",
-      "property": "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.token",
-      "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
-    },
-    {
       "rule": "trailing-period",
       "template": "agenticai-a2a-client-outbound-connector.json",
       "property": "id",
@@ -443,24 +425,6 @@
       "reason": "Existing finding, accepted when agentic-ai was enabled. Fix in https://github.com/camunda/connectors/issues/8422."
     },
     {
-      "rule": "double-word",
-      "template": "hybrid/agenticai-a2a-client-outbound-connector-hybrid.json",
-      "property": "data.connectorMode.operation.params.text",
-      "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
-    },
-    {
-      "rule": "trailing-period",
-      "template": "hybrid/agenticai-a2a-client-outbound-connector-hybrid.json",
-      "property": "data.connectorMode.operation.settings.responseRetrievalMode.token",
-      "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
-    },
-    {
-      "rule": "trailing-period",
-      "template": "hybrid/agenticai-a2a-client-outbound-connector-hybrid.json",
-      "property": "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.token",
-      "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
-    },
-    {
       "rule": "trailing-period",
       "template": "hybrid/agenticai-a2a-client-outbound-connector-hybrid.json",
       "property": "id",
@@ -493,24 +457,12 @@
     {
       "rule": "max-description-length",
       "template": "agenticai-a2a-client-outbound-connector.json",
-      "property": "data.connection.agentCardLocation",
-      "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
-    },
-    {
-      "rule": "max-description-length",
-      "template": "agenticai-a2a-client-outbound-connector.json",
       "property": "jobTimeout",
       "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
     },
     {
       "rule": "max-description-length",
       "template": "agenticai-a2a-client-polling-inbound-connector-intermediate.json",
-      "property": "data.connection.agentCardLocation",
-      "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
-    },
-    {
-      "rule": "max-description-length",
-      "template": "agenticai-a2a-client-polling-inbound-connector-intermediate.json",
       "property": "data.taskPollingInterval",
       "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
     },
@@ -524,12 +476,6 @@
       "rule": "max-description-length",
       "template": "agenticai-a2a-client-polling-inbound-connector-intermediate.json",
       "property": "internal_clientResponse",
-      "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
-    },
-    {
-      "rule": "max-description-length",
-      "template": "agenticai-a2a-client-polling-inbound-connector-receive.json",
-      "property": "data.connection.agentCardLocation",
       "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
     },
     {
@@ -608,12 +554,6 @@
       "rule": "max-description-length",
       "template": "agenticai-a2a-client-webhook-inbound-connector-receive.json",
       "property": "inbound.shouldValidateHmac",
-      "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
-    },
-    {
-      "rule": "max-description-length",
-      "template": "hybrid/agenticai-a2a-client-outbound-connector-hybrid.json",
-      "property": "data.connection.agentCardLocation",
       "reason": "Existing help text, accepted when agentic-ai was enabled. Fix while rewording in https://github.com/camunda/connectors/issues/8422."
     },
     {

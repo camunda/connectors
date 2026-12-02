@@ -25,8 +25,9 @@ public record A2aCommonSendMessageConfiguration(
         @TemplateProperty(
             group = "operation",
             label = "History length",
-            description =
-                "The number of most recent messages from the task's history to retrieve in the response.",
+            description = "The number of recent messages to retrieve.",
+            tooltip =
+                "The number of most recent messages from the history of the task that the response includes.",
             feel = FeelMode.optional,
             defaultValueType = TemplateProperty.DefaultValueType.Number,
             defaultValue = "3")
@@ -34,8 +35,8 @@ public record A2aCommonSendMessageConfiguration(
     @TemplateProperty(
             group = "operation",
             label = "Response timeout",
-            description =
-                "How long to wait for the remote agent response as ISO-8601 duration (example: <code>PT1M</code>).",
+            description = "An ISO-8601 duration, for example <code>PT1M</code>.",
+            tooltip = "How long to wait for the response of the remote agent.",
             defaultValue = "PT1M")
         Duration timeout) {
 
@@ -52,8 +53,9 @@ public record A2aCommonSendMessageConfiguration(
       group = "operation",
       label = "Response retrieval",
       name = "type",
-      description =
-          "How to receive the final response from the remote agent. Synchronous waits for it in the same step. Asynchronous returns the task at once.",
+      description = "How to receive the final response from the remote agent.",
+      tooltip =
+          "Synchronous waits for the response in the same step. Asynchronous returns the task at once, and the polling or webhook connector receives the result.",
       defaultValue = A2aResponseRetrievalMode.Synchronous.SYNCHRONOUS_ID)
   public sealed interface A2aResponseRetrievalMode {
     @TemplateSubType(id = Synchronous.SYNCHRONOUS_ID, label = "Synchronous")
@@ -67,16 +69,16 @@ public record A2aCommonSendMessageConfiguration(
         @TemplateProperty(
                 group = "operation",
                 label = "Webhook URL",
-                description =
-                    "Optional. The webhook URL where the remote agent pushes the response. Leave it empty to read the task with the polling connector.",
+                description = "The URL where the remote agent sends the response.",
+                tooltip =
+                    "Optional. Leave it empty to read the task with the polling connector instead.",
                 feel = FeelMode.optional,
                 optional = true)
             String webhookUrl,
         @TemplateProperty(
                 group = "operation",
                 label = "Token",
-                description =
-                    "A unique token for the task or session to validate incoming push notifications",
+                description = "A unique token to validate incoming notifications.",
                 feel = FeelMode.optional,
                 optional = true)
             String token,

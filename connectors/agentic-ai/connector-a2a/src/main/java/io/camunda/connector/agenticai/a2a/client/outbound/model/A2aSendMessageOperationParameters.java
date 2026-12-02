@@ -28,7 +28,7 @@ public record A2aSendMessageOperationParameters(
         @TemplateProperty(
             group = "operation",
             label = "Text",
-            description = "The text to to be included in the message.",
+            description = "The text of the message.",
             type = TemplateProperty.PropertyType.Text,
             feel = FeelMode.optional)
         String text,
