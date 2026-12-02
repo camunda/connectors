@@ -9,22 +9,24 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
+import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class DocumentHandlingResolverTest {
@@ -72,24 +74,20 @@ class DocumentHandlingResolverTest {
   }
 
   @Test
-  void theHandlingOfAnUntrackedInstanceExtractsTheDocumentsOfAProcessResultWithTheGivenExtractor() {
+  void theHandlingOfAnUntrackedInstanceTakesTheDocumentsOfAGatewayToolResultFromItsHandler() {
     final var document = TestDocuments.createDocument("report", "report.txt");
     final var result =
-        ToolCallResult.builder().id("call-1").name("search").content("found it").build();
-    final var extractor = mock(ToolCallResultDocumentExtractor.class);
-    when(extractor.extractDocuments(any()))
-        .thenReturn(
-            List.of(
-                new ToolCallResultDocumentExtractor.ToolCallDocuments(
-                    "call-1", "search", List.of(document))));
-    final var documentHandlingResolver =
-        new DocumentHandlingResolver(
-            TestDocuments.objectHandleRenderer(),
-            extractor,
-            new ToolCallResultsInputBuilder(),
-            TestDocuments.documentExpander());
+        ToolCallResult.builder().id("call-1").name("MCP_server").content("found it").build();
+    final var handler = mock(GatewayToolHandler.class);
+    when(handler.extractDocuments(result)).thenReturn(List.of(document));
+    final var gatewayToolHandlers = mock(GatewayToolHandlerRegistry.class);
+    when(gatewayToolHandlers.handlerForToolDefinition("MCP_server"))
+        .thenReturn(Optional.of(handler));
 
-    final var entry = documentHandlingResolver.resolve(UNTRACKED).processToolCallEntry(result);
+    final var entry =
+        TestDocuments.documentHandlingResolver(gatewayToolHandlers)
+            .resolve(UNTRACKED)
+            .processToolCallEntry(result);
 
     assertThat(entry.extractedDocuments()).containsExactly(document);
   }
