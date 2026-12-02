@@ -119,9 +119,7 @@ Thin wrapper around the A2A SDK `Client`:
 ### ManagedChannelFactory
 
 Creates and tracks `io.grpc.ManagedChannel` instances with coordinated shutdown: 5-second graceful window, 2-second
-forced shutdown. Each channel connects through the HTTP proxy of `AgenticAiHttpProxySupport` for its scheme (`https`
-with TLS, `http` without), with a CONNECT tunnel and the proxy credentials. Hosts that match the non-proxy hosts
-connect directly.
+forced shutdown.
 
 ## Converter Chain
 

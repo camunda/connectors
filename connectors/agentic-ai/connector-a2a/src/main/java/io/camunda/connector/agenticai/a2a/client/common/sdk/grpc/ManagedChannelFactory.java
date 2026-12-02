@@ -22,11 +22,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Factory that creates and tracks gRPC channels, providing cleanup functionality. The channels
- * connect through the HTTP proxy configured for the scheme of the channel (https with TLS, http
- * without), unless the target host is a non-proxy host.
- */
+/** Factory that creates and tracks gRPC channels, providing cleanup functionality. */
 public class ManagedChannelFactory implements AutoCloseable {
   private final boolean useTls;
   private final AgenticAiHttpProxySupport proxySupport;
@@ -39,11 +35,7 @@ public class ManagedChannelFactory implements AutoCloseable {
   }
 
   /**
-   * Create a new channel and track it for cleanup. When a proxy is configured for the scheme of the
-   * channel, the channel connects through it, with its credentials, unless the target host is a
-   * non-proxy host. The proxy host is resolved when the channel connects, and an unresolvable host
-   * fails the connection attempt. Without a configured proxy, the channel keeps the default proxy
-   * detection of gRPC.
+   * Create a new channel and track it for cleanup.
    *
    * @param target the target address for the channel
    * @return the created channel
