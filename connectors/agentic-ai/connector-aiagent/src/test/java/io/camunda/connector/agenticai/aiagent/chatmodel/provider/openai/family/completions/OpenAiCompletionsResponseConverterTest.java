@@ -233,6 +233,39 @@ class OpenAiCompletionsResponseConverterTest {
   }
 
   @Test
+  void rejectsAToolCallWhoseArgumentsAreNotValidJson() {
+    final ChatCompletion completion =
+        completionWithFinishReason(
+            "tool_calls",
+            """
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "call_1",
+                  "type": "function",
+                  "function": {"name": "get_weather", "arguments": "{\\"city\\":"}
+                }
+              ]
+            }
+            """);
+
+    final ChatResult result = converter.toResult(completion, Duration.ofMillis(100));
+
+    assertThat(result.assistantMessage().toolCalls())
+        .singleElement()
+        .satisfies(call -> {
+          assertThat(call.id()).isEqualTo("call_1");
+          assertThat(call.arguments()).isEmpty();
+          assertThat(call.rejection())
+              .startsWith(
+                  "The arguments of this call were not valid JSON and were discarded. The"
+                      + " tool did not run. You sent: {\"city\": (parser: ");
+        });
+  }
+
+  @Test
   void keepsExplicitNullValueInToolCallArguments() {
     final ChatCompletion completion =
         completionWithFinishReason(
