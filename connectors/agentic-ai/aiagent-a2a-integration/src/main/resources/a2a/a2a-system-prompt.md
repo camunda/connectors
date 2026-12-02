@@ -14,14 +14,14 @@ Every response has a `kind` property that determines how to proceed:
 - No follow-up needed unless starting a new request
 
 ### `kind: "task"` → Ongoing Workflow
-- Contains `taskId`, `contextId`, and `status`
+- Contains `id` (the task ID), `contextId`, and `status`
 - Check `status.state` to determine next action
 - May require follow-up based on state
 
 ## Critical Fields
 
 - **`kind`**: Always check first (`"message"` or `"task"`)
-- **`taskId`**: Task identifier assigned by remote agent (in task responses only)
+- **`id`**: Task identifier assigned by remote agent (in task responses only). Send it as `taskId` when you continue the task
 - **`contextId`**: Session identifier assigned by remote agent on first response
 - **`status.state`**: Current task state (in task responses only)
 - **`contents`**: Array of content objects (in message responses)
@@ -33,7 +33,8 @@ Every response has a `kind` property that determines how to proceed:
 | State | Action                                                                              |
 |-------|-------------------------------------------------------------------------------------|
 | `input-required` | **Reuse** `taskId` + `contextId`, provide requested input in the subsequent message |
-| `completed` | Extract `artifacts`, use results. Optionally reference `taskId` in future requests  |
+| `auth-required` | **Stop.** Do **not** retry. The agent needs authorization that you cannot provide. Report `status.message`, the task `id`, and the `contextId`, so a person can authorize the agent and resume the task |
+| `completed` | Extract `artifacts`, use results. Optionally reference the task `id` in future requests  |
 | `submitted`/`working` | Stop processing. The agent didn't response in a timely manner                       |
 | `failed` | Check error details. Start **new** request (omit `taskId`) if retrying              |
 | `cancelled`/`rejected` | Stop processing. Start new request if needed                                        |
@@ -58,10 +59,10 @@ Every response has a `kind` property that determines how to proceed:
 
 ```
 Request 1:  {contents: [...]}
-Response 1: {kind: "task", taskId: "T1", contextId: "C1", status: {state: "input-required"}}
+Response 1: {kind: "task", id: "T1", contextId: "C1", status: {state: "input-required"}}
 
 Request 2:  {taskId: "T1", contextId: "C1", contents: [...]}
-Response 2: {kind: "task", taskId: "T1", contextId: "C1", status: {state: "completed"}, artifacts: [...]}
+Response 2: {kind: "task", id: "T1", contextId: "C1", status: {state: "completed"}, artifacts: [...]}
 
 Request 3:  {contextId: "C1", referenceTaskIds: ["T1"], contents: [...]}
 Response 3: {kind: "message", contextId: "C1", contents: [...]}
@@ -75,7 +76,8 @@ Response 3: {kind: "message", contextId: "C1", contents: [...]}
 
 2. **Check `status.state`**
     - `input-required`: Build continuation message with same `taskId` + `contextId`
-    - `completed`: Extract `artifacts`, `taskId` can be used for potential future reference
+    - `auth-required`: Stop. Do not retry. Report `status.message`, the task `id`, and the `contextId`
+    - `completed`: Extract `artifacts`, the task `id` can be used for potential future reference
     - `failed`/`cancelled`/`rejected`: Handle error, start new request if needed
     - `submitted`/`working`: Stop processing
 

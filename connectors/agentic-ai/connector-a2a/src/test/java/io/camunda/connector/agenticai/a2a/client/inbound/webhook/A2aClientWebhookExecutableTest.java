@@ -16,14 +16,17 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.net.HttpHeaders;
 import com.google.common.net.MediaType;
-import io.a2a.spec.Task;
-import io.camunda.connector.agenticai.a2a.client.common.convert.A2aSdkObjectConverter;
+import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus.TaskState;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkAgentCard;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClient;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactory;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotification;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotificationParser;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.api.inbound.InboundConnectorContext;
 import io.camunda.connector.api.inbound.webhook.MappedHttpRequest;
@@ -74,24 +77,29 @@ class A2aClientWebhookExecutableTest {
       """;
 
   private A2aClientWebhookExecutable webhookExecutable;
+  private A2aTaskNotificationParser taskNotificationParser;
+  private A2aAgentCardFetcher agentCardFetcher;
+  private A2aSdkClientFactory clientFactory;
 
   @BeforeEach
   void beforeEach() {
-    A2aSdkObjectConverter a2aSdkObjectConverter = mock(A2aSdkObjectConverter.class);
-    webhookExecutable = new A2aClientWebhookExecutable(a2aSdkObjectConverter, new ObjectMapper());
+    taskNotificationParser = mock(A2aTaskNotificationParser.class);
+    agentCardFetcher = mock(A2aAgentCardFetcher.class);
+    clientFactory = mock(A2aSdkClientFactory.class);
+    webhookExecutable =
+        new A2aClientWebhookExecutable(taskNotificationParser, agentCardFetcher, clientFactory);
 
     lenient()
-        .when(a2aSdkObjectConverter.convert(any(Task.class)))
-        .thenAnswer(invocation -> {
-          Task task = invocation.getArgument(0);
-          return new A2aTask(
-              task.getId(),
-              task.getContextId(),
-              new A2aTaskStatus(TaskState.WORKING, null, null),
-              Map.of("key1", "value1", "key2", "value2"),
-              List.of(),
-              List.of());
-        });
+        .when(taskNotificationParser.parse(any(byte[].class)))
+        .thenReturn(
+            new A2aTaskNotification.TaskNotification(
+                new A2aTask(
+                    "task-123",
+                    "ctx-123",
+                    new A2aTaskStatus(TaskState.WORKING, null, null),
+                    Map.of("key1", "value1", "key2", "value2"),
+                    List.of(),
+                    List.of())));
   }
 
   @Test
@@ -139,6 +147,8 @@ class A2aClientWebhookExecutableTest {
 
     WebhookProcessingPayload payload = mock(WebhookProcessingPayload.class);
     when(payload.rawBody()).thenReturn("invalid json".getBytes(StandardCharsets.UTF_8));
+    when(taskNotificationParser.parse(any(byte[].class)))
+        .thenThrow(new IllegalArgumentException("Invalid A2A task notification"));
 
     webhookExecutable.activate(ctx);
 
@@ -884,5 +894,199 @@ class A2aClientWebhookExecutableTest {
     MappedHttpRequest request = result.request();
     assertThat(request.headers()).isEqualTo(headers);
     assertThat(request.params()).isEqualTo(params);
+  }
+
+  // --- every push event of a 1.0 agent
+
+  private static final Map<String, Object> CONNECTION =
+      Map.of(
+          "url",
+          "https://agent.example.com",
+          "authentication",
+          Map.of("type", "bearer", "token", "agent-token"));
+
+  private InboundConnectorContext activeContextWithConnection() {
+    return InboundConnectorContextBuilder.create()
+        .properties(
+            Map.of(
+                "inbound",
+                Map.of(
+                    "context",
+                    "a2aWebhookContext",
+                    "clientResponse",
+                    "=task",
+                    "connection",
+                    CONNECTION,
+                    "auth",
+                    Map.of("type", "NONE"))))
+        .build();
+  }
+
+  private WebhookProcessingPayload anyPayload() {
+    WebhookProcessingPayload payload = mock(WebhookProcessingPayload.class);
+    when(payload.headers()).thenReturn(Map.of());
+    when(payload.rawBody()).thenReturn("{}".getBytes(StandardCharsets.UTF_8));
+    return payload;
+  }
+
+  private void pushes(A2aTaskNotification notification) {
+    when(taskNotificationParser.parse(any(byte[].class))).thenReturn(notification);
+  }
+
+  private static A2aTaskStatus status(TaskState state) {
+    return new A2aTaskStatus(state, null, null);
+  }
+
+  @Test
+  void aWorkingStatusUpdateIsNotLoadedAndStaysNonFinal() {
+    pushes(
+        new A2aTaskNotification.StatusUpdateNotification("t-1", "c-1", status(TaskState.WORKING)));
+    webhookExecutable.activate(activeContextWithConnection());
+
+    var body = (A2aTask) webhookExecutable.triggerWebhook(anyPayload()).request().body();
+
+    assertThat(body.id()).isEqualTo("t-1");
+    assertThat(body.status().state()).isEqualTo(TaskState.WORKING);
+    org.mockito.Mockito.verifyNoInteractions(agentCardFetcher, clientFactory);
+  }
+
+  @Test
+  void aFinalStatusUpdateLoadsTheFullTaskWithTheArtifacts() {
+    final var fullTask =
+        A2aTask.builder()
+            .id("t-1")
+            .contextId("c-1")
+            .status(status(TaskState.COMPLETED))
+            .artifacts(List.of())
+            .build();
+    final var card = new A2aSdkAgentCard(mock(org.a2aproject.sdk.spec.AgentCard.class));
+    final var client = mock(A2aSdkClient.class);
+    when(agentCardFetcher.fetchAgentCardRaw(any())).thenReturn(card);
+    when(clientFactory.buildClient(any(), any(), any())).thenReturn(client);
+    when(client.getTask("t-1", 3)).thenReturn(fullTask);
+    pushes(
+        new A2aTaskNotification.StatusUpdateNotification(
+            "t-1", "c-1", status(TaskState.COMPLETED)));
+    webhookExecutable.activate(activeContextWithConnection());
+
+    var body = (A2aTask) webhookExecutable.triggerWebhook(anyPayload()).request().body();
+
+    assertThat(body).isSameAs(fullTask);
+    org.mockito.Mockito.verify(agentCardFetcher)
+        .fetchAgentCardRaw(
+            org.mockito.ArgumentMatchers.argThat(c ->
+                "https://agent.example.com".equals(c.url())
+                    && c.authentication()
+                        instanceof
+                        io.camunda.connector.agenticai.a2a.client.common.model.auth
+                            .BearerAuthentication));
+  }
+
+  @Test
+  void anInterruptedStatusUpdateLoadsTheTaskToo() {
+    final var fullTask =
+        A2aTask.builder()
+            .id("t-1")
+            .contextId("c-1")
+            .status(status(TaskState.AUTH_REQUIRED))
+            .build();
+    final var client = mock(A2aSdkClient.class);
+    when(agentCardFetcher.fetchAgentCardRaw(any()))
+        .thenReturn(new A2aSdkAgentCard(mock(org.a2aproject.sdk.spec.AgentCard.class)));
+    when(clientFactory.buildClient(any(), any(), any())).thenReturn(client);
+    when(client.getTask("t-1", 3)).thenReturn(fullTask);
+    pushes(
+        new A2aTaskNotification.StatusUpdateNotification(
+            "t-1", "c-1", status(TaskState.AUTH_REQUIRED)));
+    webhookExecutable.activate(activeContextWithConnection());
+
+    assertThat(webhookExecutable.triggerWebhook(anyPayload()).request().body()).isSameAs(fullTask);
+  }
+
+  @Test
+  void whenTheTaskCannotBeLoadedTheStatusIsCorrelatedWithAMarkerAfterBoundedRetries() {
+    when(agentCardFetcher.fetchAgentCardRaw(any())).thenThrow(new RuntimeException("agent down"));
+    pushes(
+        new A2aTaskNotification.StatusUpdateNotification(
+            "t-1", "c-1", status(TaskState.COMPLETED)));
+    webhookExecutable.activate(activeContextWithConnection());
+
+    var body = (A2aTask) webhookExecutable.triggerWebhook(anyPayload()).request().body();
+
+    assertThat(body.id()).isEqualTo("t-1");
+    assertThat(body.status().state()).isEqualTo(TaskState.COMPLETED);
+    assertThat(body.metadata())
+        .containsEntry(A2aClientWebhookExecutable.ARTIFACTS_MISSING_KEY, true);
+    org.mockito.Mockito.verify(agentCardFetcher, org.mockito.Mockito.times(3))
+        .fetchAgentCardRaw(any());
+  }
+
+  @Test
+  void withoutAServerUrlTheStatusIsCorrelatedWithoutLoading() {
+    pushes(
+        new A2aTaskNotification.StatusUpdateNotification(
+            "t-1", "c-1", status(TaskState.COMPLETED)));
+    webhookExecutable.activate(
+        InboundConnectorContextBuilder.create()
+            .properties(
+                Map.of(
+                    "inbound",
+                    Map.of(
+                        "context", "a2aWebhookContext",
+                        "clientResponse", "=task",
+                        "auth", Map.of("type", "NONE"))))
+            .build());
+
+    var body = (A2aTask) webhookExecutable.triggerWebhook(anyPayload()).request().body();
+
+    assertThat(body.status().state()).isEqualTo(TaskState.COMPLETED);
+    assertThat(body.metadata())
+        .containsEntry(A2aClientWebhookExecutable.ARTIFACTS_MISSING_KEY, true);
+    org.mockito.Mockito.verifyNoInteractions(agentCardFetcher, clientFactory);
+  }
+
+  @Test
+  void aConfigurationErrorFailsThePushAndIsNotRetried() {
+    when(agentCardFetcher.fetchAgentCardRaw(any()))
+        .thenThrow(
+            new io.camunda.connector.api.error.ConnectorException(
+                "A2A_CLIENT_AGENT_CARD_HOST_MISMATCH", "host differs"));
+    pushes(
+        new A2aTaskNotification.StatusUpdateNotification(
+            "t-1", "c-1", status(TaskState.COMPLETED)));
+    webhookExecutable.activate(activeContextWithConnection());
+
+    assertThatThrownBy(() -> webhookExecutable.triggerWebhook(anyPayload()))
+        .isInstanceOf(io.camunda.connector.api.error.ConnectorException.class)
+        .hasMessageContaining("host differs");
+    org.mockito.Mockito.verify(agentCardFetcher, org.mockito.Mockito.times(1))
+        .fetchAgentCardRaw(any());
+  }
+
+  @Test
+  void anArtifactUpdateIsAcknowledgedAsANonFinalTask() {
+    pushes(new A2aTaskNotification.ArtifactUpdateNotification("t-1", "c-1"));
+    webhookExecutable.activate(activeContextWithConnection());
+
+    var body = (A2aTask) webhookExecutable.triggerWebhook(anyPayload()).request().body();
+
+    assertThat(body.id()).isEqualTo("t-1");
+    assertThat(body.status().state().isSubmittedOrWorking()).isTrue();
+  }
+
+  @Test
+  void aMessageIsCorrelatedAsAMessage() {
+    final var message =
+        io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage.builder()
+            .role(
+                io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage.Role.AGENT)
+            .messageId("m-1")
+            .contextId("c-1")
+            .contents(List.of())
+            .build();
+    pushes(new A2aTaskNotification.MessageNotification(message));
+    webhookExecutable.activate(activeContextWithConnection());
+
+    assertThat(webhookExecutable.triggerWebhook(anyPayload()).request().body()).isSameAs(message);
   }
 }

@@ -18,7 +18,7 @@
   <packaging>jar</packaging>
 
   <properties>
-    <version.a2asdk>0.3.3.Final</version.a2asdk>
+    <version.a2asdk>1.5.0.Final</version.a2asdk>
   </properties>
 
   <licenses>
@@ -84,42 +84,48 @@
 
     <!-- A2A Java SDK -->
     <dependency>
-      <groupId>io.github.a2asdk</groupId>
-      <artifactId>a2a-java-sdk-common</artifactId>
+      <groupId>org.a2aproject.sdk</groupId>
+      <artifactId>a2a-java-sdk-jsonrpc-common</artifactId>
       <version>${version.a2asdk}</version>
     </dependency>
     <dependency>
-      <groupId>io.github.a2asdk</groupId>
+      <groupId>org.a2aproject.sdk</groupId>
       <artifactId>a2a-java-sdk-spec</artifactId>
       <version>${version.a2asdk}</version>
     </dependency>
     <dependency>
-      <groupId>io.github.a2asdk</groupId>
+      <groupId>org.a2aproject.sdk</groupId>
       <artifactId>a2a-java-sdk-http-client</artifactId>
       <version>${version.a2asdk}</version>
     </dependency>
     <dependency>
-      <groupId>io.github.a2asdk</groupId>
+      <groupId>org.a2aproject.sdk</groupId>
       <artifactId>a2a-java-sdk-client</artifactId>
       <version>${version.a2asdk}</version>
     </dependency>
     <dependency>
-      <groupId>io.github.a2asdk</groupId>
+      <groupId>org.a2aproject.sdk</groupId>
       <artifactId>a2a-java-sdk-client-transport-spi</artifactId>
       <version>${version.a2asdk}</version>
     </dependency>
     <dependency>
-      <groupId>io.github.a2asdk</groupId>
+      <groupId>org.a2aproject.sdk</groupId>
       <artifactId>a2a-java-sdk-client-transport-grpc</artifactId>
       <version>${version.a2asdk}</version>
     </dependency>
     <dependency>
-      <groupId>io.github.a2asdk</groupId>
+      <groupId>org.a2aproject.sdk</groupId>
+      <artifactId>a2a-java-sdk-spec-grpc</artifactId>
+      <version>${version.a2asdk}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.a2aproject.sdk</groupId>
       <artifactId>a2a-java-sdk-client-transport-rest</artifactId>
       <version>${version.a2asdk}</version>
     </dependency>
     <dependency>
-      <groupId>io.github.a2asdk</groupId>
+      <groupId>org.a2aproject.sdk</groupId>
       <artifactId>a2a-java-sdk-client-transport-jsonrpc</artifactId>
       <version>${version.a2asdk}</version>
     </dependency>
@@ -267,7 +273,7 @@
               <generateHybridTemplates>false</generateHybridTemplates>
               <writeMetaInfFileGeneration>false</writeMetaInfFileGeneration>
               <features>
-                <ACKNOWLEDGEMENT_STRATEGY_SELECTION>false</ACKNOWLEDGEMENT_STRATEGY_SELECTION>
+                <ACKNOWLEDGEMENT_STRATEGY_SELECTION>true</ACKNOWLEDGEMENT_STRATEGY_SELECTION>
                 <INBOUND_DEDUPLICATION>true</INBOUND_DEDUPLICATION>
               </features>
             </connector>

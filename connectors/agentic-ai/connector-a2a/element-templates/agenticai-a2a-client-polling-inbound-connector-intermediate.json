@@ -4,7 +4,7 @@
   "id" : "io.camunda.connectors.agenticai.a2a.client.polling.intermediate.v0",
   "description" : "Agent-to-Agent (A2A) polling inbound connector. Supports polling asynchronous tasks, but can also directly correlate messages and synchronously completed tasks.",
   "documentationRef" : "https://docs.camunda.io/docs/8.10/components/early-access/alpha/a2a-client/a2a-client-polling-connector/",
-  "version" : 0,
+  "version" : 1,
   "category" : {
     "id" : "aiTools",
     "name" : "AI Tools"
@@ -20,6 +20,9 @@
   "groups" : [ {
     "id" : "connection",
     "label" : "Connection"
+  }, {
+    "id" : "authentication",
+    "label" : "Authentication"
   }, {
     "id" : "clientResponse",
     "label" : "Client Response"
@@ -47,7 +50,7 @@
     "label" : "Output mapping"
   } ],
   "properties" : [ {
-    "value" : "io.camunda.agenticai:a2aclient:polling:0",
+    "value" : "io.camunda.agenticai:a2aclient:polling:1",
     "binding" : {
       "name" : "inbound.type",
       "type" : "zeebe:property"
@@ -78,6 +81,270 @@
     "binding" : {
       "name" : "data.connection.agentCardLocation",
       "type" : "zeebe:property"
+    },
+    "type" : "String"
+  }, {
+    "id" : "data.connection.authenticateAgentCardRequest",
+    "label" : "Authenticate Agent Card request",
+    "description" : "Send the credentials when the Agent Card is fetched. Use this when a gateway protects the card.",
+    "optional" : true,
+    "value" : false,
+    "feel" : "static",
+    "group" : "connection",
+    "binding" : {
+      "name" : "data.connection.authenticateAgentCardRequest",
+      "type" : "zeebe:property"
+    },
+    "type" : "Boolean"
+  }, {
+    "id" : "data.connection.additionalTrustedHosts",
+    "label" : "Additional trusted hosts",
+    "description" : "Hosts besides the server URL host that may receive credentials, as a list. Use this when the Agent Card declares an interface on another host.",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "connection",
+    "binding" : {
+      "name" : "data.connection.additionalTrustedHosts",
+      "type" : "zeebe:property"
+    },
+    "tooltip" : "The client sends credentials only to interfaces on the host of the server URL. For a split deployment, list the other hosts here, for example <code>[\"grpc.example.com\"]</code>.",
+    "type" : "String"
+  }, {
+    "id" : "data.connection.authentication.type",
+    "label" : "Type",
+    "description" : "Choose the authentication type. Select 'None' if no authentication is necessary.",
+    "value" : "noAuth",
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.type",
+      "type" : "zeebe:property"
+    },
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "None",
+      "value" : "noAuth"
+    }, {
+      "name" : "Basic",
+      "value" : "basic"
+    }, {
+      "name" : "Bearer token",
+      "value" : "bearer"
+    }, {
+      "name" : "API key",
+      "value" : "apiKey"
+    }, {
+      "name" : "OAuth 2.0 client credentials",
+      "value" : "oauth-client-credentials-flow"
+    } ]
+  }, {
+    "id" : "data.connection.authentication.username",
+    "label" : "Username",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.username",
+      "type" : "zeebe:property"
+    },
+    "condition" : {
+      "property" : "data.connection.authentication.type",
+      "equals" : "basic",
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "data.connection.authentication.password",
+    "label" : "Password",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.password",
+      "type" : "zeebe:property"
+    },
+    "condition" : {
+      "property" : "data.connection.authentication.type",
+      "equals" : "basic",
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "data.connection.authentication.token",
+    "label" : "Bearer token",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.token",
+      "type" : "zeebe:property"
+    },
+    "condition" : {
+      "property" : "data.connection.authentication.type",
+      "equals" : "bearer",
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "data.connection.authentication.name",
+    "label" : "API key name",
+    "description" : "The name of the header.",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.name",
+      "type" : "zeebe:property"
+    },
+    "condition" : {
+      "property" : "data.connection.authentication.type",
+      "equals" : "apiKey",
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "data.connection.authentication.value",
+    "label" : "API key value",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.value",
+      "type" : "zeebe:property"
+    },
+    "condition" : {
+      "property" : "data.connection.authentication.type",
+      "equals" : "apiKey",
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "data.connection.authentication.oauthTokenEndpoint",
+    "label" : "OAuth 2.0 token endpoint",
+    "description" : "The OAuth token endpoint.",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=|(http://|https://|secrets|\\{\\{).*$)",
+        "message" : "Must be a http(s) URL"
+      }
+    },
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.oauthTokenEndpoint",
+      "type" : "zeebe:property"
+    },
+    "condition" : {
+      "property" : "data.connection.authentication.type",
+      "equals" : "oauth-client-credentials-flow",
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "data.connection.authentication.clientId",
+    "label" : "Client ID",
+    "description" : "Your application's client ID from the OAuth client.",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.clientId",
+      "type" : "zeebe:property"
+    },
+    "condition" : {
+      "property" : "data.connection.authentication.type",
+      "equals" : "oauth-client-credentials-flow",
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "data.connection.authentication.clientSecret",
+    "label" : "Client secret",
+    "description" : "Your application's client secret from the OAuth client.",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.clientSecret",
+      "type" : "zeebe:property"
+    },
+    "condition" : {
+      "property" : "data.connection.authentication.type",
+      "equals" : "oauth-client-credentials-flow",
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "data.connection.authentication.audience",
+    "label" : "Audience",
+    "description" : "The unique identifier of the target API you want to access.",
+    "optional" : true,
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.audience",
+      "type" : "zeebe:property"
+    },
+    "condition" : {
+      "property" : "data.connection.authentication.type",
+      "equals" : "oauth-client-credentials-flow",
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "data.connection.authentication.clientAuthentication",
+    "label" : "Client authentication",
+    "description" : "Send client ID and client secret as Basic Auth request in the header, or as client credentials in the request body.",
+    "optional" : false,
+    "value" : "BASIC_AUTH_HEADER",
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.clientAuthentication",
+      "type" : "zeebe:property"
+    },
+    "condition" : {
+      "property" : "data.connection.authentication.type",
+      "equals" : "oauth-client-credentials-flow",
+      "type" : "simple"
+    },
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "Send as Basic Auth header",
+      "value" : "BASIC_AUTH_HEADER"
+    }, {
+      "name" : "Send client credentials in body",
+      "value" : "CREDENTIALS_BODY"
+    } ]
+  }, {
+    "id" : "data.connection.authentication.scopes",
+    "label" : "Scopes",
+    "description" : "The scopes which you want to request authorization for, for example read:contacts.",
+    "optional" : true,
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.connection.authentication.scopes",
+      "type" : "zeebe:property"
+    },
+    "condition" : {
+      "property" : "data.connection.authentication.type",
+      "equals" : "oauth-client-credentials-flow",
+      "type" : "simple"
     },
     "type" : "String"
   }, {
