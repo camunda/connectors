@@ -11,6 +11,7 @@ import static io.camunda.connector.agenticai.a2a.client.common.A2aErrorCodes.ERR
 import static io.camunda.connector.inbound.signature.HMACSwitchCustomerChoice.enabled;
 
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
+import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
@@ -44,6 +45,7 @@ import io.camunda.connector.generator.java.annotation.ElementTemplate.PropertyGr
 import io.camunda.connector.inbound.authorization.AuthorizationResult.Failure;
 import io.camunda.connector.inbound.authorization.WebhookAuthorizationHandler;
 import io.camunda.connector.inbound.model.HMACScope;
+import io.camunda.connector.inbound.model.WebhookAuthorization;
 import io.camunda.connector.inbound.signature.HMACVerifier;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
@@ -80,8 +82,13 @@ import org.slf4j.LoggerFactory;
           id = "authentication",
           label = "Authentication",
           tooltip = "How the webhook authenticates when it loads the task from the remote agent."),
+      @PropertyGroup(id = "advanced", label = "Advanced", openByDefault = false),
       @PropertyGroup(id = "hmac", label = "HMAC verification"),
-      @PropertyGroup(id = "authorization", label = "Authorization")
+      @PropertyGroup(
+          id = "authorization",
+          label = "Authorization",
+          tooltip =
+              "With the type None, the webhook accepts only the credentials that the runtime derives from the Webhook ID, when the webhook secret of the runtime is set. Select another type to use your own credentials.")
     },
     elementTypes = {
       @ConnectorElementType(
@@ -114,6 +121,7 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
   private final A2aTaskNotificationParser taskNotificationParser;
   private final A2aAgentCardFetcher agentCardFetcher;
   private final A2aSdkClientFactory clientFactory;
+  private final A2aWebhookCallbackSettings callbackSettings;
 
   @Nullable private A2aWebhookProperties props;
   @Nullable private WebhookAuthorizationHandler<?> authChecker;
@@ -124,9 +132,22 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
       A2aTaskNotificationParser taskNotificationParser,
       A2aAgentCardFetcher agentCardFetcher,
       A2aSdkClientFactory clientFactory) {
+    this(
+        taskNotificationParser,
+        agentCardFetcher,
+        clientFactory,
+        A2aWebhookCallbackSettings.unconfigured());
+  }
+
+  public A2aClientWebhookExecutable(
+      A2aTaskNotificationParser taskNotificationParser,
+      A2aAgentCardFetcher agentCardFetcher,
+      A2aSdkClientFactory clientFactory,
+      A2aWebhookCallbackSettings callbackSettings) {
     this.taskNotificationParser = taskNotificationParser;
     this.agentCardFetcher = agentCardFetcher;
     this.clientFactory = clientFactory;
+    this.callbackSettings = callbackSettings;
   }
 
   @Override
@@ -137,7 +158,7 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
     rejectInvalidHmacTimestampHeader(props);
     rejectInvalidHmacTolerance(props);
     rejectUnsupportedHmacScopeCombination(props);
-    authChecker = WebhookAuthorizationHandler.getHandlerForAuth(props.auth());
+    authChecker = WebhookAuthorizationHandler.getHandlerForAuth(effectiveAuthorization(props));
     hmacVerifier =
         new HMACVerifier(
             props.hmacScopes(),
@@ -147,6 +168,19 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
             props.hmacTimestampHeader(),
             props.hmacTolerance());
     context.reportHealth(Health.up());
+  }
+
+  /**
+   * With the authorization type None and a runtime webhook secret, the webhook accepts only the
+   * credentials that the outbound connector derived from the same secret and the Webhook ID. An
+   * explicit authorization type of the modeler wins.
+   */
+  private WebhookAuthorization effectiveAuthorization(A2aWebhookProperties properties) {
+    if (properties.auth() instanceof WebhookAuthorization.None && callbackSettings.hasSecret()) {
+      final var credentials = callbackSettings.credentialsFor(properties.context());
+      return new WebhookAuthorization.BasicAuth(credentials.username(), credentials.password());
+    }
+    return properties.auth();
   }
 
   /**

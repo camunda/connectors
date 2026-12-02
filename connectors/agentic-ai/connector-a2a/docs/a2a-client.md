@@ -205,7 +205,7 @@ A2A Client Webhook (intermediate catch event) → waits for callback
 Result correlation
 ```
 
-- Outbound configures push notifications on SDK client: `webhookUrl`, `token`, credentials
+- Outbound configures push notifications on SDK client. `A2aPushNotificationResolver` decides the callback URL, the token, and the credentials (see below).
 - `A2aClientWebhookExecutable` receives the POST, verifies the optional HMAC and the webhook authorization, and parses the event
 - A task or a message correlates as it is. A message correlates on its `taskId`.
 - A status update has no artifacts. For a final or interrupted state, the webhook loads the full task with the A2A operation GetTask, using the
@@ -215,6 +215,24 @@ Result correlation
   `artifactsMissing: true`. A process can branch on this marker.
 - An artifact update becomes a task in the state `working`. With the default activation condition and
   `consumeUnmatchedEvents`, the runtime answers it with HTTP 2xx and drops it.
+
+### Webhook callback settings
+
+A modeler enters a Webhook ID on the outbound task and the same Webhook ID on the webhook element. The runtime derives the rest.
+
+| Runtime property                                           | Meaning                                                                       |
+|------------------------------------------------------------|-------------------------------------------------------------------------------|
+| `camunda.connector.agenticai.a2a.client.webhook.base-url`  | The public URL under which the runtime serves inbound webhooks, up to `/inbound` |
+| `camunda.connector.agenticai.a2a.client.webhook.secret`    | A secret that the outbound and the webhook connector share                    |
+
+- `A2aWebhookCallbackSettings` builds the callback URL as `base-url` plus `/` plus the Webhook ID.
+- It derives the Basic password and the push token with HMAC-SHA256 over the secret and the Webhook ID. The user name is `a2a`.
+- The remote agent receives these credentials in the push notification configuration and sends them back with each callback.
+- With the authorization type None and a configured secret, the webhook accepts only the derived credentials. An explicit authorization type of the modeler wins.
+- The advanced fields Webhook URL, Token, Authentication schemes, and Authentication credentials replace the matching derived value.
+- Without a Webhook ID, a Webhook URL alone keeps the earlier behavior, with the credentials of the modeler.
+- A Webhook ID without the secret fails the send with the error code `A2A_CLIENT_WEBHOOK_NOT_CONFIGURED`.
+- Every runtime replica must use the same secret, because any replica can receive the callback.
 
 ## Authentication
 

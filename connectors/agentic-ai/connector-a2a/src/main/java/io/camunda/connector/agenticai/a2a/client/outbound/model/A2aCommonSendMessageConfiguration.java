@@ -17,13 +17,14 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.time.Duration;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 public record A2aCommonSendMessageConfiguration(
     @Valid @NotNull
         A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode responseRetrievalMode,
     @PositiveOrZero
         @TemplateProperty(
-            group = "operation",
+            group = "advanced",
             label = "History length",
             description = "The number of recent messages to retrieve.",
             tooltip =
@@ -33,7 +34,7 @@ public record A2aCommonSendMessageConfiguration(
             defaultValue = "3")
         Integer historyLength,
     @TemplateProperty(
-            group = "operation",
+            group = "advanced",
             label = "Response timeout",
             description = "An ISO-8601 duration, for example <code>PT1M</code>.",
             tooltip = "How long to wait for the response of the remote agent.",
@@ -55,7 +56,7 @@ public record A2aCommonSendMessageConfiguration(
       name = "type",
       description = "How to receive the final response from the remote agent.",
       tooltip =
-          "Synchronous waits for the response in the same step. Asynchronous returns the task at once, and the polling or webhook connector receives the result.",
+          "Synchronous waits for the response in the same step. Asynchronous returns the task at once. Enter a Webhook ID to receive the result with the webhook connector, or leave it empty to use the polling connector.",
       defaultValue = A2aResponseRetrievalMode.Synchronous.SYNCHRONOUS_ID)
   public sealed interface A2aResponseRetrievalMode {
     @TemplateSubType(id = Synchronous.SYNCHRONOUS_ID, label = "Synchronous")
@@ -68,31 +69,40 @@ public record A2aCommonSendMessageConfiguration(
     record Asynchronous(
         @TemplateProperty(
                 group = "operation",
-                label = "Webhook URL",
-                description = "The URL where the remote agent sends the response.",
+                label = "Webhook ID",
+                description = "Must match the Webhook ID of the A2A webhook element.",
                 tooltip =
-                    "Optional. Leave it empty to read the task with the polling connector instead.",
+                    "Leave it empty to read the task with the polling connector instead. The runtime builds the callback URL and the credentials from this ID.",
+                feel = FeelMode.optional,
+                optional = true)
+            @Nullable String webhookId,
+        @TemplateProperty(
+                group = "advanced",
+                label = "Webhook URL",
+                description = "Replaces the URL built from the Webhook ID.",
+                tooltip =
+                    "Use this when the remote agent reaches the webhook under another URL than the runtime base URL.",
                 feel = FeelMode.optional,
                 optional = true)
             String webhookUrl,
         @TemplateProperty(
-                group = "operation",
+                group = "advanced",
                 label = "Token",
-                description = "A unique token to validate incoming notifications.",
+                description = "Replaces the token derived from the runtime secret.",
                 feel = FeelMode.optional,
                 optional = true)
             String token,
         @TemplateProperty(
-                group = "operation",
+                group = "advanced",
                 label = "Authentication schemes",
-                description = "A list of authentication schemes required by the webhook.",
+                description = "Replaces the scheme <code>Basic</code> of the derived credentials.",
                 feel = FeelMode.required,
                 optional = true)
             List<String> authenticationSchemes,
         @TemplateProperty(
-                group = "operation",
+                group = "advanced",
                 label = "Authentication credentials",
-                description = "Credentials to authenticate the webhook request.",
+                description = "Replaces the credentials derived from the runtime secret.",
                 feel = FeelMode.optional,
                 optional = true)
             String credentials)
@@ -106,8 +116,18 @@ public record A2aCommonSendMessageConfiguration(
         }
       }
 
+      /** Creates a webhook with a full URL and explicit credentials, without a Webhook ID. */
+      public Asynchronous(
+          String webhookUrl, String token, List<String> authenticationSchemes, String credentials) {
+        this(null, webhookUrl, token, authenticationSchemes, credentials);
+      }
+
+      public boolean hasWebhookId() {
+        return webhookId != null && !webhookId.isBlank();
+      }
+
       public boolean hasWebhook() {
-        return webhookUrl != null && !webhookUrl.isBlank();
+        return hasWebhookId() || (webhookUrl != null && !webhookUrl.isBlank());
       }
     }
   }

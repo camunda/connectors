@@ -48,6 +48,7 @@ public record A2aWebhookProperties(
             description =
                 "The response returned by the A2A client connector. Should contain a task.",
             binding = @TemplateProperty.PropertyBinding(name = "clientResponse"),
+            defaultValue = "=agentResponse",
             feel = FeelMode.required)
         @NotBlank
         @FEEL

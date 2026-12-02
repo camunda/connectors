@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.a2a.client.outbound.configuration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
+import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactory;
 import io.camunda.connector.agenticai.a2a.client.outbound.A2aClientOutboundConnectorFunction;
@@ -15,6 +16,7 @@ import io.camunda.connector.agenticai.a2a.client.outbound.A2aClientRequestHandle
 import io.camunda.connector.agenticai.a2a.client.outbound.A2aClientRequestHandlerImpl;
 import io.camunda.connector.agenticai.a2a.client.outbound.A2aMessageSender;
 import io.camunda.connector.agenticai.a2a.client.outbound.A2aMessageSenderImpl;
+import io.camunda.connector.agenticai.a2a.client.outbound.A2aPushNotificationResolver;
 import io.camunda.connector.runtime.annotation.ConnectorsObjectMapper;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
@@ -32,8 +34,17 @@ import org.springframework.context.annotation.Scope;
 public class A2aClientOutboundConnectorConfiguration {
   @Bean
   @ConditionalOnMissingBean
-  public A2aMessageSender a2aMessageSender(A2aSdkClientFactory a2ASdkClientFactory) {
-    return new A2aMessageSenderImpl(a2ASdkClientFactory);
+  public A2aPushNotificationResolver a2aPushNotificationResolver(
+      A2aWebhookCallbackSettings webhookCallbackSettings) {
+    return new A2aPushNotificationResolver(webhookCallbackSettings);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public A2aMessageSender a2aMessageSender(
+      A2aSdkClientFactory a2ASdkClientFactory,
+      A2aPushNotificationResolver pushNotificationResolver) {
+    return new A2aMessageSenderImpl(a2ASdkClientFactory, pushNotificationResolver);
   }
 
   @Bean
@@ -41,8 +52,10 @@ public class A2aClientOutboundConnectorConfiguration {
   public A2aClientRequestHandler a2aClientRequestHandler(
       A2aAgentCardFetcher agentCardFetcher,
       A2aMessageSender a2aMessageSender,
-      @ConnectorsObjectMapper ObjectMapper objectMapper) {
-    return new A2aClientRequestHandlerImpl(agentCardFetcher, a2aMessageSender, objectMapper);
+      @ConnectorsObjectMapper ObjectMapper objectMapper,
+      A2aPushNotificationResolver pushNotificationResolver) {
+    return new A2aClientRequestHandlerImpl(
+        agentCardFetcher, a2aMessageSender, objectMapper, pushNotificationResolver);
   }
 
   @Bean

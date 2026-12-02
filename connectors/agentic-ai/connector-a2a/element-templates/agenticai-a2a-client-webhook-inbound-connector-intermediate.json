@@ -32,11 +32,16 @@
     "label" : "Authentication",
     "tooltip" : "How the webhook authenticates when it loads the task from the remote agent."
   }, {
+    "id" : "advanced",
+    "label" : "Advanced",
+    "openByDefault" : false
+  }, {
     "id" : "hmac",
     "label" : "HMAC verification"
   }, {
     "id" : "authorization",
-    "label" : "Authorization"
+    "label" : "Authorization",
+    "tooltip" : "With the type None, the webhook accepts only the credentials that the runtime derives from the Webhook ID, when the webhook secret of the runtime is set. Select another type to use your own credentials."
   }, {
     "id" : "activation",
     "label" : "Activation"
@@ -83,6 +88,7 @@
     "label" : "A2A Client Response",
     "description" : "The response returned by the A2A client connector. Should contain a task.",
     "optional" : false,
+    "value" : "=agentResponse",
     "constraints" : {
       "notEmpty" : true
     },
@@ -115,47 +121,6 @@
       "name" : "inbound.connection.url",
       "type" : "zeebe:property"
     },
-    "type" : "String"
-  }, {
-    "id" : "inbound.connection.agentCardLocation",
-    "label" : "Custom agent card path",
-    "description" : "Relative to the server URL.",
-    "optional" : true,
-    "feel" : "optional",
-    "group" : "connection",
-    "binding" : {
-      "name" : "inbound.connection.agentCardLocation",
-      "type" : "zeebe:property"
-    },
-    "tooltip" : "The path of the agent card, relative to the A2A server URL. Leave it empty to use the standard path.",
-    "placeholder" : ".well-known/agent-card.json",
-    "type" : "String"
-  }, {
-    "id" : "inbound.connection.authenticateAgentCardRequest",
-    "label" : "Authenticate Agent Card request",
-    "description" : "Send the credentials with the Agent Card request.",
-    "optional" : true,
-    "value" : false,
-    "feel" : "static",
-    "group" : "connection",
-    "binding" : {
-      "name" : "inbound.connection.authenticateAgentCardRequest",
-      "type" : "zeebe:property"
-    },
-    "tooltip" : "Turn this on when a gateway protects the Agent Card.",
-    "type" : "Boolean"
-  }, {
-    "id" : "inbound.connection.additionalTrustedHosts",
-    "label" : "Additional trusted hosts",
-    "description" : "Hosts besides the server URL host that may receive credentials.",
-    "optional" : true,
-    "feel" : "required",
-    "group" : "connection",
-    "binding" : {
-      "name" : "inbound.connection.additionalTrustedHosts",
-      "type" : "zeebe:property"
-    },
-    "tooltip" : "The client sends credentials only to interfaces on the host of the server URL. Use this when the Agent Card declares an interface on another host, for example <code>[\"grpc.example.com\"]</code>.",
     "type" : "String"
   }, {
     "id" : "inbound.connection.authentication.type",
@@ -394,6 +359,47 @@
       "equals" : "oauth-client-credentials-flow",
       "type" : "simple"
     },
+    "type" : "String"
+  }, {
+    "id" : "inbound.connection.agentCardLocation",
+    "label" : "Custom agent card path",
+    "description" : "Relative to the server URL.",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "advanced",
+    "binding" : {
+      "name" : "inbound.connection.agentCardLocation",
+      "type" : "zeebe:property"
+    },
+    "tooltip" : "The path of the agent card, relative to the A2A server URL. Leave it empty to use the standard path.",
+    "placeholder" : ".well-known/agent-card.json",
+    "type" : "String"
+  }, {
+    "id" : "inbound.connection.authenticateAgentCardRequest",
+    "label" : "Authenticate Agent Card request",
+    "description" : "Send the credentials with the Agent Card request.",
+    "optional" : true,
+    "value" : false,
+    "feel" : "static",
+    "group" : "advanced",
+    "binding" : {
+      "name" : "inbound.connection.authenticateAgentCardRequest",
+      "type" : "zeebe:property"
+    },
+    "tooltip" : "Turn this on when a gateway protects the Agent Card.",
+    "type" : "Boolean"
+  }, {
+    "id" : "inbound.connection.additionalTrustedHosts",
+    "label" : "Additional trusted hosts",
+    "description" : "Hosts besides the server URL host that may receive credentials.",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "advanced",
+    "binding" : {
+      "name" : "inbound.connection.additionalTrustedHosts",
+      "type" : "zeebe:property"
+    },
+    "tooltip" : "The client sends credentials only to interfaces on the host of the server URL. Use this when the Agent Card declares an interface on another host, for example <code>[\"grpc.example.com\"]</code>.",
     "type" : "String"
   }, {
     "id" : "inbound.shouldValidateHmac",

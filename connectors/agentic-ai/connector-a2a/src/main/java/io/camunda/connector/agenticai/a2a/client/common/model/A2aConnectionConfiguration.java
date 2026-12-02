@@ -30,7 +30,7 @@ public record A2aConnectionConfiguration(
         String url,
     @FEEL
         @TemplateProperty(
-            group = "connection",
+            group = "advanced",
             label = "Custom agent card path",
             description = "Relative to the server URL.",
             tooltip =
@@ -42,7 +42,7 @@ public record A2aConnectionConfiguration(
         String agentCardLocation,
     @FEEL
         @TemplateProperty(
-            group = "connection",
+            group = "advanced",
             label = "Authenticate Agent Card request",
             description = "Send the credentials with the Agent Card request.",
             tooltip = "Turn this on when a gateway protects the Agent Card.",
@@ -53,7 +53,7 @@ public record A2aConnectionConfiguration(
         @Nullable Boolean authenticateAgentCardRequest,
     @FEEL
         @TemplateProperty(
-            group = "connection",
+            group = "advanced",
             label = "Additional trusted hosts",
             description = "Hosts besides the server URL host that may receive credentials.",
             tooltip =

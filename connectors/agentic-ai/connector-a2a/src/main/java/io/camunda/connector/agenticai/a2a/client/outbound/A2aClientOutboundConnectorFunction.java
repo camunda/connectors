@@ -31,6 +31,7 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
     version = 1,
     category = @ElementTemplate.Category(id = "aiTools", name = "AI Tools"),
     inputDataClass = A2aClientRequest.class,
+    defaultResultVariable = "agentResponse",
     propertyGroups = {
       @ElementTemplate.PropertyGroup(
           id = "connection",
@@ -47,7 +48,12 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
           label = "Connector mode",
           tooltip =
               "Select how this connector is used. When the connector is used as an AI agent tool, select the <code>AI Agent tool</code> mode."),
-      @ElementTemplate.PropertyGroup(id = "operation", label = "Operation")
+      @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
+      @ElementTemplate.PropertyGroup(
+          id = "advanced",
+          label = "Advanced",
+          tooltip = "Settings that most calls do not need.",
+          openByDefault = false)
     },
     extensionProperties = {
       @ElementTemplate.ExtensionProperty(

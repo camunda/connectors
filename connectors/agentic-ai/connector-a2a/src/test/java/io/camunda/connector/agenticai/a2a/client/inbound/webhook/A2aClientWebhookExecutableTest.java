@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 import com.google.common.net.HttpHeaders;
 import com.google.common.net.MediaType;
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
+import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus.TaskState;
@@ -1088,5 +1089,104 @@ class A2aClientWebhookExecutableTest {
     webhookExecutable.activate(activeContextWithConnection());
 
     assertThat(webhookExecutable.triggerWebhook(anyPayload()).request().body()).isSameAs(message);
+  }
+
+  @Test
+  void triggerWebhook_RuntimeSecretAndAuthNone_RejectsRequestWithoutDerivedCredentials() {
+    final var executable = executableWithRuntimeSecret();
+    executable.activate(contextWithAuth(Map.of("type", "NONE")));
+
+    assertThatThrownBy(() -> executable.triggerWebhook(payloadWithAuthorization(null)))
+        .isInstanceOf(WebhookConnectorException.class);
+    assertThatThrownBy(() ->
+            executable.triggerWebhook(
+                payloadWithAuthorization(
+                    "Basic "
+                        + Base64.getEncoder()
+                            .encodeToString("a2a:wrong".getBytes(StandardCharsets.UTF_8)))))
+        .isInstanceOf(WebhookConnectorException.class);
+  }
+
+  @Test
+  void triggerWebhook_RuntimeSecretAndAuthNone_AcceptsDerivedCredentials() {
+    final var executable = executableWithRuntimeSecret();
+    executable.activate(contextWithAuth(Map.of("type", "NONE")));
+    final var derived =
+        new A2aWebhookCallbackSettings(null, RUNTIME_SECRET).credentialsFor("a2aWebhookContext");
+
+    final var result =
+        executable.triggerWebhook(payloadWithAuthorization("Basic " + derived.basicCredentials()));
+
+    assertThat(result.request().body()).isInstanceOf(A2aTask.class);
+  }
+
+  @Test
+  void triggerWebhook_RuntimeSecretIsForAnotherWebhookId_RejectsDerivedCredentials() {
+    final var executable = executableWithRuntimeSecret();
+    executable.activate(contextWithAuth(Map.of("type", "NONE")));
+    final var derivedForOtherId =
+        new A2aWebhookCallbackSettings(null, RUNTIME_SECRET).credentialsFor("another-webhook");
+
+    assertThatThrownBy(() ->
+            executable.triggerWebhook(
+                payloadWithAuthorization("Basic " + derivedForOtherId.basicCredentials())))
+        .isInstanceOf(WebhookConnectorException.class);
+  }
+
+  @Test
+  void triggerWebhook_RuntimeSecretAndExplicitBasicAuth_UsesTheExplicitCredentials() {
+    final var executable = executableWithRuntimeSecret();
+    executable.activate(
+        contextWithAuth(Map.of("type", "BASIC", "username", "user1", "password", "pass123")));
+
+    final var result =
+        executable.triggerWebhook(
+            payloadWithAuthorization(
+                "Basic "
+                    + Base64.getEncoder()
+                        .encodeToString("user1:pass123".getBytes(StandardCharsets.UTF_8))));
+
+    assertThat(result.request().body()).isInstanceOf(A2aTask.class);
+  }
+
+  @Test
+  void triggerWebhook_NoRuntimeSecretAndAuthNone_AcceptsRequestsWithoutCredentials() {
+    webhookExecutable.activate(contextWithAuth(Map.of("type", "NONE")));
+
+    final var result = webhookExecutable.triggerWebhook(payloadWithAuthorization(null));
+
+    assertThat(result.request().body()).isInstanceOf(A2aTask.class);
+  }
+
+  private static final String RUNTIME_SECRET = "runtime-secret";
+
+  private A2aClientWebhookExecutable executableWithRuntimeSecret() {
+    return new A2aClientWebhookExecutable(
+        taskNotificationParser,
+        agentCardFetcher,
+        clientFactory,
+        new A2aWebhookCallbackSettings(null, RUNTIME_SECRET));
+  }
+
+  private static InboundConnectorContext contextWithAuth(Map<String, Object> auth) {
+    return InboundConnectorContextBuilder.create()
+        .properties(
+            Map.of(
+                "inbound",
+                Map.of("context", "a2aWebhookContext", "clientResponse", "=task", "auth", auth)))
+        .build();
+  }
+
+  private static WebhookProcessingPayload payloadWithAuthorization(String authorization) {
+    final var payload = mock(WebhookProcessingPayload.class);
+    when(payload.method()).thenReturn(HttpMethods.post.name());
+    final var headers = new java.util.HashMap<String, String>();
+    headers.put(HttpHeaders.CONTENT_TYPE, MediaType.JSON_UTF_8.toString());
+    if (authorization != null) {
+      headers.put(HttpHeaders.AUTHORIZATION, authorization);
+    }
+    when(payload.headers()).thenReturn(headers);
+    when(payload.rawBody()).thenReturn(TASK_JSON.getBytes(StandardCharsets.UTF_8));
+    return payload;
   }
 }

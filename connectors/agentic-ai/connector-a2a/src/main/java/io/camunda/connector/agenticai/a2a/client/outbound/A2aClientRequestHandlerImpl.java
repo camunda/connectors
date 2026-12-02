@@ -15,6 +15,7 @@ import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSendMessageResult;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkAgentCard;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientConfig;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aClientRequest;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Asynchronous;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aConnectorModeConfiguration.StandaloneModeConfiguration;
@@ -33,14 +34,28 @@ public class A2aClientRequestHandlerImpl implements A2aClientRequestHandler {
   private final A2aAgentCardFetcher agentCardFetcher;
   private final A2aMessageSender a2aMessageSender;
   private final ObjectMapper objectMapper;
+  private final A2aPushNotificationResolver pushNotificationResolver;
 
   public A2aClientRequestHandlerImpl(
       A2aAgentCardFetcher agentCardFetcher,
       A2aMessageSender a2aMessageSender,
       ObjectMapper objectMapper) {
+    this(
+        agentCardFetcher,
+        a2aMessageSender,
+        objectMapper,
+        A2aPushNotificationResolver.unconfigured());
+  }
+
+  public A2aClientRequestHandlerImpl(
+      A2aAgentCardFetcher agentCardFetcher,
+      A2aMessageSender a2aMessageSender,
+      ObjectMapper objectMapper,
+      A2aPushNotificationResolver pushNotificationResolver) {
     this.agentCardFetcher = agentCardFetcher;
     this.a2aMessageSender = a2aMessageSender;
     this.objectMapper = objectMapper;
+    this.pushNotificationResolver = pushNotificationResolver;
   }
 
   @Override
@@ -86,10 +101,13 @@ public class A2aClientRequestHandlerImpl implements A2aClientRequestHandler {
             case A2aMessage message -> message.messageId();
           };
       responseBuilder.pollingData(new A2aClientResponse.PollingData(taskOrMessageId));
-      if (asynchronous.hasWebhook() && StringUtils.isNotBlank(asynchronous.token())) {
-        responseBuilder.pushNotificationData(
-            new A2aClientResponse.PushNotificationData(asynchronous.token()));
-      }
+      pushNotificationResolver
+          .resolve(asynchronous)
+          .map(A2aSdkClientConfig.PushNotificationConfig::token)
+          .filter(StringUtils::isNotBlank)
+          .ifPresent(token ->
+              responseBuilder.pushNotificationData(
+                  new A2aClientResponse.PushNotificationData(token)));
     }
     return responseBuilder.build();
   }

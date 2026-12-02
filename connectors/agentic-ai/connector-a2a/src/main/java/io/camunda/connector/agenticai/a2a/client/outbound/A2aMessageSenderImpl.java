@@ -32,9 +32,16 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
   private static final Logger LOGGER = LoggerFactory.getLogger(A2aMessageSenderImpl.class);
 
   private final A2aSdkClientFactory clientFactory;
+  private final A2aPushNotificationResolver pushNotificationResolver;
 
   public A2aMessageSenderImpl(A2aSdkClientFactory clientFactory) {
+    this(clientFactory, A2aPushNotificationResolver.unconfigured());
+  }
+
+  public A2aMessageSenderImpl(
+      A2aSdkClientFactory clientFactory, A2aPushNotificationResolver pushNotificationResolver) {
     this.clientFactory = clientFactory;
+    this.pushNotificationResolver = pushNotificationResolver;
   }
 
   @Override
@@ -79,18 +86,12 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
     }
   }
 
-  private static A2aSdkClientConfig createA2aSdkClientConfig(
-      A2aCommonSendMessageConfiguration settings) {
+  private A2aSdkClientConfig createA2aSdkClientConfig(A2aCommonSendMessageConfiguration settings) {
     final var retrievalMode = settings.responseRetrievalMode();
 
     A2aSdkClientConfig.PushNotificationConfig pushNotificationConfig = null;
-    if (retrievalMode instanceof Asynchronous asynchronous && asynchronous.hasWebhook()) {
-      pushNotificationConfig =
-          new A2aSdkClientConfig.PushNotificationConfig(
-              asynchronous.webhookUrl(),
-              asynchronous.token(),
-              asynchronous.authenticationSchemes(),
-              asynchronous.credentials());
+    if (retrievalMode instanceof Asynchronous asynchronous) {
+      pushNotificationConfig = pushNotificationResolver.resolve(asynchronous).orElse(null);
     }
     final var blocking = retrievalMode instanceof A2aResponseRetrievalMode.Synchronous;
     return new A2aSdkClientConfig(settings.historyLength(), blocking, pushNotificationConfig);

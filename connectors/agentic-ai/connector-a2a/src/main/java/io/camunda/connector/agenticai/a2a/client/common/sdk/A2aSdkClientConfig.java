@@ -21,5 +21,5 @@ public record A2aSdkClientConfig(
   }
 
   public record PushNotificationConfig(
-      String url, String token, List<String> authSchemes, String credentials) {}
+      String url, @Nullable String token, List<String> authSchemes, @Nullable String credentials) {}
 }

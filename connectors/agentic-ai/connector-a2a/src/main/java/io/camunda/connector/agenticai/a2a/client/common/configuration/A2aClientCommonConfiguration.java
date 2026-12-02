@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.a2a.client.common.configuration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
+import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aAgentCardFetcherImpl;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactoryImpl;
@@ -33,8 +34,18 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@EnableConfigurationProperties(A2aClientCommonConfigurationProperties.class)
+@EnableConfigurationProperties({
+  A2aClientCommonConfigurationProperties.class,
+  A2aWebhookCallbackProperties.class
+})
 public class A2aClientCommonConfiguration {
+
+  @Bean
+  @ConditionalOnMissingBean
+  public A2aWebhookCallbackSettings a2aWebhookCallbackSettings(
+      A2aWebhookCallbackProperties properties) {
+    return new A2aWebhookCallbackSettings(properties);
+  }
 
   @Bean
   @ConditionalOnMissingBean

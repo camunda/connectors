@@ -16,6 +16,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSendMessageResult;
@@ -44,6 +45,7 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,6 +54,11 @@ class A2aMessageSenderTest {
   @Mock private A2aSdkClientFactory clientFactory;
   @Mock private A2aSdkClient client;
   @Mock private A2aSdkAgentCard agentCard;
+
+  @Spy
+  private A2aPushNotificationResolver pushNotificationResolver =
+      A2aPushNotificationResolver.unconfigured();
+
   @InjectMocks private A2aMessageSenderImpl messageSender;
   private final AtomicReference<A2aSdkClientListener> listenerRef = new AtomicReference<>();
 
@@ -139,6 +146,39 @@ class A2aMessageSenderTest {
               assertThat(config.pushNotificationConfig().credentials()).isEqualTo(credentials);
             }));
     verify(client).close();
+  }
+
+  @Test
+  void shouldDeriveTheNotificationFromTheWebhookIdAndTheRuntimeSecret() {
+    var settings =
+        new A2aWebhookCallbackSettings("https://connectors.example.com/inbound", "secret-1");
+    var sender = new A2aMessageSenderImpl(clientFactory, new A2aPushNotificationResolver(settings));
+    var operation =
+        new SendMessageOperationConfiguration(
+            A2aSendMessageOperationParametersBuilder.builder().text("hello").build(),
+            new A2aCommonSendMessageConfiguration(
+                new A2aResponseRetrievalMode.Asynchronous("hook", null, null, null, null),
+                0,
+                Duration.ofSeconds(1)));
+    mockClientSendMessage(messageResult(MESSAGE_ID));
+
+    sender.sendMessage(agentCard, operation);
+
+    var derived = settings.credentialsFor("hook");
+    //noinspection resource
+    verify(clientFactory)
+        .buildClient(
+            eq(agentCard),
+            any(),
+            assertArg(config -> {
+              assertThat(config.pushNotificationConfig()).isNotNull();
+              assertThat(config.pushNotificationConfig().url())
+                  .isEqualTo("https://connectors.example.com/inbound/hook");
+              assertThat(config.pushNotificationConfig().token()).isEqualTo(derived.token());
+              assertThat(config.pushNotificationConfig().credentials())
+                  .isEqualTo(derived.basicCredentials());
+              assertThat(config.pushNotificationConfig().authSchemes()).containsExactly("Basic");
+            }));
   }
 
   public static Stream<Arguments> provideAuthenticationSchemes() {
