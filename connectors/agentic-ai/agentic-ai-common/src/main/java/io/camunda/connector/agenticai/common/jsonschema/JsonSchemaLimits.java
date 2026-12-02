@@ -14,7 +14,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.util.Map;
 
-/** The limits of the nesting depth and the size of a JSON schema that the process defines. */
+/**
+ * The limits of the nesting depth and the size of a JSON schema that the agent sends to a model.
+ */
 public final class JsonSchemaLimits {
 
   private static final int MAX_DEPTH = 64;
