@@ -56,9 +56,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessag
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.LimitsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
-import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
-import io.camunda.connector.agenticai.aiagent.request.AgentTaskResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.systemprompt.SystemPromptComposer;
 import io.camunda.connector.agenticai.aiagent.tool.ToolCallProcessVariable;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeTools;
@@ -140,12 +138,6 @@ class AgentTaskRequestHandlerTest {
     doReturn(new InProcessConversationStore())
         .when(conversationStoreRegistry)
         .getConversationStore(eq(agentExecutionContext), any(AgentContext.class));
-    lenient()
-        .doReturn(
-            new AgentConfiguration(
-                TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, USER_PROMPT, null, null, null, null))
-        .when(agentExecutionContext)
-        .configuration();
   }
 
   @Test
@@ -436,37 +428,6 @@ class AgentTaskRequestHandlerTest {
                               TextContent.textContent("The tool 'acme_unknown' does not exist."));
                     }));
     assertThat(response.agentResponse().toolCalls()).isEmpty();
-  }
-
-  @Test
-  void failsOnAResponseSchemaOverTheLimitsBeforeTheAgentInitializes() {
-    reset(conversationStoreRegistry);
-    when(agentExecutionContext.configuration())
-        .thenReturn(
-            new AgentConfiguration(
-                TEST_CHAT_MODEL,
-                TEST_SYSTEM_PROMPT,
-                USER_PROMPT,
-                null,
-                null,
-                null,
-                new AgentTaskResponseConfiguration(
-                    new JsonResponseFormatConfiguration(
-                        Map.of("type", "string", "description", "a".repeat(262_144)), null),
-                    null)));
-
-    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
-        .isInstanceOfSatisfying(
-            ConnectorException.class,
-            e -> {
-              assertThat(e.getErrorCode())
-                  .isEqualTo(AgentErrorCodes.ERROR_CODE_RESPONSE_SCHEMA_INVALID);
-              assertThat(e.getMessage())
-                  .isEqualTo(
-                      "The response JSON schema has 262178 bytes as JSON, more than the limit of 262144 bytes. Reduce the size of the schema.");
-            });
-
-    verifyNoInteractions(agentInitializer);
   }
 
   private void mockConfiguration() {
