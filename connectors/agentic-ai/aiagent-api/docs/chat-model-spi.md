@@ -44,3 +44,9 @@ producing any content has none. `BaseAgentRequestHandler` catches the sealed typ
 `chatModel.execute(...)` call and maps it to the matching coded `ConnectorException` (see
 [Error Codes](../../connector-aiagent/docs/error-codes.md)) before ingesting anything, so a rejected turn is never persisted to
 conversation memory.
+
+## Tool call arguments
+
+A `ChatModel` may set `ToolCall.rejection` on a call whose arguments the model sent as text that is not a JSON object. The
+call then has no arguments, and `ToolCallAdmission` keeps the rejection for an offered tool. A provider that receives the
+arguments as text uses `ToolCallArguments.toolCall`, which accepts one JSON object and builds the rejection for any other text.
