@@ -35,8 +35,8 @@ public final class ToolArgumentValidationFixtures {
   public static final String CORRECTED_CALL_TEXT = "I will tag the items with a list of tags.";
   public static final String WRONG_CALL_ID = "call_tag_wrong";
   public static final String WRONG_CALL_REJECTION =
-      "The arguments do not match the input schema of the tool 'Tag_Items': tags: expected array,"
-          + " got string. Call the tool again with arguments that match its schema.";
+      "The arguments do not match the input schema of the tool 'Tag_Items': tags: string found,"
+          + " array expected. Call the tool again with arguments that match its schema.";
   public static final String CORRECTED_CALL_ID = "call_tag_corrected";
   public static final String FINAL_TEXT = "I tagged the items.";
 

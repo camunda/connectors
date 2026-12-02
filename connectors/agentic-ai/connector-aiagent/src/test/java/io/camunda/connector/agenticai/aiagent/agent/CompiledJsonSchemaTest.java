@@ -129,9 +129,9 @@ class CompiledJsonSchemaTest {
         CompiledJsonSchema.compile(json("{\"properties\": {\"count\": {\"type\": \"integer\"}}}"));
 
     assertThat(compiled.problems(Map.of("count", 5.5d)))
-        .containsExactly(new Problem(List.of("count"), "expected integer, got number"));
+        .containsExactly(new Problem(List.of("count"), "number found, integer expected"));
     assertThat(compiled.problems(Map.of("count", new BigDecimal("5.5"))))
-        .containsExactly(new Problem(List.of("count"), "expected integer, got number"));
+        .containsExactly(new Problem(List.of("count"), "number found, integer expected"));
   }
 
   @ParameterizedTest
@@ -165,16 +165,16 @@ class CompiledJsonSchemaTest {
   }
 
   @Test
-  void aTypeProblemReadsExpectedTypeGotType() {
+  void aTypeProblemNamesTheFoundAndTheExpectedType() {
     final var compiled =
         CompiledJsonSchema.compile(
             json(
                 "{\"properties\": {\"tags\": {\"type\": \"array\"}, \"id\": {\"type\": [\"integer\", \"null\"]}, \"name\": {\"type\": \"string\", \"minLength\": 3}}}"));
 
     assertThat(compiled.problems(Map.of("tags", "a, b")))
-        .containsExactly(new Problem(List.of("tags"), "expected array, got string"));
+        .containsExactly(new Problem(List.of("tags"), "string found, array expected"));
     assertThat(compiled.problems(Map.of("id", "7")))
-        .containsExactly(new Problem(List.of("id"), "expected [integer, null], got string"));
+        .containsExactly(new Problem(List.of("id"), "string found, [integer, null] expected"));
     assertThat(compiled.problems(Map.of("name", "ab")))
         .containsExactly(new Problem(List.of("name"), "must be at least 3 characters long"));
   }
@@ -221,15 +221,15 @@ class CompiledJsonSchemaTest {
     assertThat(compiled.problems(Map.of("a", 1, "b", 2, "v", true)))
         .containsExactly(
             new Problem(
-                List.of("v"), "expected string, got boolean; expected integer, got boolean"));
+                List.of("v"), "boolean found, string expected; boolean found, integer expected"));
     assertThat(
             compiled.problems(
                 Map.of("a", 1, "b", 2, "report", Map.of("files", List.of("x", 3), "extra", 1))))
         .containsExactlyInAnyOrder(
             new Problem(
-                List.of("report", "extra"),
+                List.of("report"),
                 "property 'extra' is not defined in the schema and the schema does not allow additional properties"),
-            new Problem(List.of("report", "files", 1), "expected string, got integer"));
+            new Problem(List.of("report", "files", 1), "integer found, string expected"));
   }
 
   @Test

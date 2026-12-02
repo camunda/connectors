@@ -320,7 +320,7 @@ tools; for an instance without the feature, the tools of the process). A call wh
 ([Document parameters](../../connector-aiagent/docs/document-parameters.md)) whose value is not the handle of a known document is rejected the same way, with an error message that names
 the parameter, and keeps its kind. A call of a tool of any kind, also of a gateway tool, whose arguments do not match the
 input schema of the tool is rejected with a text that names the tool, each path and the failed rule, never a value
-(`The arguments do not match the input schema of the tool 'search': tags: expected array, got string. Call the tool again
+(`The arguments do not match the input schema of the tool 'search': tags: string found, array expected. Call the tool again
 with arguments that match its schema.`). Only the schemas of the called tools compile; a schema that does not compile
 fails the job with `TOOL_INPUT_SCHEMA_INVALID`. A call that fails the check is checked again without the `null` object
 entries that the first check reported, and the result of this second check counts, so a `null` for an optional parameter

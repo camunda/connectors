@@ -17,7 +17,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -27,9 +26,6 @@ import tools.jackson.databind.json.JsonMapper;
  * format} is not checked. Problem messages are in English.
  */
 final class CompiledJsonSchema {
-
-  private static final Set<String> KEYWORDS_AT_THE_PROPERTY_PATH =
-      Set.of("additionalProperties", "unevaluatedProperties");
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -81,7 +77,7 @@ final class CompiledJsonSchema {
     for (final Error error : schema.validate(MAPPER.valueToTree(arguments))) {
       messagesByPath
           .computeIfAbsent(pathOf(error), path -> new ArrayList<>())
-          .add(messageOf(error));
+          .add(error.getMessage());
     }
     return messagesByPath.entrySet().stream()
         .map(entry -> new Problem(entry.getKey(), String.join("; ", entry.getValue())))
@@ -94,18 +90,7 @@ final class CompiledJsonSchema {
     for (int i = 0; i < location.getNameCount(); i++) {
       path.add(location.getElement(i));
     }
-    if (KEYWORDS_AT_THE_PROPERTY_PATH.contains(error.getKeyword()) && error.getProperty() != null) {
-      path.add(error.getProperty());
-    }
     return List.copyOf(path);
-  }
-
-  private static String messageOf(Error error) {
-    final var arguments = error.getArguments();
-    if ("type".equals(error.getKeyword()) && arguments != null && arguments.length == 2) {
-      return "expected " + arguments[1] + ", got " + arguments[0];
-    }
-    return error.getMessage();
   }
 
   /**
@@ -117,7 +102,7 @@ final class CompiledJsonSchema {
    */
   record Problem(List<Object> path, String message) {
 
-    /** The problem as text, such as {@code report.files[1]: expected string, got integer}. */
+    /** The problem as text, such as {@code report.files[1]: integer found, string expected}. */
     String text() {
       if (path.isEmpty()) {
         return message;

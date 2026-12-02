@@ -302,7 +302,7 @@ class ToolCallAdmissionTest {
 
     assertThat(admitted.toolCalls())
         .containsExactly(
-            call.withRejection(schemaRejection("tag", "tags: expected array, got string")));
+            call.withRejection(schemaRejection("tag", "tags: string found, array expected")));
   }
 
   @Test
@@ -335,7 +335,7 @@ class ToolCallAdmissionTest {
         .containsExactly(
             whole,
             fraction.withRejection(
-                schemaRejection("tag", "level: expected [integer, null], got number")));
+                schemaRejection("tag", "level: number found, [integer, null] expected")));
   }
 
   @Test
@@ -378,7 +378,7 @@ class ToolCallAdmissionTest {
 
     assertThat(admitted.toolCalls())
         .containsExactly(
-            call.withRejection(schemaRejection("tag", "tags: expected array, got string")));
+            call.withRejection(schemaRejection("tag", "tags: string found, array expected")));
   }
 
   @Test
@@ -393,7 +393,7 @@ class ToolCallAdmissionTest {
 
     assertThat(admitted.toolCalls())
         .containsExactly(
-            call.withRejection(schemaRejection("tag", "tags: expected array, got string")));
+            call.withRejection(schemaRejection("tag", "tags: string found, array expected")));
   }
 
   @Test
@@ -423,7 +423,7 @@ class ToolCallAdmissionTest {
             call.withRejection(
                 schemaRejection(
                     "MCP_mcpClient___search",
-                    "tags: expected array, got string; required property 'level' not found")));
+                    "tags: string found, array expected; required property 'level' not found")));
   }
 
   @Test
@@ -437,7 +437,7 @@ class ToolCallAdmissionTest {
     assertThat(admitted.toolCalls())
         .containsExactly(
             call.withKind(ToolKind.RUNTIME)
-                .withRejection(schemaRejection("acme_tag", "tags: expected array, got string")));
+                .withRejection(schemaRejection("acme_tag", "tags: string found, array expected")));
   }
 
   @Test
@@ -556,7 +556,8 @@ class ToolCallAdmissionTest {
             call.withRejection(
                 mustBeHandle("message.file")
                     + " "
-                    + schemaRejection("attach", "message.caption: expected string, got integer")));
+                    + schemaRejection(
+                        "attach", "message.caption: integer found, string expected")));
   }
 
   private static String schemaRejection(String tool, String problems) {
