@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.api.error.ConnectorInputException;
+import io.camunda.connector.feel.FeelEngineWrapperException;
 import io.camunda.connector.runtime.core.outbound.ErrorExpressionJobContext;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -34,6 +35,33 @@ class ConnectorResultHandlerTest {
 
   private final ConnectorResultHandler connectorResultHandler =
       new ConnectorResultHandler(objectMapper);
+
+  @Test
+  void binaryValueInResponseIsBase64AndExposesNoJavaObjectInResultExpression() {
+    // A binary value (DynamoDB B attribute, AMQP header, Avro bytes, JDBC binary column) must not
+    // reach FEEL as a Java object: from a raw object an expression can walk to a class loader.
+    Object response = List.of(Map.of("bin", new byte[] {1, 2, 3}));
+
+    var result =
+        connectorResultHandler.createOutputVariables(
+            response, null, "={b: response[1].bin, t: response[1].bin.class.name}");
+
+    assertThat(result).containsEntry("b", "AQID");
+    assertThat(result.get("t")).isNull();
+  }
+
+  @Test
+  void binaryValueInResponseCannotReachAClassLoaderInResultExpression() {
+    Object response = List.of(Map.of("bin", new byte[] {1, 2, 3}));
+    String expression =
+        "={n: {c: response[1].bin.class, l: c.module.layer, pl: l.findLoader(\"java.sql\"), "
+            + "tc: pl.loadClass(\"java.lang.Thread\"), t: tc.newInstance, "
+            + "cl: t.contextClassLoader, n: cl.toString}.n}";
+
+    assertThrows(
+        FeelEngineWrapperException.class,
+        () -> connectorResultHandler.createOutputVariables(response, null, expression));
+  }
 
   @Test
   void feelEngineWrapperTest() {

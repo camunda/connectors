@@ -5,7 +5,7 @@
   <parent>
     <groupId>io.camunda.connector</groupId>
     <artifactId>connector-runtime-parent</artifactId>
-    <version>8.8.29-SNAPSHOT</version>
+    <version>8.8.33-SNAPSHOT</version>
     <relativePath>../pom.xml</relativePath>
   </parent>
 
@@ -142,6 +142,11 @@
     <dependency>
       <groupId>io.camunda.connector</groupId>
       <artifactId>http-client</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>io.camunda.connector</groupId>
+      <artifactId>host-ip-validator</artifactId>
     </dependency>
 
   </dependencies>
