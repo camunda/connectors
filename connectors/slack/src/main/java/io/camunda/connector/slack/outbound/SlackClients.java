@@ -52,8 +52,7 @@ final class SlackClients {
   }
 
   private static boolean isConfigured(ProxyConfiguration proxyConfiguration) {
-    return proxyConfiguration.getProxyDetails(ProxyConfiguration.SCHEME_HTTP).isPresent()
-        || proxyConfiguration.getProxyDetails(ProxyConfiguration.SCHEME_HTTPS).isPresent();
+    return proxyConfiguration.isConfigured();
   }
 
   private static Authenticator proxyAuthenticator(ProxyConfiguration proxyConfiguration) {

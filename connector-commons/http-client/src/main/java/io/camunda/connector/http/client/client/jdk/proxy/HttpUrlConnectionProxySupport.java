@@ -16,9 +16,6 @@
  */
 package io.camunda.connector.http.client.client.jdk.proxy;
 
-import static io.camunda.connector.http.client.proxy.ProxyConfiguration.SCHEME_HTTP;
-import static io.camunda.connector.http.client.proxy.ProxyConfiguration.SCHEME_HTTPS;
-
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.io.IOException;
@@ -51,9 +48,7 @@ public class HttpUrlConnectionProxySupport {
   public HttpUrlConnectionProxySupport(ProxyConfiguration proxyConfiguration) {
     this.proxyConfiguration = proxyConfiguration;
     this.proxySelector = new JvmFallbackProxySelector(proxyConfiguration);
-    this.configured =
-        proxyConfiguration.getProxyDetails(SCHEME_HTTP).isPresent()
-            || proxyConfiguration.getProxyDetails(SCHEME_HTTPS).isPresent();
+    this.configured = proxyConfiguration.isConfigured();
   }
 
   public HttpURLConnection open(URL url) throws IOException {
