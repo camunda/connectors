@@ -23,10 +23,14 @@ public record AgenticAiConnectorsConfigurationProperties(
   /** AI Agent connector settings. */
   public record AiAgentProperties(
       @Valid @DefaultValue ChatModelProperties chatModel,
-      @Valid @DefaultValue AgentInstanceProperties agentInstance) {
+      @Valid @DefaultValue AgentInstanceProperties agentInstance,
+      @Valid @DefaultValue ToolArgumentValidationProperties toolArgumentValidation) {
 
     public record AgentInstanceProperties(
         @Valid @DefaultValue @NestedConfigurationProperty RetriesProperties retries) {}
+
+    /** Whether the AI Agent checks the arguments of each tool call against the input schema. */
+    public record ToolArgumentValidationProperties(@DefaultValue("true") boolean enabled) {}
   }
 
   public record ChatModelProperties(

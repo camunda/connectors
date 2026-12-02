@@ -132,7 +132,8 @@ class AgentTaskRequestHandlerTest {
             responseHandler,
             agentInstanceClient,
             runtimeTools,
-            new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE)),
+            new ToolCallAdmission(
+                new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE), true),
             new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer()),
             documentExpander);
     doReturn(new InProcessConversationStore())

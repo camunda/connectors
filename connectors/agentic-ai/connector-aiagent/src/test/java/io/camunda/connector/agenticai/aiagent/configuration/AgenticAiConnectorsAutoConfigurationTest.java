@@ -220,6 +220,39 @@ class AgenticAiConnectorsAutoConfigurationTest {
         .containsExactly(tuple(Level.WARN, REMOVED_PROPERTY_WARNING));
   }
 
+  @Test
+  void whenToolArgumentValidationIsDisabled_thenTheAdmissionLogsAWarning() {
+    final var events =
+        logsOf(
+            ToolCallAdmission.class,
+            () ->
+                contextRunner
+                    .withPropertyValues(
+                        "camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false")
+                    .run(context -> assertThat(context).hasSingleBean(ToolCallAdmission.class)));
+
+    assertThat(events)
+        .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+        .containsExactly(
+            tuple(
+                Level.WARN,
+                "The check of tool call arguments against the input schema of the tool is off"
+                    + " (camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false)."
+                    + " The AI Agent admits calls whose arguments do not match the schema."));
+  }
+
+  @Test
+  void whenToolArgumentValidationIsNotSet_thenTheAdmissionLogsNoWarning() {
+    final var events =
+        logsOf(
+            ToolCallAdmission.class,
+            () ->
+                contextRunner.run(
+                    context -> assertThat(context).hasSingleBean(ToolCallAdmission.class)));
+
+    assertThat(events).isEmpty();
+  }
+
   @Nested
   class LangChain4JBridge {
 
