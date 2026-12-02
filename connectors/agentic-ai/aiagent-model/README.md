@@ -12,7 +12,8 @@ does not depend on Spring.
   variable.
 - `AgentExecutionContext`: the request context of one job activation. It is not persisted.
 - `AgentConfiguration`: the configuration of one handler invocation (chat model, prompts, memory,
-  limits, events, response and tools).
+  limits, events, response and tools). `AgentConfiguration.fromContextData` builds it from the data of a job and
+  checks the response JSON schema against the schema limits.
 - `Message` with `SystemMessage`, `UserMessage`, `AssistantMessage` and `ToolCallResultMessage`, and
   `Content` with `TextContent`, `DocumentContent`, `ObjectContent`, `ReasoningContent` and
   `ProviderContent`.
