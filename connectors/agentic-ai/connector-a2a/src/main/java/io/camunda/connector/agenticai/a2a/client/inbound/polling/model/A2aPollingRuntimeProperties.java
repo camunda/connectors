@@ -27,7 +27,6 @@ public record A2aPollingRuntimeProperties(@Valid @NotNull A2aPollingRuntimePrope
               description =
                   "The response returned by the A2A client connector. Should contain a task, a message, or an agent card.",
               binding = @TemplateProperty.PropertyBinding(name = "clientResponse"),
-              defaultValue = "=agentResponse",
               feel = FeelMode.required)
           String clientResponse,
       @PositiveOrZero

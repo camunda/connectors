@@ -494,7 +494,7 @@
     "constraints" : {
       "notEmpty" : true
     },
-    "feel" : "required",
+    "feel" : "optional",
     "group" : "operation",
     "binding" : {
       "name" : "data.connectorMode.toolOperation.operation",
@@ -505,14 +505,14 @@
       "equals" : "aiAgentTool",
       "type" : "simple"
     },
-    "type" : "String"
+    "type" : "Hidden"
   }, {
     "id" : "data.connectorMode.toolOperation.params",
     "label" : "Parameters",
     "description" : "The parameters used to build the message that will be sent to the remote agent.",
-    "optional" : true,
+    "optional" : false,
     "value" : "=toolCall.params",
-    "feel" : "required",
+    "feel" : "optional",
     "group" : "operation",
     "binding" : {
       "name" : "data.connectorMode.toolOperation.params",
@@ -523,7 +523,7 @@
       "equals" : "aiAgentTool",
       "type" : "simple"
     },
-    "type" : "Text"
+    "type" : "Hidden"
   }, {
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
     "label" : "Response retrieval",
@@ -823,7 +823,7 @@
     "label" : "Response timeout",
     "description" : "An ISO-8601 duration, for example <code>PT1M</code>.",
     "optional" : false,
-    "value" : "PT1M",
+    "value" : "PT2M",
     "feel" : "optional",
     "group" : "advanced",
     "binding" : {
@@ -960,7 +960,7 @@
     "label" : "Response timeout",
     "description" : "An ISO-8601 duration, for example <code>PT1M</code>.",
     "optional" : false,
-    "value" : "PT1M",
+    "value" : "PT2M",
     "feel" : "optional",
     "group" : "advanced",
     "binding" : {
@@ -1000,7 +1000,7 @@
     "id" : "resultVariable",
     "label" : "Result variable",
     "description" : "Name of variable to store the response in. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-variable\" target=\"_blank\">documentation</a>.",
-    "value" : "agentResponse",
+    "value" : "toolCallResult",
     "group" : "output",
     "binding" : {
       "key" : "resultVariable",

@@ -87,7 +87,6 @@
     "label" : "A2A Client Response",
     "description" : "The response returned by the A2A client connector. Should contain a task.",
     "optional" : false,
-    "value" : "=agentResponse",
     "constraints" : {
       "notEmpty" : true
     },

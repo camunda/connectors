@@ -31,7 +31,7 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
     version = 1,
     category = @ElementTemplate.Category(id = "aiTools", name = "AI Tools"),
     inputDataClass = A2aClientRequest.class,
-    defaultResultVariable = "agentResponse",
+    defaultResultVariable = "toolCallResult",
     propertyGroups = {
       @ElementTemplate.PropertyGroup(
           id = "connection",

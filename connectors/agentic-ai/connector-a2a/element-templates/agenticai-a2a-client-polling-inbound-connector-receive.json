@@ -358,7 +358,6 @@
     "label" : "A2A Client Response",
     "description" : "The response returned by the A2A client connector. Should contain a task, a message, or an agent card.",
     "optional" : false,
-    "value" : "=agentResponse",
     "constraints" : {
       "notEmpty" : true
     },

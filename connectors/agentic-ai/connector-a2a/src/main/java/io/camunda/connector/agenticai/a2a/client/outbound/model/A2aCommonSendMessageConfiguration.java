@@ -39,7 +39,7 @@ public record A2aCommonSendMessageConfiguration(
             description = "An ISO-8601 duration, for example <code>PT1M</code>.",
             tooltip =
                 "How long a synchronous send waits for the agent to finish the task. Set the job timeout of this task higher than this value.",
-            defaultValue = "PT1M")
+            defaultValue = "PT2M")
         Duration timeout) {
 
   @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
