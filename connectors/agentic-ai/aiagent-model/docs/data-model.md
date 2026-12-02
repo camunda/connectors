@@ -107,7 +107,7 @@ into plain JSON values (maps, lists, strings, numbers, booleans) when the tool r
 also those in a record, as they are. The documents of the result are found in plain JSON values, and the object is the
 one a later job reads from the conversation.
 
-**Tool call error flag.** The property `toolCallError` (`ToolCallResult.PROPERTY_ERROR`) in `properties` marks a result
+**Tool call error flag.** The property `toolCallError` (`ToolCallResult.PROPERTY_TOOL_CALL_ERROR`) in `properties` marks a result
 as a tool call error. The agent sets it on the result of a rejected call and on the result of a runtime tool error
 (`ToolCallResultContent.asToolCallError`), and does not set it on the result of a process tool or of a cancelled call.
 `ToolCallResultContent.isToolCallError` reads it: only the boolean `true` counts as flagged. The property is stored as a

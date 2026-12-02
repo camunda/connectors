@@ -124,18 +124,18 @@ public record ToolCallResultContent(
 
   /**
    * Whether the result is flagged as a tool call error: the property {@link
-   * ToolCallResult#PROPERTY_ERROR} is the boolean {@code true}. Any other value, or no value, is
-   * not flagged.
+   * ToolCallResult#PROPERTY_TOOL_CALL_ERROR} is the boolean {@code true}. Any other value, or no
+   * value, is not flagged.
    */
   @JsonIgnore
   public boolean isToolCallError() {
-    return Boolean.TRUE.equals(properties.get(ToolCallResult.PROPERTY_ERROR));
+    return Boolean.TRUE.equals(properties.get(ToolCallResult.PROPERTY_TOOL_CALL_ERROR));
   }
 
   /** The result flagged as a tool call error, with its other properties kept. */
   public ToolCallResultContent asToolCallError() {
     final var flagged = new HashMap<>(properties);
-    flagged.put(ToolCallResult.PROPERTY_ERROR, true);
+    flagged.put(ToolCallResult.PROPERTY_TOOL_CALL_ERROR, true);
     return withProperties(flagged);
   }
 

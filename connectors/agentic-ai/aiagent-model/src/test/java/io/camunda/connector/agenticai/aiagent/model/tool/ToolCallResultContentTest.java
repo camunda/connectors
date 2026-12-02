@@ -155,7 +155,7 @@ class ToolCallResultContentTest {
                   true,
                   "custom",
                   "value",
-                  ToolCallResult.PROPERTY_ERROR,
+                  ToolCallResult.PROPERTY_TOOL_CALL_ERROR,
                   true));
       assertThat(flagged.isToolCallError()).isTrue();
       assertThat(original.isToolCallError()).isFalse();
