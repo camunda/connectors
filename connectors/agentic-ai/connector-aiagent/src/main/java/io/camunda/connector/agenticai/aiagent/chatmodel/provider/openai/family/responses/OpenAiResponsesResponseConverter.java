@@ -25,7 +25,7 @@ import com.openai.models.responses.ResponseUsage;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException.PartialResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.OpenAiToolCallArguments;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.ToolCallArguments;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
@@ -233,11 +233,8 @@ public class OpenAiResponsesResponseConverter {
   }
 
   private ToolCall toToolCall(ResponseFunctionToolCall functionCall) {
-    return ToolCall.builder()
-        .id(functionCall.callIdOrThrow())
-        .name(functionCall.nameOrThrow())
-        .arguments(OpenAiToolCallArguments.parse(objectMapper, functionCall.argumentsOrThrow()))
-        .build();
+    return ToolCallArguments.toolCall(
+        objectMapper, functionCall.callId(), functionCall.name(), functionCall.arguments());
   }
 
   /**

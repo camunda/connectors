@@ -506,6 +506,37 @@ class OpenAiResponsesResponseConverterTest {
   }
 
   @Test
+  void rejectsAFunctionCallWhoseArgumentsAreNotValidJson() {
+    final Response response =
+        baseResponse(
+            """
+            [
+              {
+                "type": "function_call",
+                "id": "fc_1",
+                "call_id": "call_1",
+                "name": "get_weather",
+                "arguments": "{\\"city\\":",
+                "status": "completed"
+              }
+            ]
+            """);
+
+    final ChatResult result = converter.toResult(response, Duration.ofMillis(100));
+
+    assertThat(result.assistantMessage().toolCalls())
+        .singleElement()
+        .satisfies(call -> {
+          assertThat(call.id()).isEqualTo("call_1");
+          assertThat(call.arguments()).isEmpty();
+          assertThat(call.rejection())
+              .startsWith(
+                  "The arguments of this call were not valid JSON and were discarded. The"
+                      + " tool did not run. You sent: {\"city\": (parser: ");
+        });
+  }
+
+  @Test
   void keepsExplicitNullValueInFunctionCallArguments() {
     final Response response =
         baseResponse(
