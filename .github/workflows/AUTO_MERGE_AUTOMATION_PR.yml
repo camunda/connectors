@@ -7,6 +7,8 @@ name: Auto-merge automation pull request
 # - release merge-back PRs created by the release process (release-X.Y.Z -> stable/X.Y)
 # - the single element template file PR created by RUN_UNIQUET.yml
 # - the npm package version bump PR created by PUBLISH_NPM_PACKAGE.yml
+# - the API compatibility baseline bump PRs created by the release process
+#   (chore/bump-api-baseline-X.Y.Z-<base> -> stable/X.Y or main)
 # Each kind has its own eligibility checks. Anything that needed a human
 # (conflicts, extra commits, unexpected files) is left for manual review.
 #
@@ -38,7 +40,8 @@ jobs:
         startsWith(github.event.workflow_run.head_branch, 'backport-') ||
         startsWith(github.event.workflow_run.head_branch, 'release-') ||
         github.event.workflow_run.head_branch == 'single-file-element-template' ||
-        github.event.workflow_run.head_branch == 'chore/bump-npm-package-version'
+        github.event.workflow_run.head_branch == 'chore/bump-npm-package-version' ||
+        startsWith(github.event.workflow_run.head_branch, 'chore/bump-api-baseline-')
       )
     permissions:
       id-token: write  # Vault JWT login
@@ -105,6 +108,16 @@ jobs:
           elif [[ "$HEAD_BRANCH" == chore/bump-npm-package-version ]]; then
             KIND=npm-bump
             EXPECTED_BASE=main
+          elif [[ "$HEAD_BRANCH" =~ ^chore/bump-api-baseline-(([0-9]+\.[0-9]+)\.[0-9]+)-(stable/[0-9]+\.[0-9]+|main)$ ]]; then
+            KIND=api-baseline
+            BASELINE_VERSION=${BASH_REMATCH[1]}
+            EXPECTED_BASE=${BASH_REMATCH[3]}
+            # RELEASE.yaml targets stable/X.Y for every X.Y.Z, and main only for X.Y.0
+            if [[ "$EXPECTED_BASE" == main ]]; then
+              [[ "$BASELINE_VERSION" =~ \.0$ ]] || skip "main only moves its baseline on X.Y.0, not $BASELINE_VERSION"
+            else
+              [[ "$EXPECTED_BASE" == "stable/${BASH_REMATCH[2]}" ]] || skip "$BASELINE_VERSION is not released from $EXPECTED_BASE"
+            fi
           else
             skip "branch $HEAD_BRANCH is not created by the automation"
           fi
@@ -184,6 +197,46 @@ jobs:
             npm-bump)
               only_files element-template-generator/npm/package.json element-template-generator/npm/package-lock.json
               ;;
+
+            api-baseline)
+              # bump_api_baseline.sh only sets the baseline in parent/pom.xml and removes
+              # released breaks from the api-changes.json files, in a single commit
+              COMMITS=$(gh api "repos/$REPO/pulls/$NUMBER/commits" --paginate --jq '.[].commit.message | split("\n")[0]') \
+                || skip "could not list the PR commits"
+              [[ "$COMMITS" == "ci: bump API compatibility baseline to $BASELINE_VERSION" ]] \
+                || skip "PR has commits not made by the release workflow: $COMMITS"
+
+              FILES=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[] | .filename + " " + .status') \
+                || skip "could not list the PR files"
+              [[ -n "$FILES" ]] || skip "PR changes no files"
+              UNEXPECTED=$(grep -vxE '(parent/pom\.xml|([^ ]+/)?api-changes\.json) modified' <<< "$FILES" || true)
+              [[ -z "$UNEXPECTED" ]] || skip "PR changes unexpected files: $(tr '\n' ' ' <<< "$UNEXPECTED")"
+
+              # The api-changes.json files may only lose accepted breaks: besides removed lines, the
+              # script can only leave closing brackets or an emptied "differences" list behind
+              JSON_ADDED=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate \
+                --jq '.[] | select(.filename | endswith("api-changes.json")) | .patch') \
+                || skip "could not read the api-changes.json diffs"
+              JSON_ADDED=$(grep -E '^\+' <<< "$JSON_ADDED" \
+                | grep -vxE '\+[[:space:]]*([]}],?|"differences": \[\])[[:space:]]*' || true)
+              [[ -z "$JSON_ADDED" ]] || skip "api-changes.json gains entries: $JSON_ADDED"
+
+              # In parent/pom.xml, only the baseline property may change, to the released version
+              POM_PATCH=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate \
+                --jq '.[] | select(.filename == "parent/pom.xml") | .patch') \
+                || skip "could not read the parent/pom.xml diff"
+              ADDED=$(grep -E '^\+' <<< "$POM_PATCH" || true)
+              REMOVED=$(grep -E '^-' <<< "$POM_PATCH" || true)
+              [[ "$ADDED" =~ ^\+[[:space:]]*"<api.baseline.version>$BASELINE_VERSION</api.baseline.version>"[[:space:]]*$ ]] \
+                || skip "parent/pom.xml does not only set the baseline to $BASELINE_VERSION: $ADDED"
+              [[ "$REMOVED" =~ ^-[[:space:]]*"<api.baseline.version>"([0-9]+\.[0-9]+\.[0-9]+)"</api.baseline.version>"[[:space:]]*$ ]] \
+                || skip "parent/pom.xml does not only replace the previous baseline: $REMOVED"
+              # A delayed or rerun release job of an older version must not move the baseline back
+              PREVIOUS_VERSION=${BASH_REMATCH[1]}
+              [[ "$PREVIOUS_VERSION" != "$BASELINE_VERSION" && \
+                "$(printf '%s\n' "$PREVIOUS_VERSION" "$BASELINE_VERSION" | sort -V | tail -n1)" == "$BASELINE_VERSION" ]] \
+                || skip "baseline $BASELINE_VERSION is not newer than $PREVIOUS_VERSION"
+              ;;
           esac
 
           {
@@ -208,6 +261,7 @@ jobs:
             release) BODY="Auto-approved: only the release workflow's version commits, tests passed." ;;
             element-templates) BODY="Auto-approved: generated single element template file only, tests passed." ;;
             npm-bump) BODY="Auto-approved: npm package version bump only, tests passed." ;;
+            api-baseline) BODY="Auto-approved: API compatibility baseline bump by the release workflow only, tests passed." ;;
           esac
 
           # Both the approval and auto-merge are bound to the tested commit

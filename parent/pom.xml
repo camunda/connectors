@@ -102,7 +102,7 @@ limitations under the License.</license.inlineheader>
     <version.jackson3-bom>3.3.0</version.jackson3-bom>
     <version.hibernate-validator>9.2.0.Final</version.hibernate-validator>
     <version.jsonassert>1.5.3</version.jsonassert>
-    <version.greenmail>2.1.15</version.greenmail>
+    <version.greenmail>2.1.16</version.greenmail>
     <version.xmlunit>2.14.0</version.xmlunit>
     <version.json>20260814</version.json>
     <version.failsafe>3.3.2</version.failsafe>
@@ -116,7 +116,7 @@ limitations under the License.</license.inlineheader>
          runtime by the <if> conditionals in logback-spring.xml, so it is pinned here. -->
     <version.janino>3.1.12</version.janino>
 
-    <version.aws-sdk2>2.59.10</version.aws-sdk2>
+    <version.aws-sdk2>2.59.15</version.aws-sdk2>
     <version.aws-lambda-java-events>3.16.1</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
 
@@ -159,7 +159,16 @@ limitations under the License.</license.inlineheader>
     <version.kafka-clients>4.4.0</version.kafka-clients>
     <!-- CVE-2026-106450 / CVE-2026-106451: lz4-java transitive override — remove once kafka-clients ships lz4-java >= 1.11.4
          Ref: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv -->
-    <version.lz4-java>1.14.1</version.lz4-java>
+    <version.lz4-java>1.15.0</version.lz4-java>
+
+    <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4: conscrypt-openjdk-uber transitive override (pulled by google-cloud-* client
+         libraries) — remove once the Google libraries BOM / google-cloud-* libs ship conscrypt >= 2.10.0
+         Ref: https://github.com/advisories/GHSA-h3wp-2gww-26c4 -->
+    <version.conscrypt>2.10.0</version.conscrypt>
+    <!-- GHSA-vqvm-6237-5phf: dd-plist transitive override (via Apache Tika in
+         connectors/embeddings-vector-database) — remove once Tika ships dd-plist >= 1.31
+         Ref: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf -->
+    <version.dd-plist>1.31</version.dd-plist>
 
     <version.microsoft-graph>6.74.0</version.microsoft-graph>
     <version.microsoft-kiota-abstraction>1.11.0</version.microsoft-kiota-abstraction>
@@ -186,7 +195,7 @@ limitations under the License.</license.inlineheader>
     <version.slack>1.56.0</version.slack>
 
     <version.testcontainers>2.0.5</version.testcontainers>
-    <version.awaitility>4.3.0</version.awaitility>
+    <version.awaitility>4.4.0</version.awaitility>
     <version.json-path>3.0.0</version.json-path>
 
     <version.snappy-java>1.1.10.12</version.snappy-java>
@@ -211,7 +220,7 @@ limitations under the License.</license.inlineheader>
 
     <!-- maven plugins (not managed by parent) -->
     <plugin.version.maven-enforcer-plugin>3.7.0</plugin.version.maven-enforcer-plugin>
-    <plugin.version.maven-exec-plugin>3.7.0</plugin.version.maven-exec-plugin>
+    <plugin.version.maven-exec-plugin>3.8.0</plugin.version.maven-exec-plugin>
     <plugin.version.maven-install-plugin>3.2.0</plugin.version.maven-install-plugin>
     <plugin.version.license>5.1.2</plugin.version.license>
     <plugin.version.license.codehaus>2.10.0</plugin.version.license.codehaus>
@@ -853,7 +862,7 @@ limitations under the License.</license.inlineheader>
       <dependency>
         <groupId>org.checkerframework</groupId>
         <artifactId>checker-qual</artifactId>
-        <version>4.4.0</version>
+        <version>4.5.0</version>
       </dependency>
       <dependency>
         <groupId>org.codehaus.mojo</groupId>
@@ -985,6 +994,25 @@ limitations under the License.</license.inlineheader>
         <version>${version.lz4-java}</version>
       </dependency>
 
+      <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4: override conscrypt-openjdk-uber transitive version brought in by
+           the google-cloud-* client libraries (2.5.2 / 2.8.0). Remove once the Google libraries BOM ships
+           conscrypt >= 2.10.0. -->
+      <dependency>
+        <groupId>org.conscrypt</groupId>
+        <artifactId>conscrypt-openjdk-uber</artifactId>
+        <version>${version.conscrypt}</version>
+      </dependency>
+
+      <!-- GHSA-vqvm-6237-5phf: override dd-plist brought in transitively by Apache Tika
+           (connectors/embeddings-vector-database). Remove once Tika ships dd-plist >= 1.31.
+           Guarded by the version.apache-tika enforcer rule in
+           connectors/embeddings-vector-database/pom.xml. -->
+      <dependency>
+        <groupId>com.googlecode.plist</groupId>
+        <artifactId>dd-plist</artifactId>
+        <version>${version.dd-plist}</version>
+      </dependency>
+
       <dependency>
         <groupId>org.xerial.snappy</groupId>
         <artifactId>snappy-java</artifactId>
@@ -1088,7 +1116,7 @@ limitations under the License.</license.inlineheader>
       <dependency>
         <groupId>com.nimbusds</groupId>
         <artifactId>nimbus-jose-jwt</artifactId>
-        <version>10.10</version>
+        <version>10.11</version>
       </dependency>
 
       <!-- Fixes CWE-835 -->
@@ -1379,6 +1407,21 @@ version.kafka-clients was changed! Check if the lz4-java CVE-2026-106450 / CVE-2
 If the new kafka-clients version ships lz4-java &gt;= 1.11.4, remove the version.lz4-java property,
 the lz4-java dependencyManagement entry, and this enforcer rule from parent/pom.xml.
 See: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv
+                </regexMessage>
+              </requireProperty>
+              <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4 guard: fails if the Google libraries BOM is bumped, as a
+                   reminder to check whether the conscrypt override can be removed (see version.conscrypt). -->
+              <requireProperty>
+                <property>version.google-libraries-bom</property>
+                <regex>^26\.94\.0$</regex>
+                <regexMessage>
+version.google-libraries-bom was changed! Check if the conscrypt CVE-2026-132784 override can be removed.
+First temporarily remove the conscrypt-openjdk-uber dependencyManagement entry (the override masks the real
+resolved version), then run `mvn dependency:tree -Dincludes=org.conscrypt` on the saas bundle. If every path
+resolves org.conscrypt:conscrypt-openjdk-uber &gt;= 2.10.0, remove the version.conscrypt property, the
+conscrypt-openjdk-uber dependencyManagement entry, and this enforcer rule from parent/pom.xml. Otherwise
+restore the entry and update the regex of this rule to the new BOM version.
+See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
                 </regexMessage>
               </requireProperty>
               <!-- LangChain4j community modules are built against one core release, so
@@ -1699,7 +1742,7 @@ release: bump both properties together in parent/pom.xml.
           <plugin>
             <groupId>org.codehaus.mojo</groupId>
             <artifactId>flatten-maven-plugin</artifactId>
-            <version>1.10.0</version>
+            <version>1.10.1</version>
             <configuration>
               <flattenMode>ossrh</flattenMode>
               <updatePomFile>true</updatePomFile>

@@ -83,12 +83,12 @@ class CreateEmptyColumnOrRowOperationTest extends BaseTest {
 
       // When
       new CreateEmptyColumnOrRowOperation(model)
-          .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null));
+          .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null));
 
       // Then
       mockedServiceSupplier.verify(() ->
           GoogleSheetsServiceSupplier.getGoogleSheetsService(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
 
       List<Request> requests = requestsCaptor.getValue().getRequests();
       assertThat(requests, hasSize(1));
@@ -128,12 +128,12 @@ class CreateEmptyColumnOrRowOperationTest extends BaseTest {
 
       // When
       new CreateEmptyColumnOrRowOperation(model)
-          .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null));
+          .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null));
 
       // Then
       mockedServiceSupplier.verify(() ->
           GoogleSheetsServiceSupplier.getGoogleSheetsService(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
 
       List<Request> requests = requestsCaptor.getValue().getRequests();
       assertThat(requests, hasSize(1));
@@ -173,7 +173,7 @@ class CreateEmptyColumnOrRowOperationTest extends BaseTest {
           IllegalArgumentException.class,
           () ->
               operation.execute(
-                  new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+                  new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
       mockedServiceSupplier.verifyNoInteractions();
     }
   }
@@ -199,7 +199,7 @@ class CreateEmptyColumnOrRowOperationTest extends BaseTest {
           IllegalArgumentException.class,
           () ->
               operation.execute(
-                  new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+                  new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
       mockedServiceSupplier.verifyNoInteractions();
     }
   }
