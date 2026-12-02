@@ -33,7 +33,7 @@
   <properties>
     <version.record-builder>53</version.record-builder>
     <version.java-uuid-generator>5.2.0</version.java-uuid-generator>
-    <version.groovy>6.0.0</version.groovy>
+    <version.groovy>6.0.1</version.groovy>
     <version.gmavenplus-plugin>5.1.0</version.gmavenplus-plugin>
     <version.archunit>1.5.1</version.archunit>
 

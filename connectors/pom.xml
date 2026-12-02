@@ -24,6 +24,7 @@
     <module>aws</module>
     <module>box</module>
     <module>csv</module>
+    <module>elevenlabs</module>
     <module>email</module>
     <module>google</module>
     <module>http</module>
@@ -36,11 +37,13 @@
     <module>microsoft/common</module>
     <module>microsoft/email-inbound</module>
     <module>microsoft/teams</module>
+    <module>mixpanel</module>
     <module>camunda-message</module>
     <module>rabbitmq</module>
     <module>salesforce</module>
     <module>sendgrid</module>
     <module>slack</module>
+    <module>snowflake</module>
     <module>soap</module>
     <module>webhook</module>
     <module>idp-extraction</module>

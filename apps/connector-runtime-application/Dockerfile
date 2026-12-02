@@ -7,7 +7,7 @@ FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e08
 COPY target/*-with-dependencies.jar /tmp/runtime.jar
 RUN unzip -q /tmp/runtime.jar -d /tmp/runtime
 
-FROM reg.mini.dev/1212/openjre-base:v25.0.5-dev@sha256:a842c75d2f4ddaabdcc8261d04bf6f80f77004386a6f69ea65b4eb310f146bb0
+FROM reg.mini.dev/1212/openjre-base:v25.0.5-dev@sha256:9c95088749f01bede56d881ae14d057b76007b51f57beaf8bda702cd0929a9e0
 
 # If you don't have access to Minimus hardened base images, you can use public
 # base images like this instead on your own risk:

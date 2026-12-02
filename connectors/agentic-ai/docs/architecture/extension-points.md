@@ -69,9 +69,14 @@ extensionProperties = {
 - `GatewayToolCallTransformer#transformToolCalls` maps the tool calls of the LLM to the gateway element, and
   `GatewayToolCallTransformer#transformToolCallResults` maps the results back to the tool names of the LLM.
 
-**Pitfall:** `transformToolCallResults` (MCP, A2A) rebuilds a new `ToolCallResult` via
-`.builder()...build()`. Unlike `elementId`, `completedAt` has no fallback — copy it over explicitly
-or the result fails the mapper's non-null `completedAt` invariant (ADR 008).
+`GatewayToolHandler#transformToolCallResults` returns one result for each input result, in the same order. It returns
+the results that the handler does not manage unchanged. Each result that it manages keeps the `id` of the input
+result and sets the `name` and the `content`. The built-in handlers derive it from the input result. The handler does
+not need to copy the `completedAt`, the `properties` or the `elementId`. The non-null ids of the input results must be unique.
+For each returned result whose `id` matches an input result, the registry fills the values that the handlers left
+out (`ToolCallResult#withMissingValuesFrom`): the `completedAt` of the input result when the returned result has
+none, and the `properties` of the input result, with the entries of the returned result winning on the same key. The
+registry fills a missing `elementId` from the `name`.
 
 ### Gateway Tool Handler Registry
 
@@ -81,7 +86,8 @@ or the result fails the mapper's non-null `completedAt` invariant (ADR 008).
 - **Discovery result check**: All handlers must report all results present
 - **Discovery result processing**: Groups results by handler type, merges discovered tool definitions into agent context
 - **Tool call transformation**: Chains through all handlers (each transforms its own tool calls, passes others through)
-- **Tool call result transformation**: Same chaining for results
+- **Tool call result transformation**: Same chaining for results, then fills the `completedAt` and the `properties`
+  that the handlers left out from the input result, and fills a missing `elementId`
 
 ### Discovery Flow (State Machine Integration)
 
@@ -304,6 +310,7 @@ reference implementation and its wiring for the current exact procedure, and res
 `create(ChatModelConfiguration)`) and register it as a Spring bean; `ChatModelRegistryImpl`
 auto-collects every `ChatModelFactory` bean and routes each request to the one whose `supports`
 returns true ([`chat-model-spi.md`](../../aiagent-api/docs/chat-model-spi.md#the-chatmodel-provider-spi-adr-009)).
+A factory that creates an HTTP client MUST apply the configured proxy support, see the same document.
 
 **Native providers (v2).** A provider is a `ChatModelFactory` bean plus a `ChatModel`. Implement both
 with your own `ChatModelConfiguration` type from `request/v2`. Reference implementation:
@@ -320,10 +327,9 @@ agent-instance reporting works without digging it out of opaque config), and an 
 understood only by your factory. No built-in factory ever matches `CustomProviderConfiguration`, so the
 registry fails with the ordinary "no factory registered" error until you register one.
 
-**LangChain4j (v1 only).** The `LangChain4JChatModelFactory` subclasses serve the v1
-`ProviderConfiguration` and are used only when
-`camunda.connector.agenticai.aiagent.rewrite-v1-provider-config-to-v2` is `false`. They are not an
-extension point for new providers, see
+**LangChain4j bridge.** `LangChain4JChatModel` is the entry point for a
+custom `ChatModelFactory` that builds a LangChain4j model for its own configuration type. The property
+`camunda.connector.agenticai.aiagent.langchain4j.enabled` loads the bridge beans. No vendor factory ships with it, see
 [`langchain4j-chat-model.md`](../../connector-aiagent/docs/langchain4j-chat-model.md). Only
 `aiagent/chatmodel/provider/langchain4j/**` may import `dev.langchain4j.*` (invariant I1).
 
@@ -366,6 +372,10 @@ store (`InProcessConversationStore` and its session/context). Context subtypes a
 implementation (see `BuiltInConversationContextSubtypes`). A broken provider entry is logged at ERROR
 level and skipped; it never disables the other subtypes. For a custom store outside this module,
 see [camunda-agentic-ai-customizations](https://github.com/maff/camunda-agentic-ai-customizations).
+
+A store in this repository adds a subclass of `ConversationStoreToolCallAdmissionTest`. The subclass
+supplies the store and an execution context, and the test checks that the kind and the rejection of a
+tool call survive store and load.
 
 ### Add a runtime tool
 

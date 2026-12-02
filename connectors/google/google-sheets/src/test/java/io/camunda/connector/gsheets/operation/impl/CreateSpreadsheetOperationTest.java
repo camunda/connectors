@@ -69,12 +69,13 @@ class CreateSpreadsheetOperationTest extends BaseTest {
       // When
       Object resultObject =
           new CreateSpreadSheetOperation(model)
-              .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null));
+              .execute(
+                  new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null));
 
       // Then
       mockedSheetsServiceSupplier.verify(() ->
           GoogleSheetsServiceSupplier.getGoogleSheetsService(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
       mockedDriveUtil.verifyNoInteractions();
 
       assertThat(resultObject, instanceOf(CreateSpreadSheetResponse.class));
@@ -103,15 +104,16 @@ class CreateSpreadsheetOperationTest extends BaseTest {
       // When
       Object resultObject =
           new CreateSpreadSheetOperation(model)
-              .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null));
+              .execute(
+                  new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null));
 
       // Then
       mockedSheetsServiceSupplier.verify(() ->
           GoogleSheetsServiceSupplier.getGoogleSheetsService(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
       mockedDriveUtil.verify(() ->
           DriveUtil.moveFile(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null),
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null),
               PARENT,
               SPREADSHEET_ID));
 
