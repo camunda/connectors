@@ -433,11 +433,14 @@ Behavior change for every agent instance, in both flavors. An agent job fails wh
 deeper than 64 levels or is larger than 262144 bytes (256 KiB) as JSON. The depth counts each JSON object and array.
 
 - The input schema of a tool of the process fails with the error code `TOOL_INPUT_SCHEMA_INVALID` when the agent
-  loads the tools of the process: on the first job and after a process instance migration.
+  loads the tools of the process: on the first job, after a process instance migration, and for an agent context without
+  metadata.
 - The response JSON schema fails with the error code `RESPONSE_SCHEMA_INVALID` at the start of each job. A running
   instance with such a response schema fails on its next job.
 
-The limits are not configurable. Reduce the nesting or the size of the schema.
+The limits are not configurable. Reduce the nesting or the size of the schema. An AI Agent Task picks up the reduced
+schema on its next job. An AI Agent Sub-process evaluates its input once, when the ad-hoc sub-process starts, so a
+running instance does not pick up a process change: cancel it and start a new instance.
 
 ### V1 provider configuration
 

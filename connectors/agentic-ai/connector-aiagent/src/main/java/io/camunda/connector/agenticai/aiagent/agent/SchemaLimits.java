@@ -34,8 +34,7 @@ final class SchemaLimits {
 
   /**
    * Checks the schema as JSON against the limits. The depth counts each JSON object and array, and
-   * the maximum depth is 64. Code that serializes the schema later adds levels around it, so the
-   * maximum stays far below the default nesting limit of Jackson. The maximum size is 262144 bytes.
+   * the maximum depth is 64. The maximum size is 262144 bytes.
    *
    * @param errorCode the error code of the exception for a schema over a limit
    * @param subject names the schema at the start of the error message, for example {@code The
