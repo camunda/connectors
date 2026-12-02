@@ -32,17 +32,32 @@ import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnaps
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
+import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
+import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
+import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
+import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ProviderContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ReasoningContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.request.AgentTaskResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicBackend.AnthropicApiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicConnection;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicModel;
+import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicModel.AnthropicModelParameters;
+import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
+import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.error.ConnectorException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -57,6 +72,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -65,24 +81,11 @@ import org.skyscreamer.jsonassert.JSONAssert;
 
 class AnthropicChatModelTest {
 
-  private static final AnthropicChatModelConfiguration CONFIGURATION =
-      new AnthropicChatModelConfiguration(
-          new AnthropicConnection(
-              new AnthropicApiBackend(
-                  new AnthropicApiBackend.AnthropicApi("sk-ant-test", null, null, null, null)),
-              new AnthropicModel("claude-sonnet-4-6", null),
-              null));
-
   private static final ChatRequest REQUEST =
-      new ChatRequest(
-          TestAgentExecutionContext.withConfiguration(
-              new AgentConfiguration(null, null, null, null, null, null, null)),
-          new ConversationSnapshot(
-              List.of(
-                  UserMessage.builder()
-                      .content(List.of(TextContent.textContent("What is the weather in Berlin?")))
-                      .build()),
-              List.of()));
+      request(
+          UserMessage.builder()
+              .content(List.of(TextContent.textContent("What is the weather in Berlin?")))
+              .build());
 
   private static final String TEXT_ANSWER_STREAM =
       """
@@ -108,314 +111,893 @@ class AnthropicChatModelTest {
 
   private final FakeHttpClient httpClient = new FakeHttpClient();
 
-  private final AnthropicChatModel chatModel =
-      new AnthropicChatModel(
-          new AnthropicClientImpl(
-              ClientOptions.builder()
-                  .httpClient(httpClient)
-                  .putHeader("x-api-key", "sk-ant-test")
-                  .maxRetries(0)
-                  .build()),
-          CONFIGURATION,
-          new AnthropicMessageRequestConverter(
-              new AnthropicContentConverter(TestObjectMapperSupplier.INSTANCE)),
-          new AnthropicMessageResponseConverter(TestObjectMapperSupplier.INSTANCE));
+  private final AnthropicChatModel chatModel = chatModel(configuration(null));
 
-  @Test
-  void sendsTheConvertedConversationAsOneStreamingRequest() throws Exception {
-    httpClient.response = new FakeHttpResponse(200, "text/event-stream", TEXT_ANSWER_STREAM);
-    final var request =
-        new ChatRequest(
-            TestAgentExecutionContext.withConfiguration(
-                new AgentConfiguration(
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    new AgentTaskResponseConfiguration(
-                        new JsonResponseFormatConfiguration(
-                            Map.of("type", "object", "required", List.of("forecast")), null),
-                        null))),
-            REQUEST.snapshot());
+  @Nested
+  class Messages {
 
-    chatModel.execute(request);
+    @Test
+    void sendsTheConvertedConversationAsOneStreamingRequest() throws Exception {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+      final var request =
+          request(
+              REQUEST.snapshot(),
+              new AgentTaskResponseConfiguration(
+                  new JsonResponseFormatConfiguration(
+                      Map.of("type", "object", "required", List.of("forecast")), null),
+                  null));
 
-    assertThat(httpClient.requestBodies).hasSize(1);
-    JSONAssert.assertEquals(
-        """
-        {
-          "model": "claude-sonnet-4-6",
-          "max_tokens": 4096,
-          "messages": [
-            {
-              "role": "user",
-              "content": [{"type": "text", "text": "What is the weather in Berlin?"}]
-            }
-          ],
-          "output_config": {
-            "format": {
-              "type": "json_schema",
-              "schema": {"type": "object", "required": ["forecast"]}
-            }
-          },
-          "stream": true
-        }
-        """,
-        httpClient.requestBodies.getFirst(),
-        true);
+      chatModel.execute(request);
+
+      assertThat(httpClient.requestBodies).hasSize(1);
+      JSONAssert.assertEquals(
+          """
+          {
+            "model": "claude-sonnet-4-6",
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": [{"type": "text", "text": "What is the weather in Berlin?"}]
+              }
+            ],
+            "output_config": {
+              "format": {
+                "type": "json_schema",
+                "schema": {"type": "object", "required": ["forecast"]}
+              }
+            },
+            "stream": true
+          }
+          """,
+          httpClient.requestBodies.getFirst(),
+          true);
+    }
+
+    @Test
+    void sendsTheSystemMessageAsTopLevelSystemPrompt() throws Exception {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+
+      chatModel.execute(
+          request(
+              SystemMessage.builder().content(List.of(TextContent.textContent("sys"))).build(),
+              UserMessage.builder().content(List.of(TextContent.textContent("hi"))).build()));
+
+      JSONAssert.assertEquals(
+          """
+          {
+            "model": "claude-sonnet-4-6",
+            "max_tokens": 4096,
+            "system": "sys",
+            "messages": [{"role": "user", "content": [{"type": "text", "text": "hi"}]}],
+            "stream": true
+          }
+          """,
+          httpClient.requestBodies.getFirst(),
+          true);
+    }
+
+    @Test
+    void sendsToolDefinitionsAsTools() throws Exception {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+      final var snapshot =
+          new ConversationSnapshot(
+              List.of(
+                  UserMessage.builder().content(List.of(TextContent.textContent("hi"))).build()),
+              List.of(
+                  ToolDefinition.builder()
+                      .name("SuperfluxProduct")
+                      .description("desc")
+                      .inputSchema(
+                          Map.of(
+                              "type",
+                              "object",
+                              "properties",
+                              Map.of("quantity", Map.of("type", "integer")),
+                              "required",
+                              List.of("quantity")))
+                      .build()));
+
+      chatModel.execute(request(snapshot, null));
+
+      JSONAssert.assertEquals(
+          """
+          {
+            "model": "claude-sonnet-4-6",
+            "max_tokens": 4096,
+            "messages": [{"role": "user", "content": [{"type": "text", "text": "hi"}]}],
+            "tools": [
+              {
+                "name": "SuperfluxProduct",
+                "description": "desc",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {"quantity": {"type": "integer"}},
+                  "required": ["quantity"]
+                }
+              }
+            ],
+            "stream": true
+          }
+          """,
+          httpClient.requestBodies.getFirst(),
+          true);
+    }
+
+    @Test
+    void sendsToolCallsAndTheirResults() throws Exception {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+
+      chatModel.execute(
+          request(
+              UserMessage.builder()
+                  .content(List.of(TextContent.textContent("please call the tool")))
+                  .build(),
+              AssistantMessage.builder()
+                  .toolCalls(List.of(new ToolCall("toolu_1", "get_weather", Map.of("a", 5))))
+                  .build(),
+              ToolCallResultMessage.builder()
+                  .results(
+                      List.of(
+                          ToolCallResultContent.builder()
+                              .id("toolu_1")
+                              .name("get_weather")
+                              .content(List.of(TextContent.textContent("result")))
+                              .build()))
+                  .build()));
+
+      JSONAssert.assertEquals(
+          """
+          {
+            "model": "claude-sonnet-4-6",
+            "max_tokens": 4096,
+            "messages": [
+              {"role": "user", "content": [{"type": "text", "text": "please call the tool"}]},
+              {
+                "role": "assistant",
+                "content": [{"type": "tool_use", "id": "toolu_1", "name": "get_weather", "input": {"a": 5}}]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {"type": "tool_result", "tool_use_id": "toolu_1", "content": [{"type": "text", "text": "result"}]}
+                ]
+              }
+            ],
+            "stream": true
+          }
+          """,
+          httpClient.requestBodies.getFirst(),
+          true);
+    }
+
+    @Test
+    void replaysServerToolBlocksInOrder() throws Exception {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+
+      chatModel.execute(
+          request(
+              AssistantMessage.builder()
+                  .content(
+                      List.of(
+                          TextContent.textContent("working"),
+                          new ProviderContent(
+                              "anthropic",
+                              Map.of(
+                                  "id",
+                                  "srvtoolu_01",
+                                  "name",
+                                  "code_execution",
+                                  "type",
+                                  "server_tool_use",
+                                  "input",
+                                  Map.of("code", "print(1)")),
+                              null),
+                          new ProviderContent(
+                              "anthropic",
+                              Map.of(
+                                  "tool_use_id",
+                                  "srvtoolu_01",
+                                  "type",
+                                  "code_execution_tool_result",
+                                  "content",
+                                  Map.of(
+                                      "type",
+                                      "code_execution_result",
+                                      "stdout",
+                                      "1\n",
+                                      "stderr",
+                                      "",
+                                      "return_code",
+                                      0L)),
+                              null),
+                          TextContent.textContent("done")))
+                  .build()));
+
+      JSONAssert.assertEquals(
+          """
+          {
+            "model": "claude-sonnet-4-6",
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "assistant",
+                "content": [
+                  {"type": "text", "text": "working"},
+                  {"type": "server_tool_use", "id": "srvtoolu_01", "name": "code_execution", "input": {"code": "print(1)"}},
+                  {
+                    "type": "code_execution_tool_result",
+                    "tool_use_id": "srvtoolu_01",
+                    "content": {"type": "code_execution_result", "stdout": "1\\n", "stderr": "", "return_code": 0}
+                  },
+                  {"type": "text", "text": "done"}
+                ]
+              }
+            ],
+            "stream": true
+          }
+          """,
+          httpClient.requestBodies.getFirst(),
+          true);
+    }
+
+    @ParameterizedTest
+    @MethodSource("contentBeforeToolCalls")
+    void appendsToolCallsAfterTheContentBlocks(Content content, String expectedBody)
+        throws Exception {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+
+      chatModel.execute(
+          request(
+              AssistantMessage.builder()
+                  .content(List.of(content))
+                  .toolCalls(
+                      List.of(new ToolCall("toolu_1", "get_weather", Map.of("city", "Berlin"))))
+                  .build()));
+
+      JSONAssert.assertEquals(expectedBody, httpClient.requestBodies.getFirst(), true);
+    }
+
+    static Stream<Arguments> contentBeforeToolCalls() {
+      return Stream.of(
+          arguments(
+              new ReasoningContent(
+                  "anthropic",
+                  Map.of(
+                      "type", "thinking",
+                      "thinking", "Let me think it through",
+                      "signature", "sig-123"),
+                  null,
+                  null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {
+                    "role": "assistant",
+                    "content": [
+                      {"type": "thinking", "thinking": "Let me think it through", "signature": "sig-123"},
+                      {"type": "tool_use", "id": "toolu_1", "name": "get_weather", "input": {"city": "Berlin"}}
+                    ]
+                  }
+                ],
+                "stream": true
+              }
+              """),
+          arguments(
+              new ProviderContent(
+                  "anthropic",
+                  Map.of(
+                      "id", "srvtoolu_01",
+                      "name", "code_execution",
+                      "type", "server_tool_use",
+                      "input", Map.of("code", "print(1)")),
+                  null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {
+                    "role": "assistant",
+                    "content": [
+                      {"type": "server_tool_use", "id": "srvtoolu_01", "name": "code_execution", "input": {"code": "print(1)"}},
+                      {"type": "tool_use", "id": "toolu_1", "name": "get_weather", "input": {"city": "Berlin"}}
+                    ]
+                  }
+                ],
+                "stream": true
+              }
+              """));
+    }
+
+    @ParameterizedTest
+    @MethodSource("userContent")
+    void mapsUserContentToBlocks(Content content, String expectedBody) throws Exception {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+
+      chatModel.execute(request(UserMessage.builder().content(List.of(content)).build()));
+
+      JSONAssert.assertEquals(expectedBody, httpClient.requestBodies.getFirst(), true);
+    }
+
+    static Stream<Arguments> userContent() {
+      return Stream.of(
+          arguments(
+              new DocumentContent(document("image-png", "image/png", "ABC"), null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "QUJD"}}]
+                  }
+                ],
+                "stream": true
+              }
+              """),
+          arguments(
+              new DocumentContent(
+                  document("image-png-charset", "image/png; charset=UTF-8", "ABC"), null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "QUJD"}}]
+                  }
+                ],
+                "stream": true
+              }
+              """),
+          arguments(
+              new DocumentContent(document("pdf", "application/pdf", "PDFCONTENT"), null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": [
+                      {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "UERGQ09OVEVOVA=="}}
+                    ]
+                  }
+                ],
+                "stream": true
+              }
+              """),
+          arguments(
+              new DocumentContent(document("text", "text/plain", "plain text content"), null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": [
+                      {"type": "document", "source": {"type": "text", "media_type": "text/plain", "data": "plain text content"}}
+                    ]
+                  }
+                ],
+                "stream": true
+              }
+              """),
+          arguments(
+              new ObjectContent(Map.of("key", "value"), null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [{"role": "user", "content": [{"type": "text", "text": "{\\"key\\":\\"value\\"}"}]}],
+                "stream": true
+              }
+              """));
+    }
+
+    @ParameterizedTest
+    @MethodSource("anthropicReasoning")
+    void replaysAnthropicReasoningAsNativeBlock(ReasoningContent reasoning, String expectedBody)
+        throws Exception {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+
+      chatModel.execute(request(AssistantMessage.builder().content(List.of(reasoning)).build()));
+
+      JSONAssert.assertEquals(expectedBody, httpClient.requestBodies.getFirst(), true);
+    }
+
+    static Stream<Arguments> anthropicReasoning() {
+      return Stream.of(
+          arguments(
+              new ReasoningContent(
+                  "anthropic",
+                  Map.of("type", "thinking", "signature", "sig-123"),
+                  "Let me think it through",
+                  null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {
+                    "role": "assistant",
+                    "content": [{"type": "thinking", "thinking": "Let me think it through", "signature": "sig-123"}]
+                  }
+                ],
+                "stream": true
+              }
+              """),
+          arguments(
+              new ReasoningContent(
+                  "anthropic",
+                  Map.of(
+                      "type",
+                      "thinking",
+                      "thinking",
+                      "Let me think it through",
+                      "signature",
+                      "sig-123"),
+                  null,
+                  null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {
+                    "role": "assistant",
+                    "content": [{"type": "thinking", "thinking": "Let me think it through", "signature": "sig-123"}]
+                  }
+                ],
+                "stream": true
+              }
+              """),
+          arguments(
+              new ReasoningContent(
+                  "anthropic",
+                  Map.of("type", "redacted_thinking", "data", "encrypted-blob"),
+                  null,
+                  null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {"role": "assistant", "content": [{"type": "redacted_thinking", "data": "encrypted-blob"}]}
+                ],
+                "stream": true
+              }
+              """));
+    }
+
+    @ParameterizedTest
+    @MethodSource("contentOfAnotherProvider")
+    void dropsContentOfAnotherProvider(Content content) throws Exception {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+
+      chatModel.execute(request(AssistantMessage.builder().content(List.of(content)).build()));
+
+      JSONAssert.assertEquals(
+          """
+          {
+            "model": "claude-sonnet-4-6",
+            "max_tokens": 4096,
+            "messages": [{"role": "assistant", "content": []}],
+            "stream": true
+          }
+          """,
+          httpClient.requestBodies.getFirst(),
+          true);
+    }
+
+    static Stream<Arguments> contentOfAnotherProvider() {
+      return Stream.of(
+          arguments(
+              new ReasoningContent(
+                  "openai", Map.of("type", "reasoning", "id", "rs_1"), null, null)),
+          arguments(
+              new ProviderContent(
+                  "openai", Map.of("type", "web_search_call", "id", "ws_1"), null)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("toolResultContent")
+    void mapsToolResultContentToTextBlocks(Content content, String expectedBody) throws Exception {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
+
+      chatModel.execute(
+          request(
+              ToolCallResultMessage.builder()
+                  .results(
+                      List.of(
+                          ToolCallResultContent.builder()
+                              .id("toolu_1")
+                              .name("get_weather")
+                              .content(List.of(content))
+                              .build()))
+                  .build()));
+
+      JSONAssert.assertEquals(expectedBody, httpClient.requestBodies.getFirst(), true);
+    }
+
+    static Stream<Arguments> toolResultContent() {
+      return Stream.of(
+          arguments(
+              new DocumentContent(document("tool-result-image", "image/jpeg", "ABC"), null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": [
+                      {
+                        "type": "tool_result",
+                        "tool_use_id": "toolu_1",
+                        "content": [
+                          {"type": "text", "text": "{\\"storeId\\":\\"in-memory\\",\\"documentId\\":\\"tool-result-image\\",\\"contentHash\\":\\"3\\",\\"metadata\\":{\\"contentType\\":\\"image/jpeg\\"},\\"camunda.document.type\\":\\"camunda\\"}"}
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "stream": true
+              }
+              """),
+          arguments(
+              new ObjectContent(Map.of("a", 1), null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": [
+                      {"type": "tool_result", "tool_use_id": "toolu_1", "content": [{"type": "text", "text": "{\\"a\\":1}"}]}
+                    ]
+                  }
+                ],
+                "stream": true
+              }
+              """),
+          arguments(
+              new ReasoningContent("anthropic", Map.of("thinking", "some reasoning"), null, null),
+              """
+              {
+                "model": "claude-sonnet-4-6",
+                "max_tokens": 4096,
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": [
+                      {
+                        "type": "tool_result",
+                        "tool_use_id": "toolu_1",
+                        "content": [
+                          {"type": "text", "text": "{\\"type\\":\\"reasoning\\",\\"provider\\":\\"anthropic\\",\\"payload\\":{\\"thinking\\":\\"some reasoning\\"}}"}
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "stream": true
+              }
+              """));
+    }
   }
 
-  @Test
-  void assemblesStreamedTextAndToolUseDeltasIntoTheResult() {
-    httpClient.response =
-        new FakeHttpResponse(
-            200,
-            "text/event-stream",
-            """
-            event: message_start
-            data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":1}}}
+  @Nested
+  class Response {
 
-            event: content_block_start
-            data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+    @Test
+    void assemblesStreamedTextAndToolUseDeltasIntoTheResult() {
+      httpClient.response =
+          eventStream(
+              """
+              event: message_start
+              data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":1}}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let me check "}}
+              event: content_block_start
+              data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"the weather."}}
+              event: content_block_delta
+              data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let me check "}}
 
-            event: content_block_stop
-            data: {"type":"content_block_stop","index":0}
+              event: content_block_delta
+              data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"the weather."}}
 
-            event: content_block_start
-            data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"get_weather","input":{}}}
+              event: content_block_stop
+              data: {"type":"content_block_stop","index":0}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\\"city\\":"}}
+              event: content_block_start
+              data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"get_weather","input":{}}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\\"Berlin\\"}"}}
+              event: content_block_delta
+              data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\\"city\\":"}}
 
-            event: content_block_stop
-            data: {"type":"content_block_stop","index":1}
+              event: content_block_delta
+              data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\\"Berlin\\"}"}}
 
-            event: message_delta
-            data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":25}}
+              event: content_block_stop
+              data: {"type":"content_block_stop","index":1}
 
-            event: message_stop
-            data: {"type":"message_stop"}
+              event: message_delta
+              data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":25}}
 
-            """);
+              event: message_stop
+              data: {"type":"message_stop"}
 
-    final var result = chatModel.execute(REQUEST);
+              """);
 
-    assertThat(result)
-        .usingRecursiveComparison()
-        .withStrictTypeChecking()
-        .ignoringFields(
-            "assistantMessage.id", "assistantMessage.metadata.timestamp", "metrics.executionTime")
-        .isEqualTo(
-            new ChatResult.Completed(
-                AssistantMessage.builder()
-                    .content(List.of(TextContent.textContent("Let me check the weather.")))
-                    .toolCalls(
-                        List.of(new ToolCall("toolu_1", "get_weather", Map.of("city", "Berlin"))))
-                    .modelId("claude-sonnet-4-6")
-                    .messageId("msg_1")
-                    .stopReason(StopReason.TOOL_USE)
-                    .metadata(Map.of("anthropic", Map.of("stopReason", "tool_use")))
-                    .build(),
-                new AgentMetrics(1, new AgentMetrics.TokenUsage(10, 25), 1, null)));
+      final var result = chatModel.execute(REQUEST);
+
+      assertThat(result)
+          .usingRecursiveComparison()
+          .withStrictTypeChecking()
+          .ignoringFields(
+              "assistantMessage.id", "assistantMessage.metadata.timestamp", "metrics.executionTime")
+          .isEqualTo(
+              new ChatResult.Completed(
+                  AssistantMessage.builder()
+                      .content(List.of(TextContent.textContent("Let me check the weather.")))
+                      .toolCalls(
+                          List.of(new ToolCall("toolu_1", "get_weather", Map.of("city", "Berlin"))))
+                      .modelId("claude-sonnet-4-6")
+                      .messageId("msg_1")
+                      .stopReason(StopReason.TOOL_USE)
+                      .metadata(Map.of("anthropic", Map.of("stopReason", "tool_use")))
+                      .build(),
+                  new AgentMetrics(1, new AgentMetrics.TokenUsage(10, 25), 1, null)));
+    }
   }
 
-  @Test
-  void keepsTheClientOpenAfterACall() {
-    httpClient.response = new FakeHttpResponse(200, "text/event-stream", TEXT_ANSWER_STREAM);
+  @Nested
+  class Errors {
 
-    chatModel.execute(REQUEST);
+    @ParameterizedTest
+    @MethodSource("serviceErrors")
+    void wrapsServiceErrorWithStatusAndErrorType(
+        int statusCode, String contentType, String body, String expectedMessage) {
+      httpClient.response = new FakeHttpResponse(statusCode, contentType, body);
 
-    assertThat(httpClient.closed).isFalse();
+      final var exception =
+          catchThrowableOfType(ConnectorException.class, () -> chatModel.execute(REQUEST));
+
+      assertThat(exception.getErrorCode()).isEqualTo(ERROR_CODE_FAILED_MODEL_CALL);
+      assertThat(exception).hasMessage(expectedMessage);
+      assertThat(exception.getCause()).isInstanceOf(AnthropicServiceException.class);
+    }
+
+    static Stream<Arguments> serviceErrors() {
+      return Stream.of(
+          arguments(
+              429,
+              "application/json",
+              """
+              {"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}\
+              """,
+              """
+              Model call failed with HTTP 429 (rate_limit_error): \
+              429: {"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}\
+              """),
+          arguments(
+              529,
+              "application/json",
+              """
+              {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\
+              """,
+              """
+              Model call failed with HTTP 529 (overloaded_error): \
+              529: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\
+              """),
+          arguments(
+              502,
+              "text/plain",
+              "Bad Gateway",
+              """
+              Model call failed with HTTP 502 (InternalServerException): 502: "Bad Gateway"\
+              """),
+          arguments(
+              200,
+              "text/event-stream",
+              """
+              event: error
+              data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}
+
+              """,
+              """
+              Model call failed with HTTP 200 (overloaded_error): \
+              200: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\
+              """));
+    }
+
+    @ParameterizedTest
+    @MethodSource("transportFailures")
+    void wrapsTransportFailureWithTheMessageOfItsCause(IOException cause, String expectedMessage) {
+      final var transportFailure = new AnthropicIoException("Request failed", cause);
+      httpClient.failure = transportFailure;
+
+      final var exception =
+          catchThrowableOfType(ConnectorException.class, () -> chatModel.execute(REQUEST));
+
+      assertThat(exception.getErrorCode()).isEqualTo(ERROR_CODE_FAILED_MODEL_CALL);
+      assertThat(exception).hasMessage(expectedMessage);
+      assertThat(exception.getCause()).isSameAs(transportFailure);
+    }
+
+    static Stream<Arguments> transportFailures() {
+      return Stream.of(
+          arguments(
+              new SocketTimeoutException("Read timed out"), "Model call failed: Read timed out"),
+          arguments(new EOFException(), "Model call failed: EOFException"));
+    }
+
+    @Test
+    void keepsTheMessageOfAFailureThatIsNotTheGenericSdkWrapper() {
+      httpClient.response =
+          eventStream(
+              """
+              event: message_start
+              data: not json
+
+              """);
+
+      final var exception =
+          catchThrowableOfType(ConnectorException.class, () -> chatModel.execute(REQUEST));
+
+      assertThat(exception.getErrorCode()).isEqualTo(ERROR_CODE_FAILED_MODEL_CALL);
+      assertThat(exception).hasMessage("Model call failed: Error reading response");
+      assertThat(exception.getCause()).isInstanceOf(AnthropicInvalidDataException.class);
+    }
+
+    @Test
+    void propagatesRejectionOfTheResponseUnwrapped() {
+      httpClient.response =
+          eventStream(
+              """
+              event: message_start
+              data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":1}}}
+
+              event: message_delta
+              data: {"type":"message_delta","delta":{"stop_reason":"refusal","stop_sequence":null},"usage":{"output_tokens":1}}
+
+              event: message_stop
+              data: {"type":"message_stop"}
+
+              """);
+
+      assertThatThrownBy(() -> chatModel.execute(REQUEST))
+          .isExactlyInstanceOf(ContentFilteredException.class)
+          .hasMessage("Model response was blocked by provider content filtering.")
+          .hasNoCause();
+    }
+
+    @Test
+    void propagatesConnectorExceptionFromTheTransportUnwrapped() {
+      final var tokenExchangeFailure =
+          new ConnectorException("OAUTH_TOKEN_EXCHANGE_FAILED", "invalid_client");
+      httpClient.failure = tokenExchangeFailure;
+
+      assertThatThrownBy(() -> chatModel.execute(REQUEST)).isSameAs(tokenExchangeFailure);
+    }
   }
 
-  @Test
-  void closesTheResponseStreamWhenReadingItFails() {
-    final var response =
-        new FakeHttpResponse(
-            200,
-            "text/event-stream",
-            """
-            event: message_start
-            data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":1}}}
+  @Nested
+  class Close {
 
-            event: error
-            data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}
+    @Test
+    void keepsTheClientOpenAfterACall() {
+      httpClient.response = eventStream(TEXT_ANSWER_STREAM);
 
-            """);
-    httpClient.response = response;
+      chatModel.execute(REQUEST);
 
-    assertThatThrownBy(() -> chatModel.execute(REQUEST)).isInstanceOf(ConnectorException.class);
+      assertThat(httpClient.closed).isFalse();
+    }
 
-    assertThat(response.closed).isTrue();
+    @Test
+    void closesTheResponseStreamWhenReadingItFails() {
+      final var response =
+          eventStream(
+              """
+              event: message_start
+              data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":1}}}
+
+              event: error
+              data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}
+
+              """);
+      httpClient.response = response;
+
+      assertThatThrownBy(() -> chatModel.execute(REQUEST)).isInstanceOf(ConnectorException.class);
+
+      assertThat(response.closed).isTrue();
+    }
+
+    @Test
+    void closesTheClient() {
+      chatModel.close();
+
+      assertThat(httpClient.closed).isTrue();
+    }
+
+    @Test
+    void logsErrorInsteadOfThrowingWhenClosingTheClientFails() {
+      httpClient.closeFailure = new IllegalStateException("connection pool already shut down");
+
+      final var events = logsOf(AnthropicChatModel.class, chatModel::close);
+
+      assertThat(events)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(event.getFormattedMessage()).isEqualTo("Failed to close AnthropicClient");
+            assertThat(event.getThrowableProxy().getMessage())
+                .isEqualTo("connection pool already shut down");
+          });
+    }
   }
 
-  @ParameterizedTest
-  @MethodSource("serviceErrors")
-  void wrapsServiceErrorWithStatusAndErrorType(
-      int statusCode, String contentType, String body, String expectedMessage) {
-    httpClient.response = new FakeHttpResponse(statusCode, contentType, body);
-
-    final var exception =
-        catchThrowableOfType(ConnectorException.class, () -> chatModel.execute(REQUEST));
-
-    assertThat(exception.getErrorCode()).isEqualTo(ERROR_CODE_FAILED_MODEL_CALL);
-    assertThat(exception).hasMessage(expectedMessage);
-    assertThat(exception.getCause()).isInstanceOf(AnthropicServiceException.class);
+  private AnthropicChatModel chatModel(AnthropicChatModelConfiguration configuration) {
+    return new AnthropicChatModel(
+        new AnthropicClientImpl(
+            ClientOptions.builder()
+                .httpClient(httpClient)
+                .putHeader("x-api-key", "sk-ant-test")
+                .maxRetries(0)
+                .build()),
+        configuration,
+        new AnthropicMessageRequestConverter(
+            new AnthropicContentConverter(TestObjectMapperSupplier.INSTANCE)),
+        new AnthropicMessageResponseConverter(TestObjectMapperSupplier.INSTANCE));
   }
 
-  static Stream<Arguments> serviceErrors() {
-    return Stream.of(
-        arguments(
-            429,
-            "application/json",
-            """
-            {"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}\
-            """,
-            """
-            Model call failed with HTTP 429 (rate_limit_error): \
-            429: {"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}\
-            """),
-        arguments(
-            529,
-            "application/json",
-            """
-            {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\
-            """,
-            """
-            Model call failed with HTTP 529 (overloaded_error): \
-            529: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\
-            """),
-        arguments(
-            502,
-            "text/plain",
-            "Bad Gateway",
-            """
-            Model call failed with HTTP 502 (InternalServerException): 502: "Bad Gateway"\
-            """),
-        arguments(
-            200,
-            "text/event-stream",
-            """
-            event: error
-            data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}
-
-            """,
-            """
-            Model call failed with HTTP 200 (overloaded_error): \
-            200: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\
-            """));
+  private static AnthropicChatModelConfiguration configuration(
+      @Nullable AnthropicModelParameters parameters) {
+    return new AnthropicChatModelConfiguration(
+        new AnthropicConnection(
+            new AnthropicApiBackend(
+                new AnthropicApiBackend.AnthropicApi("sk-ant-test", null, null, null, null)),
+            new AnthropicModel("claude-sonnet-4-6", parameters),
+            null));
   }
 
-  @ParameterizedTest
-  @MethodSource("transportFailures")
-  void wrapsTransportFailureWithTheMessageOfItsCause(IOException cause, String expectedMessage) {
-    final var transportFailure = new AnthropicIoException("Request failed", cause);
-    httpClient.failure = transportFailure;
-
-    final var exception =
-        catchThrowableOfType(ConnectorException.class, () -> chatModel.execute(REQUEST));
-
-    assertThat(exception.getErrorCode()).isEqualTo(ERROR_CODE_FAILED_MODEL_CALL);
-    assertThat(exception).hasMessage(expectedMessage);
-    assertThat(exception.getCause()).isSameAs(transportFailure);
+  private static ChatRequest request(Message... messages) {
+    return request(new ConversationSnapshot(List.of(messages), List.of()), null);
   }
 
-  static Stream<Arguments> transportFailures() {
-    return Stream.of(
-        arguments(
-            new SocketTimeoutException("Read timed out"), "Model call failed: Read timed out"),
-        arguments(new EOFException(), "Model call failed: EOFException"));
+  private static ChatRequest request(
+      ConversationSnapshot snapshot, @Nullable ResponseConfiguration response) {
+    return new ChatRequest(
+        TestAgentExecutionContext.withConfiguration(
+            new AgentConfiguration(null, null, null, null, null, null, response)),
+        snapshot);
   }
 
-  @Test
-  void keepsTheMessageOfAFailureThatIsNotTheGenericSdkWrapper() {
-    httpClient.response =
-        new FakeHttpResponse(
-            200,
-            "text/event-stream",
-            """
-            event: message_start
-            data: not json
-
-            """);
-
-    final var exception =
-        catchThrowableOfType(ConnectorException.class, () -> chatModel.execute(REQUEST));
-
-    assertThat(exception.getErrorCode()).isEqualTo(ERROR_CODE_FAILED_MODEL_CALL);
-    assertThat(exception).hasMessage("Model call failed: Error reading response");
-    assertThat(exception.getCause()).isInstanceOf(AnthropicInvalidDataException.class);
+  private static Document document(
+      String documentId, @Nullable String contentType, String content) {
+    return TestDocuments.documentFactory()
+        .create(
+            DocumentCreationRequest.from(content.getBytes(StandardCharsets.UTF_8))
+                .documentId(documentId)
+                .contentType(contentType)
+                .build());
   }
 
-  @Test
-  void propagatesRejectionOfTheResponseUnwrapped() {
-    httpClient.response =
-        new FakeHttpResponse(
-            200,
-            "text/event-stream",
-            """
-            event: message_start
-            data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":1}}}
-
-            event: message_delta
-            data: {"type":"message_delta","delta":{"stop_reason":"refusal","stop_sequence":null},"usage":{"output_tokens":1}}
-
-            event: message_stop
-            data: {"type":"message_stop"}
-
-            """);
-
-    assertThatThrownBy(() -> chatModel.execute(REQUEST))
-        .isExactlyInstanceOf(ContentFilteredException.class)
-        .hasMessage("Model response was blocked by provider content filtering.")
-        .hasNoCause();
-  }
-
-  @Test
-  void propagatesConnectorExceptionFromTheTransportUnwrapped() {
-    final var tokenExchangeFailure =
-        new ConnectorException("OAUTH_TOKEN_EXCHANGE_FAILED", "invalid_client");
-    httpClient.failure = tokenExchangeFailure;
-
-    assertThatThrownBy(() -> chatModel.execute(REQUEST)).isSameAs(tokenExchangeFailure);
-  }
-
-  @Test
-  void closesTheClient() {
-    chatModel.close();
-
-    assertThat(httpClient.closed).isTrue();
-  }
-
-  @Test
-  void logsErrorInsteadOfThrowingWhenClosingTheClientFails() {
-    httpClient.closeFailure = new IllegalStateException("connection pool already shut down");
-
-    final var events = logsOf(AnthropicChatModel.class, chatModel::close);
-
-    assertThat(events)
-        .singleElement()
-        .satisfies(event -> {
-          assertThat(event.getLevel()).isEqualTo(Level.ERROR);
-          assertThat(event.getFormattedMessage()).isEqualTo("Failed to close AnthropicClient");
-          assertThat(event.getThrowableProxy().getMessage())
-              .isEqualTo("connection pool already shut down");
-        });
+  private static FakeHttpResponse eventStream(String events) {
+    return new FakeHttpResponse(200, "text/event-stream", events);
   }
 
   private static final class FakeHttpClient implements HttpClient {
 
+    private final List<HttpRequest> requests = new ArrayList<>();
     private final List<String> requestBodies = new ArrayList<>();
     private @Nullable HttpResponse response;
     private @Nullable RuntimeException failure;
@@ -426,6 +1008,7 @@ class AnthropicChatModelTest {
     public HttpResponse execute(HttpRequest request, RequestOptions requestOptions) {
       final var body = new ByteArrayOutputStream();
       request.body().writeTo(body);
+      requests.add(request);
       requestBodies.add(body.toString(StandardCharsets.UTF_8));
       if (failure != null) {
         throw failure;
