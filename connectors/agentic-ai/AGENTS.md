@@ -52,6 +52,7 @@ The module is split into Maven modules with a fixed dependency direction
 | `agentic-ai-bundle` | none (`pom` packaging) | All connectors and gateway tool integrations, for runtimes | aiagent, ad-hoc tools schema, MCP and A2A connectors and integrations |
 | `agentic-ai-archunit-tests` | none (test-only) | Architecture tests for the modules above, not shipped | all modules, in test scope |
 | `agentic-ai-docs-lint` | `docslint` | Checks that keep the docs in step with the modules and the code, not shipped | none |
+| `agentic-ai-test-support` | `testsupport` | Test helpers for the tests of the modules above, not shipped | none |
 
 Client connectors never depend on AI Agent code, and `connector-aiagent` never depends on the clients
 or integrations. Package roots are relative to `io.camunda.connector.agenticai`;
@@ -67,7 +68,7 @@ modules depend on the connector modules they test instead (see the
 
 `agentic-ai-archunit-tests` holds the ArchUnit rules for the production classes of all modules (see its
 [README](agentic-ai-archunit-tests/README.md#key-types)). The class Javadoc of each architecture test describes what it checks.
-They skip `agentic-ai-docs-lint` on purpose, because it supports development only and is not deployed.
+They skip `agentic-ai-docs-lint` and `agentic-ai-test-support` on purpose, because they support development only and are not deployed.
 
 - `PackageCyclesArchTest` allows the package cycles in `KNOWN_CYCLES`. When you break a cycle, delete its entry;
   never add one.
@@ -252,9 +253,10 @@ All production code is `@NullMarked` via per-package `package-info.java`: every 
 ### ErrorProne
 
 <!-- docs-lint: allow-names Generated: annotation emitted by record-builder in generated sources -->
-ErrorProne warnings fail the `main` compilation (`-Werror`); generated classes (annotated `@Generated`)
+ErrorProne warnings fail the `main` and the test compilation (`-Werror`); generated classes (annotated `@Generated`)
 are skipped. Fix a finding, or suppress it with `@SuppressWarnings("<CheckName>")`
-on the narrowest scope plus a comment stating why. Test code is not checked.
+on the narrowest scope plus a comment stating why. NullAway checks test code too. A test that passes `null` on purpose,
+to check validation or an absent value, wraps it in `TestNulls.castToNonNull(null)` (`agentic-ai-test-support`, in test scope).
 
 ### Definition of Done
 

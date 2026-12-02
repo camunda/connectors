@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.conversation;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.*;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.*;
 
 import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
@@ -40,6 +41,8 @@ import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocum
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -58,7 +61,8 @@ class AgentConversationTest {
           .build();
 
   private static final AgentConfiguration CONFIG =
-      new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null)
+      new AgentConfiguration(
+              TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null)
           .withToolDefinitions(TOOL_DEFINITIONS);
 
   private static final SystemMessage SYSTEM_MESSAGE = systemMessage("sys");
@@ -487,6 +491,7 @@ class AgentConversationTest {
             .ingest(assistantMessage("hello"), AgentMetrics.empty());
 
     var ctx = conv.toAgentContext();
+    assertThat(ctx.metadata()).isNotNull();
     assertThat(ctx.metadata().lastIterationKey()).isEqualTo(1);
   }
 
@@ -508,6 +513,7 @@ class AgentConversationTest {
 
     assertThat(conv.currentTurn().assistantMessage()).isNull();
     var ctx = conv.toAgentContext();
+    assertThat(ctx.metadata()).isNotNull();
     assertThat(ctx.metadata().lastIterationKey()).isEqualTo(4);
   }
 
@@ -531,6 +537,7 @@ class AgentConversationTest {
             .ingest(assistantMessage("round two"), AgentMetrics.empty());
 
     var ctx = conv.toAgentContext();
+    assertThat(ctx.metadata()).isNotNull();
     assertThat(ctx.metadata().configurationFingerprintHistory())
         .containsEntry(2, CONFIG.fingerprint());
   }
@@ -684,9 +691,9 @@ class AgentConversationTest {
         toolCallResultMessage(
             List.of(
                 ToolCallResult.forCancelledToolCall(
-                    "abcdef", "getWeather", java.time.OffsetDateTime.now()),
+                    "abcdef", "getWeather", OffsetDateTime.now(ZoneId.systemDefault())),
                 ToolCallResult.forCancelledToolCall(
-                    "fedcba", "getDateTime", java.time.OffsetDateTime.now())));
+                    "fedcba", "getDateTime", OffsetDateTime.now(ZoneId.systemDefault()))));
     var conv =
         rehydrate(
                 List.of(userMessage("hi"), assistantMessage("calling", TOOL_CALLS)),
@@ -705,9 +712,9 @@ class AgentConversationTest {
         toolCallResultMessage(
             List.of(
                 ToolCallResult.forCancelledToolCall(
-                    "abcdef", "getWeather", java.time.OffsetDateTime.now()),
+                    "abcdef", "getWeather", OffsetDateTime.now(ZoneId.systemDefault())),
                 ToolCallResult.forCancelledToolCall(
-                    "fedcba", "getDateTime", java.time.OffsetDateTime.now())));
+                    "fedcba", "getDateTime", OffsetDateTime.now(ZoneId.systemDefault()))));
     var conv =
         rehydrate(
             List.of(

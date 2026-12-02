@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext.w
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -65,7 +66,8 @@ import org.junit.jupiter.api.Test;
 class LoadDocumentToolTest {
 
   private static final AgentConfiguration CONFIGURATION =
-      new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null);
+      new AgentConfiguration(
+          TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
 
   private static final AgentContext WITH_DOCUMENTS =
       AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON);

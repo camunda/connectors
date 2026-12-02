@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.TestPhysicalTenantClientSelectors.s
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_AGENT_INSTANCE_CREATION_FAILED;
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_AGENT_INSTANCE_SUPERSEDED;
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_AGENT_INSTANCE_UPDATE_FAILED;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -629,7 +630,7 @@ class CamundaAgentInstanceClientTest {
       return new AgentConfiguration(
               openAiChatModel(model),
               new PromptConfiguration.SystemPromptConfiguration(systemPrompt),
-              null,
+              castToNonNull(null),
               null,
               maxModelCalls != null ? new LimitsConfiguration(maxModelCalls) : null,
               null,
@@ -646,7 +647,7 @@ class CamundaAgentInstanceClientTest {
                   new OpenAiChatModelConfiguration.OpenAiModel("gpt-5.5"),
                   null)),
           new PromptConfiguration.SystemPromptConfiguration("Be nice."),
-          null,
+          castToNonNull(null),
           null,
           null,
           null,
@@ -1262,7 +1263,7 @@ class CamundaAgentInstanceClientTest {
       return new AgentConfiguration(
           openAiChatModel("gpt-4o"),
           new PromptConfiguration.SystemPromptConfiguration("Be nice."),
-          null,
+          castToNonNull(null),
           null,
           null,
           null,
@@ -1518,10 +1519,11 @@ class CamundaAgentInstanceClientTest {
               .toolCallId("runtime")
               .toolName("acme_lookup")
               .arguments(expectedArguments);
+      final var assistantMessage = assistantTurn.assistantMessage();
+      assertThat(assistantMessage).isNotNull();
       final var expectedAssistantItem =
           new AgentInstanceHistoryItem()
-              .historyItemId(
-                  AgentInstanceHistoryItemIds.forMessage(assistantTurn.assistantMessage()))
+              .historyItemId(AgentInstanceHistoryItemIds.forMessage(assistantMessage))
               .role(AgentInstanceHistoryRole.ASSISTANT)
               .content(List.of())
               .toolCalls(List.of(expectedToolCall))
@@ -1602,7 +1604,7 @@ class CamundaAgentInstanceClientTest {
       return new AgentConfiguration(
           openAiChatModel("gpt-4o"),
           new PromptConfiguration.SystemPromptConfiguration("Be nice."),
-          null,
+          castToNonNull(null),
           null,
           null,
           null,
@@ -1749,29 +1751,29 @@ class CamundaAgentInstanceClientTest {
 
   private static class TestAgentExecutionContext implements AgentExecutionContext {
 
-    public static TestAgentExecutionContext withoutLimits() {
+    static TestAgentExecutionContext withoutLimits() {
       return new TestAgentExecutionContext(null);
     }
 
-    public static TestAgentExecutionContext withLimits() {
+    static TestAgentExecutionContext withLimits() {
       return new TestAgentExecutionContext(new LimitsConfiguration(10));
     }
 
-    public static TestAgentExecutionContext withLeaseToken(String leaseToken) {
+    static TestAgentExecutionContext withLeaseToken(String leaseToken) {
       return new TestAgentExecutionContext(new LimitsConfiguration(10), leaseToken);
     }
 
-    public static TestAgentExecutionContext withoutLeaseToken() {
+    static TestAgentExecutionContext withoutLeaseToken() {
       return new TestAgentExecutionContext(new LimitsConfiguration(10), null);
     }
 
-    public static TestAgentExecutionContext ofPhysicalTenant(String physicalTenantId) {
+    static TestAgentExecutionContext ofPhysicalTenant(String physicalTenantId) {
       var context = new TestAgentExecutionContext(new LimitsConfiguration(10));
       context.jobContext.setPhysicalTenantId(physicalTenantId);
       return context;
     }
 
-    public static TestAgentExecutionContext withChatModel(ChatModelConfiguration chatModel) {
+    static TestAgentExecutionContext withChatModel(ChatModelConfiguration chatModel) {
       return new TestAgentExecutionContext(
           new LimitsConfiguration(10), DEFAULT_LEASE_TOKEN, chatModel);
     }
@@ -1780,21 +1782,21 @@ class CamundaAgentInstanceClientTest {
 
     private final TestJobContext jobContext;
 
-    private final LimitsConfiguration limitsConfiguration;
+    private final @Nullable LimitsConfiguration limitsConfiguration;
 
     private final ChatModelConfiguration chatModel;
 
-    private TestAgentExecutionContext(LimitsConfiguration limitsConfiguration) {
+    private TestAgentExecutionContext(@Nullable LimitsConfiguration limitsConfiguration) {
       this(limitsConfiguration, DEFAULT_LEASE_TOKEN);
     }
 
     private TestAgentExecutionContext(
-        LimitsConfiguration limitsConfiguration, @Nullable String leaseToken) {
+        @Nullable LimitsConfiguration limitsConfiguration, @Nullable String leaseToken) {
       this(limitsConfiguration, leaseToken, DEFAULT_CHAT_MODEL);
     }
 
     private TestAgentExecutionContext(
-        LimitsConfiguration limitsConfiguration,
+        @Nullable LimitsConfiguration limitsConfiguration,
         @Nullable String leaseToken,
         ChatModelConfiguration chatModel) {
       this.jobContext = new TestJobContext(Map::of, () -> "");
@@ -1825,7 +1827,7 @@ class CamundaAgentInstanceClientTest {
 
     @Override
     public AgentContext initialAgentContext() {
-      return null;
+      return castToNonNull(null);
     }
 
     @Override
@@ -1840,7 +1842,7 @@ class CamundaAgentInstanceClientTest {
 
     @Override
     public PromptConfiguration.UserPromptConfiguration userPrompt() {
-      return null;
+      return castToNonNull(null);
     }
 
     @Override
@@ -1848,7 +1850,7 @@ class CamundaAgentInstanceClientTest {
       return new AgentConfiguration(
           chatModel,
           new PromptConfiguration.SystemPromptConfiguration("system prompt"),
-          null,
+          castToNonNull(null),
           null,
           limitsConfiguration,
           null,

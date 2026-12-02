@@ -83,13 +83,6 @@ class LocalToolCallExecutorTest {
     executor = new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer());
   }
 
-  private static ToolCallBatch.Entry entryOf(List<ToolCallBatch.Entry> entries, ToolCall call) {
-    return entries.stream()
-        .filter(entry -> call.id().equals(entry.result().id()))
-        .findFirst()
-        .orElseThrow();
-  }
-
   private static RuntimeToolExecution runtimeExecution(RuntimeToolResult result) {
     final var now = OffsetDateTime.parse("2026-10-05T10:00:00Z");
     return new RuntimeToolExecution(RUNTIME_CALL, result, now, now);

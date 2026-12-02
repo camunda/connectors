@@ -56,6 +56,7 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -79,7 +80,7 @@ class AgentInstanceHistoryMapperTest {
           Mockito.mock(GatewayToolHandlerRegistry.class), TestDocuments.objectHandleRenderer());
 
   private static AgentInstanceHistoryToolCall historyToolCall(
-      String id, String name, String elementId, Map<String, Object> arguments) {
+      String id, String name, @Nullable String elementId, Map<String, Object> arguments) {
     return new AgentInstanceHistoryToolCall()
         .toolCallId(id)
         .toolName(name)
@@ -88,7 +89,11 @@ class AgentInstanceHistoryMapperTest {
   }
 
   private static AgentInstanceHistoryMapper.InputHistoryItem toolResultItem(
-      String id, String name, String elementId, String text, Map<String, Object> arguments) {
+      String id,
+      String name,
+      @Nullable String elementId,
+      String text,
+      Map<String, Object> arguments) {
     return new AgentInstanceHistoryMapper.InputHistoryItem(
         AgentInstanceHistoryRole.TOOL_RESULT,
         List.of(new AgentInstanceHistoryContent.TextContent(text)),
@@ -780,7 +785,7 @@ class AgentInstanceHistoryMapperTest {
     }
   }
 
-  private static Map<String, Object> agentInstanceReasoning(String text, Object payload) {
+  private static Map<String, Object> agentInstanceReasoning(@Nullable String text, Object payload) {
     if (text == null || text.isBlank()) {
       return Map.of("camunda.agenticai.content.type", "reasoning", "payload", payload);
     }

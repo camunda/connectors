@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -195,7 +196,8 @@ class AgentResponseHandlerDocumentsTest {
   @Test
   void returnsNoDocumentsForAnAgentInstanceWithoutTheDocumentsFeature() {
     final var config =
-        new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null);
+        new AgentConfiguration(
+            TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
     final var context =
         AgentContext.builder()
             .state(AgentState.READY)
@@ -252,7 +254,8 @@ class AgentResponseHandlerDocumentsTest {
         AgentDocument.of(
             withFunctionLikeProperty, AgentDocumentOrigin.toolCall("search", "call-1"));
     final var config =
-        new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null);
+        new AgentConfiguration(
+            TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
     final var context =
         AgentContext.builder()
             .state(AgentState.READY)
@@ -288,7 +291,8 @@ class AgentResponseHandlerDocumentsTest {
   private AgentConversation conversation(
       List<ResponseDocumentSelection> responseDocuments, AssistantMessage assistantMessage) {
     final var config =
-        new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null);
+        new AgentConfiguration(
+            TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
     final var context =
         AgentContext.builder()
             .state(AgentState.READY)
