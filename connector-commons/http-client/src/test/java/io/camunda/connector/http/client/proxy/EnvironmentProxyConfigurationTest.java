@@ -249,6 +249,22 @@ class EnvironmentProxyConfigurationTest {
                 .hasMessageContaining("out of range"));
   }
 
+  @ParameterizedTest
+  @MethodSource("protocolAndPlainFlag")
+  void shouldFailOnLookupOnly_whenPortIsInvalid(String protocol, boolean plain) throws Exception {
+    String prefix = prefix(protocol, plain);
+    withEnvironmentVariables(
+            prefix + "HOST", "proxy.example.com",
+            prefix + "PORT", "99999")
+        .execute(() -> {
+          // the runtime builds the configuration at start-up, which must not fail
+          var config = createConfig(plain);
+          assertThatThrownBy(() -> config.getProxyDetails(protocol))
+              .isInstanceOf(ConnectorInputException.class)
+              .hasMessageContaining(prefix + "PORT");
+        });
+  }
+
   @Test
   void shouldReturnEmpty_whenNoEnvVarsSet() throws Exception {
     withEnvironmentVariables()

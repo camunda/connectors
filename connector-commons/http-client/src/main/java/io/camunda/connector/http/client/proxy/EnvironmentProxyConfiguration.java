@@ -60,10 +60,21 @@ public class EnvironmentProxyConfiguration implements ProxyConfiguration {
 
   private final boolean supportPlainProxyVars;
   private final Map<String, ProxyDetails> proxyConfigForProtocols;
+  // Connectors build this configuration when the runtime starts, so an invalid variable must not
+  // fail there: it fails the requests that look up a proxy instead.
+  private final ConnectorInputException invalidConfiguration;
 
   private EnvironmentProxyConfiguration(boolean supportPlainProxyVars) {
     this.supportPlainProxyVars = supportPlainProxyVars;
-    this.proxyConfigForProtocols = loadProxyConfig();
+    Map<String, ProxyDetails> config = Map.of();
+    ConnectorInputException invalid = null;
+    try {
+      config = loadProxyConfig();
+    } catch (ConnectorInputException e) {
+      invalid = e;
+    }
+    this.proxyConfigForProtocols = config;
+    this.invalidConfiguration = invalid;
   }
 
   /**
@@ -92,6 +103,10 @@ public class EnvironmentProxyConfiguration implements ProxyConfiguration {
 
   @Override
   public Optional<ProxyDetails> getProxyDetails(String protocol) {
+    if (invalidConfiguration != null) {
+      throw new ConnectorInputException(
+          invalidConfiguration.getMessage(), invalidConfiguration.getCause());
+    }
     return Optional.ofNullable(proxyConfigForProtocols.get(ProtocolNormalizer.normalize(protocol)));
   }
 
