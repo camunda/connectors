@@ -9,7 +9,6 @@ package io.camunda.connector.agenticai.aiagent.tool;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CALLS;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CALL_RESULTS;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_DEFINITIONS;
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -289,16 +288,20 @@ class GatewayToolHandlerRegistryTest {
         toolCallResults.addAll(handlerBToolCallResults);
 
         when(handlerA.handlesToolDiscoveryResult(any(ToolCallResult.class)))
-            .thenAnswer(i ->
-                requireNonNull(i.getArgument(0, ToolCallResult.class).id())
-                    .startsWith("handlerA_"));
+            .thenAnswer(i -> {
+              final var id = i.getArgument(0, ToolCallResult.class).id();
+              assertThat(id).isNotNull();
+              return id.startsWith("handlerA_");
+            });
         when(handlerA.handleToolDiscoveryResults(AGENT_CONTEXT, handlerAToolCallResults))
             .thenReturn(GATEWAY_A_TOOL_DEFINITIONS);
 
         when(handlerB.handlesToolDiscoveryResult(any(ToolCallResult.class)))
-            .thenAnswer(i ->
-                requireNonNull(i.getArgument(0, ToolCallResult.class).id())
-                    .startsWith("handlerB_"));
+            .thenAnswer(i -> {
+              final var id = i.getArgument(0, ToolCallResult.class).id();
+              assertThat(id).isNotNull();
+              return id.startsWith("handlerB_");
+            });
         when(handlerB.handleToolDiscoveryResults(AGENT_CONTEXT, handlerBToolCallResults))
             .thenReturn(GATEWAY_B_TOOL_DEFINITIONS);
 
@@ -672,7 +675,8 @@ class GatewayToolHandlerRegistryTest {
               List<ToolCallResult> tc = i.getArgument(1);
               return tc.stream()
                   .map(toolCallResult -> {
-                    if (requireNonNull(toolCallResult.id()).startsWith("GatewayA")) {
+                    assertThat(toolCallResult.id()).isNotNull();
+                    if (toolCallResult.id().startsWith("GatewayA")) {
                       return ToolCallResult.builder()
                           .id(toolCallResult.id())
                           .name(toolCallResult.id().replace("_123456", ""))
@@ -690,7 +694,8 @@ class GatewayToolHandlerRegistryTest {
               List<ToolCallResult> tc = i.getArgument(1);
               return tc.stream()
                   .map(toolCallResult -> {
-                    if (requireNonNull(toolCallResult.id()).startsWith("GatewayB")) {
+                    assertThat(toolCallResult.id()).isNotNull();
+                    if (toolCallResult.id().startsWith("GatewayB")) {
                       return ToolCallResult.builder()
                           .id(toolCallResult.id())
                           .name(toolCallResult.id().replace("_123456", ""))

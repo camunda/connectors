@@ -11,7 +11,6 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CH
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
@@ -154,10 +153,14 @@ class ReturnDocumentToolTest {
     final var properties = (Map<String, Object>) schema.get("properties");
     assertThat(properties).isNotNull();
     assertThat(properties.keySet()).containsExactly("key", "document", "description");
-    assertThat(requireNonNull((Map<String, Object>) properties.get("key")).keySet())
-        .containsExactly("type", "description");
-    assertThat(requireNonNull((Map<String, Object>) properties.get("document")).keySet())
-        .containsExactly("type", "description", "properties", "required");
+    @SuppressWarnings("unchecked")
+    final var key = (Map<String, Object>) properties.get("key");
+    assertThat(key).isNotNull();
+    assertThat(key.keySet()).containsExactly("type", "description");
+    @SuppressWarnings("unchecked")
+    final var document = (Map<String, Object>) properties.get("document");
+    assertThat(document).isNotNull();
+    assertThat(document.keySet()).containsExactly("type", "description", "properties", "required");
   }
 
   @Test

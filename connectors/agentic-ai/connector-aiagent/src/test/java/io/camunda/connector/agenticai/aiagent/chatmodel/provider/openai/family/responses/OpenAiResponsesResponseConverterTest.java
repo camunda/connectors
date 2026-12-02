@@ -7,7 +7,6 @@
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses;
 
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -375,10 +374,12 @@ class OpenAiResponsesResponseConverterTest {
     assertThatThrownBy(() -> converter.toResult(response, Duration.ofMillis(100)))
         .isInstanceOfSatisfying(
             ContentFilteredException.class,
-            e ->
-                assertThat(requireNonNull(e.partialResult()).assistantMessage().content())
-                    .filteredOn(TextContent.class::isInstance)
-                    .containsExactly(TextContent.textContent("I can't help with that.")));
+            e -> {
+              assertThat(e.partialResult()).isNotNull();
+              assertThat(e.partialResult().assistantMessage().content())
+                  .filteredOn(TextContent.class::isInstance)
+                  .containsExactly(TextContent.textContent("I can't help with that."));
+            });
   }
 
   @Test
@@ -525,6 +526,7 @@ class OpenAiResponsesResponseConverterTest {
 
     // the message id and the timestamp are generated, so the expected result takes them over
     final AssistantMessage message = result.assistantMessage();
+    assertThat(message.metadata()).isNotNull();
     assertThat(result)
         .isEqualTo(
             new ChatResult.Completed(
@@ -543,8 +545,7 @@ class OpenAiResponsesResponseConverterTest {
                     .metadata(
                         Map.of(
                             AssistantMessageMetadata.TIMESTAMP_KEY,
-                            requireNonNull(message.metadata())
-                                .get(AssistantMessageMetadata.TIMESTAMP_KEY),
+                            message.metadata().get(AssistantMessageMetadata.TIMESTAMP_KEY),
                             "openai",
                             Map.of("responseId", "resp_123")))
                     .build(),

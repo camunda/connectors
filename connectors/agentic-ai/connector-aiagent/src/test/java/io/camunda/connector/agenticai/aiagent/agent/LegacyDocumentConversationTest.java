@@ -51,7 +51,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -75,14 +74,17 @@ class LegacyDocumentConversationTest {
   private AgentContext loadContext() throws IOException {
     try (var in = getClass().getResourceAsStream(FIXTURE)) {
       JsonNode tree = objectMapper.readTree(in);
-      return Objects.requireNonNull(
-          AgentContextSchemaMigration.migrateAndBindAgentContext(tree, objectMapper));
+      final var context =
+          AgentContextSchemaMigration.migrateAndBindAgentContext(tree, objectMapper);
+      assertThat(context).isNotNull();
+      return context;
     }
   }
 
   private static List<Message> messagesOf(AgentContext context) {
-    return ((InProcessConversationContext) Objects.requireNonNull(context.conversation()))
-        .messages();
+    final var conversation = context.conversation();
+    assertThat(conversation).isNotNull();
+    return ((InProcessConversationContext) conversation).messages();
   }
 
   private static AgentConfiguration configuration() {

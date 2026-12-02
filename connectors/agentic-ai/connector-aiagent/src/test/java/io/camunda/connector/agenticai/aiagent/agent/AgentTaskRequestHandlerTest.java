@@ -69,7 +69,6 @@ import io.camunda.connector.api.error.ConnectorException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -471,7 +470,8 @@ class AgentTaskRequestHandlerTest {
         .thenAnswer(i -> {
           final var conversation = i.getArgument(0, AgentConversation.class);
           final var lastTurn = conversation.lastTurn().orElseThrow();
-          final var assistantMessage = Objects.requireNonNull(lastTurn.assistantMessage());
+          final var assistantMessage = lastTurn.assistantMessage();
+          assertThat(assistantMessage).isNotNull();
           final var toolCalls =
               lastTurn.processToolCalls().stream().map(ToolCallProcessVariable::from).toList();
           return AgentResponse.builder()

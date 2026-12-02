@@ -13,7 +13,6 @@ import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter.Step;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -344,7 +343,9 @@ class DocumentParameterTest {
 
   @SuppressWarnings("unchecked")
   private static Map<String, Object> properties(Map<String, Object> schema) {
-    return (Map<String, Object>) Objects.requireNonNull(schema.get("properties"));
+    final var properties = schema.get("properties");
+    assertThat(properties).isNotNull();
+    return (Map<String, Object>) properties;
   }
 
   private static Map<String, Object> doc() {

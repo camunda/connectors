@@ -35,7 +35,6 @@ import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.error.ConnectorException;
 import java.time.Duration;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
@@ -428,7 +427,9 @@ class A2aMessageSenderTest {
       ClientEvent clientEvent, @Nullable ArgumentCaptor<Message> sentMessageCaptor) {
     doAnswer(
             inv -> {
-              Objects.requireNonNull(consumerRef.get()).accept(clientEvent, agentCard);
+              final var consumer = consumerRef.get();
+              assertThat(consumer).isNotNull();
+              consumer.accept(clientEvent, agentCard);
               return null;
             })
         .when(client)

@@ -8,7 +8,6 @@ package io.camunda.connector.agenticai.aiagent.conversation;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.*;
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -175,9 +174,13 @@ class TurnReconstructorTest {
     assertThat(turn.toolCalls()).containsExactlyElementsOf(a1.toolCalls());
     assertThat(turn.localToolCalls()).extracting(ToolCall::id).containsExactly(RUNTIME_CALL_ID);
     assertThat(turn.processToolCalls()).extracting(ToolCall::id).containsExactly(PROCESS_CALL_ID);
-    assertThat(requireNonNull(turn.toolCallsById().get(RUNTIME_CALL_ID)).kind())
+    assertThat(turn.toolCallsById().get(RUNTIME_CALL_ID))
+        .isNotNull()
+        .extracting(ToolCall::kind)
         .isEqualTo(ToolKind.RUNTIME);
-    assertThat(requireNonNull(turn.toolCallsById().get(PROCESS_CALL_ID)).kind())
+    assertThat(turn.toolCallsById().get(PROCESS_CALL_ID))
+        .isNotNull()
+        .extracting(ToolCall::kind)
         .isEqualTo(ToolKind.PROCESS);
   }
 }

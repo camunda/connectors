@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini;
 
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -473,11 +472,15 @@ class GeminiChatModelFactoryTest {
   }
 
   private static Client clientOf(ChatModel model) {
-    return (Client) requireNonNull(ReflectionTestUtils.getField(model, "client"));
+    final var client = ReflectionTestUtils.getField(model, "client");
+    assertThat(client).isNotNull();
+    return (Client) client;
   }
 
   private static ApiClient apiClientOf(ChatModel model) {
-    return (ApiClient) requireNonNull(ReflectionTestUtils.getField(clientOf(model), "apiClient"));
+    final var apiClient = ReflectionTestUtils.getField(clientOf(model), "apiClient");
+    assertThat(apiClient).isNotNull();
+    return (ApiClient) apiClient;
   }
 
   private static HttpOptions httpOptionsOf(ChatModel model) {
@@ -486,8 +489,9 @@ class GeminiChatModelFactoryTest {
 
   @SuppressWarnings("unchecked")
   private static Optional<ClientOptions> clientOptionsOf(ChatModel model) {
-    return (Optional<ClientOptions>)
-        requireNonNull(ReflectionTestUtils.getField(apiClientOf(model), "clientOptions"));
+    final var clientOptions = ReflectionTestUtils.getField(apiClientOf(model), "clientOptions");
+    assertThat(clientOptions).isNotNull();
+    return (Optional<ClientOptions>) clientOptions;
   }
 
   private static int callTimeoutMillisOf(ChatModel model) {

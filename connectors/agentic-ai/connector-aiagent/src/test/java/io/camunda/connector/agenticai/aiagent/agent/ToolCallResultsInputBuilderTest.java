@@ -44,7 +44,6 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import org.junit.jupiter.api.Test;
 
 class ToolCallResultsInputBuilderTest {
@@ -130,11 +129,13 @@ class ToolCallResultsInputBuilderTest {
   private static ToolCallBatch batchOf(Entry... entries) {
     final var calls =
         Arrays.stream(entries)
-            .map(entry ->
-                new ToolCall(
-                    Objects.requireNonNull(entry.result().id()),
-                    Objects.requireNonNull(entry.result().name()),
-                    Map.of()))
+            .map(entry -> {
+              final var id = entry.result().id();
+              final var name = entry.result().name();
+              assertThat(id).isNotNull();
+              assertThat(name).isNotNull();
+              return new ToolCall(id, name, Map.of());
+            })
             .toList();
     return ToolCallBatch.of(calls).withEntries(List.of(entries));
   }

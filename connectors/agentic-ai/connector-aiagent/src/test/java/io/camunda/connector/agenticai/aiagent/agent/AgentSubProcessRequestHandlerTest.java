@@ -119,7 +119,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
@@ -510,11 +509,12 @@ class AgentSubProcessRequestHandlerTest {
     final var interruptedMessage =
         toolCallResultMessage(
             toolCallResults.stream()
-                .map(tc ->
-                    ToolCallResult.forCancelledToolCall(
-                        Objects.requireNonNull(tc.id()),
-                        Objects.requireNonNull(tc.name()),
-                        OffsetDateTime.parse("2026-07-02T10:00:00Z")))
+                .map(tc -> {
+                  assertThat(tc.id()).isNotNull();
+                  assertThat(tc.name()).isNotNull();
+                  return ToolCallResult.forCancelledToolCall(
+                      tc.id(), tc.name(), OffsetDateTime.parse("2026-07-02T10:00:00Z"));
+                })
                 .toList());
     mockProceed(interruptedMessage);
 
@@ -2240,10 +2240,9 @@ class AgentSubProcessRequestHandlerTest {
           .execute(any());
       mockResponseHandler();
 
-      runs.add(
-          Objects.requireNonNull(
-                  requestHandler.handleRequest(agentExecutionContext).responseValue())
-              .context());
+      final var responseValue = requestHandler.handleRequest(agentExecutionContext).responseValue();
+      assertThat(responseValue).isNotNull();
+      runs.add(responseValue.context());
     }
 
     assertThat(runs.get(0).documents().all()).hasSize(1);
@@ -3274,7 +3273,8 @@ class AgentSubProcessRequestHandlerTest {
         .thenAnswer(i -> {
           final var conversation = i.getArgument(0, AgentConversation.class);
           final var lastTurn = conversation.lastTurn().orElseThrow();
-          final var assistantMessage = Objects.requireNonNull(lastTurn.assistantMessage());
+          final var assistantMessage = lastTurn.assistantMessage();
+          assertThat(assistantMessage).isNotNull();
           final var toolCalls =
               lastTurn.processToolCalls().stream().map(ToolCallProcessVariable::from).toList();
           return AgentResponse.builder()

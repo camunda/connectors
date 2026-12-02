@@ -11,7 +11,6 @@ import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_AGENT_INSTANCE_SUPERSEDED;
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_AGENT_INSTANCE_UPDATE_FAILED;
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -1520,11 +1519,11 @@ class CamundaAgentInstanceClientTest {
               .toolCallId("runtime")
               .toolName("acme_lookup")
               .arguments(expectedArguments);
+      final var assistantMessage = assistantTurn.assistantMessage();
+      assertThat(assistantMessage).isNotNull();
       final var expectedAssistantItem =
           new AgentInstanceHistoryItem()
-              .historyItemId(
-                  AgentInstanceHistoryItemIds.forMessage(
-                      requireNonNull(assistantTurn.assistantMessage())))
+              .historyItemId(AgentInstanceHistoryItemIds.forMessage(assistantMessage))
               .role(AgentInstanceHistoryRole.ASSISTANT)
               .content(List.of())
               .toolCalls(List.of(expectedToolCall))

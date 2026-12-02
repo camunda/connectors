@@ -43,7 +43,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -515,8 +514,9 @@ class McpRemoteClientRegistryTest {
   @SuppressWarnings("unchecked")
   private Cache<@NonNull McpRemoteClientIdentifier, McpClientDelegate> getCache(
       McpRemoteClientRegistry registry) {
-    return (Cache<@NonNull McpRemoteClientIdentifier, McpClientDelegate>)
-        Objects.requireNonNull(ReflectionTestUtils.getField(registry, "cache"));
+    final var cache = ReflectionTestUtils.getField(registry, "cache");
+    assertThat(cache).isNotNull();
+    return (Cache<@NonNull McpRemoteClientIdentifier, McpClientDelegate>) cache;
   }
 
   private static class TestTicker implements Ticker {

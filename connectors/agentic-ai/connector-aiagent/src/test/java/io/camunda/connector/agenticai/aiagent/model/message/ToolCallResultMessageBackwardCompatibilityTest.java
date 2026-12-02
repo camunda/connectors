@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.aiagent.model.message;
 
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -234,9 +233,11 @@ class ToolCallResultMessageBackwardCompatibilityTest {
    * AgentContextSchemaMigration#migrateAndBindAgentContext}.
    */
   private AgentContext readAgentContextFixture(String fileName) throws IOException {
-    return requireNonNull(
+    final var context =
         AgentContextSchemaMigration.migrateAndBindAgentContext(
-            readFixtureTree(fileName), objectMapper));
+            readFixtureTree(fileName), objectMapper);
+    assertThat(context).isNotNull();
+    return context;
   }
 
   /**

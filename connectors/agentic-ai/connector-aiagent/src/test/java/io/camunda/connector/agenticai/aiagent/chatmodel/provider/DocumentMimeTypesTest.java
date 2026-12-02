@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.apache.hc.core5.http.ContentType;
@@ -43,22 +42,25 @@ class DocumentMimeTypesTest {
   @ParameterizedTest
   @ValueSource(strings = {"image/jpeg", "image/png", "image/gif", "image/webp"})
   void isImageTrueForSupportedImageTypes(String contentType) {
-    assertThat(DocumentMimeTypes.isImage(requireNonNull(DocumentMimeTypes.parse(contentType))))
-        .isTrue();
+    final var mimeType = DocumentMimeTypes.parse(contentType);
+    assertThat(mimeType).isNotNull();
+    assertThat(DocumentMimeTypes.isImage(mimeType)).isTrue();
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"IMAGE/PNG", "image/png; charset=UTF-8", "Image/Jpeg"})
   void isImageIsCaseAndParameterInsensitive(String contentType) {
-    assertThat(DocumentMimeTypes.isImage(requireNonNull(DocumentMimeTypes.parse(contentType))))
-        .isTrue();
+    final var mimeType = DocumentMimeTypes.parse(contentType);
+    assertThat(mimeType).isNotNull();
+    assertThat(DocumentMimeTypes.isImage(mimeType)).isTrue();
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"image/bmp", "image/tiff", "application/pdf", "text/plain"})
   void isImageFalseForOtherTypes(String contentType) {
-    assertThat(DocumentMimeTypes.isImage(requireNonNull(DocumentMimeTypes.parse(contentType))))
-        .isFalse();
+    final var mimeType = DocumentMimeTypes.parse(contentType);
+    assertThat(mimeType).isNotNull();
+    assertThat(DocumentMimeTypes.isImage(mimeType)).isFalse();
   }
 
   @ParameterizedTest
@@ -87,8 +89,9 @@ class DocumentMimeTypesTest {
     "application/json; charset=UTF-8"
   })
   void isTextIshTrueForTextTypes(String contentType) {
-    assertThat(DocumentMimeTypes.isTextIsh(requireNonNull(DocumentMimeTypes.parse(contentType))))
-        .isTrue();
+    final var mimeType = DocumentMimeTypes.parse(contentType);
+    assertThat(mimeType).isNotNull();
+    assertThat(DocumentMimeTypes.isTextIsh(mimeType)).isTrue();
   }
 
   @ParameterizedTest
@@ -103,8 +106,9 @@ class DocumentMimeTypesTest {
         "foo_bar"
       })
   void isTextIshFalseForNonTextTypes(String contentType) {
-    assertThat(DocumentMimeTypes.isTextIsh(requireNonNull(DocumentMimeTypes.parse(contentType))))
-        .isFalse();
+    final var mimeType = DocumentMimeTypes.parse(contentType);
+    assertThat(mimeType).isNotNull();
+    assertThat(DocumentMimeTypes.isTextIsh(mimeType)).isFalse();
   }
 
   @Test

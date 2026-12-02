@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock;
 
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -395,7 +394,10 @@ class BedrockConverseContentConverterTest {
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
       assertThat(json.isMap()).isTrue();
-      assertThat(requireNonNull(json.asMap().get("a")).asNumber().intValue()).isEqualTo(1);
+      assertThat(json.asMap().get("a"))
+          .isNotNull()
+          .extracting(a -> a.asNumber().intValue())
+          .isEqualTo(1);
     }
 
     @Test
@@ -409,11 +411,19 @@ class BedrockConverseContentConverterTest {
       assertThat(blocks).hasSize(1);
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
-      assertThat(requireNonNull(json.asMap().get("items")).asList())
+      final var items = json.asMap().get("items");
+      assertThat(items).isNotNull();
+      assertThat(items.asList())
           .extracting(software.amazon.awssdk.core.document.Document::asString)
           .containsExactly("a", "b");
-      assertThat(requireNonNull(json.asMap().get("count")).asNumber().intValue()).isEqualTo(2);
-      assertThat(requireNonNull(json.asMap().get("ok")).asBoolean()).isTrue();
+      assertThat(json.asMap().get("count"))
+          .isNotNull()
+          .extracting(count -> count.asNumber().intValue())
+          .isEqualTo(2);
+      assertThat(json.asMap().get("ok"))
+          .isNotNull()
+          .extracting(ok -> ok.asBoolean())
+          .isEqualTo(true);
     }
 
     @Test
@@ -435,7 +445,9 @@ class BedrockConverseContentConverterTest {
       assertThat(blocks).hasSize(1);
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
-      final var attachments = requireNonNull(json.asMap().get("attachments")).asList();
+      final var attachmentsDoc = json.asMap().get("attachments");
+      assertThat(attachmentsDoc).isNotNull();
+      final var attachments = attachmentsDoc.asList();
       assertThat(attachments).hasSize(1);
       assertInlineDocumentReference(
           attachments.get(0), "fake-pdf-bytes", "report.pdf", "application/pdf");
@@ -459,16 +471,15 @@ class BedrockConverseContentConverterTest {
       assertThat(blocks).hasSize(1);
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
+      final var attachments = json.asMap().get("attachments");
+      assertThat(attachments).isNotNull();
       assertInlineDocumentReference(
-          requireNonNull(json.asMap().get("attachments")).asList().get(0),
-          "fake-pdf-bytes",
-          "report.pdf",
-          "application/pdf");
-      assertInlineDocumentReference(
-          requireNonNull(requireNonNull(json.asMap().get("metadata")).asMap().get("cover")),
-          "fake-png-bytes",
-          "cover.png",
-          "image/png");
+          attachments.asList().get(0), "fake-pdf-bytes", "report.pdf", "application/pdf");
+      final var metadata = json.asMap().get("metadata");
+      assertThat(metadata).isNotNull();
+      final var coverJson = metadata.asMap().get("cover");
+      assertThat(coverJson).isNotNull();
+      assertInlineDocumentReference(coverJson, "fake-png-bytes", "cover.png", "image/png");
     }
 
     @Test

@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock;
 
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -179,8 +178,13 @@ class BedrockConverseStreamAssemblerTest {
     final var toolUse = response.output().message().content().get(0).toolUse();
     assertThat(toolUse.toolUseId()).isEqualTo("tooluse_1");
     assertThat(toolUse.name()).isEqualTo("get_weather");
-    assertThat(requireNonNull(toolUse.input().asMap().get("city")).asString()).isEqualTo("Berlin");
-    assertThat(requireNonNull(toolUse.input().asMap().get("days")).asNumber().stringValue())
+    assertThat(toolUse.input().asMap().get("city"))
+        .isNotNull()
+        .extracting(city -> city.asString())
+        .isEqualTo("Berlin");
+    assertThat(toolUse.input().asMap().get("days"))
+        .isNotNull()
+        .extracting(days -> days.asNumber().stringValue())
         .isEqualTo("3");
   }
 

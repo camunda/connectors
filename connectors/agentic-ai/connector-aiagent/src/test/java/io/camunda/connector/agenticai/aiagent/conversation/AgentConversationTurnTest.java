@@ -7,7 +7,6 @@
 package io.camunda.connector.agenticai.aiagent.conversation;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.*;
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
@@ -57,7 +56,9 @@ class AgentConversationTurnTest {
             null);
     var byId = turn.toolCallsById();
     assertThat(byId).containsOnlyKeys("abcdef", "fedcba");
-    assertThat(requireNonNull(byId.get("abcdef")).arguments()).containsEntry("location", "MUC");
+    final var toolCall = byId.get("abcdef");
+    assertThat(toolCall).isNotNull();
+    assertThat(toolCall.arguments()).containsEntry("location", "MUC");
   }
 
   @Test

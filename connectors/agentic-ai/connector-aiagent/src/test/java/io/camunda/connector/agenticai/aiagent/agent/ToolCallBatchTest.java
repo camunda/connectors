@@ -30,7 +30,6 @@ import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -99,11 +98,12 @@ class ToolCallBatchTest {
     assertThat(batch.entriesById()).containsOnlyKeys("rejected", "rejected-runtime");
     var rejected = batch.entriesById().get("rejected");
     assertThat(rejected).isNotNull();
+    final var completedAt = rejected.result().completedAt();
+    assertThat(completedAt).isNotNull();
     assertThat(rejected)
         .isEqualTo(
             ToolCallBatch.Entry.from(
-                ToolCallResultContent.forRejectedToolCall(
-                    rejectedCall, Objects.requireNonNull(rejected.result().completedAt()))));
+                ToolCallResultContent.forRejectedToolCall(rejectedCall, completedAt)));
     assertThat(rejected.result().content())
         .containsExactly(textContent("The tool 'unknownTool' does not exist."));
     assertThat(batch.entriesById().get("rejected-runtime")).isNotNull();

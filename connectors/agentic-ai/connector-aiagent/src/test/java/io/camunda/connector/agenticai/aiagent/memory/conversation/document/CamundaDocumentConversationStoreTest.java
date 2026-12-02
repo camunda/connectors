@@ -11,7 +11,6 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assista
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -816,12 +815,12 @@ class CamundaDocumentConversationStoreTest {
     assertThat(creationRequest.processInstanceKey()).isEqualTo(PROCESS_INSTANCE_KEY);
     assertThat(creationRequest.contentType()).isEqualTo("application/json");
     assertThat(creationRequest.fileName()).isEqualTo(ELEMENT_ID + "_conversation.json");
+    final var conversation = updatedAgentContext.conversation();
+    assertThat(conversation).isNotNull();
     assertThat(creationRequest.customProperties())
         .containsExactlyInAnyOrderEntriesOf(
             Map.ofEntries(
-                Map.entry(
-                    "conversationId",
-                    requireNonNull(updatedAgentContext.conversation()).conversationId()),
+                Map.entry("conversationId", conversation.conversationId()),
                 Map.entry("customKey", "customValue")));
   }
 
