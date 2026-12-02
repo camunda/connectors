@@ -17,18 +17,16 @@
 package io.camunda.connector.e2e.agenticai.aiagent.task.provider.anthropic;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.BooleanNode;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.anthropic.AnthropicMessagesRecordedConversation;
+import io.camunda.connector.e2e.agenticai.aiagent.wiremock.anthropic.AnthropicMessagesRecordedConversation.RecordedMessage;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.anthropic.StreamingAnthropicMessagesSseChatModelStubs;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.spi.ToolCallStub;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.spi.TurnStub;
 import io.camunda.connector.test.utils.annotation.SlowTest;
 import io.camunda.process.test.api.CamundaAssert;
-import java.util.List;
 import java.util.Map;
-import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -72,51 +70,21 @@ class AgentTaskAnthropicToolErrorFlagTests extends BaseAnthropicTaskTest {
     final var requests = AnthropicMessagesRecordedConversation.recorded().requests();
     assertThat(requests).as("model calls").hasSize(2);
 
-    final var toolResults = toolResultBlocks(requests.getLast().rawBody());
+    final var toolResults =
+        requests.getLast().messages().stream()
+            .filter(message -> "tool".equals(message.role()))
+            .toList();
     assertThat(toolResults)
-        .as("tool_result blocks of the last request")
-        .extracting(block -> block.path("tool_use_id").asText())
-        .containsExactlyInAnyOrder(REJECTED_CALL_ID, PROCESS_TOOL_CALL_ID);
-
-    final var processToolResult = toolResult(toolResults, PROCESS_TOOL_CALL_ID);
-    assertThat(text(processToolResult)).isEqualTo(PROCESS_TOOL_RESULT);
-    assertThat(processToolResult.has("is_error"))
-        .as("is_error of the process tool result %s", processToolResult)
-        .isFalse();
-
-    final var rejectedResult = toolResult(toolResults, REJECTED_CALL_ID);
-    assertThat(text(rejectedResult))
-        .as("rejection of the call %s", REJECTED_CALL_ID)
-        .isEqualTo("The tool '%s' does not exist.".formatted(UNKNOWN_TOOL));
-    assertThat(rejectedResult.get("is_error"))
-        .as("is_error of the rejected call result %s", rejectedResult)
-        .isEqualTo(BooleanNode.TRUE);
-  }
-
-  /** The tool_result blocks of the last user message of the request body. */
-  private List<JsonNode> toolResultBlocks(String rawBody) throws Exception {
-    final var messages = objectMapper.readTree(rawBody).path("messages");
-    final var lastMessage = messages.get(messages.size() - 1);
-    assertThat(lastMessage.path("role").asText()).isEqualTo("user");
-    return StreamSupport.stream(lastMessage.path("content").spliterator(), false)
-        .filter(block -> "tool_result".equals(block.path("type").asText()))
-        .toList();
-  }
-
-  private static JsonNode toolResult(List<JsonNode> toolResults, String toolUseId) {
-    return toolResults.stream()
-        .filter(block -> toolUseId.equals(block.path("tool_use_id").asText()))
-        .findFirst()
-        .orElseThrow();
-  }
-
-  private static String text(JsonNode toolResult) {
-    final var content = toolResult.path("content");
-    if (content.isTextual()) {
-      return content.asText();
-    }
-    return StreamSupport.stream(content.spliterator(), false)
-        .map(block -> block.path("text").asText())
-        .reduce("", String::concat);
+        .as("tool results of the last request")
+        .extracting(
+            RecordedMessage::toolCallId,
+            message -> message.contentParts().getFirst().text(),
+            RecordedMessage::isError)
+        .containsExactlyInAnyOrder(
+            tuple(
+                REJECTED_CALL_ID,
+                "The tool '%s' does not exist.".formatted(UNKNOWN_TOOL),
+                Boolean.TRUE),
+            tuple(PROCESS_TOOL_CALL_ID, PROCESS_TOOL_RESULT, null));
   }
 }
