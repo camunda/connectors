@@ -6,8 +6,6 @@
  */
 package io.camunda.connector.agenticai.aiagent.memory.conversation.awsagentcore;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import io.camunda.connector.agenticai.aiagent.proxy.aws.AwsSdkHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfiguration.AwsAgentCoreAuthentication.AwsStaticCredentialsAuthentication;
 import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfiguration.AwsAgentCoreMemoryStorageConfiguration;
@@ -31,21 +29,16 @@ class DefaultBedrockAgentCoreClientFactoryClientTest {
               "actor-id");
 
       try (var client = factory.createClient(config)) {
-        try {
-          client.getEvent(request ->
-              request
-                  .memoryId("memory-id")
-                  .actorId("actor-id")
-                  .sessionId("session-id")
-                  .eventId("event-id"));
-        } catch (RuntimeException expected) {
-          // the fake proxy answers with a body that is not a valid AgentCore response
-        }
+        fakeProxy.assertRoutes(
+            "GET http://192.0.2.1:1/memories/memory-id/actor/actor-id/sessions/session-id/events/event-id HTTP/1.1",
+            () ->
+                client.getEvent(request ->
+                    request
+                        .memoryId("memory-id")
+                        .actorId("actor-id")
+                        .sessionId("session-id")
+                        .eventId("event-id")));
       }
-
-      assertThat(fakeProxy.lastRequestLine())
-          .isEqualTo(
-              "GET http://192.0.2.1:1/memories/memory-id/actor/actor-id/sessions/session-id/events/event-id HTTP/1.1");
     }
   }
 }

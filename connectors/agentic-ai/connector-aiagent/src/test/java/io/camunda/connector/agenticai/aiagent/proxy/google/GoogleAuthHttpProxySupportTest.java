@@ -42,19 +42,6 @@ class GoogleAuthHttpProxySupportTest {
   }
 
   @Test
-  void createsANewTransportAfterClose() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
-        var support = new GoogleAuthHttpProxySupport(fakeProxy.toProxyConfiguration())) {
-      final var factory = support.httpTransportFactory();
-      final var first = factory.create();
-
-      support.close();
-
-      assertThat(factory.create()).isNotSameAs(first);
-    }
-  }
-
-  @Test
   void answersTheProxyAuthenticationChallengeWithTheConfiguredCredentials() throws Exception {
     try (var fakeProxy = new FakeProxyServer("proxy-user", "proxy-secret", "{}");
         var support = new GoogleAuthHttpProxySupport(fakeProxy.toProxyConfiguration())) {

@@ -29,8 +29,11 @@ import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
@@ -247,14 +250,16 @@ class ManagedChannelFactoryTest {
     assertThat(proxied.getPassword()).isNull();
   }
 
-  @Test
-  void keepsTheDefaultProxyDetectorWhenNoProxyIsConfiguredForTheScheme() {
-    assertThat(proxyDetectorInstalled(true, proxyFor("http", null, null))).isFalse();
+  @ParameterizedTest
+  @MethodSource("proxiesWithoutOneForTheSchemeOfTheChannel")
+  void keepsTheDefaultProxyDetectorWhenNoProxyIsConfiguredForTheScheme(
+      boolean useTls, AgenticAiHttpProxySupport proxySupport) {
+    assertThat(proxyDetectorInstalled(useTls, proxySupport)).isFalse();
   }
 
-  @Test
-  void keepsTheDefaultProxyDetectorWhenNoProxyIsConfigured() {
-    assertThat(proxyDetectorInstalled(false, NO_PROXY)).isFalse();
+  static Stream<Arguments> proxiesWithoutOneForTheSchemeOfTheChannel() {
+    return Stream.of(
+        Arguments.of(true, proxyFor("http", null, null)), Arguments.of(false, NO_PROXY));
   }
 
   @Test

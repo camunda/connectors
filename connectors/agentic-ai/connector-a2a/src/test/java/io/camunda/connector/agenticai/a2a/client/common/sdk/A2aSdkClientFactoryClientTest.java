@@ -6,8 +6,6 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import io.a2a.spec.AgentCapabilities;
 import io.a2a.spec.AgentCard;
 import io.a2a.spec.AgentSkill;
@@ -19,63 +17,44 @@ import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientC
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
-import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class A2aSdkClientFactoryClientTest {
 
   @Test
   void jsonRpcTransportRoutesThroughConfiguredProxy() throws Exception {
     try (var fakeProxy = new FakeProxyServer(null, null, "{}");
-        var ignored =
-            sendMessage(
+        var client =
+            buildClient(
                 fakeProxy, agentCard(TransportProtocol.JSONRPC, "http://192.0.2.1:1/rpc"), false)) {
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining(
-                  "POST http://192.0.2.1:1/rpc", Duration.ofSeconds(3)))
-          .isTrue();
+      fakeProxy.assertRoutes("POST http://192.0.2.1:1/rpc", () -> sendMessage(client));
     }
   }
 
   @Test
   void restTransportRoutesThroughConfiguredProxy() throws Exception {
     try (var fakeProxy = new FakeProxyServer(null, null, "{}");
-        var ignored =
-            sendMessage(
+        var client =
+            buildClient(
                 fakeProxy, agentCard(TransportProtocol.HTTP_JSON, "http://192.0.2.1:1"), false)) {
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining(
-                  "POST http://192.0.2.1:1/v1/message:send", Duration.ofSeconds(3)))
-          .isTrue();
+      fakeProxy.assertRoutes("POST http://192.0.2.1:1/v1/message:send", () -> sendMessage(client));
     }
   }
 
-  @Test
-  void grpcTransportOpensConnectTunnelThroughConfiguredProxy() throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void grpcTransportOpensConnectTunnelThroughConfiguredProxy(boolean useTls) throws Exception {
     try (var fakeProxy = new FakeProxyServer(null, null, "{}");
-        var ignored =
-            sendMessage(fakeProxy, agentCard(TransportProtocol.GRPC, "192.0.2.1:1"), false)) {
-
-      assertThat(fakeProxy.awaitRequestLineContaining("CONNECT 192.0.2.1:1", Duration.ofSeconds(3)))
-          .isTrue();
+        var client =
+            buildClient(fakeProxy, agentCard(TransportProtocol.GRPC, "192.0.2.1:1"), useTls)) {
+      fakeProxy.assertRoutes("CONNECT 192.0.2.1:1", () -> sendMessage(client));
     }
   }
 
-  @Test
-  void grpcTransportWithTlsOpensConnectTunnelThroughConfiguredProxy() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
-        var ignored =
-            sendMessage(fakeProxy, agentCard(TransportProtocol.GRPC, "192.0.2.1:1"), true)) {
-
-      assertThat(fakeProxy.awaitRequestLineContaining("CONNECT 192.0.2.1:1", Duration.ofSeconds(3)))
-          .isTrue();
-    }
-  }
-
-  private static InFlightSend sendMessage(
+  private static A2aSdkClient buildClient(
       FakeProxyServer fakeProxy, AgentCard agentCard, boolean useTls) {
     final var proxySupport = new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration());
     final var factory =
@@ -83,37 +62,15 @@ class A2aSdkClientFactoryClientTest {
             new TransportConfiguration(new GrpcConfiguration(useTls)),
             new A2aHttpClientFactory(proxySupport),
             proxySupport);
-    final var client =
-        factory.buildClient(
-            agentCard,
-            (event, card) -> {},
-            new A2aSdkClientConfigBuilder().historyLength(3).blocking(true).build());
-
-    final var sender =
-        new Thread(
-            () -> {
-              try {
-                client.sendMessage(
-                    new Message.Builder()
-                        .role(Message.Role.USER)
-                        .parts(List.of(new TextPart("hi")))
-                        .build());
-              } catch (RuntimeException expected) {
-                // the fake proxy does not speak A2A, only the recorded request line matters
-              }
-            },
-            "a2a-send-message");
-    sender.start();
-    return new InFlightSend(client, sender);
+    return factory.buildClient(
+        agentCard,
+        (event, card) -> {},
+        new A2aSdkClientConfigBuilder().historyLength(3).blocking(true).build());
   }
 
-  private record InFlightSend(A2aSdkClient client, Thread sender) implements AutoCloseable {
-    @Override
-    public void close() throws InterruptedException {
-      client.close();
-      sender.interrupt();
-      sender.join(Duration.ofSeconds(5));
-    }
+  private static void sendMessage(A2aSdkClient client) {
+    client.sendMessage(
+        new Message.Builder().role(Message.Role.USER).parts(List.of(new TextPart("hi"))).build());
   }
 
   private static AgentCard agentCard(TransportProtocol transport, String url) {

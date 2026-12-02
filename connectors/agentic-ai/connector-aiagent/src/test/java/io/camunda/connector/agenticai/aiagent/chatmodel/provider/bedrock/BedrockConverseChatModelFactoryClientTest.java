@@ -6,8 +6,6 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.ApiProperties;
@@ -58,21 +56,17 @@ class BedrockConverseChatModelFactoryClientTest {
 
       final var client = factory.buildAsyncClient(connection);
       try {
-        final var call =
-            client.converse(request ->
-                request
-                    .modelId("us.amazon.nova-2-lite-v1:0")
-                    .messages(
-                        Message.builder()
-                            .role(ConversationRole.USER)
-                            .content(ContentBlock.fromText("hi"))
-                            .build()));
-
-        assertThat(
-                fakeProxy.awaitRequestLineContaining(
-                    "CONNECT 192.0.2.1:1 HTTP/1.1", Duration.ofSeconds(5)))
-            .isTrue();
-        call.cancel(true);
+        fakeProxy.assertRoutes(
+            "CONNECT 192.0.2.1:1 HTTP/1.1",
+            () ->
+                client.converse(request ->
+                    request
+                        .modelId("us.amazon.nova-2-lite-v1:0")
+                        .messages(
+                            Message.builder()
+                                .role(ConversationRole.USER)
+                                .content(ContentBlock.fromText("hi"))
+                                .build())));
       } finally {
         CompletableFuture.runAsync(client::close);
       }

@@ -52,6 +52,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiModel;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPairGenerator;
 import java.time.Duration;
@@ -185,26 +186,11 @@ class GeminiChatModelFactoryClientTest {
                   new ServiceAccountCredentialsAuthentication(
                       serviceAccountKeyJson("http://192.0.2.2:1/token"))));
 
-      // a token request that bypasses the proxy waits for a non-routable address, so it runs in
-      // the background and the recorded request line is awaited instead
-      final var call =
-          new Thread(
-              () -> {
-                try {
-                  executeAgainst(
-                      new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration()), backend);
-                } catch (Exception expected) {
-                  // only the recorded request line matters
-                }
-              },
-              "gemini-vertex-service-account-call");
-      call.setDaemon(true);
-      call.start();
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining(
-                  "POST http://192.0.2.2:1/token", Duration.ofSeconds(3)))
-          .isTrue();
+      fakeProxy.assertRoutes(
+          "POST http://192.0.2.2:1/token",
+          () ->
+              executeAgainst(
+                  new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration()), backend));
     }
   }
 
@@ -245,6 +231,7 @@ class GeminiChatModelFactoryClientTest {
   private static AgenticAiHttpProxySupport noProxy() {
     final var httpProxySupport = mock(AgenticAiHttpProxySupport.class);
     when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.getProxyConfiguration()).thenReturn(ProxyConfiguration.NONE);
     return httpProxySupport;
   }
 

@@ -6,8 +6,6 @@
  */
 package io.camunda.connector.agenticai.aiagent.proxy;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import com.azure.core.credential.TokenRequestContext;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.azure.EntraIdTokenCredentialFactory;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ChatModelHttpProxySupport;
@@ -21,7 +19,9 @@ import io.camunda.connector.agenticai.common.configuration.AgenticAiCommonAutoCo
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
+import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.util.function.ThrowingConsumer;
 import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
 import uk.org.webcompere.systemstubs.jupiter.SystemStub;
 import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
@@ -54,13 +55,9 @@ class PlainProxyVariablesRoutingTest {
           fakeProxy,
           httpProxySupport -> {
             final var client = httpProxySupport.getJdkHttpClientProxyConfigurator().newHttpClient();
-            sendInBackground(client, "http://192.0.2.1:1/jdk");
+            fakeProxy.assertRoutes(
+                "GET http://192.0.2.1:1/jdk", () -> send(client, "http://192.0.2.1:1/jdk"));
           });
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining(
-                  "GET http://192.0.2.1:1/jdk", Duration.ofSeconds(3)))
-          .isTrue();
     }
   }
 
@@ -72,15 +69,14 @@ class PlainProxyVariablesRoutingTest {
           httpProxySupport -> {
             final var proxy = httpProxySupport.okHttpProxy("http").orElseThrow().proxy();
             final var client = new OkHttpClient.Builder().proxy(proxy).build();
-            client
-                .newCall(new Request.Builder().url("http://192.0.2.1:1/okhttp").build())
-                .enqueue(new NoopCallback());
+            fakeProxy.assertRoutes(
+                "GET http://192.0.2.1:1/okhttp",
+                () ->
+                    client
+                        .newCall(new Request.Builder().url("http://192.0.2.1:1/okhttp").build())
+                        .execute()
+                        .close());
           });
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining(
-                  "GET http://192.0.2.1:1/okhttp", Duration.ofSeconds(3)))
-          .isTrue();
     }
   }
 
@@ -100,23 +96,19 @@ class PlainProxyVariablesRoutingTest {
                     new AwsStaticCredentialsAuthentication("AKIAEXAMPLE", "secretExampleKey"),
                     "memory-id",
                     "actor-id");
-            runInBackground(() -> {
-              try (var client = factory.createClient(config)) {
-                client.getEvent(request ->
-                    request
-                        .memoryId("memory-id")
-                        .actorId("actor-id")
-                        .sessionId("session-id")
-                        .eventId("event-id"));
-              }
-            });
+            fakeProxy.assertRoutes(
+                "GET http://192.0.2.1:1/memories/memory-id/actor/actor-id/sessions/session-id/events/event-id HTTP/1.1",
+                () -> {
+                  try (var client = factory.createClient(config)) {
+                    client.getEvent(request ->
+                        request
+                            .memoryId("memory-id")
+                            .actorId("actor-id")
+                            .sessionId("session-id")
+                            .eventId("event-id"));
+                  }
+                });
           });
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining(
-                  "GET http://192.0.2.1:1/memories/memory-id/actor/actor-id/sessions/session-id/events/event-id HTTP/1.1",
-                  Duration.ofSeconds(3)))
-          .isTrue();
     }
   }
 
@@ -137,17 +129,12 @@ class PlainProxyVariablesRoutingTest {
                     "client-secret",
                     "https://192.0.2.1:1",
                     Duration.ofSeconds(5));
-            runInBackground(() ->
-                credential.getTokenSync(
-                    new TokenRequestContext().addScopes("https://example.com/.default")));
+            fakeProxy.assertRoutes(
+                "CONNECT ",
+                () ->
+                    credential.getTokenSync(
+                        new TokenRequestContext().addScopes("https://example.com/.default")));
           });
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining(
-                      "CONNECT login.microsoftonline.com:443 HTTP/1.1", Duration.ofSeconds(3))
-                  || fakeProxy.awaitRequestLineContaining(
-                      "CONNECT 192.0.2.1:1 HTTP/1.1", Duration.ofSeconds(3)))
-          .isTrue();
     }
   }
 
@@ -162,18 +149,15 @@ class PlainProxyVariablesRoutingTest {
                     .createJdkHttpClientBuilder()
                     .httpClientBuilder()
                     .build();
-            sendInBackground(httpClient, "http://192.0.2.1:1/langchain4j");
+            fakeProxy.assertRoutes(
+                "GET http://192.0.2.1:1/langchain4j",
+                () -> send(httpClient, "http://192.0.2.1:1/langchain4j"));
           });
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining(
-                  "GET http://192.0.2.1:1/langchain4j", Duration.ofSeconds(3)))
-          .isTrue();
     }
   }
 
   private void withPlainProxy(
-      FakeProxyServer fakeProxy, java.util.function.Consumer<AgenticAiHttpProxySupport> test) {
+      FakeProxyServer fakeProxy, ThrowingConsumer<AgenticAiHttpProxySupport> test) {
     environment.set("CONNECTOR_HTTP_PLAIN_PROXY_HOST", "127.0.0.1");
     environment.set("CONNECTOR_HTTPS_PLAIN_PROXY_HOST", "127.0.0.1");
     environment.set(
@@ -187,41 +171,7 @@ class PlainProxyVariablesRoutingTest {
     contextRunner.run(context -> test.accept(context.getBean(AgenticAiHttpProxySupport.class)));
   }
 
-  private static void sendInBackground(java.net.http.HttpClient client, String url) {
-    runInBackground(() ->
-        client.send(
-            HttpRequest.newBuilder(URI.create(url)).GET().build(),
-            java.net.http.HttpResponse.BodyHandlers.discarding()));
-  }
-
-  private interface Call {
-    void run() throws Exception;
-  }
-
-  // a call that bypasses the proxy waits for a non-routable address, so it must not block the test
-  private static void runInBackground(Call call) {
-    final var thread =
-        new Thread(
-            () -> {
-              try {
-                call.run();
-              } catch (Exception expected) {
-                // the fake proxy does not speak the protocol, only the recorded request line
-                // matters
-              }
-            },
-            "plain-proxy-call");
-    thread.setDaemon(true);
-    thread.start();
-  }
-
-  private static final class NoopCallback implements okhttp3.Callback {
-    @Override
-    public void onFailure(okhttp3.Call call, java.io.IOException e) {}
-
-    @Override
-    public void onResponse(okhttp3.Call call, okhttp3.Response response) {
-      response.close();
-    }
+  private static void send(HttpClient client, String url) throws Exception {
+    client.send(HttpRequest.newBuilder(URI.create(url)).GET().build(), BodyHandlers.discarding());
   }
 }

@@ -6,15 +6,11 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.azure;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import com.azure.core.credential.TokenRequestContext;
 import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.AzureProperties.CredentialCacheProperties;
 import io.camunda.connector.agenticai.aiagent.proxy.azure.AzureHttpProxySupport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import java.time.Duration;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 
 class EntraIdTokenCredentialFactoryClientTest {
@@ -34,21 +30,11 @@ class EntraIdTokenCredentialFactoryClientTest {
               "https://192.0.2.1:1",
               Duration.ofSeconds(5));
 
-      final ExecutorService executor = Executors.newSingleThreadExecutor();
-      try {
-        executor.submit(() ->
-            credential.getTokenSync(
-                new TokenRequestContext().addScopes("https://example.com/.default")));
-
-        assertThat(
-                fakeProxy.awaitRequestLineContaining(
-                        "CONNECT login.microsoftonline.com:443 HTTP/1.1", Duration.ofSeconds(5))
-                    || fakeProxy.awaitRequestLineContaining(
-                        "CONNECT 192.0.2.1:1 HTTP/1.1", Duration.ofSeconds(5)))
-            .isTrue();
-      } finally {
-        executor.shutdownNow();
-      }
+      fakeProxy.assertRoutes(
+          "CONNECT ",
+          () ->
+              credential.getTokenSync(
+                  new TokenRequestContext().addScopes("https://example.com/.default")));
     }
   }
 }

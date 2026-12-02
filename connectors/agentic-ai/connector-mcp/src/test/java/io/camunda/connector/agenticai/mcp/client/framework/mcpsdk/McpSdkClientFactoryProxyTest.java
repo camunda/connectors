@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.mcp.client.framework.mcpsdk;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,6 +23,8 @@ import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTok
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class McpSdkClientFactoryProxyTest {
 
@@ -33,80 +34,46 @@ class McpSdkClientFactoryProxyTest {
   private final McpClientHeadersSupplierFactory headersSupplierFactory =
       new McpClientHeadersSupplierFactory(mock(OAuthClientCredentialsTokenResolver.class));
 
-  @Test
-  void streamableHttpTransportRoutesThroughConfiguredProxy() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null, "{}")) {
-      final var client =
-          factory(fakeProxy)
-              .createClient(
-                  "client-id",
-                  configuration(
-                      McpClientType.HTTP,
-                      new StreamableHttpMcpClientTransportConfiguration(
-                          "http://192.0.2.1:1/mcp",
-                          Map.of(),
-                          NO_AUTHENTICATION,
-                          Duration.ofSeconds(1)),
-                      null));
-
-      try (client) {
-        listToolsIgnoringFailure(client);
-      }
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining("http://192.0.2.1:1/mcp", Duration.ofSeconds(3)))
-          .isTrue();
-    }
-  }
-
-  @Test
-  void streamableHttpsTransportOpensConnectTunnelThroughConfiguredProxy() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null, "{}")) {
-      final var client =
-          factory(fakeProxy)
-              .createClient(
-                  "client-id",
-                  configuration(
-                      McpClientType.HTTP,
-                      new StreamableHttpMcpClientTransportConfiguration(
-                          "https://192.0.2.1:1/mcp",
-                          Map.of(),
-                          NO_AUTHENTICATION,
-                          Duration.ofSeconds(1)),
-                      null));
-
-      try (client) {
-        listToolsIgnoringFailure(client);
-      }
-
-      assertThat(fakeProxy.awaitRequestLineContaining("CONNECT 192.0.2.1:1", Duration.ofSeconds(3)))
-          .isTrue();
+  @ParameterizedTest
+  @CsvSource({"http, http://192.0.2.1:1/mcp", "https, CONNECT 192.0.2.1:1"})
+  void streamableHttpTransportRoutesThroughConfiguredProxy(String scheme, String requestLine)
+      throws Exception {
+    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
+        var client =
+            factory(fakeProxy)
+                .createClient(
+                    "client-id",
+                    configuration(
+                        McpClientType.HTTP,
+                        new StreamableHttpMcpClientTransportConfiguration(
+                            scheme + "://192.0.2.1:1/mcp",
+                            Map.of(),
+                            NO_AUTHENTICATION,
+                            Duration.ofSeconds(1)),
+                        null))) {
+      fakeProxy.assertRoutes(
+          requestLine, () -> client.listTools(AllowDenyList.allowingEverything(), null));
     }
   }
 
   @Test
   void sseTransportRoutesThroughConfiguredProxy() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null, "{}")) {
-      final var client =
-          factory(fakeProxy)
-              .createClient(
-                  "client-id",
-                  configuration(
-                      McpClientType.SSE,
-                      null,
-                      new SseHttpMcpClientTransportConfiguration(
-                          "http://192.0.2.1:1/sse",
-                          Map.of(),
-                          NO_AUTHENTICATION,
-                          Duration.ofSeconds(1))));
-
-      try (client) {
-        listToolsIgnoringFailure(client);
-      }
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining("http://192.0.2.1:1/sse", Duration.ofSeconds(3)))
-          .isTrue();
+    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
+        var client =
+            factory(fakeProxy)
+                .createClient(
+                    "client-id",
+                    configuration(
+                        McpClientType.SSE,
+                        null,
+                        new SseHttpMcpClientTransportConfiguration(
+                            "http://192.0.2.1:1/sse",
+                            Map.of(),
+                            NO_AUTHENTICATION,
+                            Duration.ofSeconds(1))))) {
+      fakeProxy.assertRoutes(
+          "http://192.0.2.1:1/sse",
+          () -> client.listTools(AllowDenyList.allowingEverything(), null));
     }
   }
 
@@ -131,14 +98,5 @@ class McpSdkClientFactoryProxyTest {
         Duration.ofMillis(500),
         Duration.ofMillis(500),
         Duration.ofMillis(500));
-  }
-
-  private static void listToolsIgnoringFailure(
-      io.camunda.connector.agenticai.mcp.client.execution.McpClientDelegate client) {
-    try {
-      client.listTools(AllowDenyList.allowingEverything(), null);
-    } catch (RuntimeException expected) {
-      // the fake proxy does not speak MCP, only the recorded request line matters
-    }
   }
 }

@@ -24,56 +24,28 @@ import java.util.stream.Stream;
 import org.apache.http.auth.AuthScope;
 import org.apache.http.auth.UsernamePasswordCredentials;
 import org.apache.http.impl.client.DefaultHttpClient;
-import org.jspecify.annotations.Nullable;
 
-/**
- * Provides HTTP proxy support for the token requests of google-auth-library credentials. The
- * support owns one transport, which it creates on first use and shuts down on {@link #close()}.
- */
+/** Provides HTTP proxy support for the token requests of google-auth-library credentials. */
 public class GoogleAuthHttpProxySupport implements AutoCloseable {
 
   private final ProxyConfiguration proxyConfiguration;
-  private @Nullable HttpTransport transport;
+  private final HttpTransport transport;
 
   public GoogleAuthHttpProxySupport(ProxyConfiguration proxyConfiguration) {
     this.proxyConfiguration = proxyConfiguration;
+    this.transport = createTransport();
   }
 
-  /**
-   * Returns the factory for the transport of credentials that fetch or refresh their access tokens.
-   * Every call of the factory returns the same transport. Requests go through the configured proxy
-   * for their scheme, with the proxy credentials, unless the target host is a non-proxy host. When
-   * no proxy is configured, the transport is the library default.
-   *
-   * <p>Proxy credentials are registered per proxy host and port. When the HTTP and the HTTPS proxy
-   * share host and port but have different credentials, the credentials of the HTTPS proxy apply to
-   * both.
-   */
+  /** Returns the factory of the proxy-aware transport for credentials that fetch access tokens. */
   public HttpTransportFactory httpTransportFactory() {
-    return this::transport;
+    return () -> transport;
   }
 
-  /** Shuts down the transport, if it was created. A later request creates a new one. */
   @Override
-  public synchronized void close() throws IOException {
-    final var current = transport;
-    if (current != null) {
-      transport = null;
-      current.shutdown();
-    }
+  public void close() throws IOException {
+    transport.shutdown();
   }
 
-  private synchronized HttpTransport transport() {
-    var current = transport;
-    if (current == null) {
-      current = createTransport();
-      transport = current;
-    }
-    return current;
-  }
-
-  // deprecation: the Apache 4 based transport of the google-http-client is the only one that
-  // supports proxy credentials, and the credentials are set on its deprecated DefaultHttpClient
   @SuppressWarnings("deprecation")
   private HttpTransport createTransport() {
     final var proxies =
@@ -99,11 +71,7 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
     return created;
   }
 
-  /**
-   * Apache HttpClient 4 looks up proxy credentials by the host of the proxy route. It uses the IP
-   * address of a resolved proxy address, so the proxy addresses stay unresolved and keep the
-   * configured host name.
-   */
+  /** Keeps the proxy host name, because Apache HttpClient 4 looks up credentials by that name. */
   private static final class HostNameProxySelector extends ProxySelector {
     private final ProxySelector delegate;
 

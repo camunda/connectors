@@ -18,19 +18,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Minimal hand-rolled HTTP forward proxy for tests that check that a client routes through the
- * configured proxy. It records every request line and the {@code Proxy-Authorization} header (null
- * when absent) of the last request, including requests answered with {@code 407}.
- *
- * <p>When a username is configured, a request without a {@code Proxy-Authorization} header gets
- * {@code 407 Proxy Authentication Required} with a Basic challenge, so the client's proxy
- * authenticator has to respond. Every other request gets {@code 200} with the given response body
- * as {@code text/event-stream}. The proxy answers a plain absolute-URI request and does not open a
- * {@code CONNECT} tunnel. A {@code CONNECT} request is recorded and answered without opening a
- * tunnel. The proxy listens on {@code 127.0.0.1}.
+ * Minimal HTTP forward proxy for tests that check that a client routes through the configured
+ * proxy. It records the request lines and the {@code Proxy-Authorization} header, and answers
+ * {@code 407} when a username is configured and the header is missing. It does not open {@code
+ * CONNECT} tunnels.
  */
 public final class FakeProxyServer implements AutoCloseable {
   private final ServerSocket serverSocket;
@@ -72,6 +67,34 @@ public final class FakeProxyServer implements AutoCloseable {
       Thread.sleep(10);
     }
     return true;
+  }
+
+  /**
+   * Runs the call on a daemon thread and fails when no request line with the fragment arrives
+   * within 3 seconds. A failure of the call only becomes the cause of that error, because the proxy
+   * does not speak the protocol of the client. The thread keeps a call that bypasses the proxy from
+   * blocking the test.
+   */
+  public void assertRoutes(String requestLineFragment, ThrowingRunnable call)
+      throws InterruptedException {
+    final var failure = new AtomicReference<@Nullable Throwable>();
+    final var thread =
+        new Thread(
+            () -> {
+              try {
+                call.run();
+              } catch (Throwable e) {
+                failure.set(e);
+              }
+            },
+            "fake-proxy-call");
+    thread.setDaemon(true);
+    thread.start();
+    if (!awaitRequestLineContaining(requestLineFragment, Duration.ofSeconds(3))) {
+      throw new AssertionError(
+          "No request line contains '" + requestLineFragment + "'. Recorded: " + requestLines,
+          failure.get());
+    }
   }
 
   public ProxyConfiguration toProxyConfiguration() {
@@ -191,5 +214,10 @@ public final class FakeProxyServer implements AutoCloseable {
     if (socket != null) {
       socket.close();
     }
+  }
+
+  @FunctionalInterface
+  public interface ThrowingRunnable {
+    void run() throws Exception;
   }
 }

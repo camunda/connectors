@@ -6,17 +6,15 @@
  */
 package io.camunda.connector.agenticai.aiagent.proxy;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import io.camunda.connector.agenticai.aiagent.request.v2.OAuthClientCredentialsAuthentication.ClientAuthenticationMethod;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import io.camunda.connector.http.client.authentication.OAuthService;
 import io.camunda.connector.http.client.authentication.cacheimpl.CaffeineOAuthTokenCache;
 import io.camunda.connector.http.client.client.apache.CustomApacheHttpClient;
-import java.time.Duration;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
 import uk.org.webcompere.systemstubs.jupiter.SystemStub;
 import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
@@ -35,55 +33,28 @@ class OAuthClientCredentialsTokenResolverProxyTest {
       new OAuthClientCredentialsTokenResolver(
           new OAuthService(), new CaffeineOAuthTokenCache(), new CustomApacheHttpClient());
 
-  @Test
-  void tokenRequestRoutesThroughProxyConfiguredWithStandardVariables() throws Exception {
+  @ParameterizedTest
+  @CsvSource({
+    "CONNECTOR_HTTP_PROXY, http://192.0.2.1:1/oauth/token, POST http://192.0.2.1:1/oauth/token",
+    "CONNECTOR_HTTPS_PROXY, https://192.0.2.1:1/oauth/token, CONNECT 192.0.2.1:1"
+  })
+  void tokenRequestRoutesThroughProxyConfiguredWithStandardVariables(
+      String proxyVariablePrefix, String tokenEndpoint, String requestLine) throws Exception {
     try (var fakeProxy = new FakeProxyServer(null, null, "{}")) {
-      environment.set("CONNECTOR_HTTP_PROXY_HOST", "127.0.0.1");
-      environment.set("CONNECTOR_HTTP_PROXY_PORT", String.valueOf(proxyPort(fakeProxy)));
+      environment.set(proxyVariablePrefix + "_HOST", "127.0.0.1");
+      environment.set(proxyVariablePrefix + "_PORT", String.valueOf(proxyPort(fakeProxy)));
 
-      requestTokenInBackground("http://192.0.2.1:1/oauth/token");
-
-      assertThat(
-              fakeProxy.awaitRequestLineContaining(
-                  "POST http://192.0.2.1:1/oauth/token", Duration.ofSeconds(3)))
-          .isTrue();
+      fakeProxy.assertRoutes(
+          requestLine,
+          () ->
+              tokenResolver.resolveAccessToken(
+                  tokenEndpoint,
+                  "client-id",
+                  "client-secret",
+                  null,
+                  ClientAuthenticationMethod.BASIC_AUTH_HEADER.oauthConstant(),
+                  null));
     }
-  }
-
-  @Test
-  void httpsTokenRequestOpensConnectTunnelThroughProxyConfiguredWithStandardVariables()
-      throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null, "{}")) {
-      environment.set("CONNECTOR_HTTPS_PROXY_HOST", "127.0.0.1");
-      environment.set("CONNECTOR_HTTPS_PROXY_PORT", String.valueOf(proxyPort(fakeProxy)));
-
-      requestTokenInBackground("https://192.0.2.1:1/oauth/token");
-
-      assertThat(fakeProxy.awaitRequestLineContaining("CONNECT 192.0.2.1:1", Duration.ofSeconds(3)))
-          .isTrue();
-    }
-  }
-
-  private void requestTokenInBackground(String tokenEndpoint) {
-    // a request that bypasses the proxy waits for a non-routable address, so it must not block
-    final var thread =
-        new Thread(
-            () -> {
-              try {
-                tokenResolver.resolveAccessToken(
-                    tokenEndpoint,
-                    "client-id",
-                    "client-secret",
-                    null,
-                    ClientAuthenticationMethod.BASIC_AUTH_HEADER.oauthConstant(),
-                    null);
-              } catch (RuntimeException expected) {
-                // the fake proxy does not issue tokens, only the recorded request line matters
-              }
-            },
-            "oauth-token-request");
-    thread.setDaemon(true);
-    thread.start();
   }
 
   private static int proxyPort(FakeProxyServer fakeProxy) {
