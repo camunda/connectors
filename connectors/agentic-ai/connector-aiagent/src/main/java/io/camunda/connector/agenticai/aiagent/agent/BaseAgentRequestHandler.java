@@ -192,6 +192,9 @@ public abstract class BaseAgentRequestHandler<
   }
 
   /**
+   * The check of the schema limits runs before the check of the runtime tool names and the check of
+   * the document parameters.
+   *
    * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} if the input schema of a
    *     tool is over the limits of {@link ToolInputSchemaLimits#requireWithinLimits}, with code
    *     {@code RUNTIME_TOOL_NAME_CONFLICT} if a tool of the process has the name of an enabled
