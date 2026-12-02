@@ -7,6 +7,7 @@
 package io.camunda.connector.slack.outbound;
 
 import com.slack.api.Slack;
+import com.slack.api.SlackConfig;
 import io.camunda.connector.api.annotation.OutboundConnector;
 import io.camunda.connector.api.outbound.OutboundConnectorContext;
 import io.camunda.connector.api.outbound.OutboundConnectorFunction;
@@ -38,7 +39,7 @@ public class SlackFunction implements OutboundConnectorFunction {
   private final Slack slack;
 
   public SlackFunction() {
-    this(Slack.getInstance());
+    this(SlackClients.create(new SlackConfig()));
   }
 
   public SlackFunction(final Slack slack) {
