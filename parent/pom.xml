@@ -153,6 +153,18 @@ limitations under the License.</license.inlineheader>
     <!-- CVE-2026-59949: lz4-java transitive override — remove once kafka-clients ships lz4-java >= 1.11.1
          Ref: https://nvd.nist.gov/vuln/detail/CVE-2026-59949 -->
     <version.lz4-java>1.15.0</version.lz4-java>
+<<<<<<< HEAD
+=======
+
+    <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4: conscrypt-openjdk-uber transitive override (pulled by google-cloud-* client
+         libraries) — remove once the Google libraries BOM / google-cloud-* libs ship conscrypt >= 2.10.0
+         Ref: https://github.com/advisories/GHSA-h3wp-2gww-26c4 -->
+    <version.conscrypt>2.10.0</version.conscrypt>
+    <!-- GHSA-vqvm-6237-5phf: dd-plist transitive override (via Apache Tika in
+         connectors/embeddings-vector-database) — remove once Tika ships dd-plist >= 1.31
+         Ref: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf -->
+    <version.dd-plist>1.31</version.dd-plist>
+>>>>>>> 9b60291 (fix(deps): pin conscrypt-openjdk-uber to 2.10.0 for CVE-2026-132784 (#11079))
 
     <version.microsoft-graph>6.74.0</version.microsoft-graph>
     <version.azure-identity>1.19.0</version.azure-identity>
@@ -568,10 +580,26 @@ limitations under the License.</license.inlineheader>
         <version>${version.lz4-java}</version>
       </dependency>
 
+<<<<<<< HEAD
       <!-- Temporary override: remove once spring-boot-dependencies manages
            rabbit-amqp-client >= 5.34.0. Guarded by the version.spring-boot enforcer rule below.
            Setting Spring Boot's own rabbit-amqp-client.version property would not work here:
            a same-named property does not override a dependency-management import. -->
+=======
+      <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4: override conscrypt-openjdk-uber transitive version brought in by
+           the google-cloud-* client libraries (2.5.2 / 2.8.0). Remove once the Google libraries BOM ships
+           conscrypt >= 2.10.0. -->
+      <dependency>
+        <groupId>org.conscrypt</groupId>
+        <artifactId>conscrypt-openjdk-uber</artifactId>
+        <version>${version.conscrypt}</version>
+      </dependency>
+
+      <!-- GHSA-vqvm-6237-5phf: override dd-plist brought in transitively by Apache Tika
+           (connectors/embeddings-vector-database). Remove once Tika ships dd-plist >= 1.31.
+           Guarded by the version.apache-tika enforcer rule in
+           connectors/embeddings-vector-database/pom.xml. -->
+>>>>>>> 9b60291 (fix(deps): pin conscrypt-openjdk-uber to 2.10.0 for CVE-2026-132784 (#11079))
       <dependency>
         <groupId>com.rabbitmq</groupId>
         <artifactId>amqp-client</artifactId>
@@ -981,9 +1009,29 @@ dependency in connectors/kafka/pom.xml.
 See: https://nvd.nist.gov/vuln/detail/CVE-2026-59949, https://nvd.nist.gov/vuln/detail/CVE-2026-90559
                 </regexMessage>
               </requireProperty>
+<<<<<<< HEAD
               <!-- CVE-2026-87823/87824/87825/87877 guard: fails if version.box-sdk is bumped,
                    as a reminder to check whether the zstd-jni override can be removed
                    (see version.zstd-jni). -->
+=======
+              <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4 guard: fails if the Google libraries BOM is bumped, as a
+                   reminder to check whether the conscrypt override can be removed (see version.conscrypt). -->
+              <requireProperty>
+                <property>version.google-libraries-bom</property>
+                <regex>^26\.94\.0$</regex>
+                <regexMessage>
+version.google-libraries-bom was changed! Check if the conscrypt CVE-2026-132784 override can be removed.
+First temporarily remove the conscrypt-openjdk-uber dependencyManagement entry (the override masks the real
+resolved version), then run `mvn dependency:tree -Dincludes=org.conscrypt` on the saas bundle. If every path
+resolves org.conscrypt:conscrypt-openjdk-uber &gt;= 2.10.0, remove the version.conscrypt property, the
+conscrypt-openjdk-uber dependencyManagement entry, and this enforcer rule from parent/pom.xml. Otherwise
+restore the entry and update the regex of this rule to the new BOM version.
+See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
+                </regexMessage>
+              </requireProperty>
+              <!-- LangChain4j community modules are built against one core release, so
+                   version.langchain4j-community must be ${version.langchain4j}-betaN. -->
+>>>>>>> 9b60291 (fix(deps): pin conscrypt-openjdk-uber to 2.10.0 for CVE-2026-132784 (#11079))
               <requireProperty>
                 <property>version.box-sdk</property>
                 <regex>^4\.16\.4$</regex>
