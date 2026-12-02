@@ -1,4 +1,4 @@
-FROM reg.mini.dev/1212/openjre-base:v25.0.5-dev@sha256:f3e627a73f325894e82c0f41b7ef2eb11d587a9c8b2dabc30bd07a42ff25c83c
+FROM reg.mini.dev/1212/openjre-base:v25.0.5-dev@sha256:9c95088749f01bede56d881ae14d057b76007b51f57beaf8bda702cd0929a9e0
 
 VOLUME /tmp
 
