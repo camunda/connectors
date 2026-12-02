@@ -231,7 +231,7 @@
               </connectorClass>
               <files>
                 <file>
-                  <templateId>io.camunda.connectors.agenticai.a2a.client.v0</templateId>
+                  <templateId>io.camunda.connectors.agenticai.a2a.client.v1</templateId>
                   <templateFileName>agenticai-a2a-client-outbound-connector.json</templateFileName>
                 </file>
               </files>
