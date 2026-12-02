@@ -19,6 +19,7 @@ import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSel
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.document.Document;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class TurnInputTest {
@@ -71,7 +72,7 @@ class TurnInputTest {
   }
 
   private static ResponseDocumentSelection selection(
-      String key, Document document, String description) {
+      String key, Document document, @Nullable String description) {
     return new ResponseDocumentSelection(key, AgentDocumentId.of(document), description);
   }
 

@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.memory.conversation.awsagentcore;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -49,7 +50,7 @@ class DefaultBedrockAgentCoreClientFactoryTest {
   void appliesHttpProxySupportWithoutEndpointOverride() {
     doReturn(httpClientBuilder).when(proxySupport).httpClientBuilder(null);
 
-    factory.createClient(config(null)).close();
+    factory.createClient(config(castToNonNull(null))).close();
 
     verify(httpClientBuilder).buildWithDefaults(any());
   }

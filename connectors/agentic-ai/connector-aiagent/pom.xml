@@ -357,6 +357,12 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=data.documents.userP
       <artifactId>jsonassert</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>io.camunda.connector.agenticai</groupId>
+      <artifactId>agentic-ai-test-support</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>

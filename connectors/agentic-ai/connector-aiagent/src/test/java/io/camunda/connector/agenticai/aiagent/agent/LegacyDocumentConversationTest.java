@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -73,19 +74,24 @@ class LegacyDocumentConversationTest {
   private AgentContext loadContext() throws IOException {
     try (var in = getClass().getResourceAsStream(FIXTURE)) {
       JsonNode tree = objectMapper.readTree(in);
-      return AgentContextSchemaMigration.migrateAndBindAgentContext(tree, objectMapper);
+      final var context =
+          AgentContextSchemaMigration.migrateAndBindAgentContext(tree, objectMapper);
+      assertThat(context).isNotNull();
+      return context;
     }
   }
 
   private static List<Message> messagesOf(AgentContext context) {
-    return ((InProcessConversationContext) context.conversation()).messages();
+    final var conversation = context.conversation();
+    assertThat(conversation).isNotNull();
+    return ((InProcessConversationContext) conversation).messages();
   }
 
   private static AgentConfiguration configuration() {
     return new AgentConfiguration(
         TestMessagesFixture.TEST_CHAT_MODEL,
         TestMessagesFixture.TEST_SYSTEM_PROMPT,
-        null,
+        castToNonNull(null),
         null,
         null,
         null,
@@ -325,7 +331,7 @@ class LegacyDocumentConversationTest {
     final var configuration = configuration();
     final var runtimeTools =
         new RuntimeTools(
-            List.of(StubRuntimeTool.of("acme_lookup", (toolContext, call) -> null)),
+            List.of(StubRuntimeTool.of("acme_lookup", (toolContext, call) -> castToNonNull(null))),
             TestObjectMapperSupplier.INSTANCE,
             new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
 

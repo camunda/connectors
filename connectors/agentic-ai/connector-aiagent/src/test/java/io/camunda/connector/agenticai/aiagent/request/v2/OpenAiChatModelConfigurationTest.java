@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.request.v2;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -213,6 +214,7 @@ class OpenAiChatModelConfigurationTest {
     final OpenAiChatModelConfiguration openai = (OpenAiChatModelConfiguration) parsed;
     assertThat(openai.openai().api()).isInstanceOf(OpenAiResponsesApi.class);
     final ResponsesParameters parameters = ((OpenAiResponsesApi) openai.openai().api()).responses();
+    assertThat(parameters).isNotNull();
     assertThat(parameters.effort()).isEqualTo(OpenAiEffort.HIGH);
     assertThat(parameters.maxOutputTokens()).isEqualTo(1024);
     assertThat(openai.openai().backend()).isInstanceOf(OpenAiApiBackend.class);
@@ -243,6 +245,7 @@ class OpenAiChatModelConfigurationTest {
     assertThat(parsed.openai().api()).isInstanceOf(OpenAiCompletionsApi.class);
     final CompletionsParameters parameters =
         ((OpenAiCompletionsApi) parsed.openai().api()).completions();
+    assertThat(parameters).isNotNull();
     assertThat(parameters.effort()).isEqualTo(OpenAiEffort.MINIMAL);
     assertThat(parameters.maxCompletionTokens()).isEqualTo(512);
 
@@ -269,6 +272,7 @@ class OpenAiChatModelConfigurationTest {
 
     final CompletionsParameters parameters =
         ((OpenAiCompletionsApi) parsed.openai().api()).completions();
+    assertThat(parameters).isNotNull();
     assertThat(parameters.effort()).isEqualTo(OpenAiEffort.MODEL_DEFAULT);
 
     final String reserialised = mapper.writeValueAsString(parsed);
@@ -383,7 +387,8 @@ class OpenAiChatModelConfigurationTest {
                         null,
                         null,
                         null,
-                        new OAuthClientCredentialsAuthentication("", "", "", null, null, null))),
+                        new OAuthClientCredentialsAuthentication(
+                            "", "", "", null, castToNonNull(null), null))),
                 new OpenAiModel("gpt-5.5"),
                 null));
 

@@ -374,10 +374,12 @@ class OpenAiResponsesResponseConverterTest {
     assertThatThrownBy(() -> converter.toResult(response, Duration.ofMillis(100)))
         .isInstanceOfSatisfying(
             ContentFilteredException.class,
-            e ->
-                assertThat(e.partialResult().assistantMessage().content())
-                    .filteredOn(TextContent.class::isInstance)
-                    .containsExactly(TextContent.textContent("I can't help with that.")));
+            e -> {
+              assertThat(e.partialResult()).isNotNull();
+              assertThat(e.partialResult().assistantMessage().content())
+                  .filteredOn(TextContent.class::isInstance)
+                  .containsExactly(TextContent.textContent("I can't help with that."));
+            });
   }
 
   @Test
@@ -524,6 +526,7 @@ class OpenAiResponsesResponseConverterTest {
 
     // the message id and the timestamp are generated, so the expected result takes them over
     final AssistantMessage message = result.assistantMessage();
+    assertThat(message.metadata()).isNotNull();
     assertThat(result)
         .isEqualTo(
             new ChatResult.Completed(

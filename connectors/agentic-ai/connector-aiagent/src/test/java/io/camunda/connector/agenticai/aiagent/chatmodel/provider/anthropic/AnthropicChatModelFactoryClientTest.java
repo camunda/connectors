@@ -531,12 +531,12 @@ class AnthropicChatModelFactoryClientTest {
   private static final class FakeProxyServer implements AutoCloseable {
     private final ServerSocket serverSocket;
     private final Thread acceptThread;
-    private final String username;
-    private final String password;
-    private volatile String lastRequestLine;
-    private volatile String lastProxyAuthorizationHeader;
+    private final @Nullable String username;
+    private final @Nullable String password;
+    private volatile @Nullable String lastRequestLine;
+    private volatile @Nullable String lastProxyAuthorizationHeader;
 
-    FakeProxyServer(String username, String password) throws IOException {
+    FakeProxyServer(@Nullable String username, @Nullable String password) throws IOException {
       this.username = username;
       this.password = password;
       this.serverSocket = new ServerSocket(0, 0, InetAddress.getLoopbackAddress());
@@ -545,11 +545,11 @@ class AnthropicChatModelFactoryClientTest {
       this.acceptThread.start();
     }
 
-    String lastRequestLine() {
+    @Nullable String lastRequestLine() {
       return lastRequestLine;
     }
 
-    String lastProxyAuthorizationHeader() {
+    @Nullable String lastProxyAuthorizationHeader() {
       return lastProxyAuthorizationHeader;
     }
 

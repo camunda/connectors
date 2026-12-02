@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.memory.conversation.awsagentcore;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -16,6 +17,7 @@ import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationSt
 import io.camunda.connector.agenticai.aiagent.memory.conversation.awsagentcore.mapping.AwsAgentCoreConversationMapper;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
+import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfiguration.AwsAgentCoreAuthentication;
 import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfiguration.AwsAgentCoreMemoryStorageConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.MemoryTemplateConfiguration;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
@@ -43,14 +45,19 @@ class AwsAgentCoreConversationStoreToolCallAdmissionTest
     final var storage =
         new AwsAgentCoreMemoryStorageConfiguration(
             "us-east-1",
-            null,
-            new AwsAgentCoreMemoryStorageConfiguration.AwsAgentCoreAuthentication
-                .AwsStaticCredentialsAuthentication("k", "s"),
+            castToNonNull(null),
+            new AwsAgentCoreAuthentication.AwsStaticCredentialsAuthentication("k", "s"),
             "memory",
             "actor");
     return TestAgentExecutionContext.withConfiguration(
         new AgentConfiguration(
-            null, null, null, new MemoryTemplateConfiguration(storage, 20), null, null, null));
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
+            new MemoryTemplateConfiguration(storage, 20),
+            null,
+            null,
+            null));
   }
 
   private static BedrockAgentCoreClient recordingClient(List<Event> events) {
