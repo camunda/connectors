@@ -48,7 +48,7 @@ public class HttpUrlConnectionProxySupport {
   public HttpUrlConnectionProxySupport(ProxyConfiguration proxyConfiguration) {
     this.proxyConfiguration = proxyConfiguration;
     this.proxySelector = new JvmFallbackProxySelector(proxyConfiguration);
-    this.configured = proxyConfiguration.isConfigured();
+    this.configured = ProxyConfiguration.isConfigured(proxyConfiguration);
   }
 
   public HttpURLConnection open(URL url) throws IOException {

@@ -33,13 +33,13 @@ public interface ProxyConfiguration {
    * Whether a proxy is set for HTTP or HTTPS. An invalid entry counts as set, so that it fails only
    * the requests of its own protocol, when they look up their proxy.
    */
-  default boolean isConfigured() {
-    return isConfigured(SCHEME_HTTP) || isConfigured(SCHEME_HTTPS);
+  static boolean isConfigured(ProxyConfiguration configuration) {
+    return isConfigured(configuration, SCHEME_HTTP) || isConfigured(configuration, SCHEME_HTTPS);
   }
 
-  private boolean isConfigured(String protocol) {
+  private static boolean isConfigured(ProxyConfiguration configuration, String protocol) {
     try {
-      return getProxyDetails(protocol).isPresent();
+      return configuration.getProxyDetails(protocol).isPresent();
     } catch (ConnectorInputException e) {
       return true;
     }
