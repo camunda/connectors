@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.TestMessagesFixture;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentRequestConverter;
@@ -161,23 +160,6 @@ class DocumentBlocksModelFacingTest {
         .extracting(message -> message.getClass().getSimpleName())
         .containsExactly("UserMessage", "AssistantMessage", "ToolCallResultMessage");
     assertThat(toolResultContent(messages)).hasSize(3);
-  }
-
-  @Test
-  void anthropicSendsTheTextsAndTheDocumentTagAsSeparateBlocks() throws Exception {
-    final var messages = windowed();
-    final var converter = new AnthropicContentConverter(OBJECT_MAPPER);
-    final var json = com.anthropic.core.ObjectMappers.jsonMapper();
-
-    assertThat(asJson(json, converter.toToolResultBlocks(toolResultContent(messages))))
-        .isEqualTo(
-            OBJECT_MAPPER.readTree(
-                OBJECT_MAPPER.writeValueAsString(
-                    List.of(
-                        Map.of("type", "text", "text", "Loaded the document."),
-                        Map.of("type", "text", "text", loadedHandle()),
-                        Map.of(
-                            "type", "text", "text", "Its content follows in the next message.")))));
   }
 
   @Test

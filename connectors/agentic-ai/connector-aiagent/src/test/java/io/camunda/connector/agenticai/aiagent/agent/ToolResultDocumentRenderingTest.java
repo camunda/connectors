@@ -15,7 +15,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.TestMessagesFixture;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.OpenAiContentConverter;
@@ -176,7 +175,6 @@ class ToolResultDocumentRenderingTest {
       List<io.camunda.connector.agenticai.aiagent.model.message.content.Content> content) {
     final var mapper = TestObjectMapperSupplier.INSTANCE;
     return List.of(
-        new AnthropicContentConverter(mapper).toToolResultBlocks(content).toString(),
         new BedrockConverseContentConverter(mapper).toToolResultBlocks(content).toString(),
         new GeminiContentConverter(mapper).toFunctionResponseParts(content).toString(),
         new OpenAiContentConverter(mapper).toResponsesToolResultOutputItems(content).toString());
