@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.api.error.ConnectorException;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.core.SdkBytes;
+import software.amazon.awssdk.core.document.Document;
 import software.amazon.awssdk.services.bedrockruntime.model.CitationsDelta;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlockDelta;
@@ -194,6 +195,21 @@ class BedrockConverseStreamAssemblerTest {
 
     final var toolUse = response.output().message().content().get(0).toolUse();
     assertThat(toolUse.input().asMap()).isEmpty();
+  }
+
+  @Test
+  void keepsToolUseInputThatIsNotValidJsonAsText() {
+    assembler.visitMessageStart(
+        MessageStartEvent.builder().role(ConversationRole.ASSISTANT).build());
+    assembler.visitContentBlockStart(toolUseContentBlockStart(0, "tooluse_1", "get_weather"));
+    assembler.visitContentBlockDelta(toolUseInputDelta(0, "{\"city\":"));
+    assembler.visitContentBlockStop(contentBlockStop(0));
+    assembler.visitMessageStop(MessageStopEvent.builder().stopReason(StopReason.TOOL_USE).build());
+
+    final var response = assembler.converseResponse();
+
+    final var toolUse = response.output().message().content().get(0).toolUse();
+    assertThat(toolUse.input()).isEqualTo(Document.fromString("{\"city\":"));
   }
 
   @Test
