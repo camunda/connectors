@@ -29,6 +29,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.TextResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.request.AgentTaskResponseConfiguration;
@@ -46,6 +47,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfi
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicCustomEndpointAuthentication.NoAuthentication;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -149,6 +151,26 @@ class AnthropicMessageRequestConverterTest {
                 ToolCallResultMessage.builder().results(List.of(result)).build()),
             List.of());
     return requestBodyAsJson(converter.toMessageCreateParams(model(null), null, snapshot));
+  }
+
+  private JsonNode processToolResultIsError(@Nullable Object toolCallErrorValue) {
+    final var properties = new HashMap<String, Object>();
+    if (toolCallErrorValue != null) {
+      properties.put(ToolCallResult.PROPERTY_TOOL_CALL_ERROR, toolCallErrorValue);
+    }
+    final var result =
+        ToolCallResult.builder()
+            .id("id")
+            .name("name")
+            .content("the tool failed")
+            .properties(properties)
+            .build();
+    return toolResultRequestBody(ToolCallResultContent.from(result))
+        .path("messages")
+        .get(1)
+        .path("content")
+        .get(0)
+        .get("is_error");
   }
 
   @Test
@@ -286,6 +308,13 @@ class AnthropicMessageRequestConverterTest {
     assertThat(unflaggedToolResult.has("is_error")).isFalse();
     flaggedToolResult.remove("is_error");
     assertThat(flaggedBody).isEqualTo(unflaggedBody);
+  }
+
+  @Test
+  void sendsIsErrorForAProcessToolResultOnlyWhenItsOutputFlagsTheBooleanTrue() {
+    assertThat(processToolResultIsError(true)).isEqualTo(BooleanNode.TRUE);
+    assertThat(processToolResultIsError("true")).isNull();
+    assertThat(processToolResultIsError(null)).isNull();
   }
 
   @Test
