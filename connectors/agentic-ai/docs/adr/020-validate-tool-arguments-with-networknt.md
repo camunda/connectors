@@ -81,6 +81,10 @@ changes the managed version in the same pull request.
   `$ref` to the schema of a document parameter accepts any value but `null`.
 * `pattern` is an ECMA 262 expression in JSON Schema but runs on the JDK regular expression engine, so a pattern with
   syntax that only ECMA 262 knows does not compile.
+* A call that fails the check is checked again without the `null` object entries that the first check reported, but
+  this omission does not look into the alternatives of `anyOf`, `oneOf` or `allOf`. So a `null` that only a failing
+  alternative rejects is left out too, and a required parameter that another alternative allows as `null` is then
+  missing. A `null` that the check reports as a forbidden additional property stays.
 * `pattern` runs on the JDK regular expression engine without a time bound. A catastrophic pattern in a schema from an
   MCP server or a FEEL expression can stall a job thread when the model sends matching arguments.
 

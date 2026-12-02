@@ -461,6 +461,28 @@ class CompiledJsonSchemaTest {
             "extra: null found, string expected");
   }
 
+  @Test
+  void documentedLimitANullThatOnlyAnAnyOfAlternativeAllowsIsOmitted() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                """
+                {
+                  "type": "object",
+                  "required": ["level"],
+                  "anyOf": [
+                    {"properties": {"level": {"type": "integer"}}},
+                    {"properties": {"level": {"type": ["integer", "null"]}, "color": {"type": "string"}}}
+                  ]
+                }
+                """));
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("level", null);
+    arguments.put("color", null);
+
+    assertThat(compiled.problems(arguments)).containsExactly("required property 'level' not found");
+  }
+
   @SuppressWarnings("unchecked")
   private static Map<String, Object> json(String json) {
     return MAPPER.readValue(json, Map.class);

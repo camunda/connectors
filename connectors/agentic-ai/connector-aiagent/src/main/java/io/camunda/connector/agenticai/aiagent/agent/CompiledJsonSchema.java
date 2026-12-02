@@ -76,7 +76,10 @@ final class CompiledJsonSchema {
    * a {@code null} for an optional parameter is no problem, a {@code null} that the schema allows
    * stays, and a {@code null} for a required parameter that does not allow it is a missing required
    * property. A {@code null} that the check also reports as a forbidden additional property of its
-   * object stays, so it remains a problem. The arguments do not change.
+   * object stays, so it remains a problem. The omission does not look into the alternatives of
+   * {@code anyOf}, {@code oneOf} or {@code allOf}: it also removes a {@code null} that only a
+   * failing alternative reports, so a {@code null} that another alternative allows for a required
+   * parameter is a missing required property. The arguments do not change.
    *
    * @return the problems as texts, one per path in the order that the validator finds them, such as
    *     {@code report.files[1]: integer found, string expected}, or an empty list when the

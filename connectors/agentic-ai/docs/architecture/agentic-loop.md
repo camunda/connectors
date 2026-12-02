@@ -325,7 +325,8 @@ with arguments that match its schema.`). Only the schemas of the called tools co
 fails the job with `TOOL_INPUT_SCHEMA_INVALID`. A call that fails the check is checked again without the `null` object
 entries that the first check reported, and the result of this second check counts, so a `null` for an optional parameter
 passes and a valid `null` adds no problem. A `null` that the first check also reports as a forbidden additional property
-stays, so the call is rejected. A number with a
+stays, so the call is rejected. Leaving out these entries does not look into the alternatives of `anyOf`, `oneOf` or
+`allOf`, so a `null` that a failing alternative reports is left out even when another alternative allows it. A number with a
 zero fraction counts as an integer, and `format` is not checked. The check leaves out the schema of each document
 parameter, which accepts any value but `null`, and the document check rejects a wrong value. The stored arguments do not
 change. The property
