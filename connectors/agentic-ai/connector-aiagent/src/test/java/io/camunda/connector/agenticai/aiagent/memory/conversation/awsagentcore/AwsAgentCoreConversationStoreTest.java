@@ -986,7 +986,7 @@ class AwsAgentCoreConversationStoreTest {
     final var windowed =
         TestDocuments.documentHandlingResolver()
             .resolve(conversation.persistedContext())
-            .expand(
+            .forModel(
                 conversation.window(20),
                 conversation.persistedContext(),
                 TestDocuments.documentFactory())

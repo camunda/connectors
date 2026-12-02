@@ -115,7 +115,7 @@ final class TrackedDocumentHandling implements DocumentHandling {
   }
 
   @Override
-  public ConversationSnapshot expand(
+  public ConversationSnapshot forModel(
       ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
     return documentExpander.expand(window, agentContext.documents(), documentFactory);
   }

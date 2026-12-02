@@ -253,7 +253,7 @@ class LegacyDocumentConversationTest {
     final var snapshot =
         TestDocuments.documentHandlingResolver()
             .resolve(conversation.persistedContext())
-            .expand(
+            .forModel(
                 conversation.window(100),
                 conversation.persistedContext(),
                 TestDocuments.documentFactory())
@@ -300,7 +300,7 @@ class LegacyDocumentConversationTest {
     final var snapshot =
         TestDocuments.documentHandlingResolver()
             .resolve(conversation.persistedContext())
-            .expand(
+            .forModel(
                 conversation.window(100),
                 conversation.persistedContext(),
                 TestDocuments.documentFactory())

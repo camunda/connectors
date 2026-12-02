@@ -185,7 +185,7 @@ class AgentConversationTest {
   private static List<Message> windowedForTheModel(AgentConversation conv, int size) {
     return TestDocuments.documentHandlingResolver()
         .resolve(conv.persistedContext())
-        .expand(conv.window(size), conv.persistedContext(), TestDocuments.documentFactory())
+        .forModel(conv.window(size), conv.persistedContext(), TestDocuments.documentFactory())
         .messages();
   }
 

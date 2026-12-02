@@ -124,6 +124,6 @@ public sealed interface DocumentHandling
    * @param documentFactory the document factory of the job, which restores the documents in the
    *     document store of the physical tenant of the job
    */
-  ConversationSnapshot expand(
+  ConversationSnapshot forModel(
       ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory);
 }

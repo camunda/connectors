@@ -20,7 +20,7 @@ invocation and transformed through copy-on-write methods.
 - `withStoredConversation(ref)`: updates the base context's persistence cursor after storing.
 - `window(int size)`: applies `MessageWindowFilter.apply(allMessages(), size)` and returns a read-only
   `ConversationSnapshot` whose tool definitions are those of `AgentConfiguration.toolDefinitions()`. The request handler
-  hands the snapshot to `DocumentHandling.expand(snapshot, agentContext, documentFactory)` of the document handling of the job
+  hands the snapshot to `DocumentHandling.forModel(snapshot, agentContext, documentFactory)` of the document handling of the job
   before the model is called; for an agent instance with the `documents` feature it calls
   `DocumentExpander.expand(snapshot, documents, documentFactory)`. The document factory is the one of the job
   (`AgentExecutionContext.documentFactory()`): it restores the documents from the document store of the physical tenant

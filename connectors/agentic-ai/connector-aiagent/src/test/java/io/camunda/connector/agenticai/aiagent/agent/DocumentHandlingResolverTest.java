@@ -110,7 +110,7 @@ class DocumentHandlingResolverTest {
     assertThat(
             TestDocuments.documentHandlingResolver()
                 .resolve(UNTRACKED)
-                .expand(window, UNTRACKED, TestDocuments.documentFactory()))
+                .forModel(window, UNTRACKED, TestDocuments.documentFactory()))
         .isSameAs(window);
   }
 

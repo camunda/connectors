@@ -128,7 +128,7 @@ class DocumentBlocksModelFacingTest {
         AgentConversation.rehydrate(configuration, context, previous, null, List.of(answer));
     return TestDocuments.documentHandlingResolver()
         .resolve(conversation.persistedContext())
-        .expand(
+        .forModel(
             conversation.window(100),
             conversation.persistedContext(),
             TestDocuments.documentFactory())

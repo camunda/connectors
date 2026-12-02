@@ -393,7 +393,7 @@ public abstract class BaseAgentRequestHandler<
         "Sending turn (iterationKey={}) to the model", conversation.currentTurn().iterationKey());
 
     final var snapshot =
-        documentHandling.expand(
+        documentHandling.forModel(
             conversation.window(agentConfiguration.contextWindowSize()),
             conversation.persistedContext(),
             executionContext.documentFactory());
