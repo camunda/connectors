@@ -314,29 +314,58 @@ jobs:
           CORRELATION_ID: ${{ github.repository }}:${{ github.run_id }}:${{ github.run_attempt }}:${{ github.sha }}
           IMAGE_TAG: ${{ needs.build-image.outputs.connectors-version }}
         run: |
+          set -euo pipefail
           # Use the image tag as the generation name to match filter patterns
           # e.g., "8.9.0-stable-8.9-run12345678-a1" matches "**-stable-8.9-run**-a**"
           GEN_NAME="${IMAGE_TAG}"
 
-          curl -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            https://api.github.com/repos/camunda/c8-cross-component-e2e-tests/dispatches \
-            -d '{
-                  "event_type": "run-saas-generation-smoke-connectors",
-                  "client_payload": {
-                      "correlation_id": "'"$CORRELATION_ID"'",
-                      "source_repo": "${{ github.repository }}",
-                      "source_sha": "${{ github.sha }}",
-                      "gen_name": "'"${GEN_NAME}"'",
-                      "c8Version": "8.9",
-                      "zeebeVersion": "8.9-SNAPSHOT",
-                      "operateVersion": "8.9-SNAPSHOT",
-                      "tasklistVersion": "8.9-SNAPSHOT",
-                      "connectorsVersion": "${{ needs.build-image.outputs.connectors-version }}",
-                      "optimizeVersion": "8.9-SNAPSHOT"
-                  }
-                }'
+          # An unverified dispatch turns any delivery failure (5xx, a throttled
+          # token, a dropped request) into the wait step's 50min timeout with no
+          # downstream run ever created, so confirm GitHub accepted it (204 here)
+          # and retry transient failures rather than surfacing them downstream.
+          attempt=1
+          max_attempts=5
+          sleep_s=5
+          while true; do
+            code=$(curl -sS -o /tmp/dispatch-resp.txt -w '%{http_code}' \
+              --max-time 30 -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              https://api.github.com/repos/camunda/c8-cross-component-e2e-tests/dispatches \
+              -d '{
+                    "event_type": "run-saas-generation-smoke-connectors",
+                    "client_payload": {
+                        "correlation_id": "'"$CORRELATION_ID"'",
+                        "source_repo": "${{ github.repository }}",
+                        "source_sha": "${{ github.sha }}",
+                        "gen_name": "'"${GEN_NAME}"'",
+                        "c8Version": "8.9",
+                        "zeebeVersion": "8.9-SNAPSHOT",
+                        "operateVersion": "8.9-SNAPSHOT",
+                        "tasklistVersion": "8.9-SNAPSHOT",
+                        "connectorsVersion": "${{ needs.build-image.outputs.connectors-version }}",
+                        "optimizeVersion": "8.9-SNAPSHOT"
+                    }
+                  }') || code=000
+            if [[ "$code" == "204" ]]; then
+              echo "Dispatch accepted (HTTP 204) on attempt ${attempt}/${max_attempts}"
+              break
+            fi
+            echo "::warning::Dispatch attempt ${attempt}/${max_attempts} failed (HTTP ${code}): $(head -c 300 /tmp/dispatch-resp.txt | tr -d '\n')"
+            # A non-retryable client error (bad payload, unauthorized, not found)
+            # will not self-heal, so fail fast instead of burning the backoff.
+            if [[ "$code" =~ ^4[0-9][0-9]$ && "$code" != "429" ]]; then
+              echo "::error::Dispatch rejected with non-retryable HTTP ${code}; not retrying"
+              exit 1
+            fi
+            if (( attempt >= max_attempts )); then
+              echo "::error::Could not dispatch downstream SaaS workflow after ${max_attempts} attempts (last HTTP ${code})"
+              exit 1
+            fi
+            sleep "$sleep_s"
+            attempt=$((attempt + 1))
+            sleep_s=$((sleep_s * 2))
+          done
 
       - name: Wait for downstream workflow to finish
         id: wait-downstream
