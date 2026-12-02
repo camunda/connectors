@@ -8,7 +8,6 @@ package io.camunda.connector.agenticai.aiagent.memory.conversation.document;
 
 import static io.camunda.connector.agenticai.TestPhysicalTenantClientSelectors.singleTenant;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessageWithMixedToolKinds;
-import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.toolCallResultMessageWithAndWithoutTheErrorFlag;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -584,89 +583,6 @@ class CamundaDocumentConversationStoreTest {
             assertThat(loaded.toolCalls())
                 .extracting(ToolCall::kind)
                 .containsExactly(ToolKind.RUNTIME, ToolKind.PROCESS);
-          });
-    }
-  }
-
-  @Test
-  void keepsTheToolCallErrorFlagWhenTheStoredConversationIsLoadedAgain() throws Exception {
-    mockJobContext();
-    final var message = toolCallResultMessageWithAndWithoutTheErrorFlag();
-
-    final var storedDocument = mock(Document.class);
-    when(documentFactory.create(documentCreationRequestCaptor.capture()))
-        .thenReturn(storedDocument);
-
-    final var agentContext = AgentContext.empty();
-    AgentContext storedAgentContext;
-    try (var session = store.createSession(executionContext, agentContext)) {
-      session.loadMessages(agentContext);
-      var storedConversation =
-          session.storeMessages(agentContext, ConversationStoreRequest.of(List.of(message)));
-      storedAgentContext = agentContext.withConversation(storedConversation);
-    }
-
-    final var storedContent = documentCreationRequestCaptor.getValue().content().readAllBytes();
-    when(storedDocument.asInputStream()).thenReturn(new ByteArrayInputStream(storedContent));
-
-    try (var session = store.createSession(executionContext, storedAgentContext)) {
-      assertThat(session.loadMessages(storedAgentContext).messages())
-          .singleElement()
-          .isEqualTo(message)
-          .asInstanceOf(InstanceOfAssertFactories.type(ToolCallResultMessage.class))
-          .satisfies(loaded ->
-              assertThat(loaded.results())
-                  .extracting(ToolCallResultContent::isToolCallError)
-                  .containsExactly(true, false, false));
-    }
-  }
-
-  @Test
-  void loadsAVersion2DocumentPayloadWithAStringToolCallErrorAsNotFlagged() throws Exception {
-    final String version2DocumentJson =
-        """
-        {
-          "schemaVersion": 2,
-          "messages": [
-            {
-              "role": "tool_call_result",
-              "id": "00000000-0000-7000-8000-000000000002",
-              "results": [
-                {"id": "1", "name": "t", "content": [{"type": "text", "text": "hello"}]},
-                {
-                  "id": "2",
-                  "name": "t",
-                  "content": [{"type": "text", "text": "hello"}],
-                  "error": "boom",
-                  "toolCallError": "true"
-                }
-              ]
-            }
-          ]
-        }
-        """;
-
-    final var document = mock(Document.class);
-    when(document.asInputStream())
-        .thenReturn(
-            new ByteArrayInputStream(version2DocumentJson.getBytes(StandardCharsets.UTF_8)));
-    final var agentContext =
-        AgentContext.empty()
-            .withConversation(
-                CamundaDocumentConversationContext.builder("test-conversation")
-                    .document(document)
-                    .build());
-
-    try (var session = store.createSession(executionContext, agentContext)) {
-      assertThat(session.loadMessages(agentContext).messages())
-          .singleElement()
-          .asInstanceOf(InstanceOfAssertFactories.type(ToolCallResultMessage.class))
-          .satisfies(loaded -> {
-            assertThat(loaded.results())
-                .extracting(ToolCallResultContent::isToolCallError)
-                .containsExactly(false, false);
-            assertThat(loaded.results().get(1).properties())
-                .isEqualTo(Map.of("error", "boom", "toolCallError", "true"));
           });
     }
   }

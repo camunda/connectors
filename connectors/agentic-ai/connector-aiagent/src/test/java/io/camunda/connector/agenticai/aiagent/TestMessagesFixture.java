@@ -31,7 +31,6 @@ import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiBackend.OpenAiApiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiBackend.OpenAiApiBackend.OpenAiApiConnection;
 import java.io.IOException;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -182,29 +181,6 @@ public abstract class TestMessagesFixture {
 
   public static AssistantMessage assistantMessage(List<Content> content) {
     return AssistantMessage.builder().content(content).build();
-  }
-
-  public static ToolCallResultMessage toolCallResultMessageWithAndWithoutTheErrorFlag() {
-    final var rejectedCall =
-        new ToolCall("call-1", "unknownTool", Map.of())
-            .withRejection("The tool 'unknownTool' does not exist.");
-    return ToolCallResultMessage.builder()
-        .results(
-            List.of(
-                ToolCallResultContent.forRejectedToolCall(
-                    rejectedCall, OffsetDateTime.parse("2026-10-05T10:00:00Z")),
-                ToolCallResultContent.builder()
-                    .id("call-2")
-                    .name("search")
-                    .content(List.of(textContent("Found 3 items")))
-                    .build(),
-                ToolCallResultContent.builder()
-                    .id("call-3")
-                    .name("search")
-                    .content(List.of(textContent("Found 1 item")))
-                    .properties(Map.of("error", "boom", "toolCallError", "true"))
-                    .build()))
-        .build();
   }
 
   public static ToolCallResultMessage toolCallResultMessage(List<ToolCallResult> results) {

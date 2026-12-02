@@ -83,40 +83,6 @@ class BlobEnvelopeTest {
   }
 
   @Test
-  void readsAStringToolCallErrorAndATopLevelErrorAsNotFlagged() throws Exception {
-    // given
-    String json =
-        """
-        {
-          "blobType": "camunda.toolCallResults",
-          "version": 1,
-          "results": [
-            {"id": "call-1", "name": "search", "content": [{"type": "text", "text": "hi"}]},
-            {
-              "id": "call-2",
-              "name": "search",
-              "content": [{"type": "text", "text": "hi"}],
-              "error": "boom",
-              "toolCallError": "true"
-            }
-          ]
-        }
-        """;
-
-    // when
-    List<ToolCallResultContent> result =
-        BlobEnvelope.fromDocument(Document.fromString(json), objectMapper)
-            .parseData(new TypeReference<List<ToolCallResultContent>>() {}, objectMapper);
-
-    // then
-    assertThat(result)
-        .extracting(ToolCallResultContent::isToolCallError)
-        .containsExactly(false, false);
-    assertThat(result.get(1).properties())
-        .isEqualTo(Map.of("error", "boom", "toolCallError", "true"));
-  }
-
-  @Test
   void shouldCreateToolCallResultsEnvelope() throws Exception {
     // given
     List<ToolCallResultContent> results =

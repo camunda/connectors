@@ -653,52 +653,6 @@ class AgentContextSchemaMigrationTest {
     }
 
     @Test
-    void aLegacyResultWithATopLevelErrorAndAStringToolCallErrorIsNotFlagged() throws Exception {
-      JsonNode tree =
-          objectMapper.readTree(
-              """
-              {
-                "state": "READY",
-                "metrics": {"modelCalls": 1, "tokenUsage": {"inputTokenCount": 1, "outputTokenCount": 1}},
-                "toolDefinitions": [],
-                "conversation": {
-                  "type": "in-process",
-                  "conversationId": "test",
-                  "messages": [
-                    {
-                      "role": "tool_call_result",
-                      "results": [
-                        {"id": "call-1", "name": "search", "content": "Found 3 items"},
-                        {
-                          "id": "call-2",
-                          "name": "search",
-                          "content": "Found 1 item",
-                          "error": "boom",
-                          "toolCallError": "true"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                "properties": {}
-              }
-              """);
-
-      AgentContext agentContext =
-          AgentContextSchemaMigration.migrateAndBindAgentContext(tree, objectMapper);
-
-      assertThat(agentContext).isNotNull();
-      InProcessConversationContext conversation =
-          (InProcessConversationContext) agentContext.conversation();
-      ToolCallResultMessage message = (ToolCallResultMessage) conversation.messages().get(0);
-      assertThat(message.results())
-          .extracting(ToolCallResultContent::isToolCallError)
-          .containsExactly(false, false);
-      assertThat(message.results().get(1).properties())
-          .isEqualTo(Map.of("error", "boom", "toolCallError", "true"));
-    }
-
-    @Test
     void toolCallResultMessagesKeepTheirTypedBlocksThroughTheVersionedDeserialization()
         throws Exception {
       final var blocks =

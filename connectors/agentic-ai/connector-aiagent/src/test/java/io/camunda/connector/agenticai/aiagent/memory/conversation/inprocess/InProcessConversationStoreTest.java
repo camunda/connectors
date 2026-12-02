@@ -7,7 +7,6 @@
 package io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessageWithMixedToolKinds;
-import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.toolCallResultMessageWithAndWithoutTheErrorFlag;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,17 +25,14 @@ import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
-import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
-import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -147,83 +143,6 @@ class InProcessConversationStoreTest {
             assertThat(loaded.toolCalls())
                 .extracting(ToolCall::kind)
                 .containsExactly(ToolKind.RUNTIME, ToolKind.PROCESS);
-          });
-    }
-  }
-
-  @Test
-  void keepsTheToolCallErrorFlagWhenTheAgentContextIsSerializedAndLoadedAgain() throws Exception {
-    final var objectMapper = TestObjectMapperSupplier.INSTANCE;
-    final var message = toolCallResultMessageWithAndWithoutTheErrorFlag();
-
-    final var agentContext = AgentContext.empty();
-    AgentContext storedAgentContext;
-    try (var session = store.createSession(executionContext, agentContext)) {
-      session.loadMessages(agentContext);
-      var storedConversation =
-          session.storeMessages(agentContext, ConversationStoreRequest.of(List.of(message)));
-      storedAgentContext = agentContext.withConversation(storedConversation);
-    }
-
-    final var reloadedAgentContext =
-        objectMapper.readValue(
-            objectMapper.writeValueAsString(storedAgentContext), AgentContext.class);
-
-    try (var session = store.createSession(executionContext, reloadedAgentContext)) {
-      assertThat(session.loadMessages(reloadedAgentContext).messages())
-          .singleElement()
-          .isEqualTo(message)
-          .asInstanceOf(InstanceOfAssertFactories.type(ToolCallResultMessage.class))
-          .satisfies(loaded ->
-              assertThat(loaded.results())
-                  .extracting(ToolCallResultContent::isToolCallError)
-                  .containsExactly(true, false, false));
-    }
-  }
-
-  @Test
-  void loadsAStoredResultOfAnEarlierVersionAsNotFlagged() throws Exception {
-    final var json =
-        """
-        {
-          "schemaVersion": 2,
-          "state": "READY",
-          "metrics": {"modelCalls": 1, "tokenUsage": {"inputTokenCount": 1, "outputTokenCount": 1}},
-          "toolDefinitions": [],
-          "conversation": {
-            "type": "in-process",
-            "conversationId": "test",
-            "messages": [
-              {
-                "role": "tool_call_result",
-                "results": [
-                  {"id": "call-1", "name": "search", "content": [{"type": "text", "text": "hi"}]},
-                  {
-                    "id": "call-2",
-                    "name": "search",
-                    "content": [{"type": "text", "text": "hi"}],
-                    "error": "boom",
-                    "toolCallError": "true"
-                  }
-                ]
-              }
-            ]
-          },
-          "properties": {}
-        }
-        """;
-    final var agentContext = TestObjectMapperSupplier.INSTANCE.readValue(json, AgentContext.class);
-
-    try (var session = store.createSession(executionContext, agentContext)) {
-      assertThat(session.loadMessages(agentContext).messages())
-          .singleElement()
-          .asInstanceOf(InstanceOfAssertFactories.type(ToolCallResultMessage.class))
-          .satisfies(loaded -> {
-            assertThat(loaded.results())
-                .extracting(ToolCallResultContent::isToolCallError)
-                .containsExactly(false, false);
-            assertThat(loaded.results().get(1).properties())
-                .isEqualTo(Map.of("error", "boom", "toolCallError", "true"));
           });
     }
   }

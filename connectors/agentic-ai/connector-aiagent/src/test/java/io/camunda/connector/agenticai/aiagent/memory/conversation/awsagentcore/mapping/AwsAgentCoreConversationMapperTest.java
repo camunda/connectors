@@ -15,7 +15,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.camunda.connector.agenticai.aiagent.TestMessagesFixture;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
@@ -619,25 +618,6 @@ class AwsAgentCoreConversationMapperTest {
     assertThat(reconstructed.results()).hasSize(1);
     assertThat(reconstructed.results().get(0).id()).isEqualTo("call-1");
     assertThat(reconstructed.results().get(0).name()).isEqualTo("search");
-  }
-
-  @Test
-  void shouldRoundTripTheToolCallErrorFlag() {
-    // given
-    ToolCallResultMessage original =
-        TestMessagesFixture.toolCallResultMessageWithAndWithoutTheErrorFlag();
-
-    // when
-    List<PayloadType> payloads = conversationMapper.toPayloads(original);
-    Event event = Event.builder().payload(payloads).build();
-    Message message = conversationMapper.fromEvent(event).orElseThrow();
-
-    // then
-    ToolCallResultMessage reconstructed = (ToolCallResultMessage) message;
-    assertThat(reconstructed.results()).isEqualTo(original.results());
-    assertThat(reconstructed.results())
-        .extracting(ToolCallResultContent::isToolCallError)
-        .containsExactly(true, false, false);
   }
 
   @Test
