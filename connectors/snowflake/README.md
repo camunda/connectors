@@ -18,7 +18,8 @@ These are all the operations of the SQL API.
 - **Account URL:** the full account URL, for example
   `https://myorg-myaccount.snowflakecomputing.com`, without a path, query or fragment. Copy it in
   Snowsight from **Account details**. The reusable credential holds it as its `baseUrl`, and the
-  task then sends only the operation path as `relativeUrl`. Without a credential, the task asks for
+  task then sends only the operation path as `relativeUrl`. The credential also accepts a secret
+  reference, `camunda.secrets.NAME`, but not FEEL. Without a credential, the task asks for
   it below the access token and sends the full `url`. The credential takes the full URL, not the
   account identifier, because the identifier has several formats (organization and account name,
   legacy locator with region and cloud, PrivateLink).
