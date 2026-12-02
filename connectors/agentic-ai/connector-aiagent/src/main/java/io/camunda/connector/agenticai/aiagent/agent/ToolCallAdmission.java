@@ -87,30 +87,10 @@ public class ToolCallAdmission {
             .collect(
                 Collectors.toMap(
                     ToolDefinition::name, Function.identity(), (first, second) -> first));
-    final var schemasByName = schemasOfCalledTools(definitionsByName, message.toolCalls());
     return message.withToolCalls(
         message.toolCalls().stream()
-            .map(call ->
-                admit(
-                    agentContext,
-                    definitionsByName.get(call.name()),
-                    schemasByName.get(call.name()),
-                    call))
+            .map(call -> admit(agentContext, definitionsByName.get(call.name()), call))
             .toList());
-  }
-
-  private Map<String, CompiledJsonSchema> schemasOfCalledTools(
-      Map<String, ToolDefinition> definitionsByName, List<ToolCall> calls) {
-    if (!argumentValidationEnabled) {
-      return Map.of();
-    }
-    final var schemasByName = new LinkedHashMap<String, CompiledJsonSchema>();
-    calls.stream()
-        .map(call -> definitionsByName.get(call.name()))
-        .filter(Objects::nonNull)
-        .forEach(definition ->
-            schemasByName.computeIfAbsent(definition.name(), name -> compile(definition)));
-    return schemasByName;
   }
 
   private static CompiledJsonSchema compile(ToolDefinition definition) {
@@ -126,10 +106,7 @@ public class ToolCallAdmission {
   }
 
   private ToolCall admit(
-      AgentContext agentContext,
-      @Nullable ToolDefinition definition,
-      @Nullable CompiledJsonSchema schema,
-      ToolCall call) {
+      AgentContext agentContext, @Nullable ToolDefinition definition, ToolCall call) {
     if (definition == null) {
       return call.withRejection("The tool '%s' does not exist.".formatted(call.name()));
     }
@@ -138,8 +115,8 @@ public class ToolCallAdmission {
         instanceof DocumentParameterResolver.Resolution.Invalid invalid) {
       rejections.add(invalid.message());
     }
-    if (schema != null) {
-      final var problems = schemaProblems(schema, definition, call.arguments());
+    if (argumentValidationEnabled) {
+      final var problems = schemaProblems(compile(definition), definition, call.arguments());
       if (!problems.isEmpty()) {
         rejections.add(schemaRejection(definition, problems));
       }
