@@ -31,7 +31,6 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Runtime tools and tool names](#runtime-tools-and-tool-names)                | Processes with a tool element named like a runtime tool        |
 | [Model classes](#model-classes)                                              | Code that constructs or pattern-matches the model records (`AgentContext`, `ToolCall`), switches over `Content` |
 | [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks |
-| [Schema limits](#schema-limits)                                              | Processes with a very deep or very large tool input schema or response JSON schema |
 | [V1 provider configuration](#v1-provider-configuration) | Runtimes that set the switch `rewrite-v1-provider-config-to-v2`, and custom LangChain4j factories |
 
 ### Module split
@@ -426,21 +425,6 @@ applies it to its persisted context, and the next round continues with the conte
 - The assistant message in the `responseMessage` of an `AgentResponse` (`includeAssistantMessage`) also carries `kind`
   for a runtime tool call and `rejection` for a rejected call.
 - Do not rely on the JSON shape of these fields in external systems.
-
-### Schema limits
-
-Behavior change for every agent instance, in both flavors. An agent job fails when a schema of the process is nested
-deeper than 64 levels or is larger than 262144 bytes (256 KiB) as JSON. The depth counts each JSON object and array.
-
-- The input schema of a tool of the process fails with the error code `TOOL_INPUT_SCHEMA_INVALID` when the agent
-  loads the tools of the process: on the first job, after a process instance migration, and for an agent context without
-  metadata.
-- The response JSON schema fails with the error code `RESPONSE_SCHEMA_INVALID` at the start of each job. A running
-  instance with such a response schema fails on its next job.
-
-The limits are not configurable. Reduce the nesting or the size of the schema. An AI Agent Task picks up the reduced
-schema on its next job. An AI Agent Sub-process evaluates its input once, when the ad-hoc sub-process starts, so a
-running instance does not pick up a process change: cancel it and start a new instance.
 
 ### V1 provider configuration
 
