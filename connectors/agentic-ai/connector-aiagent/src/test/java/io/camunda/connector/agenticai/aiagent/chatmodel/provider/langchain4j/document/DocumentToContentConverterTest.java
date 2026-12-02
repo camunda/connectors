@@ -136,42 +136,37 @@ class DocumentToContentConverterTest {
   @Test
   void throwsExceptionWhenMetadataIsMissing() {
     when(document.metadata()).thenReturn(null);
-    when(document.reference().toString()).thenReturn("<REF>");
 
     assertThatThrownBy(() -> converter.convert(document))
         .isInstanceOf(DocumentConversionException.class)
-        .hasMessage("Content type is unset for document with reference '<REF>'");
+        .hasMessage("Content type is unset for document 'document'");
   }
 
   @ParameterizedTest
   @NullAndEmptySource
   void throwsExceptionWhenContentTypeIsMissing(String contentType) {
     when(document.metadata().getContentType()).thenReturn(contentType);
-    when(document.reference().toString()).thenReturn("<REF>");
 
     assertThatThrownBy(() -> converter.convert(document))
         .isInstanceOf(DocumentConversionException.class)
-        .hasMessage("Content type is unset for document with reference '<REF>'");
+        .hasMessage("Content type is unset for document 'document'");
   }
 
   @Test
   void throwsExceptionOnInvalidContentType() {
     when(document.metadata().getContentType()).thenReturn("foo_bar");
-    when(document.reference().toString()).thenReturn("<REF>");
 
     assertThatThrownBy(() -> converter.convert(document))
         .isInstanceOf(DocumentConversionException.class)
-        .hasMessage("Unsupported content type 'foo_bar' for document with reference '<REF>'");
+        .hasMessage("Unsupported content type 'foo_bar' for document 'document'");
   }
 
   @Test
   void throwsExceptionOnUnsupportedContentType() {
     when(document.metadata().getContentType()).thenReturn("application/zip");
-    when(document.reference().toString()).thenReturn("<REF>");
 
     assertThatThrownBy(() -> converter.convert(document))
         .isInstanceOf(DocumentConversionException.class)
-        .hasMessage(
-            "Unsupported content type 'application/zip' for document with reference '<REF>'");
+        .hasMessage("Unsupported content type 'application/zip' for document 'document'");
   }
 }

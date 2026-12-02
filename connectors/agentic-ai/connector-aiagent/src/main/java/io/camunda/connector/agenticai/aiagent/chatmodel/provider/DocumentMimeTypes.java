@@ -8,7 +8,9 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
 
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Locale;
@@ -49,9 +51,28 @@ public final class DocumentMimeTypes {
     if (type == null || type.isBlank()) {
       throw new ConnectorException(
           ERROR_CODE_FAILED_MODEL_CALL,
-          "Content type is unset for document with reference '%s'".formatted(document.reference()));
+          "Content type is unset for document '%s'".formatted(describe(document)));
     }
     return type;
+  }
+
+  /**
+   * The name of a document for an error message: the file name the model's handle shows, or {@code
+   * "document"} when it shows none. For a Camunda document this mirrors {@link
+   * AgentDocument.Descriptors}, so a file name that equals the store document id - what a document
+   * stored without a name gets - is left out: the handle does not repeat that id, and neither may
+   * the error. Never the reference itself: a Camunda reference renders its store id, its store
+   * document id and its content hash, and an external reference renders its URL - internals an
+   * error the job's operator reads must not carry.
+   */
+  public static String describe(Document document) {
+    if (document.reference() instanceof CamundaDocumentReference camundaReference) {
+      final var fileName = AgentDocument.Descriptors.of(camundaReference).fileName();
+      return fileName != null ? fileName : "document";
+    }
+    final var metadata = document.metadata();
+    final var name = metadata != null ? metadata.getFileName() : null;
+    return name != null && !name.isBlank() ? name : "document";
   }
 
   /** Parses a raw content-type header, or returns {@code null} if it is blank or unparseable. */

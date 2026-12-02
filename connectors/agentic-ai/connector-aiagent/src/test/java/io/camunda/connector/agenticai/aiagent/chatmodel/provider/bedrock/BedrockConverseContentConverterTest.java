@@ -21,6 +21,8 @@ import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.document.DocumentMetadata;
 import io.camunda.connector.api.error.ConnectorException;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentMetadataModel;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentReferenceModel;
 import io.camunda.connector.document.jackson.DocumentReferenceModel.ExternalDocumentReferenceModel;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.InlineDocument;
@@ -249,6 +251,58 @@ class BedrockConverseContentConverterTest {
           .isInstanceOf(ConnectorException.class)
           .hasFieldOrPropertyWithValue("errorCode", "FAILED_MODEL_CALL")
           .hasMessageContaining("application/zip");
+    }
+
+    /**
+     * A document the store cannot read fails the request build with the store's raw exception, the
+     * message the job sees. The message must not carry the document content.
+     */
+    @Test
+    void failsTheRequestBuildWhenTheDocumentContentCannotBeRead() {
+      final var documentFactory = new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
+      final var document =
+          documentFactory.create(
+              DocumentCreationRequest.from(
+                      "content nobody may read".getBytes(StandardCharsets.UTF_8))
+                  .contentType("text/plain")
+                  .fileName("report.txt")
+                  .build());
+      InMemoryDocumentStore.INSTANCE.clear();
+
+      assertThatThrownBy(
+              () -> converter.toContentBlocks(List.of(new DocumentContent(document, null))))
+          .isInstanceOf(RuntimeException.class)
+          .hasMessageContaining("Failed to read document content")
+          .satisfies(
+              error -> assertThat(error.getMessage()).doesNotContain("content nobody may read"));
+    }
+
+    /**
+     * The unset-content-type error of {@code DocumentMimeTypes} must not leak the document
+     * reference: for a Camunda document that reference renders the store id, the store document id
+     * and the content hash, none of which the job's operator has any business reading.
+     */
+    @Test
+    void theUnsetContentTypeErrorNamesNoStoreInternalsForACamundaDocument() {
+      final var reference =
+          new CamundaDocumentReferenceModel(
+              "in-memory",
+              "secret-store-document-id",
+              "hash-1",
+              new CamundaDocumentMetadataModel(null, null, null, "report.pdf", null, null, null));
+      final var document = Mockito.mock(Document.class);
+      Mockito.when(document.metadata()).thenReturn(reference.getMetadata());
+      Mockito.when(document.reference()).thenReturn(reference);
+
+      assertThatThrownBy(
+              () -> converter.toContentBlocks(List.of(new DocumentContent(document, null))))
+          .isInstanceOf(ConnectorException.class)
+          .hasMessage("Content type is unset for document 'report.pdf'")
+          .satisfies(error -> {
+            assertThat(error.getMessage()).doesNotContain("secret-store-document-id");
+            assertThat(error.getMessage()).doesNotContain("in-memory");
+            assertThat(error.getMessage()).doesNotContain("hash-1");
+          });
     }
 
     @Test

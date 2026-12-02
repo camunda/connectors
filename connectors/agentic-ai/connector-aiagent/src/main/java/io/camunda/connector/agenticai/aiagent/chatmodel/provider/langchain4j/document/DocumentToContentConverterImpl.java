@@ -12,6 +12,7 @@ import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.PdfFileContent;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.pdf.PdfFile;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.DocumentMimeTypes;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentMetadata;
 import java.nio.charset.StandardCharsets;
@@ -66,8 +67,8 @@ public class DocumentToContentConverterImpl implements DocumentToContentConverte
     }
 
     throw new DocumentConversionException(
-        "Unsupported content type '%s' for document with reference '%s'"
-            .formatted(contentType, camundaDocument.reference()));
+        "Unsupported content type '%s' for document '%s'"
+            .formatted(contentType, DocumentMimeTypes.describe(camundaDocument)));
   }
 
   private static ContentType getContentType(Document camundaDocument) {
@@ -78,8 +79,8 @@ public class DocumentToContentConverterImpl implements DocumentToContentConverte
         .map(ContentType::parse)
         .orElseThrow(() ->
             new DocumentConversionException(
-                "Content type is unset for document with reference '%s'"
-                    .formatted(camundaDocument.reference())));
+                "Content type is unset for document '%s'"
+                    .formatted(DocumentMimeTypes.describe(camundaDocument))));
   }
 
   private boolean isCompatibleWithAnyOf(ContentType contentType, List<ContentType> contentTypes) {

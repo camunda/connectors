@@ -246,4 +246,33 @@ class AnthropicChatModelTest {
           assertThat(event.getFormattedMessage()).isEqualTo("Failed to close AnthropicClient");
         });
   }
+
+  /**
+   * The request converter builds the params from the snapshot before execute() enters its error
+   * handling, so a document read that fails inside the converter propagates as the raw runtime
+   * exception instead of a coded {@code FAILED_MODEL_CALL} one.
+   */
+  @Test
+  void aFailedDocumentReadPropagatesTheRawStoreException() {
+    final var failure =
+        new RuntimeException("Failed to read document content: Document not found: doc-1");
+    when(requestConverter.toMessageCreateParams(any(), any(), any())).thenThrow(failure);
+
+    assertThatThrownBy(() -> api.execute(request)).isSameAs(failure);
+  }
+
+  /** No log event of the failing model call carries document internals. */
+  @Test
+  void aFailedDocumentReadLogsNoDocumentContentOrStoreIdentifiers() {
+    final var failure =
+        new RuntimeException("Failed to read document content: Document not found: doc-1");
+    when(requestConverter.toMessageCreateParams(any(), any(), any())).thenThrow(failure);
+
+    var events =
+        logsOf(
+            AnthropicChatModel.class,
+            () -> assertThatThrownBy(() -> api.execute(request)).isSameAs(failure));
+
+    assertThat(events).isEmpty();
+  }
 }

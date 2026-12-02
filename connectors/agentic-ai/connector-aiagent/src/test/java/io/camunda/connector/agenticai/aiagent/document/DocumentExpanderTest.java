@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.document;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
@@ -43,8 +44,8 @@ import org.junit.jupiter.api.Test;
 
 class DocumentExpanderTest {
 
-  private final DocumentFactoryImpl documentFactory =
-      new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
+  private final InMemoryDocumentStore documentStore = InMemoryDocumentStore.INSTANCE;
+  private final DocumentFactoryImpl documentFactory = new DocumentFactoryImpl(documentStore);
   private final DocumentExpander expander =
       new DocumentExpander(new ObjectHandleRenderer(TestObjectMapperSupplier.INSTANCE));
 
@@ -107,6 +108,9 @@ class DocumentExpanderTest {
     assertThat(((UserMessage) expanded.get(0)).content())
         .containsExactly(textContent(expectedText));
     assertThat(resultContent(expanded.get(1))).containsExactly(textContent(expectedText));
+
+    // What the model reads names the document by its stable agent id, never by store internals.
+    assertThat(expectedText).doesNotContain("in-memory").doesNotContain("storeId");
   }
 
   @Test
@@ -164,6 +168,46 @@ class DocumentExpanderTest {
         .isEqualTo(AgentDocumentId.of(document));
     assertRebuiltDocumentIs(
         ((UserMessage) snapshot.messages().getFirst()).content().get(1), document);
+  }
+
+  @Test
+  void aStoreThatCannotReadTheBytesFailsTheExpansionOfADocumentWithDeliveryContent() {
+    final var document = camundaDocument("loaded");
+    final var agentDocuments =
+        agentDocumentsOf(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
+    final var block = reference(agentDocuments, 0, DocumentDelivery.CONTENT);
+    final var message = userMessage(block);
+
+    // The expansion reads nothing from the store; the restored document is lazy, so the emptied
+    // store must fail the model call where its converter reads the bytes, not silently complete.
+    documentStore.clear();
+
+    final var expanded = expander.expandMessages(List.of(message), agentDocuments, documentFactory);
+
+    assertThat(((UserMessage) expanded.getFirst()).content()).hasSize(2);
+    assertThat(((UserMessage) expanded.getFirst()).content().get(1))
+        .isInstanceOfSatisfying(
+            DocumentContent.class,
+            documentContent -> assertThat(documentContent.document()).isNotNull());
+  }
+
+  @Test
+  void aStoreThatCannotReadTheBytesFailsTheModelCallWhereItsConverterReadsTheBytes() {
+    final var document = camundaDocument("loaded");
+    final var agentDocuments =
+        agentDocumentsOf(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
+    final var block = reference(agentDocuments, 0, DocumentDelivery.CONTENT);
+    final var snapshot = new ConversationSnapshot(List.of(userMessage(block)), List.of());
+
+    documentStore.clear();
+    final var expanded =
+        expander.expand(snapshot, new DocumentHandling.Tracked(agentDocuments), documentFactory);
+
+    assertThatThrownBy(() ->
+            ((DocumentContent) ((UserMessage) expanded.messages().getFirst()).content().get(1))
+                .document()
+                .asByteArray())
+        .isInstanceOf(RuntimeException.class);
   }
 
   @Test
@@ -347,6 +391,9 @@ class DocumentExpanderTest {
     assertThat(expanded).containsExactly(textContent(TestDocuments.handleText(document)));
     assertThat(withoutAgentDocuments)
         .containsExactly(textContent(TestDocuments.unknownHandleText(reference.id())));
+
+    // The handle text names the document by its stable agent id, never by store internals.
+    assertThat(TestDocuments.handleText(document)).doesNotContain("in-memory");
   }
 
   @Test

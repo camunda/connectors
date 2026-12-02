@@ -292,4 +292,39 @@ class OpenAiChatModelTest {
           assertThat(event.getFormattedMessage()).isEqualTo("Failed to close OpenAIClient");
         });
   }
+
+  /**
+   * The strategy builds the request from the snapshot inside execute()'s error handling, so a
+   * document read that fails during request building is wrapped as a coded {@code
+   * FAILED_MODEL_CALL} error rather than surfacing the raw store exception.
+   */
+  @Test
+  void aFailedDocumentReadFailsAsACodedFailedModelCallError() {
+    final var failure =
+        new RuntimeException("Failed to read document content: Document not found: doc-1");
+    when(strategy.call(eq(client), eq(configuration), eq(request))).thenThrow(failure);
+
+    assertThatThrownBy(() -> api.execute(request))
+        .isInstanceOf(ConnectorException.class)
+        .hasMessage("Model call failed: Failed to read document content: Document not found: doc-1")
+        .extracting(e -> ((ConnectorException) e).getErrorCode())
+        .isEqualTo(AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL);
+  }
+
+  /** No log event of the failing model call carries document internals. */
+  @Test
+  void aFailedDocumentReadLogsNoDocumentContentOrStoreIdentifiers() {
+    final var failure =
+        new RuntimeException("Failed to read document content: Document not found: doc-1");
+    when(strategy.call(eq(client), eq(configuration), eq(request))).thenThrow(failure);
+
+    var events =
+        logsOf(
+            OpenAiChatModel.class,
+            () ->
+                assertThatThrownBy(() -> api.execute(request))
+                    .isInstanceOf(ConnectorException.class));
+
+    assertThat(events).isEmpty();
+  }
 }

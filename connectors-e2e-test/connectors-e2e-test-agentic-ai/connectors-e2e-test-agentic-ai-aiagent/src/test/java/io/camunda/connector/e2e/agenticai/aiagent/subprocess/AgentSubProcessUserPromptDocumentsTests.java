@@ -283,7 +283,8 @@ public class AgentSubProcessUserPromptDocumentsTests extends BaseAgentSubProcess
         incident -> {
           assertThat(incident.getElementId()).isEqualTo(AI_AGENT_ELEMENT_ID);
           assertThat(incident.getErrorMessage())
-              .startsWith("Unsupported content type 'application/zip' for document with reference");
+              .startsWith("Unsupported content type 'application/zip' for document")
+              .doesNotContain("with reference");
         });
   }
 }

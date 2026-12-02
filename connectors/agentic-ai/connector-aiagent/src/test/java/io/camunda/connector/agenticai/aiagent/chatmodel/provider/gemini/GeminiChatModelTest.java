@@ -235,4 +235,37 @@ class GeminiChatModelTest {
           assertThat(event.getFormattedMessage()).isEqualTo("Failed to close Gemini Client");
         });
   }
+
+  /**
+   * The request converter builds the contents from the snapshot before execute() enters its error
+   * handling, so a document read that fails inside the converter propagates as the raw runtime
+   * exception instead of a coded {@code FAILED_MODEL_CALL} one.
+   */
+  @Test
+  void aFailedDocumentReadPropagatesTheRawStoreException() {
+    when(requestConverter.toGenerateContentConfig(any(), any(), any()))
+        .thenReturn(GenerateContentConfig.builder().build());
+    final var failure =
+        new RuntimeException("Failed to read document content: Document not found: doc-1");
+    when(requestConverter.toContents(any())).thenThrow(failure);
+
+    assertThatThrownBy(() -> api.execute(request)).isSameAs(failure);
+  }
+
+  /** No log event of the failing model call carries document internals. */
+  @Test
+  void aFailedDocumentReadLogsNoDocumentContentOrStoreIdentifiers() {
+    when(requestConverter.toGenerateContentConfig(any(), any(), any()))
+        .thenReturn(GenerateContentConfig.builder().build());
+    final var failure =
+        new RuntimeException("Failed to read document content: Document not found: doc-1");
+    when(requestConverter.toContents(any())).thenThrow(failure);
+
+    var events =
+        logsOf(
+            GeminiChatModel.class,
+            () -> assertThatThrownBy(() -> api.execute(request)).isSameAs(failure));
+
+    assertThat(events).isEmpty();
+  }
 }

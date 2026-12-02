@@ -247,6 +247,35 @@ class BedrockConverseChatModelTest {
         });
   }
 
+  /**
+   * The request converter builds the Converse request from the snapshot before execute() enters its
+   * error handling, so a document read that fails inside the converter propagates as the raw
+   * runtime exception instead of a coded {@code FAILED_MODEL_CALL} one.
+   */
+  @Test
+  void aFailedDocumentReadPropagatesTheRawStoreException() {
+    final var failure =
+        new RuntimeException("Failed to read document content: Document not found: doc-1");
+    when(requestConverter.toConverseStreamRequest(any(), any(), any())).thenThrow(failure);
+
+    assertThatThrownBy(() -> api.execute(request)).isSameAs(failure);
+  }
+
+  /** No log event of the failing model call carries document internals. */
+  @Test
+  void aFailedDocumentReadLogsNoDocumentContentOrStoreIdentifiers() {
+    final var failure =
+        new RuntimeException("Failed to read document content: Document not found: doc-1");
+    when(requestConverter.toConverseStreamRequest(any(), any(), any())).thenThrow(failure);
+
+    var events =
+        logsOf(
+            BedrockConverseChatModel.class,
+            () -> assertThatThrownBy(() -> api.execute(request)).isSameAs(failure));
+
+    assertThat(events).isEmpty();
+  }
+
   private static AwsServiceException awsServiceException() {
     return AwsServiceException.builder()
         .statusCode(429)
