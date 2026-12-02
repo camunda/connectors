@@ -256,7 +256,7 @@ class OpenAiCompletionsResponseConverterTest {
           assertThat(call.arguments()).isEmpty();
           assertThat(call.rejection())
               .startsWith(
-                  "The arguments of this call were not valid JSON and were discarded. The"
+                  "The arguments of this call were not a JSON object and were discarded. The"
                       + " tool did not run. You sent: {\"city\": (parser: ");
         });
   }

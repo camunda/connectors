@@ -630,7 +630,7 @@ class AnthropicMessageResponseConverterTest {
           assertThat(call.arguments()).isEmpty();
           assertThat(call.rejection())
               .startsWith(
-                  "The arguments of this call were not valid JSON and were discarded. The tool"
+                  "The arguments of this call were not a JSON object and were discarded. The tool"
                       + " did not run. You sent: {\"tags\": [\"a\" (parser: ");
         });
   }
