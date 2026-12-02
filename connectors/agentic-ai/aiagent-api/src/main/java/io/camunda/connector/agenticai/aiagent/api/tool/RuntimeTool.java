@@ -54,6 +54,11 @@ public interface RuntimeTool {
    *
    * <p>Build the schema with maps of a stable key order, such as {@link java.util.LinkedHashMap},
    * not {@link java.util.Map#of}, which serializes differently in different JVMs.
+   *
+   * <p>The input schema must compile: no {@code $ref} to a resource outside the schema, a known
+   * {@code $schema}, and a {@code pattern} that the Java regular expression engine accepts.
+   * Otherwise the job fails with the error code {@code TOOL_INPUT_SCHEMA_INVALID} when the model
+   * calls the tool.
    */
   ToolDefinition definition();
 
@@ -78,6 +83,10 @@ public interface RuntimeTool {
   /**
    * Handles {@code call}, only when the tool is enabled. A {@link RuntimeToolException} becomes an
    * error result; any other exception fails the job.
+   *
+   * <p>The agent checks the arguments of a call against the {@link #definition input schema} before
+   * it calls this method. A call that breaks the schema is rejected with an error result for the
+   * model and never reaches the tool, unless the operator switched the check off.
    *
    * @return the result, never {@code null}
    */
