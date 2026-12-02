@@ -49,8 +49,8 @@ public final class JsonSchemaLimits {
    * @throws IllegalStateException when the schema cannot be serialized for a different reason
    */
   public static void requireWithinLimits(String subject, Map<String, Object> schema) {
-    try {
-      SCHEMA_MAPPER.writeValue(new CountingSink(MAX_BYTES), schema);
+    try (var sink = new CountingSink(MAX_BYTES)) {
+      SCHEMA_MAPPER.writeValue(sink, schema);
     } catch (SizeLimitExceededException e) {
       throw new IllegalArgumentException(
           "%s is larger than the limit of %d bytes as JSON. Reduce the size of the schema."
