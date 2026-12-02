@@ -32,6 +32,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.document.Document;
 import software.amazon.awssdk.services.bedrockruntime.model.CachePointBlock;
@@ -59,8 +60,7 @@ class BedrockConverseResponseConverterTest {
 
   private static final Duration EXECUTION_TIME = Duration.ofMillis(42);
 
-  private final BedrockConverseResponseConverter converter =
-      new BedrockConverseResponseConverter(new ObjectMapper());
+  private final BedrockConverseResponseConverter converter = new BedrockConverseResponseConverter();
   private final BedrockConverseContentConverter contentConverter =
       new BedrockConverseContentConverter(new ObjectMapper());
 
@@ -241,6 +241,53 @@ class BedrockConverseResponseConverterTest {
                   "The arguments of this call were not valid JSON and were discarded. The"
                       + " tool did not run. You sent: {\"city\": (parser: ");
         });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"[1]", "[{\"a\":1}]", "42", "true", "\"Berlin\"", "{\"a\":1}junk"})
+  void rejectsAToolUseWhoseInputIsTextThatIsNotOneJsonObject(String input) {
+    final var toolCalls = toolCallsOfToolUseInput(Document.fromString(input));
+
+    assertThat(toolCalls)
+        .singleElement()
+        .satisfies(call -> {
+          assertThat(call.arguments()).isEmpty();
+          assertThat(call.rejection()).contains("You sent: " + input + " (parser: ");
+        });
+  }
+
+  @Test
+  void readsAToolUseWhoseInputIsTextWithOneJsonObject() {
+    final var toolCalls =
+        toolCallsOfToolUseInput(Document.fromString("{\"city\":\"Berlin\",\"days\":3}"));
+
+    assertThat(toolCalls)
+        .containsExactly(
+            new ToolCall(
+                "tooluse_1", "get_weather", Map.of("city", "Berlin", "days", 3), Map.of()));
+  }
+
+  @Test
+  void dropsEmptyKeyFromToolUseArgumentsThatAreText() {
+    final var toolCalls = toolCallsOfToolUseInput(Document.fromString("{\"\": {}}"));
+
+    assertThat(toolCalls)
+        .containsExactly(new ToolCall("tooluse_1", "get_weather", Map.of(), Map.of()));
+  }
+
+  private List<ToolCall> toolCallsOfToolUseInput(Document input) {
+    final var response =
+        response(
+            List.of(
+                ContentBlock.fromToolUse(
+                    ToolUseBlock.builder()
+                        .toolUseId("tooluse_1")
+                        .name("get_weather")
+                        .input(input)
+                        .build())),
+            StopReason.TOOL_USE,
+            usage(1, 1));
+    return converter.toResult(response, EXECUTION_TIME).assistantMessage().toolCalls();
   }
 
   @Test

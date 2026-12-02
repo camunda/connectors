@@ -76,7 +76,7 @@ class MistralChatModelFactoryTest {
                 objectMapper,
                 new MistralReasoningContentDialect()),
             new OpenAiCompletionsResponseConverter(
-                MISTRAL_ID, objectMapper, new MistralReasoningContentDialect()),
+                MISTRAL_ID, new MistralReasoningContentDialect()),
             new MistralCompletionsStreamAssembler(),
             oAuthClientCredentialsTokenResolver);
   }

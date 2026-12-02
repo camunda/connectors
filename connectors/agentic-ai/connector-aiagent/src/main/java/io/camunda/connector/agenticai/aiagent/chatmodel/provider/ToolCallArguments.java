@@ -10,7 +10,9 @@ import static io.camunda.connector.agenticai.common.json.JacksonExceptionMessage
 import static io.camunda.connector.agenticai.common.json.ObjectMapperConstants.STRING_OBJECT_MAP_TYPE_REFERENCE;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import java.util.Map;
 
@@ -19,20 +21,24 @@ public final class ToolCallArguments {
 
   private static final int MAX_ECHO_CODE_POINTS = 200;
 
+  private static final ObjectReader ARGUMENTS_READER =
+      new ObjectMapper()
+          .readerFor(STRING_OBJECT_MAP_TYPE_REFERENCE)
+          .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+
   private ToolCallArguments() {}
 
   /**
-   * The call with the arguments parsed from {@code argumentsJson}. The JSON value {@code null}
-   * gives no arguments. When the text is not a JSON object, also when it is blank, the call has no
-   * arguments and a {@link ToolCall#rejection()} that tells the model the first 200 characters of
-   * the text and the parser message.
+   * The call with the arguments parsed from {@code argumentsJson}. The text must be one JSON
+   * object. The JSON value {@code null} gives no arguments. For any other text, such as blank text,
+   * an array, a scalar or text after the object, the call has no arguments and a {@link
+   * ToolCall#rejection()} that tells the model the first 200 characters of the text and the parser
+   * message.
    */
-  public static ToolCall toolCall(
-      ObjectMapper objectMapper, String id, String name, String argumentsJson) {
+  public static ToolCall toolCall(String id, String name, String argumentsJson) {
     final var call = ToolCall.builder().id(id).name(name);
     try {
-      final Map<String, Object> arguments =
-          objectMapper.readValue(argumentsJson, STRING_OBJECT_MAP_TYPE_REFERENCE);
+      final Map<String, Object> arguments = ARGUMENTS_READER.readValue(argumentsJson);
       return call.arguments(arguments).build();
     } catch (JsonProcessingException e) {
       return call.rejection(rejection(argumentsJson, e)).build();

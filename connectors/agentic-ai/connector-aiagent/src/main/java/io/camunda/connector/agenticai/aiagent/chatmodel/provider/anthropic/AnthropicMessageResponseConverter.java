@@ -155,8 +155,7 @@ public class AnthropicMessageResponseConverter {
 
   private ToolCall toToolCall(ToolUseBlock toolUse) {
     if (toolUse._input() instanceof JsonString argumentsJson) {
-      return ToolCallArguments.toolCall(
-          objectMapper, toolUse.id(), toolUse.name(), argumentsJson.value());
+      return ToolCallArguments.toolCall(toolUse.id(), toolUse.name(), argumentsJson.value());
     }
     return new ToolCall(toolUse.id(), toolUse.name(), toolUseArguments(toolUse));
   }

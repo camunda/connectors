@@ -67,15 +67,11 @@ import java.util.Optional;
 public class OpenAiCompletionsResponseConverter {
 
   private final String providerId;
-  private final ObjectMapper objectMapper;
   private final OpenAiCompletionsContentDialect contentDialect;
 
   public OpenAiCompletionsResponseConverter(
-      String providerId,
-      ObjectMapper objectMapper,
-      OpenAiCompletionsContentDialect contentDialect) {
+      String providerId, OpenAiCompletionsContentDialect contentDialect) {
     this.providerId = providerId;
-    this.objectMapper = objectMapper;
     this.contentDialect = contentDialect;
   }
 
@@ -235,7 +231,6 @@ public class OpenAiCompletionsResponseConverter {
     final ChatCompletionMessageFunctionToolCall functionCall = call.function().get();
     toolCalls.add(
         ToolCallArguments.toolCall(
-            objectMapper,
             functionCall.id(),
             functionCall.function().name(),
             functionCall.function().arguments()));

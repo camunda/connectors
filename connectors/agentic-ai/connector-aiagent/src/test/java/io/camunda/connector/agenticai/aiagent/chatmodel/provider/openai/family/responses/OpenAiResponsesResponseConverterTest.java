@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openai.core.ObjectMappers;
 import com.openai.models.responses.Response;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
@@ -42,9 +41,7 @@ import org.junit.jupiter.api.Test;
  */
 class OpenAiResponsesResponseConverterTest {
 
-  private final ObjectMapper objectMapper = new ObjectMapper();
-  private final OpenAiResponsesResponseConverter converter =
-      new OpenAiResponsesResponseConverter(objectMapper);
+  private final OpenAiResponsesResponseConverter converter = new OpenAiResponsesResponseConverter();
 
   private static Response responseFromJson(String json) {
     try {

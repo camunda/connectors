@@ -8,8 +8,6 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock;
 
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.api.error.ConnectorException;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
@@ -63,8 +61,6 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlock;
  */
 public final class BedrockConverseStreamAssembler implements ConverseStreamResponseHandler.Visitor {
 
-  private final ObjectMapper objectMapper;
-
   private final NavigableMap<Integer, BlockAccumulator> accumulators = new TreeMap<>();
   private final NavigableMap<Integer, ContentBlock> finalizedBlocks = new TreeMap<>();
 
@@ -74,10 +70,6 @@ public final class BedrockConverseStreamAssembler implements ConverseStreamRespo
   private @Nullable TokenUsage usage;
   private @Nullable ConverseMetrics metrics;
   private boolean messageStopReceived;
-
-  public BedrockConverseStreamAssembler(ObjectMapper objectMapper) {
-    this.objectMapper = objectMapper;
-  }
 
   @Override
   public void visitMessageStart(MessageStartEvent event) {
@@ -211,7 +203,7 @@ public final class BedrockConverseStreamAssembler implements ConverseStreamRespo
    */
   private ContentBlock finalize(BlockAccumulator accumulator) {
     if (accumulator.toolUseId != null || accumulator.toolUseName != null) {
-      final Document input = parseToolUseInput(accumulator.toolInput.toString());
+      final Document input = toolUseInput(accumulator.toolInput.toString());
       final ToolUseBlock.Builder toolUseBuilder =
           ToolUseBlock.builder()
               .toolUseId(accumulator.toolUseId)
@@ -275,41 +267,16 @@ public final class BedrockConverseStreamAssembler implements ConverseStreamRespo
   }
 
   /**
-   * Parses the fully-concatenated tool-use input JSON string into an AWS {@link Document},
-   * following the same plain-Java-value-tree conversion pattern used elsewhere in this package
-   * (e.g. {@code BedrockConverseRequestConverter}). A blank concatenation (a no-argument tool call,
-   * per Converse's own "empty object" convention) becomes an empty {@code Document} map rather than
-   * a parse error. Text that is not valid JSON becomes a string {@code Document}, which {@link
-   * BedrockConverseResponseConverter} turns into a rejected tool call.
+   * The tool-use input of a block. A blank concatenation (a no-argument tool call, per Converse's
+   * own "empty object" convention) is an empty {@code Document} map. Any other text is a string
+   * {@code Document} with the text unchanged, which {@link BedrockConverseResponseConverter} reads
+   * as the JSON arguments of the call.
    */
-  private Document parseToolUseInput(String concatenatedInput) {
+  private Document toolUseInput(String concatenatedInput) {
     if (concatenatedInput.isBlank()) {
       return Document.fromMap(Map.of());
     }
-    try {
-      return toAwsDocument(objectMapper.readValue(concatenatedInput, Object.class));
-    } catch (JsonProcessingException e) {
-      return Document.fromString(concatenatedInput);
-    }
-  }
-
-  /**
-   * Converts the parsed streamed tool-use input JSON value tree into an AWS {@link Document}. See
-   * {@link BedrockConverseDocuments} for the conversion policy shared with the other Bedrock
-   * Converse converters; a value that policy cannot make sense of either is reported here as a
-   * failed model call, since it originates from the model's own (malformed) streamed response.
-   */
-  private Document toAwsDocument(@Nullable Object value) {
-    try {
-      return BedrockConverseDocuments.toAwsDocument(value, objectMapper);
-    } catch (RuntimeException e) {
-      throw new ConnectorException(
-          ERROR_CODE_FAILED_MODEL_CALL,
-          "Unsupported JSON value encountered while parsing Bedrock Converse streamed tool-use "
-              + "input: "
-              + e.getMessage(),
-          e);
-    }
+    return Document.fromString(concatenatedInput);
   }
 
   /** Mutable per-{@code contentBlockIndex} accumulation state for one content block. */

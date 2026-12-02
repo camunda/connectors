@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openai.core.ObjectMappers;
 import com.openai.models.chat.completions.ChatCompletion;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
@@ -43,17 +42,14 @@ import org.junit.jupiter.api.Test;
  */
 class OpenAiCompletionsResponseConverterTest {
 
-  private final ObjectMapper objectMapper = new ObjectMapper();
   private final OpenAiCompletionsResponseConverter converter =
-      new OpenAiCompletionsResponseConverter(
-          "openai", objectMapper, OpenAiCompletionsContentDialect.none());
+      new OpenAiCompletionsResponseConverter("openai", OpenAiCompletionsContentDialect.none());
 
   // Mistral's thinking-chunk vocabulary is only ever recognized by a converter instance wired with
   // MistralReasoningContentDialect -- mirrors the real production wiring in
   // AgenticAiNativeProvidersConfiguration.
   private final OpenAiCompletionsResponseConverter mistralConverter =
-      new OpenAiCompletionsResponseConverter(
-          "mistral", objectMapper, new MistralReasoningContentDialect());
+      new OpenAiCompletionsResponseConverter("mistral", new MistralReasoningContentDialect());
 
   private static ChatCompletion completionFromJson(String json) {
     try {

@@ -22,8 +22,8 @@ import org.jspecify.annotations.Nullable;
  * conversation: each call gets the kind of the offered tool of its name, and a rejection when no
  * tool has the name or, for an agent instance that tracks its documents, a document parameter does
  * not name a known document. A call of an offered tool that has a rejection already, because its
- * arguments were not valid JSON, keeps it and gets no other check. The decision is persisted with
- * the call and never made again.
+ * arguments were not a JSON object, keeps it and gets no other check. The decision is persisted
+ * with the call and never made again.
  */
 public class ToolCallAdmission {
 

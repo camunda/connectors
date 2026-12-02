@@ -82,7 +82,7 @@ public class AgenticAiNativeProvidersConfiguration {
     final var contentConverter = new BedrockConverseContentConverter(objectMapper);
     final var requestConverter =
         new BedrockConverseRequestConverter(contentConverter, objectMapper);
-    final var responseConverter = new BedrockConverseResponseConverter(objectMapper);
+    final var responseConverter = new BedrockConverseResponseConverter();
     return new BedrockConverseChatModelFactory(
         configuration.aiagent().chatModel(),
         awsSdkHttpProxySupport,
@@ -125,12 +125,12 @@ public class AgenticAiNativeProvidersConfiguration {
                 objectMapper,
                 OpenAiCompletionsContentDialect.none()),
             new OpenAiCompletionsResponseConverter(
-                OPENAI_ID, objectMapper, OpenAiCompletionsContentDialect.none()),
+                OPENAI_ID, OpenAiCompletionsContentDialect.none()),
             OpenAiCompletionsStreamAssembler.accumulating());
     final var responsesStrategy =
         new OpenAiResponsesStrategy(
             new OpenAiResponsesRequestConverter(contentConverter, objectMapper),
-            new OpenAiResponsesResponseConverter(objectMapper),
+            new OpenAiResponsesResponseConverter(),
             OpenAiResponsesStreamAssembler.accumulating());
     return new OpenAiChatModelFactory(
         configuration.aiagent().chatModel(),
@@ -159,8 +159,7 @@ public class AgenticAiNativeProvidersConfiguration {
             new MistralDocumentUrlContentChunkStrategy(objectMapper),
             objectMapper,
             mistralReasoningContentDialect),
-        new OpenAiCompletionsResponseConverter(
-            MISTRAL_ID, objectMapper, mistralReasoningContentDialect),
+        new OpenAiCompletionsResponseConverter(MISTRAL_ID, mistralReasoningContentDialect),
         new MistralCompletionsStreamAssembler(),
         oAuthClientCredentialsTokenResolver);
   }
