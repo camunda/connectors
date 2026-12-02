@@ -44,6 +44,7 @@ import io.camunda.connector.generator.openapi.OpenApiOutboundTemplateGenerator;
 import io.camunda.connector.generator.openapi.OpenApiOverlay;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -51,7 +52,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -157,20 +157,23 @@ public class GenerateElementTemplate {
   static final String HEADERS = "={\"Notion-Version\": \"" + NOTION_VERSION + "\"}";
 
   /**
-   * The characters that a property name in the {@code filter_properties} query string must not
-   * contain as they are, {@code %} first. They are the query syntax characters and the ASCII
-   * characters that {@link java.net.URI#create(String)} rejects. The runtime's host validation
-   * parses the URL with it before the request: a space in a property name such as {@code Task name}
-   * made it reject the whole URL as an unknown host. Other characters, also non-ASCII ones, pass
-   * {@code URI.create}, and the REST connector's HTTP client encodes them.
+   * The code points that a property name in the {@code filter_properties} query string must not
+   * contain as they are, {@code %} first: the query syntax characters {@code % & + #}, and every
+   * code point that {@link java.net.URI#create(String)} rejects in a query. The runtime's host
+   * validation parses the URL with it before the request: a space in a property name such as {@code
+   * Task name} made it reject the whole URL as an unknown host. {@code URI.create} rejects the
+   * space, the quote, {@code < > \ ^ ` { | }}, the ASCII and C1 control characters, DEL, and the
+   * Unicode space separators (non-breaking space, U+2000 to U+200A, U+3000 and others). It accepts
+   * all other characters, and the REST connector's HTTP client encodes them. {@code
+   * GenerateElementTemplateTest} checks the list against {@code URI.create} for every code point.
    */
-  static final String URL_ESCAPED_CHARACTERS = "% \"#&+<>[\\]^`{|}";
+  static final List<Integer> URL_ESCAPED_CODE_POINTS = urlEscapedCodePoints();
 
   /**
    * The {@code filter_properties} query string built from the Properties to return field, or an
    * empty string. The parameter repeats once per property, which the REST connector's query
    * parameter map cannot express, so it is appended to the path. FEEL has no URL encoding function,
-   * so a chain of {@code replace} calls percent-encodes {@link #URL_ESCAPED_CHARACTERS}.
+   * so a chain of {@code replace} calls percent-encodes {@link #URL_ESCAPED_CODE_POINTS} as UTF-8.
    */
   static final String FILTER_PROPERTIES_QUERY =
       "(if filterProperties = null or filterProperties = [] then \"\" else \"?\" + string join("
@@ -748,17 +751,56 @@ public class GenerateElementTemplate {
         .build();
   }
 
-  /** A FEEL expression that percent-encodes {@link #URL_ESCAPED_CHARACTERS} in {@code value}. */
+  private static List<Integer> urlEscapedCodePoints() {
+    Set<Integer> codePoints = new LinkedHashSet<>();
+    // The percent sign comes first: the replacements below contain it.
+    for (char c : "%&+#[]".toCharArray()) {
+      codePoints.add((int) c);
+    }
+    int[][] rejectedByUriCreate = {
+      {0x00, 0x20},
+      {0x22, 0x22},
+      {0x3C, 0x3C},
+      {0x3E, 0x3E},
+      {0x5C, 0x5C},
+      {0x5E, 0x5E},
+      {0x60, 0x60},
+      {0x7B, 0x7D},
+      {0x7F, 0xA0},
+      {0x1680, 0x1680},
+      {0x2000, 0x200A},
+      {0x2028, 0x2029},
+      {0x202F, 0x202F},
+      {0x205F, 0x205F},
+      {0x3000, 0x3000}
+    };
+    for (int[] range : rejectedByUriCreate) {
+      for (int codePoint = range[0]; codePoint <= range[1]; codePoint++) {
+        codePoints.add(codePoint);
+      }
+    }
+    return List.copyOf(codePoints);
+  }
+
+  /**
+   * A FEEL expression that percent-encodes {@link #URL_ESCAPED_CODE_POINTS} in {@code value} as
+   * UTF-8. The regular expression names each code point as {@code \}{@code uXXXX}, so the
+   * expression is plain ASCII: a raw control character would not be valid in the BPMN XML.
+   */
   private static String urlEncoded(String value) {
     String expression = value;
-    for (char c : URL_ESCAPED_CHARACTERS.toCharArray()) {
+    for (int codePoint : URL_ESCAPED_CODE_POINTS) {
+      StringBuilder encoded = new StringBuilder();
+      for (byte b : new String(Character.toChars(codePoint)).getBytes(StandardCharsets.UTF_8)) {
+        encoded.append(String.format("%%%02X", b & 0xFF));
+      }
       expression =
           "replace("
               + expression
               + ", "
-              + feelString(Pattern.quote(String.valueOf(c)))
+              + feelString(String.format("\\u%04X", codePoint))
               + ", "
-              + feelString(String.format("%%%02X", (int) c))
+              + feelString(encoded.toString())
               + ")";
     }
     return expression;

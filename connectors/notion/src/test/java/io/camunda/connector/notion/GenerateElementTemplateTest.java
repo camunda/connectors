@@ -27,6 +27,7 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -281,7 +282,16 @@ class GenerateElementTemplateTest {
             "back\\slash",
             "^`{|}<>",
             "Prix (€)",
-            "a=b?c/d");
+            "a=b?c/d",
+            // Unicode spaces and control characters, which URI.create also rejects.
+            "Task\u00A0name",
+            "ideographic\u3000space",
+            "tab\there",
+            "line\nbreak",
+            "carriage\rreturn",
+            "nul\u0000char",
+            "DEL\u007Fchar",
+            "C1\u0085control");
     var engine = FeelEngineBuilder.forJava().build();
     String path =
         ((String) property("post-database-query_$path").getValue()).substring(1); // drop "="
@@ -300,6 +310,61 @@ class GenerateElementTemplateTest {
               parameter.substring("filter_properties=".length()), StandardCharsets.UTF_8);
         })
         .containsExactlyElementsOf(names);
+  }
+
+  @Test
+  void everyCodePointInAPropertyNameSurvivesAsAValidUrl() {
+    // Sweeps every code point of the Basic Multilingual Plane, 256 per property name, plus some
+    // supplementary ones, through the FEEL expression and URI.create, which the runtime's host
+    // validation uses. A character missing from URL_ESCAPED_CODE_POINTS fails here.
+    List<String> names = new ArrayList<>();
+    for (int start = 0; start <= 0xFFFF; start += 256) {
+      StringBuilder name = new StringBuilder();
+      for (int codePoint = start; codePoint < start + 256; codePoint++) {
+        if (!Character.isSurrogate((char) codePoint)) {
+          name.appendCodePoint(codePoint);
+        }
+      }
+      names.add(name.toString());
+    }
+    names.add(new StringBuilder().appendCodePoint(0x10000).appendCodePoint(0x1F389).toString());
+    names.add(new StringBuilder().appendCodePoint(0xE0020).appendCodePoint(0x10FFFF).toString());
+    var engine = FeelEngineBuilder.forJava().build();
+    String path = ((String) property("post-search_$path").getValue()).substring(1);
+
+    var result = engine.evaluateExpression(path, Map.of("filterProperties", names));
+
+    assertThat(result.isSuccess()).as(String.valueOf(result.failure())).isTrue();
+    URI url = URI.create("https://api.notion.com" + result.result());
+    assertThat(url.getHost()).isEqualTo("api.notion.com");
+    assertThat(url.getRawPath()).isEqualTo("/v1/search");
+    // The URI is not rejected, and decoding the parameters returns every name unchanged.
+    assertThat(url.getRawQuery().split("&"))
+        .extracting(parameter ->
+            URLDecoder.decode(
+                parameter.substring("filter_properties=".length()), StandardCharsets.UTF_8))
+        .containsExactlyElementsOf(names);
+  }
+
+  @Test
+  void escapedCodePointsAreExactlyTheQuerySyntaxAndWhatUriCreateRejects() {
+    List<Integer> rejected = new ArrayList<>();
+    for (int codePoint = 0; codePoint <= Character.MAX_CODE_POINT; codePoint++) {
+      if (Character.isSurrogate((char) codePoint) && codePoint <= 0xFFFF) {
+        continue;
+      }
+      try {
+        URI.create("https://h/p?q=a" + new String(Character.toChars(codePoint)) + "b");
+      } catch (IllegalArgumentException e) {
+        rejected.add(codePoint);
+      }
+    }
+
+    assertThat(GenerateElementTemplate.URL_ESCAPED_CODE_POINTS)
+        .startsWith((int) '%')
+        .containsAll(rejected)
+        .containsAll(List.of((int) '&', (int) '+', (int) '#'))
+        .hasSize(rejected.size() + 5); // % is rejected too, and & + # [ ] are not
   }
 
   @Test
