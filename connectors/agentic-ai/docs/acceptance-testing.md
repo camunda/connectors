@@ -71,6 +71,9 @@ test method alone. (P4, P5)
   value as a literal. For variants of one behavior, use a parameterized test.
 - **Keep test data in the test.** Build the data of one test class in that class. Add a shared
   fixture, builder or helper only when two or more test classes use it.
+- **Group with `@Nested` by behavior.** Group the cases of a large test class by behavior, one level
+  deep. Do not group by production class. A group that needs its own setup is a separate slice: move
+  it into its own test class.
 - **No test-only abstractions.** Add no base class, JUnit extension or custom assertion for one test
   class. Reuse the existing base classes, fixtures and assertions.
 
