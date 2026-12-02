@@ -118,7 +118,8 @@ The loop operates as a distributed state machine between the connector runtime a
    - Resolve a `ChatModel` for the configured provider via `ChatModelRegistry` and call
      `execute(ChatRequest)` with the windowed `ConversationSnapshot` after `DocumentExpander.expand`; `ingest` the assistant response
      into the turn. Before the ingest, `ToolCallAdmission` admits the tool calls of the assistant message: each gets the kind
-     of its tool, or a rejection when the tool is not offered or a document parameter is not a known document
+     of its tool, or a rejection when the tool is not offered, its arguments do not match the input schema of the tool, or a
+     document parameter is not a known document
      (see [What Happens When Tools Complete](#what-happens-when-tools-complete) and [Document parameters](../../connector-aiagent/docs/document-parameters.md)). If the result is a `ChatResult.Continuation`
      rather than `Completed`, the handler loops — persisting the round as its own turn and re-calling the model with no new
      input — until a `Completed` result ends the turn (see [`chat-model.md`](../../connector-aiagent/docs/chat-model.md#turn-based-continuation-loop)). The same happens when every
@@ -317,7 +318,16 @@ tools; for an instance without the feature, the tools of the process). A call wh
 `rejection`, the error text that is its tool call result (`The tool '<name>' does not exist.`); its kind stays
 `PROCESS`. For an agent instance with the `documents` feature, a call of a tool of either kind with a document parameter
 ([Document parameters](../../connector-aiagent/docs/document-parameters.md)) whose value is not the handle of a known document is rejected the same way, with an error message that names
-the parameter, and keeps its kind. A rejection can apply to a call of any kind. The agent admits the calls once, between the model result and
+the parameter, and keeps its kind. A call of a tool of any kind, also of a gateway tool, whose arguments do not match the
+input schema of the tool is rejected with a text that names the tool, each path and the failed rule, never a value
+(`The arguments do not match the input schema of the tool 'search': tags: expected array, got string. Call the tool again
+with arguments that match its schema.`). Only the schemas of the called tools compile; a schema that does not compile
+fails the job with `TOOL_INPUT_SCHEMA_INVALID`. A call that fails the check is checked again with every `null` object
+entry removed, and the result of this second check counts, so a `null` for an optional parameter passes. A number with a
+zero fraction counts as an integer, and `format` is not checked. Problems at or below the value of a document parameter
+are left to the document check. The stored arguments do not change. The property
+`camunda.connector.agenticai.aiagent.tool-argument-validation.enabled` turns the check off
+([ADR 020](../adr/020-validate-tool-arguments-with-networknt.md)). A rejection can apply to a call of any kind. The agent admits the calls once, between the model result and
 `AgentConversation.ingest`, for every agent instance, with or without the `runtimeTools` feature, persists
 them with the message and never computes them again, so they may appear in the state of any agent instance. The JSON of a
 tool call holds `kind` (`"runtime"`) only for `RUNTIME` and `rejection` only when set; a missing `kind` reads as `PROCESS`

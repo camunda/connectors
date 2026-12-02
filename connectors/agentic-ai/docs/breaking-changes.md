@@ -29,6 +29,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers or the AI Agent connector functions |
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
 | [Runtime tools and tool names](#runtime-tools-and-tool-names)                | Processes with a tool element named like a runtime tool        |
+| [Tool call argument check](#tool-call-argument-check)                        | Processes whose tools receive arguments that break their input schema |
 | [Model classes](#model-classes)                                              | Code that constructs or pattern-matches the model records (`AgentContext`, `ToolCall`), switches over `Content` |
 | [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks |
 | [V1 provider configuration](#v1-provider-configuration) | Runtimes that set the switch `rewrite-v1-provider-config-to-v2`, and custom LangChain4j factories |
@@ -335,6 +336,21 @@ applies it to its persisted context, and the next round continues with the conte
   executed gets an error result from `RuntimeTools`; neither goes to the process.
 - The tool list of the `CONFIGURATION` agent instance history item holds the process tools and the enabled runtime
   tools.
+
+### Tool call argument check
+
+The agent checks the arguments of each tool call against the input schema of the tool, for tools of the process,
+runtime tools and gateway tools (MCP, A2A), also in agent instances that started before the upgrade. A `fromAi` schema is
+enforced in full, including `required`, `enum`, `pattern` and `minimum`. A call that breaks the schema is rejected, the
+model reads the rejection as the result of the call and can call the tool again, and the tool does not run. A `fromAi`
+parameter without a type has the type `string`, so a number or a boolean for it is rejected. A `null` for an optional
+parameter passes, a number with a zero fraction passes an integer schema, and `format` is not checked.
+
+When the model calls a tool whose input schema does not compile, such as a schema with an invalid `pattern` or a `$ref`
+to a resource outside the schema, the job fails with `TOOL_INPUT_SCHEMA_INVALID`.
+
+Migration: fix the schema of the tool, or the process that sends the arguments. To turn the check off for a runtime, set
+`camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false`; the runtime then logs a warning at startup.
 
 ### Model classes
 
