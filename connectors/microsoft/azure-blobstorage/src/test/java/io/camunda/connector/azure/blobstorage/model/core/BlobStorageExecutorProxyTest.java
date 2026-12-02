@@ -54,6 +54,46 @@ class BlobStorageExecutorProxyTest {
   }
 
   @Test
+  void nonProxyHostsUseTheSharedMatcher() {
+    var clients = new BlobStorageExecutor.ProxiedHttpClients(viaTestProxy());
+    String previous = System.getProperty("http.nonProxyHosts");
+    try {
+      // azure-core's own parser would drop the character before the wildcard and match this host
+      System.setProperty("http.nonProxyHosts", "blobX*");
+      assertThat(clients.forUrl("https://blob.invalid")).isPresent();
+
+      System.setProperty("http.nonProxyHosts", "*.invalid");
+      assertThat(clients.forUrl("https://blob.invalid")).isEmpty();
+    } finally {
+      if (previous == null) {
+        System.clearProperty("http.nonProxyHosts");
+      } else {
+        System.setProperty("http.nonProxyHosts", previous);
+      }
+    }
+  }
+
+  @Test
+  void suffixWildcardThatDoesNotNameTheHostKeepsTheProxy() throws Exception {
+    String previous = System.getProperty("http.nonProxyHosts");
+    try {
+      // azure-core's parser would read this as "blob*" and connect directly
+      System.setProperty("http.nonProxyHosts", "blobX*");
+      callContainer(sas("https://blob.invalid"));
+    } finally {
+      if (previous == null) {
+        System.clearProperty("http.nonProxyHosts");
+      } else {
+        System.setProperty("http.nonProxyHosts", previous);
+      }
+    }
+
+    assertThat(proxy.requestLines())
+        .isNotEmpty()
+        .allMatch(l -> l.startsWith("CONNECT blob.invalid:443"));
+  }
+
+  @Test
   void sasRequestsGoThroughProxy() throws Exception {
     // never resolvable: only the proxy can have received the request
     callContainer(sas("https://blob.invalid"));
