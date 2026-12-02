@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
+import org.jspecify.annotations.Nullable;
 
 /** The arguments of a tool call that a model sends as JSON text. */
 public final class ToolCallArguments {
@@ -61,10 +62,10 @@ public final class ToolCallArguments {
       String name,
       String argumentsJson,
       ObjectReader reader,
-      UnaryOperator<Map<String, Object>> numbers) {
+      UnaryOperator<@Nullable Map<String, Object>> numbers) {
     final var call = ToolCall.builder().id(id).name(name);
     try {
-      final Map<String, Object> arguments = reader.readValue(argumentsJson);
+      final @Nullable Map<String, Object> arguments = reader.readValue(argumentsJson);
       return call.arguments(numbers.apply(arguments)).build();
     } catch (JsonProcessingException e) {
       return call.rejection(rejection(argumentsJson, e)).build();
@@ -72,11 +73,12 @@ public final class ToolCallArguments {
   }
 
   @SuppressWarnings("unchecked")
-  private static Map<String, Object> withDecimalNumbers(Map<String, Object> arguments) {
+  private static @Nullable Map<String, Object> withDecimalNumbers(
+      @Nullable Map<String, Object> arguments) {
     return (Map<String, Object>) withDecimalNumbers((Object) arguments);
   }
 
-  private static Object withDecimalNumbers(Object value) {
+  private static @Nullable Object withDecimalNumbers(@Nullable Object value) {
     return switch (value) {
       case BigDecimal decimal -> decimal;
       case Number number -> new BigDecimal(number.toString());

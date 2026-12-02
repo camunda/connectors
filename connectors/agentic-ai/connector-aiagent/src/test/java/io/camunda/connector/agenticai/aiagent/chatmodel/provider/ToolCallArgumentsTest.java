@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallBuilder;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,21 @@ class ToolCallArgumentsTest {
         .containsEntry("e", new BigDecimal("1e3"))
         .containsEntry(
             "nested", Map.of("list", List.of(new BigDecimal("1"), new BigDecimal("2.50"), "x")));
+  }
+
+  @Test
+  void decimalNumbersKeepNullValuesInObjectsAndArrays() {
+    final var call =
+        ToolCallArguments.toolCallWithDecimalNumbers(
+            "c1", "tag", "{\"n\":null,\"nested\":{\"x\":null,\"i\":1},\"list\":[null,2]}");
+
+    final var nested = new LinkedHashMap<String, Object>();
+    nested.put("x", null);
+    nested.put("i", new BigDecimal("1"));
+    assertThat(call.arguments())
+        .containsEntry("n", null)
+        .containsEntry("nested", nested)
+        .containsEntry("list", Arrays.asList(null, new BigDecimal("2")));
   }
 
   @Test
