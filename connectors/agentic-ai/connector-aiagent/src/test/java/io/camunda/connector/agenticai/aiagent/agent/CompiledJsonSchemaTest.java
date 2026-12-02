@@ -446,6 +446,21 @@ class CompiledJsonSchemaTest {
     assertThat(compiled.problems(arguments)).containsExactly("tags: string found, array expected");
   }
 
+  @Test
+  void aNullForAPropertyThatAdditionalPropertiesForbidsIsStillAProblem() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"type\": \"object\", \"additionalProperties\": false, \"allOf\": [{\"properties\": {\"extra\": {\"type\": \"string\"}}}]}"));
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("extra", null);
+
+    assertThat(compiled.problems(arguments))
+        .containsExactlyInAnyOrder(
+            "property 'extra' is not defined in the schema and the schema does not allow additional properties",
+            "extra: null found, string expected");
+  }
+
   @SuppressWarnings("unchecked")
   private static Map<String, Object> json(String json) {
     return MAPPER.readValue(json, Map.class);
