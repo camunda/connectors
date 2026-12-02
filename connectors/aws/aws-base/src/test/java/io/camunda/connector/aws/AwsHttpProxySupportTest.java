@@ -94,4 +94,13 @@ class AwsHttpProxySupportTest {
     // base64 of user:secret, on the first request already
     assertThat(proxy.proxyAuthorizations()).first().isEqualTo("Basic dXNlcjpzZWNyZXQ=");
   }
+
+  @Test
+  void bracketsIpv6ProxyHosts() {
+    var endpoint =
+        AwsHttpProxySupport.proxyEndpoint(new ProxyDetails("http", "::1", 3128, null, null));
+
+    assertThat(endpoint.getHost()).isEqualTo("[::1]");
+    assertThat(endpoint.getPort()).isEqualTo(3128);
+  }
 }

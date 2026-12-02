@@ -6,7 +6,7 @@
  */
 package io.camunda.google.supplier.util;
 
-import com.google.api.client.googleapis.GoogleUtils;
+import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport;
 import com.google.api.client.http.javanet.ConnectionFactory;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.auth.http.HttpTransportFactory;
@@ -31,10 +31,10 @@ public final class GoogleHttpProxySupport {
   }
 
   /**
-   * For the Google API clients: trusts Google's bundled certificates, as {@code
-   * GoogleNetHttpTransport.newTrustedTransport()} does. Through a connector proxy it trusts the JVM
-   * trust store instead, which also holds Google's public roots, so that a TLS-inspecting proxy
-   * whose CA was added to the JVM trust store works.
+   * For the Google API clients. Without a connector proxy it is {@code
+   * GoogleNetHttpTransport.newTrustedTransport()}, as before, including its client certificate
+   * support. Through a connector proxy it trusts the JVM trust store, which also holds Google's
+   * public roots, so that a TLS-inspecting proxy whose CA was added to the JVM trust store works.
    */
   public static NetHttpTransport apiTransport(ProxyConfiguration proxyConfiguration) {
     if (proxyConfiguration.getProxyDetails(ProxyConfiguration.SCHEME_HTTP).isPresent()
@@ -42,9 +42,7 @@ public final class GoogleHttpProxySupport {
       return jvmTrustTransport(proxyConfiguration);
     }
     try {
-      return new NetHttpTransport.Builder()
-          .trustCertificates(GoogleUtils.getCertificateTrustStore())
-          .build();
+      return GoogleNetHttpTransport.newTrustedTransport();
     } catch (GeneralSecurityException | IOException e) {
       throw new IllegalStateException("An error occurred while creating the HTTP transport", e);
     }
