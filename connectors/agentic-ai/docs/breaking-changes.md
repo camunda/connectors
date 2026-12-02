@@ -430,7 +430,7 @@ applies it to its persisted context, and the next round continues with the conte
 ### Schema limits
 
 Behavior change for every agent instance, in both flavors. An agent job fails when a schema of the process is nested
-deeper than 1000 levels or is larger than 262144 bytes (256 KiB) as JSON. The depth counts each JSON object and array.
+deeper than 64 levels or is larger than 262144 bytes (256 KiB) as JSON. The depth counts each JSON object and array.
 
 - The input schema of a tool of the process fails with the error code `TOOL_INPUT_SCHEMA_INVALID` when the agent
   loads the tools of the process: on the first job and after a process instance migration.

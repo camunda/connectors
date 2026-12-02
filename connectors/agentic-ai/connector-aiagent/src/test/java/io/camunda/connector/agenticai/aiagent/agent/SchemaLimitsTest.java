@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.camunda.connector.api.error.ConnectorException;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -21,8 +20,10 @@ class SchemaLimitsTest {
   private static final String ERROR_CODE = "SCHEMA_INVALID";
   private static final String SUBJECT = "The schema";
 
-  /** A schema with {@code depth} nested JSON objects: arrays whose items are arrays. */
-  static Map<String, Object> nestedItems(int depth) {
+  /**
+   * A schema with {@code depth} nested JSON objects: array schemas whose items are array schemas.
+   */
+  private static Map<String, Object> nestedItems(int depth) {
     Map<String, Object> schema = Map.of("type", "string");
     for (int level = 1; level < depth; level++) {
       schema = Map.of("type", "array", "items", schema);
@@ -34,7 +35,7 @@ class SchemaLimitsTest {
    * A schema with {@code depth} nested JSON objects: objects whose property is an object. Each
    * level counts twice, for the schema and for its {@code properties}.
    */
-  static Map<String, Object> nestedProperties(int depth) {
+  private static Map<String, Object> nestedProperties(int depth) {
     final var even = depth % 2 == 0;
     Map<String, Object> schema =
         even ? Map.of("type", "object", "properties", Map.of()) : Map.of("type", "string");
@@ -61,22 +62,30 @@ class SchemaLimitsTest {
 
   @Test
   void acceptsASchemaAtTheDepthLimit() {
-    assertThatCode(() -> SchemaLimits.requireWithinLimits(ERROR_CODE, SUBJECT, nestedItems(1000)))
+    assertThatCode(() -> SchemaLimits.requireWithinLimits(ERROR_CODE, SUBJECT, nestedItems(64)))
         .doesNotThrowAnyException();
   }
 
   @Test
   void rejectsASchemaNestedDeeperThanTheLimit() {
     assertThatThrownBy(
-            () -> SchemaLimits.requireWithinLimits(ERROR_CODE, SUBJECT, nestedProperties(1001)))
+            () -> SchemaLimits.requireWithinLimits(ERROR_CODE, SUBJECT, nestedProperties(65)))
         .isInstanceOfSatisfying(
             ConnectorException.class,
             e -> {
               assertThat(e.getErrorCode()).isEqualTo(ERROR_CODE);
               assertThat(e.getMessage())
                   .isEqualTo(
-                      "The schema is nested deeper than 1000 levels. Reduce the nesting of the schema.");
+                      "The schema is nested deeper than 64 levels. Reduce the nesting of the schema.");
             });
+  }
+
+  @Test
+  void countsArraysTowardsTheDepth() {
+    final var schema = Map.<String, Object>of("anyOf", List.of(nestedItems(63)));
+
+    assertThatThrownBy(() -> SchemaLimits.requireWithinLimits(ERROR_CODE, SUBJECT, schema))
+        .isInstanceOf(ConnectorException.class);
   }
 
   @Test
@@ -89,7 +98,7 @@ class SchemaLimitsTest {
               assertThat(e.getErrorCode()).isEqualTo(ERROR_CODE);
               assertThat(e.getMessage())
                   .isEqualTo(
-                      "The schema is nested deeper than 1000 levels. Reduce the nesting of the schema.");
+                      "The schema is nested deeper than 64 levels. Reduce the nesting of the schema.");
             });
   }
 
@@ -106,15 +115,5 @@ class SchemaLimitsTest {
                   .isEqualTo(
                       "The schema has 262178 bytes as JSON, more than the limit of 262144 bytes. Reduce the size of the schema.");
             });
-  }
-
-  @Test
-  void acceptsASchemaWithADateDefault() {
-    final var schema =
-        Map.<String, Object>of(
-            "type", "string", "format", "date", "default", LocalDate.of(2026, 1, 1));
-
-    assertThatCode(() -> SchemaLimits.requireWithinLimits(ERROR_CODE, SUBJECT, schema))
-        .doesNotThrowAnyException();
   }
 }

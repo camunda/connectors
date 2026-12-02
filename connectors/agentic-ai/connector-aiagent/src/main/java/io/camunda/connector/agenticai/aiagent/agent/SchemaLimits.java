@@ -6,12 +6,12 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
+import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.StreamWriteConstraints;
 import com.fasterxml.jackson.core.exc.StreamConstraintsException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.Map;
 import org.apache.commons.lang3.exception.ExceptionUtils;
@@ -19,18 +19,23 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 /** The limits of the nesting depth and the size of a JSON schema that the process defines. */
 final class SchemaLimits {
 
-  private static final int MAX_DEPTH = StreamWriteConstraints.defaults().getMaxNestingDepth();
+  private static final int MAX_DEPTH = 64;
   private static final int MAX_BYTES = 256 * 1024;
 
   private static final ObjectMapper SCHEMA_MAPPER =
-      JsonMapper.builder().addModule(new JavaTimeModule()).build();
+      JsonMapper.builder(
+              JsonFactory.builder()
+                  .streamWriteConstraints(
+                      StreamWriteConstraints.builder().maxNestingDepth(MAX_DEPTH).build())
+                  .build())
+          .build();
 
   private SchemaLimits() {}
 
   /**
-   * Checks the schema as JSON against the limits. The depth counts each JSON object and array. The
-   * maximum depth is the default maximum nesting depth of Jackson's {@link StreamWriteConstraints}.
-   * The maximum size is 262144 bytes.
+   * Checks the schema as JSON against the limits. The depth counts each JSON object and array, and
+   * the maximum depth is 64. Code that serializes the schema later adds levels around it, so the
+   * maximum stays far below the default nesting limit of Jackson. The maximum size is 262144 bytes.
    *
    * @param errorCode the error code of the exception for a schema over a limit
    * @param subject names the schema at the start of the error message, for example {@code The
