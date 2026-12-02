@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
@@ -17,7 +18,6 @@ import io.a2a.spec.TransportProtocol;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration.GrpcConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
-import io.camunda.connector.agenticai.testsupport.TestNulls;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -196,7 +196,7 @@ class A2aSdkClientFactoryTest {
   @ValueSource(strings = {"bearer", "api-key"})
   void passesCorrectParametersToClientConfigBuilderWithPushNotification(String authScheme) {
     String credentials =
-        authScheme != null ? "test-credentials-" + authScheme : TestNulls.castToNonNull(null);
+        authScheme != null ? "test-credentials-" + authScheme : castToNonNull(null);
     List<String> authSchemes = authScheme != null ? List.of(authScheme) : List.of();
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =
