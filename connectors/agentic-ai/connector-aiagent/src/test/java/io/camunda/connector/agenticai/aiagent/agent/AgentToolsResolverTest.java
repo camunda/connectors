@@ -116,6 +116,36 @@ class AgentToolsResolverTest {
                         "Invalid tool 'tool'. Parameter 'body': The type 'document' can only be the type of a parameter, of the items of an array or of an object property. Use a separate parameter for a document.");
               });
     }
+
+    @Test
+    void failsOnAnInputSchemaOverTheLimitsBeforeTheDocumentMapping() {
+      final var misplacedDocumentType =
+          Map.<String, Object>of("anyOf", List.of(Map.of("type", "document")));
+      when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
+          .thenReturn(
+              new AdHocToolsSchemaResponse(
+                  List.of(
+                      TOOL.withInputSchema(
+                          Map.of(
+                              "type",
+                              "object",
+                              "description",
+                              "a".repeat(262_144),
+                              "properties",
+                              Map.of("body", misplacedDocumentType)))),
+                  List.of()));
+
+      assertThatThrownBy(() -> agentToolsResolver.loadAdHocToolsSchema(executionContext))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e -> {
+                assertThat(e.getErrorCode())
+                    .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+                assertThat(e.getMessage())
+                    .isEqualTo(
+                        "The input schema of the tool 'tool' has 262232 bytes as JSON, more than the limit of 262144 bytes. Reduce the size of the schema.");
+              });
+    }
   }
 
   @Nested
