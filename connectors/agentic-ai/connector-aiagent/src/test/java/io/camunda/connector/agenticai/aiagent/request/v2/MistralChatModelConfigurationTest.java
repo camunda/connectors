@@ -41,7 +41,7 @@ class MistralChatModelConfigurationTest {
   private final ObjectMapper mapper = new ObjectMapper();
 
   @Autowired private Validator validator;
-  @SystemStub private EnvironmentVariables environment = new EnvironmentVariables();
+  @SystemStub private EnvironmentVariables environment;
 
   @BeforeEach
   void setUp() {

@@ -60,7 +60,7 @@ class ProviderConfigurationTest {
   private static final String HTTP_URL_VALIDATION_MESSAGE = "Must be an HTTP or HTTPS URL";
 
   @Autowired private Validator validator;
-  @SystemStub private EnvironmentVariables environment = new EnvironmentVariables();
+  @SystemStub private EnvironmentVariables environment;
 
   @BeforeEach
   void setUp() {
