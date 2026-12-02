@@ -23,6 +23,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.util.AssistantMessageMetadata;
 import io.camunda.connector.api.error.ConnectorException;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -264,7 +265,43 @@ class BedrockConverseResponseConverterTest {
     assertThat(toolCalls)
         .containsExactly(
             new ToolCall(
-                "tooluse_1", "get_weather", Map.of("city", "Berlin", "days", 3), Map.of()));
+                "tooluse_1",
+                "get_weather",
+                Map.of("city", "Berlin", "days", new BigDecimal("3")),
+                Map.of()));
+  }
+
+  @Test
+  void givesTheSameArgumentsForInputTextAndForTheSameInputAsDocumentTree() {
+    final var text =
+        "{\"a\":0.12345678901234567890123,\"i\":3,\"d\":2.50,\"nested\":{\"list\":[1,2.5,\"x\"]}}";
+    final var tree =
+        Document.mapBuilder()
+            .putNumber("a", new BigDecimal("0.12345678901234567890123"))
+            .putNumber("i", 3)
+            .putNumber("d", new BigDecimal("2.50"))
+            .putDocument(
+                "nested",
+                Document.mapBuilder()
+                    .putDocument(
+                        "list",
+                        Document.fromList(
+                            List.of(
+                                Document.fromNumber(1),
+                                Document.fromNumber(new BigDecimal("2.5")),
+                                Document.fromString("x"))))
+                    .build())
+            .build();
+
+    final var fromText = toolCallsOfToolUseInput(Document.fromString(text));
+    final var fromTree = toolCallsOfToolUseInput(tree);
+
+    assertThat(fromText)
+        .singleElement()
+        .extracting(ToolCall::arguments)
+        .isEqualTo(fromTree.getFirst().arguments());
+    assertThat(fromText.getFirst().arguments())
+        .containsEntry("a", new BigDecimal("0.12345678901234567890123"));
   }
 
   @Test

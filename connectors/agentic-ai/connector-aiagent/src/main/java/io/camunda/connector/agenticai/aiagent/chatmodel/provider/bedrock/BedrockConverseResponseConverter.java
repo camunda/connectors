@@ -164,8 +164,9 @@ public class BedrockConverseResponseConverter {
    *
    * <p>An {@code input} that is a string is the JSON text of the arguments, which {@link
    * BedrockConverseStreamAssembler} gives for any streamed input that is not blank. {@link
-   * ToolCallArguments#toolCall} reads it, so a text that is not one JSON object gives a rejected
-   * call. The arguments of either kind of {@code input} have no entry keyed by the empty string.
+   * ToolCallArguments#toolCallWithDecimalNumbers} reads it, so a text that is not one JSON object
+   * gives a rejected call. The arguments of either kind of {@code input} hold numbers as {@link
+   * java.math.BigDecimal} and have no entry keyed by the empty string.
    */
   private ToolCall toToolCall(ToolUseBlock toolUse) {
     // Captured once and reused for both arguments and residual metadata below, rather than each
@@ -176,7 +177,8 @@ public class BedrockConverseResponseConverter {
         residualMetadataFromCapture(captured, "toolUseId", "name", "input");
     if (captured.get("input") instanceof String argumentsJson) {
       final ToolCall call =
-          ToolCallArguments.toolCall(toolUse.toolUseId(), toolUse.name(), argumentsJson);
+          ToolCallArguments.toolCallWithDecimalNumbers(
+              toolUse.toolUseId(), toolUse.name(), argumentsJson);
       return call.withArguments(withoutEmptyKey(call.arguments())).withMetadata(metadata);
     }
     return new ToolCall(toolUse.toolUseId(), toolUse.name(), toolUseArguments(captured), metadata);
