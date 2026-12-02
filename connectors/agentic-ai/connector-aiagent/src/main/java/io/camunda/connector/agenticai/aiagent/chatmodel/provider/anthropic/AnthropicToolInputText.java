@@ -7,25 +7,20 @@
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic;
 
 import com.anthropic.core.JsonString;
-import com.anthropic.core.ObjectMappers;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.RawMessageStreamEvent;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Collects the text of the streamed tool inputs. The vendor accumulator replaces an input that is
- * not a JSON object with an empty object. {@link #apply} gives such an input back as the text that
- * the model sent, so that {@link AnthropicMessageResponseConverter} can reject the call.
+ * not a JSON object with an empty object. {@link #apply} gives each input that has text, other than
+ * blank text, back as that text in a {@link JsonString}, so that {@link
+ * AnthropicMessageResponseConverter} reads it as the JSON arguments of the call.
  */
 final class AnthropicToolInputText {
-
-  private static final ObjectMapper MAPPER = ObjectMappers.jsonMapper();
 
   private final Map<Long, String> toolUseIds = new HashMap<>();
   private final Map<Long, StringBuilder> texts = new HashMap<>();
@@ -51,14 +46,14 @@ final class AnthropicToolInputText {
   }
 
   Message apply(Message message) {
-    final Map<String, String> invalidTexts = new HashMap<>();
+    final Map<String, String> inputTexts = new HashMap<>();
     toolUseIds.forEach((index, id) -> {
       final var text = texts.get(index);
-      if (text != null && !isBlankOrJsonObject(text.toString())) {
-        invalidTexts.put(id, text.toString());
+      if (text != null && !text.toString().isBlank()) {
+        inputTexts.put(id, text.toString());
       }
     });
-    if (invalidTexts.isEmpty()) {
+    if (inputTexts.isEmpty()) {
       return message;
     }
     final List<ContentBlock> content =
@@ -66,26 +61,14 @@ final class AnthropicToolInputText {
             .map(block ->
                 block
                     .toolUse()
-                    .filter(toolUse -> invalidTexts.containsKey(toolUse.id()))
+                    .filter(toolUse -> inputTexts.containsKey(toolUse.id()))
                     .map(toolUse ->
                         ContentBlock.ofToolUse(
                             toolUse.toBuilder()
-                                .input(JsonString.of(invalidTexts.get(toolUse.id())))
+                                .input(JsonString.of(inputTexts.get(toolUse.id())))
                                 .build()))
                     .orElse(block))
             .toList();
     return message.toBuilder().content(content).build();
-  }
-
-  private static boolean isBlankOrJsonObject(String text) {
-    if (text.isBlank()) {
-      return true;
-    }
-    try {
-      MAPPER.readValue(text, new TypeReference<Map<String, Object>>() {});
-      return true;
-    } catch (JsonProcessingException e) {
-      return false;
-    }
   }
 }

@@ -111,28 +111,29 @@ class OpenAiChatModelFactoryTest {
 
   private OpenAiChatModelFactory factory(AgenticAiHttpProxySupport proxySupport) {
     final var contentConverter = new OpenAiContentConverter(objectMapper);
-    return new OpenAiChatModelFactory(
-        chatModelProperties,
-        proxySupport,
-        new OpenAiCompletionsStrategy(
-            new OpenAiCompletionsRequestConverter(
-                OPENAI_ID,
-                contentConverter,
-                OpenAiCompletionsContentChunkStrategy.openAi(objectMapper),
-                objectMapper,
-                OpenAiCompletionsContentDialect.none()),
-            new OpenAiCompletionsResponseConverter(
-                OPENAI_ID, objectMapper, OpenAiCompletionsContentDialect.none()),
-            OpenAiCompletionsStreamAssembler.accumulating()),
-        new OpenAiResponsesStrategy(
-            new OpenAiResponsesRequestConverter(contentConverter, objectMapper),
-            new OpenAiResponsesResponseConverter(objectMapper),
-            OpenAiResponsesStreamAssembler.accumulating()),
-        new FoundryCredentialResolver(
-            new EntraIdTokenCredentialFactory(
-                new AzureHttpProxySupport(ProxyConfiguration.NONE),
-                new CredentialCacheProperties(true, 100L, Duration.ofMinutes(10)))),
-        oAuthClientCredentialsTokenResolver);
+    factory =
+        new OpenAiChatModelFactory(
+            chatModelProperties,
+            httpProxySupport,
+            new OpenAiCompletionsStrategy(
+                new OpenAiCompletionsRequestConverter(
+                    OPENAI_ID,
+                    contentConverter,
+                    OpenAiCompletionsContentChunkStrategy.openAi(objectMapper),
+                    objectMapper,
+                    OpenAiCompletionsContentDialect.none()),
+                new OpenAiCompletionsResponseConverter(
+                    OPENAI_ID, OpenAiCompletionsContentDialect.none()),
+                OpenAiCompletionsStreamAssembler.accumulating()),
+            new OpenAiResponsesStrategy(
+                new OpenAiResponsesRequestConverter(contentConverter, objectMapper),
+                new OpenAiResponsesResponseConverter(),
+                OpenAiResponsesStreamAssembler.accumulating()),
+            new FoundryCredentialResolver(
+                new EntraIdTokenCredentialFactory(
+                    new AzureHttpProxySupport(ProxyConfiguration.NONE),
+                    new CredentialCacheProperties(true, 100L, Duration.ofMinutes(10)))),
+            oAuthClientCredentialsTokenResolver);
   }
 
   @Test

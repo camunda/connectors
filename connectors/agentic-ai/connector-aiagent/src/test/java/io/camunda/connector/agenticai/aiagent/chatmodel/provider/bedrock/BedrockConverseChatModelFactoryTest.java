@@ -102,7 +102,7 @@ class BedrockConverseChatModelFactoryTest {
   private final BedrockConverseRequestConverter requestConverter =
       new BedrockConverseRequestConverter(contentConverter, new ObjectMapper());
   private final BedrockConverseResponseConverter responseConverter =
-      new BedrockConverseResponseConverter(new ObjectMapper());
+      new BedrockConverseResponseConverter();
 
   private final BedrockConverseChatModelFactory factory =
       new BedrockConverseChatModelFactory(

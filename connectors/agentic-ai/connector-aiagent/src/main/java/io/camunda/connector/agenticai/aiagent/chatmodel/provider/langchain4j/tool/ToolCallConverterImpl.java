@@ -60,7 +60,6 @@ public class ToolCallConverterImpl implements ToolCallConverter {
   @Override
   public ToolCall asToolCall(ToolExecutionRequest toolExecutionRequest) {
     return ToolCallArguments.toolCall(
-        objectMapper,
         Optional.ofNullable(toolExecutionRequest.id())
             .filter(StringUtils::isNotBlank)
             .orElse(UUID.randomUUID().toString()),

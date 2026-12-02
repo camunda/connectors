@@ -8,7 +8,6 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallBuilder;
 import java.util.LinkedHashMap;
@@ -17,13 +16,10 @@ import org.junit.jupiter.api.Test;
 
 class ToolCallArgumentsTest {
 
-  private final ObjectMapper objectMapper = new ObjectMapper();
-
   @Test
   void validArgumentsAreParsed() {
     final var call =
-        ToolCallArguments.toolCall(
-            objectMapper, "c1", "tag", "{\"tags\": [\"a\", \"b\"], \"note\": null}");
+        ToolCallArguments.toolCall("c1", "tag", "{\"tags\": [\"a\", \"b\"], \"note\": null}");
 
     final var arguments = new LinkedHashMap<String, Object>();
     arguments.put("tags", List.of("a", "b"));
@@ -34,14 +30,14 @@ class ToolCallArgumentsTest {
 
   @Test
   void theJsonValueNullIsNoArguments() {
-    final var call = ToolCallArguments.toolCall(objectMapper, "c1", "tag", "null");
+    final var call = ToolCallArguments.toolCall("c1", "tag", "null");
 
     assertThat(call).isEqualTo(call().build());
   }
 
   @Test
   void emptyArgumentsAreRejected() {
-    final var call = ToolCallArguments.toolCall(objectMapper, "c1", "tag", "");
+    final var call = ToolCallArguments.toolCall("c1", "tag", "");
 
     assertThat(call)
         .isEqualTo(
@@ -56,7 +52,7 @@ class ToolCallArgumentsTest {
 
   @Test
   void blankArgumentsAreRejected() {
-    final var call = ToolCallArguments.toolCall(objectMapper, "c1", "tag", "  ");
+    final var call = ToolCallArguments.toolCall("c1", "tag", "  ");
 
     assertThat(call.arguments()).isEmpty();
     assertThat(call.rejection()).contains("You sent:    (parser: ");
@@ -64,7 +60,7 @@ class ToolCallArgumentsTest {
 
   @Test
   void argumentsThatAreNotValidJsonAreDiscardedAndTheCallIsRejected() {
-    final var call = ToolCallArguments.toolCall(objectMapper, "c1", "tag", "{\"tags\": [\"a\"");
+    final var call = ToolCallArguments.toolCall("c1", "tag", "{\"tags\": [\"a\"");
 
     assertThat(call)
         .isEqualTo(
@@ -81,17 +77,49 @@ class ToolCallArgumentsTest {
 
   @Test
   void argumentsThatAreNotAJsonObjectAreRejected() {
-    final var call = ToolCallArguments.toolCall(objectMapper, "c1", "tag", "[\"a\"]");
+    final var call = ToolCallArguments.toolCall("c1", "tag", "[\"a\"]");
 
     assertThat(call.arguments()).isEmpty();
     assertThat(call.rejection()).contains("You sent: [\"a\"] (parser: Cannot deserialize");
   }
 
   @Test
+  void anArrayWithOneObjectIsNotUnwrapped() {
+    final var call = ToolCallArguments.toolCall("c1", "tag", "[{\"a\":1}]");
+
+    assertThat(call.arguments()).isEmpty();
+    assertThat(call.rejection()).contains("You sent: [{\"a\":1}] (parser: Cannot deserialize");
+  }
+
+  @Test
+  void anArrayWithOneNullIsRejected() {
+    final var call = ToolCallArguments.toolCall("c1", "tag", "[null]");
+
+    assertThat(call.arguments()).isEmpty();
+    assertThat(call.rejection()).contains("You sent: [null] (parser: Cannot deserialize");
+  }
+
+  @Test
+  void textAfterTheJsonObjectIsRejected() {
+    final var call = ToolCallArguments.toolCall("c1", "tag", "{\"a\":1}junk");
+
+    assertThat(call.arguments()).isEmpty();
+    assertThat(call.rejection()).contains("You sent: {\"a\":1}junk (parser: ");
+  }
+
+  @Test
+  void aSecondJsonObjectAfterTheFirstIsRejected() {
+    final var call = ToolCallArguments.toolCall("c1", "tag", "{\"a\":1}{\"b\":2}");
+
+    assertThat(call.arguments()).isEmpty();
+    assertThat(call.rejection()).contains("You sent: {\"a\":1}{\"b\":2} (parser: ");
+  }
+
+  @Test
   void theEchoOfTheSentTextHasAtMost200Characters() {
     final var sent = "{\"text\": \"" + "x".repeat(300);
 
-    final var call = ToolCallArguments.toolCall(objectMapper, "c1", "tag", sent);
+    final var call = ToolCallArguments.toolCall("c1", "tag", sent);
 
     assertThat(call.rejection())
         .contains("You sent: " + sent.substring(0, 200) + " (parser: ")
@@ -102,7 +130,7 @@ class ToolCallArgumentsTest {
   void theEchoKeepsACharacterOutsideTheBasicPlaneWhole() {
     final var sent = "x".repeat(199) + "😀" + "x";
 
-    final var call = ToolCallArguments.toolCall(objectMapper, "c1", "tag", sent);
+    final var call = ToolCallArguments.toolCall("c1", "tag", sent);
 
     assertThat(call.rejection()).contains("You sent: " + "x".repeat(199) + "😀 (parser: ");
   }

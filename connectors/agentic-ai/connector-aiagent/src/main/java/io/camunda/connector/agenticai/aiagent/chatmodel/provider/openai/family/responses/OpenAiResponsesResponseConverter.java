@@ -70,12 +70,6 @@ public class OpenAiResponsesResponseConverter {
   /** Phase of the answer text; only stamped for phased output, so unphased history stays as is. */
   static final String METADATA_PHASE = "phase";
 
-  private final ObjectMapper objectMapper;
-
-  public OpenAiResponsesResponseConverter(ObjectMapper objectMapper) {
-    this.objectMapper = objectMapper;
-  }
-
   public ChatResult toResult(Response response, Duration executionTime) {
     checkForFailure(response);
     final AssistantMessage assistantMessage = toAssistantMessage(response);
@@ -234,7 +228,7 @@ public class OpenAiResponsesResponseConverter {
 
   private ToolCall toToolCall(ResponseFunctionToolCall functionCall) {
     return ToolCallArguments.toolCall(
-        objectMapper, functionCall.callId(), functionCall.name(), functionCall.arguments());
+        functionCall.callId(), functionCall.name(), functionCall.arguments());
   }
 
   /**

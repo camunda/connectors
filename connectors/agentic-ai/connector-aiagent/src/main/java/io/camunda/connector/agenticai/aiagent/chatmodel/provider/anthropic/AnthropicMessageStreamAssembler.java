@@ -17,8 +17,9 @@ public interface AnthropicMessageStreamAssembler {
   Message assemble(StreamResponse<RawMessageStreamEvent> stream);
 
   /**
-   * Default implementation, backed by the vendor SDK's {@link MessageAccumulator}. A streamed tool
-   * input that is not a JSON object stays in the message as the text of the model, as a string.
+   * Default implementation, backed by the vendor SDK's {@link MessageAccumulator}. The input of a
+   * streamed tool use that has text, other than blank text, is in the message as that text, as a
+   * string. {@link AnthropicMessageResponseConverter} reads it as the JSON arguments of the call.
    */
   static AnthropicMessageStreamAssembler accumulating() {
     return stream -> {
