@@ -102,18 +102,30 @@ class SchemaLimitsTest {
             });
   }
 
+  /** A schema of {@code bytes} bytes as JSON. */
+  private static Map<String, Object> schemaOfSize(int bytes) {
+    final var overhead = "{\"type\":\"string\",\"description\":\"\"}".length();
+    return Map.of("type", "string", "description", "a".repeat(bytes - overhead));
+  }
+
+  @Test
+  void acceptsASchemaAtTheSizeLimit() {
+    assertThatCode(
+            () -> SchemaLimits.requireWithinLimits(ERROR_CODE, SUBJECT, schemaOfSize(262_144)))
+        .doesNotThrowAnyException();
+  }
+
   @Test
   void rejectsASchemaLargerThanTheLimit() {
-    final var schema = Map.<String, Object>of("type", "string", "description", "a".repeat(262_144));
-
-    assertThatThrownBy(() -> SchemaLimits.requireWithinLimits(ERROR_CODE, SUBJECT, schema))
+    assertThatThrownBy(
+            () -> SchemaLimits.requireWithinLimits(ERROR_CODE, SUBJECT, schemaOfSize(262_145)))
         .isInstanceOfSatisfying(
             ConnectorException.class,
             e -> {
               assertThat(e.getErrorCode()).isEqualTo(ERROR_CODE);
               assertThat(e.getMessage())
                   .isEqualTo(
-                      "The schema has 262178 bytes as JSON, more than the limit of 262144 bytes. Reduce the size of the schema.");
+                      "The schema has 262145 bytes as JSON, more than the limit of 262144 bytes. Reduce the size of the schema.");
             });
   }
 }
