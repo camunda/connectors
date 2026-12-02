@@ -368,6 +368,35 @@ class ToolCallAdmissionTest {
   }
 
   @Test
+  void aValidNullForARequiredNullableParameterAddsNoProblemToAnotherProblemOfTheCall() {
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("tags", "a, b");
+    arguments.put("level", null);
+    final var call = new ToolCall("p1", "tag", arguments);
+
+    final var admitted = admission.admit(WITHOUT_DOCUMENTS, List.of(TAG_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(schemaRejection("tag", "tags: expected array, got string")));
+  }
+
+  @Test
+  void aNullForAnOptionalParameterAddsNoProblemToAnotherProblemOfTheCall() {
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("tags", "a, b");
+    arguments.put("level", 1);
+    arguments.put("color", null);
+    final var call = new ToolCall("p1", "tag", arguments);
+
+    final var admitted = admission.admit(WITHOUT_DOCUMENTS, List.of(TAG_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(schemaRejection("tag", "tags: expected array, got string")));
+  }
+
+  @Test
   void aCallWithNullForARequiredParameterThatIsNotNullableIsRejected() {
     final var arguments = new HashMap<String, Object>();
     arguments.put("tags", null);

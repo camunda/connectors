@@ -20,8 +20,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,12 +63,13 @@ public class ToolCallAdmission {
    * Admits the calls of the message.
    *
    * <p>The arguments of a call are checked against the input schema of its tool, for every kind of
-   * tool. When they do not match, the call is checked again with every {@code null} object entry
-   * removed, at any depth, and the problems of this second check, if any, reject the call. Problems
-   * at or below the value of a document parameter are left out, because the document resolution
-   * checks these values. A missing or {@code null} value of a required document parameter stays a
-   * problem. The arguments of the call do not change. Only the schemas of the called tools are
-   * compiled.
+   * tool. When they do not match, the call is checked again with the {@code null} object entries
+   * removed that the first check reported a problem for, and the problems of this second check, if
+   * any, reject the call. A valid {@code null}, such as one for a required nullable parameter,
+   * stays and adds no problem. Problems at or below the value of a document parameter are left out,
+   * because the document resolution checks these values. A missing or {@code null} value of a
+   * required document parameter stays a problem. The arguments of the call do not change. Only the
+   * schemas of the called tools are compiled.
    *
    * @param agentContext the agent context the message is answered with
    * @param offeredTools the tools offered to the model in this job
@@ -149,9 +152,11 @@ public class ToolCallAdmission {
       CompiledJsonSchema schema, ToolDefinition definition, Map<String, Object> arguments) {
     final var parameters = definition.documentParameters();
     final var problems = problemsOutsideDocuments(schema, parameters, arguments);
-    return problems.isEmpty()
-        ? problems
-        : problemsOutsideDocuments(schema, parameters, withoutNullEntries(arguments));
+    if (problems.isEmpty()) {
+      return problems;
+    }
+    final var paths = problems.stream().map(Problem::path).collect(Collectors.toSet());
+    return problemsOutsideDocuments(schema, parameters, withoutNullEntriesAt(arguments, paths));
   }
 
   private static List<Problem> problemsOutsideDocuments(
@@ -197,23 +202,35 @@ public class ToolCallAdmission {
 
   // the arguments are a JSON object, so the keys of every nested object are strings
   @SuppressWarnings("unchecked")
-  private static Map<String, Object> withoutNullEntries(Map<String, Object> arguments) {
-    return (Map<String, Object>) Objects.requireNonNull(withoutNullEntries((Object) arguments));
+  private static Map<String, Object> withoutNullEntriesAt(
+      Map<String, Object> arguments, Set<List<Object>> paths) {
+    return (Map<String, Object>)
+        Objects.requireNonNull(withoutNullEntriesAt(arguments, List.of(), paths));
   }
 
-  private static @Nullable Object withoutNullEntries(@Nullable Object value) {
+  private static @Nullable Object withoutNullEntriesAt(
+      @Nullable Object value, List<Object> path, Set<List<Object>> paths) {
     if (value instanceof Map<?, ?> object) {
       final var copy = new LinkedHashMap<Object, Object>();
       object.forEach((key, entry) -> {
-        if (entry != null) {
-          copy.put(key, withoutNullEntries(entry));
+        final var entryPath = append(path, key);
+        if (entry != null || !paths.contains(entryPath)) {
+          copy.put(key, withoutNullEntriesAt(entry, entryPath, paths));
         }
       });
       return copy;
     }
     if (value instanceof List<?> list) {
-      return list.stream().map(ToolCallAdmission::withoutNullEntries).toList();
+      return IntStream.range(0, list.size())
+          .mapToObj(i -> withoutNullEntriesAt(list.get(i), append(path, i), paths))
+          .toList();
     }
     return value;
+  }
+
+  private static List<Object> append(List<Object> path, Object element) {
+    final var appended = new ArrayList<>(path);
+    appended.add(element);
+    return appended;
   }
 }

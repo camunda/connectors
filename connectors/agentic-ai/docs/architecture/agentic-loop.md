@@ -322,8 +322,9 @@ the parameter, and keeps its kind. A call of a tool of any kind, also of a gatew
 input schema of the tool is rejected with a text that names the tool, each path and the failed rule, never a value
 (`The arguments do not match the input schema of the tool 'search': tags: expected array, got string. Call the tool again
 with arguments that match its schema.`). Only the schemas of the called tools compile; a schema that does not compile
-fails the job with `TOOL_INPUT_SCHEMA_INVALID`. A call that fails the check is checked again with every `null` object
-entry removed, and the result of this second check counts, so a `null` for an optional parameter passes. A number with a
+fails the job with `TOOL_INPUT_SCHEMA_INVALID`. A call that fails the check is checked again without the `null` object
+entries that the first check reported, and the result of this second check counts, so a `null` for an optional parameter
+passes and a valid `null` adds no problem. A number with a
 zero fraction counts as an integer, and `format` is not checked. Problems at or below the value of a document parameter
 are left to the document check. The stored arguments do not change. The property
 `camunda.connector.agenticai.aiagent.tool-argument-validation.enabled` turns the check off
