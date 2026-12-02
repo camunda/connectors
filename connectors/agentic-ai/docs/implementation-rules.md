@@ -23,7 +23,7 @@ annotations you use. Rules stated there apply like the rules here.
 
 ## Principles
 
-The rules below apply four principles. A rule that applies a principle ends with it, for example
+The rules below apply five principles. A rule that applies a principle ends with it, for example
 `(P2)`. When no rule names a case, reason from the principle and cite it. When a rule and a
 principle conflict, follow the principle and report a 💭 that names the rule.
 
@@ -48,9 +48,16 @@ principle conflict, follow the principle and report a 💭 that names the rule.
 - **P4. Each test protects one behavior that a plausible change can break.**
   - Why: a test without a purpose costs review and refactor time and finds nothing, and a test that
     mirrors the implementation breaks on every refactor and lets a behavior change pass.
-  - Test: name a plausible production regression that this test detects. Overlap with tests at
-    other levels or with other scenarios does not make it redundant. The test rules are in
-    [Unit tests](acceptance-testing.md#unit-tests).
+  - Test: name a plausible production regression that this test detects, and that the test of the
+    slice that owns the behavior does not already detect. Overlap alone does not make an existing
+    test redundant. The test rules
+    are in [acceptance-testing.md](acceptance-testing.md#test-topology).
+- **P5. Each concept earns its place.**
+  - Why: each type, interface, bean, option, module, test class and test fixture is one more thing
+    that a reader must learn and that a change must keep correct.
+  - Test: for each concept that the change adds, name the requirement or the rule that needs it. Then
+    name what breaks when its code moves into the class that already holds the responsibility. When
+    nothing breaks, remove the concept.
 
 ## Before you plan
 
@@ -67,7 +74,9 @@ location that the change must reach:
 - **Running process instances:** instances that started on an earlier connector version, and process
   instance migration. See [domain rule 1](#domain-rules).
 
-The plan or the PR description names each location, or says why the change does not apply to it.
+The plan or the PR description names each location that the requirement reaches. It lists the other
+locations as not affected in one line, with a reason only where it is not obvious. Do not extend the
+change to an unaffected location for symmetry.
 
 **State the change footprint.** For each concept that the change adds, the plan or the PR description
 lists its production files. It names the typical next change and the files that this change will
@@ -75,10 +84,22 @@ touch. (P3)
 
 ## Simplicity first
 
-Write the minimum code that solves the problem. Write nothing speculative.
+Choose the smallest change that meets the issue or the request, follows the
+[architectural invariants](design-guidelines.md#architectural-invariants) and does not move away from the
+[target architecture](target-architecture.md). Keep compatibility. Add the tests that the
+[testing rules](acceptance-testing.md) require, and no more. Simplicity means fewer concepts,
+dependencies and decisions for callers. Line count alone does not measure it. (P5)
 
-- Add no capability that the issue or the request does not ask for.
-- Add no flexibility or configuration that the issue or the request does not ask for.
+The existing owner is the class that already holds the responsibility.
+
+- Add no capability that the issue or the request does not ask for. Write nothing speculative.
+- Start with the existing owner and check for reusable code. Keep one-use logic inline when it reads
+  clearly.
+- Add a helper, type or boundary only when it hides a decision, isolates I/O, or expresses a contract
+  that the change needs. For a new boundary or extension point, the plan or the PR description names
+  the requirement and why the existing owner cannot meet it. (P5)
+- Leave optional variants, configuration and future extension points out unless the issue or the
+  request needs them.
 - Add no error handling for a value that the types or input validation already exclude. Example: in
   `@NullMarked` code, write no `if (message == null)` check for a parameter without `@Nullable`.
 
@@ -278,10 +299,11 @@ for example `AgentInitializer` in `BaseAgentRequestHandler`.
   `AgentInstanceToolMapper`. Create a small helper with `new` inside its owner. When a bean is a
   good candidate for a public interface (for example an SPI that extension developers can
   implement), say so in the plan or the PR description. The team decides about the interface.
-- **One reason to change per class.** When an orchestrator gets a new responsibility, move it into a
-  named step. Do not add one more method to the orchestrator. Example: `BaseAgentRequestHandler` calls
-  `AgentInitializer` and `AgentConversationTurnInputComposer` as steps. A named step hides a decision
-  or I/O. Do not add a class that only forwards to another class. A framework entry point, such as a
+- **One reason to change per class.** A small change to a responsibility that an orchestrator already
+  has stays in the orchestrator. When the orchestrator gets a new decision or new I/O, move it into a
+  named step. Do not add it as one more method of the orchestrator. Example: `BaseAgentRequestHandler`
+  calls `AgentInitializer` and `AgentConversationTurnInputComposer` as steps.
+  Do not add a class that only forwards to another class. A framework entry point, such as a
   connector function that hands the job to its handler, is exempt. (P3)
 - **Narrow surface, deep module.** Keep the public types and the extension points of one concept in
   one package per module. Make a type or a member public only when code in a different package calls

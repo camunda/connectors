@@ -5,6 +5,12 @@ runs LLM tool-calling loops inside BPMN processes. It ships in two flavors, an A
 service task) and an AI Agent Sub-process (on an ad-hoc sub-process), plus supporting infrastructure
 for tool calling, conversation memory, gateway tools (MCP, A2A), and event handling.
 
+Build the [smallest complete change](docs/implementation-rules.md#simplicity-first). Start with the
+class that already holds the responsibility. Follow the
+[architectural invariants](docs/design-guidelines.md#architectural-invariants). Add the tests that the
+[testing rules](docs/acceptance-testing.md) require, and keep them simple. Leave optional variants and
+unrelated cleanup out.
+
 ## Documentation
 
 Read before you act:
@@ -30,7 +36,8 @@ Read before you act:
 - Repo-wide build, commit, PR, CI, spotless, license and element-template conventions: the repo-root
   [`AGENTS.md`](../../AGENTS.md). They are not duplicated here.
 
-Update the docs in the same change as the code. After a doc change, run the [docs checks](#docs-checks).
+In the same change, update each doc that the change makes stale, per the
+[documentation rules](docs/documentation-rules.md). After a doc change, run the [docs checks](#docs-checks).
 
 ## Modules
 
