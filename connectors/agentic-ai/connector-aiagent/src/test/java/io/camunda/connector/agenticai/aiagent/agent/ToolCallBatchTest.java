@@ -104,8 +104,7 @@ class ToolCallBatchTest {
     assertThat(rejected)
         .isEqualTo(
             ToolCallBatch.Entry.from(
-                ToolCallResultContent.forRejectedToolCall(rejectedCall, completedAt),
-                List.of()));
+                ToolCallResultContent.forRejectedToolCall(rejectedCall, completedAt), List.of()));
     assertThat(rejected.result().content())
         .containsExactly(textContent("The tool 'unknownTool' does not exist."));
     assertThat(batch.entriesById().get("rejected-runtime")).isNotNull();

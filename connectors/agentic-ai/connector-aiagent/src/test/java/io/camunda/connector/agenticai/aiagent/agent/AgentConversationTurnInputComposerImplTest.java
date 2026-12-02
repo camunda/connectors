@@ -852,7 +852,14 @@ class AgentConversationTurnInputComposerImplTest {
   @Test
   void eventTurn_theSameDocumentTwiceWithDifferentMetadata_isOneBlockAndOneRegisteredDocument() {
     var config =
-        new AgentConfiguration(null, null, null, null, null, WAIT_FOR_TOOL_CALL_RESULTS, null);
+        new AgentConfiguration(
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
+            null,
+            null,
+            WAIT_FOR_TOOL_CALL_RESULTS,
+            null);
     var eventDoc = createDocument("event data", "application/pdf", "event.pdf");
     var reference = (CamundaDocumentReference) eventDoc.reference();
     var sameDocWithOtherMetadata =

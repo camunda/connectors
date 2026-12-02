@@ -75,7 +75,13 @@ class ToolCallResultsInputBuilderTest {
             .toList();
     final var calls =
         entries.stream()
-            .map(entry -> new ToolCall(entry.result().id(), entry.result().name(), Map.of()))
+            .map(entry -> {
+              final var id = entry.result().id();
+              final var name = entry.result().name();
+              assertThat(id).isNotNull();
+              assertThat(name).isNotNull();
+              return new ToolCall(id, name, Map.of());
+            })
             .toList();
     return handling.toolCallResultsInput(context, ToolCallBatch.of(calls).withEntries(entries));
   }
