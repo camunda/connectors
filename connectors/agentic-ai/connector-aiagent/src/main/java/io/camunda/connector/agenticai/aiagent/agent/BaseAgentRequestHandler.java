@@ -6,6 +6,8 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
+import static java.util.Objects.requireNonNull;
+
 import io.camunda.client.api.command.AgentInstanceUpdateStatus;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.DeferConversation;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.DiscoverTools;
@@ -42,6 +44,7 @@ import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocument
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageUtil;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
@@ -110,6 +113,7 @@ public abstract class BaseAgentRequestHandler<
 
   @Override
   public R handleRequest(final C executionContext) {
+    requireResponseSchemaWithinLimits(executionContext.configuration());
     return switch (agentInitializer.initializeAgent(executionContext)) {
       case DiscoverTools(var agentContext, var toolDiscoveryToolCalls) -> {
         LOGGER.debug(
@@ -127,6 +131,24 @@ public abstract class BaseAgentRequestHandler<
         yield converse(executionContext, agentContext, toolCallResults);
       }
     };
+  }
+
+  /**
+   * Checks the response JSON schema, if the response format has one.
+   *
+   * @throws ConnectorException with code {@code RESPONSE_SCHEMA_INVALID} when the schema is over
+   *     the limits of {@link SchemaLimits#requireWithinLimits}
+   */
+  private static void requireResponseSchemaWithinLimits(AgentConfiguration configuration) {
+    final var response = configuration.response();
+    if (response != null
+        && response.format() instanceof JsonResponseFormatConfiguration json
+        && json.hasSchema()) {
+      SchemaLimits.requireWithinLimits(
+          AgentErrorCodes.ERROR_CODE_RESPONSE_SCHEMA_INVALID,
+          "The response JSON schema",
+          requireNonNull(json.schema()));
+    }
   }
 
   private R converse(
