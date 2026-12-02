@@ -12,6 +12,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -137,5 +139,35 @@ class JsonSchemaLimitsTest {
                         assertThat(e.getMessage())
                             .isEqualTo(
                                 "The schema is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema.")));
+  }
+
+  @Test
+  void acceptsAJavaTimeValueInASchemaWithinTheLimits() {
+    final var schema =
+        Map.<String, Object>of(
+            "type",
+            "string",
+            "default",
+            LocalDate.of(2026, 12, 2),
+            "enum",
+            List.of(Duration.ofMinutes(5), OffsetDateTime.parse("2026-12-02T10:15:30+01:00")));
+
+    assertThatCode(() -> JsonSchemaLimits.requireWithinLimits(SUBJECT, schema))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  void rejectsASchemaWithJavaTimeValuesThatIsLargerThanTheLimit() {
+    final var schema =
+        Map.<String, Object>of(
+            "default", LocalDate.of(2026, 12, 2), "description", "a".repeat(262_144));
+
+    assertThatThrownBy(() -> JsonSchemaLimits.requireWithinLimits(SUBJECT, schema))
+        .isInstanceOfSatisfying(
+            IllegalArgumentException.class,
+            e ->
+                assertThat(e.getMessage())
+                    .isEqualTo(
+                        "The schema is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema."));
   }
 }
