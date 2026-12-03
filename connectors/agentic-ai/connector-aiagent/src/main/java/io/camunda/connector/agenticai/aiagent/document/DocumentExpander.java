@@ -87,9 +87,9 @@ public class DocumentExpander {
    * "Content of the documents from the tool results above (added by the system):" and holds the
    * marker of each such document with the delivery {@code content}, once, in the order of the first
    * marker. The derived message is in the stored form; its id is derived from the id of the first
-   * result of its tool call result message, so it is the same in every job; a message whose first
-   * result has no id gets a random id. It is the one builder of derived messages, for the expansion
-   * and for the history view.
+   * result of its tool call result message, so it is the same in every job ({@link
+   * #derivedMessageId}). It is the one builder of derived messages, for the expansion and for the
+   * history view.
    */
   public List<Message> withDerivedMessages(List<Message> messages) {
     final var withDerived = new ArrayList<Message>(messages.size());
