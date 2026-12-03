@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
@@ -194,7 +195,8 @@ class A2aSdkClientFactoryTest {
   @NullSource
   @ValueSource(strings = {"bearer", "api-key"})
   void passesCorrectParametersToClientConfigBuilderWithPushNotification(String authScheme) {
-    String credentials = authScheme != null ? "test-credentials-" + authScheme : null;
+    String credentials =
+        authScheme != null ? "test-credentials-" + authScheme : castToNonNull(null);
     List<String> authSchemes = authScheme != null ? List.of(authScheme) : List.of();
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =

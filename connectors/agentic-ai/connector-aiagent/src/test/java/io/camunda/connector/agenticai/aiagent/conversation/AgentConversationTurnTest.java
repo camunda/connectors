@@ -56,7 +56,9 @@ class AgentConversationTurnTest {
             null);
     var byId = turn.toolCallsById();
     assertThat(byId).containsOnlyKeys("abcdef", "fedcba");
-    assertThat(byId.get("abcdef").arguments()).containsEntry("location", "MUC");
+    final var toolCall = byId.get("abcdef");
+    assertThat(toolCall).isNotNull();
+    assertThat(toolCall.arguments()).containsEntry("location", "MUC");
   }
 
   @Test

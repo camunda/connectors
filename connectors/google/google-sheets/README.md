@@ -10,6 +10,26 @@ mvn clean package
 
 ## API
 
+### Service account key
+
+Any operation can authenticate with the JSON key of a Google service account:
+
+```json
+{
+  "authentication": {
+    "authType": "service_account",
+    "serviceAccountKey": "{{secrets.GSHEETS_SERVICE_ACCOUNT_KEY}}"
+  }
+}
+```
+
+Share each spreadsheet the connector should access with the service account's email address as Editor.
+Domain-wide delegation is not supported.
+
+**Create spreadsheet does not work with a service account.** The request fails with
+`403 The caller does not have permission`. Use a bearer token or refresh token for that operation, or create the
+spreadsheet yourself and share it with the service account.
+
 ### Create spreadsheet
 
 #### Input with bearer token

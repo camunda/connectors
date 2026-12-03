@@ -11,7 +11,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
@@ -29,7 +28,10 @@ import java.util.List;
 
 /**
  * Expands the {@link AgentDocumentContent document blocks} of the conversation into the form the
- * chat model providers see, so that no provider has document specific code.
+ * chat model providers see, so that no provider has document specific code. It expands the
+ * conversation of an agent instance that tracks its documents; the document handling of an instance
+ * that does not track them ({@code UntrackedDocumentHandling}) hands the messages to the model as
+ * they are.
  *
  * <p>The persisted form of a document is its block only; the document is restored from the agent
  * documents. In a user message the model gets the handle text of every block and the document
@@ -52,20 +54,16 @@ public class DocumentExpander {
   }
 
   /**
-   * The snapshot the model is called with: for an agent instance that tracks its documents the
-   * messages are expanded, for one that does not they are left as they are.
+   * The snapshot the model is called with: the messages of {@code snapshot} expanded with {@code
+   * documents}, see {@link #expandMessages}.
    *
+   * @param documents the documents of the agent, which resolve the document blocks
    * @param documentFactory the document factory of the job, which restores the documents in the
    *     document store of the physical tenant of the job
    */
   public ConversationSnapshot expand(
-      ConversationSnapshot snapshot, DocumentHandling handling, DocumentFactory documentFactory) {
-    return switch (handling) {
-      case DocumentHandling.Untracked ignored -> snapshot;
-      case DocumentHandling.Tracked tracked ->
-          snapshot.withMessages(
-              expandMessages(snapshot.messages(), tracked.documents(), documentFactory));
-    };
+      ConversationSnapshot snapshot, AgentDocuments documents, DocumentFactory documentFactory) {
+    return snapshot.withMessages(expandMessages(snapshot.messages(), documents, documentFactory));
   }
 
   /**

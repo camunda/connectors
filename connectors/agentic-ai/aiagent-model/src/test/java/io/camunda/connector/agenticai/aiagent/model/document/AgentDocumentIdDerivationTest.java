@@ -94,8 +94,9 @@ class AgentDocumentIdDerivationTest {
 
     for (final var document : documents) {
       assertThatThrownBy(() -> AgentDocumentId.of(document))
-          .isInstanceOf(UnsupportedDocumentReferenceException.class)
-          .isInstanceOf(IllegalArgumentException.class);
+          .isInstanceOfSatisfying(
+              UnsupportedDocumentReferenceException.class,
+              e -> assertThat(e.getErrorCode()).isEqualTo("UNSUPPORTED_DOCUMENT_REFERENCE"));
       assertThatThrownBy(() -> AgentDocumentId.of(document.reference()))
           .isInstanceOf(UnsupportedDocumentReferenceException.class);
     }

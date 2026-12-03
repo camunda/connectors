@@ -66,16 +66,16 @@ batched `update()` mechanism).
   own `type` = `camunda.agenticai.document`) and is never joined with other content, the same object `DocumentExpander`
   renders for the model, so a consumer can render it as a card. Where a document enters the conversation (the user prompt, an
   event, a tool result, also a tool result that is only a document) the handle is followed by a `DOCUMENT` block (the
-  chip). An object with documents in it is reported as the object with the handle objects nested, followed by the chips.
+  document block). An object with documents in it is reported as the object with the handle objects nested, followed by the document blocks.
   When a document reported as a `DOCUMENT` block has no file name, the reported metadata carries the agent document id
-  (`doc_…`) as the file name, so the chip shows the id the handle shows; the document and its stored reference are not changed. A
+  (`doc_…`) as the file name, so the document block shows the id the handle shows; the document and its stored reference are not changed. A
   text is reported as it is, also when it holds a handle. The answer of `c8__load_document` is the one text block the agent
   writes, which a consumer shows as the first block of the result. The message that follows the tool results is reported as
-  its preamble text and, per delivered document, the handle object and its chip.
-  `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take the `HistoryDocuments` of the job (the document
-  handling of the agent instance and the document factory of the job): the document handling decides what the history
-  shows, and the agent documents of a `Tracked` instance are what the handles are expanded with. An
-  `Untracked` agent instance reports texts as they are.
+  its preamble text and, per delivered document, the handle object and its document block.
+  `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take the `HistoryDocuments` of the job (whether the
+  agent instance tracks its documents, its agent documents and the document restorer of the job): whether the instance
+  tracks its documents decides what the history shows, and the agent documents of an instance that tracks them are what
+  the handles are expanded with. An agent instance that does not track its documents reports texts as they are.
 - An `ASSISTANT` item's content blocks preserve the order the model produced them in because
   `AgentInstanceHistoryMapper.assistantContent` maps the source list directly. An assistant message
   with neither text/object/etc.

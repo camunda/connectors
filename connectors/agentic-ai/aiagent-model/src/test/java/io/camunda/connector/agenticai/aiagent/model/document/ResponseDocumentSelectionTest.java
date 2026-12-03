@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.model.document;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -47,9 +48,9 @@ class ResponseDocumentSelectionTest {
 
   @Test
   void rejectsAMissingKeyOrDocument() {
-    assertThatThrownBy(() -> new ResponseDocumentSelection(null, DOCUMENT, null))
+    assertThatThrownBy(() -> new ResponseDocumentSelection(castToNonNull(null), DOCUMENT, null))
         .isInstanceOf(NullPointerException.class);
-    assertThatThrownBy(() -> new ResponseDocumentSelection("a", null, null))
+    assertThatThrownBy(() -> new ResponseDocumentSelection("a", castToNonNull(null), null))
         .isInstanceOf(NullPointerException.class);
   }
 

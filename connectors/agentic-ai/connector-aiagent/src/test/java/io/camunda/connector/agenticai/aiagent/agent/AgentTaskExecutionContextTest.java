@@ -177,7 +177,8 @@ class AgentTaskExecutionContextTest {
         .thenReturn(
             new AgentTaskResponseConfiguration(
                 new JsonResponseFormatConfiguration(
-                    Map.of("type", "string", "description", "a".repeat(262_144)), null),
+                    Map.of("type", "string", "description", "a".repeat(262_144)),
+                    JsonResponseFormatConfiguration.DEFAULT_SCHEMA_NAME),
                 null));
 
     assertThatThrownBy(this::newExecutionContext)

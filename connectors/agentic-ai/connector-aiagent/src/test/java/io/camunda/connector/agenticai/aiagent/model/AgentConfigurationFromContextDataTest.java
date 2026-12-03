@@ -49,7 +49,9 @@ class AgentConfigurationFromContextDataTest {
   @Test
   void buildsTheConfigurationFromTheContextDataWithoutToolDefinitions() {
     final var response =
-        response(new JsonResponseFormatConfiguration(Map.of("type", "string"), null));
+        response(
+            new JsonResponseFormatConfiguration(
+                Map.of("type", "string"), JsonResponseFormatConfiguration.DEFAULT_SCHEMA_NAME));
 
     assertThat(fromContextData(response))
         .isEqualTo(
@@ -70,7 +72,8 @@ class AgentConfigurationFromContextDataTest {
     final var response =
         response(
             new JsonResponseFormatConfiguration(
-                Map.of("type", "string", "description", "a".repeat(262_144)), null));
+                Map.of("type", "string", "description", "a".repeat(262_144)),
+                JsonResponseFormatConfiguration.DEFAULT_SCHEMA_NAME));
 
     assertThatThrownBy(() -> fromContextData(response))
         .isInstanceOfSatisfying(
@@ -89,7 +92,10 @@ class AgentConfigurationFromContextDataTest {
     for (int level = 1; level < 65; level++) {
       schema = Map.of("type", "array", "items", schema);
     }
-    final var response = response(new JsonResponseFormatConfiguration(schema, null));
+    final var response =
+        response(
+            new JsonResponseFormatConfiguration(
+                schema, JsonResponseFormatConfiguration.DEFAULT_SCHEMA_NAME));
 
     assertThatThrownBy(() -> fromContextData(response))
         .isInstanceOfSatisfying(
@@ -108,14 +114,19 @@ class AgentConfigurationFromContextDataTest {
     final var response =
         response(
             new JsonResponseFormatConfiguration(
-                Map.of("type", "string", "description", "a".repeat(262_144 - overhead)), null));
+                Map.of("type", "string", "description", "a".repeat(262_144 - overhead)),
+                JsonResponseFormatConfiguration.DEFAULT_SCHEMA_NAME));
 
     assertThatCode(() -> fromContextData(response)).doesNotThrowAnyException();
   }
 
   @Test
   void acceptsAJsonResponseFormatWithoutASchema() {
-    assertThatCode(() -> fromContextData(response(new JsonResponseFormatConfiguration(null, null))))
+    assertThatCode(() ->
+            fromContextData(
+                response(
+                    new JsonResponseFormatConfiguration(
+                        null, JsonResponseFormatConfiguration.DEFAULT_SCHEMA_NAME))))
         .doesNotThrowAnyException();
   }
 

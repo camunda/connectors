@@ -47,14 +47,6 @@ public class CustomJdkA2AHttpClient implements A2AHttpClient {
 
   private final HttpClient httpClient;
 
-  public CustomJdkA2AHttpClient() {
-    this(
-        HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_2)
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build());
-  }
-
   public CustomJdkA2AHttpClient(HttpClient httpClient) {
     this.httpClient = httpClient;
   }

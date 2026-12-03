@@ -26,7 +26,7 @@ class VertexAISupplierTest {
   public void setUp() {
     geminiRequest = new GeminiRequest();
     geminiRequest.setAuthentication(
-        new Authentication(AuthenticationType.BEARER, "barer", "", "", ""));
+        new Authentication(AuthenticationType.BEARER, "barer", "", "", "", null));
     geminiRequest.setInput(getGeminiRequestData());
   }
 
