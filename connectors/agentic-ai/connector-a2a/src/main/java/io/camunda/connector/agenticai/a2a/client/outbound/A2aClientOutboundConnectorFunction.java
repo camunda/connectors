@@ -37,7 +37,8 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
           id = "connection",
           label = "HTTP Connection",
           tooltip =
-              "Configure the HTTP connection to the remote A2A server for retrieving the Agent Card."),
+              "Configure the HTTP connection to the remote A2A server for retrieving the Agent Card.",
+          openByDefault = true),
       @ElementTemplate.PropertyGroup(
           id = "authentication",
           label = "Authentication",
@@ -47,8 +48,9 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
           id = "connectorMode",
           label = "Connector mode",
           tooltip =
-              "Select how this connector is used. When the connector is used as an AI agent tool, select the <code>AI Agent tool</code> mode."),
-      @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
+              "Select how this connector is used. When the connector is used as an AI agent tool, select the <code>AI Agent tool</code> mode.",
+          openByDefault = true),
+      @ElementTemplate.PropertyGroup(id = "operation", label = "Operation", openByDefault = true),
       @ElementTemplate.PropertyGroup(
           id = "advanced",
           label = "Advanced",

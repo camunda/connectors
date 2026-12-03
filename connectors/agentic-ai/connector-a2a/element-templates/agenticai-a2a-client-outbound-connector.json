@@ -19,7 +19,8 @@
   "groups" : [ {
     "id" : "connection",
     "label" : "HTTP Connection",
-    "tooltip" : "Configure the HTTP connection to the remote A2A server for retrieving the Agent Card."
+    "tooltip" : "Configure the HTTP connection to the remote A2A server for retrieving the Agent Card.",
+    "openByDefault" : true
   }, {
     "id" : "authentication",
     "label" : "Authentication",
@@ -27,10 +28,12 @@
   }, {
     "id" : "connectorMode",
     "label" : "Connector mode",
-    "tooltip" : "Select how this connector is used. When the connector is used as an AI agent tool, select the <code>AI Agent tool</code> mode."
+    "tooltip" : "Select how this connector is used. When the connector is used as an AI agent tool, select the <code>AI Agent tool</code> mode.",
+    "openByDefault" : true
   }, {
     "id" : "operation",
-    "label" : "Operation"
+    "label" : "Operation",
+    "openByDefault" : true
   }, {
     "id" : "advanced",
     "label" : "Advanced",
