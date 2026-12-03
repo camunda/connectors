@@ -175,6 +175,11 @@ that caused it.
    - On a backport: each `stable/*` branch the fix reaches. A process on 8.10 keeps its behavior after
      the backport to `stable/8.10`, unless that behavior is the bug the fix corrects.
 
+   A breaking change breaks something that the baseline has. What `main` added since the baseline, also in an alpha
+   release, is not in the baseline: a change to it is not a breaking change and needs no entry in
+   [`docs/breaking-changes.md`](breaking-changes.md). Look for the type, property, error code or format by name on the
+   baseline branch, not by path: the module layout of `main` can differ from the baseline.
+
    In this module:
    - A new element template field is optional. It has no default value, or a default value that keeps
      the current behavior. This also applies to a field in a new optional object.

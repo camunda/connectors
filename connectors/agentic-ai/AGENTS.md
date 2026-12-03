@@ -287,7 +287,9 @@ Before claiming a change is complete:
 - [ ] The change follows the [implementation rules](docs/implementation-rules.md).
 - [ ] Documentation updated per the [documentation rules](docs/documentation-rules.md).
 - [ ] Each Javadoc and each document that names a changed method agrees with the code at the last commit of the PR.
-- [ ] Breaking changes to a public SPI (`aiagent-api`, `aiagent-model`, the LangChain4j bridge) and to defaults, limits, configuration properties and public formats are recorded in [`docs/breaking-changes.md`](docs/breaking-changes.md).
+- [ ] Breaking changes to a public SPI (`aiagent-api`, `aiagent-model`, the LangChain4j bridge) and to defaults, limits,
+  configuration properties and public formats, by the baseline of [domain rule 1](docs/implementation-rules.md#domain-rules),
+  are recorded in [`docs/breaking-changes.md`](docs/breaking-changes.md).
   The [API compatibility check](../../docs/api-compatibility.md) states from when it gates `aiagent-api`
   and `aiagent-model`. Accept a break that it reports in the module's `api-changes.json` with a link to
   its `breaking-changes.md` anchor.
