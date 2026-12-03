@@ -131,10 +131,13 @@ final class TrackedDocumentHandling implements DocumentHandling {
    * markers becomes the object with the handle objects in place; a literal becomes the object it
    * wraps. In an item, each block that holds handles is followed by the document blocks of its
    * documents, one per document, in the order of their first handle in that block. A handle whose
-   * id the agent does not know is the id-only handle and has no document block. The view does not
-   * depend on where the expansion puts the content of a document. The derived messages of the
-   * expansion ({@link DocumentExpander#withDerivedMessages}) follow their tool call result message,
-   * with their own view.
+   * id the agent does not know is the id-only handle and has no document block. Only a handle that
+   * the view writes for a marker is followed by a document block: a handle in incoming data, such
+   * as a handle that the model puts in a tool argument that is not a document parameter and that
+   * the tool returns, is data and shows as it arrived, without a document block, also when the
+   * agent knows its id. The view does not depend on where the expansion puts the content of a
+   * document. The derived messages of the expansion ({@link DocumentExpander#withDerivedMessages})
+   * follow their tool call result message, with their own view.
    */
   @Override
   public List<Message> historyView(

@@ -208,7 +208,10 @@ renderer or setting.
 A history item holds no marker. A consumer recognizes a handle by its `type` (`camunda.agenticai.documentHandle`). The
 `id` is opaque, and a document block has no field for it. In an item, each block that holds handles is followed by the
 document blocks of its documents, one per document, in the order of their first handle in that block. A handle whose id
-the agent does not know (its stored conversation and its agent context are out of step) has no document block. A typed
+the agent does not know (its stored conversation and its agent context are out of step) has no document block. Only a
+handle that the agent writes for a document of its own is followed by its document block. A handle in incoming data is
+data: a handle that the model puts in a tool argument that is not a document parameter, and that the tool returns, is
+shown as it arrived, without a document block, also when the agent knows its id. A typed
 link between a handle and its document block is a request to the engine and Operate, not part of this decision.
 
 ### Rejected options

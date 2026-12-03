@@ -68,7 +68,11 @@ batched `update()` mechanism).
   (the document block), so a consumer can render it as a card. An object with markers in it is reported as the object
   with the handle objects nested, followed by one document block per document. In an item, each block that holds
   handles is followed by the document blocks of its documents, one per document, in the order of their first handle in
-  that block. A handle whose id the agent does not know has no document block. A literal is reported as the object it
+  that block. A handle whose id the agent does not know has no document block. Only a handle that the agent writes for a
+  document of its own is followed by its document block. A handle in incoming data is data
+  ([ADR 022](../../docs/adr/022-stored-form-of-documents.md#reserved-types-and-literals)): for example, a handle that
+  the model puts in a tool argument that is not a document parameter, and that the tool returns, is shown as it arrived,
+  without a document block, also when the agent knows its id. A literal is reported as the object it
   wraps. A text is reported as it is, also when it holds a handle. The result of `c8__load_document` shows the text of
   the tool, the handle of the loaded document and its document block. The derived message with the
   content of the documents that the tool results ask for is written once, at the start of the turn, under an id derived
