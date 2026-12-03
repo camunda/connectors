@@ -120,7 +120,7 @@ as a tool call error. The agent sets it on the result of a rejected call and on 
 (`ToolCallResultContent.asToolCallError`), and does not set it on the result of a process tool or of a cancelled call.
 `ToolCallResultContent.isToolCallError` reads it: only the boolean `true` counts as flagged. The property is stored as a
 top-level key of the result, like `interrupted`, so the in-process, Camunda document and AWS AgentCore stores keep it,
-and an older result without it reads as not flagged. See [ADR 021](../../docs/adr/021-flag-failed-tool-call-results-with-a-result-property.md).
+and an older result without it reads as not flagged. See [ADR 022](../../docs/adr/022-flag-failed-tool-call-results-with-a-result-property.md).
 
 The sealed `Content` model gained two additive members alongside the existing `TextContent` /
 `DocumentContent` / `ObjectContent`:
