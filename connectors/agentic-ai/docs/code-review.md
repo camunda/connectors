@@ -118,7 +118,7 @@ number:
 
 The path rules in [`.github/pr-review-agent/agentic-ai.yml`](../../../.github/pr-review-agent/agentic-ai.yml), the
 source of truth, also require a human, whatever the review finds: released element templates, element template
-migration recipes, the main sources and docs of `aiagent-api` and `aiagent-model`, `api-changes.json`,
+migration recipes, the main sources, docs and `pom.xml` of `aiagent-api` and `aiagent-model`, `api-changes.json`, `api-baseline-*.json`,
 `breaking-changes.md`, the rule documents (the module `AGENTS.md`, `implementation-rules.md`, `design-guidelines.md`,
 `target-architecture.md`, `code-review.md`, `acceptance-testing.md`, `review-rubric.md`), the other `AGENTS.md` and `CLAUDE.md` files of both directories, and
 authentication, credential and outbound proxy code.
