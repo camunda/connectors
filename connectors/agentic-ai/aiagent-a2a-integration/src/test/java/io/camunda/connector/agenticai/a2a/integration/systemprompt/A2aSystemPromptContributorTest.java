@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.a2a.integration.systemprompt;
 
 import static io.camunda.connector.agenticai.a2a.client.common.A2aConstants.PROPERTY_A2A_CLIENTS;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -33,7 +34,7 @@ class A2aSystemPromptContributorTest {
     A2aSystemPromptContributor contributor = newA2aSystemPromptContributor();
     var agentContext = contextWithProperties(Map.of(PROPERTY_A2A_CLIENTS, List.of("RemoteAgent")));
 
-    String result = contributor.contribute(null, agentContext);
+    String result = contributor.contribute(castToNonNull(null), agentContext);
 
     assertThat(result).isNotNull();
     assertThat(result).contains("A2A Remote Agent Interaction Guide");
@@ -45,7 +46,7 @@ class A2aSystemPromptContributorTest {
     A2aSystemPromptContributor contributor = newA2aSystemPromptContributor();
     var agentContext = contextWithProperties(properties);
 
-    String result = contributor.contribute(null, agentContext);
+    String result = contributor.contribute(castToNonNull(null), agentContext);
 
     assertThat(result).isNull();
   }

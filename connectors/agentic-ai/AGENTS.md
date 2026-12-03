@@ -5,6 +5,12 @@ runs LLM tool-calling loops inside BPMN processes. It ships in two flavors, an A
 service task) and an AI Agent Sub-process (on an ad-hoc sub-process), plus supporting infrastructure
 for tool calling, conversation memory, gateway tools (MCP, A2A), and event handling.
 
+Build the [smallest complete change](docs/implementation-rules.md#simplicity-first). Start with the
+class that already holds the responsibility. Follow the
+[architectural invariants](docs/design-guidelines.md#architectural-invariants). Add the tests that the
+[testing rules](docs/acceptance-testing.md) require, and keep them simple. Leave optional variants and
+unrelated cleanup out.
+
 ## Documentation
 
 Read before you act:
@@ -30,7 +36,8 @@ Read before you act:
 - Repo-wide build, commit, PR, CI, spotless, license and element-template conventions: the repo-root
   [`AGENTS.md`](../../AGENTS.md). They are not duplicated here.
 
-Update the docs in the same change as the code. After a doc change, run the [docs checks](#docs-checks).
+In the same change, update each doc that the change makes stale, per the
+[documentation rules](docs/documentation-rules.md). After a doc change, run the [docs checks](#docs-checks).
 
 ## Modules
 
@@ -52,6 +59,7 @@ The module is split into Maven modules with a fixed dependency direction
 | `agentic-ai-bundle` | none (`pom` packaging) | All connectors and gateway tool integrations, for runtimes | aiagent, ad-hoc tools schema, MCP and A2A connectors and integrations |
 | `agentic-ai-archunit-tests` | none (test-only) | Architecture tests for the modules above, not shipped | all modules, in test scope |
 | `agentic-ai-docs-lint` | `docslint` | Checks that keep the docs in step with the modules and the code, not shipped | none |
+| `agentic-ai-test-support` | `testsupport` | Test helpers for the tests of the modules above, not shipped | none |
 
 Client connectors never depend on AI Agent code, and `connector-aiagent` never depends on the clients
 or integrations. Package roots are relative to `io.camunda.connector.agenticai`;
@@ -67,7 +75,7 @@ modules depend on the connector modules they test instead (see the
 
 `agentic-ai-archunit-tests` holds the ArchUnit rules for the production classes of all modules (see its
 [README](agentic-ai-archunit-tests/README.md#key-types)). The class Javadoc of each architecture test describes what it checks.
-They skip `agentic-ai-docs-lint` on purpose, because it supports development only and is not deployed.
+They skip `agentic-ai-docs-lint` and `agentic-ai-test-support` on purpose, because they support development only and are not deployed.
 
 - `PackageCyclesArchTest` allows the package cycles in `KNOWN_CYCLES`. When you break a cycle, delete its entry;
   never add one.
@@ -193,25 +201,28 @@ High-frequency traps (detail behind each link):
   [`agentic-loop.md`](docs/architecture/agentic-loop.md#job-completion--the-heart-of-the-distributed-loop).
 - **Events have `id = null`**: tool-call results without an id are event results.
   [`agentic-loop.md`](docs/architecture/agentic-loop.md#event-handling).
-- **Agent instance features gate behavior per instance**: never add one to an existing context. Resolve
-  `AgentContext.documentHandling()` (`Untracked` or `Tracked`) as
-  [Decide a mode once per step](docs/implementation-rules.md#code-design) says. Gate a new public format or persisted
-  state on an agent instance feature and keep the legacy path covered by `LegacyDocumentConversationTest`; tool call admission is the
-  one exception. [`data-model.md`](aiagent-model/docs/data-model.md), [ADR 016](docs/adr/016-runtime-tools.md),
-  [ADR 018](docs/adr/018-document-flow.md).
+- **Agent instance features gate behavior per instance**: never add one to an existing context. Whether an instance
+  tracks its documents (`AgentContext.tracksDocuments()`) is fixed when it is created. The request handler resolves the
+  `DocumentHandling` of the instance once per job (`DocumentHandlingResolver`), and the steps call it instead of reading
+  the fact. The agent instance history gets the fact through `HistoryDocuments`, which the request handler builds from
+  the agent context. Gate a new public format or persisted state on an agent instance feature and keep the legacy path
+  covered by `LegacyDocumentConversationTest`; tool call admission is the one exception.
+  [`data-model.md`](aiagent-model/docs/data-model.md), [ADR 016](docs/adr/016-runtime-tools.md),
+  [ADR 018](docs/adr/018-document-flow.md), [ADR 021](docs/adr/021-document-handling-per-agent-instance.md).
 - **Tool calls are admitted once, for every agent instance**: `ToolCallAdmission` sets `ToolCall.kind` and
   `ToolCall.rejection`; nothing computes them again, every conversation store keeps both, and a rejected call is never
   executed. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
   [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [ADR 016](docs/adr/016-runtime-tools.md).
-- **Documents are persisted as references and expanded for the model**: a `Tracked` instance stores document blocks
-  that `DocumentExpander` expands after the window, and accepts only Camunda documents. A provider never receives an
-  `AgentDocumentContent`: every provider content converter fails with `UnexpandedAgentDocumentException` on one. Name
-  new document types per [document type naming](aiagent-model/docs/data-model.md#document-type-naming). Details:
+- **Documents are persisted as references and expanded for the model**: an instance that tracks its documents stores
+  document blocks that `DocumentExpander` expands after the window, and accepts only Camunda documents, checked in one
+  step (`AgentDocument.ingest`). A provider never receives an `AgentDocumentContent`: every provider content converter
+  fails with `UnexpandedAgentDocumentException` on one. Name new document types per [document type
+  naming](aiagent-model/docs/data-model.md#document-type-naming). Details:
   [`data-model.md`](aiagent-model/docs/data-model.md),
   [`extension-points.md`](docs/architecture/extension-points.md#document-extraction-from-tool-call-results),
   [`conversation-memory.md`](connector-aiagent/docs/conversation-memory.md#agentconversation-conversationsnapshot--messagewindowfilter),
-  [`agent-instance.md`](connector-aiagent/docs/agent-instance.md#conversation-history-items),
-  [ADR 018](docs/adr/018-document-flow.md).
+  [`agent-instance.md`](connector-aiagent/docs/agent-instance.md#conversation-history-items), [ADR
+  018](docs/adr/018-document-flow.md).
 - **`Message.id()` is random per construction**: two freshly built messages with equal content always have different
   ids, so a test that compares an independently built expected message fails on `id`. A persisted and reloaded message
   keeps its own id.
@@ -252,9 +263,10 @@ All production code is `@NullMarked` via per-package `package-info.java`: every 
 ### ErrorProne
 
 <!-- docs-lint: allow-names Generated: annotation emitted by record-builder in generated sources -->
-ErrorProne warnings fail the `main` compilation (`-Werror`); generated classes (annotated `@Generated`)
+ErrorProne warnings fail the `main` and the test compilation (`-Werror`); generated classes (annotated `@Generated`)
 are skipped. Fix a finding, or suppress it with `@SuppressWarnings("<CheckName>")`
-on the narrowest scope plus a comment stating why. Test code is not checked.
+on the narrowest scope plus a comment stating why. NullAway checks test code too. A test that passes `null` on purpose,
+to check validation or an absent value, wraps it in `TestNulls.castToNonNull(null)` (`agentic-ai-test-support`, in test scope).
 
 ### Definition of Done
 
@@ -273,7 +285,7 @@ Before claiming a change is complete:
 - [ ] The change follows the [implementation rules](docs/implementation-rules.md).
 - [ ] Documentation updated per the [documentation rules](docs/documentation-rules.md).
 - [ ] Each Javadoc and each document that names a changed method agrees with the code at the last commit of the PR.
-- [ ] Breaking changes for extension developers are recorded in [`docs/breaking-changes.md`](docs/breaking-changes.md).
+- [ ] Breaking changes to a public SPI (`aiagent-api`, `aiagent-model`, the LangChain4j bridge) and to defaults, limits, configuration properties and public formats are recorded in [`docs/breaking-changes.md`](docs/breaking-changes.md).
   The [API compatibility check](../../docs/api-compatibility.md) states from when it gates `aiagent-api`
   and `aiagent-model`. Accept a break that it reports in the module's `api-changes.json` with a link to
   its `breaking-changes.md` anchor.

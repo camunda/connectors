@@ -80,7 +80,9 @@ class AgenticAiDocsSmokeTest {
       })
   void staleReferencesAreFoundInEveryDocRoot(final String path) throws IOException {
     write(path, DEFECTS);
-    final String dir = Path.of(path).getParent().toString();
+    final var parent = Path.of(path).getParent();
+    assertThat(parent).isNotNull();
+    final String dir = parent.toString();
 
     final DocsLint lint = lint();
 

@@ -116,7 +116,7 @@ limitations under the License.</license.inlineheader>
          runtime by the <if> conditionals in logback-spring.xml, so it is pinned here. -->
     <version.janino>3.1.12</version.janino>
 
-    <version.aws-sdk2>2.59.15</version.aws-sdk2>
+    <version.aws-sdk2>2.59.16</version.aws-sdk2>
     <version.aws-lambda-java-events>3.16.1</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
 
@@ -128,7 +128,7 @@ limitations under the License.</license.inlineheader>
          Ref: https://nvd.nist.gov/vuln/detail/CVE-2026-9563 -->
     <version.parsson>1.1.9</version.parsson>
 
-    <version.google-api-client>2.9.2</version.google-api-client>
+    <version.google-api-client>2.9.3</version.google-api-client>
 
     <version.google-http-client>2.2.0</version.google-http-client>
 
@@ -139,7 +139,7 @@ limitations under the License.</license.inlineheader>
     <version.google-libraries-bom>26.94.0</version.google-libraries-bom>
     <version.google-api-services-sheets>v4-rev20261109-2.9.2</version.google-api-services-sheets>
     <!-- keep in sync with langchain4j-google-genai -->
-    <version.google-genai>2.6.0</version.google-genai>
+    <version.google-genai>2.7.0</version.google-genai>
     <!-- overrides the Google libraries BOM for the whole Vertex AI family -->
     <version.google-cloud-vertexai>1.52.0</version.google-cloud-vertexai>
     <version.jsr305>3.0.2</version.jsr305>
@@ -170,7 +170,7 @@ limitations under the License.</license.inlineheader>
          Ref: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf -->
     <version.dd-plist>1.31</version.dd-plist>
 
-    <version.microsoft-graph>6.74.0</version.microsoft-graph>
+    <version.microsoft-graph>6.75.0</version.microsoft-graph>
     <version.microsoft-kiota-abstraction>1.11.0</version.microsoft-kiota-abstraction>
     <version.microsoft-graph-core>3.6.6</version.microsoft-graph-core>
     <version.azure-identity>1.19.0</version.azure-identity>
@@ -184,7 +184,7 @@ limitations under the License.</license.inlineheader>
          version the other doesn't have, breaking dependency resolution. -->
     <version.bouncycastle-pkix>1.87</version.bouncycastle-pkix>
     <version.bouncycastle-prov>1.87</version.bouncycastle-prov>
-    <version.box-sdk>10.21.0</version.box-sdk>
+    <version.box-sdk>10.22.0</version.box-sdk>
 
     <version.sendGrid>4.10.3</version.sendGrid>
     <version.sendGrid-http-client>4.5.1</version.sendGrid-http-client>
@@ -1724,7 +1724,7 @@ release: bump both properties together in parent/pom.xml.
                 </execution>
               </executions>
               <configuration>
-                <excludeArtifacts>connector-runtime-bundle-saas,connector-runtime-bundle,connector-runtime-application,element-template-validator,agentic-ai-archunit-tests,agentic-ai-docs-lint</excludeArtifacts>
+                <excludeArtifacts>connector-runtime-bundle-saas,connector-runtime-bundle,connector-runtime-application,element-template-validator,agentic-ai-archunit-tests,agentic-ai-docs-lint,agentic-ai-test-support</excludeArtifacts>
               </configuration>
             </plugin>
           </plugins>

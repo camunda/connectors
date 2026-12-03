@@ -60,7 +60,8 @@ class ToolCallBatchTest {
             .id(call.id())
             .name(call.name())
             .content(List.of(textContent(text)))
-            .build());
+            .build(),
+        List.of());
   }
 
   private Document document(String name) {
@@ -97,13 +98,16 @@ class ToolCallBatchTest {
     assertThat(batch.unanswered()).containsExactly(FIRST_CALL, runtimeCall);
     assertThat(batch.entriesById()).containsOnlyKeys("rejected", "rejected-runtime");
     var rejected = batch.entriesById().get("rejected");
+    assertThat(rejected).isNotNull();
+    final var completedAt = rejected.result().completedAt();
+    assertThat(completedAt).isNotNull();
     assertThat(rejected)
         .isEqualTo(
             ToolCallBatch.Entry.from(
-                ToolCallResultContent.forRejectedToolCall(
-                    rejectedCall, rejected.result().completedAt())));
+                ToolCallResultContent.forRejectedToolCall(rejectedCall, completedAt), List.of()));
     assertThat(rejected.result().content())
         .containsExactly(textContent("The tool 'unknownTool' does not exist."));
+    assertThat(batch.entriesById().get("rejected-runtime")).isNotNull();
     assertThat(batch.entriesById().get("rejected-runtime").result().content())
         .containsExactly(textContent("The call is not allowed."));
   }
@@ -229,10 +233,10 @@ class ToolCallBatchTest {
                     objectContent(Map.of("file", nestedDocument))))
             .build();
 
-    var entry = ToolCallBatch.Entry.from(content);
+    var entry = ToolCallBatch.Entry.from(content, List.of());
 
     assertThat(entry.result()).isEqualTo(content);
-    assertThat(entry.documents()).containsExactly(directDocument, nestedDocument);
+    assertThat(entry.extractedDocuments()).containsExactly(directDocument, nestedDocument);
   }
 
   @Test
@@ -244,10 +248,10 @@ class ToolCallBatchTest {
             .content(List.of(textContent("text")))
             .build();
 
-    var entry = ToolCallBatch.Entry.from(content);
+    var entry = ToolCallBatch.Entry.from(content, List.of());
 
     assertThat(entry.result()).isEqualTo(content);
-    assertThat(entry.documents()).isEmpty();
+    assertThat(entry.extractedDocuments()).isEmpty();
   }
 
   @Test
@@ -263,7 +267,7 @@ class ToolCallBatchTest {
     var entry = ToolCallBatch.Entry.from(result, extractor);
 
     assertThat(entry.result()).isEqualTo(ToolCallResultContent.from(result));
-    assertThat(entry.documents()).containsExactly(document);
+    assertThat(entry.extractedDocuments()).containsExactly(document);
   }
 
   @Test
@@ -273,7 +277,7 @@ class ToolCallBatchTest {
     var entry = ToolCallBatch.Entry.from(result, extractor);
 
     assertThat(entry.result()).isEqualTo(ToolCallResultContent.from(result));
-    assertThat(entry.documents()).isEmpty();
+    assertThat(entry.extractedDocuments()).isEmpty();
   }
 
   @Test
@@ -289,7 +293,7 @@ class ToolCallBatchTest {
     var entry = ToolCallBatch.Entry.from(result, extractor);
 
     assertThat(entry.result()).isEqualTo(ToolCallResultContent.from(result));
-    assertThat(entry.documents()).containsExactly(document);
+    assertThat(entry.extractedDocuments()).containsExactly(document);
     verify(handler).extractDocuments(result);
     verifyNoMoreInteractions(handler);
   }
@@ -298,7 +302,7 @@ class ToolCallBatchTest {
   void anEntryNeedsAResultWithAnId() {
     var withoutId = ToolCallResultContent.builder().name("getWeather").build();
 
-    assertThatThrownBy(() -> ToolCallBatch.Entry.from(withoutId))
+    assertThatThrownBy(() -> ToolCallBatch.Entry.from(withoutId, List.of()))
         .isInstanceOf(NullPointerException.class);
   }
 }

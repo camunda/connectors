@@ -19,6 +19,7 @@ import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.http.HttpClient;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class AgenticAiHttpProxySupportTest {
@@ -40,7 +41,7 @@ class AgenticAiHttpProxySupportTest {
             .get()
             .requestPasswordAuthenticationInstance(
                 "proxy.example.com",
-                InetAddress.getByName("127.0.0.1"),
+                InetAddress.getByAddress(new byte[] {127, 0, 0, 1}),
                 8080,
                 "http",
                 "Proxy Authentication Required",
@@ -71,7 +72,7 @@ class AgenticAiHttpProxySupportTest {
             .get()
             .requestPasswordAuthenticationInstance(
                 "proxy.example.com",
-                InetAddress.getByName("127.0.0.1"),
+                InetAddress.getByAddress(new byte[] {127, 0, 0, 1}),
                 3128,
                 "http",
                 "Proxy Authentication Required",
@@ -149,8 +150,10 @@ class AgenticAiHttpProxySupportTest {
 
     assertThat(result).isPresent();
     var okHttpProxy = result.get();
-    assertThat(okHttpProxy.proxy())
-        .isEqualTo(new Proxy(Proxy.Type.HTTP, new InetSocketAddress("proxy.example.com", 8080)));
+    var proxyAddress = (InetSocketAddress) okHttpProxy.proxy().address();
+    assertThat(okHttpProxy.proxy().type()).isEqualTo(Proxy.Type.HTTP);
+    assertThat(proxyAddress.getHostString()).isEqualTo("proxy.example.com");
+    assertThat(proxyAddress.getPort()).isEqualTo(8080);
     assertThat(okHttpProxy.hasCredentials()).isFalse();
     assertThat(okHttpProxy.username()).isNull();
     assertThat(okHttpProxy.password()).isNull();
@@ -188,7 +191,7 @@ class AgenticAiHttpProxySupportTest {
   }
 
   private static ProxyConfiguration testProxyConfiguration(
-      String host, int port, String user, String password) {
+      String host, int port, @Nullable String user, @Nullable String password) {
     return protocol -> {
       if (ProxyConfiguration.SCHEME_HTTP.equals(protocol)
           || ProxyConfiguration.SCHEME_HTTPS.equals(protocol)) {

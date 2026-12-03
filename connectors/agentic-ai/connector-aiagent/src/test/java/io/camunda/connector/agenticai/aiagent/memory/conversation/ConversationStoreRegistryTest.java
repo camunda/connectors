@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.memory.conversation;
 
 import static io.camunda.connector.agenticai.TestPhysicalTenantClientSelectors.singleTenant;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
@@ -27,6 +28,7 @@ import io.camunda.connector.runtime.core.document.store.CamundaDocumentStore;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -140,7 +142,8 @@ class ConversationStoreRegistryTest {
     return new MemoryTemplateConfiguration(storageConfig, 10);
   }
 
-  private static AgentConfiguration configWithMemory(MemoryConfiguration memory) {
-    return new AgentConfiguration(null, null, null, memory, null, null, null);
+  private static AgentConfiguration configWithMemory(@Nullable MemoryConfiguration memory) {
+    return new AgentConfiguration(
+        castToNonNull(null), castToNonNull(null), castToNonNull(null), memory, null, null, null);
   }
 }

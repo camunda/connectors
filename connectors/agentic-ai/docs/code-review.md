@@ -42,10 +42,16 @@ These documents are the only rules. Do not invent rules. Read the parts that app
 1. **Reuse.** For each new type, method, helper, constant or converter, search for existing code with
    the same purpose. Search by the domain concept, then in sibling packages. If existing code does
    the job, or does it with a small change, report it with the `file:line` of the existing symbol.
-2. **Simplicity.** Find code that the issue or the request does not need: a speculative capability,
-   configuration nobody asked for, error handling for a value that types or validation already
-   exclude, an abstraction with one use, an interface that is neither an SPI nor a place where two or
-   more implementations exist today in production code.
+2. **Simplicity.** Find code, including test code, that the issue or the request does not need: a
+   speculative capability, configuration nobody asked for, error handling for a value that types or
+   validation already exclude, an abstraction that meets none of the criteria in
+   [Simplicity first](implementation-rules.md#simplicity-first), an interface that is neither an SPI
+   nor shared by two or more production implementations, or a test, fixture or helper that the
+   [testing rules](acceptance-testing.md) do not need. Apply P5 to each concept that the change adds.
+   For a simplicity finding, show a smaller alternative and the guarantees it keeps. Accept a direct
+   solution in the existing owner when it meets the requirement. Ask for extra variants, structure
+   or tests only when a requirement, an architectural invariant, a rule in these documents or a
+   reachable regression needs them.
 3. **Rules.** Check the change against each rule. Name the rule by its heading or its bold label, for
    example `Code design / Tell, don't ask` or `Domain rules / 3`.
 4. **Locations.** Check the list in `implementation-rules.md` under "Before you plan": both flavors,

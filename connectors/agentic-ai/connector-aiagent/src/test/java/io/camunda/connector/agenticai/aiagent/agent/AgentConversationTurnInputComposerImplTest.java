@@ -11,11 +11,13 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CA
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -57,11 +59,15 @@ import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
+import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentMetadataModel;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentReferenceModel;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,6 +79,7 @@ class AgentConversationTurnInputComposerImplTest {
 
   private AgentConversationTurnInputComposerImpl composer;
   private GatewayToolHandlerRegistry gatewayToolHandlers;
+  private DocumentHandlingResolver documentHandlingResolver;
 
   private final DocumentFactoryImpl documentFactory =
       new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
@@ -91,7 +98,8 @@ class AgentConversationTurnInputComposerImplTest {
           .conversation(InProcessConversationContext.builder("conv").build())
           .build();
   private static final AgentConfiguration CONFIG =
-      new AgentConfiguration(null, null, null, null, null, null, null);
+      new AgentConfiguration(
+          castToNonNull(null), castToNonNull(null), castToNonNull(null), null, null, null, null);
 
   @BeforeEach
   void setUp() {
@@ -100,11 +108,8 @@ class AgentConversationTurnInputComposerImplTest {
         .thenAnswer(inv -> inv.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any()))
         .thenReturn(java.util.Optional.empty());
-    composer =
-        new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers,
-            new ToolCallResultsInputBuilder(),
-            TestDocuments.objectHandleRenderer());
+    composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+    documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
   private CompositionResult resolve(
@@ -112,7 +117,17 @@ class AgentConversationTurnInputComposerImplTest {
       AgentContext agentContext,
       PreviousConversation history,
       AgentInput input) {
-    return composer.resolve(configuration, agentContext, history, input);
+    return composer.resolve(
+        configuration,
+        agentContext,
+        documentHandlingResolver.resolve(agentContext),
+        history,
+        input);
+  }
+
+  /** Assembles with the document handling of the agent instance of the turn, like the handler. */
+  private TurnInput assemble(CompositionResult.Ready ready) {
+    return composer.assemble(ready, documentHandlingResolver.resolve(ready.agentContext()));
   }
 
   /** The input of a result that is ready and has no local tool calls to answer. */
@@ -120,7 +135,7 @@ class AgentConversationTurnInputComposerImplTest {
     assertThat(result).isInstanceOf(CompositionResult.Ready.class);
     final var ready = (CompositionResult.Ready) result;
     assertThat(ready.unansweredToolCalls()).isEmpty();
-    return composer.assemble(ready);
+    return assemble(ready);
   }
 
   private List<Message> messagesOf(CompositionResult result) {
@@ -239,9 +254,9 @@ class AgentConversationTurnInputComposerImplTest {
   void interruptToolCalls_withPartialResultsAndEvent_cancelsMissingAndProceeds() {
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.INTERRUPT_TOOL_CALLS),
@@ -305,6 +320,28 @@ class AgentConversationTurnInputComposerImplTest {
                 .formatted(AgentDocumentId.of(document)));
   }
 
+  @Test
+  void firstTurn_withTheSameUserPromptDocumentTwice_addsOneReferenceAndOneDocument() {
+    var document = createDocument("story notes", "text/plain", "notes.txt");
+    var input =
+        AgentInput.from(
+            new UserPromptConfiguration("Tell me a story", List.of(document, document)),
+            DocumentDelivery.REFERENCE,
+            List.of());
+    var history = TurnReconstructor.reconstruct(List.of());
+
+    var result = resolve(CONFIG, CTX, history, input);
+
+    var userMessage = (UserMessage) messagesOf(result).getFirst();
+    assertThat(userMessage.content())
+        .containsExactly(
+            textContent("Tell me a story"),
+            documentReference(document, DocumentDelivery.REFERENCE));
+    assertThat(inputOf(result).documents())
+        .containsExactly(
+            AgentDocument.of(document, AgentDocumentOrigin.userMessage(userMessage.id())));
+  }
+
   private static AgentDocumentContent documentReference(
       Document document, DocumentDelivery delivery) {
     return new AgentDocumentContent(AgentDocumentId.of(document), delivery, null);
@@ -335,9 +372,9 @@ class AgentConversationTurnInputComposerImplTest {
   void waitForToolResults_allResultsPresentWithEvent_appendsEventAsUserMessage() {
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.WAIT_FOR_TOOL_CALL_RESULTS),
@@ -369,9 +406,9 @@ class AgentConversationTurnInputComposerImplTest {
     // in WAIT mode an event must not force proceeding while tool results are still missing
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.WAIT_FOR_TOOL_CALL_RESULTS),
@@ -398,9 +435,9 @@ class AgentConversationTurnInputComposerImplTest {
   void interruptToolCalls_withNoEvents_stillWaitsForMissingResults() {
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.INTERRUPT_TOOL_CALLS),
@@ -450,7 +487,7 @@ class AgentConversationTurnInputComposerImplTest {
     var transformedResults =
         TOOL_CALL_RESULTS.stream()
             .map(r ->
-                r.name().equals("getWeather")
+                "getWeather".equals(r.name())
                     ? r.withContent("TRANSFORMED: " + r.content()).withElementId(r.name())
                     : r.withElementId(r.name()))
             .toList();
@@ -676,9 +713,9 @@ class AgentConversationTurnInputComposerImplTest {
   void waitForToolResults_toolAndEventDocuments_emitsTheToolResultsThenTheEventWithHandles() {
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.WAIT_FOR_TOOL_CALL_RESULTS),
@@ -714,9 +751,7 @@ class AgentConversationTurnInputComposerImplTest {
             UserMessage.class,
             eventMessage -> {
               assertThat(eventMessage.content())
-                  .contains(
-                      textContent(
-                          AgentConversationTurnInputComposerImpl.TRACKED_EVENT_DOCUMENTS_PREAMBLE))
+                  .contains(textContent(TrackedDocumentHandling.EVENT_DOCUMENTS_PREAMBLE))
                   .contains(documentReference(eventDoc, DocumentDelivery.REFERENCE))
                   .noneMatch(DocumentContent.class::isInstance);
               assertThat(eventMessage.metadata())
@@ -728,9 +763,9 @@ class AgentConversationTurnInputComposerImplTest {
   void toolResultTurn_documentsAreIngestedWithTheirSourceFollowedByEventDocuments() {
     var config =
         new AgentConfiguration(
-            null,
-            null,
-            null,
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
             null,
             null,
             new EventHandlingConfiguration(EventHandlingBehavior.WAIT_FOR_TOOL_CALL_RESULTS),
@@ -787,7 +822,14 @@ class AgentConversationTurnInputComposerImplTest {
   @Test
   void eventTurn_documentInATypedRecordOfTheEvent_ofATrackedInstance_isRegisteredWithItsHandle() {
     var config =
-        new AgentConfiguration(null, null, null, null, null, WAIT_FOR_TOOL_CALL_RESULTS, null);
+        new AgentConfiguration(
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
+            null,
+            null,
+            WAIT_FOR_TOOL_CALL_RESULTS,
+            null);
     var eventDoc = createDocument("event data", "application/pdf", "event.pdf");
     var payload = new EventPayload("event", eventDoc);
     var history =
@@ -801,8 +843,57 @@ class AgentConversationTurnInputComposerImplTest {
     assertThat(eventMessage.content())
         .containsExactly(
             ObjectContent.objectContent(payload),
-            textContent(AgentConversationTurnInputComposerImpl.TRACKED_EVENT_DOCUMENTS_PREAMBLE),
+            textContent(TrackedDocumentHandling.EVENT_DOCUMENTS_PREAMBLE),
             documentReference(eventDoc, DocumentDelivery.REFERENCE));
+    assertThat(nextTurn.documents())
+        .containsExactly(AgentDocument.of(eventDoc, AgentDocumentOrigin.event(eventMessage.id())));
+  }
+
+  @Test
+  void eventTurn_theSameDocumentTwiceWithDifferentMetadata_isOneBlockAndOneRegisteredDocument() {
+    var config =
+        new AgentConfiguration(
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
+            null,
+            null,
+            WAIT_FOR_TOOL_CALL_RESULTS,
+            null);
+    var eventDoc = createDocument("event data", "application/pdf", "event.pdf");
+    var reference = (CamundaDocumentReference) eventDoc.reference();
+    var sameDocWithOtherMetadata =
+        documentFactory.resolve(
+            new CamundaDocumentReferenceModel(
+                reference.getStoreId(),
+                reference.getDocumentId(),
+                reference.getContentHash(),
+                new CamundaDocumentMetadataModel(
+                    "text/plain", null, 1L, "other.txt", null, null, null)));
+    var payload = new EventPayload("event", eventDoc);
+    // ordered, like the event content the job gets: the first occurrence is the one ingested
+    var eventContent = new LinkedHashMap<String, Object>();
+    eventContent.put("first", payload);
+    eventContent.put("second", sameDocWithOtherMetadata);
+    var input =
+        AgentInput.from(
+            new UserPromptConfiguration("user input", List.of()),
+            DocumentDelivery.CONTENT,
+            List.of(
+                ToolCallResult.builder().id("abcdef").name("getWeather").content("sunny").build(),
+                ToolCallResult.builder().id("fedcba").name("getDateTime").content("15:00").build(),
+                ToolCallResult.builder().content(eventContent).build()));
+    var history =
+        TurnReconstructor.reconstruct(
+            List.of(userMessage("hi"), assistantMessage("thinking", TOOL_CALLS)));
+
+    var result = resolve(config, CTX_WITH_CONVERSATION, history, input);
+
+    final var nextTurn = inputOf(result);
+    final var eventMessage = (UserMessage) nextTurn.messages().getLast();
+    assertThat(eventMessage.content())
+        .filteredOn(AgentDocumentContent.class::isInstance)
+        .containsExactly(documentReference(eventDoc, DocumentDelivery.REFERENCE));
     assertThat(nextTurn.documents())
         .containsExactly(AgentDocument.of(eventDoc, AgentDocumentOrigin.event(eventMessage.id())));
   }
@@ -810,7 +901,14 @@ class AgentConversationTurnInputComposerImplTest {
   @Test
   void eventTurn_documentInATypedRecordOfTheEvent_ofAnUntrackedInstance_isNotFound() {
     var config =
-        new AgentConfiguration(null, null, null, null, null, WAIT_FOR_TOOL_CALL_RESULTS, null);
+        new AgentConfiguration(
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
+            null,
+            null,
+            WAIT_FOR_TOOL_CALL_RESULTS,
+            null);
     var eventDoc = createDocument("event data", "application/pdf", "event.pdf");
     var payload = new EventPayload("event", eventDoc);
     var untracked =
@@ -849,9 +947,9 @@ class AgentConversationTurnInputComposerImplTest {
 
   private static final AgentConfiguration INTERRUPTING_CONFIG =
       new AgentConfiguration(
-          null,
-          null,
-          null,
+          castToNonNull(null),
+          castToNonNull(null),
+          castToNonNull(null),
           null,
           null,
           new EventHandlingConfiguration(EventHandlingBehavior.INTERRUPT_TOOL_CALLS),
@@ -869,8 +967,14 @@ class AgentConversationTurnInputComposerImplTest {
         List.of(processResults));
   }
 
-  private static ToolCallBatch.Entry entryOf(ToolCallResultContent result) {
-    return ToolCallBatch.Entry.from(result);
+  /**
+   * The entry of a tool call result without effects for the agent instance of {@code
+   * CTX_WITH_CONVERSATION}, which tracks its documents.
+   */
+  private ToolCallBatch.Entry entryOf(ToolCallResultContent result) {
+    return documentHandlingResolver
+        .resolve(CTX_WITH_CONVERSATION)
+        .runtimeToolCallEntry(result, List.of());
   }
 
   private CompositionResult.Ready resolveReady(
@@ -883,7 +987,7 @@ class AgentConversationTurnInputComposerImplTest {
       AgentContext agentContext,
       PreviousConversation history,
       AgentInput input) {
-    final var result = composer.resolve(configuration, agentContext, history, input);
+    final var result = resolve(configuration, agentContext, history, input);
     assertThat(result).isInstanceOf(CompositionResult.Ready.class);
     return (CompositionResult.Ready) result;
   }
@@ -898,8 +1002,7 @@ class AgentConversationTurnInputComposerImplTest {
       AgentInput input,
       ToolCallResultContent... localResults) {
     final var ready = resolveReady(configuration, history, input);
-    return composer.assemble(
-        ready.withResults(Arrays.stream(localResults).map(r -> entryOf(r)).toList()));
+    return assemble(ready.withResults(Arrays.stream(localResults).map(r -> entryOf(r)).toList()));
   }
 
   private static List<ToolCallResultContent> resultsOf(TurnInput input) {
@@ -1004,7 +1107,7 @@ class AgentConversationTurnInputComposerImplTest {
     assertThat(ready.events()).isEqualTo(TurnInput.empty());
 
     var turnInput =
-        composer.assemble(
+        assemble(
             ready.withResults(List.of(entryOf(SECOND_RUNTIME_RESULT), entryOf(RUNTIME_RESULT))));
 
     assertThat(resultsOf(turnInput)).containsExactly(RUNTIME_RESULT, SECOND_RUNTIME_RESULT);
@@ -1024,8 +1127,7 @@ class AgentConversationTurnInputComposerImplTest {
 
   @Test
   void localToolCalls_defersWhileTheProcessResultsAreMissing() {
-    var result =
-        composer.resolve(CONFIG, CTX_WITH_CONVERSATION, historyWith(MIXED_CALLS), inputWith());
+    var result = resolve(CONFIG, CTX_WITH_CONVERSATION, historyWith(MIXED_CALLS), inputWith());
 
     assertThat(result).isInstanceOf(CompositionResult.Deferred.class);
     assertThat(((CompositionResult.Deferred) result).arrivedResults()).isEmpty();
@@ -1034,7 +1136,7 @@ class AgentConversationTurnInputComposerImplTest {
   @Test
   void localToolCalls_doNotGoThroughTheGatewayTransformation() {
     var ready = resolveReady(CONFIG, historyWith(MIXED_CALLS), inputWith(TOOL_CALL_RESULTS.get(1)));
-    composer.assemble(ready.withResults(List.of(entryOf(RUNTIME_RESULT))));
+    assemble(ready.withResults(List.of(entryOf(RUNTIME_RESULT))));
 
     verify(gatewayToolHandlers, times(1))
         .transformToolCallResults(any(), eq(List.of(TOOL_CALL_RESULTS.get(1))));
@@ -1051,8 +1153,7 @@ class AgentConversationTurnInputComposerImplTest {
     var thirdResult = ToolCallResult.builder().id("third").name("getTime").content("noon").build();
 
     var result =
-        composer.resolve(
-            CONFIG, CTX_WITH_CONVERSATION, historyWith(threeCalls), inputWith(thirdResult));
+        resolve(CONFIG, CTX_WITH_CONVERSATION, historyWith(threeCalls), inputWith(thirdResult));
 
     // "fedcba" is still running: wait for it, the runtime tool call is not reported with the
     // arrivals
@@ -1068,7 +1169,7 @@ class AgentConversationTurnInputComposerImplTest {
 
     // nothing is left to execute: the runtime call is cancelled like the missing process call
     assertThat(ready.unansweredToolCalls()).isEmpty();
-    var turnInput = composer.assemble(ready);
+    var turnInput = assemble(ready);
     var results = resultsOf(turnInput);
     assertThat(results).extracting(ToolCallResultContent::id).containsExactly("abcdef", "fedcba");
     assertThat(results)
@@ -1081,6 +1182,22 @@ class AgentConversationTurnInputComposerImplTest {
         .isInstanceOfSatisfying(
             UserMessage.class,
             event -> assertThat(event.content()).containsExactly(textContent("An event occurred")));
+  }
+
+  @Test
+  void interruptToolCalls_ofATrackedInstance_cancelsAGatewayToolCallWithoutItsGatewayToolHandler() {
+    final var handler = mock(GatewayToolHandler.class);
+    when(gatewayToolHandlers.handlerForToolDefinition(any()))
+        .thenReturn(java.util.Optional.of(handler));
+    var input = inputWith(ToolCallResult.builder().content("An event occurred").build());
+
+    var turnInput = assemble(resolveReady(INTERRUPTING_CONFIG, historyWith(TOOL_CALLS), input));
+
+    assertThat(resultsOf(turnInput))
+        .extracting(ToolCallResultContent::content)
+        .containsOnly(List.of(textContent(ToolCallResult.CONTENT_CANCELLED)));
+    assertThat(turnInput.documents()).isEmpty();
+    verify(handler, never()).extractDocuments(any());
   }
 
   @Test
@@ -1100,7 +1217,7 @@ class AgentConversationTurnInputComposerImplTest {
     var ready = resolveReady(INTERRUPTING_CONFIG, historyWith(calls), input);
 
     assertThat(ready.unansweredToolCalls()).isEmpty();
-    var results = resultsOf(composer.assemble(ready));
+    var results = resultsOf(assemble(ready));
     assertThat(results)
         .extracting(ToolCallResultContent::id)
         .containsExactly("abcdef", "fedcba", "rejected");
@@ -1115,7 +1232,7 @@ class AgentConversationTurnInputComposerImplTest {
   void assemblingWithoutTheResultOfALocalToolCall_fails() {
     var ready = resolveReady(CONFIG, historyWith(MIXED_CALLS), inputWith(TOOL_CALL_RESULTS.get(1)));
 
-    assertThatThrownBy(() -> composer.assemble(ready))
+    assertThatThrownBy(() -> assemble(ready))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("abcdef")
         .hasMessageNotContaining("fedcba");
@@ -1140,7 +1257,7 @@ class AgentConversationTurnInputComposerImplTest {
             inputWith(TOOL_CALL_RESULTS.toArray(ToolCallResult[]::new)));
 
     assertThat(ready.unansweredToolCalls()).isEmpty();
-    assertThat(resultsOf(composer.assemble(ready)))
+    assertThat(resultsOf(assemble(ready)))
         .containsExactly(
             ToolCallResultContent.from(TOOL_CALL_RESULTS.get(0)),
             ToolCallResultContent.from(TOOL_CALL_RESULTS.get(1)));
@@ -1154,7 +1271,7 @@ class AgentConversationTurnInputComposerImplTest {
     var history =
         TurnReconstructor.reconstruct(List.of(userMessage("hi"), assistantMessage("hello")));
 
-    var result = composer.resolve(CONFIG, CTX_WITH_CONVERSATION, history, input);
+    var result = resolve(CONFIG, CTX_WITH_CONVERSATION, history, input);
 
     assertThat(messagesOf(result)).singleElement().isInstanceOf(UserMessage.class);
   }
@@ -1167,7 +1284,7 @@ class AgentConversationTurnInputComposerImplTest {
             .register(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
   }
 
-  private static ToolCallBatch.Entry loadingEntry(AgentDocumentId id) {
+  private ToolCallBatch.Entry loadingEntry(AgentDocumentId id) {
     final var execution =
         new RuntimeToolExecution(
             MIXED_CALLS.getFirst(),
@@ -1178,12 +1295,16 @@ class AgentConversationTurnInputComposerImplTest {
     return entryOf(execution);
   }
 
-  private static ToolCallBatch.Entry entryOf(RuntimeToolExecution execution) {
-    return switch (execution.result()) {
-      case RuntimeToolResult.Success success ->
-          entryWithEffects(execution.toolCallResult(), success.effects());
-      case RuntimeToolResult.Error ignored -> ToolCallBatch.Entry.from(execution.toolCallResult());
-    };
+  /** The entry of a runtime tool result for the agent instance of {@code CTX_WITH_CONVERSATION}. */
+  private ToolCallBatch.Entry entryOf(RuntimeToolExecution execution) {
+    final List<ToolCallEffect> effects =
+        switch (execution.result()) {
+          case RuntimeToolResult.Success success -> success.effects();
+          case RuntimeToolResult.Error ignored -> List.of();
+        };
+    return documentHandlingResolver
+        .resolve(CTX_WITH_CONVERSATION)
+        .runtimeToolCallEntry(execution.toolCallResult(), effects);
   }
 
   @Test
@@ -1197,7 +1318,7 @@ class AgentConversationTurnInputComposerImplTest {
             historyWith(MIXED_CALLS),
             inputWith(TOOL_CALL_RESULTS.get(1)));
 
-    var messages = composer.assemble(ready.withResults(List.of(loadingEntry(id)))).messages();
+    var messages = assemble(ready.withResults(List.of(loadingEntry(id)))).messages();
 
     assertThat(messages).hasSize(2);
     assertThat(messages.get(1).metadata())
@@ -1226,7 +1347,7 @@ class AgentConversationTurnInputComposerImplTest {
         resolveReady(
             CONFIG, contextKnowing(document), history, inputWith(TOOL_CALL_RESULTS.get(1)));
 
-    var messages = composer.assemble(ready.withResults(List.of(loadingEntry(id)))).messages();
+    var messages = assemble(ready.withResults(List.of(loadingEntry(id)))).messages();
 
     assertThat(messages).hasSize(2);
     assertThat(((ToolCallResultMessage) messages.get(0)).results().getFirst().content())
@@ -1240,7 +1361,7 @@ class AgentConversationTurnInputComposerImplTest {
   }
 
   @Test
-  void runtimeToolCalls_aResultThatSelectsAResponseDocumentIsAppliedToTheContextOfTheNextTurn() {
+  void runtimeToolCalls_aResultThatSelectsAResponseDocumentAddsItToTheContextOfTheNextTurn() {
     var document = createDocument("first", "text/plain", "first.txt");
     var id = AgentDocumentId.of(document);
     var context = contextKnowing(document);
@@ -1255,16 +1376,16 @@ class AgentConversationTurnInputComposerImplTest {
         resolveReady(
             CONFIG, context, historyWith(MIXED_CALLS), inputWith(TOOL_CALL_RESULTS.get(1)));
 
-    var input = composer.assemble(ready.withResults(List.of(entryOf(execution))));
+    var input = assemble(ready.withResults(List.of(entryOf(execution))));
 
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("report", id, "The report"));
     assertThat(input.messages()).singleElement().isInstanceOf(ToolCallResultMessage.class);
-    var applied = input.applyTo(context);
-    assertThat(applied.responseDocuments())
+    var agentContext = input.agentContextWithDocuments(context);
+    assertThat(agentContext.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("report", id, "The report"));
     // nothing but the response documents differs from the context the composer was given
-    assertThat(applied.withResponseDocuments(List.of())).isEqualTo(context);
+    assertThat(agentContext.withResponseDocuments(List.of())).isEqualTo(context);
   }
 
   @Test
@@ -1283,31 +1404,32 @@ class AgentConversationTurnInputComposerImplTest {
         resolveReady(
             CONFIG, context, historyWith(MIXED_CALLS), inputWith(TOOL_CALL_RESULTS.get(1)));
 
-    var input = composer.assemble(ready.withResults(List.of(entryOf(execution))));
+    var input = assemble(ready.withResults(List.of(entryOf(execution))));
 
     assertThat(input.documents())
         .containsExactly(
             AgentDocument.of(document, AgentDocumentOrigin.toolCall("getWeather", "abcdef")));
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("created", id, null));
-    var applied = input.applyTo(context);
-    assertThat(applied.responseDocuments())
+    var agentContext = input.agentContextWithDocuments(context);
+    assertThat(agentContext.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("created", id, null));
-    assertThat(applied.documents().find(id)).isPresent();
+    assertThat(agentContext.documents().find(id)).isPresent();
   }
 
   @Test
   void aTurnWithoutRuntimeToolResultsContinuesWithTheContextItWasGiven() {
     var input =
         inputOf(
-            composer.resolve(
+            resolve(
                 CONFIG,
                 CTX_WITH_CONVERSATION,
                 historyWith(TOOL_CALLS),
                 inputWith(TOOL_CALL_RESULTS.toArray(ToolCallResult[]::new))));
 
     assertThat(input.responseDocuments()).isEmpty();
-    assertThat(input.applyTo(CTX_WITH_CONVERSATION)).isEqualTo(CTX_WITH_CONVERSATION);
+    assertThat(input.agentContextWithDocuments(CTX_WITH_CONVERSATION))
+        .isEqualTo(CTX_WITH_CONVERSATION);
   }
 
   @Test
@@ -1326,16 +1448,8 @@ class AgentConversationTurnInputComposerImplTest {
     var call = new ToolCall("abcdef", "process_tool", Map.of("id", id.value()));
 
     var result =
-        composer.resolve(
-            CONFIG, contextKnowing(document), historyWith(List.of(call)), inputWith(forged));
+        resolve(CONFIG, contextKnowing(document), historyWith(List.of(call)), inputWith(forged));
 
     assertThat(messagesOf(result)).singleElement().isInstanceOf(ToolCallResultMessage.class);
-  }
-
-  /** An entry with the documents the generic walker finds and the given effects. */
-  private static ToolCallBatch.Entry entryWithEffects(
-      ToolCallResultContent result, List<ToolCallEffect> effects) {
-    return new ToolCallBatch.Entry(
-        result, ToolCallResultDocumentExtractor.documentsOf(result.content()), effects);
   }
 }
