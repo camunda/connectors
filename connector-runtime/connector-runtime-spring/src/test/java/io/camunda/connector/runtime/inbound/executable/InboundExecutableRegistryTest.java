@@ -780,6 +780,34 @@ public class InboundExecutableRegistryTest {
   }
 
   @Test
+  public void transientActivationFailure_sweepShouldStopAtFirstProcessFailingAgain()
+      throws Exception {
+    var executable = mock(InboundConnectorExecutable.class);
+    when(factory.getInstance(any())).thenReturn(executable);
+    when(contextFactory.createContext(any(), any(), any(), any()))
+        .thenReturn(mock(InboundConnectorManagementContext.class));
+    doThrow(CLUSTER_UNAVAILABLE).when(executable).activate(any());
+    for (var processId : List.of("process1", "process2")) {
+      var element =
+          new InboundConnectorElement(
+              Map.of(Keywords.INBOUND_TYPE_KEYWORD, "type1"),
+              new StartEventCorrelationPoint(processId, 0, 0),
+              new ProcessElementWithRuntimeData(processId, 0, 0, "elementId", "tenant"));
+      registry.handleEvent(
+          new ProcessStateChanged(
+              ProcessElementWithRuntimeData.DEFAULT_PHYSICAL_TENANT_ID,
+              processId,
+              "tenant",
+              Map.of(0L, List.of(element))));
+    }
+
+    registry.retryTransientActivationFailures();
+
+    // two initial activations, then the sweep stops after the first retry fails again
+    verify(executable, times(3)).activate(any());
+  }
+
+  @Test
   public void configurationActivationFailure_shouldNotBeRetried() throws Exception {
     var executable = deployFailingConnector(new RuntimeException("invalid FEEL expression"));
 

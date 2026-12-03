@@ -35,10 +35,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,13 +67,6 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
   private final Map<String, ActivationRetry> activationRetries = new ConcurrentHashMap<>();
 
   private record ActivationRetry(int attempts, long nextAttemptNanos) {}
-
-  // Retries can block for a while (timeouts during an outage), so they run on their own thread
-  // instead of the shared task scheduler that also runs the importers and the event queue.
-  private final ExecutorService activationRetryExecutor =
-      Executors.newSingleThreadExecutor(
-          Thread.ofPlatform().name("inbound-activation-retry").daemon().factory());
-  private final AtomicBoolean activationRetryRunning = new AtomicBoolean();
 
   public InboundExecutableRegistryImpl(
       InboundConnectorFactory connectorFactory,
@@ -332,24 +322,15 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
    * the runtime activated its connectors. All such executables of a process are restarted together
    * through the same locked state transition as {@link #reset}, with exponential backoff per
    * process.
+   *
+   * <p>Runs on the shared task scheduler like the event queue, so it never races with event
+   * handling. To keep an outage from blocking that scheduler, a sweep stops at the first process
+   * that fails again for a transient reason: while the cluster is still down, the others would fail
+   * the same way. They stay due and are tried in a later sweep.
    */
   @Scheduled(fixedDelay = 10000)
-  void scheduleActivationRetries() {
-    if (activationRetryRunning.compareAndSet(false, true)) {
-      activationRetryExecutor.execute(() -> {
-        try {
-          retryTransientActivationFailures();
-        } catch (Exception e) {
-          LOG.error("Failed to retry inbound connector activations", e);
-        } finally {
-          activationRetryRunning.set(false);
-        }
-      });
-    }
-  }
-
   void retryTransientActivationFailures() {
-    var failedByProcess = new HashMap<String, List<FailedToActivate>>();
+    var failedByProcess = new LinkedHashMap<String, List<FailedToActivate>>();
     for (var executable : stateStore.getAllExecutables()) {
       if (executable instanceof FailedToActivate failed && failed.retryable()) {
         failedByProcess
@@ -360,20 +341,26 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
     activationRetries.keySet().retainAll(failedByProcess.keySet());
 
     var now = System.nanoTime();
-    failedByProcess.forEach((processLockKey, failed) -> {
-      var retry = activationRetries.get(processLockKey);
-      if (retry == null || now - retry.nextAttemptNanos() >= 0) {
-        retryActivation(processLockKey, failed, retry == null ? 0 : retry.attempts());
+    for (var entry : failedByProcess.entrySet()) {
+      var retry = activationRetries.get(entry.getKey());
+      if (retry != null && now - retry.nextAttemptNanos() < 0) {
+        continue;
       }
-    });
+      var attempts = retry == null ? 0 : retry.attempts();
+      if (!retryActivation(entry.getKey(), entry.getValue(), attempts)) {
+        break;
+      }
+    }
   }
 
-  private void retryActivation(String processLockKey, List<FailedToActivate> failed, int attempts) {
+  /** Returns {@code false} if the process failed again for a transient reason. */
+  private boolean retryActivation(
+      String processLockKey, List<FailedToActivate> failed, int attempts) {
     synchronized (processLocks.computeIfAbsent(processLockKey, k -> new Object())) {
       // a redeploy or reset may have replaced the executables since they were collected
       var stillFailed = failed.stream().filter(f -> stateStore.get(f.id()) == f).toList();
       if (stillFailed.isEmpty()) {
-        return;
+        return true;
       }
       LOG.info(
           "Retrying activation of {} inbound connector executable(s) that failed for a transient"
@@ -397,6 +384,10 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
       }
       activationRetries.put(
           processLockKey, new ActivationRetry(attempts + 1, System.nanoTime() + delay.toNanos()));
+
+      return stillFailed.stream()
+          .noneMatch(
+              f -> stateStore.get(f.id()) instanceof FailedToActivate again && again.retryable());
     }
   }
 
