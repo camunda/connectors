@@ -184,7 +184,7 @@ limitations under the License.</license.inlineheader>
          version the other doesn't have, breaking dependency resolution. -->
     <version.bouncycastle-pkix>1.87</version.bouncycastle-pkix>
     <version.bouncycastle-prov>1.87</version.bouncycastle-prov>
-    <version.box-sdk>10.21.0</version.box-sdk>
+    <version.box-sdk>10.22.0</version.box-sdk>
 
     <version.sendGrid>4.10.3</version.sendGrid>
     <version.sendGrid-http-client>4.5.1</version.sendGrid-http-client>
