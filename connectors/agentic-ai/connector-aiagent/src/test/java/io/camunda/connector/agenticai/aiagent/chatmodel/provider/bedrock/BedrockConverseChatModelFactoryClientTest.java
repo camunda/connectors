@@ -58,17 +58,19 @@ class BedrockConverseChatModelFactoryClientTest {
       try {
         fakeProxy.assertRoutes(
             "CONNECT 192.0.2.1:1 HTTP/1.1",
-            () ->
-                client.converse(request ->
-                    request
-                        .modelId("us.amazon.nova-2-lite-v1:0")
-                        .messages(
-                            Message.builder()
-                                .role(ConversationRole.USER)
-                                .content(ContentBlock.fromText("hi"))
-                                .build())));
+            () -> {
+              final var unused =
+                  client.converse(request ->
+                      request
+                          .modelId("us.amazon.nova-2-lite-v1:0")
+                          .messages(
+                              Message.builder()
+                                  .role(ConversationRole.USER)
+                                  .content(ContentBlock.fromText("hi"))
+                                  .build()));
+            });
       } finally {
-        CompletableFuture.runAsync(client::close);
+        final var unused = CompletableFuture.runAsync(client::close);
       }
     }
   }
