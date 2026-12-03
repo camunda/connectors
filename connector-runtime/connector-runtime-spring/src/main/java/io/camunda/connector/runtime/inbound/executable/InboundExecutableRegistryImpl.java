@@ -243,10 +243,7 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
       stateStore.put(
           id,
           new RegisteredExecutable.InvalidDefinition(
-              invalid,
-              reason,
-              id,
-              Health.down(new RuntimeException("Invalid connector definition: " + reason))));
+              invalid, reason, id, ExecutableHealth.invalidDefinition(reason)));
     }
   }
 
