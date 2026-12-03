@@ -22,6 +22,7 @@ import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.client.CamundaClient;
+import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.connector.api.error.ConnectorRetryException;
 import io.camunda.connector.api.inbound.*;
 import io.camunda.connector.api.inbound.Health.Status;
@@ -711,6 +712,77 @@ public class InboundExecutableRegistryTest {
     // then
     assertThat(result).isInstanceOf(RegisteredExecutable.Activated.class);
     verify(executable, times(2)).activate(any());
+  }
+
+  // -------------------------------------------------------------------------
+  // Retry of transient activation failures
+  // -------------------------------------------------------------------------
+
+  private static final Exception CLUSTER_UNAVAILABLE =
+      new RuntimeException(
+          "Failed to bind process instance properties",
+          new ClientHttpException(503, "Service Unavailable"));
+
+  private InboundConnectorExecutable<?> deployFailingConnector(Exception activationError)
+      throws Exception {
+    var element =
+        spy(
+            new InboundConnectorElement(
+                Map.of(Keywords.INBOUND_TYPE_KEYWORD, "type1"),
+                new StartEventCorrelationPoint("processId", 0, 0),
+                new ProcessElementWithRuntimeData("id", 0, 0, "elementId", "tenant")));
+    when(element.deduplicationId(any())).thenReturn(RANDOM_STRING);
+    var executable = mock(InboundConnectorExecutable.class);
+    var context = mock(InboundConnectorManagementContext.class);
+    when(contextFactory.createContext(any(), any(), any(), any())).thenReturn(context);
+    when(context.getDefinition())
+        .thenReturn(new InboundConnectorDefinition("type1", "tenant", "id", null, null));
+    when(context.connectorElements()).thenReturn(List.of(element));
+    when(context.getHealth()).thenReturn(Health.up());
+    when(factory.getInstance(any())).thenReturn(executable);
+    doThrow(activationError).doNothing().when(executable).activate(any());
+
+    registry.handleEvent(
+        new ProcessStateChanged(
+            ProcessElementWithRuntimeData.DEFAULT_PHYSICAL_TENANT_ID,
+            "id",
+            "tenant",
+            Map.of(0L, List.of(element))));
+    return executable;
+  }
+
+  @Test
+  public void transientActivationFailure_shouldBeRetried() throws Exception {
+    var executable = deployFailingConnector(CLUSTER_UNAVAILABLE);
+    assertThat(registry.query(f -> f.executableId(RANDOM_ID)).getFirst().health().getStatus())
+        .isEqualTo(Status.DOWN);
+
+    registry.retryTransientActivationFailures();
+
+    verify(executable, times(2)).activate(any());
+    assertThat(registry.query(f -> f.executableId(RANDOM_ID)).getFirst().health().getStatus())
+        .isEqualTo(Status.UP);
+  }
+
+  @Test
+  public void transientActivationFailure_shouldBackOffBetweenRetries() throws Exception {
+    var executable = deployFailingConnector(CLUSTER_UNAVAILABLE);
+    doThrow(CLUSTER_UNAVAILABLE).when(executable).activate(any());
+
+    registry.retryTransientActivationFailures();
+    registry.retryTransientActivationFailures();
+
+    // the initial activation and one retry; the second sweep is within the backoff delay
+    verify(executable, times(2)).activate(any());
+  }
+
+  @Test
+  public void configurationActivationFailure_shouldNotBeRetried() throws Exception {
+    var executable = deployFailingConnector(new RuntimeException("invalid FEEL expression"));
+
+    registry.retryTransientActivationFailures();
+
+    verify(executable, times(1)).activate(any());
   }
 
   // -------------------------------------------------------------------------

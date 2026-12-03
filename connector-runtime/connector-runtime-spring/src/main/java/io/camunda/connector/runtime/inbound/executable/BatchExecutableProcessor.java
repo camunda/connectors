@@ -146,7 +146,8 @@ public class BatchExecutableProcessor {
                       failedEntry.getValue(),
                       failureReasonForOthers,
                       failedEntry.getKey(),
-                      Health.down(new RuntimeException(failureReasonForOthers))));
+                      Health.down(new RuntimeException(failureReasonForOthers)),
+                      failed.retryable()));
             }
           }
           notActivated.put(id, failed);
@@ -209,7 +210,12 @@ public class BatchExecutableProcessor {
       LOG.error("Failed to activate connector", e);
       connectorsInboundMetrics.increaseActivationFailure(data.connectorElements().getFirst());
       var reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-      return new FailedToActivate(data, reason, id, Health.down(new RuntimeException(reason)));
+      return new FailedToActivate(
+          data,
+          reason,
+          id,
+          Health.down(new RuntimeException(reason)),
+          TransientActivationFailure.isCause(e));
     }
     log(
         id,

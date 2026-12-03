@@ -31,6 +31,7 @@ import io.camunda.connector.runtime.inbound.executable.InboundExecutableStateTra
 import io.camunda.connector.runtime.inbound.executable.RegisteredExecutable.Activated;
 import io.camunda.connector.runtime.inbound.executable.RegisteredExecutable.Cancelled;
 import io.camunda.connector.runtime.inbound.executable.RegisteredExecutable.FailedToActivate;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
@@ -59,6 +60,13 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
   // Intentionally never evicted to avoid handing out different locks for the same key under race;
   // size grows with distinct (tenantId,bpmnProcessId) pairs observed during runtime.
   private final ConcurrentHashMap<String, Object> processLocks = new ConcurrentHashMap<>();
+
+  private static final Duration ACTIVATION_RETRY_INITIAL_DELAY = Duration.ofSeconds(10);
+  private static final Duration ACTIVATION_RETRY_MAX_DELAY = Duration.ofMinutes(5);
+  // Backoff per process lock key for executables that failed to activate for a transient reason.
+  private final Map<String, ActivationRetry> activationRetries = new ConcurrentHashMap<>();
+
+  private record ActivationRetry(int attempts, long nextAttemptNanos) {}
 
   public InboundExecutableRegistryImpl(
       InboundConnectorFactory connectorFactory,
@@ -306,6 +314,66 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
           LOG.error("The inbound connector could not be restarted", throwable);
           return null;
         });
+  }
+
+  /**
+   * Retries activations that failed for a transient reason (see {@link
+   * TransientActivationFailure}), for example because the cluster could not process commands while
+   * the runtime activated its connectors. All such executables of a process are restarted together
+   * through the same locked state transition as {@link #reset}, with exponential backoff per
+   * process.
+   */
+  @Scheduled(fixedDelay = 10000)
+  void retryTransientActivationFailures() {
+    var failedByProcess = new HashMap<String, List<FailedToActivate>>();
+    for (var executable : stateStore.getAllExecutables()) {
+      if (executable instanceof FailedToActivate failed && failed.retryable()) {
+        failedByProcess
+            .computeIfAbsent(extractProcessLockKey(failed), k -> new ArrayList<>())
+            .add(failed);
+      }
+    }
+    activationRetries.keySet().retainAll(failedByProcess.keySet());
+
+    var now = System.nanoTime();
+    failedByProcess.forEach((processLockKey, failed) -> {
+      var retry = activationRetries.get(processLockKey);
+      if (retry == null || now - retry.nextAttemptNanos() >= 0) {
+        retryActivation(processLockKey, failed, retry == null ? 0 : retry.attempts());
+      }
+    });
+  }
+
+  private void retryActivation(String processLockKey, List<FailedToActivate> failed, int attempts) {
+    synchronized (processLocks.computeIfAbsent(processLockKey, k -> new Object())) {
+      // a redeploy or reset may have replaced the executables since they were collected
+      var stillFailed = failed.stream().filter(f -> stateStore.get(f.id()) == f).toList();
+      if (stillFailed.isEmpty()) {
+        return;
+      }
+      LOG.info(
+          "Retrying activation of {} inbound connector executable(s) that failed for a transient"
+              + " reason (attempt {}): {}",
+          stillFailed.size(),
+          attempts + 1,
+          stillFailed.stream().map(FailedToActivate::reason).distinct().toList());
+
+      var elements =
+          stillFailed.stream().flatMap(f -> f.data().connectorElements().stream()).toList();
+      var plan =
+          new StateTransitionPlan(
+              stillFailed.stream()
+                  .map(f -> new PlannedAction(f.id(), ActionType.RESTART))
+                  .toList());
+      executeStateTransition(plan, stateTransitionService.computeTargetState(elements));
+
+      var delay = ACTIVATION_RETRY_INITIAL_DELAY.multipliedBy(1L << Math.min(attempts, 10));
+      if (delay.compareTo(ACTIVATION_RETRY_MAX_DELAY) > 0) {
+        delay = ACTIVATION_RETRY_MAX_DELAY;
+      }
+      activationRetries.put(
+          processLockKey, new ActivationRetry(attempts + 1, System.nanoTime() + delay.toNanos()));
+    }
   }
 
   @Override
