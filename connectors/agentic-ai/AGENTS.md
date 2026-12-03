@@ -5,6 +5,12 @@ runs LLM tool-calling loops inside BPMN processes. It ships in two flavors, an A
 service task) and an AI Agent Sub-process (on an ad-hoc sub-process), plus supporting infrastructure
 for tool calling, conversation memory, gateway tools (MCP, A2A), and event handling.
 
+Build the [smallest complete change](docs/implementation-rules.md#simplicity-first). Start with the
+class that already holds the responsibility. Follow the
+[architectural invariants](docs/design-guidelines.md#architectural-invariants). Add the tests that the
+[testing rules](docs/acceptance-testing.md) require, and keep them simple. Leave optional variants and
+unrelated cleanup out.
+
 ## Documentation
 
 Read before you act:
@@ -30,7 +36,8 @@ Read before you act:
 - Repo-wide build, commit, PR, CI, spotless, license and element-template conventions: the repo-root
   [`AGENTS.md`](../../AGENTS.md). They are not duplicated here.
 
-Update the docs in the same change as the code. After a doc change, run the [docs checks](#docs-checks).
+In the same change, update each doc that the change makes stale, per the
+[documentation rules](docs/documentation-rules.md). After a doc change, run the [docs checks](#docs-checks).
 
 ## Modules
 
@@ -278,7 +285,7 @@ Before claiming a change is complete:
 - [ ] The change follows the [implementation rules](docs/implementation-rules.md).
 - [ ] Documentation updated per the [documentation rules](docs/documentation-rules.md).
 - [ ] Each Javadoc and each document that names a changed method agrees with the code at the last commit of the PR.
-- [ ] Breaking changes for extension developers are recorded in [`docs/breaking-changes.md`](docs/breaking-changes.md).
+- [ ] Breaking changes to a public SPI (`aiagent-api`, `aiagent-model`, the LangChain4j bridge) and to defaults, limits, configuration properties and public formats are recorded in [`docs/breaking-changes.md`](docs/breaking-changes.md).
   The [API compatibility check](../../docs/api-compatibility.md) states from when it gates `aiagent-api`
   and `aiagent-model`. Accept a break that it reports in the module's `api-changes.json` with a link to
   its `breaking-changes.md` anchor.
