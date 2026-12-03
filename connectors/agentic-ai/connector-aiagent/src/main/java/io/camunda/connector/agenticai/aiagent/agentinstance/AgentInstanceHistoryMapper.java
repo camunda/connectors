@@ -16,12 +16,13 @@ import io.camunda.client.impl.response.DocumentReferenceResponseImpl;
 import io.camunda.client.protocol.rest.DocumentMetadataResponse;
 import io.camunda.client.protocol.rest.DocumentReference;
 import io.camunda.client.protocol.rest.DocumentReference.CamundaDocumentTypeEnum;
+import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -50,6 +51,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 
@@ -97,18 +99,19 @@ public class AgentInstanceHistoryMapper {
       Map<String, ToolCall> toolCallsById,
       OffsetDateTime turnIngestionTimestamp,
       HistoryDocuments documents) {
+    final var messageContent = messageContent(documents);
     return switch (message) {
       case UserMessage userMessage ->
           List.of(
               new InputHistoryItem(
                   AgentInstanceHistoryRole.USER,
-                  messageContent(userMessage.content(), documents),
+                  messageContent.apply(userMessage.content()),
                   null,
                   turnIngestionTimestamp,
                   AgentInstanceHistoryItemIds.forMessage(userMessage)));
       case ToolCallResultMessage toolCallResultMessage ->
           toolCallResultMessage.results().stream()
-              .map(result -> toolResultHistoryItem(result, toolCallsById, documents))
+              .map(result -> toolResultHistoryItem(result, toolCallsById, messageContent))
               .toList();
       default ->
           throw new IllegalArgumentException(
@@ -120,12 +123,12 @@ public class AgentInstanceHistoryMapper {
   private InputHistoryItem toolResultHistoryItem(
       ToolCallResultContent result,
       Map<String, ToolCall> toolCallsById,
-      HistoryDocuments documents) {
+      Function<List<Content>, List<AgentInstanceHistoryContent>> messageContent) {
     // tool-call result id/name are nullable on the model (and partial/malformed results may omit
     // them); default to empty strings, which the client model accepts
     return new InputHistoryItem(
         AgentInstanceHistoryRole.TOOL_RESULT,
-        messageContent(result.content(), documents),
+        messageContent.apply(result.content()),
         List.of(
             new AgentInstanceHistoryToolCall()
                 .toolCallId(StringUtils.defaultString(result.id()))
@@ -175,8 +178,9 @@ public class AgentInstanceHistoryMapper {
   }
 
   public List<AgentInstanceHistoryContent> assistantContent(AssistantMessage assistantMessage) {
-    // the documents of an assistant message, if any, are live documents, as without tracking
-    return contentBlocks(assistantMessage.content(), new DocumentHandling.Untracked());
+    // the documents of an assistant message, if any, are live documents and are reported as they
+    // are
+    return contentBlocks(assistantMessage.content());
   }
 
   public @Nullable List<AgentInstanceHistoryToolCall> assistantToolCalls(
@@ -231,68 +235,66 @@ public class AgentInstanceHistoryMapper {
   }
 
   /**
-   * The content of a message as the model reads it. For an agent instance that tracks its
-   * documents, a document is its handle as an object block of its own, the same handle the model
-   * gets, in a user message, an event and a tool result. Where the document enters the conversation
-   * the handle is followed by the document itself (the chip); a document nested in an object is
-   * replaced by its handle object, as the model gets it, and the documents follow the object. Text
-   * is reported as it is, also when it holds a handle. The sentences the agent writes into a tool
-   * result about the content of a document are text; the message that follows the tool results is
-   * its preamble as text and every document whose content is loaded as its handle and chip.
+   * How the content of a message is reported, decided once by whether the agent instance tracks its
+   * documents: as it is stored for an instance that does not track them (see {@link
+   * #contentBlocks}), and as the model reads it for an instance that tracks them (see {@link
+   * #trackedContent}).
    */
-  private List<AgentInstanceHistoryContent> messageContent(
-      List<Content> contents, HistoryDocuments historyDocuments) {
-    final var documentHandling = historyDocuments.handling();
-    final var restorer = historyDocuments.restorer();
-    return switch (documentHandling) {
-      case DocumentHandling.Untracked ignored -> contentBlocks(contents, documentHandling);
-      case DocumentHandling.Tracked tracked -> {
-        final var documents = tracked.documents();
-        final var blocks = new ArrayList<AgentInstanceHistoryContent>();
-        for (final var content : contents) {
-          switch (content) {
-            case TextContent textContent ->
-                blocks.add(toHistoryContent(textContent, documentHandling));
-            case DocumentContent documentContent ->
-                addDocument(
-                    blocks,
-                    AgentDocumentHandle.of(documentContent.document()),
-                    documentContent.document(),
-                    tracked);
-            case AgentDocumentContent block ->
-                addDocument(
-                    blocks,
-                    AgentDocumentHandle.of(documents, block.id()),
-                    restorer.restore(documents, block.id()).orElse(null),
-                    tracked);
-            case ObjectContent objectContent -> addObject(blocks, objectContent, tracked);
-            case ReasoningContent reasoningContent ->
-                blocks.add(toHistoryContent(reasoningContent, documentHandling));
-            case ProviderContent providerContent ->
-                blocks.add(toHistoryContent(providerContent, documentHandling));
-          }
-        }
-        yield List.copyOf(blocks);
+  private Function<List<Content>, List<AgentInstanceHistoryContent>> messageContent(
+      HistoryDocuments historyDocuments) {
+    if (!historyDocuments.tracksDocuments()) {
+      return this::contentBlocks;
+    }
+    return contents ->
+        trackedContent(contents, historyDocuments.documents(), historyDocuments.restorer());
+  }
+
+  /**
+   * The content of a message as the model reads it, for an agent instance that tracks its
+   * documents. A document is its handle as an object block of its own, the same handle the model
+   * gets, in a user message, an event and a tool result. Where the document enters the conversation
+   * the handle is followed by the document itself (the document block); a document nested in an
+   * object is replaced by its handle object, as the model gets it, and the documents follow the
+   * object. Text is reported as it is, also when it holds a handle. The sentences the agent writes
+   * into a tool result about the content of a document are text; the message that follows the tool
+   * results is its preamble as text and every document whose content is loaded as its handle and
+   * document block.
+   */
+  private List<AgentInstanceHistoryContent> trackedContent(
+      List<Content> contents, AgentDocuments documents, DocumentRestorer restorer) {
+    final var blocks = new ArrayList<AgentInstanceHistoryContent>();
+    for (final var content : contents) {
+      switch (content) {
+        case TextContent textContent -> blocks.add(toHistoryContent(textContent));
+        case DocumentContent documentContent ->
+            addDocument(
+                blocks,
+                AgentDocumentHandle.of(documentContent.document()),
+                documentContent.document());
+        case AgentDocumentContent block ->
+            addDocument(
+                blocks,
+                AgentDocumentHandle.of(documents, block.id()),
+                restorer.restore(documents, block.id()).orElse(null));
+        case ObjectContent objectContent -> addObject(blocks, objectContent);
+        case ReasoningContent reasoningContent -> blocks.add(toHistoryContent(reasoningContent));
+        case ProviderContent providerContent -> blocks.add(toHistoryContent(providerContent));
       }
-    };
+    }
+    return List.copyOf(blocks);
   }
 
   private void addDocument(
       List<AgentInstanceHistoryContent> blocks,
       AgentDocumentHandle handle,
-      @Nullable Document document,
-      DocumentHandling documentHandling) {
+      @Nullable Document document) {
     blocks.add(objectHistoryContent(objectHandleRenderer.tree(handle)));
     if (document != null) {
-      blocks.add(
-          documentHistoryContent(DocumentContent.documentContent(document), documentHandling));
+      blocks.add(documentBlock(document));
     }
   }
 
-  private void addObject(
-      List<AgentInstanceHistoryContent> blocks,
-      ObjectContent objectContent,
-      DocumentHandling documentHandling) {
+  private void addObject(List<AgentInstanceHistoryContent> blocks, ObjectContent objectContent) {
     final var rendered = objectHandleRenderer.render(objectContent.content());
     if (rendered.documents().isEmpty()) {
       blocks.add(objectHistoryContent(objectContent.content()));
@@ -303,23 +305,21 @@ public class AgentInstanceHistoryMapper {
     final var reportedIds = new HashSet<AgentDocumentId>();
     for (final var document : rendered.documents()) {
       if (reportedIds.add(AgentDocumentId.of(document))) {
-        blocks.add(
-            documentHistoryContent(DocumentContent.documentContent(document), documentHandling));
+        blocks.add(documentBlock(document));
       }
     }
   }
 
-  private List<AgentInstanceHistoryContent> contentBlocks(
-      List<Content> contents, DocumentHandling documentHandling) {
-    return contents.stream().map(content -> toHistoryContent(content, documentHandling)).toList();
+  /** The content of a message as it is stored, block by block. */
+  private List<AgentInstanceHistoryContent> contentBlocks(List<Content> contents) {
+    return contents.stream().map(this::toHistoryContent).toList();
   }
 
-  private AgentInstanceHistoryContent toHistoryContent(
-      Content content, DocumentHandling documentHandling) {
+  private AgentInstanceHistoryContent toHistoryContent(Content content) {
     return switch (content) {
       case TextContent textContent -> AgentInstanceHistoryContent.text(textContent.text());
       case DocumentContent documentContent ->
-          documentHistoryContent(documentContent, documentHandling);
+          documentHistoryContent(documentContent.document(), null);
       case AgentDocumentContent block ->
           objectHistoryContent(objectHandleRenderer.tree(AgentDocumentHandle.of(block.id())));
       case ObjectContent objectContent -> objectHistoryContent(objectContent.content());
@@ -349,13 +349,24 @@ public class AgentInstanceHistoryMapper {
     return AgentInstanceHistoryContent.object(value);
   }
 
+  /**
+   * The document block of a document where it enters the conversation of an agent instance that
+   * tracks its documents, with the file name its handle shows.
+   */
+  private AgentInstanceHistoryContent documentBlock(Document document) {
+    return documentHistoryContent(document, fileNameOfTheHandle(document));
+  }
+
+  /**
+   * @param idAsFileName the file name reported in place of the one of the document, {@code null} to
+   *     report the one of the document
+   */
   private AgentInstanceHistoryContent documentHistoryContent(
-      DocumentContent documentContent, DocumentHandling documentHandling) {
-    final Document document = documentContent.document();
+      Document document, @Nullable String idAsFileName) {
     return switch (document.reference()) {
       case CamundaDocumentReference ref ->
           AgentInstanceHistoryContent.document(
-              toDocumentReferenceResponse(ref, document.metadata(), documentHandling));
+              toDocumentReferenceResponse(ref, document.metadata(), idAsFileName));
       // External document references are not yet representable as a document content block on the
       // engine; fall back to an object reference block (follow-up: team decision).
       case ExternalDocumentReference ref -> externalDocumentReferenceContent(ref);
@@ -380,7 +391,7 @@ public class AgentInstanceHistoryMapper {
   private DocumentReferenceResponseImpl toDocumentReferenceResponse(
       CamundaDocumentReference ref,
       @Nullable DocumentMetadata metadata,
-      DocumentHandling documentHandling) {
+      @Nullable String idAsFileName) {
     final DocumentReference protocolRef =
         new DocumentReference()
             .camundaDocumentType(CamundaDocumentTypeEnum.CAMUNDA)
@@ -389,7 +400,6 @@ public class AgentInstanceHistoryMapper {
     if (ref.getContentHash() != null) {
       protocolRef.contentHash(ref.getContentHash());
     }
-    final var idAsFileName = fileNameOfTheHandle(ref, documentHandling);
     if (metadata != null || idAsFileName != null) {
       protocolRef.metadata(toProtocolDocumentMetadata(metadata, idAsFileName));
     }
@@ -397,19 +407,15 @@ public class AgentInstanceHistoryMapper {
   }
 
   /**
-   * The file name of a document whose handle shows the agent document id in place of a file name,
-   * so that the chip shows what the handle shows; {@code null} when the document has a file name or
-   * the agent does not track its documents.
+   * The file name of a Camunda document whose handle shows the agent document id in place of a file
+   * name, so that the document block shows what the handle shows; {@code null} when the document
+   * has a file name or is not a Camunda document.
    */
-  private static @Nullable String fileNameOfTheHandle(
-      CamundaDocumentReference ref, DocumentHandling documentHandling) {
-    return switch (documentHandling) {
-      case DocumentHandling.Tracked ignored ->
-          AgentDocument.Descriptors.of(ref).fileName() == null
-              ? AgentDocumentId.of(ref).value()
-              : null;
-      case DocumentHandling.Untracked ignored -> null;
-    };
+  private static @Nullable String fileNameOfTheHandle(Document document) {
+    return document.reference() instanceof CamundaDocumentReference ref
+            && AgentDocument.Descriptors.of(ref).fileName() == null
+        ? AgentDocumentId.of(ref).value()
+        : null;
   }
 
   private DocumentMetadataResponse toProtocolDocumentMetadata(

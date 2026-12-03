@@ -9,12 +9,13 @@ package io.camunda.connector.agenticai.aiagent.tool.runtime;
 import static io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext.withConfiguration;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
-import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultDocumentExtractor;
+import io.camunda.connector.agenticai.aiagent.api.document.ContentTreeDocumentWalker;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolCall;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolContext;
@@ -50,6 +51,7 @@ import io.camunda.connector.runtime.core.document.InlineDocument;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -69,13 +71,13 @@ class RuntimeToolsTest {
   private static final AgentExecutionContext PLAIN =
       withConfiguration(
           new AgentConfiguration(
-              TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null));
+              TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null));
   private static final AgentExecutionContext WITH_MEMORY =
       withConfiguration(
           new AgentConfiguration(
               TEST_CHAT_MODEL,
               TEST_SYSTEM_PROMPT,
-              null,
+              castToNonNull(null),
               new MemoryTemplateConfiguration(null, 10),
               null,
               null,
@@ -179,6 +181,32 @@ class RuntimeToolsTest {
         .containsExactly("acme_featured");
   }
 
+  private static final ToolDefinition UPLOAD =
+      ToolDefinition.runtime(
+          "acme_upload",
+          null,
+          Map.of(
+              "type",
+              "object",
+              "properties",
+              Map.of("doc", DocumentParameter.documentSchema("The file"))));
+
+  private static final AgentContext UNTRACKED =
+      AgentContext.empty().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS));
+
+  @Test
+  void
+      aToolWithADocumentParameterThatIsNotEnabledForAnAgentThatDoesNotTrackItsDocumentsIsNotOffered() {
+    final var uploading =
+        toolsOf(
+            StubRuntimeTool.of(UPLOAD, (context, call) -> RuntimeToolResult.success("ok"))
+                .enabledWhen(context -> context.agentContext().tracksDocuments()));
+
+    assertThat(uploading.enabledDefinitions(PLAIN, UNTRACKED)).isEmpty();
+    assertThat(names(uploading.enabledDefinitions(PLAIN, NEW_INSTANCE)))
+        .containsExactly("acme_upload");
+  }
+
   @Test
   void keepsTheRegistrationOrderOfTheEnabledTools() {
     final var ordered =
@@ -194,7 +222,7 @@ class RuntimeToolsTest {
 
   @Test
   void rejectsABlankToolName() {
-    final var blank = StubRuntimeTool.of(" ", (context, call) -> null);
+    final var blank = StubRuntimeTool.of(" ", (context, call) -> castToNonNull(null));
 
     assertThatThrownBy(() -> toolsOf(blank))
         .isInstanceOf(IllegalStateException.class)
@@ -206,7 +234,7 @@ class RuntimeToolsTest {
     final var process =
         StubRuntimeTool.of(
             ToolDefinition.builder().name("acme_process").inputSchema(Map.of()).build(),
-            (context, call) -> null);
+            (context, call) -> castToNonNull(null));
 
     assertThatThrownBy(() -> toolsOf(process))
         .isInstanceOf(IllegalStateException.class)
@@ -216,8 +244,8 @@ class RuntimeToolsTest {
 
   @Test
   void rejectsDuplicateToolNames() {
-    final var first = StubRuntimeTool.of("acme_lookup", (context, call) -> null);
-    final var second = StubRuntimeTool.of("acme_lookup", (context, call) -> null);
+    final var first = StubRuntimeTool.of("acme_lookup", (context, call) -> castToNonNull(null));
+    final var second = StubRuntimeTool.of("acme_lookup", (context, call) -> castToNonNull(null));
 
     assertThatThrownBy(() -> toolsOf(first, second))
         .isInstanceOf(IllegalStateException.class)
@@ -270,11 +298,11 @@ class RuntimeToolsTest {
 
   @Test
   void keepsTheTimesTheCallStartedAndCompleted() {
-    final var before = OffsetDateTime.now();
+    final var before = OffsetDateTime.now(ZoneId.systemDefault());
 
     final var executions = execute(tools, WITH_MEMORY, note("n1", "a"));
 
-    final var after = OffsetDateTime.now();
+    final var after = OffsetDateTime.now(ZoneId.systemDefault());
     assertThat(executions)
         .singleElement()
         .satisfies(execution -> {
@@ -338,7 +366,10 @@ class RuntimeToolsTest {
         .containsExactly(
             ObjectContent.objectContent(
                 Map.of("attachments", List.of(Map.of("title", "Report", "file", document)))));
-    assertThat(ToolCallResultDocumentExtractor.documentsOf(content)).containsExactly(document);
+    assertThat(
+            ContentTreeDocumentWalker.extractDocumentsFromContent(
+                ((ObjectContent) content.getFirst()).content()))
+        .containsExactly(document);
   }
 
   @Test
@@ -469,7 +500,7 @@ class RuntimeToolsTest {
 
   @Test
   void aToolThatReturnsNoResultFailsTheJob() {
-    final var tool = StubRuntimeTool.of("acme_null", (context, call) -> null);
+    final var tool = StubRuntimeTool.of("acme_null", (context, call) -> castToNonNull(null));
     final var call = runtimeCall("c1", "acme_null", Map.of());
 
     assertThatThrownBy(() -> execute(toolsOf(tool), WITH_MEMORY, call))
@@ -964,32 +995,5 @@ class RuntimeToolsTest {
           assertThat(execution.result()).isEqualTo(RuntimeToolResult.error(UNKNOWN_FILE));
         });
     assertThat(runs).hasValue(0);
-  }
-
-  @Test
-  void anAgentInstanceWithoutTheDocumentsFeatureHandsTheArgumentsAsTheModelSentThem() {
-    final var received = new ArrayList<Object>();
-    final var tool =
-        StubRuntimeTool.of(
-            definitionOf(
-                "c8__read_file", Map.of("file", DocumentParameter.documentSchema("The file"))),
-            (context, call) -> {
-              received.add(call.arguments());
-              return RuntimeToolResult.success("read");
-            });
-
-    final var call = runtimeCall("r1", "c8__read_file", Map.of("file", "bogus"));
-
-    final var executions =
-        toolsOf(tool)
-            .execute(
-                WITH_MEMORY,
-                AgentContext.empty().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS)),
-                List.of(call));
-
-    assertThat(executions)
-        .extracting(RuntimeToolExecution::call, RuntimeToolExecution::result)
-        .containsExactly(tuple(call, RuntimeToolResult.success("read")));
-    assertThat(received).containsExactly(Map.of("file", "bogus"));
   }
 }

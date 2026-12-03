@@ -24,6 +24,7 @@ import io.camunda.connector.agenticai.aiagent.agent.AgentTaskExecutionContextFac
 import io.camunda.connector.agenticai.aiagent.agent.AgentTaskRequestHandler;
 import io.camunda.connector.agenticai.aiagent.agent.AgentToolsResolver;
 import io.camunda.connector.agenticai.aiagent.agent.AgentToolsResolverImpl;
+import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultCompletedAtResolver;
@@ -114,9 +115,8 @@ public class AgenticAiConnectorsAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public LocalToolCallExecutor aiAgentLocalToolCallExecutor(
-      RuntimeTools runtimeTools, ObjectHandleRenderer objectHandleRenderer) {
-    return new LocalToolCallExecutor(runtimeTools, objectHandleRenderer);
+  public LocalToolCallExecutor aiAgentLocalToolCallExecutor(RuntimeTools runtimeTools) {
+    return new LocalToolCallExecutor(runtimeTools);
   }
 
   @Bean
@@ -261,11 +261,22 @@ public class AgenticAiConnectorsAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public AgentConversationTurnInputComposer aiAgentConversationTurnInputComposer(
-      GatewayToolHandlerRegistry gatewayToolHandlers,
+      GatewayToolHandlerRegistry gatewayToolHandlers) {
+    return new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public DocumentHandlingResolver aiAgentDocumentHandlingResolver(
+      ObjectHandleRenderer objectHandleRenderer,
+      ToolCallResultDocumentExtractor toolCallResultDocumentExtractor,
       ToolCallResultsInputBuilder toolCallResultsInputBuilder,
-      ObjectHandleRenderer objectHandleRenderer) {
-    return new AgentConversationTurnInputComposerImpl(
-        gatewayToolHandlers, toolCallResultsInputBuilder, objectHandleRenderer);
+      DocumentExpander documentExpander) {
+    return new DocumentHandlingResolver(
+        objectHandleRenderer,
+        toolCallResultDocumentExtractor,
+        toolCallResultsInputBuilder,
+        documentExpander);
   }
 
   @Bean
@@ -344,7 +355,7 @@ public class AgenticAiConnectorsAutoConfiguration {
       RuntimeTools runtimeTools,
       ToolCallAdmission toolCallAdmission,
       LocalToolCallExecutor localToolCallExecutor,
-      DocumentExpander documentExpander) {
+      DocumentHandlingResolver documentHandlingResolver) {
     return new AgentTaskRequestHandler(
         agentInitializer,
         conversationStoreRegistry,
@@ -356,7 +367,7 @@ public class AgenticAiConnectorsAutoConfiguration {
         runtimeTools,
         toolCallAdmission,
         localToolCallExecutor,
-        documentExpander);
+        documentHandlingResolver);
   }
 
   @Bean
@@ -388,7 +399,7 @@ public class AgenticAiConnectorsAutoConfiguration {
       RuntimeTools runtimeTools,
       ToolCallAdmission toolCallAdmission,
       LocalToolCallExecutor localToolCallExecutor,
-      DocumentExpander documentExpander) {
+      DocumentHandlingResolver documentHandlingResolver) {
     return new AgentSubProcessRequestHandler(
         agentInitializer,
         conversationStoreRegistry,
@@ -400,7 +411,7 @@ public class AgenticAiConnectorsAutoConfiguration {
         runtimeTools,
         toolCallAdmission,
         localToolCallExecutor,
-        documentExpander);
+        documentHandlingResolver);
   }
 
   @Bean

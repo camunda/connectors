@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.memory.conversation.document;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -41,9 +42,9 @@ class CamundaDocumentConversationStoreToolCallAdmissionTest
     when(context.configuration())
         .thenReturn(
             new AgentConfiguration(
-                null,
-                null,
-                null,
+                castToNonNull(null),
+                castToNonNull(null),
+                castToNonNull(null),
                 new MemoryTemplateConfiguration(
                     new CamundaDocumentMemoryStorageConfiguration(Duration.ofHours(1), Map.of()),
                     20),

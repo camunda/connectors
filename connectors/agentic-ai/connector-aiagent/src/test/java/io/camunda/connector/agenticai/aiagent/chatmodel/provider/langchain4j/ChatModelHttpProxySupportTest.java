@@ -35,9 +35,13 @@ class ChatModelHttpProxySupportTest {
       assertThat(client.proxy())
           .hasValueSatisfying(selector ->
               assertThat(selector.select(TARGET))
-                  .containsExactly(
-                      new Proxy(
-                          Proxy.Type.HTTP, new InetSocketAddress("proxy.example.com", 3128))));
+                  .singleElement()
+                  .satisfies(proxy -> {
+                    assertThat(proxy.type()).isEqualTo(Proxy.Type.HTTP);
+                    assertThat((InetSocketAddress) proxy.address())
+                        .extracting(InetSocketAddress::getHostString, InetSocketAddress::getPort)
+                        .containsExactly("proxy.example.com", 3128);
+                  }));
     }
   }
 
