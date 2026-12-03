@@ -6,10 +6,8 @@
  */
 package io.camunda.connector.google.gcs.model.core;
 
-import com.google.auth.http.HttpTransportFactory;
 import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.cloud.ReadChannel;
-import com.google.cloud.http.HttpTransportOptions;
 import com.google.cloud.storage.Blob;
 import com.google.cloud.storage.BlobId;
 import com.google.cloud.storage.BlobInfo;
@@ -27,8 +25,6 @@ import io.camunda.connector.google.gcs.model.request.UploadObject;
 import io.camunda.connector.google.gcs.model.response.DownloadResponse;
 import io.camunda.connector.google.gcs.model.response.DownloadResponse.DocumentContent;
 import io.camunda.connector.google.gcs.model.response.UploadResponse;
-import io.camunda.connector.http.client.proxy.ProxyConfiguration;
-import io.camunda.google.supplier.util.GoogleHttpProxySupport;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -46,20 +42,11 @@ public class ObjectStorageExecutor {
 
   private final Function<DocumentCreationRequest, Document> createDocument;
   private final Authentication authentication;
-  private final HttpTransportFactory transportFactory;
 
   public ObjectStorageExecutor(
       Authentication authentication, Function<DocumentCreationRequest, Document> createDocument) {
-    this(authentication, createDocument, GoogleHttpProxySupport.environment());
-  }
-
-  ObjectStorageExecutor(
-      Authentication authentication,
-      Function<DocumentCreationRequest, Document> createDocument,
-      ProxyConfiguration proxyConfiguration) {
     this.authentication = authentication;
     this.createDocument = createDocument;
-    this.transportFactory = GoogleHttpProxySupport.transportFactory(proxyConfiguration);
   }
 
   public static ObjectStorageExecutor create(
@@ -85,7 +72,10 @@ public class ObjectStorageExecutor {
     BlobInfo blobInfo = BlobInfo.newBuilder(blobId).build();
 
     StorageOptions storageOptions =
-        storageOptions().setProjectId(uploadObject.project()).setCredentials(getSAC()).build();
+        StorageOptions.newBuilder()
+            .setProjectId(uploadObject.project())
+            .setCredentials(getSAC())
+            .build();
 
     try (Storage storage = storageOptions.getService()) {
       Blob blob = storage.createFrom(blobInfo, uploadObject.document().asInputStream());
@@ -108,7 +98,10 @@ public class ObjectStorageExecutor {
 
   private DownloadResponse download(DownloadObject downloadObject) {
     StorageOptions storageOptions =
-        storageOptions().setCredentials(getSAC()).setProjectId(downloadObject.project()).build();
+        StorageOptions.newBuilder()
+            .setCredentials(getSAC())
+            .setProjectId(downloadObject.project())
+            .build();
     try (Storage storage = storageOptions.getService()) {
       BlobId blobId = BlobId.of(downloadObject.bucket(), downloadObject.fileName());
       if (downloadObject.asDocument()) {
@@ -145,18 +138,10 @@ public class ObjectStorageExecutor {
     return new DownloadResponse.StringContent(outputStream.toString(StandardCharsets.UTF_8));
   }
 
-  /** Storage requests and the token request both go through the connector HTTP proxy. */
-  StorageOptions.Builder storageOptions() {
-    return StorageOptions.newBuilder()
-        .setTransportOptions(
-            HttpTransportOptions.newBuilder().setHttpTransportFactory(transportFactory).build());
-  }
-
-  ServiceAccountCredentials getSAC() {
+  private ServiceAccountCredentials getSAC() {
     try {
       return ServiceAccountCredentials.fromStream(
-          new ByteArrayInputStream(authentication.getJsonKey().getBytes(StandardCharsets.UTF_8)),
-          transportFactory);
+          new ByteArrayInputStream(authentication.getJsonKey().getBytes(StandardCharsets.UTF_8)));
     } catch (IOException e) {
       log.error("Failed to parse service account credentials", e);
       throw new ConnectorInputException(

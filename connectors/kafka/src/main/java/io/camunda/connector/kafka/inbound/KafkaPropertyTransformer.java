@@ -9,8 +9,6 @@ package io.camunda.connector.kafka.inbound;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectReader;
 import io.camunda.connector.api.inbound.InboundConnectorContext;
-import io.camunda.connector.http.client.proxy.EnvironmentProxyConfiguration;
-import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.kafka.converter.GenericRecordConverter;
 import io.camunda.connector.kafka.model.KafkaPropertiesUtil;
@@ -46,16 +44,6 @@ public class KafkaPropertyTransformer {
 
   public static Properties getKafkaProperties(
       KafkaConnectorProperties props, InboundConnectorContext context) {
-    // the schema registry client uses HttpURLConnection, which cannot reach a proxy served over
-    // TLS, so the PLAIN variables take precedence
-    return getKafkaProperties(
-        props, context, EnvironmentProxyConfiguration.withPlainProxySupport());
-  }
-
-  static Properties getKafkaProperties(
-      KafkaConnectorProperties props,
-      InboundConnectorContext context,
-      ProxyConfiguration proxyConfiguration) {
     KafkaConnectorRequest connectorRequest =
         new KafkaConnectorRequest(
             props.authentication(),
@@ -94,7 +82,6 @@ public class KafkaPropertyTransformer {
       default:
         kafkaProps.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, DEFAULT_KEY_DESERIALIZER);
     }
-    KafkaPropertiesUtil.applySchemaRegistryProxy(kafkaProps, proxyConfiguration);
 
     return kafkaProps;
   }

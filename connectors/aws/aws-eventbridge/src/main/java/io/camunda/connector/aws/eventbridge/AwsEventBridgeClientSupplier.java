@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.aws.eventbridge;
 
-import io.camunda.connector.aws.AwsHttpProxySupport;
 import java.net.URI;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
@@ -16,12 +15,9 @@ public class AwsEventBridgeClientSupplier {
 
   public EventBridgeClient getAmazonEventBridgeClient(
       final AwsCredentialsProvider credentialsProvider, final String region) {
-    return AwsHttpProxySupport.fromEnvironment()
-        .configure(
-            EventBridgeClient.builder()
-                .credentialsProvider(credentialsProvider)
-                .region(Region.of(region)),
-            null)
+    return EventBridgeClient.builder()
+        .credentialsProvider(credentialsProvider)
+        .region(Region.of(region))
         .build();
   }
 
@@ -29,14 +25,10 @@ public class AwsEventBridgeClientSupplier {
       final AwsCredentialsProvider credentialsProvider,
       final String region,
       final String endpoint) {
-    URI endpointOverride = URI.create(endpoint);
-    return AwsHttpProxySupport.fromEnvironment()
-        .configure(
-            EventBridgeClient.builder()
-                .credentialsProvider(credentialsProvider)
-                .region(Region.of(region))
-                .endpointOverride(endpointOverride),
-            endpointOverride)
+    return EventBridgeClient.builder()
+        .credentialsProvider(credentialsProvider)
+        .region(Region.of(region))
+        .endpointOverride(URI.create(endpoint))
         .build();
   }
 }
