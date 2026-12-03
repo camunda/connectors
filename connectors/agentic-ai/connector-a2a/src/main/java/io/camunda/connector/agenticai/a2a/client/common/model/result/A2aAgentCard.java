@@ -95,7 +95,11 @@ public record A2aAgentCard(
 
   /** Maps each security scheme name to the scopes that the requirement needs. */
   @JsonIgnoreProperties(ignoreUnknown = true)
-  public record SecurityRequirement(Map<String, List<String>> schemes) {}
+  public record SecurityRequirement(Map<String, StringList> schemes) {}
+
+  /** The A2A 1.0 {@code StringList} wrapper, serialized as {@code {"list": [...]}}. */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  public record StringList(List<String> list) {}
 
   @JsonInclude(JsonInclude.Include.NON_EMPTY)
   @JsonIgnoreProperties(ignoreUnknown = true)

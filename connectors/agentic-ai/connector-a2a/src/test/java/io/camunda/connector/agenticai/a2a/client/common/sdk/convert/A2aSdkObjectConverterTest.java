@@ -432,7 +432,8 @@ class A2aSdkObjectConverterTest {
                   .securitySchemes(expectedSecuritySchemes())
                   .securityRequirements(
                       List.of(
-                          new A2aAgentCard.SecurityRequirement(Map.of("oauth", List.of("read")))))
+                          new A2aAgentCard.SecurityRequirement(
+                              Map.of("oauth", new A2aAgentCard.StringList(List.of("read"))))))
                   .defaultInputModes(List.of("text/plain"))
                   .defaultOutputModes(List.of("application/json"))
                   .skills(
@@ -448,7 +449,8 @@ class A2aSdkObjectConverterTest {
                               .securityRequirements(
                                   List.of(
                                       new A2aAgentCard.SecurityRequirement(
-                                          Map.of("bearer", List.of()))))
+                                          Map.of(
+                                              "bearer", new A2aAgentCard.StringList(List.of())))))
                               .build()))
                   .signatures(
                       List.of(

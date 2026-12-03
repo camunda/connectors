@@ -476,7 +476,9 @@ class A2aSendMessageResultSerializationTest {
                             "https://idp.example.com/.well-known/openid-configuration", null),
                     "mtls", new A2aSecurityScheme.MutualTls("Client certificate")))
             .securityRequirements(
-                List.of(new A2aAgentCard.SecurityRequirement(Map.of("oauth", List.of("read")))))
+                List.of(
+                    new A2aAgentCard.SecurityRequirement(
+                        Map.of("oauth", new A2aAgentCard.StringList(List.of("read"))))))
             .defaultInputModes(List.of("text/plain"))
             .defaultOutputModes(List.of("application/json"))
             .skills(
@@ -529,7 +531,7 @@ class A2aSendMessageResultSerializationTest {
             "oidc": {"type": "openIdConnect", "openIdConnectUrl": "https://idp.example.com/.well-known/openid-configuration"},
             "mtls": {"type": "mutualTLS", "description": "Client certificate"}
           },
-          "securityRequirements": [{"schemes": {"oauth": ["read"]}}],
+          "securityRequirements": [{"schemes": {"oauth": {"list": ["read"]}}}],
           "defaultInputModes": ["text/plain"],
           "defaultOutputModes": ["application/json"],
           "skills": [

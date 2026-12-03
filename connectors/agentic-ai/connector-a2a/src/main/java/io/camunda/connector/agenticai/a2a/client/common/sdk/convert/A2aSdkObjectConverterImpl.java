@@ -185,7 +185,11 @@ public class A2aSdkObjectConverterImpl implements A2aSdkObjectConverter {
   }
 
   private static A2aAgentCard.SecurityRequirement convert(SecurityRequirement requirement) {
-    return new A2aAgentCard.SecurityRequirement(requirement.schemes());
+    final var schemes = new LinkedHashMap<String, A2aAgentCard.StringList>();
+    requirement
+        .schemes()
+        .forEach((name, scopes) -> schemes.put(name, new A2aAgentCard.StringList(scopes)));
+    return new A2aAgentCard.SecurityRequirement(schemes);
   }
 
   private static Map<String, A2aSecurityScheme> convertSecuritySchemes(
