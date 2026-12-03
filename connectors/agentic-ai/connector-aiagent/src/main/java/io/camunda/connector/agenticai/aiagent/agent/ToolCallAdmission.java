@@ -65,10 +65,9 @@ public class ToolCallAdmission {
     if (call.rejection() != null) {
       return admitted;
     }
-    return switch (documentParameterResolver.resolve(agentContext, definition, call)) {
-      case DocumentParameterResolver.Resolution.Resolved ignored -> admitted;
-      case DocumentParameterResolver.Resolution.Invalid invalid ->
-          admitted.withRejection(invalid.message());
-    };
+    return documentParameterResolver
+        .rejection(agentContext, definition, call)
+        .map(admitted::withRejection)
+        .orElse(admitted);
   }
 }

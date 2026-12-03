@@ -166,6 +166,7 @@ class ConversationContextTypeResolverBuilderTest {
     AgentContext agentContext =
         AgentContextSchemaMigration.migrateAndBindAgentContext(tree, new ObjectMapper());
 
+    assertThat(agentContext).isNotNull();
     assertThat(agentContext.conversation()).isInstanceOf(InProcessConversationContext.class);
   }
 

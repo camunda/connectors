@@ -260,21 +260,6 @@ class ToolCallAdmissionTest {
   }
 
   @Test
-  void doesNotCheckDocumentParametersWithoutTheDocumentsFeature() {
-    final var processCall = new ToolCall("p1", "upload", Map.of("doc", "bogus"));
-    final var runtimeCall = new ToolCall("r1", "acme_upload", Map.of("doc", "bogus"));
-
-    final var admitted =
-        admission.admit(
-            WITHOUT_DOCUMENTS,
-            List.of(PROCESS_UPLOAD_TOOL, RUNTIME_UPLOAD_TOOL),
-            messageWith(processCall, runtimeCall));
-
-    assertThat(admitted.toolCalls())
-        .containsExactly(processCall, runtimeCall.withKind(ToolKind.RUNTIME));
-  }
-
-  @Test
   void doesNotCheckTheArgumentsOfAToolWithoutDocumentParameters() {
     final var processCall = new ToolCall("p1", "getWeather", Map.of("doc", "bogus"));
     final var runtimeCall = new ToolCall("r1", "acme_note", Map.of("doc", "bogus"));

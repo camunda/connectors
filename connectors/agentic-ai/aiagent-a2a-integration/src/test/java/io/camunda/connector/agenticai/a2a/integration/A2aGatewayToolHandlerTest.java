@@ -254,6 +254,7 @@ class A2aGatewayToolHandlerTest {
           .satisfiesExactly(toolDefinition -> {
             assertThat(toolDefinition.name()).isEqualTo("A2A_a2a1");
             // description contains JSON string of the map; parse and compare
+            assertThat(toolDefinition.description()).isNotNull();
             var parsed = readDescriptionAsMap(toolDefinition.description());
             assertThat(parsed).isEqualTo(content);
             assertThat(toolDefinition.inputSchema())
@@ -284,11 +285,13 @@ class A2aGatewayToolHandlerTest {
           .satisfiesExactly(
               td -> {
                 assertThat(td.name()).isEqualTo("A2A_a2a1");
+                assertThat(td.description()).isNotNull();
                 var parsed = readDescriptionAsMap(td.description());
                 assertThat(parsed).isEqualTo(content1);
               },
               td -> {
                 assertThat(td.name()).isEqualTo("A2A_a2a2");
+                assertThat(td.description()).isNotNull();
                 var parsed = readDescriptionAsMap(td.description());
                 assertThat(parsed).isEqualTo(content2);
               });

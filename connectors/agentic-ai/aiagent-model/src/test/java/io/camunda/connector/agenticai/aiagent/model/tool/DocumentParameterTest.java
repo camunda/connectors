@@ -241,6 +241,7 @@ class DocumentParameterTest {
     final var mapped = (Map<String, Object>) doc.get("doc");
     final var expected = new LinkedHashMap<>(handleSchema("A document"));
     expected.put("title", "Doc");
+    assertThat(mapped).isNotNull();
     assertThat(mapped).isEqualTo(expected);
     assertThat(List.copyOf(mapped.keySet()))
         .containsExactly("type", "description", "properties", "required", "title");
@@ -342,7 +343,9 @@ class DocumentParameterTest {
 
   @SuppressWarnings("unchecked")
   private static Map<String, Object> properties(Map<String, Object> schema) {
-    return (Map<String, Object>) schema.get("properties");
+    final var properties = schema.get("properties");
+    assertThat(properties).isNotNull();
+    return (Map<String, Object>) properties;
   }
 
   private static Map<String, Object> doc() {

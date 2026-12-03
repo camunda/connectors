@@ -472,11 +472,15 @@ class GeminiChatModelFactoryTest {
   }
 
   private static Client clientOf(ChatModel model) {
-    return (Client) ReflectionTestUtils.getField(model, "client");
+    final var client = ReflectionTestUtils.getField(model, "client");
+    assertThat(client).isNotNull();
+    return (Client) client;
   }
 
   private static ApiClient apiClientOf(ChatModel model) {
-    return (ApiClient) ReflectionTestUtils.getField(clientOf(model), "apiClient");
+    final var apiClient = ReflectionTestUtils.getField(clientOf(model), "apiClient");
+    assertThat(apiClient).isNotNull();
+    return (ApiClient) apiClient;
   }
 
   private static HttpOptions httpOptionsOf(ChatModel model) {
@@ -485,8 +489,9 @@ class GeminiChatModelFactoryTest {
 
   @SuppressWarnings("unchecked")
   private static Optional<ClientOptions> clientOptionsOf(ChatModel model) {
-    return (Optional<ClientOptions>)
-        ReflectionTestUtils.getField(apiClientOf(model), "clientOptions");
+    final var clientOptions = ReflectionTestUtils.getField(apiClientOf(model), "clientOptions");
+    assertThat(clientOptions).isNotNull();
+    return (Optional<ClientOptions>) clientOptions;
   }
 
   private static int callTimeoutMillisOf(ChatModel model) {

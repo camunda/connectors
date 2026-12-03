@@ -284,6 +284,7 @@ class OpenAiCompletionsResponseConverterTest {
 
     // the message id and the timestamp are generated, so the expected result takes them over
     final AssistantMessage message = result.assistantMessage();
+    assertThat(message.metadata()).isNotNull();
     assertThat(result)
         .isEqualTo(
             new ChatResult.Completed(
