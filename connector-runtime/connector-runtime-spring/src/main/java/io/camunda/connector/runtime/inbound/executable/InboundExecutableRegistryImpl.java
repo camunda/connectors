@@ -37,6 +37,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -67,6 +68,9 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
   private final Map<String, ActivationRetry> activationRetries = new ConcurrentHashMap<>();
 
   private record ActivationRetry(int attempts, long nextAttemptNanos) {}
+
+  // replaceable in tests
+  LongSupplier nanoTime = System::nanoTime;
 
   public InboundExecutableRegistryImpl(
       InboundConnectorFactory connectorFactory,
@@ -330,7 +334,7 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
    */
   @Scheduled(fixedDelay = 10000)
   void retryTransientActivationFailures() {
-    var failedByProcess = new LinkedHashMap<String, List<FailedToActivate>>();
+    var failedByProcess = new HashMap<String, List<FailedToActivate>>();
     for (var executable : stateStore.getAllExecutables()) {
       if (executable instanceof FailedToActivate failed && failed.retryable()) {
         failedByProcess
@@ -340,17 +344,26 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
     }
     activationRetries.keySet().retainAll(failedByProcess.keySet());
 
-    var now = System.nanoTime();
-    for (var entry : failedByProcess.entrySet()) {
-      var retry = activationRetries.get(entry.getKey());
-      if (retry != null && now - retry.nextAttemptNanos() < 0) {
-        continue;
-      }
+    // never-attempted processes first, then the longest overdue, so processes that keep failing
+    // cannot starve one that would recover
+    var now = nanoTime.getAsLong();
+    var due =
+        failedByProcess.keySet().stream()
+            .filter(key -> overdueNanos(key, now) >= 0)
+            .sorted(Comparator.comparingLong((String key) -> overdueNanos(key, now)).reversed())
+            .toList();
+    for (var key : due) {
+      var retry = activationRetries.get(key);
       var attempts = retry == null ? 0 : retry.attempts();
-      if (!retryActivation(entry.getKey(), entry.getValue(), attempts)) {
+      if (!retryActivation(key, failedByProcess.get(key), attempts)) {
         break;
       }
     }
+  }
+
+  private long overdueNanos(String processLockKey, long now) {
+    var retry = activationRetries.get(processLockKey);
+    return retry == null ? Long.MAX_VALUE : now - retry.nextAttemptNanos();
   }
 
   /** Returns {@code false} if the process failed again for a transient reason. */
@@ -383,7 +396,8 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
         delay = ACTIVATION_RETRY_MAX_DELAY;
       }
       activationRetries.put(
-          processLockKey, new ActivationRetry(attempts + 1, System.nanoTime() + delay.toNanos()));
+          processLockKey,
+          new ActivationRetry(attempts + 1, nanoTime.getAsLong() + delay.toNanos()));
 
       return stillFailed.stream()
           .noneMatch(

@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.client.api.command.ClientException;
 import io.camunda.client.api.command.ClientHttpException;
+import io.camunda.connector.runtime.core.secret.SecretReferenceResolver.SecretResolutionFailedException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,10 @@ class TransientActivationFailureTest {
                 wrapped(new ClientException(new SocketTimeoutException("10 SECONDS")))))
         .isTrue();
     assertThat(TransientActivationFailure.isCause(wrapped(new ConnectException("refused"))))
+        .isTrue();
+    assertThat(
+            TransientActivationFailure.isCause(
+                wrapped(new SecretResolutionFailedException(1, "ClientException"))))
         .isTrue();
   }
 

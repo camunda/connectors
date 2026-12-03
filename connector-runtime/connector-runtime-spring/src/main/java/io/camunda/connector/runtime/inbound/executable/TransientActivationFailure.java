@@ -17,6 +17,7 @@
 package io.camunda.connector.runtime.inbound.executable;
 
 import io.camunda.client.api.command.ClientHttpException;
+import io.camunda.connector.runtime.core.secret.SecretReferenceResolver.SecretResolutionFailedException;
 import java.io.InterruptedIOException;
 import java.net.ConnectException;
 import java.util.Collections;
@@ -39,6 +40,11 @@ final class TransientActivationFailure {
   static boolean isCause(Throwable throwable) {
     Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
     for (var t = throwable; t != null && seen.add(t); t = t.getCause()) {
+      // carries no cause on purpose (the client error could echo secret data); it means the
+      // cluster could not give a definitive answer, which is transient by its own definition
+      if (t instanceof SecretResolutionFailedException) {
+        return true;
+      }
       if (t instanceof ClientHttpException http) {
         return RETRYABLE_HTTP_CODES.contains(http.code());
       }

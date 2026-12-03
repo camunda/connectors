@@ -792,7 +792,7 @@ public class InboundExecutableRegistryTest {
           new InboundConnectorElement(
               Map.of(Keywords.INBOUND_TYPE_KEYWORD, "type1"),
               new StartEventCorrelationPoint(processId, 0, 0),
-              new ProcessElementWithRuntimeData(processId, 0, 0, "elementId", "tenant"));
+              new ProcessElementWithRuntimeData(processId, 0, 0, "element-" + processId, "tenant"));
       registry.handleEvent(
           new ProcessStateChanged(
               ProcessElementWithRuntimeData.DEFAULT_PHYSICAL_TENANT_ID,
@@ -805,6 +805,42 @@ public class InboundExecutableRegistryTest {
 
     // two initial activations, then the sweep stops after the first retry fails again
     verify(executable, times(3)).activate(any());
+  }
+
+  @Test
+  public void transientActivationFailure_sweepShouldNotStarveAProcess() throws Exception {
+    var executable1 = mock(InboundConnectorExecutable.class);
+    var executable2 = mock(InboundConnectorExecutable.class);
+    when(factory.getInstance("type1")).thenReturn(executable1);
+    when(factory.getInstance("type2")).thenReturn(executable2);
+    when(contextFactory.createContext(any(), any(), any(), any()))
+        .thenReturn(mock(InboundConnectorManagementContext.class));
+    doThrow(CLUSTER_UNAVAILABLE).when(executable1).activate(any());
+    doThrow(CLUSTER_UNAVAILABLE).when(executable2).activate(any());
+    var time = new java.util.concurrent.atomic.AtomicLong();
+    registry.nanoTime = time::get;
+    for (var type : List.of("type1", "type2")) {
+      var element =
+          new InboundConnectorElement(
+              Map.of(Keywords.INBOUND_TYPE_KEYWORD, type),
+              new StartEventCorrelationPoint(type, 0, 0),
+              new ProcessElementWithRuntimeData(type, 0, 0, "element-" + type, "tenant"));
+      registry.handleEvent(
+          new ProcessStateChanged(
+              ProcessElementWithRuntimeData.DEFAULT_PHYSICAL_TENANT_ID,
+              type,
+              "tenant",
+              Map.of(0L, List.of(element))));
+    }
+
+    // first sweep: one process is retried, fails again, and the sweep stops
+    registry.retryTransientActivationFailures();
+    // the first process is due again, but the never-attempted one goes first
+    time.addAndGet(Duration.ofSeconds(11).toNanos());
+    registry.retryTransientActivationFailures();
+
+    verify(executable1, times(2)).activate(any());
+    verify(executable2, times(2)).activate(any());
   }
 
   @Test
