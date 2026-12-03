@@ -113,16 +113,16 @@ limitations under the License.</license.inlineheader>
     <version.log4j>2.26.1</version.log4j>
 
     <version.aws-java-sdk>1.12.797</version.aws-java-sdk>
-    <version.software-aws-java-sdk>2.59.15</version.software-aws-java-sdk>
+    <version.software-aws-java-sdk>2.59.16</version.software-aws-java-sdk>
     <version.aws-java-sdk-sts>1.12.797</version.aws-java-sdk-sts>
-    <version.software-aws-java-sdk-sts>2.59.15</version.software-aws-java-sdk-sts>
+    <version.software-aws-java-sdk-sts>2.59.16</version.software-aws-java-sdk-sts>
     <version.aws-lambda-java-events>3.16.1</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
-    <version.aws-sdk-secretsmanager>2.59.15</version.aws-sdk-secretsmanager>
+    <version.aws-sdk-secretsmanager>2.59.16</version.aws-sdk-secretsmanager>
 
     <version.localstack>1.21.4</version.localstack>
 
-    <version.google-api-client>2.9.2</version.google-api-client>
+    <version.google-api-client>2.9.3</version.google-api-client>
 
     <version.google-http-client>2.2.0</version.google-http-client>
 
@@ -179,7 +179,7 @@ limitations under the License.</license.inlineheader>
          Ref: https://github.com/advisories/GHSA-h3wp-2gww-26c4 -->
     <version.conscrypt>2.10.0</version.conscrypt>
 
-    <version.microsoft-graph>6.74.0</version.microsoft-graph>
+    <version.microsoft-graph>6.75.0</version.microsoft-graph>
     <version.azure-identity>1.19.0</version.azure-identity>
     <version.azure-core>1.61.0</version.azure-core>
     <version.azure-cosmos>4.83.0</version.azure-cosmos>
