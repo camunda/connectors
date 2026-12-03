@@ -35,7 +35,10 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +70,13 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
   private final Map<String, ActivationRetry> activationRetries = new ConcurrentHashMap<>();
 
   private record ActivationRetry(int attempts, long nextAttemptNanos) {}
+
+  // Retries can block for a while (timeouts during an outage), so they run on their own thread
+  // instead of the shared task scheduler that also runs the importers and the event queue.
+  private final ExecutorService activationRetryExecutor =
+      Executors.newSingleThreadExecutor(
+          Thread.ofPlatform().name("inbound-activation-retry").daemon().factory());
+  private final AtomicBoolean activationRetryRunning = new AtomicBoolean();
 
   public InboundExecutableRegistryImpl(
       InboundConnectorFactory connectorFactory,
@@ -324,6 +334,20 @@ public class InboundExecutableRegistryImpl implements InboundExecutableRegistry 
    * process.
    */
   @Scheduled(fixedDelay = 10000)
+  void scheduleActivationRetries() {
+    if (activationRetryRunning.compareAndSet(false, true)) {
+      activationRetryExecutor.execute(() -> {
+        try {
+          retryTransientActivationFailures();
+        } catch (Exception e) {
+          LOG.error("Failed to retry inbound connector activations", e);
+        } finally {
+          activationRetryRunning.set(false);
+        }
+      });
+    }
+  }
+
   void retryTransientActivationFailures() {
     var failedByProcess = new HashMap<String, List<FailedToActivate>>();
     for (var executable : stateStore.getAllExecutables()) {

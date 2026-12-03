@@ -757,6 +757,9 @@ public class InboundExecutableRegistryTest {
     assertThat(registry.query(f -> f.executableId(RANDOM_ID)).getFirst().health().getStatus())
         .isEqualTo(Status.DOWN);
 
+    // the partially activated instance is released before the retry
+    verify(executable).deactivate();
+
     registry.retryTransientActivationFailures();
 
     verify(executable, times(2)).activate(any());
@@ -783,6 +786,7 @@ public class InboundExecutableRegistryTest {
     registry.retryTransientActivationFailures();
 
     verify(executable, times(1)).activate(any());
+    verify(executable, never()).deactivate();
   }
 
   // -------------------------------------------------------------------------
