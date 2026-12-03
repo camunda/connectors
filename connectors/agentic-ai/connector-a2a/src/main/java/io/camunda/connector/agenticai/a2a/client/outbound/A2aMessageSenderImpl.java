@@ -18,7 +18,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientListener;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Asynchronous;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Webhook;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aSendMessageOperationParameters;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration.SendMessageOperationConfiguration;
 import io.camunda.connector.api.error.ConnectorException;
@@ -87,7 +87,7 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
 
       try {
         final var result = response.get(settings.timeout().toMillis(), TimeUnit.MILLISECONDS);
-        // A synchronous send holds the job until the task ends. An agent can answer a blocking
+        // A blocking send holds the job until the task ends. An agent can answer a blocking
         // request before that, so the connector waits for a final or interrupted state.
         if (a2ASdkClientConfig.blocking()
             && result instanceof A2aTask task
@@ -139,10 +139,10 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
     final var retrievalMode = settings.responseRetrievalMode();
 
     A2aSdkClientConfig.PushNotificationConfig pushNotificationConfig = null;
-    if (retrievalMode instanceof Asynchronous asynchronous) {
-      pushNotificationConfig = pushNotificationResolver.resolve(asynchronous).orElse(null);
+    if (retrievalMode instanceof Webhook webhook) {
+      pushNotificationConfig = pushNotificationResolver.resolve(webhook);
     }
-    final var blocking = retrievalMode instanceof A2aResponseRetrievalMode.Synchronous;
+    final var blocking = retrievalMode instanceof A2aResponseRetrievalMode.Blocking;
     return new A2aSdkClientConfig(settings.historyLength(), blocking, pushNotificationConfig);
   }
 

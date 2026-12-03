@@ -29,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aClientResponse;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
@@ -64,12 +65,14 @@ import org.springframework.test.context.TestPropertySource;
     properties = {
       "camunda.connector.polling.enabled=true",
       "camunda.connector.webhook.enabled=true",
-      "camunda.connector.polling.interval=500"
+      "camunda.connector.polling.interval=500",
+      "camunda.connector.agenticai.a2a.client.webhook.secret=" + A2aStandaloneTests.WEBHOOK_SECRET
     })
 @Import(InboundConnectorTestConfiguration.class)
 @WireMockTest
 public class A2aStandaloneTests extends BaseAgenticAiTest {
 
+  static final String WEBHOOK_SECRET = "e2e-webhook-secret";
   private static final String WEBHOOK_ELEMENT_ID = "Wait_For_Completion_Webhook";
   private static final String POLLING_ELEMENT_ID = "Wait_For_Completion_Polling";
 
@@ -136,12 +139,14 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
     postWithDelay(
         webhookUrl,
         extractTaskFromJsonRpc(testFileContent("travel-agent-response-working.json").get()),
+        withDerivedHeaders(Map.of()),
         100);
 
     // Post completed state - should activate webhook
     postWithDelay(
         webhookUrl,
         extractTaskFromJsonRpc(testFileContent("travel-agent-response-completed.json").get()),
+        withDerivedHeaders(Map.of()),
         300);
 
     awaitProcessCompletion(zeebeTest);
@@ -173,7 +178,7 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
     postWithDelay(
         webhookUrl,
         extractTaskFromJsonRpc(testFileContent("travel-agent-response-working.json").get()),
-        Map.of("X-A2A-Notification-Token", token),
+        withDerivedHeaders(Map.of("X-A2A-Notification-Token", token)),
         100);
 
     // Post completed state with invalid token - should NOT activate webhook
@@ -183,14 +188,14 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
             testFileContent("travel-agent-response-completed.json")
                 .get()
                 .replaceAll("ctx-001", "ctx-002")),
-        Map.of("X-A2A-Notification-Token", "invalid-token"),
+        withDerivedHeaders(Map.of("X-A2A-Notification-Token", "invalid-token")),
         300);
 
     // Post completed state - should activate webhook
     postWithDelay(
         webhookUrl,
         extractTaskFromJsonRpc(testFileContent("travel-agent-response-completed.json").get()),
-        Map.of("X-A2A-Notification-Token", token),
+        withDerivedHeaders(Map.of("X-A2A-Notification-Token", token)),
         500);
 
     awaitProcessCompletion(zeebeTest);
@@ -227,7 +232,7 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
     postWithDelay(
         webhookUrl,
         extractTaskFromJsonRpc(testFileContent("travel-agent-response-working.json").get()),
-        authHeaders,
+        withDerivedHeaders(authHeaders),
         100);
 
     // Post completed state with invalid credentials - should NOT activate webhook
@@ -237,14 +242,14 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
             testFileContent("travel-agent-response-completed.json")
                 .get()
                 .replaceAll("ctx-001", "ctx-002")),
-        Map.of("Authorization", "Basic dXNlcjI6cGFzczMyMQo="),
+        withDerivedHeaders(Map.of("Authorization", "Basic dXNlcjI6cGFzczMyMQo=")),
         300);
 
     // Post completed state - should activate webhook
     postWithDelay(
         webhookUrl,
         extractTaskFromJsonRpc(testFileContent("travel-agent-response-completed.json").get()),
-        authHeaders,
+        withDerivedHeaders(authHeaders),
         500);
 
     awaitProcessCompletion(zeebeTest);
@@ -274,8 +279,10 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
     postWithDelay(
         webhookUrl,
         extractTaskFromJsonRpc(testFileContent("travel-agent-response-working.json").get()),
-        Map.of(
-            "X-HMAC-Signature", "4582851d52fbfb5d2f278006576b8a7a89d78609ceea1f5d1c00c3dbaff1e91d"),
+        withDerivedHeaders(
+            Map.of(
+                "X-HMAC-Signature",
+                "4582851d52fbfb5d2f278006576b8a7a89d78609ceea1f5d1c00c3dbaff1e91d")),
         100);
 
     // Post completed state with invalid HMAC signature - should NOT activate webhook
@@ -285,21 +292,40 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
             testFileContent("travel-agent-response-completed.json")
                 .get()
                 .replaceAll("ctx-001", "ctx-002")),
-        Map.of(
-            "X-HMAC-Signature", "4582851d52fbfb5d2f278006576b8a7a89d78609ceea1f5d1c00c3dbaff1e91d"),
+        withDerivedHeaders(
+            Map.of(
+                "X-HMAC-Signature",
+                "4582851d52fbfb5d2f278006576b8a7a89d78609ceea1f5d1c00c3dbaff1e91d")),
         300);
 
     // Post completed state - should activate webhook
     postWithDelay(
         webhookUrl,
         extractTaskFromJsonRpc(testFileContent("travel-agent-response-completed.json").get()),
-        Map.of(
-            "X-HMAC-Signature", "a1225d90e8fabeab78c187110d21b716a48771fa15e973a43890010779a64e98"),
+        withDerivedHeaders(
+            Map.of(
+                "X-HMAC-Signature",
+                "a1225d90e8fabeab78c187110d21b716a48771fa15e973a43890010779a64e98")),
         500);
 
     awaitProcessCompletion(zeebeTest);
 
     assertVariablesWithWebhook(zeebeTest);
+  }
+
+  /**
+   * The runtime derives the callback token and credentials from the webhook secret and the Webhook
+   * ID, and the webhook accepts only these credentials. A header in {@code explicit} replaces the
+   * derived one.
+   */
+  private static Map<String, String> withDerivedHeaders(Map<String, String> explicit) {
+    final var credentials =
+        new A2aWebhookCallbackSettings(null, WEBHOOK_SECRET).credentialsFor("test-webhook-id");
+    final var headers = new java.util.HashMap<String, String>();
+    headers.put("Authorization", "Basic " + credentials.basicCredentials());
+    headers.put("X-A2A-Notification-Token", credentials.token());
+    headers.putAll(explicit);
+    return headers;
   }
 
   private void awaitInboundConnectorReady(ZeebeTest zeebeTest, String elementId) {

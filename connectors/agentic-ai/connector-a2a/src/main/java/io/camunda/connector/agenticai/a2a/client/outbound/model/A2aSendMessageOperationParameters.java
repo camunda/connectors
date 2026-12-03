@@ -34,7 +34,7 @@ public record A2aSendMessageOperationParameters(
         String text,
     @Nullable
         @TemplateProperty(
-            group = "advanced",
+            group = "conversation",
             label = "Context ID",
             description = "The context ID for this message, used to group related interactions.",
             tooltip =
@@ -44,7 +44,7 @@ public record A2aSendMessageOperationParameters(
         String contextId,
     @Nullable
         @TemplateProperty(
-            group = "advanced",
+            group = "conversation",
             label = "Task ID",
             description = "The ID of the task this message is part of.",
             tooltip =
@@ -54,7 +54,7 @@ public record A2aSendMessageOperationParameters(
         String taskId,
     @FEEL
         @TemplateProperty(
-            group = "advanced",
+            group = "conversation",
             label = "Reference Task IDs",
             description = "A list of task IDs that this message references for additional context.",
             feel = FeelMode.required,

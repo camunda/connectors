@@ -82,7 +82,7 @@ import org.slf4j.LoggerFactory;
           id = "authentication",
           label = "Authentication",
           tooltip = "How the webhook authenticates when it loads the task from the remote agent."),
-      @PropertyGroup(id = "advanced", label = "Advanced", openByDefault = false),
+      @PropertyGroup(id = "agentCard", label = "Agent card", openByDefault = false),
       @PropertyGroup(id = "hmac", label = "HMAC verification"),
       @PropertyGroup(
           id = "authorization",

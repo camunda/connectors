@@ -23,8 +23,8 @@
     "id" : "authentication",
     "label" : "Authentication"
   }, {
-    "id" : "advanced",
-    "label" : "Advanced",
+    "id" : "agentCard",
+    "label" : "Agent card",
     "openByDefault" : false
   }, {
     "id" : "clientResponse",
@@ -318,7 +318,7 @@
     "description" : "Relative to the server URL.",
     "optional" : true,
     "feel" : "optional",
-    "group" : "advanced",
+    "group" : "agentCard",
     "binding" : {
       "name" : "data.connection.agentCardLocation",
       "type" : "zeebe:property"
@@ -333,7 +333,7 @@
     "optional" : true,
     "value" : false,
     "feel" : "static",
-    "group" : "advanced",
+    "group" : "agentCard",
     "binding" : {
       "name" : "data.connection.authenticateAgentCardRequest",
       "type" : "zeebe:property"
@@ -346,7 +346,7 @@
     "description" : "Hosts besides the server URL host that may receive credentials.",
     "optional" : true,
     "feel" : "required",
-    "group" : "advanced",
+    "group" : "agentCard",
     "binding" : {
       "name" : "data.connection.additionalTrustedHosts",
       "type" : "zeebe:property"

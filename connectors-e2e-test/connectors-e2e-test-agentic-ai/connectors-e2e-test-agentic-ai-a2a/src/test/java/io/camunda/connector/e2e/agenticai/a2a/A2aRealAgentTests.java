@@ -155,7 +155,7 @@ public class A2aRealAgentTests extends BaseAgenticAiTest {
     final var template =
         outbound(url, token, text)
             .property(
-                "data.connectorMode.operation.settings.responseRetrievalMode.type", "synchronous")
+                "data.connectorMode.operation.settings.responseRetrievalMode.type", "blocking")
             .property("resultVariable", "agentResponse")
             .property("retryCount", "1")
             .writeTo(new File(tempDir, "outbound.json"));
@@ -167,8 +167,10 @@ public class A2aRealAgentTests extends BaseAgenticAiTest {
     final var source = new ClassPathResource("a2a-real-agent-push.bpmn").getFile();
     final var outboundTemplate =
         outbound(url, null, text)
+            .property("data.connectorMode.operation.settings.responseRetrievalMode.type", "webhook")
             .property(
-                "data.connectorMode.operation.settings.responseRetrievalMode.type", "asynchronous")
+                "data.connectorMode.operation.settings.responseRetrievalMode.webhookId",
+                "push-hook")
             .property(
                 "data.connectorMode.operation.settings.responseRetrievalMode.webhookUrl",
                 webhookUrl)

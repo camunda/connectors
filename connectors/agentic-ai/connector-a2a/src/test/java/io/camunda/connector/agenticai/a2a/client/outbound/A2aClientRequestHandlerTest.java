@@ -94,7 +94,7 @@ class A2aClientRequestHandlerTest {
       var agentCard = new A2aSdkAgentCard(mock(AgentCard.class));
       var sendMessageConfiguration =
           new A2aCommonSendMessageConfiguration(
-              new A2aResponseRetrievalMode.Synchronous(), 1, Duration.ofSeconds(1));
+              new A2aResponseRetrievalMode.Blocking(), 1, Duration.ofSeconds(1));
       var operation =
           new SendMessageOperationConfiguration(
               A2aSendMessageOperationParametersBuilder.builder().text("Hello").build(),
@@ -163,8 +163,8 @@ class A2aClientRequestHandlerTest {
       var params = Map.<String, Object>of("text", "Hello, agent!");
       var commonConfiguration =
           new A2aCommonSendMessageConfiguration(
-              new A2aResponseRetrievalMode.Asynchronous(
-                  "http://www.webhook.com", "my-token", List.of(), null),
+              new A2aResponseRetrievalMode.Webhook(
+                  "hook", "http://www.webhook.com", "my-token", List.of(), "my-credentials"),
               10,
               Duration.ofSeconds(45));
       var operation = new A2aToolOperationConfiguration("sendMessage", params, commonConfiguration);
@@ -293,8 +293,6 @@ class A2aClientRequestHandlerTest {
   private static A2aCommonSendMessageConfiguration sendMessageConfiguration(
       int historyLength, int durationSeconds) {
     return new A2aCommonSendMessageConfiguration(
-        new A2aResponseRetrievalMode.Asynchronous(null, null, null, null),
-        historyLength,
-        Duration.ofSeconds(durationSeconds));
+        new A2aResponseRetrievalMode.Polling(), historyLength, Duration.ofSeconds(durationSeconds));
   }
 }

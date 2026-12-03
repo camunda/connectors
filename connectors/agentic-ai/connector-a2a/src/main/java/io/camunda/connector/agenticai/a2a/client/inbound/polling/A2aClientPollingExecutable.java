@@ -35,7 +35,7 @@ import org.jspecify.annotations.Nullable;
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "connection", label = "Connection"),
       @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),
-      @ElementTemplate.PropertyGroup(id = "advanced", label = "Advanced", openByDefault = false),
+      @ElementTemplate.PropertyGroup(id = "agentCard", label = "Agent card", openByDefault = false),
       @ElementTemplate.PropertyGroup(id = "clientResponse", label = "Client Response"),
       @ElementTemplate.PropertyGroup(id = "options", label = "Options", openByDefault = false),
       @ElementTemplate.PropertyGroup(id = "polling", label = "Polling", openByDefault = false),

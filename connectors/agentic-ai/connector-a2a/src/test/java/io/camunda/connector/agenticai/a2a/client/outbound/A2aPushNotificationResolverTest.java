@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Asynchronous;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Webhook;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -24,15 +24,18 @@ class A2aPushNotificationResolverTest {
   private final A2aPushNotificationResolver resolver = new A2aPushNotificationResolver(settings);
 
   @Test
-  void returnsNothingWhenThereIsNeitherAWebhookIdNorAWebhookUrl() {
-    assertThat(resolver.resolve(new Asynchronous(null, null, null, null, null))).isEmpty();
-    assertThat(resolver.resolve(new Asynchronous("  ", " ", null, null, null))).isEmpty();
+  void failsWithoutABaseUrlAndAWebhookUrl() {
+    final var unconfigured = A2aPushNotificationResolver.unconfigured();
+    final var webhook = new Webhook("hook", null, null, null, null);
+
+    assertThatThrownBy(() -> unconfigured.resolve(webhook))
+        .isInstanceOf(ConnectorException.class)
+        .hasMessageContaining("base-url");
   }
 
   @Test
   void buildsUrlTokenAndCredentialsFromTheWebhookId() {
-    final var config =
-        resolver.resolve(new Asynchronous("hook", null, null, null, null)).orElseThrow();
+    final var config = resolver.resolve(new Webhook("hook", null, null, null, null));
     final var derived = settings.credentialsFor("hook");
 
     assertThat(config.url()).isEqualTo(BASE_URL + "/hook");
@@ -44,9 +47,7 @@ class A2aPushNotificationResolverTest {
   @Test
   void aWebhookUrlReplacesTheDerivedUrlOnly() {
     final var config =
-        resolver
-            .resolve(new Asynchronous("hook", "https://proxy.example.com/hook", null, null, null))
-            .orElseThrow();
+        resolver.resolve(new Webhook("hook", "https://proxy.example.com/hook", null, null, null));
     final var derived = settings.credentialsFor("hook");
 
     assertThat(config.url()).isEqualTo("https://proxy.example.com/hook");
@@ -56,10 +57,8 @@ class A2aPushNotificationResolverTest {
   @Test
   void explicitTokenAndCredentialsReplaceTheDerivedOnes() {
     final var config =
-        resolver
-            .resolve(
-                new Asynchronous("hook", null, "my-token", List.of("Bearer"), "my-credentials"))
-            .orElseThrow();
+        resolver.resolve(
+            new Webhook("hook", null, "my-token", List.of("Bearer"), "my-credentials"));
 
     assertThat(config.token()).isEqualTo("my-token");
     assertThat(config.credentials()).isEqualTo("my-credentials");
@@ -67,23 +66,28 @@ class A2aPushNotificationResolverTest {
   }
 
   @Test
-  void keepsTheBehaviorOfAWebhookUrlWithoutAWebhookId() {
+  void explicitValuesNeedNoRuntimeSecret() {
     final var config =
         A2aPushNotificationResolver.unconfigured()
-            .resolve(new Asynchronous("https://hooks.example.com/a2a", null, null, null))
-            .orElseThrow();
+            .resolve(
+                new Webhook(
+                    "hook",
+                    "https://hooks.example.com/a2a",
+                    "my-token",
+                    List.of("Bearer"),
+                    "my-credentials"));
 
     assertThat(config.url()).isEqualTo("https://hooks.example.com/a2a");
-    assertThat(config.token()).isNull();
-    assertThat(config.credentials()).isNull();
-    assertThat(config.authSchemes()).isEmpty();
+    assertThat(config.token()).isEqualTo("my-token");
+    assertThat(config.credentials()).isEqualTo("my-credentials");
+    assertThat(config.authSchemes()).containsExactly("Bearer");
   }
 
   @Test
   void failsWhenAWebhookIdHasNoRuntimeSecret() {
     final var unconfigured = A2aPushNotificationResolver.unconfigured();
     final var withWebhookId =
-        new Asynchronous("hook", "https://hooks.example.com/a2a", null, null, null);
+        new Webhook("hook", "https://hooks.example.com/a2a", null, null, null);
 
     assertThatThrownBy(() -> unconfigured.resolve(withWebhookId))
         .isInstanceOf(ConnectorException.class)

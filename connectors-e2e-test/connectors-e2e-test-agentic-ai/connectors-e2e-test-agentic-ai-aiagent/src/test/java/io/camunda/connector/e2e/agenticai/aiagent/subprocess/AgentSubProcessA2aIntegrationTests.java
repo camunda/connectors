@@ -54,7 +54,9 @@ import org.springframework.test.context.TestPropertySource;
     properties = {
       "camunda.connector.polling.enabled=true",
       "camunda.connector.webhook.enabled=true",
-      "camunda.connector.polling.interval=500"
+      "camunda.connector.polling.interval=500",
+      "camunda.connector.agenticai.a2a.client.webhook.secret="
+          + AgentA2aIntegrationTestSupport.WEBHOOK_SECRET
     })
 @Import(InboundConnectorTestConfiguration.class)
 public class AgentSubProcessA2aIntegrationTests extends BaseAgentSubProcessTest {
@@ -112,7 +114,13 @@ public class AgentSubProcessA2aIntegrationTests extends BaseAgentSubProcessTest 
         testBasicExecutionWithoutFeedbackLoop(
             testProcessWithA2a,
             e -> e,
-            Map.of("a2aServerUrl", wireMock.getHttpBaseUrl(), "webhookUrl", webhookUrl),
+            Map.of(
+                "a2aServerUrl",
+                wireMock.getHttpBaseUrl(),
+                "webhookUrl",
+                webhookUrl,
+                "webhookId",
+                webhookContext),
             HAIKU_TEXT,
             true,
             agentResponse ->
@@ -155,13 +163,18 @@ public class AgentSubProcessA2aIntegrationTests extends BaseAgentSubProcessTest 
                 wireMock.getHttpBaseUrl(),
                 "webhookUrl",
                 webhookUrl,
+                "webhookId",
+                webhookContext,
                 "userPrompt",
                 testSupport.initialUserPrompt));
 
     TestUtil.awaitInboundConnectorReady(
         zeebeTest, WEBHOOK_ELEMENT_ID, importSchedulers, inboundConnectorTestHelper);
     postWithDelay(
-        webhookUrl, testFileContent("exchange-rate-agent-webhook-payload.json").get(), 100);
+        webhookUrl,
+        testFileContent("exchange-rate-agent-webhook-payload.json").get(),
+        AgentA2aIntegrationTestSupport.callbackHeaders(webhookContext),
+        100);
 
     awaitProcessCompletion(zeebeTest);
 

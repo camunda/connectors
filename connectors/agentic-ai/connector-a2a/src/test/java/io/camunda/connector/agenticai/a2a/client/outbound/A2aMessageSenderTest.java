@@ -107,7 +107,7 @@ class A2aMessageSenderTest {
             any(),
             assertArg(config -> {
               assertThat(config.blocking())
-                  .isEqualTo(retrievalMode instanceof A2aResponseRetrievalMode.Synchronous);
+                  .isEqualTo(retrievalMode instanceof A2aResponseRetrievalMode.Blocking);
               assertThat(config.pushNotificationConfig()).isNull();
             }));
     verify(client).close();
@@ -115,8 +115,7 @@ class A2aMessageSenderTest {
 
   private static Stream<A2aResponseRetrievalMode> provideBlockingAndPollingModes() {
     return Stream.of(
-        new A2aResponseRetrievalMode.Synchronous(),
-        new A2aResponseRetrievalMode.Asynchronous(null, null, null, null));
+        new A2aResponseRetrievalMode.Blocking(), new A2aResponseRetrievalMode.Polling());
   }
 
   @ParameterizedTest
@@ -127,8 +126,8 @@ class A2aMessageSenderTest {
     var credentials = "bXl1c2VyOm15cGFzc3dvcmQ=";
     var token = "a-token";
     var notification =
-        new A2aResponseRetrievalMode.Asynchronous(
-            webhookUrl, token, authenticationSchemes, credentials);
+        new A2aResponseRetrievalMode.Webhook(
+            "hook", webhookUrl, token, authenticationSchemes, credentials);
 
     var operation =
         new SendMessageOperationConfiguration(
@@ -164,7 +163,7 @@ class A2aMessageSenderTest {
         new SendMessageOperationConfiguration(
             A2aSendMessageOperationParametersBuilder.builder().text("hello").build(),
             new A2aCommonSendMessageConfiguration(
-                new A2aResponseRetrievalMode.Asynchronous("hook", null, null, null, null),
+                new A2aResponseRetrievalMode.Webhook("hook", null, null, null, null),
                 0,
                 Duration.ofSeconds(1)));
     mockClientSendMessage(messageResult(MESSAGE_ID));
@@ -189,7 +188,7 @@ class A2aMessageSenderTest {
   }
 
   @Nested
-  class SynchronousWaitForTheTask {
+  class BlockingWaitForTheTask {
 
     private final A2aMessageSenderImpl waitingSender() {
       return new A2aMessageSenderImpl(
@@ -222,7 +221,7 @@ class A2aMessageSenderTest {
           waitingSender()
               .sendMessage(
                   agentCard,
-                  operation(new A2aResponseRetrievalMode.Synchronous(), Duration.ofSeconds(5)));
+                  operation(new A2aResponseRetrievalMode.Blocking(), Duration.ofSeconds(5)));
 
       assertThat(result).isInstanceOf(A2aTask.class);
       assertThat(((A2aTask) result).status().state()).isEqualTo(A2aTaskStatus.TaskState.COMPLETED);
@@ -238,7 +237,7 @@ class A2aMessageSenderTest {
           waitingSender()
               .sendMessage(
                   agentCard,
-                  operation(new A2aResponseRetrievalMode.Synchronous(), Duration.ofSeconds(5)));
+                  operation(new A2aResponseRetrievalMode.Blocking(), Duration.ofSeconds(5)));
 
       assertThat(((A2aTask) result).status().state()).isEqualTo(A2aTaskStatus.TaskState.COMPLETED);
       verify(client, never()).getTask(any(), anyInt());
@@ -252,7 +251,7 @@ class A2aMessageSenderTest {
           waitingSender()
               .sendMessage(
                   agentCard,
-                  operation(new A2aResponseRetrievalMode.Synchronous(), Duration.ofSeconds(5)));
+                  operation(new A2aResponseRetrievalMode.Blocking(), Duration.ofSeconds(5)));
 
       assertThat(((A2aTask) result).status().state())
           .isEqualTo(A2aTaskStatus.TaskState.INPUT_REQUIRED);
@@ -265,7 +264,7 @@ class A2aMessageSenderTest {
       when(client.getTask("task-1", 3)).thenReturn(task(A2aTaskStatus.TaskState.WORKING));
       final var sender = waitingSender();
       final var operation =
-          operation(new A2aResponseRetrievalMode.Synchronous(), Duration.ofMillis(150));
+          operation(new A2aResponseRetrievalMode.Blocking(), Duration.ofMillis(150));
 
       assertThatThrownBy(() -> sender.sendMessage(agentCard, operation))
           .isInstanceOfSatisfying(
@@ -278,16 +277,14 @@ class A2aMessageSenderTest {
     }
 
     @Test
-    void anAsynchronousSendReturnsTheWorkingTaskAtOnce() {
+    void aPollingSendReturnsTheWorkingTaskAtOnce() {
       mockClientSendMessage(task(A2aTaskStatus.TaskState.WORKING));
 
       var result =
           waitingSender()
               .sendMessage(
                   agentCard,
-                  operation(
-                      new A2aResponseRetrievalMode.Asynchronous(null, null, null, null, null),
-                      Duration.ofSeconds(5)));
+                  operation(new A2aResponseRetrievalMode.Polling(), Duration.ofSeconds(5)));
 
       assertThat(((A2aTask) result).status().state()).isEqualTo(A2aTaskStatus.TaskState.WORKING);
       verify(client, never()).getTask(any(), anyInt());

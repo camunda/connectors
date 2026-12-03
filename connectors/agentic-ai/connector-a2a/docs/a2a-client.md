@@ -88,8 +88,9 @@ Discriminated by `type`:
 
 ### A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode (sealed)
 
-- `Synchronous` — waits for completion in the same step. This is the default.
-- `Asynchronous` — returns the task at once. The polling connector reads the result later. When a webhook URL is set, the agent also pushes the result to the webhook connector.
+- `Blocking` (id `blocking`) — waits for completion in the same step. This is the synchronous pattern and the default.
+- `Polling` (id `polling`) — returns the task at once. The polling connector reads the result later. This is an asynchronous pattern.
+- `Webhook` (id `webhook`) — returns the task at once. The agent pushes the result to the webhook connector. The Webhook ID is optional when a webhook URL is set. This is an asynchronous pattern.
 
 ## SDK Client Layer
 
@@ -172,17 +173,19 @@ so a task with files can create the same documents more than once.
 
 ## Async Patterns
 
-### Synchronous
+### Blocking (synchronous)
 
-- `responseRetrievalMode = Synchronous`
+- `responseRetrievalMode = Blocking`
 - `A2aMessageSenderImpl` sends a blocking request and waits on a `CompletableFuture` for the answer
 - If the agent answers with a task in the state `submitted` or `working`, the sender calls GetTask with a growing pause (500 ms, up to 5 s) until the task reaches a final or interrupted state
 - A final state is `completed`, `failed`, `canceled`, or `rejected`. An interrupted state is `input-required` or `auth-required`. Both end the wait and return the task.
 - One response timeout covers the send and the wait. When it ends first, the send fails with the error code `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`.
 - The job stays open until the task ends, so the job timeout of the task must be higher than the response timeout
-- Best for tasks that finish within minutes. Use Asynchronous for longer tasks.
+- Best for tasks that finish within minutes. Use Polling or Webhook for longer tasks.
 
-### Asynchronous, polling
+### Polling (asynchronous)
+
+- `responseRetrievalMode = Polling`
 
 ```
 A2A Client Outbound (sendMessage) → get taskId (submitted/working)
@@ -198,7 +201,9 @@ Result correlation
   - `A2aPollingTask` (inner, default 10s): polls task status per instance
 - Direct correlation shortcuts: messages and terminal-state tasks are correlated immediately
 
-### Asynchronous, push notification (webhook)
+### Webhook (asynchronous)
+
+- `responseRetrievalMode = Webhook`
 
 ```
 A2A Client Outbound (sendMessage) → get notification token

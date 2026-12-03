@@ -15,9 +15,10 @@ import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSendMessageResult;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkAgentCard;
-import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientConfig;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aClientRequest;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Asynchronous;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Blocking;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Webhook;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aConnectorModeConfiguration.StandaloneModeConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aConnectorModeConfiguration.ToolModeConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aSendMessageOperationParameters;
@@ -93,21 +94,21 @@ public class A2aClientRequestHandlerImpl implements A2aClientRequestHandler {
 
     A2aClientResponseBuilder responseBuilder =
         A2aClientResponse.builder().result(a2aSendMessageResult);
-    if (sendMessageOperation.settings().responseRetrievalMode()
-        instanceof Asynchronous asynchronous) {
+    final A2aResponseRetrievalMode retrievalMode =
+        sendMessageOperation.settings().responseRetrievalMode();
+    if (!(retrievalMode instanceof Blocking)) {
       String taskOrMessageId =
           switch (a2aSendMessageResult) {
             case A2aTask task -> task.id();
             case A2aMessage message -> message.messageId();
           };
       responseBuilder.pollingData(new A2aClientResponse.PollingData(taskOrMessageId));
-      pushNotificationResolver
-          .resolve(asynchronous)
-          .map(A2aSdkClientConfig.PushNotificationConfig::token)
-          .filter(StringUtils::isNotBlank)
-          .ifPresent(token ->
-              responseBuilder.pushNotificationData(
-                  new A2aClientResponse.PushNotificationData(token)));
+      if (retrievalMode instanceof Webhook webhook) {
+        final var token = pushNotificationResolver.resolve(webhook).token();
+        if (StringUtils.isNotBlank(token)) {
+          responseBuilder.pushNotificationData(new A2aClientResponse.PushNotificationData(token));
+        }
+      }
     }
     return responseBuilder.build();
   }

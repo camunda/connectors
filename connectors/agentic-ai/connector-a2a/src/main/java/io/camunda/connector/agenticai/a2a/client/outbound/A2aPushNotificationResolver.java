@@ -8,9 +8,8 @@ package io.camunda.connector.agenticai.a2a.client.outbound;
 
 import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientConfig.PushNotificationConfig;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Asynchronous;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Webhook;
 import java.util.List;
-import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -31,39 +30,33 @@ public class A2aPushNotificationResolver {
     return new A2aPushNotificationResolver(A2aWebhookCallbackSettings.unconfigured());
   }
 
-  /** The push notification configuration, or empty when the modeler reads the task by polling. */
-  public Optional<PushNotificationConfig> resolve(Asynchronous asynchronous) {
-    if (!asynchronous.hasWebhook()) {
-      return Optional.empty();
-    }
+  /**
+   * The push notification configuration of a webhook. The Webhook ID builds the callback URL and
+   * the credentials. An explicit URL, token, scheme list, or credentials replaces the derived
+   * value, and the runtime secret is read only when a derived value is needed.
+   */
+  public PushNotificationConfig resolve(Webhook webhook) {
+    final var webhookId = webhook.webhookId();
 
-    final var webhookId = asynchronous.hasWebhookId() ? asynchronous.webhookId() : null;
-    final var derived = webhookId != null ? settings.credentialsFor(webhookId) : null;
+    final var url =
+        StringUtils.isNotBlank(webhook.webhookUrl())
+            ? webhook.webhookUrl()
+            : settings.urlFor(webhookId);
 
-    final String url;
-    if (StringUtils.isNotBlank(asynchronous.webhookUrl())) {
-      url = asynchronous.webhookUrl();
-    } else if (webhookId != null) {
-      url = settings.urlFor(webhookId);
-    } else {
-      return Optional.empty();
-    }
-    final var token =
-        StringUtils.isNotBlank(asynchronous.token())
-            ? asynchronous.token()
-            : (derived != null ? derived.token() : null);
-    final var explicitCredentials = StringUtils.isNotBlank(asynchronous.credentials());
+    final var explicitToken = StringUtils.isNotBlank(webhook.token());
+    final var explicitCredentials = StringUtils.isNotBlank(webhook.credentials());
+    final var token = explicitToken ? webhook.token() : settings.credentialsFor(webhookId).token();
     final var credentials =
         explicitCredentials
-            ? asynchronous.credentials()
-            : (derived != null ? derived.basicCredentials() : null);
+            ? webhook.credentials()
+            : settings.credentialsFor(webhookId).basicCredentials();
 
     // the derived credentials are Basic credentials, so the scheme needs no entry of the modeler
     final List<String> schemes =
-        !asynchronous.authenticationSchemes().isEmpty()
-            ? asynchronous.authenticationSchemes()
-            : (!explicitCredentials && derived != null ? List.of("Basic") : List.of());
+        !webhook.authenticationSchemes().isEmpty()
+            ? webhook.authenticationSchemes()
+            : (!explicitCredentials ? List.of("Basic") : List.of());
 
-    return Optional.of(new PushNotificationConfig(url, token, schemes, credentials));
+    return new PushNotificationConfig(url, token, schemes, credentials);
   }
 }

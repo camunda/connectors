@@ -26,6 +26,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aArtifact;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
@@ -37,11 +38,29 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import org.springframework.core.io.Resource;
 import org.springframework.util.StreamUtils;
 
 public class AgentA2aIntegrationTestSupport {
+
+  /** The webhook secret of the test runtime. The tests set it with a test property. */
+  public static final String WEBHOOK_SECRET = "e2e-webhook-secret";
+
+  /**
+   * The headers of a callback that the webhook accepts. The runtime derives the token and the
+   * credentials from the webhook secret and the Webhook ID.
+   */
+  public static Map<String, String> callbackHeaders(String webhookId) {
+    final var credentials =
+        new A2aWebhookCallbackSettings(null, WEBHOOK_SECRET).credentialsFor(webhookId);
+    return Map.of(
+        "Authorization",
+        "Basic " + credentials.basicCredentials(),
+        "X-A2A-Notification-Token",
+        credentials.token());
+  }
 
   private final Resource a2aSystemPromptResource;
   private final ObjectMapper objectMapper;

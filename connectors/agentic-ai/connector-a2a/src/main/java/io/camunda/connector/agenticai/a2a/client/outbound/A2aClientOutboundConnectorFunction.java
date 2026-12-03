@@ -37,8 +37,7 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
           id = "connection",
           label = "HTTP Connection",
           tooltip =
-              "Configure the HTTP connection to the remote A2A server for retrieving the Agent Card.",
-          openByDefault = true),
+              "Configure the HTTP connection to the remote A2A server for retrieving the Agent Card."),
       @ElementTemplate.PropertyGroup(
           id = "authentication",
           label = "Authentication",
@@ -48,13 +47,28 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
           id = "connectorMode",
           label = "Connector mode",
           tooltip =
-              "Select how this connector is used. When the connector is used as an AI agent tool, select the <code>AI Agent tool</code> mode.",
-          openByDefault = true),
-      @ElementTemplate.PropertyGroup(id = "operation", label = "Operation", openByDefault = true),
+              "Select how this connector is used. When the connector is used as an AI agent tool, select the <code>AI Agent tool</code> mode."),
+      @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
       @ElementTemplate.PropertyGroup(
-          id = "advanced",
-          label = "Advanced",
-          tooltip = "Settings that most calls do not need.",
+          id = "response",
+          label = "Response",
+          tooltip =
+              "How the final response of the remote agent reaches the process, and how much of the task history it includes."),
+      @ElementTemplate.PropertyGroup(
+          id = "conversation",
+          label = "Conversation",
+          tooltip = "Continue an earlier task or conversation with the remote agent.",
+          openByDefault = false),
+      @ElementTemplate.PropertyGroup(
+          id = "webhook",
+          label = "Webhook callback",
+          tooltip =
+              "Replace the callback address and the credentials that the runtime derives from the Webhook ID.",
+          openByDefault = false),
+      @ElementTemplate.PropertyGroup(
+          id = "agentCard",
+          label = "Agent card",
+          tooltip = "How the client fetches and trusts the Agent Card of the remote agent.",
           openByDefault = false)
     },
     extensionProperties = {
