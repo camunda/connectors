@@ -174,6 +174,11 @@ limitations under the License.</license.inlineheader>
          Ref: https://spring.io/security/cve-2026-47874/ -->
     <version.reactor-netty>1.4.0</version.reactor-netty>
 
+    <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4: conscrypt-openjdk-uber transitive override (pulled by google-cloud-* client
+         libraries) — remove once the Google libraries BOM / google-cloud-* libs ship conscrypt >= 2.10.0
+         Ref: https://github.com/advisories/GHSA-h3wp-2gww-26c4 -->
+    <version.conscrypt>2.10.0</version.conscrypt>
+
     <version.microsoft-graph>6.74.0</version.microsoft-graph>
     <version.azure-identity>1.19.0</version.azure-identity>
     <version.azure-core>1.61.0</version.azure-core>
@@ -702,6 +707,15 @@ limitations under the License.</license.inlineheader>
         <version>${version.json-smart}</version>
       </dependency>
 
+      <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4: override conscrypt-openjdk-uber transitive version brought in by
+           the google-cloud-* client libraries (2.5.2 / 2.8.0). Remove once the Google libraries BOM ships
+           conscrypt >= 2.10.0. -->
+      <dependency>
+        <groupId>org.conscrypt</groupId>
+        <artifactId>conscrypt-openjdk-uber</artifactId>
+        <version>${version.conscrypt}</version>
+      </dependency>
+
       <!-- Temporary override: remove once spring-boot-dependencies manages
            rabbit-amqp-client >= 5.34.0. Guarded by the version.spring-boot enforcer rule below.
            Setting Spring Boot's own rabbit-amqp-client.version property would not work here:
@@ -1214,6 +1228,21 @@ the lz4-java dependencyManagement entry, and this enforcer rule from parent/pom.
 See: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv
                 </regexMessage>
               </requireProperty>
+              <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4 guard: fails if the Google libraries BOM is bumped, as a
+                   reminder to check whether the conscrypt override can be removed (see version.conscrypt). -->
+              <requireProperty>
+                <property>version.google-libraries-bom</property>
+                <regex>^26\.94\.0$</regex>
+                <regexMessage>
+version.google-libraries-bom was changed! Check if the conscrypt CVE-2026-132784 override can be removed.
+First temporarily remove the conscrypt-openjdk-uber dependencyManagement entry (the override masks the real
+resolved version), then run `mvn dependency:tree -Dincludes=org.conscrypt` on the saas bundle. If every path
+resolves org.conscrypt:conscrypt-openjdk-uber &gt;= 2.10.0, remove the version.conscrypt property, the
+conscrypt-openjdk-uber dependencyManagement entry, and this enforcer rule from parent/pom.xml. Otherwise
+restore the entry and update the regex of this rule to the new BOM version.
+See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
+                </regexMessage>
+              </requireProperty>
               <!-- CVE-2026-49844 guard: fails if version.spring-boot is bumped, as a reminder to
                    check whether the Log4j override can be removed (see version.log4j and the
                    log4j-bom import). spring-boot-dependencies manages the Log4j family via its own
@@ -1239,7 +1268,7 @@ See: https://nvd.nist.gov/vuln/detail/CVE-2026-49844
                    own opentelemetry.version property; 3.5.16-spring-boot-3.5.21 ships 1.49.0, short of the 1.67.0 fix. -->
               <requireProperty>
                 <property>version.spring-boot</property>
-                <regex>^3\.5\.16-spring-boot-3\.5\.21$</regex>
+                <regex>^3\.5\.16-spring-boot-3\.5\.22$</regex>
                 <regexMessage>
 version.spring-boot was changed! Check if the OpenTelemetry CVE-2026-118259 override can be removed.
 If the new spring-boot-dependencies BOM ships io.opentelemetry:opentelemetry-api &gt;= 1.67.0 (confirm with
@@ -1255,7 +1284,7 @@ See: https://github.com/open-telemetry/opentelemetry-java/security/advisories/GH
                    property; 3.5.16-spring-boot-3.5.21 ships 2.5.2, short of the 2.6.1 fix. -->
               <requireProperty>
                 <property>version.spring-boot</property>
-                <regex>^3\.5\.16-spring-boot-3\.5\.21$</regex>
+                <regex>^3\.5\.16-spring-boot-3\.5\.22$</regex>
                 <regexMessage>
 version.spring-boot was changed! Check if the json-smart CVE-2026-113602 override can be removed.
 If the new spring-boot-dependencies BOM ships net.minidev:json-smart &gt;= 2.6.1 (confirm with
