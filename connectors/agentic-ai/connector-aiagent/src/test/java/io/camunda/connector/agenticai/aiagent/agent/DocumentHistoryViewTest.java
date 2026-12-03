@@ -91,7 +91,7 @@ class DocumentHistoryViewTest {
 
   /** The history item of a result written by a deferred completion of the job. */
   private InputHistoryItem deferredItem(ToolCallResult arrived) {
-    final var entry = handling.processToolCallResult(arrived);
+    final var entry = handling.processToolCallEntry(arrived);
     final var view =
         handling.historyViewOfArrivedResults(
             List.of(entry.result()),
@@ -110,7 +110,7 @@ class DocumentHistoryViewTest {
         ToolCallBatch.of(List.of(FIRST_CALL, SECOND_CALL))
             .withEntries(
                 List.of(results).stream()
-                    .map(result -> handling.processToolCallResult(result))
+                    .map(result -> handling.processToolCallEntry(result))
                     .toList());
     final var input =
         new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec())
@@ -207,7 +207,7 @@ class DocumentHistoryViewTest {
         ToolCallBatch.of(List.of(FIRST_CALL))
             .withEntries(
                 List.of(
-                    handling.runtimeToolCallResult(
+                    handling.runtimeToolCallEntry(
                         loadResult,
                         List.of(ToolCallEffect.addDocumentContent(AgentDocumentId.of(known))))));
     final var resultInput =

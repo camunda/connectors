@@ -104,7 +104,7 @@ final class TrackedDocumentHandling implements DocumentHandling {
   }
 
   @Override
-  public ToolCallBatch.Entry processToolCallResult(ToolCallResult result) {
+  public ToolCallBatch.Entry processToolCallEntry(ToolCallResult result) {
     return entry(ToolCallResultContent.from(result), List.of());
   }
 
@@ -113,7 +113,7 @@ final class TrackedDocumentHandling implements DocumentHandling {
    * ToolCallResultsInputBuilder}.
    */
   @Override
-  public ToolCallBatch.Entry runtimeToolCallResult(
+  public ToolCallBatch.Entry runtimeToolCallEntry(
       ToolCallResultContent result, List<ToolCallEffect> effects) {
     return entry(result, effects);
   }

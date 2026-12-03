@@ -254,7 +254,7 @@ class NonCamundaDocumentsConversationTest {
             .build();
 
     assertFailsWith(
-        () -> documentHandlingResolver.resolve(TRACKED).runtimeToolCallResult(unnamed, List.of()),
+        () -> documentHandlingResolver.resolve(TRACKED).runtimeToolCallEntry(unnamed, List.of()),
         PREFIX + "the result of a tool contains an external document.");
   }
 

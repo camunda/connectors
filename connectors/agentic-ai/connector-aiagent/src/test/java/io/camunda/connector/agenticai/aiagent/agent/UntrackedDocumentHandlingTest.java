@@ -79,7 +79,7 @@ class UntrackedDocumentHandlingTest {
                     objectContent(Map.of("file", nestedDocument))))
             .build();
 
-    var arrived = handling.runtimeToolCallResult(content, List.of());
+    var arrived = handling.runtimeToolCallEntry(content, List.of());
 
     assertThat(arrived.result()).isEqualTo(content);
     assertThat(arrived.documents())
@@ -102,7 +102,7 @@ class UntrackedDocumentHandlingTest {
             .content(List.of(textContent("text")))
             .build();
 
-    var arrived = handling.runtimeToolCallResult(content, List.of());
+    var arrived = handling.runtimeToolCallEntry(content, List.of());
 
     assertThat(arrived.result()).isEqualTo(content);
     assertThat(arrived.documents()).isEqualTo(ArrivedResultDocuments.none());
@@ -118,7 +118,7 @@ class UntrackedDocumentHandlingTest {
             .content(Map.of("result", "Sunny", "attachment", document))
             .build();
 
-    var arrived = handling.processToolCallResult(result);
+    var arrived = handling.processToolCallEntry(result);
 
     assertThat(arrived.result()).isEqualTo(ToolCallResultContent.from(result));
     assertThat(arrived.documents())
@@ -129,7 +129,7 @@ class UntrackedDocumentHandlingTest {
   void aProcessResultWithoutDocumentsHasNone() {
     var result = ToolCallResult.builder().id("first").name("getWeather").content("Sunny").build();
 
-    var arrived = handling.processToolCallResult(result);
+    var arrived = handling.processToolCallEntry(result);
 
     assertThat(arrived.result()).isEqualTo(ToolCallResultContent.from(result));
     assertThat(arrived.documents()).isEqualTo(ArrivedResultDocuments.none());
@@ -145,7 +145,7 @@ class UntrackedDocumentHandlingTest {
     when(gatewayToolHandlers.handlerForToolDefinition("MCP_server"))
         .thenReturn(Optional.of(handler));
 
-    var arrived = handling.processToolCallResult(result);
+    var arrived = handling.processToolCallEntry(result);
 
     assertThat(arrived.result()).isEqualTo(ToolCallResultContent.from(result));
     assertThat(arrived.documents().documentMessagePairs())

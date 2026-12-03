@@ -30,7 +30,7 @@ public class LocalToolCallExecutor {
 
   /**
    * Returns one entry per call, with the result as the document handling of the agent instance
-   * stores it, its documents ({@link DocumentHandling#runtimeToolCallResult}) and its effects. The
+   * stores it, its documents ({@link DocumentHandling#runtimeToolCallEntry}) and its effects. The
    * entries only hold the documents and the effects; {@link ToolCallResultsInputBuilder} returns
    * the documents in the input of the next turn and applies the effects.
    *
@@ -59,8 +59,7 @@ public class LocalToolCallExecutor {
     }
     return runtimeTools.execute(executionContext, agentContext, calls).stream()
         .map(execution ->
-            documentHandling.runtimeToolCallResult(
-                execution.toolCallResult(), effectsOf(execution)))
+            documentHandling.runtimeToolCallEntry(execution.toolCallResult(), effectsOf(execution)))
         .toList();
   }
 

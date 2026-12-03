@@ -91,7 +91,7 @@ public sealed interface DocumentHandling
    * @throws UnsupportedDocumentReferenceException if the handling does not accept a document of the
    *     result
    */
-  ToolCallBatch.Entry processToolCallResult(ToolCallResult result);
+  ToolCallBatch.Entry processToolCallEntry(ToolCallResult result);
 
   /**
    * The entry of a result of a runtime tool call, when it arrives: its stored form, its documents
@@ -102,7 +102,7 @@ public sealed interface DocumentHandling
    *     result
    * @throws IllegalArgumentException if the handling does not accept an effect of {@code effects}
    */
-  ToolCallBatch.Entry runtimeToolCallResult(
+  ToolCallBatch.Entry runtimeToolCallEntry(
       ToolCallResultContent result, List<ToolCallEffect> effects);
 
   /**

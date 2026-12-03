@@ -171,7 +171,7 @@ behavior of [ADR-004](../adr/004-document-handling-in-tool-call-results.md): the
 The documents of the result of a runtime tool ([Add a runtime tool](#add-a-runtime-tool)), in a batch of local tool calls only or in a mixed one, are collected from its
 content with `DocumentMarkerCodec.mark` for an instance with the feature and with `ContentTreeDocumentWalker` for one
 without it
-(`DocumentHandling.runtimeToolCallResult`, which `LocalToolCallExecutor` calls), and are handled the same way. They are returned
+(`DocumentHandling.runtimeToolCallEntry`, which `LocalToolCallExecutor` calls), and are handled the same way. They are returned
 after all calls of the message ran, in the order of the calls and together with the documents of the process results, in the
 `TurnInput` that `ToolCallResultsInputBuilder` builds, which the composer and the request handler's rounds of local tool call
 results share, and `TurnInput.agentContextWithDocuments` registers them; the result of a call that failed has none. The same builder applies the effects of the

@@ -180,7 +180,7 @@ public abstract class ConversationStoreToolCallAdmissionTest {
     final var answered =
         ready.withResults(
             List.of(
-                documentHandling.runtimeToolCallResult(
+                documentHandling.runtimeToolCallEntry(
                     ToolCallResultContent.from(lookupResult), List.of())));
     final var results =
         ((ToolCallResultMessage) composer.assemble(answered).messages().getFirst()).results();

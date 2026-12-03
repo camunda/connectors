@@ -129,7 +129,7 @@ final class UntrackedDocumentHandling implements DocumentHandling {
    * handler or the walker extracts.
    */
   @Override
-  public ToolCallBatch.Entry processToolCallResult(ToolCallResult result) {
+  public ToolCallBatch.Entry processToolCallEntry(ToolCallResult result) {
     final var documents =
         documentExtractor.extractDocuments(List.of(result)).stream()
             .flatMap(group -> group.documents().stream())
@@ -142,7 +142,7 @@ final class UntrackedDocumentHandling implements DocumentHandling {
    * effect names a document by its id, which this handling does not register, so it accepts none.
    */
   @Override
-  public ToolCallBatch.Entry runtimeToolCallResult(
+  public ToolCallBatch.Entry runtimeToolCallEntry(
       ToolCallResultContent result, List<ToolCallEffect> effects) {
     if (!effects.isEmpty()) {
       throw new IllegalArgumentException(

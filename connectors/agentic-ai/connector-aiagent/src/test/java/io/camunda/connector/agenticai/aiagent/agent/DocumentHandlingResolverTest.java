@@ -89,7 +89,7 @@ class DocumentHandlingResolverTest {
     final var arrived =
         TestDocuments.documentHandlingResolver(gatewayToolHandlers)
             .resolve(UNTRACKED)
-            .processToolCallResult(result);
+            .processToolCallEntry(result);
 
     assertThat(arrived.documents().documentMessagePairs())
         .containsExactly(

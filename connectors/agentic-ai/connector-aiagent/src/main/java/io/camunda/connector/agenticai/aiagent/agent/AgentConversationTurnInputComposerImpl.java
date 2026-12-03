@@ -98,7 +98,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
               interruptMissingToolCalls);
       final var processEntries =
           processResults.arrivedResults().stream()
-              .map(documentHandling::processToolCallResult)
+              .map(documentHandling::processToolCallEntry)
               .toList();
 
       // either we have all results or we interrupted the missing tool calls
@@ -214,7 +214,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
   /** The entry of the cancelled result of a call, built like the entry of a process result. */
   private ToolCallBatch.Entry cancelled(ToolCall toolCall, DocumentHandling documentHandling) {
     LOGGER.debug("Missing tool call result for ID: {}. Marking as canceled.", toolCall.id());
-    return documentHandling.processToolCallResult(
+    return documentHandling.processToolCallEntry(
         ToolCallResult.forCancelledToolCall(
             toolCall.id(), toolCall.name(), OffsetDateTime.now(ZoneId.systemDefault())));
   }

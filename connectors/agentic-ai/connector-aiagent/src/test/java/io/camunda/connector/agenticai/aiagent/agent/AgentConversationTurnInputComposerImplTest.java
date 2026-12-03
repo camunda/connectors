@@ -1028,7 +1028,7 @@ class AgentConversationTurnInputComposerImplTest {
   private ToolCallBatch.Entry entryOf(ToolCallResultContent result) {
     return documentHandlingResolver
         .resolve(CTX_WITH_CONVERSATION)
-        .runtimeToolCallResult(result, List.of());
+        .runtimeToolCallEntry(result, List.of());
   }
 
   private CompositionResult.Ready resolveReady(
@@ -1361,7 +1361,7 @@ class AgentConversationTurnInputComposerImplTest {
         };
     return documentHandlingResolver
         .resolve(CTX_WITH_CONVERSATION)
-        .runtimeToolCallResult(execution.toolCallResult(), effects);
+        .runtimeToolCallEntry(execution.toolCallResult(), effects);
   }
 
   @Test

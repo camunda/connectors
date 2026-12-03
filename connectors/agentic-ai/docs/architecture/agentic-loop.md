@@ -352,7 +352,7 @@ message to be executed concurrently, with the results applied in call order. Eve
 the call, the `RuntimeToolResult` the tool returned (with the effects of a successful one), the time the call started and
 completed, and derives the tool call result that becomes part of the conversation (`toolCallResult()`). The executor turns an execution into a
 `ToolCallBatch.Entry` (the result, its documents and its effects) with an exhaustive switch over `Success` and `Error`, through
-the document handling of the job (`DocumentHandling.runtimeToolCallResult`), which checks that the documents of a result are Camunda
+the document handling of the job (`DocumentHandling.runtimeToolCallEntry`), which checks that the documents of a result are Camunda
 documents for an agent instance that tracks its documents, and that a result of an agent instance that does not track its
 documents has neither the effect `AddDocumentContent` nor `SelectResponseDocument` ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The agent applies the
 effects of the results in `ToolCallResultsInputBuilder`, for both paths: the rounds of local tool calls only and the

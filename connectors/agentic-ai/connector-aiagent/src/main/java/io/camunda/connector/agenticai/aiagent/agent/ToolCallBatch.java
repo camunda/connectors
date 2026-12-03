@@ -101,8 +101,8 @@ public record ToolCallBatch(List<ToolCall> toolCalls, Map<String, Entry> entries
   /**
    * A tool call result of the batch, with what the agent takes from it besides its content and what
    * the result asks of the agent. The {@link DocumentHandling} of the agent instance builds the
-   * entry when the result arrives (see {@link DocumentHandling#processToolCallResult} and {@link
-   * DocumentHandling#runtimeToolCallResult}).
+   * entry when the result arrives (see {@link DocumentHandling#processToolCallEntry} and {@link
+   * DocumentHandling#runtimeToolCallEntry}).
    *
    * @param result the result as it is stored in the conversation
    * @param documents the documents of the result, see {@link ArrivedResultDocuments}

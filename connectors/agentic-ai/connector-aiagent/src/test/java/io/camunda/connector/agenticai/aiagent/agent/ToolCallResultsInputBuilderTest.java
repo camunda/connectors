@@ -66,7 +66,7 @@ class ToolCallResultsInputBuilderTest {
     final var handling = DOCUMENT_HANDLING_RESOLVER.resolve(context);
     final var entries =
         answers.stream()
-            .map(answer -> handling.runtimeToolCallResult(answer.result(), answer.effects()))
+            .map(answer -> handling.runtimeToolCallEntry(answer.result(), answer.effects()))
             .toList();
     final var calls =
         entries.stream()
