@@ -54,7 +54,11 @@ public class A2aDocumentToPartConverterTest {
 
     assertThat(content)
         .asInstanceOf(InstanceOfAssertFactories.type(TextPart.class))
-        .satisfies(textPart -> assertThat(textPart.text()).isEqualTo(TEXT_FILE_CONTENT));
+        .satisfies(textPart -> {
+          assertThat(textPart.text()).isEqualTo(TEXT_FILE_CONTENT);
+          // the SDK serializes metadata values by JSON type, so a ContentType object is lost
+          assertThat(textPart.metadata()).containsEntry("contentType", "text/plain");
+        });
 
     verify(document, never()).asBase64();
     verify(document, never()).asInputStream();
@@ -106,7 +110,14 @@ public class A2aDocumentToPartConverterTest {
         Map.of("key1", "value1", "key2", 42, "key3", Map.of("nestedKey", "nestedValue"));
     assertThat(content)
         .asInstanceOf(InstanceOfAssertFactories.type(DataPart.class))
-        .satisfies(dataPart -> assertThat(dataPart.data()).isEqualTo(expectedData));
+        .satisfies(dataPart -> {
+          assertThat(dataPart.data()).isEqualTo(expectedData);
+          assertThat(dataPart.metadata())
+              .extractingByKey("contentType")
+              .isInstanceOf(String.class)
+              .asString()
+              .startsWith("application/json");
+        });
 
     verify(document, never()).asBase64();
     verify(document, never()).asInputStream();

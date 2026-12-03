@@ -64,7 +64,7 @@ public class A2aDocumentToPartConverterImpl implements A2aDocumentToPartConverte
         || isCompatibleWithAnyOf(contentType, ADDITIONAL_TEXT_FILE_CONTENT_TYPES)) {
       return new TextPart(
           new String(camundaDocument.asByteArray(), StandardCharsets.UTF_8),
-          Map.of("contentType", contentType));
+          Map.of("contentType", contentType.toString()));
     }
 
     if (isCompatibleWithAnyOf(contentType, PDF_AND_IMAGE_CONTENT_TYPES)) {
@@ -87,7 +87,7 @@ public class A2aDocumentToPartConverterImpl implements A2aDocumentToPartConverte
           objectMapper.readValue(
               camundaDocument.asByteArray(),
               ObjectMapperConstants.STRING_OBJECT_MAP_TYPE_REFERENCE);
-      return new DataPart(data, Map.of("contentType", contentType));
+      return new DataPart(data, Map.of("contentType", contentType.toString()));
     } catch (JsonProcessingException e) {
       throw new ConnectorException(
           "Could not convert document with reference %s to JSON: %s"
