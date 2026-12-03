@@ -113,7 +113,7 @@ class DocumentHistoryViewTest {
                     .map(result -> handling.processToolCallEntry(result))
                     .toList());
     final var input =
-        new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec())
+        new ToolCallResultsInputBuilder()
             .toolCallResultsInput(context.documents(), batch, handling);
     final var view =
         handling.historyView(
@@ -211,7 +211,7 @@ class DocumentHistoryViewTest {
                         loadResult,
                         List.of(ToolCallEffect.addDocumentContent(AgentDocumentId.of(known))))));
     final var resultInput =
-        new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec())
+        new ToolCallResultsInputBuilder()
             .toolCallResultsInput(context.documents(), batch, handling);
     final var messages = new ArrayList<Message>();
     messages.add(UserMessage.builder().content(promptContent.content()).build());

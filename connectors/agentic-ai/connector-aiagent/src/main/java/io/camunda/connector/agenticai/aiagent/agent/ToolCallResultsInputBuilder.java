@@ -7,9 +7,9 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
-import io.camunda.connector.agenticai.aiagent.document.DocumentMarkerCodec;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentIdCollisionException;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
@@ -33,19 +33,13 @@ import java.util.List;
  * <p>The entries hold the results as they are stored and the documents that the {@link
  * DocumentHandling} of the agent instance took from them when they arrived. For every document
  * whose content a result asks for, the builder appends the marker of the document with the delivery
- * {@code content} to that result ({@link DocumentMarkerCodec#contentMarker}); where the content
- * goes is decided when the model is called ({@link
+ * {@code content} to that result ({@link AgentDocumentMarker#content}); where the content goes is
+ * decided when the model is called ({@link
  * io.camunda.connector.agenticai.aiagent.document.DocumentExpander}). A request always adds the
  * content, also when an earlier turn added it. The document handling adds the document message of
  * the batch ({@link DocumentHandling#documentMessage}).
  */
 public class ToolCallResultsInputBuilder {
-
-  private final DocumentMarkerCodec documentMarkerCodec;
-
-  public ToolCallResultsInputBuilder(DocumentMarkerCodec documentMarkerCodec) {
-    this.documentMarkerCodec = documentMarkerCodec;
-  }
 
   /**
    * The input of the turn that follows the batch: the tool call result message and the document
@@ -107,9 +101,9 @@ public class ToolCallResultsInputBuilder {
   /**
    * The blocks that end a result, the marker of each document whose content the result asks for.
    */
-  private List<Content> contentMarkers(Collection<AgentDocumentId> requested) {
+  private static List<Content> contentMarkers(Collection<AgentDocumentId> requested) {
     return requested.stream()
-        .<Content>map(id -> ObjectContent.objectContent(documentMarkerCodec.contentMarker(id)))
+        .<Content>map(id -> ObjectContent.objectContent(AgentDocumentMarker.content(id).toMap()))
         .toList();
   }
 

@@ -134,8 +134,7 @@ class LegacyDocumentConversationTest {
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
     composer =
         new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers,
-            new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec()));
+            gatewayToolHandlers, new ToolCallResultsInputBuilder());
     documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 

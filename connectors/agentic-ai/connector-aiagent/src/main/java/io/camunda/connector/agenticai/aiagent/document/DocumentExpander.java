@@ -208,7 +208,7 @@ public class DocumentExpander {
     final var content = new ArrayList<Content>();
     content.add(textContent(DERIVED_CONTENT_PREAMBLE));
     ids.forEach(
-        id -> content.add(ObjectContent.objectContent(documentMarkerCodec.contentMarker(id))));
+        id -> content.add(ObjectContent.objectContent(AgentDocumentMarker.content(id).toMap())));
     return Optional.of(
         UserMessage.builder()
             .id(derivedMessageId(message))

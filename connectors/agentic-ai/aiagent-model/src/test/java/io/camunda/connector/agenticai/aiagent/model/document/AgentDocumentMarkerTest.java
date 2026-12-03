@@ -39,6 +39,12 @@ class AgentDocumentMarkerTest {
             "{\"type\":\"camunda.agenticai.documentMarker\",\"id\":\"doc_0123456789ab\",\"delivery\":\"content\"}");
   }
 
+  @Test
+  void theContentMarkerOfADocumentHasTheDeliveryContent() {
+    assertThat(AgentDocumentMarker.content(ID))
+        .isEqualTo(new AgentDocumentMarker(ID, DocumentDelivery.CONTENT));
+  }
+
   @ParameterizedTest
   @EnumSource(DocumentDelivery.class)
   void readsAMarkerBackFromItsStoredJson(DocumentDelivery delivery) throws Exception {

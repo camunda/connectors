@@ -78,7 +78,7 @@ class ToolCallResultsInputBuilderTest {
               return new ToolCall(id, name, Map.of());
             })
             .toList();
-    return new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec())
+    return new ToolCallResultsInputBuilder()
         .toolCallResultsInput(
             context.documents(), ToolCallBatch.of(calls).withEntries(entries), handling);
   }

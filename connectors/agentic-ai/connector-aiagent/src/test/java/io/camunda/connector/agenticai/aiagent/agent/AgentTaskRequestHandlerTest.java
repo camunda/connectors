@@ -461,7 +461,7 @@ class AgentTaskRequestHandlerTest {
           final var ready = invocation.getArgument(0, CompositionResult.Ready.class);
           return ready.toolCallBatch().toolCalls().isEmpty()
               ? new TurnInput(List.of(inputMessages))
-              : new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec())
+              : new ToolCallResultsInputBuilder()
                   .toolCallResultsInput(
                       ready.agentContext().documents(),
                       ready.toolCallBatch(),

@@ -207,7 +207,7 @@ an error result.
 After all calls of the message ran, `ToolCallResultsInputBuilder` applies the effects in call order.
 Every request for the content of a document adds the content. The agent does not check earlier turns. The builder
 appends the marker of each requested document with the delivery `content` to the tool result of the request
-(`DocumentMarkerCodec.contentMarker`), which the model reads as the handle of the document. Where the content goes is
+(`AgentDocumentMarker.content`), which the model reads as the handle of the document. Where the content goes is
 decided when the model is called (`DocumentExpander`): the expansion adds one user message after the tool results, a
 derived message that is never stored, with the preamble
 `Content of the documents from the tool results above (added by the system):` and the handle and the content of each

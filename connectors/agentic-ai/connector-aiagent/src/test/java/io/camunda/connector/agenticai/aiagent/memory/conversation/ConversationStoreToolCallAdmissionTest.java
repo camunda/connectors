@@ -133,8 +133,7 @@ public abstract class ConversationStoreToolCallAdmissionTest {
         TestDocuments.documentHandlingResolver().resolve(scenario.context());
     final var composer =
         new AgentConversationTurnInputComposerImpl(
-            new GatewayToolHandlerRegistryImpl(),
-            new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec()));
+            new GatewayToolHandlerRegistryImpl(), new ToolCallResultsInputBuilder());
     final var weatherResult =
         new ToolCallResult(
             VALID.id(),

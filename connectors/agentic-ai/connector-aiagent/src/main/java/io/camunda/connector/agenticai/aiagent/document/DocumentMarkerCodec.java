@@ -35,11 +35,13 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The one writer and reader of the stored form of documents of an agent instance that tracks its
- * documents: {@link #mark} turns an incoming object into its stored form, with every document an
- * {@link AgentDocumentMarker} and every object with a reserved type a {@link ReservedTypeLiteral},
- * and {@link #render} turns the stored form into what the model and the agent instance history
- * read, with every marker the {@link AgentDocumentHandle} of its document.
+ * Writes and renders the stored form of the objects of an agent instance that tracks its documents.
+ * {@link #mark} writes the stored form of an incoming object, with every document an {@link
+ * AgentDocumentMarker} and every object with a reserved type a {@link ReservedTypeLiteral}. {@link
+ * #render} turns the stored form into what the model and the agent instance history read, with
+ * every marker the {@link AgentDocumentHandle} of its document. {@link #text} and {@link #tree}
+ * render one handle. The shape of a marker belongs to {@link AgentDocumentMarker}, which the agent
+ * also reads and writes without the codec.
  */
 public class DocumentMarkerCodec {
 
@@ -113,14 +115,6 @@ public class DocumentMarkerCodec {
     final var marking = new Marking(documents, delivery);
     final var marked = Objects.requireNonNull(marking.mark(tree));
     return marking.changed ? new Marked(marked, ingested) : new Marked(value, ingested);
-  }
-
-  /**
-   * The marker, as it is stored, of a document whose content a tool call result asks for: the
-   * document with the delivery {@link DocumentDelivery#CONTENT}.
-   */
-  public Map<String, Object> contentMarker(AgentDocumentId id) {
-    return new AgentDocumentMarker(id, DocumentDelivery.CONTENT).toMap();
   }
 
   /**

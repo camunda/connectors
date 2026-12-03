@@ -106,7 +106,7 @@ An incoming handle is not reserved: it stays data, as a handle the model writes 
 The purpose is data integrity and stable rendering, not security: a marker can only name an id of the agent documents
 of its own instance.
 
-### One writer of markers
+### One shape of markers
 
 One walk turns a raw object into its stored form (`mark`): it finds the documents of the object, also inside typed
 records such as the results of gateway tools, ingests them with `AgentDocument.ingest` (the one owner of the support
@@ -114,7 +114,8 @@ check, the error that names the origin, and the dedupe), and only then writes th
 wraps reserved data in literals. It runs once per item, when the item arrives. It needs no agent documents: the id
 comes from the reference and the delivery is known on arrival. A content request of a runtime tool (an id only) appends
 a marker with the delivery `content` to the stored result of the call, after the check that the id is known, without a
-walk. The same class writes that marker, so markers have one writer.
+walk (`AgentDocumentMarker.content`). `AgentDocumentMarker` owns the shape of every marker, so both write the same
+shape.
 
 The reverse walk (`render`) turns markers into handles from the agent documents and unwraps literals. The expansion and
 the history use it. The summary of a tool result for the long-term memory of AWS AgentCore shows the stored form, like
@@ -123,7 +124,7 @@ from the agent documents.
 
 The walk class (`DocumentMarkerCodec`) is a replaceable bean. A replacement keeps these contracts: the handle shape,
 which `DocumentParameterResolver` decodes, the document parameter schema names, and the history consumers read; a
-marker is the JSON object of `AgentDocumentMarker` (`toMap`), which the agent also reads without the codec; a marker id
+marker is the JSON object of `AgentDocumentMarker` (`toMap`), which the agent also reads and writes without the codec; a marker id
 equals the id of the agent document (`AgentDocumentId.of`); `mark` returns in `Marked.documents` the ingested agent
 document of every marker it writes; the reserved types and their literals; and the stored conversation of a running
 instance keeps the format it was written in, also when a replacement is added or removed.

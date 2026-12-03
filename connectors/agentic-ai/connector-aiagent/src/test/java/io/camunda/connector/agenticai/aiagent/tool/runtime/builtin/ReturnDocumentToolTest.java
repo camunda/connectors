@@ -279,7 +279,7 @@ class ReturnDocumentToolTest {
             documentHandlingResolver.resolve(agentContext),
             batch.unanswered());
     final var input =
-        new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec())
+        new ToolCallResultsInputBuilder()
             .toolCallResultsInput(
                 agentContext.documents(),
                 batch.withEntries(entries),
@@ -353,7 +353,7 @@ class ReturnDocumentToolTest {
             List.of(calls));
     final var batch = ToolCallBatch.of(List.of(calls)).withEntries(entries);
     final var input =
-        new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec())
+        new ToolCallResultsInputBuilder()
             .toolCallResultsInput(
                 agentContext.documents(), batch, documentHandlingResolver.resolve(agentContext));
     return new Run(entries, input, input.agentContextWithDocuments(agentContext));

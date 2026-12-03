@@ -249,7 +249,7 @@ class LoadDocumentToolTest {
             List.of(call));
     final var batch = ToolCallBatch.of(List.of(call)).withEntries(batchEntries);
     final var input =
-        new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec())
+        new ToolCallResultsInputBuilder()
             .toolCallResultsInput(
                 agentContext.documents(), batch, documentHandlingResolver.resolve(agentContext));
     return new Run(batchEntries.getFirst(), input);

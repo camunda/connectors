@@ -3185,8 +3185,7 @@ class AgentSubProcessRequestHandlerTest {
         .thenAnswer(i -> i.getArgument(1));
     final var realComposer =
         new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers,
-            new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec()));
+            gatewayToolHandlers, new ToolCallResultsInputBuilder());
     lenient()
         .when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenAnswer(i ->
@@ -3334,7 +3333,7 @@ class AgentSubProcessRequestHandlerTest {
           final var ready = invocation.getArgument(0, CompositionResult.Ready.class);
           return ready.toolCallBatch().toolCalls().isEmpty()
               ? firstTurnInput
-              : new ToolCallResultsInputBuilder(TestDocuments.documentMarkerCodec())
+              : new ToolCallResultsInputBuilder()
                   .toolCallResultsInput(
                       ready.agentContext().documents(),
                       ready.toolCallBatch(),

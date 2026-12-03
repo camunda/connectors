@@ -49,6 +49,14 @@ public record AgentDocumentMarker(AgentDocumentId id, DocumentDelivery delivery)
   }
 
   /**
+   * The marker of a document whose content a tool call result asks for: the document with the
+   * delivery {@link DocumentDelivery#CONTENT}.
+   */
+  public static AgentDocumentMarker content(AgentDocumentId id) {
+    return new AgentDocumentMarker(id, DocumentDelivery.CONTENT);
+  }
+
+  /**
    * The marker a value of the stored data is, or empty when the value is no marker: it is not a
    * map, its {@code type} is not {@link #TYPE} or its {@code id} is not a text that is not blank. A
    * {@code delivery} other than {@code content} reads as {@link DocumentDelivery#REFERENCE}.

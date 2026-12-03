@@ -225,8 +225,8 @@ them. The constructor of `AgentResponseHandlerImpl` takes the `DocumentParameter
 auto-configuration.
 
 `ToolCallResultsInputBuilder` builds the tool call result message and the messages that follow it from the results of a
-`ToolCallBatch`, for the composer, whose constructor takes it after the `GatewayToolHandlerRegistry`. The constructor of
-`ToolCallResultsInputBuilder` takes the `DocumentMarkerCodec`; all three are beans of the auto-configuration. It returns the documents of the results and the response documents they select in the
+`ToolCallBatch`, for the composer, whose constructor takes it after the `GatewayToolHandlerRegistry`. Both are beans of
+the auto-configuration. It returns the documents of the results and the response documents they select in the
 `TurnInput`, which the caller adds to its agent context with `TurnInput.agentContextWithDocuments`, and it applies the effects that add content (see
 "Runtime tools and tool names"). It fails the job for an effect that names a document that is neither known when the
 batch starts nor returned by the result.

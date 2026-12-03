@@ -99,7 +99,7 @@ class DocumentMarkerCodecTest {
         .isEqualTo(
             "{\"type\":\"camunda.agenticai.documentMarker\",\"id\":\"%s\",\"delivery\":\"content\"}"
                 .formatted(AgentDocumentId.of(document)));
-    assertThat(json(codec.contentMarker(AgentDocumentId.of(document))))
+    assertThat(json(AgentDocumentMarker.content(AgentDocumentId.of(document)).toMap()))
         .isEqualTo(json(marked.tree()));
   }
 

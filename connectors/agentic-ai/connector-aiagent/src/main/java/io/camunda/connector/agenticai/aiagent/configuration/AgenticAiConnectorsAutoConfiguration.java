@@ -279,9 +279,8 @@ public class AgenticAiConnectorsAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public ToolCallResultsInputBuilder aiAgentToolCallResultsInputBuilder(
-      DocumentMarkerCodec documentMarkerCodec) {
-    return new ToolCallResultsInputBuilder(documentMarkerCodec);
+  public ToolCallResultsInputBuilder aiAgentToolCallResultsInputBuilder() {
+    return new ToolCallResultsInputBuilder();
   }
 
   @Bean
