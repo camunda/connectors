@@ -13,7 +13,6 @@ import org.a2aproject.sdk.spec.AgentCard;
 import org.a2aproject.sdk.spec.Message;
 import org.a2aproject.sdk.spec.Task;
 
-/** Converts A2A SDK objects into the Camunda projection that the connectors emit. */
 public interface A2aSdkObjectConverter {
   A2aMessage convert(Message message);
 

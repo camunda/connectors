@@ -41,8 +41,8 @@ public class A2aPartConverterImpl implements A2aPartConverter {
     };
   }
 
-  private static @Nullable A2aPart skip(String member) {
-    LOGGER.warn("Skipping unsupported A2A part: {}", member);
+  private static @Nullable A2aPart skip(String partKind) {
+    LOGGER.warn("Skipping unsupported A2A part: {}", partKind);
     return null;
   }
 }

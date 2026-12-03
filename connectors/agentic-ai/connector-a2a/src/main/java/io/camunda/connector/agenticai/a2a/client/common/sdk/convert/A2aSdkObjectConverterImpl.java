@@ -21,9 +21,6 @@ import org.a2aproject.sdk.spec.APIKeySecurityScheme;
 import org.a2aproject.sdk.spec.AgentCapabilities;
 import org.a2aproject.sdk.spec.AgentCard;
 import org.a2aproject.sdk.spec.AgentSkill;
-import org.a2aproject.sdk.spec.AuthorizationCodeOAuthFlow;
-import org.a2aproject.sdk.spec.ClientCredentialsOAuthFlow;
-import org.a2aproject.sdk.spec.DeviceCodeOAuthFlow;
 import org.a2aproject.sdk.spec.HTTPAuthSecurityScheme;
 import org.a2aproject.sdk.spec.Message;
 import org.a2aproject.sdk.spec.MutualTLSSecurityScheme;
@@ -218,9 +215,9 @@ public class A2aSdkObjectConverterImpl implements A2aSdkObjectConverter {
   }
 
   private static A2aSecurityScheme.OAuthFlows convert(OAuthFlows flows) {
-    final AuthorizationCodeOAuthFlow code = flows.authorizationCode();
-    final ClientCredentialsOAuthFlow client = flows.clientCredentials();
-    final DeviceCodeOAuthFlow device = flows.deviceCode();
+    final var code = flows.authorizationCode();
+    final var client = flows.clientCredentials();
+    final var device = flows.deviceCode();
     return new A2aSecurityScheme.OAuthFlows(
         code == null
             ? null
@@ -244,8 +241,7 @@ public class A2aSdkObjectConverterImpl implements A2aSdkObjectConverter {
   }
 
   private static <S extends Enum<S>, T> T mapEnum(Map<S, T> table, @Nullable S value, T unknown) {
-    final T mapped = value == null ? null : table.get(value);
-    return mapped == null ? unknown : mapped;
+    return value == null ? unknown : table.getOrDefault(value, unknown);
   }
 
   private static <S, T> List<T> mapList(@Nullable List<S> source, Function<S, T> mapper) {

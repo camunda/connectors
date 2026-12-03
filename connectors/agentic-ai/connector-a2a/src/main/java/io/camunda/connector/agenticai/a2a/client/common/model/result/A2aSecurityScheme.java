@@ -26,26 +26,19 @@ import org.jspecify.annotations.Nullable;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public sealed interface A2aSecurityScheme {
 
-  @Nullable String description();
-
-  @JsonInclude(JsonInclude.Include.NON_EMPTY)
   record HttpAuth(String scheme, @Nullable String bearerFormat, @Nullable String description)
       implements A2aSecurityScheme {}
 
   /** {@code location} is one of {@code header}, {@code query} or {@code cookie}. */
-  @JsonInclude(JsonInclude.Include.NON_EMPTY)
   record ApiKey(String location, String name, @Nullable String description)
       implements A2aSecurityScheme {}
 
-  @JsonInclude(JsonInclude.Include.NON_EMPTY)
   record OAuth2(OAuthFlows flows, @Nullable String oauth2MetadataUrl, @Nullable String description)
       implements A2aSecurityScheme {}
 
-  @JsonInclude(JsonInclude.Include.NON_EMPTY)
   record OpenIdConnect(String openIdConnectUrl, @Nullable String description)
       implements A2aSecurityScheme {}
 
-  @JsonInclude(JsonInclude.Include.NON_EMPTY)
   record MutualTls(@Nullable String description) implements A2aSecurityScheme {}
 
   @JsonInclude(JsonInclude.Include.NON_EMPTY)

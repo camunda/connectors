@@ -297,11 +297,10 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
    * agent card. The other card fields do not help the LLM and would only enlarge the description.
    */
   private String createToolDefinitionDescription(ToolCallResult toolCallResult) {
-    final var agentCardFields = (Map<?, ?>) Objects.requireNonNull(toolCallResult.content());
-    final var toolDescriptionFields = new LinkedHashMap<Object, Object>();
-    TOOL_DESCRIPTION_CARD_FIELDS.stream()
-        .filter(agentCardFields::containsKey)
-        .forEach(field -> toolDescriptionFields.put(field, agentCardFields.get(field)));
+    final var toolDescriptionFields =
+        new LinkedHashMap<Object, Object>(
+            (Map<?, ?>) Objects.requireNonNull(toolCallResult.content()));
+    toolDescriptionFields.keySet().retainAll(TOOL_DESCRIPTION_CARD_FIELDS);
     try {
       String agentCard = objectMapper.writeValueAsString(toolDescriptionFields);
       return "This tool allows interaction with the remote A2A agent represented by the following agent card:\n%s"
