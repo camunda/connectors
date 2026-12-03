@@ -7,11 +7,18 @@
 package io.camunda.connector.agenticai.a2a.client.common;
 
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.A2aAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkAgentCard;
 
+/**
+ * Fetches the Agent Card of a remote agent. The {@code authentication} authenticates the Agent Card
+ * request; pass {@code NoAuthentication} for a public Agent Card.
+ */
 public interface A2aAgentCardFetcher {
-  A2aAgentCard fetchAgentCard(A2aConnectionConfiguration connection);
+  A2aAgentCard fetchAgentCard(
+      A2aConnectionConfiguration connection, A2aAuthentication authentication);
 
-  A2aSdkAgentCard fetchAgentCardRaw(A2aConnectionConfiguration connection);
+  A2aSdkAgentCard fetchAgentCardRaw(
+      A2aConnectionConfiguration connection, A2aAuthentication authentication);
 }

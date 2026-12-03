@@ -6,13 +6,17 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.A2aAuthentication;
 import io.camunda.connector.agenticai.common.annotation.AgenticAiRecord;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 @AgenticAiRecord
 public record A2aSdkClientConfig(
-    int historyLength, boolean blocking, @Nullable PushNotificationConfig pushNotificationConfig) {
+    int historyLength,
+    boolean blocking,
+    @Nullable PushNotificationConfig pushNotificationConfig,
+    A2aAuthentication authentication) {
 
   public A2aSdkClientConfig {
     if (blocking && pushNotificationConfig != null) {

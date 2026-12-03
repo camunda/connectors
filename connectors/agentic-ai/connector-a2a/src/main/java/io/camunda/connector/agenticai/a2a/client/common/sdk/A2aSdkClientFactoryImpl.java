@@ -7,10 +7,13 @@
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationHeadersResolver;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationInterceptor;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.grpc.ManagedChannelFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import java.util.List;
 import java.util.function.BiConsumer;
 import org.a2aproject.sdk.client.Client;
 import org.a2aproject.sdk.client.ClientEvent;
@@ -22,6 +25,7 @@ import org.a2aproject.sdk.client.transport.jsonrpc.JSONRPCTransport;
 import org.a2aproject.sdk.client.transport.jsonrpc.JSONRPCTransportConfig;
 import org.a2aproject.sdk.client.transport.rest.RestTransport;
 import org.a2aproject.sdk.client.transport.rest.RestTransportConfig;
+import org.a2aproject.sdk.client.transport.spi.interceptors.ClientCallInterceptor;
 import org.a2aproject.sdk.spec.A2AClientException;
 import org.a2aproject.sdk.spec.AgentCard;
 import org.a2aproject.sdk.spec.AuthenticationInfo;
@@ -39,17 +43,20 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
   private final A2aSendMessageResponseHandler responseHandler;
   private final A2aDocumentToPartConverter documentToPartConverter;
   private final A2aSdkObjectConverter sdkObjectConverter;
+  private final A2aAuthenticationHeadersResolver authenticationHeadersResolver;
 
   public A2aSdkClientFactoryImpl(
       TransportConfiguration transportConfiguration,
       A2aHttpClientFactory httpClientFactory,
       A2aSendMessageResponseHandler responseHandler,
       A2aDocumentToPartConverter documentToPartConverter,
-      A2aSdkObjectConverter sdkObjectConverter) {
+      A2aSdkObjectConverter sdkObjectConverter,
+      A2aAuthenticationHeadersResolver authenticationHeadersResolver) {
     this.transportConfiguration = transportConfiguration;
     this.responseHandler = responseHandler;
     this.documentToPartConverter = documentToPartConverter;
     this.sdkObjectConverter = sdkObjectConverter;
+    this.authenticationHeadersResolver = authenticationHeadersResolver;
     this.httpClient = httpClientFactory.createHttpClient();
   }
 
@@ -63,6 +70,13 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
         new GrpcTransportConfig(managedChannelFactory::create);
     final var jsonrpcTransportConfig = new JSONRPCTransportConfig(httpClient, true);
     final var restTransportConfig = new RestTransportConfig(httpClient, true);
+    final var interceptors =
+        List.<ClientCallInterceptor>of(
+            new A2aAuthenticationInterceptor(
+                authenticationHeadersResolver, config.authentication()));
+    grpcTransportConfig.setInterceptors(interceptors);
+    jsonrpcTransportConfig.setInterceptors(interceptors);
+    restTransportConfig.setInterceptors(interceptors);
 
     final var clientConfigBuilder =
         new ClientConfig.Builder()
@@ -94,7 +108,7 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
               .withTransport(GrpcTransport.class, grpcTransportConfig)
               .build();
       return new A2aSdkClient(
-          client, managedChannelFactory, documentToPartConverter, sdkObjectConverter);
+          client, agentCard, managedChannelFactory, documentToPartConverter, sdkObjectConverter);
     } catch (A2AClientException e) {
       // Ensure cleanup on early failures
       managedChannelFactory.close();

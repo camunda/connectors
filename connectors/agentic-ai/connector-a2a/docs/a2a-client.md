@@ -122,6 +122,9 @@ agent card request, so `A2aAgentCardFetcherImpl` adds it. JSON-RPC and REST use 
 Thin wrapper around the A2A SDK `Client`:
 - `sendMessage(A2aOutgoingMessage)`: builds the SDK message and wraps `A2AClientException` in `ConnectorException`
 - `getTask(String taskId, int historyLength)`: returns an `A2aTask` and wraps `A2AClientException` in `ConnectorException`
+- An HTTP 401 or 403, or a gRPC `UNAUTHENTICATED` or `PERMISSION_DENIED`, becomes a `ConnectorException` with the code
+  `A2A_CLIENT_AUTHENTICATION_FAILED`. Its message names the security schemes of the agent card and the field
+  'Authentication'.
 - `close()`: shuts down the SDK client and the gRPC channels
 
 ### A2aSdkClientConfig
@@ -130,6 +133,7 @@ Thin wrapper around the A2A SDK `Client`:
 - `blocking: boolean`: the SDK polls internally and blocks
 - `pushNotificationConfig`: webhook configuration (mutually exclusive with blocking). The SDK supports one
   authentication scheme. If the configuration has more than one, the factory uses the first and logs a warning.
+- `authentication: A2aAuthentication`: the credentials for the remote agent.
 
 ### A2aHttpClientFactory
 
@@ -140,6 +144,26 @@ redirects. The transports follow them through the SDK. A redirect to another ori
 
 Creates and tracks `io.grpc.ManagedChannel` instances with coordinated shutdown: 5-second graceful window, 2-second
 forced shutdown.
+
+## Outbound Authentication
+
+`A2aAuthentication` (package `a2a.client.common.model.auth`) is a sealed interface with one record per scheme:
+`NoAuthentication`, `BasicAuthentication`, `BearerAuthentication`, `ApiKeyAuthentication` and `OAuthAuthentication`
+(OAuth 2.0 client credentials). The API key goes in a request header with a configurable name. `toString()` of each
+record redacts the secrets.
+
+`A2aAuthenticationHeadersResolver#resolveHeaders` turns an `A2aAuthentication` into request headers. It resolves an
+OAuth token through `OAuthClientCredentialsTokenResolver` for each request; the token resolver caches the token. A
+failed token request becomes a `ConnectorException` with the code `A2A_CLIENT_AUTHENTICATION_FAILED`, and its message
+carries no secret.
+
+`A2aSdkClientFactoryImpl` registers one `A2aAuthenticationInterceptor` on all three transports. It adds the resolved
+headers to each JSON-RPC and REST request, and to the metadata of each gRPC call.
+
+The outbound connector reads the credentials from `A2aRequestData#authentication` and passes them to the message
+sender. `A2aAgentCardFetcherImpl` sends the same headers with the agent card request only when
+`A2aRequestData#authenticateAgentCardRequest` is true, see `A2aRequestData#agentCardAuthentication`. The polling
+connector uses `NoAuthentication`.
 
 ## Converter Chain
 
@@ -224,7 +248,8 @@ Imports `A2aClientOutboundConnectorConfiguration`, `A2aClientPollingConfiguratio
 ### A2aClientCommonConfiguration
 
 Active when at least one of the outbound, polling or webhook configurations is enabled. Registers: `A2aPartConverter`, `A2aSdkObjectConverter`, `A2aDocumentToPartConverter`,
-`A2aSendMessageResponseHandler`, `A2aTaskNotificationParser`, `A2aAgentCardFetcher`, `A2aSdkClientFactory`
+`A2aSendMessageResponseHandler`, `A2aTaskNotificationParser`, `A2aAuthenticationHeadersResolver`, `A2aAgentCardFetcher`,
+`A2aSdkClientFactory`
 
 Config: `camunda.connector.agenticai.a2a.client.transport.grpc.useTls` (default: `true`)
 
@@ -259,6 +284,7 @@ From `A2aErrorCodes`:
 | `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED`   | `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED` | Failed to fetch agent card from remote server |
 | `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED`           | `A2A_CLIENT_SEND_MESSAGE_FAILED`                    | Error sending message to remote agent         |
 | `ERROR_CODE_A2A_CLIENT_TASK_RETRIEVAL_FAILED`         | `A2A_CLIENT_TASK_RETRIEVAL_FAILED`                  | Error polling task status                     |
+| `ERROR_CODE_A2A_CLIENT_AUTHENTICATION_FAILED`         | `A2A_CLIENT_AUTHENTICATION_FAILED`                  | The remote agent rejected the credentials, or the OAuth token request failed |
 
 ## Key Source Files
 

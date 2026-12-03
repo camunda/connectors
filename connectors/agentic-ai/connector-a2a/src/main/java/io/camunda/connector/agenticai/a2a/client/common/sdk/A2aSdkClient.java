@@ -28,16 +28,19 @@ import org.apache.commons.lang3.StringUtils;
 
 public class A2aSdkClient implements AutoCloseable {
   private final Client sdkClient;
+  private final A2aSdkAgentCard agentCard;
   private final ManagedChannelFactory channelFactory;
   private final A2aDocumentToPartConverter documentToPartConverter;
   private final A2aSdkObjectConverter sdkObjectConverter;
 
   A2aSdkClient(
       Client sdkClient,
+      A2aSdkAgentCard agentCard,
       ManagedChannelFactory channelFactory,
       A2aDocumentToPartConverter documentToPartConverter,
       A2aSdkObjectConverter sdkObjectConverter) {
     this.sdkClient = sdkClient;
+    this.agentCard = agentCard;
     this.channelFactory = channelFactory;
     this.documentToPartConverter = documentToPartConverter;
     this.sdkObjectConverter = sdkObjectConverter;
@@ -48,7 +51,7 @@ public class A2aSdkClient implements AutoCloseable {
     try {
       sdkClient.sendMessage(message);
     } catch (A2AClientException e) {
-      throw new ConnectorException(ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED, e);
+      throw translate(e, ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED);
     }
   }
 
@@ -57,8 +60,14 @@ public class A2aSdkClient implements AutoCloseable {
       return sdkObjectConverter.convert(
           sdkClient.getTask(new TaskQueryParams(taskId, historyLength)));
     } catch (A2AClientException e) {
-      throw new ConnectorException(ERROR_CODE_A2A_CLIENT_TASK_RETRIEVAL_FAILED, e);
+      throw translate(e, ERROR_CODE_A2A_CLIENT_TASK_RETRIEVAL_FAILED);
     }
+  }
+
+  private ConnectorException translate(A2AClientException error, String errorCode) {
+    return A2aAuthenticationRejection.find(error)
+        .map(rejection -> rejection.toCallException(agentCard, error))
+        .orElseGet(() -> new ConnectorException(errorCode, error));
   }
 
   private Message createMessage(A2aOutgoingMessage outgoingMessage) {

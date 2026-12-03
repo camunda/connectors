@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.a2a.client.inbound.polling.task;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aClientResponse;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
@@ -180,10 +181,12 @@ public class A2aPollingTask implements Runnable, AutoCloseable {
     if (this.client == null) {
       try {
         final var agentCard =
-            agentCardFetcher.fetchAgentCardRaw(runtimeProperties.data().connection());
+            agentCardFetcher.fetchAgentCardRaw(
+                runtimeProperties.data().connection(), new NoAuthentication());
         final var a2aClientConfig =
             A2aSdkClientConfigBuilder.builder()
                 .historyLength(runtimeProperties.data().historyLength())
+                .authentication(new NoAuthentication())
                 .build();
         this.client =
             clientFactory.buildClient(agentCard, A2aSdkClientListener.NOOP, a2aClientConfig);
