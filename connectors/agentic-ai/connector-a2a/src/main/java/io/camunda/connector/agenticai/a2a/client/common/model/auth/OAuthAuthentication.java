@@ -76,8 +76,7 @@ public record OAuthAuthentication(
     implements A2aAuthentication {
 
   @TemplateProperty(ignore = true)
-  public static final String TYPE =
-      io.camunda.connector.http.client.model.auth.OAuthAuthentication.TYPE;
+  public static final String TYPE = "oauth-client-credentials-flow";
 
   public OAuthAuthentication {
     if (clientAuthentication == null) {
