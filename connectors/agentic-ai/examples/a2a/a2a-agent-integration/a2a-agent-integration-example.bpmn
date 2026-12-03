@@ -76,7 +76,7 @@
             <zeebe:input source="=toolCall.operation" target="data.connectorMode.toolOperation.operation" />
             <zeebe:input source="=toolCall.params" target="data.connectorMode.toolOperation.params" />
             <zeebe:input source="=3" target="data.connectorMode.toolOperation.sendMessageSettings.historyLength" />
-            <zeebe:input source="polling" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type" />
+            <zeebe:input source="polling" target="data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type" />
             <zeebe:input source="PT1M" target="data.connectorMode.toolOperation.sendMessageSettings.timeout" />
           </zeebe:ioMapping>
           <zeebe:taskHeaders>
@@ -100,7 +100,7 @@
             <zeebe:input source="=toolCall.operation" target="data.connectorMode.toolOperation.operation" />
             <zeebe:input source="=toolCall.params" target="data.connectorMode.toolOperation.params" />
             <zeebe:input source="=3" target="data.connectorMode.toolOperation.sendMessageSettings.historyLength" />
-            <zeebe:input source="polling" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type" />
+            <zeebe:input source="polling" target="data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type" />
             <zeebe:input source="PT1M" target="data.connectorMode.toolOperation.sendMessageSettings.timeout" />
           </zeebe:ioMapping>
           <zeebe:taskHeaders>

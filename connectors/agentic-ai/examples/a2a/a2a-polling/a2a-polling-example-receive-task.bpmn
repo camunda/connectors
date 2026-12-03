@@ -18,7 +18,7 @@
           <zeebe:input source="sendMessage" target="data.connectorMode.operation.type" />
           <zeebe:input source="=if is defined(messageText) then&#10;  messageText&#10;else&#10;  &#34;Hey!&#34;" target="data.connectorMode.operation.params.text" />
           <zeebe:input source="=3" target="data.connectorMode.operation.settings.historyLength" />
-          <zeebe:input source="polling" target="data.connectorMode.operation.settings.responseRetrievalMode.type" />
+          <zeebe:input source="polling" target="data.connectorMode.operation.settings.timeoutFallback.type" />
           <zeebe:input source="PT1M" target="data.connectorMode.operation.settings.timeout" />
         </zeebe:ioMapping>
         <zeebe:taskHeaders>

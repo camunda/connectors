@@ -8,7 +8,7 @@ package io.camunda.connector.agenticai.a2a.client.outbound;
 
 import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientConfig.PushNotificationConfig;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Webhook;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aTimeoutFallback.Webhook;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 

@@ -38,7 +38,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObject
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.agenticai.a2a.client.outbound.A2aMessageSenderImpl;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aTimeoutFallback;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aSendMessageOperationParameters;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration.SendMessageOperationConfiguration;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
@@ -187,7 +187,7 @@ class A2aExternalAgentTest {
         A2aSendMessageOperationParameters.builder().text("tck-long-running hello").build();
     final var settings =
         new A2aCommonSendMessageConfiguration(
-            new A2aResponseRetrievalMode.Polling(), 3, Duration.ofSeconds(30));
+            Duration.ofSeconds(2), new A2aTimeoutFallback.Polling(), 3);
     final var first =
         sender.sendMessage(card, new SendMessageOperationConfiguration(params, settings));
     final var task = assertTask(first);
@@ -311,14 +311,14 @@ class A2aExternalAgentTest {
           A2aSendMessageOperationParameters.builder().text("tck-long-running hello").build();
       final var settings =
           new A2aCommonSendMessageConfiguration(
-              new A2aResponseRetrievalMode.Webhook(
+              Duration.ofSeconds(2),
+              new A2aTimeoutFallback.Webhook(
                   "push-hook",
                   "http://127.0.0.1:" + listener.getAddress().getPort() + "/push",
                   "push-token-1",
                   List.of("Bearer"),
                   "push-credentials-1"),
-              3,
-              Duration.ofSeconds(30));
+              3);
       sender.sendMessage(card, new SendMessageOperationConfiguration(params, settings));
       final var deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
       while (!bodies.stream().anyMatch(b -> b.contains("TASK_STATE_COMPLETED"))
@@ -406,7 +406,7 @@ class A2aExternalAgentTest {
     final var params = A2aSendMessageOperationParameters.builder().text(text).build();
     final var settings =
         new A2aCommonSendMessageConfiguration(
-            new A2aResponseRetrievalMode.Blocking(), 3, Duration.ofSeconds(30));
+            Duration.ofSeconds(30), new A2aTimeoutFallback.None(), 3);
     return sender.sendMessage(card, new SendMessageOperationConfiguration(params, settings));
   }
 

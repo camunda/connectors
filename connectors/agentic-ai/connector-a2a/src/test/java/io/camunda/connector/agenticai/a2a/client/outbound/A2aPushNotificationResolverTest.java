@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Webhook;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aTimeoutFallback.Webhook;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import org.junit.jupiter.api.Test;

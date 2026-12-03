@@ -24,6 +24,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import io.camunda.connector.agenticai.a2a.client.common.A2aWebhookCallbackSettings;
@@ -253,5 +254,26 @@ public class AgentA2aIntegrationTestSupport {
             .willReturn(
                 aResponse()
                     .withBody(testFileContentSupplier.apply("exchange-rate-agent-response.json"))));
+    // The task keeps working. The send waits until the response timeout, and then the timeout
+    // fallback hands the running task to the webhook connector.
+    stubFor(
+        post(urlPathEqualTo("/exchange-rate-agent"))
+            .withRequestBody(WireMock.containing("GetTask"))
+            .willReturn(
+                aResponse()
+                    .withBody(
+                        getTaskResponse(
+                            testFileContentSupplier.apply("exchange-rate-agent-response.json")))));
+  }
+
+  // GetTask returns the bare Task as JSON-RPC result, SendMessage wraps it in a "task" field
+  private String getTaskResponse(String sendMessageResponse) {
+    try {
+      final var root = (ObjectNode) objectMapper.readTree(sendMessageResponse);
+      root.set("result", root.get("result").get("task"));
+      return objectMapper.writeValueAsString(root);
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException(e);
+    }
   }
 }

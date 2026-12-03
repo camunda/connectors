@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.assertArg;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -32,7 +33,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClient;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientListener;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aTimeoutFallback;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aSendMessageOperationParametersBuilder;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration.SendMessageOperationConfiguration;
 import io.camunda.connector.api.document.Document;
@@ -91,11 +92,11 @@ class A2aMessageSenderTest {
 
   @ParameterizedTest
   @MethodSource("provideBlockingAndPollingModes")
-  void shouldPassBlockingAndPollingModesToClientFactory(A2aResponseRetrievalMode retrievalMode) {
+  void shouldPassBlockingAndPollingModesToClientFactory(A2aTimeoutFallback fallback) {
     var operation =
         new SendMessageOperationConfiguration(
             A2aSendMessageOperationParametersBuilder.builder().text("hello").build(),
-            new A2aCommonSendMessageConfiguration(retrievalMode, 0, Duration.ofSeconds(1)));
+            new A2aCommonSendMessageConfiguration(Duration.ofSeconds(1), fallback, 0));
     mockClientSendMessage(messageResult(MESSAGE_ID));
 
     messageSender.sendMessage(agentCard, operation);
@@ -106,16 +107,14 @@ class A2aMessageSenderTest {
             eq(agentCard),
             any(),
             assertArg(config -> {
-              assertThat(config.blocking())
-                  .isEqualTo(retrievalMode instanceof A2aResponseRetrievalMode.Blocking);
+              assertThat(config.blocking()).isEqualTo(fallback instanceof A2aTimeoutFallback.None);
               assertThat(config.pushNotificationConfig()).isNull();
             }));
     verify(client).close();
   }
 
-  private static Stream<A2aResponseRetrievalMode> provideBlockingAndPollingModes() {
-    return Stream.of(
-        new A2aResponseRetrievalMode.Blocking(), new A2aResponseRetrievalMode.Polling());
+  private static Stream<A2aTimeoutFallback> provideBlockingAndPollingModes() {
+    return Stream.of(new A2aTimeoutFallback.None(), new A2aTimeoutFallback.Polling());
   }
 
   @ParameterizedTest
@@ -126,13 +125,13 @@ class A2aMessageSenderTest {
     var credentials = "bXl1c2VyOm15cGFzc3dvcmQ=";
     var token = "a-token";
     var notification =
-        new A2aResponseRetrievalMode.Webhook(
+        new A2aTimeoutFallback.Webhook(
             "hook", webhookUrl, token, authenticationSchemes, credentials);
 
     var operation =
         new SendMessageOperationConfiguration(
             A2aSendMessageOperationParametersBuilder.builder().text("hello").build(),
-            new A2aCommonSendMessageConfiguration(notification, 0, Duration.ofSeconds(1)));
+            new A2aCommonSendMessageConfiguration(Duration.ofSeconds(1), notification, 0));
     mockClientSendMessage(messageResult(MESSAGE_ID));
 
     messageSender.sendMessage(agentCard, operation);
@@ -163,9 +162,9 @@ class A2aMessageSenderTest {
         new SendMessageOperationConfiguration(
             A2aSendMessageOperationParametersBuilder.builder().text("hello").build(),
             new A2aCommonSendMessageConfiguration(
-                new A2aResponseRetrievalMode.Webhook("hook", null, null, null, null),
-                0,
-                Duration.ofSeconds(1)));
+                Duration.ofSeconds(1),
+                new A2aTimeoutFallback.Webhook("hook", null, null, null, null),
+                0));
     mockClientSendMessage(messageResult(MESSAGE_ID));
 
     sender.sendMessage(agentCard, operation);
@@ -195,11 +194,10 @@ class A2aMessageSenderTest {
           clientFactory, A2aPushNotificationResolver.unconfigured(), Duration.ofMillis(5));
     }
 
-    private SendMessageOperationConfiguration operation(
-        A2aResponseRetrievalMode mode, Duration timeout) {
+    private SendMessageOperationConfiguration operation(A2aTimeoutFallback mode, Duration timeout) {
       return new SendMessageOperationConfiguration(
           A2aSendMessageOperationParametersBuilder.builder().text("hello").build(),
-          new A2aCommonSendMessageConfiguration(mode, 3, timeout));
+          new A2aCommonSendMessageConfiguration(timeout, mode, 3));
     }
 
     private A2aTask task(A2aTaskStatus.TaskState state) {
@@ -220,8 +218,7 @@ class A2aMessageSenderTest {
       var result =
           waitingSender()
               .sendMessage(
-                  agentCard,
-                  operation(new A2aResponseRetrievalMode.Blocking(), Duration.ofSeconds(5)));
+                  agentCard, operation(new A2aTimeoutFallback.None(), Duration.ofSeconds(5)));
 
       assertThat(result).isInstanceOf(A2aTask.class);
       assertThat(((A2aTask) result).status().state()).isEqualTo(A2aTaskStatus.TaskState.COMPLETED);
@@ -236,8 +233,7 @@ class A2aMessageSenderTest {
       var result =
           waitingSender()
               .sendMessage(
-                  agentCard,
-                  operation(new A2aResponseRetrievalMode.Blocking(), Duration.ofSeconds(5)));
+                  agentCard, operation(new A2aTimeoutFallback.None(), Duration.ofSeconds(5)));
 
       assertThat(((A2aTask) result).status().state()).isEqualTo(A2aTaskStatus.TaskState.COMPLETED);
       verify(client, never()).getTask(any(), anyInt());
@@ -250,8 +246,7 @@ class A2aMessageSenderTest {
       var result =
           waitingSender()
               .sendMessage(
-                  agentCard,
-                  operation(new A2aResponseRetrievalMode.Blocking(), Duration.ofSeconds(5)));
+                  agentCard, operation(new A2aTimeoutFallback.None(), Duration.ofSeconds(5)));
 
       assertThat(((A2aTask) result).status().state())
           .isEqualTo(A2aTaskStatus.TaskState.INPUT_REQUIRED);
@@ -263,8 +258,7 @@ class A2aMessageSenderTest {
       mockClientSendMessage(task(A2aTaskStatus.TaskState.WORKING));
       when(client.getTask("task-1", 3)).thenReturn(task(A2aTaskStatus.TaskState.WORKING));
       final var sender = waitingSender();
-      final var operation =
-          operation(new A2aResponseRetrievalMode.Blocking(), Duration.ofMillis(150));
+      final var operation = operation(new A2aTimeoutFallback.None(), Duration.ofMillis(150));
 
       assertThatThrownBy(() -> sender.sendMessage(agentCard, operation))
           .isInstanceOfSatisfying(
@@ -277,17 +271,47 @@ class A2aMessageSenderTest {
     }
 
     @Test
-    void aPollingSendReturnsTheWorkingTaskAtOnce() {
+    void aFallbackReturnsTheRunningTaskWhenTheTimeoutEnds() {
       mockClientSendMessage(task(A2aTaskStatus.TaskState.WORKING));
+      when(client.getTask("task-1", 3)).thenReturn(task(A2aTaskStatus.TaskState.WORKING));
 
       var result =
           waitingSender()
               .sendMessage(
-                  agentCard,
-                  operation(new A2aResponseRetrievalMode.Polling(), Duration.ofSeconds(5)));
+                  agentCard, operation(new A2aTimeoutFallback.Polling(), Duration.ofMillis(150)));
 
       assertThat(((A2aTask) result).status().state()).isEqualTo(A2aTaskStatus.TaskState.WORKING);
-      verify(client, never()).getTask(any(), anyInt());
+      verify(client, atLeastOnce()).getTask("task-1", 3);
+      verify(client).close();
+    }
+
+    @Test
+    void aFallbackStillReturnsTheFinalTaskWhenTheAgentIsInTime() {
+      mockClientSendMessage(task(A2aTaskStatus.TaskState.SUBMITTED));
+      when(client.getTask("task-1", 3))
+          .thenReturn(task(A2aTaskStatus.TaskState.WORKING))
+          .thenReturn(task(A2aTaskStatus.TaskState.COMPLETED));
+
+      var result =
+          waitingSender()
+              .sendMessage(
+                  agentCard, operation(new A2aTimeoutFallback.Polling(), Duration.ofSeconds(5)));
+
+      assertThat(((A2aTask) result).status().state()).isEqualTo(A2aTaskStatus.TaskState.COMPLETED);
+    }
+
+    @Test
+    void aFallbackSendsWithoutBlockingSoThatTheTaskIdIsKnown() {
+      mockClientSendMessage(task(A2aTaskStatus.TaskState.COMPLETED));
+
+      waitingSender()
+          .sendMessage(
+              agentCard, operation(new A2aTimeoutFallback.Polling(), Duration.ofSeconds(5)));
+
+      //noinspection resource
+      verify(clientFactory)
+          .buildClient(
+              eq(agentCard), any(), assertArg(config -> assertThat(config.blocking()).isFalse()));
     }
   }
 
@@ -341,7 +365,7 @@ class A2aMessageSenderTest {
                 .taskId("task-888")
                 .referenceTaskIds(List.of("ref-1", "ref-2"))
                 .build(),
-            new A2aCommonSendMessageConfiguration(null, 1, Duration.ofSeconds(1)));
+            new A2aCommonSendMessageConfiguration(Duration.ofSeconds(1), null, 1));
     var expectedResult = messageResult(MESSAGE_ID);
     ArgumentCaptor<A2aOutgoingMessage> sentMessageCaptor =
         ArgumentCaptor.forClass(A2aOutgoingMessage.class);
@@ -366,7 +390,7 @@ class A2aMessageSenderTest {
   private SendMessageOperationConfiguration newSendMessageOperation(Duration timeout) {
     return new SendMessageOperationConfiguration(
         A2aSendMessageOperationParametersBuilder.builder().text("hello").build(),
-        new A2aCommonSendMessageConfiguration(null, 0, timeout));
+        new A2aCommonSendMessageConfiguration(timeout, null, 0));
   }
 
   private A2aMessage messageResult(String messageId) {

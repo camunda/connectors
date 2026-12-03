@@ -474,13 +474,15 @@
     },
     "type" : "Hidden"
   }, {
-    "id" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
-    "label" : "Response retrieval",
-    "description" : "How to receive the final response from the remote agent.",
-    "value" : "blocking",
+    "id" : "data.connectorMode.operation.settings.timeout",
+    "label" : "Response timeout",
+    "description" : "An ISO-8601 duration, for example <code>PT1M</code>.",
+    "optional" : false,
+    "value" : "PT2M",
+    "feel" : "optional",
     "group" : "response",
     "binding" : {
-      "name" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
+      "name" : "data.connectorMode.operation.settings.timeout",
       "type" : "zeebe:input"
     },
     "condition" : {
@@ -494,11 +496,34 @@
         "type" : "simple"
       } ]
     },
-    "tooltip" : "Blocking is the synchronous pattern. This task waits until the agent finishes, and the next element gets the final result. Polling and Webhook are asynchronous patterns. This task returns the task of the agent at once, and the process continues while the agent works. With Polling, an A2A Client Polling connector reads the result later. With Webhook, the agent calls an A2A Client Webhook connector when it finishes. Use an asynchronous pattern for tasks that run longer than the job timeout.",
+    "tooltip" : "How long the send waits for the agent to finish the task. Set the job timeout of this task higher than this value.",
+    "type" : "String"
+  }, {
+    "id" : "data.connectorMode.operation.settings.timeoutFallback.type",
+    "label" : "Response timeout fallback",
+    "description" : "Polling and Webhook need the A2A Client Polling or Webhook connector in your process. Model it after this element.",
+    "value" : "none",
+    "group" : "response",
+    "binding" : {
+      "name" : "data.connectorMode.operation.settings.timeoutFallback.type",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "data.connectorMode.operation.type",
+        "equals" : "sendMessage",
+        "type" : "simple"
+      }, {
+        "property" : "data.connectorMode.type",
+        "equals" : "standalone",
+        "type" : "simple"
+      } ]
+    },
+    "tooltip" : "The send always waits for the agent, up to the response timeout. None: the send fails when the timeout ends.<br><br>Polling or Webhook: the send does not fail. It returns the task in state <code>submitted</code> or <code>working</code>, with its polling data, and the process continues. Branch on the task state with a gateway. A final task continues as usual. A running task goes to the A2A Client Polling connector, which reads the result later, or to the A2A Client Webhook connector, which the agent calls when it finishes. With Webhook, the send registers the callback with the Webhook ID, because the agent cannot call back otherwise. Use a fallback for tasks that can run longer than the response timeout.",
     "type" : "Dropdown",
     "choices" : [ {
-      "name" : "Blocking",
-      "value" : "blocking"
+      "name" : "None",
+      "value" : "none"
     }, {
       "name" : "Polling",
       "value" : "polling"
@@ -507,7 +532,7 @@
       "value" : "webhook"
     } ]
   }, {
-    "id" : "data.connectorMode.operation.settings.responseRetrievalMode.webhookId",
+    "id" : "data.connectorMode.operation.settings.timeoutFallback.webhookId",
     "label" : "Webhook ID",
     "description" : "Must match the Webhook ID of the A2A webhook element.",
     "optional" : false,
@@ -517,12 +542,12 @@
     "feel" : "optional",
     "group" : "response",
     "binding" : {
-      "name" : "data.connectorMode.operation.settings.responseRetrievalMode.webhookId",
+      "name" : "data.connectorMode.operation.settings.timeoutFallback.webhookId",
       "type" : "zeebe:input"
     },
     "condition" : {
       "allMatch" : [ {
-        "property" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
+        "property" : "data.connectorMode.operation.settings.timeoutFallback.type",
         "equals" : "webhook",
         "type" : "simple"
       }, {
@@ -540,7 +565,6 @@
   }, {
     "id" : "data.connectorMode.operation.settings.historyLength",
     "label" : "History length",
-    "description" : "The number of recent messages to retrieve.",
     "optional" : false,
     "value" : 3,
     "feel" : "optional",
@@ -563,7 +587,7 @@
     "tooltip" : "The number of most recent messages from the history of the task that the response includes.",
     "type" : "Number"
   }, {
-    "id" : "data.connectorMode.operation.settings.timeout",
+    "id" : "data.connectorMode.toolOperation.sendMessageSettings.timeout",
     "label" : "Response timeout",
     "description" : "An ISO-8601 duration, for example <code>PT1M</code>.",
     "optional" : false,
@@ -571,34 +595,7 @@
     "feel" : "optional",
     "group" : "response",
     "binding" : {
-      "name" : "data.connectorMode.operation.settings.timeout",
-      "type" : "zeebe:input"
-    },
-    "condition" : {
-      "allMatch" : [ {
-        "property" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
-        "equals" : "blocking",
-        "type" : "simple"
-      }, {
-        "property" : "data.connectorMode.operation.type",
-        "equals" : "sendMessage",
-        "type" : "simple"
-      }, {
-        "property" : "data.connectorMode.type",
-        "equals" : "standalone",
-        "type" : "simple"
-      } ]
-    },
-    "tooltip" : "How long a blocking send waits for the agent to finish the task. Set the job timeout of this task higher than this value.",
-    "type" : "String"
-  }, {
-    "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
-    "label" : "Response retrieval",
-    "description" : "How to receive the final response from the remote agent.",
-    "value" : "blocking",
-    "group" : "response",
-    "binding" : {
-      "name" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
+      "name" : "data.connectorMode.toolOperation.sendMessageSettings.timeout",
       "type" : "zeebe:input"
     },
     "condition" : {
@@ -606,11 +603,28 @@
       "equals" : "aiAgentTool",
       "type" : "simple"
     },
-    "tooltip" : "Blocking is the synchronous pattern. This task waits until the agent finishes, and the next element gets the final result. Polling and Webhook are asynchronous patterns. This task returns the task of the agent at once, and the process continues while the agent works. With Polling, an A2A Client Polling connector reads the result later. With Webhook, the agent calls an A2A Client Webhook connector when it finishes. Use an asynchronous pattern for tasks that run longer than the job timeout.",
+    "tooltip" : "How long the send waits for the agent to finish the task. Set the job timeout of this task higher than this value.",
+    "type" : "String"
+  }, {
+    "id" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type",
+    "label" : "Response timeout fallback",
+    "description" : "Polling and Webhook need the A2A Client Polling or Webhook connector in your process. Model it after this element.",
+    "value" : "none",
+    "group" : "response",
+    "binding" : {
+      "name" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "data.connectorMode.type",
+      "equals" : "aiAgentTool",
+      "type" : "simple"
+    },
+    "tooltip" : "The send always waits for the agent, up to the response timeout. None: the send fails when the timeout ends.<br><br>Polling or Webhook: the send does not fail. It returns the task in state <code>submitted</code> or <code>working</code>, with its polling data, and the process continues. Branch on the task state with a gateway. A final task continues as usual. A running task goes to the A2A Client Polling connector, which reads the result later, or to the A2A Client Webhook connector, which the agent calls when it finishes. With Webhook, the send registers the callback with the Webhook ID, because the agent cannot call back otherwise. Use a fallback for tasks that can run longer than the response timeout.",
     "type" : "Dropdown",
     "choices" : [ {
-      "name" : "Blocking",
-      "value" : "blocking"
+      "name" : "None",
+      "value" : "none"
     }, {
       "name" : "Polling",
       "value" : "polling"
@@ -619,7 +633,7 @@
       "value" : "webhook"
     } ]
   }, {
-    "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.webhookId",
+    "id" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.webhookId",
     "label" : "Webhook ID",
     "description" : "Must match the Webhook ID of the A2A webhook element.",
     "optional" : false,
@@ -629,12 +643,12 @@
     "feel" : "optional",
     "group" : "response",
     "binding" : {
-      "name" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.webhookId",
+      "name" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.webhookId",
       "type" : "zeebe:input"
     },
     "condition" : {
       "allMatch" : [ {
-        "property" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
+        "property" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type",
         "equals" : "webhook",
         "type" : "simple"
       }, {
@@ -648,7 +662,6 @@
   }, {
     "id" : "data.connectorMode.toolOperation.sendMessageSettings.historyLength",
     "label" : "History length",
-    "description" : "The number of recent messages to retrieve.",
     "optional" : false,
     "value" : 3,
     "feel" : "optional",
@@ -664,31 +677,6 @@
     },
     "tooltip" : "The number of most recent messages from the history of the task that the response includes.",
     "type" : "Number"
-  }, {
-    "id" : "data.connectorMode.toolOperation.sendMessageSettings.timeout",
-    "label" : "Response timeout",
-    "description" : "An ISO-8601 duration, for example <code>PT1M</code>.",
-    "optional" : false,
-    "value" : "PT2M",
-    "feel" : "optional",
-    "group" : "response",
-    "binding" : {
-      "name" : "data.connectorMode.toolOperation.sendMessageSettings.timeout",
-      "type" : "zeebe:input"
-    },
-    "condition" : {
-      "allMatch" : [ {
-        "property" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
-        "equals" : "blocking",
-        "type" : "simple"
-      }, {
-        "property" : "data.connectorMode.type",
-        "equals" : "aiAgentTool",
-        "type" : "simple"
-      } ]
-    },
-    "tooltip" : "How long a blocking send waits for the agent to finish the task. Set the job timeout of this task higher than this value.",
-    "type" : "String"
   }, {
     "id" : "data.connectorMode.operation.params.contextId",
     "label" : "Context ID",
@@ -761,19 +749,18 @@
     },
     "type" : "String"
   }, {
-    "id" : "data.connectorMode.operation.settings.responseRetrievalMode.webhookUrl",
+    "id" : "data.connectorMode.operation.settings.timeoutFallback.webhookUrl",
     "label" : "Webhook URL",
-    "description" : "Replaces the URL built from the Webhook ID.",
     "optional" : true,
     "feel" : "optional",
     "group" : "webhook",
     "binding" : {
-      "name" : "data.connectorMode.operation.settings.responseRetrievalMode.webhookUrl",
+      "name" : "data.connectorMode.operation.settings.timeoutFallback.webhookUrl",
       "type" : "zeebe:input"
     },
     "condition" : {
       "allMatch" : [ {
-        "property" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
+        "property" : "data.connectorMode.operation.settings.timeoutFallback.type",
         "equals" : "webhook",
         "type" : "simple"
       }, {
@@ -786,22 +773,21 @@
         "type" : "simple"
       } ]
     },
-    "tooltip" : "Use this when the remote agent reaches the webhook under another URL than the runtime base URL.",
+    "tooltip" : "Replaces the URL that the runtime builds from the Webhook ID. Use it when the remote agent reaches the webhook under another URL than the runtime base URL.",
     "type" : "String"
   }, {
-    "id" : "data.connectorMode.operation.settings.responseRetrievalMode.token",
+    "id" : "data.connectorMode.operation.settings.timeoutFallback.token",
     "label" : "Token",
-    "description" : "Replaces the token derived from the runtime secret.",
     "optional" : true,
     "feel" : "optional",
     "group" : "webhook",
     "binding" : {
-      "name" : "data.connectorMode.operation.settings.responseRetrievalMode.token",
+      "name" : "data.connectorMode.operation.settings.timeoutFallback.token",
       "type" : "zeebe:input"
     },
     "condition" : {
       "allMatch" : [ {
-        "property" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
+        "property" : "data.connectorMode.operation.settings.timeoutFallback.type",
         "equals" : "webhook",
         "type" : "simple"
       }, {
@@ -814,21 +800,21 @@
         "type" : "simple"
       } ]
     },
+    "tooltip" : "Replaces the token that the runtime derives from its secret.",
     "type" : "String"
   }, {
-    "id" : "data.connectorMode.operation.settings.responseRetrievalMode.authenticationSchemes",
+    "id" : "data.connectorMode.operation.settings.timeoutFallback.authenticationSchemes",
     "label" : "Authentication schemes",
-    "description" : "Replaces the scheme <code>Basic</code> of the derived credentials.",
     "optional" : true,
     "feel" : "required",
     "group" : "webhook",
     "binding" : {
-      "name" : "data.connectorMode.operation.settings.responseRetrievalMode.authenticationSchemes",
+      "name" : "data.connectorMode.operation.settings.timeoutFallback.authenticationSchemes",
       "type" : "zeebe:input"
     },
     "condition" : {
       "allMatch" : [ {
-        "property" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
+        "property" : "data.connectorMode.operation.settings.timeoutFallback.type",
         "equals" : "webhook",
         "type" : "simple"
       }, {
@@ -841,21 +827,21 @@
         "type" : "simple"
       } ]
     },
+    "tooltip" : "Replaces the scheme <code>Basic</code> of the derived credentials.",
     "type" : "String"
   }, {
-    "id" : "data.connectorMode.operation.settings.responseRetrievalMode.credentials",
+    "id" : "data.connectorMode.operation.settings.timeoutFallback.credentials",
     "label" : "Authentication credentials",
-    "description" : "Replaces the credentials derived from the runtime secret.",
     "optional" : true,
     "feel" : "optional",
     "group" : "webhook",
     "binding" : {
-      "name" : "data.connectorMode.operation.settings.responseRetrievalMode.credentials",
+      "name" : "data.connectorMode.operation.settings.timeoutFallback.credentials",
       "type" : "zeebe:input"
     },
     "condition" : {
       "allMatch" : [ {
-        "property" : "data.connectorMode.operation.settings.responseRetrievalMode.type",
+        "property" : "data.connectorMode.operation.settings.timeoutFallback.type",
         "equals" : "webhook",
         "type" : "simple"
       }, {
@@ -868,21 +854,21 @@
         "type" : "simple"
       } ]
     },
+    "tooltip" : "Replaces the credentials that the runtime derives from its secret.",
     "type" : "String"
   }, {
-    "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.webhookUrl",
+    "id" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.webhookUrl",
     "label" : "Webhook URL",
-    "description" : "Replaces the URL built from the Webhook ID.",
     "optional" : true,
     "feel" : "optional",
     "group" : "webhook",
     "binding" : {
-      "name" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.webhookUrl",
+      "name" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.webhookUrl",
       "type" : "zeebe:input"
     },
     "condition" : {
       "allMatch" : [ {
-        "property" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
+        "property" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type",
         "equals" : "webhook",
         "type" : "simple"
       }, {
@@ -891,22 +877,21 @@
         "type" : "simple"
       } ]
     },
-    "tooltip" : "Use this when the remote agent reaches the webhook under another URL than the runtime base URL.",
+    "tooltip" : "Replaces the URL that the runtime builds from the Webhook ID. Use it when the remote agent reaches the webhook under another URL than the runtime base URL.",
     "type" : "String"
   }, {
-    "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.token",
+    "id" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.token",
     "label" : "Token",
-    "description" : "Replaces the token derived from the runtime secret.",
     "optional" : true,
     "feel" : "optional",
     "group" : "webhook",
     "binding" : {
-      "name" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.token",
+      "name" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.token",
       "type" : "zeebe:input"
     },
     "condition" : {
       "allMatch" : [ {
-        "property" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
+        "property" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type",
         "equals" : "webhook",
         "type" : "simple"
       }, {
@@ -915,21 +900,21 @@
         "type" : "simple"
       } ]
     },
+    "tooltip" : "Replaces the token that the runtime derives from its secret.",
     "type" : "String"
   }, {
-    "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.authenticationSchemes",
+    "id" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.authenticationSchemes",
     "label" : "Authentication schemes",
-    "description" : "Replaces the scheme <code>Basic</code> of the derived credentials.",
     "optional" : true,
     "feel" : "required",
     "group" : "webhook",
     "binding" : {
-      "name" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.authenticationSchemes",
+      "name" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.authenticationSchemes",
       "type" : "zeebe:input"
     },
     "condition" : {
       "allMatch" : [ {
-        "property" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
+        "property" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type",
         "equals" : "webhook",
         "type" : "simple"
       }, {
@@ -938,21 +923,21 @@
         "type" : "simple"
       } ]
     },
+    "tooltip" : "Replaces the scheme <code>Basic</code> of the derived credentials.",
     "type" : "String"
   }, {
-    "id" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.credentials",
+    "id" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.credentials",
     "label" : "Authentication credentials",
-    "description" : "Replaces the credentials derived from the runtime secret.",
     "optional" : true,
     "feel" : "optional",
     "group" : "webhook",
     "binding" : {
-      "name" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.credentials",
+      "name" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.credentials",
       "type" : "zeebe:input"
     },
     "condition" : {
       "allMatch" : [ {
-        "property" : "data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type",
+        "property" : "data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type",
         "equals" : "webhook",
         "type" : "simple"
       }, {
@@ -961,6 +946,7 @@
         "type" : "simple"
       } ]
     },
+    "tooltip" : "Replaces the credentials that the runtime derives from its secret.",
     "type" : "String"
   }, {
     "id" : "data.connection.agentCardLocation",

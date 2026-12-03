@@ -17,8 +17,8 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientConfig;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientListener;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Webhook;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aTimeoutFallback;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aTimeoutFallback.Webhook;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aSendMessageOperationParameters;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration.SendMessageOperationConfiguration;
 import io.camunda.connector.api.error.ConnectorException;
@@ -87,12 +87,16 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
 
       try {
         final var result = response.get(settings.timeout().toMillis(), TimeUnit.MILLISECONDS);
-        // A blocking send holds the job until the task ends. An agent can answer a blocking
-        // request before that, so the connector waits for a final or interrupted state.
-        if (a2ASdkClientConfig.blocking()
-            && result instanceof A2aTask task
-            && task.status().state().isSubmittedOrWorking()) {
-          return awaitEndOfWork(a2aClient, task, settings.historyLength(), deadlineNanos);
+        // The send always waits for the agent. A blocking send holds the job until the task ends,
+        // and an agent can answer it before that. A send with a fallback returns the task at
+        // once. Either way, the connector waits for a final or interrupted state.
+        if (result instanceof A2aTask task && task.status().state().isSubmittedOrWorking()) {
+          return awaitEndOfWork(
+              a2aClient,
+              task,
+              settings.historyLength(),
+              deadlineNanos,
+              !(settings.timeoutFallback() instanceof A2aTimeoutFallback.None));
         }
         return result;
       } catch (TimeoutException e) {
@@ -111,13 +115,22 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
   }
 
   private A2aTask awaitEndOfWork(
-      A2aSdkClient a2aClient, A2aTask task, int historyLength, long deadlineNanos)
+      A2aSdkClient a2aClient,
+      A2aTask task,
+      int historyLength,
+      long deadlineNanos,
+      boolean returnRunningTaskOnTimeout)
       throws InterruptedException {
     var current = task;
     var interval = initialPollInterval;
     while (current.status().state().isSubmittedOrWorking()) {
       final long remainingNanos = deadlineNanos - System.nanoTime();
       if (remainingNanos <= 0) {
+        if (returnRunningTaskOnTimeout) {
+          // The timeout fallback takes over: the process gets the running task and its polling
+          // data and continues with the polling or the webhook connector.
+          return current;
+        }
         throw new ConnectorException(
             ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT,
             "Timed out waiting for the task of the agent to finish. Its state is '"
@@ -136,13 +149,15 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
   }
 
   private A2aSdkClientConfig createA2aSdkClientConfig(A2aCommonSendMessageConfiguration settings) {
-    final var retrievalMode = settings.responseRetrievalMode();
+    final var fallback = settings.timeoutFallback();
 
     A2aSdkClientConfig.PushNotificationConfig pushNotificationConfig = null;
-    if (retrievalMode instanceof Webhook webhook) {
+    if (fallback instanceof Webhook webhook) {
       pushNotificationConfig = pushNotificationResolver.resolve(webhook);
     }
-    final var blocking = retrievalMode instanceof A2aResponseRetrievalMode.Blocking;
+    // With a fallback, the send returns the task at once, because a blocking send gives no task ID
+    // before the task ends. The connector then waits by reading the task, up to the timeout.
+    final var blocking = fallback instanceof A2aTimeoutFallback.None;
     return new A2aSdkClientConfig(settings.historyLength(), blocking, pushNotificationConfig);
   }
 

@@ -86,11 +86,18 @@ Discriminated by `type`:
 - `SendMessageOperationConfiguration` (`operation = "sendMessage"`) with `A2aSendMessageOperationParameters` and
   `A2aCommonSendMessageConfiguration`
 
-### A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode (sealed)
+### A2aCommonSendMessageConfiguration (timeout and fallback)
 
-- `Blocking` (id `blocking`) — waits for completion in the same step. This is the synchronous pattern and the default.
-- `Polling` (id `polling`) — returns the task at once. The polling connector reads the result later. This is an asynchronous pattern.
-- `Webhook` (id `webhook`) — returns the task at once. The agent pushes the result to the webhook connector. The Webhook ID is optional when a webhook URL is set. This is an asynchronous pattern.
+The send always waits for the agent, up to `timeout` (default `PT2M`). The sealed `A2aTimeoutFallback` decides what the send does when the
+timeout ends before the task is final or interrupted.
+
+- `None` (id `none`, the default): the send fails with the error code `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`.
+- `Polling` (id `polling`): the send returns the running task with `pollingData`. The polling connector reads the result later.
+- `Webhook` (id `webhook`): the send returns the running task with `pollingData` and the push token. The send registers the callback when it
+  sends the message, and the agent calls the webhook connector when it finishes. The Webhook ID is required.
+
+The element template shows the group Response with the Response timeout, the Response timeout fallback, the Webhook ID (for Webhook only), and
+the History length last.
 
 ## SDK Client Layer
 
@@ -173,47 +180,49 @@ so a task with files can create the same documents more than once.
 
 ## Async Patterns
 
-### Blocking (synchronous)
+### The blocking wait and the timeout fallback
 
-- `responseRetrievalMode = Blocking`
-- `A2aMessageSenderImpl` sends a blocking request and waits on a `CompletableFuture` for the answer
+- `timeoutFallback = None`: `A2aMessageSenderImpl` sends a blocking request and waits on a `CompletableFuture` for the answer.
+- `timeoutFallback = Polling` or `Webhook`: the sender sends a request that returns at once, because a blocking request gives no task ID before the
+  task ends. The sender then waits by reading the task.
 - If the agent answers with a task in the state `submitted` or `working`, the sender calls GetTask with a growing pause (500 ms, up to 5 s) until the task reaches a final or interrupted state
 - A final state is `completed`, `failed`, `canceled`, or `rejected`. An interrupted state is `input-required` or `auth-required`. Both end the wait and return the task.
-- One response timeout covers the send and the wait. When it ends first, the send fails with the error code `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`.
-- The job stays open until the task ends, so the job timeout of the task must be higher than the response timeout
-- Best for tasks that finish within minutes. Use Polling or Webhook for longer tasks.
+- One response timeout covers the send and the wait. With None, the send fails with the error code `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT` when it ends first. With Polling or Webhook, the send returns the running task.
+- The job stays open until the task ends or the timeout fires, so the job timeout of the task must be higher than the response timeout
+- A process branches on the task state after the send. A final task continues. A running task goes to the polling or the webhook connector. The
+  polling and the webhook connector must be modeled in the process.
 
-### Polling (asynchronous)
+### Polling fallback
 
-- `responseRetrievalMode = Polling`
+- `timeoutFallback = Polling`
 
 ```
-A2A Client Outbound (sendMessage) → get taskId (submitted/working)
+A2A Client Outbound (sendMessage) → waits up to the timeout, then returns the running task (submitted/working)
   ↓
 A2A Client Polling (intermediate catch event) → polls until completed
   ↓
 Result correlation
 ```
 
-- Outbound returns partial `A2aTask` with `pollingData.id = task.id`
+- Outbound returns the `A2aTask` with `pollingData.id = task.id`
 - Two-level polling scheduler:
   - `A2aPollingProcessInstancesFetcherTask` (outer, default 5s): refreshes active process instance list
   - `A2aPollingTask` (inner, default 10s): polls task status per instance
 - Direct correlation shortcuts: messages and terminal-state tasks are correlated immediately
 
-### Webhook (asynchronous)
+### Webhook fallback
 
-- `responseRetrievalMode = Webhook`
+- `timeoutFallback = Webhook`
 
 ```
-A2A Client Outbound (sendMessage) → get notification token
+A2A Client Outbound (sendMessage) → waits up to the timeout, then returns the running task and the notification token
   ↓
 A2A Client Webhook (intermediate catch event) → waits for callback
   ↓
 Result correlation
 ```
 
-- Outbound configures push notifications on SDK client. `A2aPushNotificationResolver` decides the callback URL, the token, and the credentials (see below).
+- Outbound configures push notifications on SDK client when it sends the message. `A2aPushNotificationResolver` decides the callback URL, the token, and the credentials (see below).
 - `A2aClientWebhookExecutable` receives the POST, verifies the optional HMAC and the webhook authorization, and parses the event
 - A task or a message correlates as it is. A message correlates on its `taskId`.
 - A status update has no artifacts. For a final or interrupted state, the webhook loads the full task with the A2A operation GetTask, using the
@@ -238,7 +247,6 @@ A modeler enters a Webhook ID on the outbound task and the same Webhook ID on th
 - The remote agent receives these credentials in the push notification configuration and sends them back with each callback.
 - With the authorization type None and a configured secret, the webhook accepts only the derived credentials. An explicit authorization type of the modeler wins.
 - The advanced fields Webhook URL, Token, Authentication schemes, and Authentication credentials replace the matching derived value.
-- Without a Webhook ID, a Webhook URL alone keeps the earlier behavior, with the credentials of the modeler.
 - A Webhook ID without the secret fails the send with the error code `A2A_CLIENT_WEBHOOK_NOT_CONFIGURED`.
 - Every runtime replica must use the same secret, because any replica can receive the callback.
 
@@ -297,7 +305,7 @@ From `A2aErrorCodes`:
 
 | Constant                                                | Value                                                 | Context                                        |
 |---------------------------------------------------------|-------------------------------------------------------|------------------------------------------------|
-| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`   | `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`            | Blocking mode timeout waiting for response     |
+| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`   | `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`            | The send timed out and the fallback is None    |
 | `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED`     | `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED`   | Failed to fetch agent card from remote server  |
 | `ERROR_CODE_A2A_CLIENT_AGENT_CARD_HOST_MISMATCH`        | `A2A_CLIENT_AGENT_CARD_HOST_MISMATCH`                 | A card interface points to an untrusted host   |
 | `ERROR_CODE_A2A_CLIENT_AUTHENTICATION_REJECTED`         | `A2A_CLIENT_AUTHENTICATION_REJECTED`                  | The remote agent rejected the credentials      |

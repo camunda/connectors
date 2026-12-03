@@ -9,9 +9,9 @@
           <zeebe:input source="standalone" target="data.connectorMode.type" />
           <zeebe:input source="sendMessage" target="data.connectorMode.operation.type" />
           <zeebe:input source="Book a single hotel room" target="data.connectorMode.operation.params.text" />
-          <zeebe:input source="polling" target="data.connectorMode.operation.settings.responseRetrievalMode.type" />
+          <zeebe:input source="polling" target="data.connectorMode.operation.settings.timeoutFallback.type" />
           <zeebe:input source="=3" target="data.connectorMode.operation.settings.historyLength" />
-          <zeebe:input source="PT1M" target="data.connectorMode.operation.settings.timeout" />
+          <zeebe:input source="PT1S" target="data.connectorMode.operation.settings.timeout" />
         </zeebe:ioMapping>
         <zeebe:taskHeaders>
           <zeebe:header key="elementTemplateVersion" value="1" />
@@ -116,14 +116,14 @@
           <zeebe:input source="standalone" target="data.connectorMode.type" />
           <zeebe:input source="sendMessage" target="data.connectorMode.operation.type" />
           <zeebe:input source="Book a single hotel room" target="data.connectorMode.operation.params.text" />
-          <zeebe:input source="webhook" target="data.connectorMode.operation.settings.responseRetrievalMode.type" />
-          <zeebe:input source="test-webhook-id" target="data.connectorMode.operation.settings.responseRetrievalMode.webhookId" />
-          <zeebe:input source="=webhookUrl" target="data.connectorMode.operation.settings.responseRetrievalMode.webhookUrl" />
-          <zeebe:input source="=token" target="data.connectorMode.operation.settings.responseRetrievalMode.token" />
-          <zeebe:input target="data.connectorMode.operation.settings.responseRetrievalMode.authenticationSchemes" />
-          <zeebe:input target="data.connectorMode.operation.settings.responseRetrievalMode.credentials" />
+          <zeebe:input source="webhook" target="data.connectorMode.operation.settings.timeoutFallback.type" />
+          <zeebe:input source="test-webhook-id" target="data.connectorMode.operation.settings.timeoutFallback.webhookId" />
+          <zeebe:input source="=webhookUrl" target="data.connectorMode.operation.settings.timeoutFallback.webhookUrl" />
+          <zeebe:input source="=token" target="data.connectorMode.operation.settings.timeoutFallback.token" />
+          <zeebe:input target="data.connectorMode.operation.settings.timeoutFallback.authenticationSchemes" />
+          <zeebe:input target="data.connectorMode.operation.settings.timeoutFallback.credentials" />
           <zeebe:input source="=3" target="data.connectorMode.operation.settings.historyLength" />
-          <zeebe:input source="PT1M" target="data.connectorMode.operation.settings.timeout" />
+          <zeebe:input source="PT1S" target="data.connectorMode.operation.settings.timeout" />
         </zeebe:ioMapping>
         <zeebe:taskHeaders>
           <zeebe:header key="elementTemplateVersion" value="1" />

@@ -18,10 +18,10 @@
           <zeebe:input source="sendMessage" target="data.connectorMode.operation.type" />
           <zeebe:input source="=if is defined(messageText) then&#10;  messageText&#10;else&#10;  &#34;Hey!&#34;" target="data.connectorMode.operation.params.text" />
           <zeebe:input source="=3" target="data.connectorMode.operation.settings.historyLength" />
-          <zeebe:input source="webhook" target="data.connectorMode.operation.settings.responseRetrievalMode.type" />
-          <zeebe:input source="my-webhook-id" target="data.connectorMode.operation.settings.responseRetrievalMode.webhookId" />
-          <zeebe:input source="http://localhost:8085/inbound/my-webhook-id" target="data.connectorMode.operation.settings.responseRetrievalMode.webhookUrl" />
-          <zeebe:input source="NONE" target="data.connectorMode.operation.settings.responseRetrievalMode.authorizationType" />
+          <zeebe:input source="webhook" target="data.connectorMode.operation.settings.timeoutFallback.type" />
+          <zeebe:input source="my-webhook-id" target="data.connectorMode.operation.settings.timeoutFallback.webhookId" />
+          <zeebe:input source="http://localhost:8085/inbound/my-webhook-id" target="data.connectorMode.operation.settings.timeoutFallback.webhookUrl" />
+          <zeebe:input source="NONE" target="data.connectorMode.operation.settings.timeoutFallback.authorizationType" />
           <zeebe:input source="PT1M" target="data.connectorMode.operation.settings.timeout" />
         </zeebe:ioMapping>
         <zeebe:taskHeaders>

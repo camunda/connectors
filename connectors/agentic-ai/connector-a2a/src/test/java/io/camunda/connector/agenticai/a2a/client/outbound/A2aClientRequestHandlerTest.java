@@ -28,7 +28,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkAgentCard;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aClientRequest;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aClientRequest.A2aRequestData;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aTimeoutFallback;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aConnectorModeConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aSendMessageOperationParametersBuilder;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration.FetchAgentCardOperationConfiguration;
@@ -94,7 +94,7 @@ class A2aClientRequestHandlerTest {
       var agentCard = new A2aSdkAgentCard(mock(AgentCard.class));
       var sendMessageConfiguration =
           new A2aCommonSendMessageConfiguration(
-              new A2aResponseRetrievalMode.Blocking(), 1, Duration.ofSeconds(1));
+              Duration.ofSeconds(1), new A2aTimeoutFallback.None(), 1);
       var operation =
           new SendMessageOperationConfiguration(
               A2aSendMessageOperationParametersBuilder.builder().text("Hello").build(),
@@ -163,10 +163,10 @@ class A2aClientRequestHandlerTest {
       var params = Map.<String, Object>of("text", "Hello, agent!");
       var commonConfiguration =
           new A2aCommonSendMessageConfiguration(
-              new A2aResponseRetrievalMode.Webhook(
+              Duration.ofSeconds(45),
+              new A2aTimeoutFallback.Webhook(
                   "hook", "http://www.webhook.com", "my-token", List.of(), "my-credentials"),
-              10,
-              Duration.ofSeconds(45));
+              10);
       var operation = new A2aToolOperationConfiguration("sendMessage", params, commonConfiguration);
       var request =
           new A2aClientRequest(
@@ -293,6 +293,6 @@ class A2aClientRequestHandlerTest {
   private static A2aCommonSendMessageConfiguration sendMessageConfiguration(
       int historyLength, int durationSeconds) {
     return new A2aCommonSendMessageConfiguration(
-        new A2aResponseRetrievalMode.Polling(), historyLength, Duration.ofSeconds(durationSeconds));
+        Duration.ofSeconds(durationSeconds), new A2aTimeoutFallback.Polling(), historyLength);
   }
 }

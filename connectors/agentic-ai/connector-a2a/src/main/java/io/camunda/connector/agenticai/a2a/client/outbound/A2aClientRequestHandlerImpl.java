@@ -16,9 +16,9 @@ import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSendMess
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkAgentCard;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aClientRequest;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Blocking;
-import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aResponseRetrievalMode.Webhook;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aTimeoutFallback;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aTimeoutFallback.None;
+import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aCommonSendMessageConfiguration.A2aTimeoutFallback.Webhook;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aConnectorModeConfiguration.StandaloneModeConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aConnectorModeConfiguration.ToolModeConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aSendMessageOperationParameters;
@@ -94,16 +94,15 @@ public class A2aClientRequestHandlerImpl implements A2aClientRequestHandler {
 
     A2aClientResponseBuilder responseBuilder =
         A2aClientResponse.builder().result(a2aSendMessageResult);
-    final A2aResponseRetrievalMode retrievalMode =
-        sendMessageOperation.settings().responseRetrievalMode();
-    if (!(retrievalMode instanceof Blocking)) {
+    final A2aTimeoutFallback fallback = sendMessageOperation.settings().timeoutFallback();
+    if (!(fallback instanceof None)) {
       String taskOrMessageId =
           switch (a2aSendMessageResult) {
             case A2aTask task -> task.id();
             case A2aMessage message -> message.messageId();
           };
       responseBuilder.pollingData(new A2aClientResponse.PollingData(taskOrMessageId));
-      if (retrievalMode instanceof Webhook webhook) {
+      if (fallback instanceof Webhook webhook) {
         final var token = pushNotificationResolver.resolve(webhook).token();
         if (StringUtils.isNotBlank(token)) {
           responseBuilder.pushNotificationData(new A2aClientResponse.PushNotificationData(token));

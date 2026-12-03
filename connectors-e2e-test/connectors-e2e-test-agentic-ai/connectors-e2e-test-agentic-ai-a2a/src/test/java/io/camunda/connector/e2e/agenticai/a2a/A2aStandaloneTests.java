@@ -49,6 +49,7 @@ import io.camunda.zeebe.model.bpmn.instance.Process;
 import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeProperties;
 import io.camunda.zeebe.model.bpmn.instance.zeebe.ZeebeProperty;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -427,13 +428,19 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
                 aResponse()
                     .withBody(testFileContent("travel-agent-response-submitted.json").get())));
 
-    stubFor(
-        post(urlPathEqualTo("/travel-agent"))
-            .inScenario("polling")
-            .whenScenarioStateIs(STARTED)
-            .withRequestBody(WireMock.containing("GetTask"))
-            .willReturn(aResponse().withBody(getTaskResponse("travel-agent-response-working.json")))
-            .willSetStateTo("complete-task"));
+    // The sender reads the task until the response timeout ends, and then the polling connector
+    // reads it. The task stays working for the first reads, so that the timeout fallback runs.
+    final var states = List.of(STARTED, "working-2", "working-3", "working-4", "complete-task");
+    for (int i = 0; i < states.size() - 1; i++) {
+      stubFor(
+          post(urlPathEqualTo("/travel-agent"))
+              .inScenario("polling")
+              .whenScenarioStateIs(states.get(i))
+              .withRequestBody(WireMock.containing("GetTask"))
+              .willReturn(
+                  aResponse().withBody(getTaskResponse("travel-agent-response-working.json")))
+              .willSetStateTo(states.get(i + 1)));
+    }
 
     stubFor(
         post(urlPathEqualTo("/travel-agent"))

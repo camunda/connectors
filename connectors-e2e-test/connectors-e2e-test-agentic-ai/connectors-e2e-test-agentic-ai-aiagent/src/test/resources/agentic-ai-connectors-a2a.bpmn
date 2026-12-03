@@ -166,9 +166,9 @@
             <zeebe:input source="aiAgentTool" target="data.connectorMode.type" />
             <zeebe:input source="=toolCall.operation" target="data.connectorMode.toolOperation.operation" />
             <zeebe:input source="=toolCall.params" target="data.connectorMode.toolOperation.params" />
-            <zeebe:input source="polling" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type" />
+            <zeebe:input source="polling" target="data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type" />
             <zeebe:input source="=3" target="data.connectorMode.toolOperation.sendMessageSettings.historyLength" />
-            <zeebe:input source="PT1M" target="data.connectorMode.toolOperation.sendMessageSettings.timeout" />
+            <zeebe:input source="PT1S" target="data.connectorMode.toolOperation.sendMessageSettings.timeout" />
           </zeebe:ioMapping>
           <zeebe:taskHeaders>
             <zeebe:header key="elementTemplateVersion" value="1" />
@@ -204,9 +204,9 @@
             <zeebe:input source="aiAgentTool" target="data.connectorMode.type" />
             <zeebe:input source="=toolCall.operation" target="data.connectorMode.toolOperation.operation" />
             <zeebe:input source="=toolCall.params" target="data.connectorMode.toolOperation.params" />
-            <zeebe:input source="polling" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type" />
+            <zeebe:input source="polling" target="data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type" />
             <zeebe:input source="=3" target="data.connectorMode.toolOperation.sendMessageSettings.historyLength" />
-            <zeebe:input source="PT1M" target="data.connectorMode.toolOperation.sendMessageSettings.timeout" />
+            <zeebe:input source="PT1S" target="data.connectorMode.toolOperation.sendMessageSettings.timeout" />
           </zeebe:ioMapping>
           <zeebe:taskHeaders>
             <zeebe:header key="elementTemplateVersion" value="1" />
@@ -275,13 +275,13 @@
             <zeebe:input source="aiAgentTool" target="data.connectorMode.type" />
             <zeebe:input source="=toolCall.operation" target="data.connectorMode.toolOperation.operation" />
             <zeebe:input source="=toolCall.params" target="data.connectorMode.toolOperation.params" />
-            <zeebe:input source="webhook" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.type" />
-            <zeebe:input source="=webhookId" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.webhookId" />
-            <zeebe:input source="=webhookUrl" target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.webhookUrl" />
-            <zeebe:input target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.authenticationSchemes" />
-            <zeebe:input target="data.connectorMode.toolOperation.sendMessageSettings.responseRetrievalMode.credentials" />
+            <zeebe:input source="webhook" target="data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.type" />
+            <zeebe:input source="=webhookId" target="data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.webhookId" />
+            <zeebe:input source="=webhookUrl" target="data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.webhookUrl" />
+            <zeebe:input target="data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.authenticationSchemes" />
+            <zeebe:input target="data.connectorMode.toolOperation.sendMessageSettings.timeoutFallback.credentials" />
             <zeebe:input source="=3" target="data.connectorMode.toolOperation.sendMessageSettings.historyLength" />
-            <zeebe:input source="PT1M" target="data.connectorMode.toolOperation.sendMessageSettings.timeout" />
+            <zeebe:input source="PT1S" target="data.connectorMode.toolOperation.sendMessageSettings.timeout" />
           </zeebe:ioMapping>
           <zeebe:taskHeaders>
             <zeebe:header key="elementTemplateVersion" value="1" />
