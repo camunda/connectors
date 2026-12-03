@@ -7,6 +7,7 @@
 package io.camunda.connector.sns.suppliers;
 
 import com.amazonaws.services.sns.message.SnsMessageManager;
+import io.camunda.connector.aws.AwsHttpProxySupport;
 import java.net.URI;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
@@ -16,9 +17,10 @@ public class SnsClientSupplier {
 
   public SnsClient getSnsClient(
       final AwsCredentialsProvider credentialsProvider, final String region) {
-    return SnsClient.builder()
-        .credentialsProvider(credentialsProvider)
-        .region(Region.of(region))
+    return AwsHttpProxySupport.fromEnvironment()
+        .configure(
+            SnsClient.builder().credentialsProvider(credentialsProvider).region(Region.of(region)),
+            null)
         .build();
   }
 
@@ -26,10 +28,14 @@ public class SnsClientSupplier {
       final AwsCredentialsProvider credentialsProvider,
       final String region,
       final String endpoint) {
-    return SnsClient.builder()
-        .credentialsProvider(credentialsProvider)
-        .region(Region.of(region))
-        .endpointOverride(URI.create(endpoint))
+    URI endpointOverride = URI.create(endpoint);
+    return AwsHttpProxySupport.fromEnvironment()
+        .configure(
+            SnsClient.builder()
+                .credentialsProvider(credentialsProvider)
+                .region(Region.of(region))
+                .endpointOverride(endpointOverride),
+            endpointOverride)
         .build();
   }
 
