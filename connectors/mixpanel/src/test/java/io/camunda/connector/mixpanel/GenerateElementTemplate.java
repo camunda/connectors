@@ -523,7 +523,7 @@ public class GenerateElementTemplate {
                 "Extra event properties as a FEEL context. The time and $insert_id are set"
                     + " automatically; set them here to override.")
             .feel(FeelMode.required)
-            .placeholder("={orderId: orderId, amount: total}")
+            .placeholder("{orderId: orderId, amount: total}")
             .optional(true)
             .build(),
         HiddenProperty.builder()
