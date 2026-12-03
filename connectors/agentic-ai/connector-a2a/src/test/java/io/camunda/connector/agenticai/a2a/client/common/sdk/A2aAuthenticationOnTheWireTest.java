@@ -155,6 +155,32 @@ class A2aAuthenticationOnTheWireTest {
     }
   }
 
+  @ParameterizedTest
+  @EnumSource(
+      value = TransportProtocol.class,
+      names = {"JSONRPC", "HTTP_JSON"})
+  void failsWithAnAuthenticationErrorWhenTheOAuthTokenRequestFails(TransportProtocol transport) {
+    when(tokenResolver.resolveAccessToken(
+            anyString(), anyString(), anyString(), any(), anyString(), any()))
+        .thenThrow(new ConnectorException("OAUTH_TOKEN_ERROR", "token endpoint unavailable"));
+
+    try (var client =
+        newClient(
+            transport,
+            new OAuthAuthentication(
+                "https://idp.example.com/token",
+                "client",
+                "secret",
+                null,
+                castToNonNull(null),
+                null))) {
+      assertThatThrownBy(() -> client.getTask("task-1", 1))
+          .isInstanceOf(ConnectorException.class)
+          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED");
+    }
+    assertThat(requests).isEmpty();
+  }
+
   private void callTwice(TransportProtocol transport, A2aAuthentication authentication) {
     try (var client = newClient(transport, authentication)) {
       try {
