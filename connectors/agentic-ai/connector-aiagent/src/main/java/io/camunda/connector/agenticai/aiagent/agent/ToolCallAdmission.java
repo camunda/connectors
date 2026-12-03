@@ -116,10 +116,7 @@ public class ToolCallAdmission {
       return call.withRejection("The tool '%s' does not exist.".formatted(call.name()));
     }
     final var rejections = new ArrayList<String>();
-    if (documentParameterResolver.resolve(agentContext, definition, call)
-        instanceof DocumentParameterResolver.Resolution.Invalid invalid) {
-      rejections.add(invalid.message());
-    }
+    documentParameterResolver.rejection(agentContext, definition, call).ifPresent(rejections::add);
     if (argumentValidationEnabled) {
       final var problems = compile(definition).problems(call.arguments());
       if (!problems.isEmpty()) {
