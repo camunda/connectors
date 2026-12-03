@@ -168,7 +168,10 @@ class CompiledJsonSchemaTest {
   @ParameterizedTest
   @ValueSource(strings = {"/shared", "urn:example:shared", "shared-schema"})
   void aRefToTheNonAbsoluteIdOfAnotherToolSchemaNeverResolvesToItsContent(String id) {
-    var unused = catchThrowable(() -> CompiledJsonSchema.compile(json(schemaWithId(id))));
+    assertThat(catchThrowable(() -> CompiledJsonSchema.compile(json(schemaWithId(id)))))
+        .satisfiesAnyOf(
+            thrown -> assertThat(thrown).isNull(),
+            thrown -> assertThat(thrown).isInstanceOf(IllegalArgumentException.class));
 
     assertThatThrownBy(() ->
             CompiledJsonSchema.compile(
