@@ -429,7 +429,7 @@ class BedrockConverseContentConverterTest {
     @Test
     void mapsObjectContentWithEmbeddedDocumentToJsonBlockWithSerializedReference() {
       // A tool result whose value isn't a plain string is lifted into a single ObjectContent
-      // wrapping the raw tree verbatim (ToolCallResultContent#contentFromObject) - documents
+      // wrapping the raw tree verbatim (Content#blocksOf) - documents
       // embedded inside it (e.g. a FEEL-composed {attachments: [doc]}) are never split out
       // beforehand, so they arrive here as raw Document instances nested in the tree. The actual
       // document content reaches the model separately, via the provider-agnostic synthetic

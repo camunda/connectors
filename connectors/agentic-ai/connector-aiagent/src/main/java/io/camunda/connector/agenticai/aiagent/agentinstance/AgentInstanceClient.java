@@ -11,6 +11,7 @@ import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
+import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.error.ConnectorRetryException;
@@ -47,14 +48,15 @@ public interface AgentInstanceClient {
 
   /**
    * Records the start of a turn: moves the agent instance to {@code THINKING} and appends its input
-   * messages (e.g. a user message, or tool call results correlated against {@code previousTurn}'s
-   * tool calls) to the conversation history in a single batched, lease-fenced update. Also brings
-   * the agent instance's recorded system prompt and tool list up to date whenever {@code
-   * configuration} differs from what was in effect for {@code previousTurn}. Silently skips when
-   * {@code agentInstanceKey} is {@code null} (e.g. agents that pre-date the agent-instance
-   * feature).
+   * messages, as {@code inputHistoryView} shows them (e.g. a user message, or tool call results
+   * correlated against {@code previousTurn}'s tool calls), to the conversation history in a single
+   * batched update, fenced against a superseded job activation. Also brings the agent instance's
+   * recorded system prompt and tool list up to date whenever {@code configuration} differs from
+   * what was in effect for {@code previousTurn}. Silently skips when {@code agentInstanceKey} is
+   * {@code null} (e.g. agents that pre-date the agent-instance feature).
    *
-   * @param documents how the history shows the documents of the agent
+   * @param inputHistoryView the history view of the input messages of {@code turn}, the content the
+   *     history shows for each of them, in order; the client writes it as it is
    * @throws ConnectorException with code {@code AGENT_INSTANCE_UPDATE_FAILED} when retries are
    *     exhausted or a non-retryable error occurs
    * @throws ConnectorRetryException with code {@code AGENT_INSTANCE_SUPERSEDED} and zero retries
@@ -64,7 +66,7 @@ public interface AgentInstanceClient {
       AgentExecutionContext executionContext,
       AgentConfiguration configuration,
       @Nullable AgentInstanceKey agentInstanceKey,
-      HistoryDocuments documents,
+      List<Message> inputHistoryView,
       AgentConversationTurn turn,
       Optional<AgentConversationTurn> previousTurn,
       OffsetDateTime turnIngestionTimestamp);
@@ -89,11 +91,12 @@ public interface AgentInstanceClient {
       AgentInstanceUpdateStatus status);
 
   /**
-   * Appends one tool call result per entry in {@code toolCallResults} to the conversation history,
+   * Appends one tool call result per entry in {@code historyView} to the conversation history,
    * without changing the agent instance's status. Silently skips when {@code agentInstanceKey} is
    * {@code null}.
    *
-   * @param documents how the history shows the documents of the agent
+   * @param historyView the history view of the tool call results, the content the history shows for
+   *     each of them; the client writes it as it is
    * @throws ConnectorException with code {@code AGENT_INSTANCE_UPDATE_FAILED} when retries are
    *     exhausted or a non-retryable error occurs
    * @throws ConnectorRetryException with code {@code AGENT_INSTANCE_SUPERSEDED} and zero retries
@@ -102,7 +105,6 @@ public interface AgentInstanceClient {
   void applyToolCallResults(
       AgentExecutionContext executionContext,
       @Nullable AgentInstanceKey agentInstanceKey,
-      HistoryDocuments documents,
-      List<ToolCallResultContent> toolCallResults,
+      List<ToolCallResultContent> historyView,
       AgentConversationTurn previousTurn);
 }
