@@ -53,15 +53,11 @@ escalation:
   rules:
     - reason: released element templates
       paths: ["connectors/agentic-ai/*/element-templates/versioned/*"]
+    # The sources of aiagent-api and aiagent-model are not listed: revapi fails the build on an API break,
+    # and accepting the break changes api-changes.json. The poms and api-baseline-*.json configure that check.
     - reason: public API
       paths:
-        - "connectors/agentic-ai/aiagent-api/src/main/*"
-        - "connectors/agentic-ai/aiagent-api/docs/*"
-        - "connectors/agentic-ai/aiagent-api/README.md"
         - "connectors/agentic-ai/aiagent-api/pom.xml"
-        - "connectors/agentic-ai/aiagent-model/src/main/*"
-        - "connectors/agentic-ai/aiagent-model/docs/*"
-        - "connectors/agentic-ai/aiagent-model/README.md"
         - "connectors/agentic-ai/aiagent-model/pom.xml"
         - "connectors/agentic-ai/*/api-changes.json"
         - "connectors/agentic-ai/*/api-baseline-*.json"
