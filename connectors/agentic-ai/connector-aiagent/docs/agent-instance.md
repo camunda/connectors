@@ -77,8 +77,9 @@ batched `update()` mechanism).
   the tool, the handle of the loaded document and its document block. The derived message with the
   content of the documents that the tool results ask for is written once, at the start of the turn, under an id derived
   from the id of the first tool call of the batch: its preamble text and, per document, the handle object and its
-  document block. The history view of an item depends only on the item and the delivery of its documents, never on the
-  placement of the content, the model or the window.
+  document block. The history view of a stored item depends only on the item and the delivery of its documents, never on
+  the placement of the content, the model or the window. A document block is the card of its document, also where the
+  model reads only the handle; the content that the model reads after the tool results shows in the derived message.
   The core renders this history view (`DocumentHandling.historyView`, against the agent documents of the job), and
   `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take it and write it as it is; the client and the
   history mapper read no document setting and render no document. An agent instance that does not track its documents

@@ -17,7 +17,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
-import io.camunda.connector.agenticai.aiagent.model.message.MessageUtil;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
@@ -33,10 +32,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Expands the stored conversation of an agent instance that tracks its documents into the form the
@@ -58,8 +56,6 @@ import org.slf4j.LoggerFactory;
  * stored is changed.
  */
 public class DocumentExpander {
-
-  private static final Logger LOGGER = LoggerFactory.getLogger(DocumentExpander.class);
 
   /** The first block of the derived message with the content of the documents of tool results. */
   private static final String DERIVED_CONTENT_PREAMBLE =
@@ -219,17 +215,15 @@ public class DocumentExpander {
 
   /**
    * The id of the derived message after a tool call result message: the name-based UUID of the id
-   * of its first result followed by {@code :documents}, or a random id when the first result has no
-   * id.
+   * of its first result followed by {@code :documents}. Every result of a message with a content
+   * marker has an id: the batch requires it of each entry ({@code ToolCallBatch.Entry}), and the
+   * model call needs it to match the result to its call.
    */
   private static MessageId derivedMessageId(ToolCallResultMessage message) {
-    final var firstResultId = message.results().getFirst().id();
-    if (firstResultId == null) {
-      LOGGER.warn(
-          "The first result of tool call result message {} has no id; its derived message gets a random id, so a retried job writes it to the agent instance history again",
-          message.id());
-      return MessageUtil.generateId();
-    }
+    final var firstResultId =
+        Objects.requireNonNull(
+            message.results().getFirst().id(),
+            "The first result of a tool call result message with a content marker must have an id");
     return MessageId.of(
         UUID.nameUUIDFromBytes((firstResultId + ":documents").getBytes(StandardCharsets.UTF_8)));
   }

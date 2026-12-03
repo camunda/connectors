@@ -187,8 +187,12 @@ document block for every document, where the expansion writes the handle text an
 `content` next to the handle. The history no longer reads the document setting: the client knows no agent documents,
 renderer or setting.
 
-* **Invariant.** The history view of an item depends only on the item and the delivery of its documents, never on the
-  placement, the model, other items of the batch or the window.
+* **Invariant.** The history view of a stored item depends only on the item and the delivery of its documents, never on
+  the placement, the model, other items of the batch or the window. A document block is the card of its document: it
+  follows each handle that the agent writes, also where the model reads only the handle. A content marker in a tool
+  result records that the result asks for the content; the model reads only the handle there. The placement shows in
+  the derived items: a derived item exists when the expansion puts content in a user message after the tool results,
+  and it shows what that message holds.
 * **Derived items.** Where content goes changes only the bytes on the wire and the derived items. A derived item is
   written once, at the start of the turn, under an id derived from the id of the first tool call of the batch, so a job that
   runs again writes the same id. The derived item travels to the history as a message, whose id is a UUID, so its id is
