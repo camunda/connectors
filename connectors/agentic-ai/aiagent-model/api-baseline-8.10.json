@@ -1,0 +1,275 @@
+[
+  {
+    "extension": "revapi.filter",
+    "configuration": {
+      "elements": {
+        "include": [
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.adhoctoolsschema\\.model\\.AdHocToolElement(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.adhoctoolsschema\\.model\\.AdHocToolElementParameter(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.agentinstance\\.AgentInstanceKey(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.chatmodel\\.ChatModelConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.memory\\.conversation\\.ConversationContext(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.AgentConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.AgentContext(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.AgentExecutionContext(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.AgentFeatures(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.AgentInstanceKey(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.AgentMetadata(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.AgentMetrics(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.AgentState(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.chatmodel\\.ChatModelConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.chatmodel\\.CustomChatModelConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.conversation\\.ConversationContext(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.conversation\\.ConversationContextSubtypes(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.conversation\\.ConversationContextTypeResolverBuilder(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.document\\.AgentDocument(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.document\\.AgentDocumentHandle(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.document\\.AgentDocumentId(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.document\\.AgentDocumentIdCollisionException(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.document\\.AgentDocumentOrigin(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.document\\.AgentDocuments(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.document\\.DocumentDelivery(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.document\\.DocumentHandle(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.document\\.ResponseDocumentSelection(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.document\\.UnsupportedDocumentReferenceException(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.AssistantMessage(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.ContentMessage(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.Message(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.MessageId(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.MessageUtil(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.StopReason(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.SystemMessage(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.ToolCallResultMessage(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.UserMessage(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.content\\.AgentDocumentContent(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.content\\.Content(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.content\\.DocumentContent(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.content\\.ObjectContent(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.content\\.ProviderContent(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.content\\.ReasoningContent(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.message\\.content\\.TextContent(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.request\\.ConversationStoreConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.request\\.CustomConversationStoreConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.request\\.DocumentsConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.request\\.EventHandlingConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.request\\.LimitsConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.request\\.MemoryConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.request\\.MemoryStorageConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.request\\.PromptConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.request\\.ResponseConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.request\\.ResponseFormatConfiguration(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.request\\.UserPromptDeliveryAvailable(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.tool\\.AdHocToolElement(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.tool\\.AdHocToolElementParameter(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.tool\\.DocumentParameter(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.tool\\.GatewayToolDefinition(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.tool\\.MisplacedDocumentTypeException(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.tool\\.ProcessKindFilter(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.tool\\.ToolCall(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.tool\\.ToolCallResult(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.tool\\.ToolCallResultContent(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.tool\\.ToolDefinition(\\..*)?"
+          },
+          {
+            "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.model\\.tool\\.ToolKind(\\..*)?"
+          }
+        ]
+      }
+    }
+  }
+]
