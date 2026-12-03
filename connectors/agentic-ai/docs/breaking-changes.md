@@ -94,7 +94,7 @@ dependencies. A custom runtime that runs all agentic AI connectors, like the pre
 | `aiagent.systemprompt`: `SystemPromptContributor`                            | `aiagent.api.systemprompt.*`                   |
 | `aiagent.agent`: `ContentTreeDocumentWalker`                                 | `aiagent.api.document.*`                       |
 | `aiagent.chatmodel`: `ChatModelConfiguration`                                | `aiagent.model.chatmodel.*`                    |
-| `aiagent.memory.conversation`: `ConversationContext`, `ConversationContextTypeResolverBuilder` | `aiagent.model.conversation.*` |
+| `aiagent.memory.conversation`: `ConversationContext`                       | `aiagent.model.conversation.*`                 |
 | `adhoctoolsschema.model`: `AdHocToolElement`, `AdHocToolElementParameter`    | `aiagent.model.tool.*`                         |
 | `aiagent.model.request`: `AgentSubProcessRequestData`, `AgentSubProcessResponseConfiguration`, `AgentSubProcessV1Request`, `AgentSubProcessV2Request`, `AgentTaskRequestData`, `AgentTaskResponseConfiguration`, `AgentTaskV1Request`, `AgentTaskV2Request`, `MemoryStorageTemplateConfiguration`, `MemoryTemplateConfiguration`, `ToolsConfiguration`, `V1ToV2ProviderConfigurationMapper(Impl)` | `aiagent.request.*` |
 | `aiagent.model.request.v1.*`                                                 | `aiagent.request.v1.*`                         |
@@ -351,6 +351,8 @@ before. The flag is stored as the key `toolCallError` of the tool call result, a
 
 ### Model classes
 
+- `AgentExecutionContext` has the method `newInstanceFeatures()`: the agent instance features that a new agent instance
+  of the execution gets. Migration: a custom implementation returns an empty list for the 8.10 behavior.
 - `AgentExecutionContext` has the method `documentFactory()`: the document factory of the job, which resolves and
   creates documents in the document store of the physical tenant of the job. The constructors of
   `AgentSubProcessExecutionContext` and `AgentTaskExecutionContext` take it after the `JobContext`. Migration: a custom
@@ -413,6 +415,9 @@ before. The flag is stored as the key `toolCallError` of the tool call result, a
 
 ### Persisted data
 
+- The schema version of the agent context is 2 (`AgentContext.CURRENT_SCHEMA_VERSION`). 8.11 upgrades state written by
+  8.10 when it loads it. Rolling back to 8.10 after 8.11 wrote the agent context is not supported: an 8.10 runtime fails
+  on state with a newer schema version, so existing agent jobs can fail.
 - The configuration fingerprint, the id of the `CONFIGURATION` agent instance history item, is computed differently: it is a
   SHA-256 over a JSON serialization of the configuration. Every running agent instance, also one created before 8.11, writes
   one additional `CONFIGURATION` history item on its first job after the upgrade.
