@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.aws.bedrock.core;
 
+import io.camunda.connector.aws.AwsHttpProxySupport;
 import io.camunda.connector.aws.CredentialsProviderSupportV2;
 import io.camunda.connector.aws.ObjectMapperSupplier;
 import io.camunda.connector.aws.bedrock.model.BedrockRequest;
@@ -25,9 +26,13 @@ public class BedrockExecutor {
 
   public static BedrockExecutor create(BedrockRequest bedrockRequest) {
     return new BedrockExecutor(
-        BedrockRuntimeClient.builder()
-            .credentialsProvider(CredentialsProviderSupportV2.credentialsProvider(bedrockRequest))
-            .region(Region.of(bedrockRequest.getConfiguration().region()))
+        AwsHttpProxySupport.fromEnvironment()
+            .configure(
+                BedrockRuntimeClient.builder()
+                    .credentialsProvider(
+                        CredentialsProviderSupportV2.credentialsProvider(bedrockRequest))
+                    .region(Region.of(bedrockRequest.getConfiguration().region())),
+                null)
             .build(),
         bedrockRequest.getData());
   }

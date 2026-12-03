@@ -9,6 +9,7 @@ package io.camunda.connector.aws.s3.core;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
+import io.camunda.connector.aws.AwsHttpProxySupport;
 import io.camunda.connector.aws.CredentialsProviderSupportV2;
 import io.camunda.connector.aws.s3.model.request.*;
 import io.camunda.connector.aws.s3.model.response.DeleteResponse;
@@ -45,9 +46,13 @@ public class S3Executor {
   public static S3Executor create(
       S3Request s3Request, Function<DocumentCreationRequest, Document> createDocument) {
     return new S3Executor(
-        S3Client.builder()
-            .credentialsProvider(CredentialsProviderSupportV2.credentialsProvider(s3Request))
-            .region(Region.of(s3Request.getConfiguration().region()))
+        AwsHttpProxySupport.fromEnvironment()
+            .configure(
+                S3Client.builder()
+                    .credentialsProvider(
+                        CredentialsProviderSupportV2.credentialsProvider(s3Request))
+                    .region(Region.of(s3Request.getConfiguration().region())),
+                null)
             .build(),
         createDocument);
   }
