@@ -58,10 +58,13 @@ escalation:
         - "connectors/agentic-ai/aiagent-api/src/main/*"
         - "connectors/agentic-ai/aiagent-api/docs/*"
         - "connectors/agentic-ai/aiagent-api/README.md"
+        - "connectors/agentic-ai/aiagent-api/pom.xml"
         - "connectors/agentic-ai/aiagent-model/src/main/*"
         - "connectors/agentic-ai/aiagent-model/docs/*"
         - "connectors/agentic-ai/aiagent-model/README.md"
+        - "connectors/agentic-ai/aiagent-model/pom.xml"
         - "connectors/agentic-ai/*/api-changes.json"
+        - "connectors/agentic-ai/*/api-baseline-*.json"
         - "connectors/agentic-ai/docs/breaking-changes.md"
     - reason: element template migration
       paths:
