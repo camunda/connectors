@@ -6,8 +6,6 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
-import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
-
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
@@ -40,7 +38,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -88,19 +85,14 @@ final class TrackedDocumentHandling implements DocumentHandling {
     return new MessageDocuments(content, marked.documents());
   }
 
-  /** The text of the event, or its object with every document as its marker. */
+  /**
+   * The blocks of the content of the event ({@link Content#blocksOf}) with every document as its
+   * marker: text is a text block, an object is an object block with its documents as markers, and a
+   * document is an object block that is its marker.
+   */
   @Override
   public MessageDocuments eventContent(ToolCallResult event, MessageId messageId) {
-    final var eventContent =
-        Objects.requireNonNull(event.content(), "The content of an event must not be empty");
-    if (eventContent instanceof String text) {
-      return new MessageDocuments(List.of(textContent(text)), List.of());
-    }
-    final var marked =
-        documentMarkerCodec.mark(
-            eventContent, AgentDocumentOrigin.event(messageId), DocumentDelivery.REFERENCE);
-    return new MessageDocuments(
-        List.of(ObjectContent.objectContent(marked.tree())), marked.documents());
+    return markedBlocks(Content.blocksOf(event.content()), AgentDocumentOrigin.event(messageId));
   }
 
   @Override
@@ -211,13 +203,26 @@ final class TrackedDocumentHandling implements DocumentHandling {
   }
 
   /**
-   * The entry of an arrived result: the result with every document of its document and object
-   * blocks as its marker, a document that is the whole content as a block of its own, the agent
-   * documents of the documents, ingested with the call as their origin, and the effects.
+   * The entry of an arrived result: the result with its blocks marked ({@link #markedBlocks}), the
+   * agent documents of its documents, ingested with the call as their origin, and the effects.
    */
   private ToolCallBatch.Entry entry(ToolCallResultContent result, List<ToolCallEffect> effects) {
+    final var marked =
+        markedBlocks(result.content(), AgentDocumentOrigin.toolCall(result.name(), result.id()));
+    return new ToolCallBatch.Entry(
+        result.withContent(marked.content()),
+        new ArrivedResultDocuments(marked.documents(), List.of()),
+        effects);
+  }
+
+  /**
+   * The blocks with every document of their document and object blocks as its marker, a document
+   * block as an object block that is its marker, and the agent documents of the documents, ingested
+   * with {@code origin}.
+   */
+  private MessageDocuments markedBlocks(List<Content> blocks, AgentDocumentOrigin origin) {
     final var values = new ArrayList<Object>();
-    for (final var block : result.content()) {
+    for (final var block : blocks) {
       switch (block) {
         case DocumentContent documentContent -> values.add(documentContent.document());
         case ObjectContent objectContent -> values.add(objectContent.content());
@@ -227,15 +232,10 @@ final class TrackedDocumentHandling implements DocumentHandling {
         case ProviderContent ignored -> {}
       }
     }
-    final var marked =
-        documentMarkerCodec.mark(
-            values,
-            AgentDocumentOrigin.toolCall(result.name(), result.id()),
-            DocumentDelivery.REFERENCE);
-    final var documents = new ArrivedResultDocuments(marked.documents(), List.of());
+    final var marked = documentMarkerCodec.mark(values, origin, DocumentDelivery.REFERENCE);
     final var markedValues = ((List<?>) marked.tree()).iterator();
     final var content = new ArrayList<Content>();
-    for (final var block : result.content()) {
+    for (final var block : blocks) {
       content.add(
           switch (block) {
             case DocumentContent documentContent ->
@@ -247,6 +247,6 @@ final class TrackedDocumentHandling implements DocumentHandling {
             case ProviderContent providerContent -> providerContent;
           });
     }
-    return new ToolCallBatch.Entry(result.withContent(content), documents, effects);
+    return new MessageDocuments(content, marked.documents());
   }
 }

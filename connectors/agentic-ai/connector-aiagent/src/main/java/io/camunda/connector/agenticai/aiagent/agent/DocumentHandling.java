@@ -75,7 +75,8 @@ public sealed interface DocumentHandling
   /**
    * The content of the user message of an event, and the documents to register.
    *
-   * @param event the event, a tool call result without id and name, whose content is not empty
+   * @param event the event, a tool call result without id and name, whose content is not empty: not
+   *     null, not blank text, not an empty collection and not an empty map
    * @param messageId the id of the user message, the origin of the documents
    * @throws UnsupportedDocumentReferenceException if the handling does not accept a document of the
    *     event

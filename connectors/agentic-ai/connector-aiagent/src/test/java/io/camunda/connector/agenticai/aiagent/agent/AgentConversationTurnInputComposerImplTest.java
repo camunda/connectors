@@ -859,7 +859,7 @@ class AgentConversationTurnInputComposerImplTest {
   private static final EventHandlingConfiguration WAIT_FOR_TOOL_CALL_RESULTS =
       new EventHandlingConfiguration(EventHandlingBehavior.WAIT_FOR_TOOL_CALL_RESULTS);
 
-  private AgentInput inputWithTheEventOf(EventPayload payload) {
+  private AgentInput inputWithTheEventOf(Object payload) {
     return AgentInput.from(
         new UserPromptConfiguration("user input", List.of()),
         DocumentDelivery.CONTENT,
@@ -948,6 +948,56 @@ class AgentConversationTurnInputComposerImplTest {
                     Map.of("text", "event", "file", marker(eventDoc, DocumentDelivery.REFERENCE)),
                     "second",
                     marker(eventDoc, DocumentDelivery.REFERENCE))));
+    assertThat(nextTurn.documents())
+        .containsExactly(AgentDocument.of(eventDoc, AgentDocumentOrigin.event(eventMessage.id())));
+  }
+
+  @Test
+  void eventTurn_textEvent_ofATrackedInstance_isOneTextBlockWithoutDocuments() {
+    var config =
+        new AgentConfiguration(
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
+            null,
+            null,
+            WAIT_FOR_TOOL_CALL_RESULTS,
+            null);
+    var history =
+        TurnReconstructor.reconstruct(
+            List.of(userMessage("hi"), assistantMessage("thinking", TOOL_CALLS)));
+
+    var result =
+        resolve(config, CTX_WITH_CONVERSATION, history, inputWithTheEventOf("An event occurred"));
+
+    final var nextTurn = inputOf(result);
+    final var eventMessage = (UserMessage) nextTurn.messages().getLast();
+    assertThat(eventMessage.content()).containsExactly(textContent("An event occurred"));
+    assertThat(nextTurn.documents()).isEmpty();
+  }
+
+  @Test
+  void eventTurn_documentThatIsTheWholeEvent_ofATrackedInstance_isAnObjectBlockOfItsMarker() {
+    var config =
+        new AgentConfiguration(
+            castToNonNull(null),
+            castToNonNull(null),
+            castToNonNull(null),
+            null,
+            null,
+            WAIT_FOR_TOOL_CALL_RESULTS,
+            null);
+    var eventDoc = createDocument("event data", "application/pdf", "event.pdf");
+    var history =
+        TurnReconstructor.reconstruct(
+            List.of(userMessage("hi"), assistantMessage("thinking", TOOL_CALLS)));
+
+    var result = resolve(config, CTX_WITH_CONVERSATION, history, inputWithTheEventOf(eventDoc));
+
+    final var nextTurn = inputOf(result);
+    final var eventMessage = (UserMessage) nextTurn.messages().getLast();
+    assertThat(eventMessage.content())
+        .containsExactly(documentReference(eventDoc, DocumentDelivery.REFERENCE));
     assertThat(nextTurn.documents())
         .containsExactly(AgentDocument.of(eventDoc, AgentDocumentOrigin.event(eventMessage.id())));
   }

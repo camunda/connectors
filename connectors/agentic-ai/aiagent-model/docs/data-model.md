@@ -105,11 +105,11 @@ input schema (`DocumentParameter`); see
 content`) is lifted into `ToolCallResultContent` — the persisted element type — before it enters a
 turn's input messages. Unlike `ToolCallResult`, it carries a structured `List<Content>` instead of an
 untyped payload, so later stages can inspect the shape of a tool result (documents, images,
-reasoning, provider-native blocks) without stringifying it. The lift (`ToolCallResultContent.from`)
-maps a `String` to `TextContent`, a `Document` to `DocumentContent`, and anything else to
+reasoning, provider-native blocks) without stringifying it. The lift (`ToolCallResultContent.from`, with
+`Content.blocksOf`) maps a `String` to `TextContent`, a `Document` to `DocumentContent`, and anything else to
 `ObjectContent`; for a result of a process tool it produces a singleton list. A runtime tool ([Add a runtime tool](../../docs/architecture/extension-points.md#add-a-runtime-tool)) returns a
 `RuntimeToolResult` whose content is a list of typed blocks (`RuntimeToolResult.success(String)` is the one text block of
-`contentFromObject`), so such a result is typed from the start. `RuntimeTools` turns the object of an `ObjectContent` block
+`Content.blocksOf`), so such a result is typed from the start. `RuntimeTools` turns the object of an `ObjectContent` block
 into plain JSON values (maps, lists, strings, numbers, booleans) when the tool returns it and keeps the documents in it,
 also those in a record, as they are. The documents of the result are found in plain JSON values, and the object is the
 one a later job reads from the conversation.

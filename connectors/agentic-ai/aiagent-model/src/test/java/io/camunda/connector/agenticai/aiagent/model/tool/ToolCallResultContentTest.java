@@ -8,14 +8,10 @@ package io.camunda.connector.agenticai.aiagent.model.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
-import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
-import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
-import io.camunda.connector.api.document.Document;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -23,54 +19,10 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class ToolCallResultContentTest {
 
   private final ObjectMapper objectMapper = ConnectorsObjectMapperSupplier.getCopy();
-
-  @Nested
-  class ContentFromObject {
-
-    @Test
-    void stringContentBecomesSingleTextContent() {
-      assertThat(ToolCallResultContent.contentFromObject("hello"))
-          .containsExactly(TextContent.textContent("hello"));
-    }
-
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = "   ")
-    void nullOrBlankStringContentBecomesEmptyList(String content) {
-      assertThat(ToolCallResultContent.contentFromObject(content)).isEmpty();
-    }
-
-    @Test
-    void mapContentBecomesSingleObjectContentPreservingTheMap() {
-      Map<String, Object> map = Map.of("key", "value", "count", 3);
-      assertThat(ToolCallResultContent.contentFromObject(map))
-          .containsExactly(ObjectContent.objectContent(map));
-    }
-
-    @Test
-    void listContentBecomesSingleObjectContentPreservingTheList() {
-      List<String> list = List.of("a", "b", "c");
-      assertThat(ToolCallResultContent.contentFromObject(list))
-          .containsExactly(ObjectContent.objectContent(list));
-    }
-
-    @Test
-    void documentContentBecomesSingleDocumentContent() {
-      // a bare Document is lifted to a first-class DocumentContent, matching every other
-      // content-lift path; the native tool-result converters (not this lift) are responsible for
-      // not double-sending it against the composer's synthetic <doc/> fallback message
-      Document document = mock(Document.class);
-      assertThat(ToolCallResultContent.contentFromObject(document))
-          .containsExactly(DocumentContent.documentContent(document));
-    }
-  }
 
   @Nested
   class From {

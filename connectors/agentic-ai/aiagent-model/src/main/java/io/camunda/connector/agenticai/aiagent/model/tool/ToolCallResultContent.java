@@ -13,13 +13,9 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
-import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
-import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
-import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.common.annotation.AgenticAiRecord;
 import io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeDeserializer;
 import io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeSerializer;
-import io.camunda.connector.api.document.Document;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -78,14 +74,15 @@ public record ToolCallResultContent(
     return builder()
         .id(toolCall.id())
         .name(toolCall.name())
-        .content(contentFromObject(toolCall.rejection()))
+        .content(Content.blocksOf(toolCall.rejection()))
         .completedAt(completedAt)
         .build();
   }
 
   /**
    * Forward normalization: lifts a live {@link ToolCallResult}'s untyped {@code content} into the
-   * structured {@link Content} list, preserving every other field verbatim.
+   * structured {@link Content} list ({@link Content#blocksOf}), preserving every other field
+   * verbatim.
    */
   public static ToolCallResultContent from(ToolCallResult result) {
     return builder()
@@ -94,25 +91,8 @@ public record ToolCallResultContent(
         .elementId(result.elementId())
         .completedAt(result.completedAt())
         .properties(result.properties())
-        .content(contentFromObject(result.content()))
+        .content(Content.blocksOf(result.content()))
         .build();
-  }
-
-  /**
-   * Lifts the value of a tool result, an already-deserialized Java object, into content blocks:
-   * null and blank text give no block, text gives a {@link TextContent}, a document a {@link
-   * DocumentContent}, anything else an {@link ObjectContent}. The results of process tools ({@link
-   * #from(ToolCallResult)}) and of runtime tools take this path. The mirror-image lift for raw JSON
-   * nodes read from legacy (Camunda 8.9) data lives in {@code
-   * AgentContextSchemaMigration#liftLegacyContent}.
-   */
-  public static List<Content> contentFromObject(@Nullable Object content) {
-    return switch (content) {
-      case null -> List.of();
-      case String s -> s.isBlank() ? List.of() : List.of(TextContent.textContent(s));
-      case Document document -> List.of(DocumentContent.documentContent(document));
-      default -> List.of(ObjectContent.objectContent(content));
-    };
   }
 
   /**

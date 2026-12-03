@@ -275,11 +275,11 @@ public class BedrockConverseContentConverter {
   }
 
   /**
-   * Normalizes an arbitrary Java value (as produced by {@code
-   * ToolCallResultContent.contentFromObject}, i.e. already-deserialized JSON: maps, lists, strings,
-   * numbers, booleans, null, or an arbitrary POJO) into the AWS SDK's generic {@code Document}
-   * value tree, used by {@code ToolResultContentBlock.json}. See {@link BedrockConverseDocuments}
-   * for the conversion policy shared with the other Bedrock Converse converters.
+   * Normalizes an arbitrary Java value (as produced by {@code Content.blocksOf}, i.e.
+   * already-deserialized JSON: maps, lists, strings, numbers, booleans, null, or an arbitrary POJO)
+   * into the AWS SDK's generic {@code Document} value tree, used by {@code
+   * ToolResultContentBlock.json}. See {@link BedrockConverseDocuments} for the conversion policy
+   * shared with the other Bedrock Converse converters.
    */
   private software.amazon.awssdk.core.document.Document toBedrockDocument(@Nullable Object value) {
     return BedrockConverseDocuments.toAwsDocument(value, objectMapper);
