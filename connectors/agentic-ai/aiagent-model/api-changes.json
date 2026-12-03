@@ -17,7 +17,7 @@
         {
           "code": "java.class.removed",
           "old": "class io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceKey",
-          "justification": "8.10 type moved to aiagent.model.AgentInstanceKey. Its other public members are unchanged. Its from(AgentMetadata) is removed: read AgentMetadata.agentInstanceKey(). See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+          "justification": "8.10 type moved to aiagent.model.AgentInstanceKey. Its other public members are unchanged. Its from(AgentMetadata) is removed: read AgentMetadata.agentInstanceKey(). It serializes as a plain number. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
         },
         {
           "code": "java.class.removed",
@@ -27,7 +27,7 @@
         {
           "code": "java.class.removed",
           "old": "interface io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationContext",
-          "justification": "8.10 type moved to aiagent.model.conversation.ConversationContext. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+          "justification": "8.10 type moved to aiagent.model.conversation.ConversationContext. Its other public members are unchanged. Custom subtypes are registered with ServiceLoader, see connectors/agentic-ai/docs/breaking-changes.md#conversation-context-subtypes. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
         },
         {
           "code": "java.method.parameterTypeChanged",
