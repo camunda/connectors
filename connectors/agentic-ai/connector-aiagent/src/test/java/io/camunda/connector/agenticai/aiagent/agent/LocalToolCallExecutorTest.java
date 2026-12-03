@@ -22,6 +22,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
@@ -72,6 +73,9 @@ class LocalToolCallExecutorTest {
           .withRejection("The tool 'unknownTool' does not exist.");
   private static final ToolCall PROCESS_CALL = new ToolCall("process-1", "someTask", Map.of());
 
+  private static final DocumentHandlingResolver DOCUMENT_HANDLING_RESOLVER =
+      TestDocuments.documentHandlingResolver();
+
   private RuntimeTools runtimeTools;
   private AgentExecutionContext executionContext;
   private LocalToolCallExecutor executor;
@@ -80,7 +84,15 @@ class LocalToolCallExecutorTest {
   void setUp() {
     runtimeTools = mock(RuntimeTools.class);
     executionContext = mock(AgentExecutionContext.class);
-    executor = new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer());
+    executor = new LocalToolCallExecutor(runtimeTools);
+  }
+
+  /**
+   * Executes the calls with the document handling of the agent instance, like the request handler.
+   */
+  private List<ToolCallBatch.Entry> execute(AgentContext agentContext, List<ToolCall> calls) {
+    return executor.execute(
+        executionContext, agentContext, DOCUMENT_HANDLING_RESOLVER.resolve(agentContext), calls);
   }
 
   private static RuntimeToolExecution runtimeExecution(RuntimeToolResult result) {
@@ -101,14 +113,14 @@ class LocalToolCallExecutorTest {
     when(runtimeTools.execute(executionContext, AGENT_CONTEXT, runtimeCalls))
         .thenReturn(executions);
 
-    var entries = executor.execute(executionContext, AGENT_CONTEXT, runtimeCalls);
+    var entries = execute(AGENT_CONTEXT, runtimeCalls);
 
     verify(runtimeTools, times(1)).execute(executionContext, AGENT_CONTEXT, runtimeCalls);
     verifyNoMoreInteractions(runtimeTools);
     assertThat(entries)
         .containsExactly(
-            ToolCallBatch.Entry.from(executions.get(0).toolCallResult()),
-            ToolCallBatch.Entry.from(executions.get(1).toolCallResult()));
+            ToolCallBatch.Entry.from(executions.get(0).toolCallResult(), List.of()),
+            ToolCallBatch.Entry.from(executions.get(1).toolCallResult(), List.of()));
   }
 
   @Test
@@ -120,13 +132,13 @@ class LocalToolCallExecutorTest {
     when(runtimeTools.execute(executionContext, AGENT_CONTEXT_WITH_DOCUMENT, List.of(RUNTIME_CALL)))
         .thenReturn(List.of(execution));
 
-    var entries =
-        executor.execute(executionContext, AGENT_CONTEXT_WITH_DOCUMENT, List.of(RUNTIME_CALL));
+    var entries = execute(AGENT_CONTEXT_WITH_DOCUMENT, List.of(RUNTIME_CALL));
 
     assertThat(entries)
         .containsExactly(
             new ToolCallBatch.Entry(
                 execution.toolCallResult(),
+                List.of(),
                 List.of(),
                 List.of(new ToolCallEffect.AddDocumentContent(KNOWN_ID))));
   }
@@ -136,7 +148,7 @@ class LocalToolCallExecutorTest {
     when(runtimeTools.execute(executionContext, AGENT_CONTEXT, List.of(RUNTIME_CALL)))
         .thenReturn(List.of(runtimeExecution(RuntimeToolResult.error("no"))));
 
-    var entries = executor.execute(executionContext, AGENT_CONTEXT, List.of(RUNTIME_CALL));
+    var entries = execute(AGENT_CONTEXT, List.of(RUNTIME_CALL));
 
     assertThat(entries).singleElement().satisfies(entry -> assertThat(entry.effects()).isEmpty());
   }
@@ -152,7 +164,7 @@ class LocalToolCallExecutorTest {
     when(runtimeTools.execute(executionContext, TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL)))
         .thenReturn(List.of(execution));
 
-    var entries = executor.execute(executionContext, TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL));
+    var entries = execute(TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL));
 
     assertThat(entries)
         .singleElement()
@@ -171,8 +183,7 @@ class LocalToolCallExecutorTest {
     when(runtimeTools.execute(executionContext, AGENT_CONTEXT_WITH_DOCUMENT, List.of(RUNTIME_CALL)))
         .thenReturn(List.of(execution));
 
-    var entries =
-        executor.execute(executionContext, AGENT_CONTEXT_WITH_DOCUMENT, List.of(RUNTIME_CALL));
+    var entries = execute(AGENT_CONTEXT_WITH_DOCUMENT, List.of(RUNTIME_CALL));
 
     assertThat(entries)
         .singleElement()
@@ -192,7 +203,7 @@ class LocalToolCallExecutorTest {
     when(runtimeTools.execute(executionContext, TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL)))
         .thenReturn(List.of(execution));
 
-    var entries = executor.execute(executionContext, TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL));
+    var entries = execute(TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL));
 
     assertThat(entries)
         .singleElement()
@@ -217,9 +228,10 @@ class LocalToolCallExecutorTest {
     when(runtimeTools.execute(executionContext, AGENT_CONTEXT, List.of(RUNTIME_CALL)))
         .thenReturn(List.of(execution));
 
-    var entries = executor.execute(executionContext, AGENT_CONTEXT, List.of(RUNTIME_CALL));
+    var entries = execute(AGENT_CONTEXT, List.of(RUNTIME_CALL));
 
-    assertThat(entries).containsExactly(ToolCallBatch.Entry.from(execution.toolCallResult()));
+    assertThat(entries)
+        .containsExactly(ToolCallBatch.Entry.from(execution.toolCallResult(), List.of()));
   }
 
   @Test
@@ -233,8 +245,7 @@ class LocalToolCallExecutorTest {
                     RuntimeToolResult.success(
                         List.of(DocumentContent.documentContent(external))))));
 
-    assertThatThrownBy(
-            () -> executor.execute(executionContext, TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL)))
+    assertThatThrownBy(() -> execute(TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL)))
         .isInstanceOf(UnsupportedDocumentReferenceException.class)
         .hasMessage(
             "Only Camunda documents can be passed to the AI Agent, but the result of the tool 'getWeather' contains an external document.");
@@ -250,8 +261,7 @@ class LocalToolCallExecutorTest {
                     RuntimeToolResult.success(
                         List.of(ObjectContent.objectContent(Map.of("file", inline)))))));
 
-    assertThatThrownBy(
-            () -> executor.execute(executionContext, TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL)))
+    assertThatThrownBy(() -> execute(TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL)))
         .isInstanceOf(UnsupportedDocumentReferenceException.class)
         .hasMessage(
             "Only Camunda documents can be passed to the AI Agent, but the result of the tool 'getWeather' contains an inline document.");
@@ -269,8 +279,7 @@ class LocalToolCallExecutorTest {
                         .withEffect(
                             ToolCallEffect.addDocumentContent(AgentDocumentId.of("doc_1"))))));
 
-    assertThatThrownBy(
-            () -> executor.execute(executionContext, TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL)))
+    assertThatThrownBy(() -> execute(TRACKED_AGENT_CONTEXT, List.of(RUNTIME_CALL)))
         .isInstanceOf(UnsupportedDocumentReferenceException.class)
         .hasMessage(
             "Only Camunda documents can be passed to the AI Agent, but the result of the tool 'getWeather' contains an external document.");
@@ -287,7 +296,7 @@ class LocalToolCallExecutorTest {
     when(runtimeTools.execute(executionContext, AGENT_CONTEXT, List.of(RUNTIME_CALL)))
         .thenReturn(List.of(execution));
 
-    var entries = executor.execute(executionContext, AGENT_CONTEXT, List.of(RUNTIME_CALL));
+    var entries = execute(AGENT_CONTEXT, List.of(RUNTIME_CALL));
 
     assertThat(entries)
         .containsExactly(
@@ -299,7 +308,7 @@ class LocalToolCallExecutorTest {
   void aRejectedCallFailsBeforeAnyRuntimeToolRuns() {
     var calls = List.of(RUNTIME_CALL, REJECTED_CALL);
 
-    assertThatThrownBy(() -> executor.execute(executionContext, AGENT_CONTEXT, calls))
+    assertThatThrownBy(() -> execute(AGENT_CONTEXT, calls))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("rejected-1")
         .hasMessageContaining("REJECTED");
@@ -311,7 +320,7 @@ class LocalToolCallExecutorTest {
   void aRejectedCallOfARuntimeToolFailsBeforeAnyRuntimeToolRuns() {
     var calls = List.of(RUNTIME_CALL.withRejection("The call is not allowed."));
 
-    assertThatThrownBy(() -> executor.execute(executionContext, AGENT_CONTEXT, calls))
+    assertThatThrownBy(() -> execute(AGENT_CONTEXT, calls))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("runtime-1");
 
@@ -320,7 +329,7 @@ class LocalToolCallExecutorTest {
 
   @Test
   void noCallsGiveNoEntriesAndNoRuntimeToolCall() {
-    var entries = executor.execute(executionContext, AGENT_CONTEXT, List.of());
+    var entries = execute(AGENT_CONTEXT, List.of());
 
     assertThat(entries).isEmpty();
     verifyNoInteractions(runtimeTools);
@@ -330,7 +339,7 @@ class LocalToolCallExecutorTest {
   void aProcessCallFailsBeforeAnyRuntimeToolRuns() {
     var calls = List.of(RUNTIME_CALL, PROCESS_CALL);
 
-    assertThatThrownBy(() -> executor.execute(executionContext, AGENT_CONTEXT, calls))
+    assertThatThrownBy(() -> execute(AGENT_CONTEXT, calls))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("process-1")
         .hasMessageContaining("someTask");
@@ -357,7 +366,7 @@ class LocalToolCallExecutorTest {
                 new RuntimeToolExecution(
                     RUNTIME_CALL, RuntimeToolResult.success(List.of(content)), now, now)));
 
-    final var entries = executor.execute(executionContext, tracked, calls);
+    final var entries = execute(tracked, calls);
 
     assertThat(entries)
         .containsExactly(
@@ -368,7 +377,10 @@ class LocalToolCallExecutorTest {
                     .content(List.of(content))
                     .completedAt(now)
                     .build(),
-                List.of(document),
+                List.of(
+                    AgentDocument.of(
+                        document, AgentDocumentOrigin.toolCall("getWeather", "runtime-1"))),
+                List.of(),
                 List.of()));
   }
 
@@ -384,7 +396,7 @@ class LocalToolCallExecutorTest {
                 new RuntimeToolExecution(
                     RUNTIME_CALL, RuntimeToolResult.success(List.of(content)), now, now)));
 
-    final var entries = executor.execute(executionContext, AGENT_CONTEXT, calls);
+    final var entries = execute(AGENT_CONTEXT, calls);
 
     assertThat(entries)
         .containsExactly(
@@ -395,6 +407,7 @@ class LocalToolCallExecutorTest {
                     .content(List.of(content))
                     .completedAt(now)
                     .build(),
+                List.of(),
                 List.of(),
                 List.of()));
   }

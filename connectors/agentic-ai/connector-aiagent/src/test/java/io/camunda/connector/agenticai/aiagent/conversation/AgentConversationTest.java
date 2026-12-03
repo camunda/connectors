@@ -11,7 +11,6 @@ import static io.camunda.connector.agenticai.aiagent.model.message.content.TextC
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.*;
 
-import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -46,12 +45,9 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 
 class AgentConversationTest {
-
-  private static final DocumentExpander DOCUMENT_EXPANDER = TestDocuments.documentExpander();
 
   private static final AgentContext BASE_CONTEXT =
       AgentContext.builder()
@@ -187,11 +183,9 @@ class AgentConversationTest {
   }
 
   private static List<Message> windowedForTheModel(AgentConversation conv, int size) {
-    return DOCUMENT_EXPANDER
-        .expand(
-            conv.window(size),
-            conv.persistedContext().documentHandling(),
-            TestDocuments.documentFactory())
+    return TestDocuments.documentHandlingResolver()
+        .resolve(conv.persistedContext())
+        .forModel(conv.window(size), conv.persistedContext(), TestDocuments.documentFactory())
         .messages();
   }
 
@@ -636,10 +630,10 @@ class AgentConversationTest {
   void nextRuntimeToolRound_closesTheTurnAndOpensAPendingTurnCarryingTheToolResults() {
     var results = toolCallResultMessage(TOOL_CALL_RESULTS);
     var firstRound = new AgentMetrics(1, new TokenUsage(10, 20), 2);
-    var conv =
+    var ingested =
         rehydrate(List.of(), List.of(userMessage("hi")))
-            .ingest(assistantMessage("calling", TOOL_CALLS), firstRound)
-            .nextRuntimeToolRound(List.of(results), UnaryOperator.identity());
+            .ingest(assistantMessage("calling", TOOL_CALLS), firstRound);
+    var conv = ingested.nextRuntimeToolRound(List.of(results), ingested.persistedContext());
 
     assertThat(conv.currentTurn().iterationKey()).isEqualTo(2);
     assertThat(conv.currentTurn().inputMessages()).containsExactly(results);
@@ -652,10 +646,11 @@ class AgentConversationTest {
   void nextRuntimeToolRound_carriesTheFollowUpMessagesAfterTheToolResults() {
     var results = toolCallResultMessage(TOOL_CALL_RESULTS);
     var followUp = userMessage("loaded");
-    var conv =
+    var ingested =
         rehydrate(List.of(), List.of(userMessage("hi")))
-            .ingest(assistantMessage("calling", TOOL_CALLS), AgentMetrics.empty())
-            .nextRuntimeToolRound(List.of(results, followUp), UnaryOperator.identity());
+            .ingest(assistantMessage("calling", TOOL_CALLS), AgentMetrics.empty());
+    var conv =
+        ingested.nextRuntimeToolRound(List.of(results, followUp), ingested.persistedContext());
 
     assertThat(conv.currentTurn().inputMessages()).containsExactly(results, followUp);
   }
@@ -666,7 +661,7 @@ class AgentConversationTest {
 
     assertThatThrownBy(() ->
             conv.nextRuntimeToolRound(
-                List.of(toolCallResultMessage(TOOL_CALL_RESULTS)), UnaryOperator.identity()))
+                List.of(toolCallResultMessage(TOOL_CALL_RESULTS)), conv.persistedContext()))
         .isInstanceOf(IllegalStateException.class);
   }
 
@@ -674,10 +669,9 @@ class AgentConversationTest {
   void nextRuntimeToolRound_keepsTheAssistantAndItsResultsPairableInTheWindow() {
     var results = toolCallResultMessage(TOOL_CALL_RESULTS);
     var calling = assistantMessage("calling", TOOL_CALLS);
-    var conv =
-        rehydrate(List.of(), List.of(userMessage("hi")))
-            .ingest(calling, AgentMetrics.empty())
-            .nextRuntimeToolRound(List.of(results), UnaryOperator.identity());
+    var ingested =
+        rehydrate(List.of(), List.of(userMessage("hi"))).ingest(calling, AgentMetrics.empty());
+    var conv = ingested.nextRuntimeToolRound(List.of(results), ingested.persistedContext());
 
     assertThat(conv.allMessages()).containsSubsequence(calling, results);
     // system message + user + assistant + results; evicting the assistant evicts its results
@@ -694,13 +688,14 @@ class AgentConversationTest {
                     "abcdef", "getWeather", OffsetDateTime.now(ZoneId.systemDefault())),
                 ToolCallResult.forCancelledToolCall(
                     "fedcba", "getDateTime", OffsetDateTime.now(ZoneId.systemDefault()))));
-    var conv =
+    var ingested =
         rehydrate(
                 List.of(userMessage("hi"), assistantMessage("calling", TOOL_CALLS)),
                 List.of(interrupted))
-            .ingest(assistantMessage("calling again", TOOL_CALLS), AgentMetrics.empty())
-            .nextRuntimeToolRound(
-                List.of(toolCallResultMessage(TOOL_CALL_RESULTS)), UnaryOperator.identity());
+            .ingest(assistantMessage("calling again", TOOL_CALLS), AgentMetrics.empty());
+    var conv =
+        ingested.nextRuntimeToolRound(
+            List.of(toolCallResultMessage(TOOL_CALL_RESULTS)), ingested.persistedContext());
 
     assertThat(conv.currentTurn().hasInterruptedToolCallResults()).isFalse();
     assertThat(conv.hasInterruptedToolCallResultsInInvocation()).isTrue();
@@ -750,12 +745,7 @@ class AgentConversationTest {
             .withProperty("note", "x");
 
     var next =
-        conv.nextRuntimeToolRound(
-            List.of(toolCallResultMessage(TOOL_CALL_RESULTS)),
-            persisted ->
-                persisted
-                    .withDocuments(AgentDocuments.of(List.of(entry)))
-                    .withProperty("note", "x"));
+        conv.nextRuntimeToolRound(List.of(toolCallResultMessage(TOOL_CALL_RESULTS)), context);
 
     assertThat(conv.persistedContext().documents()).isEqualTo(AgentDocuments.empty());
     assertThat(next.persistedContext()).isEqualTo(context);
@@ -775,7 +765,7 @@ class AgentConversationTest {
     var next =
         conv.nextRuntimeToolRound(
             List.of(toolCallResultMessage(TOOL_CALL_RESULTS)),
-            persisted -> persisted.withResponseDocument(selection));
+            conv.persistedContext().withResponseDocument(selection));
 
     assertThat(conv.persistedContext().responseDocuments()).isEmpty();
     assertThat(next.persistedContext().responseDocuments()).containsExactly(selection);

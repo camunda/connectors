@@ -126,10 +126,11 @@ class DocumentBlocksModelFacingTest {
             .withDocuments(agentDocuments);
     final var conversation =
         AgentConversation.rehydrate(configuration, context, previous, null, List.of(answer));
-    return TestDocuments.documentExpander()
-        .expand(
+    return TestDocuments.documentHandlingResolver()
+        .resolve(conversation.persistedContext())
+        .forModel(
             conversation.window(100),
-            conversation.persistedContext().documentHandling(),
+            conversation.persistedContext(),
             TestDocuments.documentFactory())
         .messages();
   }

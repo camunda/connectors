@@ -9,20 +9,25 @@ package io.camunda.connector.agenticai.aiagent.agentinstance;
 import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 
 /**
  * How the history of one job shows the documents of the agent.
  *
- * @param handling the document handling of the agent, which decides how the documents of the
- *     messages are shown
+ * @param tracksDocuments whether the agent instance tracks its documents (see {@link
+ *     AgentContext#tracksDocuments()}), which decides how the documents of the messages are shown
+ * @param documents the documents the agent knows, empty for an agent instance that does not track
+ *     its documents
  * @param restorer restores the documents from the document store of the physical tenant of the job
  */
-public record HistoryDocuments(DocumentHandling handling, DocumentRestorer restorer) {
+public record HistoryDocuments(
+    boolean tracksDocuments, AgentDocuments documents, DocumentRestorer restorer) {
 
   public static HistoryDocuments of(
       AgentExecutionContext executionContext, AgentContext agentContext) {
     return new HistoryDocuments(
-        agentContext.documentHandling(), new DocumentRestorer(executionContext.documentFactory()));
+        agentContext.tracksDocuments(),
+        agentContext.documents(),
+        new DocumentRestorer(executionContext.documentFactory()));
   }
 }

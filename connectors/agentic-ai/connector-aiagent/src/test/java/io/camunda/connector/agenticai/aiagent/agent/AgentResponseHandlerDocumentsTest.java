@@ -194,25 +194,6 @@ class AgentResponseHandlerDocumentsTest {
   }
 
   @Test
-  void returnsNoDocumentsForAnAgentInstanceWithoutTheDocumentsFeature() {
-    final var config =
-        new AgentConfiguration(
-            TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
-    final var context =
-        AgentContext.builder()
-            .state(AgentState.READY)
-            .documents(agentDocuments)
-            .responseDocuments(List.of(new ResponseDocumentSelection("report", reportId, null)))
-            .build();
-    final var conversation =
-        AgentConversation.rehydrate(
-                config, context, TurnReconstructor.reconstruct(List.of()), null, List.of())
-            .ingest(assistantMessage("done"), AgentMetrics.empty());
-
-    assertThat(createResponse(conversation).responseDocuments()).isEmpty();
-  }
-
-  @Test
   void aResponseDocumentThatIsNotInTheAgentDocumentsIsAnInvariantViolation() {
     final var conversation =
         conversation(

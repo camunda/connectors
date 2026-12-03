@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
-import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultDocumentExtractor;
+import io.camunda.connector.agenticai.aiagent.api.document.ContentTreeDocumentWalker;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolCall;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolContext;
@@ -181,6 +181,32 @@ class RuntimeToolsTest {
         .containsExactly("acme_featured");
   }
 
+  private static final ToolDefinition UPLOAD =
+      ToolDefinition.runtime(
+          "acme_upload",
+          null,
+          Map.of(
+              "type",
+              "object",
+              "properties",
+              Map.of("doc", DocumentParameter.documentSchema("The file"))));
+
+  private static final AgentContext UNTRACKED =
+      AgentContext.empty().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS));
+
+  @Test
+  void
+      aToolWithADocumentParameterThatIsNotEnabledForAnAgentThatDoesNotTrackItsDocumentsIsNotOffered() {
+    final var uploading =
+        toolsOf(
+            StubRuntimeTool.of(UPLOAD, (context, call) -> RuntimeToolResult.success("ok"))
+                .enabledWhen(context -> context.agentContext().tracksDocuments()));
+
+    assertThat(uploading.enabledDefinitions(PLAIN, UNTRACKED)).isEmpty();
+    assertThat(names(uploading.enabledDefinitions(PLAIN, NEW_INSTANCE)))
+        .containsExactly("acme_upload");
+  }
+
   @Test
   void keepsTheRegistrationOrderOfTheEnabledTools() {
     final var ordered =
@@ -340,7 +366,10 @@ class RuntimeToolsTest {
         .containsExactly(
             ObjectContent.objectContent(
                 Map.of("attachments", List.of(Map.of("title", "Report", "file", document)))));
-    assertThat(ToolCallResultDocumentExtractor.documentsOf(content)).containsExactly(document);
+    assertThat(
+            ContentTreeDocumentWalker.extractDocumentsFromContent(
+                ((ObjectContent) content.getFirst()).content()))
+        .containsExactly(document);
   }
 
   @Test
@@ -966,32 +995,5 @@ class RuntimeToolsTest {
           assertThat(execution.result()).isEqualTo(RuntimeToolResult.error(UNKNOWN_FILE));
         });
     assertThat(runs).hasValue(0);
-  }
-
-  @Test
-  void anAgentInstanceWithoutTheDocumentsFeatureHandsTheArgumentsAsTheModelSentThem() {
-    final var received = new ArrayList<Object>();
-    final var tool =
-        StubRuntimeTool.of(
-            definitionOf(
-                "c8__read_file", Map.of("file", DocumentParameter.documentSchema("The file"))),
-            (context, call) -> {
-              received.add(call.arguments());
-              return RuntimeToolResult.success("read");
-            });
-
-    final var call = runtimeCall("r1", "c8__read_file", Map.of("file", "bogus"));
-
-    final var executions =
-        toolsOf(tool)
-            .execute(
-                WITH_MEMORY,
-                AgentContext.empty().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS)),
-                List.of(call));
-
-    assertThat(executions)
-        .extracting(RuntimeToolExecution::call, RuntimeToolExecution::result)
-        .containsExactly(tuple(call, RuntimeToolResult.success("read")));
-    assertThat(received).containsExactly(Map.of("file", "bogus"));
   }
 }

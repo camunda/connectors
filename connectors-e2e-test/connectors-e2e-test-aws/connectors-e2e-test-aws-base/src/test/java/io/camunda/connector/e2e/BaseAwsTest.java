@@ -52,6 +52,7 @@ import org.testcontainers.utility.DockerImageName;
 public abstract class BaseAwsTest {
   // LocalStack docker image name in docker-images.properties
   private static final String LOCALSTACK = "localstack";
+  private static final String AWS_ENDPOINT_URL = "aws.endpointUrl";
   private static final DockerImageName localstackImage =
       DockerImageName.parse(DockerImages.get(LOCALSTACK));
   @TempDir File tempDir;
@@ -79,11 +80,14 @@ public abstract class BaseAwsTest {
     localstack.start();
 
     AwsTestHelper.waitForLocalStackToBeHealthy(localstack);
+    // Connectors take no endpoint from the process; the AWS SDK reads this when building a client.
+    System.setProperty(AWS_ENDPOINT_URL, localstack.getEndpoint().toString());
   }
 
   /** Stops the LocalStack container and cleans up any associated resources. */
   @AfterAll
   public static void cleanUpAfterTests() {
+    System.clearProperty(AWS_ENDPOINT_URL);
     localstack.stop();
     AwsTestHelper.removeLambdaContainers();
   }

@@ -73,6 +73,15 @@ class ObjectHandleRendererTest {
   }
 
   @Test
+  void collectsADocumentThatAppearsSeveralTimesOncePerOccurrenceInOrderOfAppearance() {
+    final var first = camundaDocument("one");
+    final var second = camundaDocument("two");
+
+    assertThat(renderer.documentsIn(List.of(first, Map.of("files", List.of(second, first)))))
+        .containsExactly(first, second, first);
+  }
+
+  @Test
   void collectsADocumentWhoseReferenceTheAgentDoesNotSupportWithoutFailing() {
     final var inline = new InlineDocument("secret content", "report.txt", "text/plain");
 

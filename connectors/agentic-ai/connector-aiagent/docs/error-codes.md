@@ -4,7 +4,10 @@
 
 The codes are defined in
 [`AgentErrorCodes`](../../connector-aiagent/src/main/java/io/camunda/connector/agenticai/aiagent/agent/AgentErrorCodes.java)
-and thrown as `ConnectorException(errorCode, message)`. To find a code's current throw site, search the
+and thrown as `ConnectorException(errorCode, message)`. `DOCUMENT_ID_COLLISION` and `UNSUPPORTED_DOCUMENT_REFERENCE` are
+the codes of `AgentDocumentIdCollisionException` and `UnsupportedDocumentReferenceException` of `aiagent-model`
+(`ERROR_CODE`), which are `ConnectorException`s themselves. Only the error code is stable: the `error.type` of an
+incident is the class of the exception, so it names these two classes for their codes. To find a code's current throw site, search the
 codebase for its constant. `Value` is the externally visible error code (what BPMN error handling keys
 on).
 
@@ -23,7 +26,8 @@ on).
 | `ERROR_CODE_MIGRATION_GATEWAY_TOOL_DEFINITIONS_CHANGED` | `MIGRATION_GATEWAY_TOOL_DEFINITIONS_CHANGED`   | gateway tools were added or removed after a process migration           |
 | `ERROR_CODE_DOCUMENT_ID_COLLISION`                      | `DOCUMENT_ID_COLLISION`                        | a document gets the id of a different document the agent already knows or one registered with it (the ids are derived from the store id and the document id, so this needs a hash collision of the 48 bit id) |
 | `ERROR_CODE_UNSUPPORTED_DOCUMENT_REFERENCE`             | `UNSUPPORTED_DOCUMENT_REFERENCE`               | an agent instance with the `documents` feature gets a document that is not a Camunda document, an external or an inline document, in the user prompt, a tool call result or an event; the message names the kind of the document and the place. The incident repeats on retry until the process passes a Camunda document |
-| `ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID`          | `DOCUMENT_PARAMETER_SCHEMA_INVALID`            | a tool of the process of an agent instance with the `documents` feature has the type `document` where no document parameter can sit, such as in an `anyOf` alternative or in a type array, or an agent instance without the feature offers a tool with a document parameter, a tool of the process with the type `document` or an enabled runtime tool (select *Use document references*); the message names the tool, and for a tool of the process the parameter |
+| `ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID`          | `DOCUMENT_PARAMETER_SCHEMA_INVALID`            | a tool of the process of an agent instance with the `documents` feature has the type `document` where no document parameter can sit, such as in an `anyOf` alternative or in a type array; the message names the tool |
+| `ERROR_CODE_DOCUMENT_PARAMETER_NOT_SUPPORTED`          | `DOCUMENT_PARAMETER_NOT_SUPPORTED`             | an agent instance without the `documents` feature is offered a tool with a document parameter, a tool of the process with the type `document` or an enabled runtime tool (select *Use document references* for new agent instances); the message names the tool, and the parameter for an input schema with named parameters |
 | `ERROR_CODE_AGENT_INSTANCE_CREATION_FAILED`             | `AGENT_INSTANCE_CREATION_FAILED`               | agent instance creation failed (retries exhausted or non-retryable)     |
 | `ERROR_CODE_AGENT_INSTANCE_UPDATE_FAILED`               | `AGENT_INSTANCE_UPDATE_FAILED`                 | agent instance update failed (retries exhausted or non-retryable)       |
 | `ERROR_CODE_RUNTIME_TOOL_NAME_CONFLICT`                 | `RUNTIME_TOOL_NAME_CONFLICT`                   | a tool of the process of an agent instance with the `runtimeTools` feature has the name of an enabled runtime tool |

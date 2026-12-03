@@ -57,7 +57,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageUtil;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -1451,11 +1450,13 @@ class CamundaAgentInstanceClientTest {
                       AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
       final var first =
           new HistoryDocuments(
-              new DocumentHandling.Tracked(firstDocuments),
+              true,
+              firstDocuments,
               new DocumentRestorer(TestAgentExecutionContext.withLimits().documentFactory()));
       final var later =
           new HistoryDocuments(
-              new DocumentHandling.Tracked(laterDocuments),
+              true,
+              laterDocuments,
               new DocumentRestorer(TestAgentExecutionContext.withLimits().documentFactory()));
 
       final var runtimeResult =

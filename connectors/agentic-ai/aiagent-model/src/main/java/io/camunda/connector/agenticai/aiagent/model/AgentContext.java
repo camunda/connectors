@@ -12,7 +12,6 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import io.camunda.connector.agenticai.aiagent.model.conversation.ConversationContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
@@ -97,14 +96,12 @@ public record AgentContext(
   }
 
   /**
-   * How the agent instance handles the documents of its conversation: it tracks them when it was
-   * created with the {@link AgentFeatures#DOCUMENTS} feature.
+   * Whether the agent instance tracks its documents. This is fixed when the instance is created,
+   * with the {@link AgentFeatures#DOCUMENTS} feature.
    */
   @JsonIgnore
-  public DocumentHandling documentHandling() {
-    return supports(AgentFeatures.DOCUMENTS)
-        ? new DocumentHandling.Tracked(documents)
-        : new DocumentHandling.Untracked();
+  public boolean tracksDocuments() {
+    return supports(AgentFeatures.DOCUMENTS);
   }
 
   /** The tool definition with the given name, or empty if the agent context has none. */

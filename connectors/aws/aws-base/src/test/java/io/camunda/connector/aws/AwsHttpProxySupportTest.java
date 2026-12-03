@@ -52,7 +52,8 @@ class AwsHttpProxySupportTest {
   @Test
   void routesSyncClientThroughProxy() {
     try (StsClient sts =
-        AwsClientSupport.configureClient(StsClient.builder(), request(), viaTestProxy()).build()) {
+        AwsClientSupport.configureClient(StsClient.builder(), request(), viaTestProxy(), true)
+            .build()) {
       catchThrowable(sts::getCallerIdentity);
     }
 
@@ -62,7 +63,7 @@ class AwsHttpProxySupportTest {
   @Test
   void routesAsyncClientThroughProxy() {
     try (StsAsyncClient sts =
-        AwsClientSupport.configureClient(StsAsyncClient.builder(), request(), viaTestProxy())
+        AwsClientSupport.configureClient(StsAsyncClient.builder(), request(), viaTestProxy(), true)
             .build()) {
       catchThrowable(() -> sts.getCallerIdentity().join());
     }
@@ -87,7 +88,8 @@ class AwsHttpProxySupportTest {
             Optional.of(new ProxyDetails("http", proxy.host(), proxy.port(), "user", "secret")));
 
     try (StsClient sts =
-        AwsClientSupport.configureClient(StsClient.builder(), request(), withCredentials).build()) {
+        AwsClientSupport.configureClient(StsClient.builder(), request(), withCredentials, true)
+            .build()) {
       catchThrowable(sts::getCallerIdentity);
     }
 
