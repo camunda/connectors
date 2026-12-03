@@ -96,8 +96,13 @@ class A2aVersionHeaderOnTheWireTest {
       } catch (RuntimeException expected) {
         // the stub server answers 500, the header is what counts
       }
+      try {
+        client.sendMessage(new A2aOutgoingMessage("Hello", null, null, null, null));
+      } catch (RuntimeException expected) {
+        // the stub server answers 500, the header is what counts
+      }
     }
 
-    assertThat(versionHeaders).isNotEmpty().containsOnly("1.0");
+    assertThat(versionHeaders).hasSize(2).containsOnly("1.0");
   }
 }
