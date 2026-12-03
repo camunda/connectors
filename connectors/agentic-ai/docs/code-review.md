@@ -109,7 +109,8 @@ number:
 1. The change reads, stores, logs or forwards a credential, a token or an API key.
 2. The change affects running process instances or released element templates. It changes persisted
    state, a public format, a variable name, a template ID, a job type, a released template or an
-   element template migration recipe.
+   element template migration recipe. Compare with the baseline of `Domain rules / 1`: a change to what `main`
+   added since the baseline does not apply.
 3. The change weakens or removes a rule in the module docs or a build check. Examples: a new entry in
    an ArchUnit allowlist, a deleted architecture test, a new `@NullUnmarked` or `@SuppressWarnings`.
 4. The change adds a dependency.
@@ -117,9 +118,13 @@ number:
 
 The path rules in [`.github/pr-review-agent/agentic-ai.yml`](../../../.github/pr-review-agent/agentic-ai.yml), the
 source of truth, also require a human, whatever the review finds: released element templates, element template
-migration recipes, `aiagent-api`, `aiagent-model`, `api-changes.json`, the rule documents (the module `AGENTS.md`,
-`implementation-rules.md`, `design-guidelines.md`, `target-architecture.md`, `code-review.md`, `breaking-changes.md`,
-`acceptance-testing.md`), and authentication, credential and outbound proxy code.
+migration recipes, the main sources and docs of `aiagent-api` and `aiagent-model`, `api-changes.json`,
+`breaking-changes.md`, the rule documents (the module `AGENTS.md`, `implementation-rules.md`, `design-guidelines.md`,
+`target-architecture.md`, `code-review.md`, `acceptance-testing.md`, `review-rubric.md`), the other `AGENTS.md` and `CLAUDE.md` files of both directories, and
+authentication, credential and outbound proxy code.
+
+The AI PR review bot decides its verdict by [`review-rubric.md`](../review-rubric.md). Each criterion of this section
+is a criterion of the rubric.
 
 A review that finds none of these does not need a human because of this section. It can still need one
 for other reasons, such as a blocking finding or low confidence.
