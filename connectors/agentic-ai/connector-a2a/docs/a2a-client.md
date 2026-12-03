@@ -92,29 +92,49 @@ Discriminated by `type`:
 - `Polling` — returns immediately; polling inbound connector retrieves result later
 - `Notification` — configures webhook URL for push notifications
 
-## SDK Client Layer
+## SDK Adapter Package
+
+All code that uses the A2A Java SDK (`org.a2aproject.sdk`) lives in the package
+`io.camunda.connector.agenticai.a2a.client.common.sdk` and its `convert` subpackage. The ArchUnit rule
+`VendorSdkArchTest` fails the build when any other package imports an SDK type. Code outside the adapter uses
+only these neutral types:
+
+- `A2aSdkAgentCard`: opaque wrapper around the SDK agent card. It exposes `name()` only.
+- `A2aOutgoingMessage`: text, documents, context ID, task ID and reference task IDs of a message to send.
+- `A2aSdkClientListener`: receives `A2aSendMessageResult` values and errors from the client. `A2aSdkClientListener.NOOP` ignores both.
+- `A2aTaskNotificationParser`: parses a push notification payload into an `A2aTask`.
 
 ### A2aSdkClientFactory / A2aSdkClientFactoryImpl
 
-Creates an `A2aSdkClient` from an `AgentCard`, event handler, and `A2aSdkClientConfig`.
+Creates an `A2aSdkClient` from an `A2aSdkAgentCard`, an `A2aSdkClientListener`, and an `A2aSdkClientConfig`.
 
-Transport selection based on what the remote `AgentCard` advertises:
-- `JSONRPCTransport` — JSON-RPC over HTTP
-- `RestTransport` — REST
-- `GrpcTransport` — gRPC (using `ManagedChannelFactory` for channel lifecycle)
+Transport selection is based on what the remote agent card advertises:
+- JSON-RPC over HTTP
+- REST
+- gRPC (using `ManagedChannelFactory` for channel lifecycle)
+
+The SDK sends the header `A2A-Version: 1.0` on every request on all three transports. The SDK does not add it to the
+agent card request, so `A2aAgentCardFetcherImpl` adds it. JSON-RPC and REST use the HTTP client from
+`A2aHttpClientFactory`, which applies the proxy configuration. gRPC does not support a proxy.
 
 ### A2aSdkClient (AutoCloseable)
 
 Thin wrapper around the A2A SDK `Client`:
-- `sendMessage(Message)` — wraps `A2AClientException` in `ConnectorException`
-- `getTask(TaskQueryParams)` — wraps `A2AClientException` in `ConnectorException`
-- `close()` — shuts down SDK client and gRPC channels
+- `sendMessage(A2aOutgoingMessage)`: builds the SDK message and wraps `A2AClientException` in `ConnectorException`
+- `getTask(String taskId, int historyLength)`: returns an `A2aTask` and wraps `A2AClientException` in `ConnectorException`
+- `close()`: shuts down the SDK client and the gRPC channels
 
 ### A2aSdkClientConfig
 
-- `historyLength: int` — number of history messages to request
-- `blocking: boolean` — SDK polls internally and blocks
-- `pushNotificationConfig: PushNotificationConfig` — webhook config (mutually exclusive with blocking)
+- `historyLength: int`: number of history messages to request
+- `blocking: boolean`: the SDK polls internally and blocks
+- `pushNotificationConfig`: webhook configuration (mutually exclusive with blocking). The SDK supports one
+  authentication scheme. If the configuration has more than one, the factory uses the first and logs a warning.
+
+### A2aHttpClientFactory
+
+Builds a `JdkA2AHttpClient` from the SDK on a JDK `HttpClient` that has the proxy configuration applied. The client does not follow
+redirects. The transports follow them through the SDK. A redirect to another origin drops the proxy credentials.
 
 ### ManagedChannelFactory
 
@@ -123,30 +143,37 @@ forced shutdown.
 
 ## Converter Chain
 
-### SDK → Domain
+All converters are in the adapter package `common.sdk.convert`.
+
+### SDK to Domain
 
 **`A2aSdkObjectConverter` / `A2aSdkObjectConverterImpl`**: Converts A2A SDK types to Camunda domain types:
-- `convert(Message)` → `A2aMessage` (maps parts via `A2aPartConverter`)
-- `convert(Task)` → `A2aTask` (maps status, artifacts, history)
+- `convert(Message)` gives `A2aMessage` (maps parts via `A2aPartConverter`)
+- `convert(Task)` gives `A2aTask` (maps status, artifacts, history)
 
-**`A2aPartConverter` / `A2aPartConverterImpl`**: Converts SDK `Part` → `A2aPart`:
-- `TextPart` → `A2aTextPart`
-- `DataPart` → `A2aDataPart`
+**`A2aPartConverter` / `A2aPartConverterImpl`**: Converts SDK `Part` to `A2aPart`:
+- `TextPart` to `A2aTextPart`
+- `DataPart` to `A2aDataPart`
 - Other parts: `RuntimeException` (not yet supported)
 
-### Domain → SDK
+### Domain to SDK
 
-**`A2aDocumentToPartConverter` / `A2aDocumentToPartConverterImpl`**: Converts Camunda `Document` → A2A `Part`:
-- `application/json` → `DataPart`
-- `text/*`, `application/xml`, `application/yaml` → `TextPart`
-- PDF, JPEG, PNG, GIF, WEBP → `FilePart` (base64-encoded)
-- Others → `DocumentConversionException`
+**`A2aDocumentToPartConverter` / `A2aDocumentToPartConverterImpl`**: Converts Camunda `Document` to A2A `Part`:
+- `application/json` to `DataPart`
+- `text/*`, `application/xml`, `application/yaml` to `TextPart`
+- PDF, JPEG, PNG, GIF, WEBP to `FilePart` (base64-encoded). If the document has no name, the name is `document`.
+- Others: `A2aDocumentConversionException`
 
 ### Response Handling
 
-**`A2aSendMessageResponseHandler` / `A2aSendMessageResponseHandlerImpl`**: Handles A2A SDK `ClientEvent`:
-- `MessageEvent` → converts via `A2aSdkObjectConverter.convert(Message)`
-- `TaskEvent` → converts via `A2aSdkObjectConverter.convert(Task)`; throws on `AUTH_REQUIRED` state
+**`A2aSendMessageResponseHandler` / `A2aSendMessageResponseHandlerImpl`** (in `common.sdk`): Handles A2A SDK `ClientEvent`:
+- `MessageEvent` is converted via `A2aSdkObjectConverter.convert(Message)`
+- `TaskEvent` is converted via `A2aSdkObjectConverter.convert(Task)`; throws on the `AUTH_REQUIRED` state
+
+### Push Notification Parsing
+
+**`A2aTaskNotificationParser` / `A2aTaskNotificationParserImpl`**: Parses the webhook payload with the SDK JSON
+utility as a streaming event. It accepts a `Task` only and throws `IllegalArgumentException` for any other event.
 
 ## Async Patterns
 
@@ -196,8 +223,8 @@ Imports `A2aClientOutboundConnectorConfiguration`, `A2aClientPollingConfiguratio
 
 ### A2aClientCommonConfiguration
 
-Active when at least one of the outbound, polling or webhook configurations is enabled. Registers: `A2aPartConverter`, `A2aSdkObjectConverter`,
-`A2aAgentCardFetcher`, `A2aSdkClientFactory`
+Active when at least one of the outbound, polling or webhook configurations is enabled. Registers: `A2aPartConverter`, `A2aSdkObjectConverter`, `A2aDocumentToPartConverter`,
+`A2aSendMessageResponseHandler`, `A2aTaskNotificationParser`, `A2aAgentCardFetcher`, `A2aSdkClientFactory`
 
 Config: `camunda.connector.agenticai.a2a.client.transport.grpc.useTls` (default: `true`)
 
@@ -205,7 +232,7 @@ Config: `camunda.connector.agenticai.a2a.client.transport.grpc.useTls` (default:
 
 **Condition**: `camunda.connector.agenticai.a2a.client.outbound.enabled` (default: **true**)
 
-Registers: `A2aDocumentToPartConverter`, `A2aSendMessageResponseHandler`, `A2aMessageSender`,
+Registers: `A2aMessageSender`,
 `A2aClientRequestHandler`, `A2aClientOutboundConnectorFunction`
 
 ### A2aClientPollingConfiguration
@@ -226,21 +253,21 @@ Registers: `A2aClientWebhookExecutable` (prototype scope)
 
 From `A2aErrorCodes`:
 
-| Constant                                                | Value                                                 | Context                                        |
-|---------------------------------------------------------|-------------------------------------------------------|------------------------------------------------|
-| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`   | `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`            | Blocking mode timeout waiting for response     |
-| `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED`     | `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED`   | Failed to fetch agent card from remote server  |
-| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED`             | `A2A_CLIENT_SEND_MESSAGE_FAILED`                      | Error sending message to remote agent          |
-| `ERROR_CODE_A2A_CLIENT_TASK_RETRIEVAL_FAILED`           | `A2A_CLIENT_TASK_RETRIEVAL_FAILED`                    | Error polling task status                      |
+| Constant                                              | Value                                               | Context                                       |
+| ----------------------------------------------------- | --------------------------------------------------- | --------------------------------------------- |
+| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT` | `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`          | Blocking mode timeout waiting for response    |
+| `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED`   | `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED` | Failed to fetch agent card from remote server |
+| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED`           | `A2A_CLIENT_SEND_MESSAGE_FAILED`                    | Error sending message to remote agent         |
+| `ERROR_CODE_A2A_CLIENT_TASK_RETRIEVAL_FAILED`         | `A2A_CLIENT_TASK_RETRIEVAL_FAILED`                  | Error polling task status                     |
 
 ## Key Source Files
 
-| File                                         | Purpose                                                       |
-|----------------------------------------------|---------------------------------------------------------------|
-| `A2aClientOutboundConnectorFunction.java`    | Outbound connector entry point                                |
-| `A2aClientRequestHandlerImpl.java`           | Handles fetchAgentCard and sendMessage operations             |
-| `A2aClientPollingExecutable.java`            | Polling inbound connector                                     |
-| `A2aClientWebhookExecutable.java`            | Webhook inbound connector                                     |
-| `A2aSendMessageResponseHandlerImpl.java`     | Handles message/task events from A2A SDK                      |
-| `A2aMessageSenderImpl.java`                  | Sends messages to remote A2A agents                           |
-| `A2aAgentCardFetcherImpl.java`               | Fetches agent cards from remote servers                       |
+| File                                      | Purpose                                           |
+| ----------------------------------------- | ------------------------------------------------- |
+| `A2aClientOutboundConnectorFunction.java` | Outbound connector entry point                    |
+| `A2aClientRequestHandlerImpl.java`        | Handles fetchAgentCard and sendMessage operations |
+| `A2aClientPollingExecutable.java`         | Polling inbound connector                         |
+| `A2aClientWebhookExecutable.java`         | Webhook inbound connector                         |
+| `A2aSendMessageResponseHandlerImpl.java`  | Handles message/task events from A2A SDK          |
+| `A2aMessageSenderImpl.java`               | Sends messages to remote A2A agents               |
+| `A2aAgentCardFetcherImpl.java`            | Fetches agent cards from remote servers           |

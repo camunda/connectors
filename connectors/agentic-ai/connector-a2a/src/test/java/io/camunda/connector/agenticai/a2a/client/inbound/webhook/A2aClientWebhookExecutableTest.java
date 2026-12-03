@@ -16,14 +16,12 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.net.HttpHeaders;
 import com.google.common.net.MediaType;
-import io.a2a.spec.Task;
-import io.camunda.connector.agenticai.a2a.client.common.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus.TaskState;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotificationParser;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.api.inbound.InboundConnectorContext;
 import io.camunda.connector.api.inbound.webhook.MappedHttpRequest;
@@ -78,16 +76,20 @@ class A2aClientWebhookExecutableTest {
 
   @BeforeEach
   void beforeEach() {
-    A2aSdkObjectConverter a2aSdkObjectConverter = mock(A2aSdkObjectConverter.class);
-    webhookExecutable = new A2aClientWebhookExecutable(a2aSdkObjectConverter, new ObjectMapper());
+    A2aTaskNotificationParser taskNotificationParser = mock(A2aTaskNotificationParser.class);
+    webhookExecutable = new A2aClientWebhookExecutable(taskNotificationParser);
 
     lenient()
-        .when(a2aSdkObjectConverter.convert(any(Task.class)))
+        .when(taskNotificationParser.parse(any(byte[].class)))
         .thenAnswer(invocation -> {
-          Task task = invocation.getArgument(0);
+          final var json =
+              new String(invocation.getArgument(0, byte[].class), StandardCharsets.UTF_8);
+          if (!json.contains("task-123")) {
+            throw new IllegalArgumentException("Could not parse A2A push notification payload");
+          }
           return new A2aTask(
-              task.getId(),
-              task.getContextId(),
+              "task-123",
+              "ctx-123",
               new A2aTaskStatus(TaskState.WORKING, null, null),
               Map.of("key1", "value1", "key2", "value2"),
               List.of(),

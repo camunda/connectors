@@ -1,0 +1,103 @@
+/*
+ * Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH
+ * under one or more contributor license agreements. Licensed under a proprietary license.
+ * See the License.txt file for more information. You may not use this file
+ * except in compliance with the proprietary license.
+ */
+package io.camunda.connector.agenticai.a2a.client.common.sdk;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.sun.net.httpserver.HttpServer;
+import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration.GrpcConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.a2aproject.sdk.client.http.JdkA2AHttpClient;
+import org.a2aproject.sdk.spec.AgentCapabilities;
+import org.a2aproject.sdk.spec.AgentCard;
+import org.a2aproject.sdk.spec.AgentInterface;
+import org.a2aproject.sdk.spec.TransportProtocol;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/** Checks the header on the wire, because the SDK and not this connector adds it. */
+class A2aVersionHeaderOnTheWireTest {
+
+  private final List<String> versionHeaders = new CopyOnWriteArrayList<>();
+  private HttpServer server;
+
+  @BeforeEach
+  void startServer() throws IOException {
+    server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext(
+        "/",
+        exchange -> {
+          versionHeaders.add(String.valueOf(exchange.getRequestHeaders().getFirst("A2A-Version")));
+          exchange.sendResponseHeaders(500, -1);
+          exchange.close();
+        });
+    server.start();
+  }
+
+  @AfterEach
+  void stopServer() {
+    server.stop(0);
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = TransportProtocol.class,
+      names = {"JSONRPC", "HTTP_JSON"})
+  void sendsVersionHeaderOnEveryRequest(TransportProtocol transport) {
+    final var httpClientFactory = mock(A2aHttpClientFactory.class);
+    when(httpClientFactory.createHttpClient()).thenReturn(new JdkA2AHttpClient());
+    final var factory =
+        new A2aSdkClientFactoryImpl(
+            new TransportConfiguration(new GrpcConfiguration(false)),
+            httpClientFactory,
+            mock(A2aSendMessageResponseHandler.class),
+            mock(A2aDocumentToPartConverter.class),
+            mock(A2aSdkObjectConverter.class));
+    final var card =
+        new A2aSdkAgentCard(
+            AgentCard.builder()
+                .name("Test agent")
+                .description("Test agent description")
+                .version("1.0.0")
+                .capabilities(AgentCapabilities.builder().build())
+                .defaultInputModes(List.of("text"))
+                .defaultOutputModes(List.of("text"))
+                .skills(List.of())
+                .supportedInterfaces(
+                    List.of(
+                        new AgentInterface(
+                            transport.asString(),
+                            "http://localhost:" + server.getAddress().getPort())))
+                .build());
+
+    try (var client =
+        factory.buildClient(
+            card,
+            A2aSdkClientListener.NOOP,
+            new A2aSdkClientConfigBuilder().historyLength(1).blocking(true).build())) {
+      try {
+        client.getTask("task-1", 1);
+      } catch (RuntimeException expected) {
+        // the stub server answers 500, the header is what counts
+      }
+    }
+
+    assertThat(versionHeaders).isNotEmpty().containsOnly("1.0");
+  }
+}
