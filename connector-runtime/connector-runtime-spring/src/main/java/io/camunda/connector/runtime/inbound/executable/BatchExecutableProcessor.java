@@ -98,10 +98,7 @@ public class BatchExecutableProcessor {
         alreadyActivated.put(
             id,
             new RegisteredExecutable.InvalidDefinition(
-                invalid,
-                reason,
-                id,
-                Health.down(new RuntimeException("Invalid connector definition: " + reason))));
+                invalid, reason, id, ExecutableHealth.invalidDefinition(reason)));
         continue;
       } else {
         data = (ValidInboundConnectorDetails) maybeValidData;
@@ -146,7 +143,7 @@ public class BatchExecutableProcessor {
                       failedEntry.getValue(),
                       failureReasonForOthers,
                       failedEntry.getKey(),
-                      Health.down(new RuntimeException(failureReasonForOthers))));
+                      ExecutableHealth.activationFailure(failureReasonForOthers)));
             }
           }
           notActivated.put(id, failed);
@@ -166,11 +163,7 @@ public class BatchExecutableProcessor {
           invalid.error().getMessage() != null
               ? invalid.error().getMessage()
               : invalid.error().getClass().getSimpleName();
-      return new InvalidDefinition(
-          invalid,
-          reason,
-          id,
-          Health.down(new RuntimeException("Invalid connector definition: " + reason)));
+      return new InvalidDefinition(invalid, reason, id, ExecutableHealth.invalidDefinition(reason));
     }
     var validData = (ValidInboundConnectorDetails) data;
 
@@ -186,9 +179,7 @@ public class BatchExecutableProcessor {
     } catch (NoSuchElementException e) {
       LOG.warn("Failed to create executable", e);
       return new ConnectorNotRegistered(
-          validData,
-          id,
-          Health.down(new RuntimeException("Connector " + validData.type() + " not registered")));
+          validData, id, ExecutableHealth.notRegistered(validData.type()));
     }
 
     if (webhookConnectorRegistry == null && executable instanceof WebhookConnectorExecutable) {
@@ -198,9 +189,7 @@ public class BatchExecutableProcessor {
               new UnsupportedOperationException(
                   "Webhook connectors are not supported in this environment")));
       return new ConnectorNotRegistered(
-          validData,
-          id,
-          Health.down(new RuntimeException("Connector " + validData.type() + " not registered")));
+          validData, id, ExecutableHealth.notRegistered(validData.type()));
     }
     final Activated activated;
     try {
@@ -209,7 +198,7 @@ public class BatchExecutableProcessor {
       LOG.error("Failed to activate connector", e);
       connectorsInboundMetrics.increaseActivationFailure(data.connectorElements().getFirst());
       var reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-      return new FailedToActivate(data, reason, id, Health.down(new RuntimeException(reason)));
+      return new FailedToActivate(data, reason, id, ExecutableHealth.activationFailure(reason));
     }
     log(
         id,
