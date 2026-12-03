@@ -6,17 +6,20 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.model.result;
 
+import static io.camunda.connector.agenticai.a2a.client.common.A2aConstants.A2A_PROTOCOL_VERSION;
+
 import io.camunda.connector.agenticai.common.annotation.AgenticAiRecord;
 import org.jspecify.annotations.Nullable;
 
 @AgenticAiRecord
 public record A2aClientResponse(
     A2aResult result,
+    String protocolVersion,
     @Nullable PushNotificationData pushNotificationData,
     @Nullable PollingData pollingData) {
 
   public static A2aClientResponseBuilder builder() {
-    return new A2aClientResponseBuilder();
+    return new A2aClientResponseBuilder().protocolVersion(A2A_PROTOCOL_VERSION);
   }
 
   public record PushNotificationData(String token) {}

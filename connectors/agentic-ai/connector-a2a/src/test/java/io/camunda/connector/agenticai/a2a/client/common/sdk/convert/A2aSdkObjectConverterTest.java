@@ -8,31 +8,56 @@ package io.camunda.connector.agenticai.a2a.client.common.sdk.convert;
 
 import static io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart.textPart;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aPart;
+import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
+import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSecurityScheme;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
+import org.a2aproject.sdk.spec.APIKeySecurityScheme;
+import org.a2aproject.sdk.spec.AgentCapabilities;
+import org.a2aproject.sdk.spec.AgentCard;
+import org.a2aproject.sdk.spec.AgentCardSignature;
+import org.a2aproject.sdk.spec.AgentExtension;
+import org.a2aproject.sdk.spec.AgentInterface;
+import org.a2aproject.sdk.spec.AgentProvider;
+import org.a2aproject.sdk.spec.AgentSkill;
 import org.a2aproject.sdk.spec.Artifact;
+import org.a2aproject.sdk.spec.AuthorizationCodeOAuthFlow;
+import org.a2aproject.sdk.spec.ClientCredentialsOAuthFlow;
+import org.a2aproject.sdk.spec.DeviceCodeOAuthFlow;
+import org.a2aproject.sdk.spec.HTTPAuthSecurityScheme;
 import org.a2aproject.sdk.spec.Message;
+import org.a2aproject.sdk.spec.MutualTLSSecurityScheme;
+import org.a2aproject.sdk.spec.OAuth2SecurityScheme;
+import org.a2aproject.sdk.spec.OAuthFlows;
+import org.a2aproject.sdk.spec.OpenIdConnectSecurityScheme;
 import org.a2aproject.sdk.spec.Part;
+import org.a2aproject.sdk.spec.SecurityRequirement;
+import org.a2aproject.sdk.spec.SecurityScheme;
 import org.a2aproject.sdk.spec.Task;
 import org.a2aproject.sdk.spec.TaskState;
 import org.a2aproject.sdk.spec.TaskStatus;
 import org.a2aproject.sdk.spec.TextPart;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -69,7 +94,7 @@ class A2aSdkObjectConverterTest {
       assertThat(result.messageId()).isEqualTo("msg-123");
       assertThat(result.contextId()).isEqualTo("ctx-456");
       assertThat(result.role()).isEqualTo(A2aMessage.Role.AGENT);
-      assertThat(result.contents()).isEqualTo(contents);
+      assertThat(result.parts()).isEqualTo(contents);
     }
 
     @Test
@@ -96,25 +121,71 @@ class A2aSdkObjectConverterTest {
       assertThat(result.referenceTaskIds()).containsExactly("ref-1", "ref-2");
       assertThat(result.metadata()).containsEntry("key", "value");
       assertThat(result.role()).isEqualTo(A2aMessage.Role.AGENT);
-      assertThat(result.contents()).isEqualTo(contents);
+      assertThat(result.parts()).isEqualTo(contents);
+    }
+
+    static Stream<Arguments> roleTable() {
+      return Stream.of(
+          arguments(Message.Role.ROLE_USER, A2aMessage.Role.USER),
+          arguments(Message.Role.ROLE_AGENT, A2aMessage.Role.AGENT),
+          arguments(Message.Role.ROLE_UNSPECIFIED, A2aMessage.Role.UNKNOWN),
+          arguments(null, A2aMessage.Role.UNKNOWN));
+    }
+
+    @ParameterizedTest
+    @MethodSource("roleTable")
+    void shouldMapEveryRole(Message.@Nullable Role role, A2aMessage.Role expected) {
+      Message message = mock(Message.class);
+      when(message.messageId()).thenReturn("msg-1");
+      when(message.contextId()).thenReturn("ctx-1");
+      when(message.role()).thenReturn(role);
+      when(message.parts()).thenReturn(List.of());
+
+      assertThat(converter.convert(message).role()).isEqualTo(expected);
+    }
+
+    @Test
+    void shouldPassThroughMessageExtensions() {
+      Message message =
+          Message.builder()
+              .messageId("msg-1")
+              .contextId("ctx-1")
+              .role(Message.Role.ROLE_AGENT)
+              .parts(List.of(new TextPart("text")))
+              .extensions(List.of("https://example.com/ext"))
+              .build();
+
+      assertThat(converter.convert(message).extensions())
+          .containsExactly("https://example.com/ext");
     }
   }
 
   @Nested
   class ConvertTask {
 
+    static Stream<Arguments> taskStateTable() {
+      return Stream.of(
+          arguments(TaskState.TASK_STATE_SUBMITTED, A2aTaskStatus.TaskState.SUBMITTED),
+          arguments(TaskState.TASK_STATE_WORKING, A2aTaskStatus.TaskState.WORKING),
+          arguments(TaskState.TASK_STATE_INPUT_REQUIRED, A2aTaskStatus.TaskState.INPUT_REQUIRED),
+          arguments(TaskState.TASK_STATE_AUTH_REQUIRED, A2aTaskStatus.TaskState.AUTH_REQUIRED),
+          arguments(TaskState.TASK_STATE_COMPLETED, A2aTaskStatus.TaskState.COMPLETED),
+          arguments(TaskState.TASK_STATE_CANCELED, A2aTaskStatus.TaskState.CANCELED),
+          arguments(TaskState.TASK_STATE_FAILED, A2aTaskStatus.TaskState.FAILED),
+          arguments(TaskState.TASK_STATE_REJECTED, A2aTaskStatus.TaskState.REJECTED),
+          arguments(TaskState.TASK_STATE_UNSPECIFIED, A2aTaskStatus.TaskState.UNKNOWN),
+          arguments(null, A2aTaskStatus.TaskState.UNKNOWN));
+    }
+
     @ParameterizedTest
-    @EnumSource(
-        value = TaskState.class,
-        mode = EnumSource.Mode.EXCLUDE,
-        names = {"TASK_STATE_INPUT_REQUIRED", "TASK_STATE_AUTH_REQUIRED"})
-    void shouldConvertTaskWithAllSupportedStates(TaskState taskState) {
-      Task task = createTask("task-" + taskState.name(), "ctx-1", taskState);
+    @MethodSource("taskStateTable")
+    void shouldMapEveryTaskState(@Nullable TaskState taskState, A2aTaskStatus.TaskState expected) {
+      Task task = createTask("task-1", "ctx-1", taskState);
 
       A2aTask result = converter.convert(task);
 
-      assertThat(result.status().state()).isEqualTo(expectedState(taskState));
-      assertThat(result.id()).isEqualTo("task-" + taskState.name());
+      assertThat(result.status().state()).isEqualTo(expected);
+      assertThat(result.id()).isEqualTo("task-1");
       assertThat(result.contextId()).isEqualTo("ctx-1");
       assertThat(result.history()).isEmpty();
     }
@@ -165,7 +236,7 @@ class A2aSdkObjectConverterTest {
             assertThat(a2aArtifact.name()).isEqualTo("result.txt");
             assertThat(a2aArtifact.description()).isEqualTo("Task result");
             assertThat(a2aArtifact.metadata()).containsEntry("type", "text");
-            assertThat(a2aArtifact.contents()).isEqualTo(contents);
+            assertThat(a2aArtifact.parts()).isEqualTo(contents);
           });
     }
 
@@ -210,7 +281,7 @@ class A2aSdkObjectConverterTest {
 
       assertThat(result.status().message()).isNotNull();
       assertThat(result.status().message().messageId()).isEqualTo("status-msg-1");
-      assertThat(result.status().message().contents()).isEqualTo(messageContents);
+      assertThat(result.status().message().parts()).isEqualTo(messageContents);
     }
   }
 
@@ -239,7 +310,7 @@ class A2aSdkObjectConverterTest {
           assertThat(message.contextId()).isEqualTo("ctx-h");
           assertThat(message.taskId()).isEqualTo("task-h-one");
           assertThat(message.role()).isEqualTo(A2aMessage.Role.USER);
-          assertThat(message.contents()).isEqualTo(convertedContent);
+          assertThat(message.parts()).isEqualTo(convertedContent);
         });
   }
 
@@ -278,7 +349,7 @@ class A2aSdkObjectConverterTest {
               assertThat(message.contextId()).isEqualTo("ctx-h");
               assertThat(message.taskId()).isEqualTo("task-h-multi");
               assertThat(message.role()).isEqualTo(A2aMessage.Role.USER);
-              assertThat(message.contents()).isEqualTo(List.of(textPart("First")));
+              assertThat(message.parts()).isEqualTo(List.of(textPart("First")));
             },
             message -> {
               assertThat(message.messageId()).isEqualTo("hist-2");
@@ -286,11 +357,170 @@ class A2aSdkObjectConverterTest {
               assertThat(message.taskId()).isEqualTo("task-h-multi");
               assertThat(message.role()).isEqualTo(A2aMessage.Role.AGENT);
               assertThat(message.metadata()).containsEntry("type", "text");
-              assertThat(message.contents()).isEqualTo(List.of(textPart("Second")));
+              assertThat(message.parts()).isEqualTo(List.of(textPart("Second")));
             });
   }
 
-  private Task createTask(String taskId, String contextId, TaskState state) {
+  @Nested
+  class ConvertAgentCard {
+
+    @Test
+    void shouldMirrorTheFullAgentCard() {
+      AgentCard agentCard =
+          AgentCard.builder()
+              .name("Travel agent")
+              .description("Books travel")
+              .provider(new AgentProvider("Example Org", "https://example.com"))
+              .version("1.2.3")
+              .documentationUrl("https://example.com/docs")
+              .iconUrl("https://example.com/icon.png")
+              .capabilities(
+                  AgentCapabilities.builder()
+                      .streaming(true)
+                      .extensions(
+                          List.of(
+                              new AgentExtension(
+                                  "An extension", Map.of("p", 1), true, "https://example.com/ext")))
+                      .build())
+              .supportedInterfaces(
+                  List.of(
+                      new AgentInterface(
+                          "JSONRPC", "https://agent.example.com", "tenant-1", "1.0")))
+              .securitySchemes(securitySchemes())
+              .securityRequirements(
+                  List.of(new SecurityRequirement(Map.of("oauth", List.of("read")))))
+              .defaultInputModes(List.of("text/plain"))
+              .defaultOutputModes(List.of("application/json"))
+              .skills(
+                  List.of(
+                      AgentSkill.builder()
+                          .id("book")
+                          .name("Book")
+                          .description("Books a trip")
+                          .tags(List.of("travel"))
+                          .securityRequirements(
+                              List.of(new SecurityRequirement(Map.of("bearer", List.of()))))
+                          .build()))
+              .signatures(List.of(new AgentCardSignature(Map.of("kid", "k1"), "header", "sig")))
+              .build();
+
+      A2aAgentCard result = converter.convert(agentCard);
+
+      assertThat(result)
+          .isEqualTo(
+              A2aAgentCard.builder()
+                  .name("Travel agent")
+                  .description("Books travel")
+                  .supportedInterfaces(
+                      List.of(
+                          new A2aAgentCard.AgentInterface(
+                              "https://agent.example.com", "JSONRPC", "tenant-1", "1.0")))
+                  .provider(new A2aAgentCard.AgentProvider("Example Org", "https://example.com"))
+                  .version("1.2.3")
+                  .documentationUrl("https://example.com/docs")
+                  .capabilities(
+                      new A2aAgentCard.AgentCapabilities(
+                          true,
+                          false,
+                          false,
+                          List.of(
+                              new A2aAgentCard.AgentExtension(
+                                  "https://example.com/ext",
+                                  "An extension",
+                                  true,
+                                  Map.of("p", 1)))))
+                  .securitySchemes(expectedSecuritySchemes())
+                  .securityRequirements(
+                      List.of(
+                          new A2aAgentCard.SecurityRequirement(Map.of("oauth", List.of("read")))))
+                  .defaultInputModes(List.of("text/plain"))
+                  .defaultOutputModes(List.of("application/json"))
+                  .skills(
+                      List.of(
+                          A2aAgentCard.AgentSkill.builder()
+                              .id("book")
+                              .name("Book")
+                              .description("Books a trip")
+                              .tags(List.of("travel"))
+                              .examples(List.of())
+                              .inputModes(List.of("text/plain"))
+                              .outputModes(List.of("application/json"))
+                              .securityRequirements(
+                                  List.of(
+                                      new A2aAgentCard.SecurityRequirement(
+                                          Map.of("bearer", List.of()))))
+                              .build()))
+                  .signatures(
+                      List.of(
+                          new A2aAgentCard.AgentCardSignature(
+                              "header", "sig", Map.of("kid", "k1"))))
+                  .iconUrl("https://example.com/icon.png")
+                  .build());
+    }
+
+    @SuppressWarnings("NullAway") // the SDK accepts absent optional fields
+    private static Map<String, SecurityScheme> securitySchemes() {
+      final var schemes = new LinkedHashMap<String, SecurityScheme>();
+      schemes.put("bearer", new HTTPAuthSecurityScheme("JWT", "bearer", "Bearer token"));
+      schemes.put(
+          "key", new APIKeySecurityScheme(APIKeySecurityScheme.Location.HEADER, "X-API-Key", null));
+      schemes.put(
+          "oauth",
+          new OAuth2SecurityScheme(
+              new OAuthFlows(
+                  new AuthorizationCodeOAuthFlow(
+                      "https://idp.example.com/authorize",
+                      null,
+                      Map.of("read", "Read"),
+                      "https://idp.example.com/token",
+                      true),
+                  new ClientCredentialsOAuthFlow(
+                      null, Map.of("read", "Read"), "https://idp.example.com/token"),
+                  new DeviceCodeOAuthFlow(
+                      "https://idp.example.com/device",
+                      "https://idp.example.com/token",
+                      null,
+                      Map.of())),
+              null,
+              "https://idp.example.com/.well-known/oauth-authorization-server"));
+      schemes.put(
+          "oidc",
+          new OpenIdConnectSecurityScheme(
+              "https://idp.example.com/.well-known/openid-configuration", null));
+      schemes.put("mtls", new MutualTLSSecurityScheme("Client certificate"));
+      return schemes;
+    }
+
+    private static Map<String, A2aSecurityScheme> expectedSecuritySchemes() {
+      return Map.of(
+          "bearer", new A2aSecurityScheme.HttpAuth("bearer", "JWT", "Bearer token"),
+          "key", new A2aSecurityScheme.ApiKey("header", "X-API-Key", null),
+          "oauth",
+              new A2aSecurityScheme.OAuth2(
+                  new A2aSecurityScheme.OAuthFlows(
+                      new A2aSecurityScheme.AuthorizationCodeFlow(
+                          "https://idp.example.com/authorize",
+                          "https://idp.example.com/token",
+                          null,
+                          Map.of("read", "Read"),
+                          true),
+                      new A2aSecurityScheme.ClientCredentialsFlow(
+                          "https://idp.example.com/token", null, Map.of("read", "Read")),
+                      new A2aSecurityScheme.DeviceCodeFlow(
+                          "https://idp.example.com/device",
+                          "https://idp.example.com/token",
+                          null,
+                          Map.of())),
+                  "https://idp.example.com/.well-known/oauth-authorization-server",
+                  null),
+          "oidc",
+              new A2aSecurityScheme.OpenIdConnect(
+                  "https://idp.example.com/.well-known/openid-configuration", null),
+          "mtls", new A2aSecurityScheme.MutualTls("Client certificate"));
+    }
+  }
+
+  private Task createTask(String taskId, String contextId, @Nullable TaskState state) {
     TaskStatus status = mock(TaskStatus.class);
     when(status.state()).thenReturn(state);
     lenient().when(status.message()).thenReturn(null);
@@ -312,11 +542,5 @@ class A2aSdkObjectConverterTest {
     when(artifact.name()).thenReturn(name);
     when(artifact.parts()).thenReturn(List.of(new TextPart("content")));
     return artifact;
-  }
-
-  private static A2aTaskStatus.TaskState expectedState(TaskState state) {
-    return state == TaskState.TASK_STATE_UNSPECIFIED
-        ? A2aTaskStatus.TaskState.UNKNOWN
-        : A2aTaskStatus.TaskState.valueOf(state.name().substring("TASK_STATE_".length()));
   }
 }

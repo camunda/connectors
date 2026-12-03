@@ -41,29 +41,51 @@ The two sub-packages ship as separate Maven modules:
 
 ### Result Type Hierarchy
 
+The model mirrors the A2A 1.0 objects and uses the protocol field names. `A2aSdkObjectConverterImpl` maps the
+SDK types, and `A2aPartConverterImpl` maps the parts.
+
 ```
 A2aResult (sealed interface, discriminated by "kind")
 ├── A2aAgentCard (kind: "agentCard")
-│   └── name, description, skills: List<AgentSkill>
+│   └── name, description, supportedInterfaces, provider, version, documentationUrl, capabilities,
+│       securitySchemes: Map<String, A2aSecurityScheme>, securityRequirements, defaultInputModes,
+│       defaultOutputModes, skills: List<AgentSkill>, signatures, iconUrl
 └── A2aSendMessageResult (sealed sub-interface)
     ├── A2aMessage (kind: "message")
-    │   └── role, messageId, contextId, taskId, contents: List<A2aPart>
+    │   └── role, messageId, contextId, taskId, referenceTaskIds, parts: List<A2aPart>, metadata, extensions
     └── A2aTask (kind: "task")
-        ├── id, contextId
+        ├── id, contextId, metadata
         ├── status: A2aTaskStatus
         │   └── state: TaskState, message: A2aMessage, timestamp
         ├── artifacts: List<A2aArtifact>
-        │   └── artifactId, name, description, contents: List<A2aPart>
+        │   └── artifactId, name, description, parts: List<A2aPart>, metadata, extensions
         └── history: List<A2aMessage>
 ```
 
 `TaskState` enum: `SUBMITTED`, `WORKING`, `INPUT_REQUIRED`, `AUTH_REQUIRED`, `COMPLETED`, `CANCELED`, `FAILED`,
-`REJECTED`, `UNKNOWN`
+`REJECTED`, `UNKNOWN`. `Role` enum: `USER`, `AGENT`, `UNKNOWN`. A state or role that the connector does not know,
+including the protocol value `UNSPECIFIED`, maps to `UNKNOWN`.
+
+`A2aSecurityScheme` is discriminated by `type`: `http`, `apiKey`, `oauth2`, `openIdConnect`, `mutualTLS`.
+
+### Parts
+
+`A2aPart` is discriminated by `type`:
+
+| `type` | Record | Fields | Source A2A part |
+| --- | --- | --- | --- |
+| `text` | `A2aTextPart` | `text`, `mediaType`, `metadata` | text |
+| `object` | `A2aDataPart` | `data`, `mediaType`, `metadata` | data |
+| `url` | `A2aUrlPart` | `url`, `mediaType`, `filename`, `metadata` | file with a URL |
+| `document` | `A2aDocumentPart` | `document`, `metadata` | not produced from a response |
+
+The converter skips a file part with raw bytes and a part of an unknown type, and logs a warning.
 
 ### A2aClientResponse
 
 Wraps the connector output:
 - `result: A2aResult` — the actual payload
+- `protocolVersion: String` — the A2A protocol version of the result (`1.0`)
 - `pollingData: PollingData` — task/message ID for polling connector (nullable)
 - `pushNotificationData: PushNotificationData` — token for webhook connector (nullable)
 

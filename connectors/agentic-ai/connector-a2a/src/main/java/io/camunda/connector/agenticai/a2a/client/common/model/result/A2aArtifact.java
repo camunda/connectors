@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.model.result;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
@@ -21,13 +22,22 @@ public record A2aArtifact(
     String artifactId,
     @Nullable String name,
     @Nullable String description,
-    List<A2aPart> contents,
-    @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, Object> metadata) {
+    List<A2aPart> parts,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, Object> metadata,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> extensions) {
 
   public static A2aArtifactBuilder builder() {
     return A2aArtifactBuilder.builder();
   }
 
   @JsonPOJOBuilder(withPrefix = "")
-  public static class A2aArtifactJacksonProxyBuilder extends A2aArtifactBuilder {}
+  public static class A2aArtifactJacksonProxyBuilder extends A2aArtifactBuilder {
+    // Reads results that connector versions before 8.11 stored with the field name "contents".
+    @JsonAlias("contents")
+    @Override
+    public A2aArtifactJacksonProxyBuilder parts(List<A2aPart> parts) {
+      super.parts(parts);
+      return this;
+    }
+  }
 }

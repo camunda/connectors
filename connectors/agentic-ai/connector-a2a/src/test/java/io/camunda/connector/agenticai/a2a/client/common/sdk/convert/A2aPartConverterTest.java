@@ -8,19 +8,25 @@
 package io.camunda.connector.agenticai.a2a.client.common.sdk.convert;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aDataPart;
+import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart;
+import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aUrlPart;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.a2aproject.sdk.spec.DataPart;
 import org.a2aproject.sdk.spec.FilePart;
 import org.a2aproject.sdk.spec.FileWithBytes;
+import org.a2aproject.sdk.spec.FileWithUri;
 import org.a2aproject.sdk.spec.Part;
 import org.a2aproject.sdk.spec.TextPart;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 
 class A2aPartConverterTest {
@@ -66,7 +72,7 @@ class A2aPartConverterTest {
     var result = converter.convert(dataPart);
 
     assertThat(result).isInstanceOf(A2aDataPart.class);
-    assertThat(((A2aDataPart) result).content()).isEqualTo(data);
+    assertThat(((A2aDataPart) result).data()).isEqualTo(data);
     assertThat(result.metadata()).isNull();
   }
 
@@ -102,7 +108,7 @@ class A2aPartConverterTest {
             },
             second -> {
               assertThat(second).isInstanceOf(A2aDataPart.class);
-              assertThat(((A2aDataPart) second).content()).isEqualTo(data);
+              assertThat(((A2aDataPart) second).data()).isEqualTo(data);
             },
             third -> {
               assertThat(third).isInstanceOf(A2aTextPart.class);
@@ -110,25 +116,42 @@ class A2aPartConverterTest {
             });
   }
 
-  @Test
-  void unsupportedPartTypeThrowsRuntimeException() {
-    FileWithBytes fileWithBytes = new FileWithBytes("application/pdf", "file.pdf", "BASE64DATA==");
-    FilePart filePart = new FilePart(fileWithBytes);
+  @SuppressWarnings("NullAway") // the SDK accepts absent optional fields
+  static Stream<Arguments> partTable() {
+    final Map<String, Object> metadata = Map.of("source", "agent");
+    final Map<String, Object> data = Map.of("key", "value");
+    return Stream.of(
+        arguments(new TextPart("hello"), new A2aTextPart("hello", null, null)),
+        arguments(
+            new TextPart("hello", metadata, "text/markdown"),
+            new A2aTextPart("hello", "text/markdown", metadata)),
+        arguments(new DataPart(data), new A2aDataPart(data, null, null)),
+        arguments(
+            new DataPart(data, metadata, "application/json"),
+            new A2aDataPart(data, "application/json", metadata)),
+        arguments(
+            new FilePart(
+                new FileWithUri("image/png", "a.png", "https://example.com/a.png"), metadata),
+            new A2aUrlPart("https://example.com/a.png", "image/png", "a.png", metadata)),
+        arguments(
+            new FilePart(new FileWithUri(null, null, "https://example.com/a")),
+            new A2aUrlPart("https://example.com/a", null, null, null)));
+  }
 
-    assertThatThrownBy(() -> converter.convert(filePart))
-        .isInstanceOf(RuntimeException.class)
-        .hasMessage("Only text and data parts are supported in the response yet.");
+  @ParameterizedTest
+  @MethodSource("partTable")
+  void convertsEveryPartType(Part<?> sdkPart, A2aPart expected) {
+    assertThat(converter.convert(sdkPart)).isEqualTo(expected);
   }
 
   @Test
-  void unsupportedPartTypeThrowsRuntimeExceptionWhenMultipleParts() {
+  void skipsRawFilePartsAndKeepsTheOtherParts() {
     TextPart textPart1 = new TextPart("First text");
-    FileWithBytes fileWithBytes = new FileWithBytes("application/pdf", "file.pdf", "BASE64DATA==");
-    FilePart filePart = new FilePart(fileWithBytes);
+    FilePart filePart =
+        new FilePart(new FileWithBytes("application/pdf", "file.pdf", "BASE64DATA=="));
     TextPart textPart2 = new TextPart("Second text");
 
-    assertThatThrownBy(() -> converter.convert(List.of(textPart1, filePart, textPart2)))
-        .isInstanceOf(RuntimeException.class)
-        .hasMessage("Only text and data parts are supported in the response yet.");
+    assertThat(converter.convert(List.of(textPart1, filePart, textPart2)))
+        .containsExactly(A2aTextPart.textPart("First text"), A2aTextPart.textPart("Second text"));
   }
 }

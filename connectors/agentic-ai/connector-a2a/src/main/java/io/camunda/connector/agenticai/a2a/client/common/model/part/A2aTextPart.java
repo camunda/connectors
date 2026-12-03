@@ -13,7 +13,9 @@ import org.jspecify.annotations.Nullable;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record A2aTextPart(
-    String text, @JsonInclude(JsonInclude.Include.NON_EMPTY) @Nullable Map<String, Object> metadata)
+    String text,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String mediaType,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) @Nullable Map<String, Object> metadata)
     implements A2aPart {
   public A2aTextPart {
     if (text == null || text.isBlank()) {
@@ -22,6 +24,6 @@ public record A2aTextPart(
   }
 
   public static A2aTextPart textPart(String text) {
-    return new A2aTextPart(text, null);
+    return new A2aTextPart(text, null, null);
   }
 }

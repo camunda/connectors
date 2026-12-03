@@ -6,6 +6,8 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.model.result;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonValue;
@@ -26,7 +28,8 @@ public record A2aMessage(
     @Nullable String taskId,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> referenceTaskIds,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, Object> metadata,
-    List<A2aPart> contents)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> extensions,
+    List<A2aPart> parts)
     implements A2aSendMessageResult {
 
   public static final String MESSAGE = "message";
@@ -39,7 +42,8 @@ public record A2aMessage(
 
   public enum Role {
     USER("user"),
-    AGENT("agent");
+    AGENT("agent"),
+    UNKNOWN("unknown");
 
     private final String role;
 
@@ -51,6 +55,16 @@ public record A2aMessage(
     public String asString() {
       return this.role;
     }
+
+    @JsonCreator
+    public static Role fromString(String roleStr) {
+      for (Role role : Role.values()) {
+        if (role.role.equals(roleStr)) {
+          return role;
+        }
+      }
+      return UNKNOWN;
+    }
   }
 
   public static A2aMessageBuilder builder() {
@@ -58,5 +72,13 @@ public record A2aMessage(
   }
 
   @JsonPOJOBuilder(withPrefix = "")
-  public static class A2aMessageJacksonProxyBuilder extends A2aMessageBuilder {}
+  public static class A2aMessageJacksonProxyBuilder extends A2aMessageBuilder {
+    // Reads results that connector versions before 8.11 stored with the field name "contents".
+    @JsonAlias("contents")
+    @Override
+    public A2aMessageJacksonProxyBuilder parts(List<A2aPart> parts) {
+      super.parts(parts);
+      return this;
+    }
+  }
 }

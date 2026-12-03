@@ -10,21 +10,21 @@ Every response has a `kind` property that determines how to proceed:
 
 ### `kind: "message"` → Complete Response
 - The agent has fully answered your request
-- Extract data from `contents` array
+- Extract data from the `parts` array
 - No follow-up needed unless starting a new request
 
 ### `kind: "task"` → Ongoing Workflow
-- Contains `taskId`, `contextId`, and `status`
+- Contains `id` (the task ID), `contextId`, and `status`
 - Check `status.state` to determine next action
 - May require follow-up based on state
 
 ## Critical Fields
 
 - **`kind`**: Always check first (`"message"` or `"task"`)
-- **`taskId`**: Task identifier assigned by remote agent (in task responses only)
+- **`id`**: Task identifier assigned by remote agent (in task responses only). Send it as `taskId` to continue the task
 - **`contextId`**: Session identifier assigned by remote agent on first response
 - **`status.state`**: Current task state (in task responses only)
-- **`contents`**: Array of content objects (in message responses)
+- **`parts`**: Array of content parts (in message responses and artifacts)
 - **`artifacts`**: Final outputs (only in completed tasks)
 - **`referenceTaskIds`**: Optional array linking to prior task dependencies
 
@@ -36,7 +36,7 @@ Every response has a `kind` property that determines how to proceed:
 | `completed` | Extract `artifacts`, use results. Optionally reference `taskId` in future requests  |
 | `submitted`/`working` | Stop processing. The agent didn't response in a timely manner                       |
 | `failed` | Check error details. Start **new** request (omit `taskId`) if retrying              |
-| `cancelled`/`rejected` | Stop processing. Start new request if needed                                        |
+| `canceled`/`rejected`  | Stop processing. Start new request if needed                                        |
 
 ## ID Management (Critical)
 
@@ -57,26 +57,26 @@ Every response has a `kind` property that determines how to proceed:
 ## Multi-Turn Flow Example
 
 ```
-Request 1:  {contents: [...]}
-Response 1: {kind: "task", taskId: "T1", contextId: "C1", status: {state: "input-required"}}
+Request 1:  {text: "..."}
+Response 1: {kind: "task", id: "T1", contextId: "C1", status: {state: "input-required"}}
 
-Request 2:  {taskId: "T1", contextId: "C1", contents: [...]}
-Response 2: {kind: "task", taskId: "T1", contextId: "C1", status: {state: "completed"}, artifacts: [...]}
+Request 2:  {taskId: "T1", contextId: "C1", text: "..."}
+Response 2: {kind: "task", id: "T1", contextId: "C1", status: {state: "completed"}, artifacts: [...]}
 
-Request 3:  {contextId: "C1", referenceTaskIds: ["T1"], contents: [...]}
-Response 3: {kind: "message", contextId: "C1", contents: [...]}
+Request 3:  {contextId: "C1", referenceTaskIds: ["T1"], text: "..."}
+Response 3: {kind: "message", contextId: "C1", parts: [...]}
 ```
 
 ## Decision Process
 
 1. **Check `kind`**
-    - If `"message"`: Extract `contents` and proceed with your work
+    - If `"message"`: Extract `parts` and proceed with your work
     - If `"task"`: Continue to step 2
 
 2. **Check `status.state`**
     - `input-required`: Build continuation message with same `taskId` + `contextId`
-    - `completed`: Extract `artifacts`, `taskId` can be used for potential future reference
-    - `failed`/`cancelled`/`rejected`: Handle error, start new request if needed
+    - `completed`: Extract `artifacts`, the task `id` can be used as `taskId` for potential future reference
+    - `failed`/`canceled`/`rejected`: Handle error, start new request if needed
     - `submitted`/`working`: Stop processing
 
 ## Common Errors to Avoid
@@ -85,7 +85,7 @@ Response 3: {kind: "message", contextId: "C1", contents: [...]}
 ❌ Generating your own `taskId` or `contextId` values
 ❌ Including `taskId` when starting a new request
 ❌ Omitting `taskId` when responding to `input-required` status
-❌ Reusing `taskId` from terminal states (completed/failed/cancelled/rejected)
+❌ Reusing `taskId` from terminal states (completed/failed/canceled/rejected)
 ❌ Mixing up `taskId`s when managing multiple concurrent tasks to same agent
 ❌ Including `contextId` in your very first message to an agent
 ❌ Treating message responses as requiring follow-up

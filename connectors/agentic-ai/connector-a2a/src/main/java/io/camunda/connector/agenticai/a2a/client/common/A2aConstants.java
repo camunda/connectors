@@ -9,4 +9,5 @@ package io.camunda.connector.agenticai.a2a.client.common;
 public interface A2aConstants {
   String A2A_GATEWAY_TYPE = "a2aClient";
   String PROPERTY_A2A_CLIENTS = "a2aClients";
+  String A2A_PROTOCOL_VERSION = "1.0";
 }

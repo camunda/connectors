@@ -9,25 +9,40 @@ package io.camunda.connector.agenticai.a2a.client.common.sdk.convert;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aDataPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart;
+import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aUrlPart;
 import org.a2aproject.sdk.spec.DataPart;
+import org.a2aproject.sdk.spec.FilePart;
+import org.a2aproject.sdk.spec.FileWithUri;
 import org.a2aproject.sdk.spec.Part;
 import org.a2aproject.sdk.spec.TextPart;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class A2aPartConverterImpl implements A2aPartConverter {
 
+  private static final Logger LOGGER = LoggerFactory.getLogger(A2aPartConverterImpl.class);
+
   @Override
-  public A2aPart convert(Part<?> part) {
+  public @Nullable A2aPart convert(Part<?> part) {
     return switch (part) {
-      case TextPart textPart -> new A2aTextPart(textPart.text(), textPart.metadata());
+      case TextPart textPart ->
+          new A2aTextPart(textPart.text(), textPart.mediaType(), textPart.metadata());
       case DataPart dataPart -> {
-        final var data = dataPart.data();
-        if (data == null) {
-          throw new RuntimeException("Data part without data is not supported.");
+        if (dataPart.data() == null) {
+          yield skip("data part without data");
         }
-        yield new A2aDataPart(data, dataPart.metadata());
+        yield new A2aDataPart(dataPart.data(), dataPart.mediaType(), dataPart.metadata());
       }
-      default ->
-          throw new RuntimeException("Only text and data parts are supported in the response yet.");
+      case FilePart filePart when filePart.file() instanceof FileWithUri file ->
+          new A2aUrlPart(file.uri(), file.mimeType(), file.name(), filePart.metadata());
+      case FilePart ignored -> skip("raw file part");
+      default -> skip(part.getClass().getName());
     };
+  }
+
+  private static @Nullable A2aPart skip(String member) {
+    LOGGER.warn("Skipping unsupported A2A part: {}", member);
+    return null;
   }
 }

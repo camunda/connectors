@@ -74,8 +74,9 @@ public class A2aClientCommonConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public A2aAgentCardFetcher a2aAgentCardFetcher(A2aHttpClientFactory httpClientFactory) {
-    return new A2aAgentCardFetcherImpl(httpClientFactory);
+  public A2aAgentCardFetcher a2aAgentCardFetcher(
+      A2aHttpClientFactory httpClientFactory, A2aSdkObjectConverter sdkObjectConverter) {
+    return new A2aAgentCardFetcherImpl(httpClientFactory, sdkObjectConverter);
   }
 
   @Bean

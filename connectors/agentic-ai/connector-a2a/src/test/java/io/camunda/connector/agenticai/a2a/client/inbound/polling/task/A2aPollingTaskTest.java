@@ -76,7 +76,7 @@ class A2aPollingTaskTest {
           .role(A2aMessage.Role.AGENT)
           .contextId("ctx-123")
           .messageId("msg-123")
-          .contents(List.of(textPart("A message")))
+          .parts(List.of(textPart("A message")))
           .build();
 
   private static final A2aTask WORKING_TASK =
@@ -99,7 +99,7 @@ class A2aPollingTaskTest {
               List.of(
                   A2aArtifact.builder()
                       .artifactId("artifact-123")
-                      .contents(List.of(textPart("Hello, world")))
+                      .parts(List.of(textPart("Hello, world")))
                       .build()));
 
   @Mock private InboundIntermediateConnectorContext context;

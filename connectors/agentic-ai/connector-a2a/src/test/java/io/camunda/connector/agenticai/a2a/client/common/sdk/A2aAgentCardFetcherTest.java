@@ -20,6 +20,8 @@ import static org.mockito.Mockito.when;
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aPartConverterImpl;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverterImpl;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
@@ -47,7 +49,8 @@ class A2aAgentCardFetcherTest {
 
   private final A2AHttpClient mockHttpClient = mock(A2AHttpClient.class);
   private final A2aAgentCardFetcher agentCardFetcher =
-      new A2aAgentCardFetcherImpl(mockHttpClientFactory());
+      new A2aAgentCardFetcherImpl(
+          mockHttpClientFactory(), new A2aSdkObjectConverterImpl(new A2aPartConverterImpl()));
 
   private A2aHttpClientFactory mockHttpClientFactory() {
     A2aHttpClientFactory factory = mock(A2aHttpClientFactory.class);

@@ -243,7 +243,15 @@ class A2aGatewayToolHandlerTest {
     @Test
     void convertsA2aDiscoveryResults_toToolDefinitions() {
       var agentContext = AgentContext.empty();
-      Map<String, Object> content = Map.of("title", "Agent 1", "version", 1);
+      Map<String, Object> skills = Map.of("id", "book", "name", "Book");
+      Map<String, Object> content =
+          Map.of(
+              "kind", "agentCard",
+              "name", "Agent 1",
+              "description", "Books travel",
+              "skills", List.of(skills),
+              "version", "1.0.0",
+              "securitySchemes", Map.of("bearer", Map.of("type", "http")));
       var toolDiscoveryResults =
           List.of(createToolCallResultWithContent("A2A_fetchAgentCard_a2a1", "a2a1", content));
 
@@ -256,7 +264,15 @@ class A2aGatewayToolHandlerTest {
             // description contains JSON string of the map; parse and compare
             assertThat(toolDefinition.description()).isNotNull();
             var parsed = readDescriptionAsMap(toolDefinition.description());
-            assertThat(parsed).isEqualTo(content);
+            assertThat(parsed)
+                .isEqualTo(
+                    Map.of(
+                        "name",
+                        "Agent 1",
+                        "description",
+                        "Books travel",
+                        "skills",
+                        List.of(skills)));
             assertThat(toolDefinition.inputSchema())
                 .satisfies(schema -> {
                   assertThat(schema).containsOnlyKeys("type", "properties", "required");
@@ -270,8 +286,8 @@ class A2aGatewayToolHandlerTest {
 
     @Test
     void handlesMultipleDiscoveryResults() {
-      Map<String, Object> content1 = Map.of("title", "Desc 1");
-      Map<String, Object> content2 = Map.of("title", "Desc 2");
+      Map<String, Object> content1 = Map.of("name", "Agent 1", "description", "Desc 1");
+      Map<String, Object> content2 = Map.of("name", "Agent 2", "description", "Desc 2");
       var agentContext = AgentContext.empty();
       var toolDiscoveryResults =
           List.of(
@@ -343,7 +359,7 @@ class A2aGatewayToolHandlerTest {
 
       var handler = new A2aGatewayToolHandler(mockMapper);
       var agentContext = AgentContext.empty();
-      Map<String, Object> content = Map.of("title", "Agent 1");
+      Map<String, Object> content = Map.of("name", "Agent 1");
       var toolDiscoveryResults =
           List.of(createToolCallResultWithContent("A2A_fetchAgentCard_a2a1", "a2a1", content));
 
@@ -410,7 +426,7 @@ class A2aGatewayToolHandlerTest {
           List.of(
               A2aArtifact.builder()
                   .artifactId("artifact-1")
-                  .contents(List.of(A2aTextPart.textPart("Agent response as task")))
+                  .parts(List.of(A2aTextPart.textPart("Agent response as task")))
                   .build());
       var a2aTask =
           A2aTask.builder()
@@ -424,7 +440,7 @@ class A2aGatewayToolHandlerTest {
               .role(A2aMessage.Role.AGENT)
               .messageId("message-1")
               .contextId("context-1")
-              .contents(List.of(A2aTextPart.textPart("Agent response as message")))
+              .parts(List.of(A2aTextPart.textPart("Agent response as message")))
               .build();
       var toolCallResults =
           List.of(
@@ -462,7 +478,7 @@ class A2aGatewayToolHandlerTest {
               .role(A2aMessage.Role.AGENT)
               .messageId("message-1")
               .contextId("context-1")
-              .contents(List.of(A2aTextPart.textPart("Agent response as message")))
+              .parts(List.of(A2aTextPart.textPart("Agent response as message")))
               .build();
       var completedAt = OffsetDateTime.parse("2026-07-02T10:00:00Z");
       var toolCallResult =
@@ -524,7 +540,7 @@ class A2aGatewayToolHandlerTest {
               "msg-1",
               "contextId",
               "ctx-1",
-              "contents",
+              "parts",
               List.of(Map.of("type", "text", "text", "Agent reply")));
       var toolCallResults = List.of(createToolCallResultWithContent("call1", "a2a1", rawContent));
 
@@ -537,7 +553,7 @@ class A2aGatewayToolHandlerTest {
               A2aMessage.class,
               message -> {
                 assertThat(message.role()).isEqualTo(A2aMessage.Role.AGENT);
-                assertThat(message.contents()).containsExactly(A2aTextPart.textPart("Agent reply"));
+                assertThat(message.parts()).containsExactly(A2aTextPart.textPart("Agent reply"));
               });
     }
   }
@@ -553,7 +569,7 @@ class A2aGatewayToolHandlerTest {
               .role(A2aMessage.Role.AGENT)
               .messageId("msg-1")
               .contextId("ctx-1")
-              .contents(
+              .parts(
                   List.of(
                       A2aTextPart.textPart("description"), A2aDocumentPart.documentPart(document)))
               .build();
@@ -572,14 +588,14 @@ class A2aGatewayToolHandlerTest {
       var artifact =
           A2aArtifact.builder()
               .artifactId("art-1")
-              .contents(List.of(A2aDocumentPart.documentPart(artifactDoc)))
+              .parts(List.of(A2aDocumentPart.documentPart(artifactDoc)))
               .build();
       var historyMessage =
           A2aMessage.builder()
               .role(A2aMessage.Role.AGENT)
               .messageId("msg-1")
               .contextId("ctx-1")
-              .contents(List.of(A2aDocumentPart.documentPart(historyDoc)))
+              .parts(List.of(A2aDocumentPart.documentPart(historyDoc)))
               .build();
       var task =
           A2aTask.builder()
@@ -613,7 +629,7 @@ class A2aGatewayToolHandlerTest {
               .role(A2aMessage.Role.AGENT)
               .messageId("msg-1")
               .contextId("ctx-1")
-              .contents(List.of(A2aTextPart.textPart("only text")))
+              .parts(List.of(A2aTextPart.textPart("only text")))
               .build();
       var toolCallResult = createToolCallResultWithContent("call1", "A2A_a2a1", message);
 

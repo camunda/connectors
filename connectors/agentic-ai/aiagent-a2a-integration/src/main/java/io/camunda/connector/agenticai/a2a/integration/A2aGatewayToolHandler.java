@@ -32,6 +32,7 @@ import io.camunda.connector.agenticai.common.util.CollectionUtils;
 import io.camunda.connector.api.document.Document;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -49,6 +50,8 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
   public static final String A2A_PREFIX = "A2A_";
   private static final String A2A_TOOLS_DISCOVERY_PREFIX = A2A_PREFIX + "fetchAgentCard_";
   private static final String TOOL_INPUT_JSON_SCHEMA_RESOURCE = "a2a/tool-input-schema.json";
+  private static final List<String> TOOL_DESCRIPTION_CARD_FIELDS =
+      List.of("name", "description", "skills");
 
   private final ObjectMapper objectMapper;
   private final Map<String, Object> toolInputSchema;
@@ -262,7 +265,7 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
 
   private void collectDocumentsFromResult(A2aSendMessageResult result, List<Document> documents) {
     switch (result) {
-      case A2aMessage message -> collectDocumentsFromContents(message.contents(), documents);
+      case A2aMessage message -> collectDocumentsFromParts(message.parts(), documents);
       case A2aTask task -> {
         Optional.ofNullable(task.artifacts())
             .ifPresent(artifacts ->
@@ -275,14 +278,14 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
   }
 
   private void collectDocumentsFromArtifact(A2aArtifact artifact, List<Document> documents) {
-    collectDocumentsFromContents(artifact.contents(), documents);
+    collectDocumentsFromParts(artifact.parts(), documents);
   }
 
-  private void collectDocumentsFromContents(List<A2aPart> contents, List<Document> documents) {
-    if (contents == null) {
+  private void collectDocumentsFromParts(List<A2aPart> parts, List<Document> documents) {
+    if (parts == null) {
       return;
     }
-    for (A2aPart part : contents) {
+    for (A2aPart part : parts) {
       if (part instanceof A2aDocumentPart documentPart && documentPart.document() != null) {
         documents.add(documentPart.document());
       }
@@ -290,12 +293,17 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
   }
 
   /**
-   * Creates a description for the tool definition by serializing the agent card and appending a
-   * fixed explanation of the tool call result structure.
+   * Creates a description for the tool definition from the name, description and skills of the
+   * agent card. The other card fields do not help the LLM and would only enlarge the description.
    */
   private String createToolDefinitionDescription(ToolCallResult toolCallResult) {
+    final var agentCardFields = (Map<?, ?>) Objects.requireNonNull(toolCallResult.content());
+    final var toolDescriptionFields = new LinkedHashMap<Object, Object>();
+    TOOL_DESCRIPTION_CARD_FIELDS.stream()
+        .filter(agentCardFields::containsKey)
+        .forEach(field -> toolDescriptionFields.put(field, agentCardFields.get(field)));
     try {
-      String agentCard = objectMapper.writeValueAsString(toolCallResult.content());
+      String agentCard = objectMapper.writeValueAsString(toolDescriptionFields);
       return "This tool allows interaction with the remote A2A agent represented by the following agent card:\n%s"
           .formatted(agentCard);
     } catch (JsonProcessingException e) {

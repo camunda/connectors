@@ -14,8 +14,9 @@ import java.util.Map;
 @JsonSubTypes({
   @JsonSubTypes.Type(value = A2aTextPart.class, name = "text"),
   @JsonSubTypes.Type(value = A2aDataPart.class, name = "object"),
-  @JsonSubTypes.Type(value = A2aDocumentPart.class, name = "document")
+  @JsonSubTypes.Type(value = A2aDocumentPart.class, name = "document"),
+  @JsonSubTypes.Type(value = A2aUrlPart.class, name = "url")
 })
-public sealed interface A2aPart permits A2aTextPart, A2aDataPart, A2aDocumentPart {
+public sealed interface A2aPart permits A2aTextPart, A2aDataPart, A2aDocumentPart, A2aUrlPart {
   Map<String, Object> metadata();
 }
