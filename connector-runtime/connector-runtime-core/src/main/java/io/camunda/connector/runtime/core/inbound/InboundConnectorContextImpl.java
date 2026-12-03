@@ -16,6 +16,7 @@
  */
 package io.camunda.connector.runtime.core.inbound;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.client.CamundaClient;
@@ -74,6 +75,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -641,7 +643,15 @@ public class InboundConnectorContextImpl extends AbstractConnectorContext
     try {
       var values = secretProvider.fetchAll(names, redactionSecretContext());
       // fewer values than names means a partial read, treated the same as a failed one
-      return values.size() < names.size() ? null : values;
+      if (values.size() < names.size()) {
+        return null;
+      }
+      // JSON carries a secret's escaped form where it differs from the raw value, as SecretHandler
+      // records for a bound secret
+      return values.stream()
+          .flatMap(value -> Stream.of(value, SecretUtil.jsonEscape(value)))
+          .distinct()
+          .toList();
     } catch (Exception e) {
       LOG.warn("Could not fetch secret values to redact activity log: {}", e.getClass().getName());
       return null;
@@ -725,12 +735,24 @@ public class InboundConnectorContextImpl extends AbstractConnectorContext
     // a key and its value, or a map used as a key, can print a secret together that no part shows
     // alone (a key "a" and value "b" print as "a=b"); the activity log line renders the data with
     // toString(), and so does JSON for a map key, so data whose rendering still shows one is
-    // withheld
+    // withheld. The endpoints publish the data as JSON, which can show a secret that toString()
+    // doesn't (a list ["a","b"] prints as [a, b]), so data whose JSON shows one, or that can't be
+    // written as JSON, is withheld too
     var shown = String.valueOf(redacted);
-    if (!SecretUtil.hideSecretsFromMessage(shown, secrets).equals(shown)) {
+    if (!SecretUtil.hideSecretsFromMessage(shown, secrets).equals(shown)
+        || !jsonShowsNoSecret(redacted, secrets)) {
       return WITHHELD_DATA;
     }
     return redacted;
+  }
+
+  private boolean jsonShowsNoSecret(Map<String, Object> data, List<String> secrets) {
+    try {
+      var json = objectMapper.writeValueAsString(data);
+      return SecretUtil.hideSecretsFromMessage(json, secrets).equals(json);
+    } catch (JsonProcessingException e) {
+      return false;
+    }
   }
 
   /**

@@ -1205,6 +1205,80 @@ class InboundConnectorContextImplTest {
         .satisfies(log -> assertThat(log.message()).doesNotContain("s3cret"));
   }
 
+  enum Login {
+    ADMIN;
+
+    @JsonValue
+    Map<String, String> json() {
+      return Map.of("user", "DOMAIN\\password");
+    }
+  }
+
+  @Test
+  void reportHealth_masksTheJsonEscapedFormOfASecret() throws Exception {
+    // given a secret with a backslash, which JSON writes escaped, and no bind that captured it
+    var definition = getInboundConnectorDefinition(Map.of("login", "secrets.LOGIN"));
+    var context = contextWithSecrets(Map.of("LOGIN", "DOMAIN\\password"), definition);
+
+    // when the details hold an enum whose @JsonValue is an object containing the secret
+    context.reportHealth(Health.up(Map.of("login", Login.ADMIN)));
+
+    // then its escaped form is masked too
+    assertThat(context.getHealth().getDetails()).containsEntry("login", "{\"user\":\"***\"}");
+    assertThat(mapper.writeValueAsString(context.getHealth())).doesNotContain("password");
+    var logs =
+        activityLogRegistry.getLogs(ExecutableId.fromDeduplicationId(definition.deduplicationId()));
+    assertThat(logs)
+        .singleElement()
+        .satisfies(log -> assertThat(log.toString()).doesNotContain("password"));
+  }
+
+  @Test
+  void reportHealth_withholdsDetailsWhoseJsonShowsASecret() throws Exception {
+    // given a secret that a list's JSON form shows, though its elements and toString() don't
+    var definition = getInboundConnectorDefinition(Map.of("creds", "secrets.CREDS"));
+    var context = contextWithSecrets(Map.of("CREDS", "[\"alice\",\"p@ss\"]"), definition);
+
+    // when
+    context.reportHealth(Health.up(Map.of("credentials", List.of("alice", "p@ss"))));
+
+    // then the details are withheld, so the JSON the health endpoints publish doesn't show it
+    assertThat(context.getHealth().getDetails().toString()).contains("withheld");
+    assertThat(mapper.writeValueAsString(context.getHealth())).doesNotContain("p@ss");
+    var logs =
+        activityLogRegistry.getLogs(ExecutableId.fromDeduplicationId(definition.deduplicationId()));
+    assertThat(logs)
+        .singleElement()
+        .satisfies(log -> {
+          assertThat(log.message()).doesNotContain("p@ss");
+          assertThat(mapper.writeValueAsString(log.healthChange())).doesNotContain("p@ss");
+        });
+  }
+
+  @Test
+  void log_withholdsDataWhoseJsonShowsASecret() throws Exception {
+    // given a secret that a list's JSON form shows, though its elements and toString() don't
+    var definition = getInboundConnectorDefinition(Map.of("creds", "secrets.CREDS"));
+    var context = contextWithSecrets(Map.of("CREDS", "[\"alice\",\"p@ss\"]"), definition);
+
+    // when
+    context.log(activity ->
+        activity
+            .withSeverity(Severity.INFO)
+            .withMessage("received")
+            .withData(Map.of("credentials", List.of("alice", "p@ss"))));
+
+    // then the data is withheld, so the JSON the activity endpoints publish doesn't show it
+    var logs =
+        activityLogRegistry.getLogs(ExecutableId.fromDeduplicationId(definition.deduplicationId()));
+    assertThat(logs)
+        .singleElement()
+        .satisfies(log -> {
+          assertThat(log.data().toString()).contains("withheld");
+          assertThat(mapper.writeValueAsString(log.data())).doesNotContain("p@ss");
+        });
+  }
+
   private InboundConnectorContextImpl contextWithSecrets(
       Map<String, String> secrets, ValidInboundConnectorDetails definition) {
     var provider =
