@@ -173,7 +173,7 @@ limitations under the License.</license.inlineheader>
          Ref: https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m -->
     <version.opentelemetry>1.68.0</version.opentelemetry>
 
-    <version.microsoft-graph>6.74.0</version.microsoft-graph>
+    <version.microsoft-graph>6.75.0</version.microsoft-graph>
     <version.microsoft-kiota-abstraction>1.11.0</version.microsoft-kiota-abstraction>
     <version.microsoft-graph-core>3.6.6</version.microsoft-graph-core>
     <version.azure-identity>1.19.0</version.azure-identity>
