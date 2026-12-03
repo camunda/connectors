@@ -14,8 +14,9 @@ does not depend on Spring.
 - `AgentConfiguration`: the configuration of one handler invocation (chat model, prompts, memory,
   limits, events, response and tools).
 - `Message` with `SystemMessage`, `UserMessage`, `AssistantMessage` and `ToolCallResultMessage`, and
-  `Content` with `TextContent`, `DocumentContent`, `ObjectContent`, `ReasoningContent` and
-  `ProviderContent`.
+  `Content` with `TextContent`, `DocumentContent`, `ObjectContent`, `ReasoningContent`,
+  `AgentDocumentContent` and `ProviderContent`. `AgentDocumentContent` is the stored block of a document in a tracked
+  conversation. The agent turns it into a handle before the model call, so a provider never receives it.
 - `ToolDefinition`, `GatewayToolDefinition`, `ToolCall`, `ToolCallResult` and `ToolCallResultContent`.
   `ToolKind` tells whether a tool is a BPMN element of the process or a runtime tool. `DocumentParameter` is a
   parameter of a tool input schema that carries a document (`ToolDefinition.documentParameters()`).

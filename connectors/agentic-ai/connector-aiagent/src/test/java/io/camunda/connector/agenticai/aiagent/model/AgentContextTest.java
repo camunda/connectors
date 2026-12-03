@@ -18,7 +18,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
@@ -39,6 +38,7 @@ import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 
 class AgentContextTest {
+
   private static final AgentContext EMPTY_CONTEXT = AgentContext.empty();
 
   private final ObjectMapper objectMapper = new ObjectMapper();
@@ -275,40 +275,29 @@ class AgentContextTest {
 
   @Test
   void anAgentInstanceWithTheDocumentsFeatureTracksItsDocuments() {
-    final var documents =
-        AgentDocuments.of(
-            List.of(
-                new AgentDocument(
-                    AgentDocumentId.of("doc-1"),
-                    AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID),
-                    new CamundaDocumentReferenceModel("in-memory", "doc-1", null, null))));
-    final var tracking =
-        AgentContext.builder()
-            .features(List.of(AgentFeatures.DOCUMENTS))
-            .documents(documents)
-            .build();
-
-    assertThat(tracking.documentHandling()).isEqualTo(new DocumentHandling.Tracked(documents));
-    assertThat(AgentContext.empty().documentHandling()).isEqualTo(new DocumentHandling.Untracked());
     assertThat(
-            AgentContext.empty()
-                .withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS))
-                .documentHandling())
-        .isEqualTo(new DocumentHandling.Untracked());
+            AgentContext.empty().withFeatures(List.of(AgentFeatures.DOCUMENTS)).tracksDocuments())
+        .isTrue();
     assertThat(
             AgentContext.empty()
                 .withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON)
-                .documentHandling())
-        .isEqualTo(new DocumentHandling.Tracked(AgentDocuments.empty()));
+                .tracksDocuments())
+        .isTrue();
+    assertThat(AgentContext.empty().tracksDocuments()).isFalse();
+    assertThat(
+            AgentContext.empty()
+                .withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS))
+                .tracksDocuments())
+        .isFalse();
   }
 
   @Test
-  void theDocumentHandlingIsNotPersisted() throws JsonProcessingException {
+  void whetherTheAgentInstanceTracksItsDocumentsIsNotPersisted() throws JsonProcessingException {
     final var serialized =
         objectMapper.writeValueAsString(
             AgentContext.builder().features(List.of(AgentFeatures.DOCUMENTS)).build());
 
-    assertThat(serialized).doesNotContain("documentHandling").doesNotContain("Tracked");
+    assertThat(serialized).doesNotContain("tracksDocuments");
   }
 
   @Test

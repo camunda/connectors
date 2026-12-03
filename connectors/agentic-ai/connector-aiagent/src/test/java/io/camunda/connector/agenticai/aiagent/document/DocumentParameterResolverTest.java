@@ -395,6 +395,28 @@ class DocumentParameterResolverTest {
   }
 
   @Test
+  void rejectsNoCallWhoseDocumentParametersResolve() {
+    final var call = new ToolCall("call", "upload", Map.of("doc", firstHandle));
+
+    assertThat(resolver.rejection(agentContext(), definition("upload", object("doc", DOC)), call))
+        .isEmpty();
+  }
+
+  @Test
+  void rejectsACallWithAnInvalidDocumentParameterWithTheProblemsTheModelReads() {
+    final var call =
+        new ToolCall(
+            "call",
+            "upload-many",
+            Map.of("docs", List.of(handle(AgentDocumentId.of("a")), "not a handle")));
+
+    assertThat(
+            resolver.rejection(
+                agentContext(), definition("upload-many", object("docs", array(DOC))), call))
+        .contains(unknownId("docs[0]", "a") + " " + notAHandle("docs[1]"));
+  }
+
+  @Test
   void failsToResolveTheArgumentsOfACallWithAnInvalidDocumentParameter() {
     final var call =
         new ToolCall("call", "upload", Map.of("doc", handle(AgentDocumentId.of("nope"))));
@@ -431,17 +453,6 @@ class DocumentParameterResolverTest {
     final var result = resolveProcess(agentContext(), call);
 
     assertThat(result).isEqualTo(new Resolution.Resolved(call.arguments()));
-  }
-
-  @Test
-  void anAgentInstanceWithoutTheDocumentsFeatureHasNoDocumentParameters() {
-    final var call = new ToolCall("call", "upload", Map.of("doc", "bogus"));
-    final var withoutDocuments = agentContext().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS));
-
-    assertThat(resolveProcess(withoutDocuments, call))
-        .isEqualTo(new Resolution.Resolved(call.arguments()));
-    assertThat(resolver.resolve(withoutDocuments, definition("upload", object("doc", DOC)), call))
-        .isEqualTo(new Resolution.Resolved(call.arguments()));
   }
 
   @Test

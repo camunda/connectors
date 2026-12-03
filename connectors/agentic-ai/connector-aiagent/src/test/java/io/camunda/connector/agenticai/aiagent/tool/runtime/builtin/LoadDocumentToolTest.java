@@ -10,12 +10,13 @@ import static io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext.w
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch;
-import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.agent.TurnInput;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
@@ -65,7 +66,8 @@ import org.junit.jupiter.api.Test;
 class LoadDocumentToolTest {
 
   private static final AgentConfiguration CONFIGURATION =
-      new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null);
+      new AgentConfiguration(
+          TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
 
   private static final AgentContext WITH_DOCUMENTS =
       AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
@@ -74,9 +76,9 @@ class LoadDocumentToolTest {
   private final LoadDocumentTool tool = new LoadDocumentTool();
   private final RuntimeTools runtimeTools =
       new RuntimeTools(List.of(tool), objectMapper, new DocumentParameterResolver(objectMapper));
-  private final LocalToolCallExecutor executor =
-      new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer());
-  private final ToolCallResultsInputBuilder inputBuilder = new ToolCallResultsInputBuilder();
+  private final LocalToolCallExecutor executor = new LocalToolCallExecutor(runtimeTools);
+  private final DocumentHandlingResolver documentHandlingResolver =
+      TestDocuments.documentHandlingResolver();
 
   private static ObjectMapper objectMapperFor(CamundaDocumentStore store) {
     final var copy = ConnectorsObjectMapperSupplier.getCopy();
@@ -241,9 +243,14 @@ class LoadDocumentToolTest {
   private Run run(List<AgentDocument> entries, ToolCall call) {
     final var agentContext = WITH_DOCUMENTS.withDocuments(AgentDocuments.of(entries));
     final var batchEntries =
-        executor.execute(withConfiguration(CONFIGURATION), agentContext, List.of(call));
+        executor.execute(
+            withConfiguration(CONFIGURATION),
+            agentContext,
+            documentHandlingResolver.resolve(agentContext),
+            List.of(call));
     final var batch = ToolCallBatch.of(List.of(call)).withEntries(batchEntries);
-    final var input = inputBuilder.build(agentContext, batch);
+    final var input =
+        documentHandlingResolver.resolve(agentContext).toolCallResultsInput(agentContext, batch);
     return new Run(batchEntries.getFirst(), input);
   }
 }

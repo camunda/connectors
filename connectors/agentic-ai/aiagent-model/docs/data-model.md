@@ -13,7 +13,7 @@ features of its execution when its context is created at its first job (`AgentIn
 `AgentExecutionContext.newInstanceFeatures()`). The v2 connectors give `runtimeTools`, and `documents` when the element has *Use document references* selected (`data.documents.references`). The
 deprecated v1 connectors give no feature. The features are `runtimeTools` (`AgentFeatures.RUNTIME_TOOLS`, the runtime tool
 facility) and `documents` (`AgentFeatures.DOCUMENTS`, the agent documents); a feature is read with
-`AgentContext.supports(String)`, and the document handling of the instance with `AgentContext.documentHandling()`.
+`AgentContext.supports(String)`, and whether the instance tracks its documents with `AgentContext.tracksDocuments()`.
 A context that exists without `features` belongs to an instance created before the features, or by a v1 connector, and
 never gets features added later, so its behavior stays as it was created. The reasons are in [ADR 016](../../docs/adr/016-runtime-tools.md)
 and [ADR 018](../../docs/adr/018-document-flow.md); in short, an instance without
@@ -43,12 +43,16 @@ replaced through `AgentContext.documents()` and `withDocuments(...)`. `origin` i
 connector SDK (`DocumentReferenceModel`), in the JSON the standard `DocumentSerializer` emits; the model module depends
 on the SDK for it. The file name, content type and size shown in handles are read from it
 (`AgentDocument.Descriptors.of(reference)`), never stored. `AgentDocument.toDocument(DocumentFactory)` restores the live document.
+A document enters the conversation of an agent instance with the `documents` feature through
+`AgentDocument.ingest(documents, origin)`, for the user prompt, an event and the results of process tools and runtime
+tools alike: it fails with an `UnsupportedDocumentReferenceException` that names the kind of the first document that is not
+a Camunda document and the place of the origin, and otherwise returns the agent documents to register, in order.
 `AgentDocuments` is immutable and insertion-ordered, the first registration of an id wins and a known id is never
 replaced; `register(Document, AgentDocumentOrigin)` and `register(List<AgentDocument>)` return the collection that holds the
 documents. Registering a document whose id belongs to a different document, one the agent knows or one of the same batch,
 fails with an `AgentDocumentIdCollisionException` and a document that is not a Camunda document with an
-`UnsupportedDocumentReferenceException`; the request handler turns them into `DOCUMENT_ID_COLLISION` and
-`UNSUPPORTED_DOCUMENT_REFERENCE` ([Error Codes](../../connector-aiagent/docs/error-codes.md)). Because it rides in `agentContext`, it is
+`UnsupportedDocumentReferenceException`. Both are `ConnectorException`s that fail the job with their code (`ERROR_CODE`),
+`DOCUMENT_ID_COLLISION` and `UNSUPPORTED_DOCUMENT_REFERENCE` ([Error Codes](../../connector-aiagent/docs/error-codes.md)). Because it rides in `agentContext`, it is
 independent of the conversation store and the context window. The persisted conversation is not self-contained: the
 content of a document comes from the agent documents when the conversation is windowed, so replaying a conversation needs
 the agent documents of the same `agentContext`; both are written by the same job completion. They are never pruned. A
@@ -60,18 +64,22 @@ of a document is an `AgentDocumentId` (`aiagent.model.document`, persisted as a 
 connector runtime rejects (see the schema versions under
 [ToolCallResultContent](#toolcallresultcontent-persisted-tool-call-result-content)).
 
-**Document handling.** `AgentContext.documentHandling()` is the sealed `DocumentHandling` of the agent instance,
-derived from the `documents` feature and not persisted: `Untracked`, or `Tracked(AgentDocuments)`. The composer, the
-tool call results input builder, the document expander, the history mapper and the agent instance client match both
-variants exhaustively; none of them reads the feature or takes a `boolean`.
+**Document handling.** `AgentContext.tracksDocuments()` tells whether the agent instance tracks its documents. It
+is derived from the `documents` feature and not persisted. The request handler resolves the `DocumentHandling` of the
+instance once per job (`DocumentHandlingResolver.resolve` in `connector-aiagent`). The handling checks the tools offered
+in the job: an instance that does not track its documents takes no document, so the job fails for an offered tool with
+a document parameter. The composer, the local tool call executor, the input of the tool call results and the expansion
+before the model call use the handling. The history mapper, an entry point of its own, decides once for each message it
+maps, on the `tracksDocuments` of the `HistoryDocuments` of the job. None of the others reads the feature or takes a
+`boolean`.
 
 ## Document type naming
 
 A type of the agent document registry carries the `AgentDocument` prefix: the entry, a part of one entry, the list of
 entries, and a failure about an entry (`AgentDocument`, `AgentDocumentId`, `AgentDocumentOrigin`, `AgentDocumentHandle`,
 `AgentDocumentContent`, `AgentDocuments`, `AgentDocumentIdCollisionException`, `UnexpandedAgentDocumentException`). A
-type for any document of the SDK or for a setting of the instance keeps the `Document` prefix (`DocumentContent`,
-`DocumentHandling`, `DocumentDelivery`). A class that does work is named by its task (`DocumentExpander`,
+type for any document of the SDK or for a setting of the instance and its behavior keeps the `Document` prefix
+(`DocumentContent`, `DocumentHandling`, `DocumentDelivery`). A class that does work is named by its task (`DocumentExpander`,
 `DocumentRestorer`), and a type of another concept by that concept (`HistoryDocuments`). The word "handle" is the JSON
 object the model reads (`AgentDocumentHandle`), never the SDK `DocumentReference`.
 
@@ -137,12 +145,12 @@ that tracks its documents: the `AgentDocumentId` and a `delivery`, `reference` o
 `metadata`). The file name, content type and size the model reads are those of the agent document of the
 id: `AgentDocumentHandle.of(agentDocuments, id)` builds the handle the model sees. A document that is a whole tool result is
 persisted as such a block, which is rendered as its handle (`ToolCallResultContent.withDocumentsAsReferences`).
-`DocumentExpander.expand` expands it before a request is built (see [Conversation Memory](../../connector-aiagent/docs/conversation-memory.md#agentconversation-conversationsnapshot--messagewindowfilter)): in a user message to the handle text and, with the
+`DocumentExpander.expand` expands it before a request is built, for an agent instance with the `documents` feature (see [Conversation Memory](../../connector-aiagent/docs/conversation-memory.md#agentconversation-conversationsnapshot--messagewindowfilter)): in a user message to the handle text and, with the
 delivery `content`, the document content; in a tool result to the handle text of the document. Only the agent sets the block.
 
 `DocumentContent` and `AgentDocumentContent` follow one rule: a new document is a `DocumentContent` (the live document of
 the connector SDK), at the input boundaries (the user prompt, events, the results of process tools, a runtime tool that
-returns a new document), everywhere for an `Untracked` instance, and as the only document block a provider sees after the
+returns a new document), everywhere for an instance that does not track its documents, and as the only document block a provider sees after the
 expansion; a known document is an `AgentDocumentContent`. The content for the model comes only from the agent, through
 the delivery, never from a block a tool authors. An `AgentDocumentContent` never reaches a provider: every provider
 content converter fails with an `UnexpandedAgentDocumentException` (an `IllegalStateException`, in

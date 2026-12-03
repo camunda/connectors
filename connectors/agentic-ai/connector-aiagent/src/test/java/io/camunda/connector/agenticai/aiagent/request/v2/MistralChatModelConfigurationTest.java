@@ -140,6 +140,7 @@ class MistralChatModelConfigurationTest {
     assertThat(((MistralApiBackend) mistral.mistral().backend()).mistral().apiKey())
         .isEqualTo("sk-test-123");
     final MistralParameters parameters = mistral.mistral().parameters();
+    assertThat(parameters).isNotNull();
     assertThat(parameters.effort()).isEqualTo(MistralEffort.HIGH);
     assertThat(parameters.maxTokens()).isEqualTo(512);
     assertThat(parameters.temperature()).isEqualTo(0.5);

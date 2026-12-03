@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -81,7 +82,8 @@ class ToolCallResultTest {
   void aCancelledResultIsInterruptedAndNotFlagged() {
     ToolCallResultContent result =
         ToolCallResultContent.from(
-            ToolCallResult.forCancelledToolCall("call-1", "search", OffsetDateTime.now()));
+            ToolCallResult.forCancelledToolCall(
+                "call-1", "search", OffsetDateTime.now(ZoneId.systemDefault())));
 
     assertThat(result.properties()).isEqualTo(Map.of(ToolCallResult.PROPERTY_INTERRUPTED, true));
     assertThat(result.isToolCallError()).isFalse();

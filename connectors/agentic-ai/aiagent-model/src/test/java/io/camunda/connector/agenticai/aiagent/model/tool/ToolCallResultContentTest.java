@@ -26,6 +26,7 @@ import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -231,8 +232,9 @@ class ToolCallResultContentTest {
     void aCallWithoutRejectionIsNotAccepted() {
       ToolCall toolCall = new ToolCall("call-1", "search", Map.of());
 
-      assertThatThrownBy(
-              () -> ToolCallResultContent.forRejectedToolCall(toolCall, OffsetDateTime.now()))
+      assertThatThrownBy(() ->
+              ToolCallResultContent.forRejectedToolCall(
+                  toolCall, OffsetDateTime.now(ZoneId.systemDefault())))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("The tool call 'call-1' is not rejected");
     }

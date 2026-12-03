@@ -150,6 +150,18 @@ public class GenerateElementTemplate {
   private static final String ACCOUNT_URL_PATTERN_MESSAGE =
       "Enter an https:// URL without a path, query or trailing slash.";
 
+  /**
+   * A whole {@code camunda.secrets.<name>} reference, the only secret syntax the runtime resolves
+   * in a credential. Credential forms offer it for every field, so the credential's account URL
+   * accepts it besides a literal URL. The name characters match the runtime's {@code
+   * SecretReferenceUtil}.
+   */
+  private static final String SECRET_REFERENCE_PATTERN = "camunda\\.secrets\\.[A-Za-z0-9_-]+";
+
+  private static final String CREDENTIAL_ACCOUNT_URL_PATTERN_MESSAGE =
+      "Enter an https:// URL without a path, query or trailing slash, or a secret reference"
+          + " camunda.secrets.NAME.";
+
   private static final PropertyCondition NO_CREDENTIAL = new IsEmpty(CREDENTIAL_CHOOSER_ID, true);
   private static final PropertyCondition CREDENTIAL_CHOSEN =
       new IsEmpty(CREDENTIAL_CHOOSER_ID, false);
@@ -686,7 +698,8 @@ public class GenerateElementTemplate {
                         .notEmpty(true)
                         .pattern(
                             new PropertyConstraints.Pattern(
-                                "^" + ACCOUNT_URL_PATTERN + "$", ACCOUNT_URL_PATTERN_MESSAGE))
+                                "^(" + ACCOUNT_URL_PATTERN + "|" + SECRET_REFERENCE_PATTERN + ")$",
+                                CREDENTIAL_ACCOUNT_URL_PATTERN_MESSAGE))
                         .build())
                 .feel(FeelMode.disabled)
                 .build(),

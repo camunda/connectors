@@ -5,7 +5,7 @@
 `ChatModel` (`aiagent/api/chatmodel/ChatModel.java`) is the provider SPI: an `AutoCloseable` exposing a
 single `ChatResult execute(ChatRequest request)`. `ChatRequest` bundles the `AgentExecutionContext` and
 the windowed `ConversationSnapshot` (`BaseAgentRequestHandler` builds the snapshot via
-`documentExpander.expand(conversation.window(agentConfiguration.contextWindowSize()), documentHandling, documentFactory)`
+`documentHandling.forModel(conversation.window(agentConfiguration.contextWindowSize()), agentContext, documentFactory)`
 with the document handling of the instance and the document factory of the job). `ChatResult` is a sealed `Completed |
 Continuation`, each carrying the produced `AssistantMessage` and `AgentMetrics` for that one round-trip:
 - **`Completed`** — the round-trip finished the agent's turn; no further model call is needed for it.
@@ -16,7 +16,14 @@ A `ChatModel` instance serves a single agent request across all of its continuat
 resolved and closed per request (try-with-resources) via `ChatModelRegistry`, so a provider may hold
 per-invocation resources without a shared singleton lifecycle. A `ChatModelFactory`
 (`aiagent/api/chatmodel/ChatModelFactory.java`) exposes `supports(ChatModelConfiguration)` and
-`create(ChatModelConfiguration)`.
+`create(ChatModelConfiguration)`. A factory that creates an HTTP client MUST apply the configured
+proxy support, so that the client honors the `CONNECTOR_HTTP_PROXY_*` and `CONNECTOR_HTTPS_PROXY_*`
+settings, and the `CONNECTOR_HTTP_PLAIN_PROXY_*` and `CONNECTOR_HTTPS_PLAIN_PROXY_*` settings when
+they are configured. JDK HTTP clients cannot use proxies that run on https, so they need the plain
+proxy variables. Use `AgenticAiHttpProxySupport` (module `agentic-ai-common`) for JDK and OkHttp
+clients, `AwsSdkHttpProxySupport` for AWS SDK clients, `AzureHttpProxySupport` for Azure SDK clients
+and `ChatModelHttpProxySupport` for LangChain4j. `ProxySupportArchTest` enforces this for the
+providers in this repository.
 
 The tool call results in the snapshot can be flagged as tool call errors. A provider that has an error field for tool
 results may map `ToolCallResultContent.isToolCallError()` to it. A provider without one sends the content.
