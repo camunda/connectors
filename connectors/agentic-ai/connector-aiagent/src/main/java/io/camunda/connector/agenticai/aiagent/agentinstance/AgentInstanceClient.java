@@ -50,10 +50,10 @@ public interface AgentInstanceClient {
    * Records the start of a turn: moves the agent instance to {@code THINKING} and appends its input
    * messages, as {@code inputHistoryView} shows them (e.g. a user message, or tool call results
    * correlated against {@code previousTurn}'s tool calls), to the conversation history in a single
-   * batched, lease-fenced update. Also brings the agent instance's recorded system prompt and tool
-   * list up to date whenever {@code configuration} differs from what was in effect for {@code
-   * previousTurn}. Silently skips when {@code agentInstanceKey} is {@code null} (e.g. agents that
-   * pre-date the agent-instance feature).
+   * batched update, fenced against a superseded job activation. Also brings the agent instance's
+   * recorded system prompt and tool list up to date whenever {@code configuration} differs from
+   * what was in effect for {@code previousTurn}. Silently skips when {@code agentInstanceKey} is
+   * {@code null} (e.g. agents that pre-date the agent-instance feature).
    *
    * @param inputHistoryView the history view of the input messages of {@code turn}, the content the
    *     history shows for each of them, in order; the client writes it as it is
