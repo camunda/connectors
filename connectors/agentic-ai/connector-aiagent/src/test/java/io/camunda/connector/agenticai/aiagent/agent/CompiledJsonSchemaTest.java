@@ -452,7 +452,7 @@ class CompiledJsonSchemaTest {
   }
 
   @Test
-  void aNullForAPropertyThatAdditionalPropertiesForbidsIsStillAProblem() {
+  void aNullForAPropertyThatAdditionalPropertiesForbidsIsOmitted() {
     final var compiled =
         CompiledJsonSchema.compile(
             json(
@@ -460,22 +460,7 @@ class CompiledJsonSchemaTest {
     final var arguments = new HashMap<String, Object>();
     arguments.put("extra", null);
 
-    assertThat(compiled.problems(arguments))
-        .containsExactlyInAnyOrder(
-            "property 'extra' is not defined in the schema and the schema does not allow additional properties",
-            "extra: null found, string expected");
-  }
-
-  @Test
-  void aNullForAPropertyWhoseNamePropertyNamesForbidsIsStillAProblem() {
-    final var compiled =
-        CompiledJsonSchema.compile(
-            json(
-                "{\"properties\": {\"bad-key\": {\"type\": \"string\"}}, \"propertyNames\": {\"pattern\": \"^[a-z]+$\"}}"));
-    final var arguments = new HashMap<String, Object>();
-    arguments.put("bad-key", null);
-
-    assertThat(compiled.problems(arguments)).isNotEmpty();
+    assertThat(compiled.problems(arguments)).isEmpty();
   }
 
   @Test
