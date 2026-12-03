@@ -467,6 +467,18 @@ class CompiledJsonSchemaTest {
   }
 
   @Test
+  void aNullForAPropertyWhoseNamePropertyNamesForbidsIsStillAProblem() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"properties\": {\"bad-key\": {\"type\": \"string\"}}, \"propertyNames\": {\"pattern\": \"^[a-z]+$\"}}"));
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("bad-key", null);
+
+    assertThat(compiled.problems(arguments)).isNotEmpty();
+  }
+
+  @Test
   void documentedLimitANullThatOnlyAnAnyOfAlternativeAllowsIsOmitted() {
     final var compiled =
         CompiledJsonSchema.compile(

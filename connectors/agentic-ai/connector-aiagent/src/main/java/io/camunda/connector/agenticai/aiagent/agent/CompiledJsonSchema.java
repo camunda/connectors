@@ -76,10 +76,11 @@ final class CompiledJsonSchema {
    * a {@code null} for an optional parameter is no problem, a {@code null} that the schema allows
    * stays, and a {@code null} for a required parameter that does not allow it is a missing required
    * property. A {@code null} that the check also reports as a forbidden additional property of its
-   * object stays, so it remains a problem. The omission does not look into the alternatives of
-   * {@code anyOf}, {@code oneOf} or {@code allOf}: it also removes a {@code null} that only a
-   * failing alternative reports, so a {@code null} that another alternative allows for a required
-   * parameter is a missing required property. The arguments do not change.
+   * object, or as a property name that {@code propertyNames} does not allow, stays, so it remains a
+   * problem. The omission does not look into the alternatives of {@code anyOf}, {@code oneOf} or
+   * {@code allOf}: it also removes a {@code null} that only a failing alternative reports, so a
+   * {@code null} that another alternative allows for a required parameter is a missing required
+   * property. The arguments do not change.
    *
    * @return the problems as texts, one per path in the order that the validator finds them, such as
    *     {@code report.files[1]: integer found, string expected}, or an empty list when the
@@ -112,18 +113,19 @@ final class CompiledJsonSchema {
       final var location = error.getInstanceLocation();
       if (error.getInstanceNode().isNull()
           && arguments.at(location.getParent().toString()) instanceof ObjectNode object
-          && !isForbiddenAdditionalProperty(location, errors)) {
+          && !isForbiddenProperty(location, errors)) {
         removed |= object.remove(location.getName(location.getNameCount() - 1)) != null;
       }
     }
     return removed;
   }
 
-  private static boolean isForbiddenAdditionalProperty(NodePath location, List<Error> errors) {
+  private static boolean isForbiddenProperty(NodePath location, List<Error> errors) {
     final var name = location.getName(location.getNameCount() - 1);
     return errors.stream()
         .anyMatch(error ->
-            KeywordType.ADDITIONAL_PROPERTIES.getValue().equals(error.getKeyword())
+            (KeywordType.ADDITIONAL_PROPERTIES.getValue().equals(error.getKeyword())
+                    || KeywordType.PROPERTY_NAMES.getValue().equals(error.getKeyword()))
                 && location.getParent().equals(error.getInstanceLocation())
                 && name.equals(error.getProperty()));
   }
