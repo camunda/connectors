@@ -1,11 +1,11 @@
 ---
 name: test-connector
-description: Use when a connector needs to be tested. Verifies with a canary BPMN that the local connectors runtime is running with the Vault secrets, then deploys and runs the BPMN for the requested test.
+description: Use when a connector needs to be tested. Makes sure the local connectors runtime is running with the Vault secrets (starting it if not), then deploys and runs the BPMN for the requested test.
 ---
 
 # Test a connector with real secrets
 
-Never ask for, read or print secret values. Never run `scripts/runtime-with-secrets.sh` yourself and never read the runtime's `/proc/<pid>/environ`. The developer starts the runtime.
+Never ask for, read or print secret values. Never read the runtime's `/proc/<pid>/environ`. If the runtime is not up, you start it with `scripts/runtime-with-secrets.sh` (step 1); never print or read anything from it except its status lines.
 
 ## 0. Look up the connector in the table
 
@@ -19,30 +19,24 @@ Read `docs/how-to-test-a-connector.md` and find the row of the requested connect
 
 The table is read-only for this skill. Never edit it.
 
-## 1. Verify the setup with the canary
+## 1. Make sure the runtime is up
 
-The only proof that the runtime has the secrets is a run that uses one, so deploy and run `canary.bpmn` (next to this file) first. Use `rtk proxy curl` if a hook rewrites curl output.
+Use `rtk proxy curl` if a hook rewrites curl output. Skip this step for tests that need no secrets and no connector runtime.
 
-- Deploy: `curl -s -X POST localhost:8080/v2/deployments -F "resources=@.agents/skills/test-connector/canary.bpmn"`
-- Start: `POST localhost:8080/v2/process-instances` with `{"processDefinitionId":"secret-canary"}`
-- Wait about 10 seconds, then read the instance state and incidents from `/v2/process-instances/search` and `/v2/incidents/search`.
-
-The canary calls the Beeceptor gate `https://camunda.proxy.beeceptor.com/verify-local-runtime-with-secrets` with `X-Api-Key: {{secrets.VERIFY_SETUP_VERIFY}}`. The gate returns 202 only for the right value, and Beeceptor answers 200 for everything else. The task's `errorExpression` raises `SECRET_GATE_REJECTED` unless the status is exactly 202, which becomes an incident.
-
-**If the instance is `COMPLETED`**, say only "Setup is fine" (no instance key, no gate or secret details). Then continue with step 2.
-
-**If it fails** (the engine or runtime is not reachable, the instance has an incident, or a secret is unresolved), tell the developer to start the IntelliJ run configuration **"LocalConnectorRuntime with secrets"** and approve the Vault login in the browser. Then ask them to tell you when the runtime is up, and run the canary again. Cancel the failed canary instance first: `POST /v2/process-instances/<key>/cancellation`. Add one hint if it fits the error:
-- Engine unreachable or its partition unhealthy: the local Camunda distribution must be running without OIDC first.
-- `SECRET_GATE_REJECTED`: the runtime lacks the right `VERIFY_SETUP_VERIFY`, or the Beeceptor gate rule is missing.
-
-Gate setup, once, in the Beeceptor dashboard for `camunda`: a mock rule for `GET /verify-local-runtime-with-secrets` with header `X-Api-Key` equal to the value of `VERIFY_SETUP_VERIFY` returns 202. The developer sets the expected value there. Never ask for it.
+- Engine: `curl -s localhost:8080/v2/topology` must answer. If not, the local Camunda distribution must be running without OIDC first. Tell the developer to start it and stop; the script cannot fix this.
+- Runtime: `curl -s localhost:8085/actuator/health` must report `UP`. If it does, continue with step 2. Do not use `pgrep` for this, it matches its own shell.
+- If the runtime is not running, start it yourself:
+  1. Run `scripts/runtime-with-secrets.sh` with Bash `run_in_background: true`. Never read its output file beyond checking for errors like `Missing tool` or `No secrets found`.
+  2. Tell the developer once: "Starting the runtime with Vault secrets. Approve the Vault login in the browser." The script opens it and waits for them.
+  3. Poll (Monitor with an until-loop, or a short sleep loop) until `.available-secrets.md` is newer than the start time and the runtime answers on `localhost:8085/actuator/health`, for up to about 5 minutes. It takes longer if Maven has to compile. On timeout, ask the developer whether they completed the login.
+- A runtime that is already running may lack the secrets (started without the script). If step 3 ends in an incident like `Secret with name '...' is not available`, ask the developer to stop that runtime, start a fresh one as above, cancel the failed instance and run the test once more. Do not loop.
 
 ## 2. Build the BPMN
 
 - Use only names listed in `.available-secrets.md`, as `{{secrets.NAME}}`. If a needed secret is missing, tell the developer to add it to Vault and restart the runtime.
 - Take the task type and input names from the connector's element template under `connectors/**/element-templates/`.
 - Keep `resultExpression` to non-sensitive fields, like a status code, so responses that echo credentials are not stored.
-- The BPMN must open in Camunda Modeler. Use `canary.bpmn` as the structural model and always include:
+- The BPMN must open in Camunda Modeler. Always include:
   - the `bpmn`, `bpmndi`, `dc`, `di` and `zeebe` namespaces;
   - a `bpmndi:BPMNDiagram` with a `BPMNShape` (`dc:Bounds`) for every start/end event, task and gateway, and a `BPMNEdge` (two or more `di:waypoint`) for every sequence flow. Without it the Modeler cannot draw the file. Lay elements out left to right with about 50px between them;
   - `bpmn:incoming` and `bpmn:outgoing` on every element for each of its flows, in the order `extensionElements`, `incoming`, `outgoing`;
@@ -54,7 +48,7 @@ Gate setup, once, in the Beeceptor dashboard for `camunda`: a mock rule for `GET
 
 ## 3. Deploy and run
 
-Deploy and start it the same way as the canary, then check state, incidents and variables with the `/v2/process-instances/search`, `/v2/incidents/search` and `/v2/variables/search` endpoints.
+Deploy it with `curl -s -X POST localhost:8080/v2/deployments -F "resources=@<file>"`, start it with `POST localhost:8080/v2/process-instances` and `{"processDefinitionId":"<id>"}`, wait about 10 seconds, then check state, incidents and variables with the `/v2/process-instances/search`, `/v2/incidents/search` and `/v2/variables/search` endpoints.
 
 ## 4. Report
 
