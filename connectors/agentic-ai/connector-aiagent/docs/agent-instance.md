@@ -174,7 +174,10 @@ See [`agentic-loop.md`](../../docs/architecture/agentic-loop.md#concurrency-chal
 arrived so far as a batched, status-less `update()`, one `TOOL_RESULT` item per result, same mapping
 as above. The handler renders their history view with the same function as the turn start, against the agent documents
 of the job with the documents of the arrived results registered in call order, in memory only, so both writes carry the
-same item. Its iteration key (`previousTurn.iterationKey() + 1`) is best-effort, not authoritative — the
+same item. The one exception is a known limit of [ADR 022](../../docs/adr/022-stored-form-of-documents.md#the-history-view-in-the-core):
+a Camunda document that is new in the batch and that two results return with different metadata shows the metadata of
+its own result in this item, while the start of the turn shows the metadata of the first result in call order. The iteration key of this
+write (`previousTurn.iterationKey() + 1`) is best-effort, not authoritative — the
 batch-complete write's key is. `applyTurnStart` writes these items again once the batch
 completes; the engine deduplicates them by `historyItemId` (camunda/camunda#58792), so no duplicate row remains. See
 [`agentic-loop.md`](../../docs/architecture/agentic-loop.md#what-happens-when-tools-complete) and

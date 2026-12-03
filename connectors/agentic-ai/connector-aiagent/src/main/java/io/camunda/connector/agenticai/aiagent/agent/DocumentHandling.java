@@ -131,8 +131,10 @@ public sealed interface DocumentHandling
    * results of the {@link #historyView} of one tool call result message with {@code results},
    * against {@code agentContext} with {@code documents} registered in memory, in the order of
    * {@code results}. The view of each result equals the result item that the start of the turn
-   * writes for it; the messages the handling adds for the history are written only at the start of
-   * the turn.
+   * writes for it, with one known limit (ADR 022): a Camunda document that is new in the batch and
+   * that two results return with different metadata shows the metadata of its own result here,
+   * while the start of the turn shows the metadata of the first result in call order. The messages
+   * the handling adds for the history are written only at the start of the turn.
    *
    * @param results the arrived results in their stored form, in call order
    * @param documents the documents of the arrived results, in call order

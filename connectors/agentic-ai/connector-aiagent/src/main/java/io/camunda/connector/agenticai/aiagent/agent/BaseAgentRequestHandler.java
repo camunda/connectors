@@ -222,9 +222,9 @@ public abstract class BaseAgentRequestHandler<
 
   /**
    * Reports the results of {@code arrivedEntries} to agent instance history, in the history view
-   * that the start of the turn writes for them ({@link
-   * DocumentHandling#historyViewOfArrivedResults}). No-ops when empty or when there is no previous
-   * turn to correlate against.
+   * that the start of the turn writes for them, except for the known limit that {@link
+   * DocumentHandling#historyViewOfArrivedResults} names. No-ops when empty or when there is no
+   * previous turn to correlate against.
    */
   private void reportArrivedToolCallResults(
       C executionContext,
