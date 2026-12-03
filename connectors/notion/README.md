@@ -30,8 +30,13 @@ content and comments to pages. It has no runtime code: it runs as the
 - On this version, Query data source and Search return only each page's title unless the request
   lists the properties to return. Both operations have a **Properties to return** field, a FEEL
   list of property names or IDs. The REST connector's query parameter map cannot repeat a
-  parameter, so the template appends `filter_properties` once per property to the path, escaping
-  `%`, `&`, `+` and `#` in names. Get page always returns every property.
+  parameter, so the template appends `filter_properties` once per property to the path. FEEL has no
+  URL encoding function, so a chain of `replace` calls percent-encodes `%`, `&`, `+`, `#` and every
+  character that `URI.create` rejects: the runtime's host validation parses the URL with it. Get
+  page always returns every property.
+- Property IDs work as Notion returns them, already URL-encoded (`F%7D%7Bp`). The template encodes
+  the `%` again, and Notion matches the ID either way (checked live on Query data source and
+  Search).
 - Databases are queried through a data source ID, not a database ID. Copy it in Notion from the
   database settings under **Manage data sources**, or find it with **Search by title**.
 - Page properties, filters and sorts are FEEL contexts in Notion's JSON format. Empty fields are

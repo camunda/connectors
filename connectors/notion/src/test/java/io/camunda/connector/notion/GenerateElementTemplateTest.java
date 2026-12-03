@@ -21,6 +21,7 @@ import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeInput;
 import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeTaskDefinition;
 import io.camunda.connector.generator.dsl.PropertyCondition.Equals;
 import io.camunda.connector.generator.dsl.PropertyCondition.IsEmpty;
+import io.camunda.connector.generator.java.annotation.FeelMode;
 import io.camunda.connector.generator.java.json.ElementTemplateModule;
 import io.camunda.connector.generator.openapi.OpenApiOutboundTemplateGenerator;
 import java.net.URI;
@@ -365,6 +366,16 @@ class GenerateElementTemplateTest {
         .containsAll(rejected)
         .containsAll(List.of((int) '&', (int) '+', (int) '#'))
         .hasSize(rejected.size() + 5); // % is rejected too, and & + # [ ] are not
+  }
+
+  @Test
+  void placeholdersOfFeelFieldsHaveNoEqualsSign() {
+    // Modeler adds the "=" of a FEEL-required field itself, so a placeholder with one asks for
+    // "==".
+    assertThat(template.properties())
+        .filteredOn(p -> p.getFeel() == FeelMode.required && p.getPlaceholder() != null)
+        .hasSize(6)
+        .allSatisfy(p -> assertThat(p.getPlaceholder()).as(p.getId()).doesNotStartWith("="));
   }
 
   @Test

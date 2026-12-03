@@ -811,7 +811,7 @@
         "type" : "simple"
       },
       "tooltip" : "Page properties as a FEEL context, keyed by property name. In a database, set the title property and any others. Under a page, only the title can be set, as <code>{title: {title: [{text: {content: \"...\"}}]}}</code>. See the <a href='https://developers.notion.com/reference/page-property-values' target='_blank'>property value formats</a>.",
-      "placeholder" : "={\n  \"Name\": {title: [{text: {content: \"Onboard \" + employeeName}}]},\n  \"Status\": {status: {name: \"Not started\"}}\n}",
+      "placeholder" : "{\n  \"Name\": {title: [{text: {content: \"Onboard \" + employeeName}}]},\n  \"Status\": {status: {name: \"Not started\"}}\n}",
       "type" : "Text"
     },
     {
@@ -851,7 +851,7 @@
         "type" : "simple"
       },
       "tooltip" : "The properties to change as a FEEL context, keyed by property name. Properties that are left out keep their values. See the <a href='https://developers.notion.com/reference/page-property-values' target='_blank'>property value formats</a>.",
-      "placeholder" : "={\"Status\": {status: {name: \"Done\"}}}",
+      "placeholder" : "{\"Status\": {status: {name: \"Done\"}}}",
       "type" : "Text"
     },
     {
@@ -870,7 +870,7 @@
         "type" : "simple"
       },
       "tooltip" : "Optional <a href='https://developers.notion.com/reference/filter-data-source-entries' target='_blank'>filter</a> as a FEEL context. Leave empty to return all items.",
-      "placeholder" : "={property: \"Status\", status: {equals: \"In progress\"}}",
+      "placeholder" : "{property: \"Status\", status: {equals: \"In progress\"}}",
       "type" : "Text"
     },
     {
@@ -889,7 +889,7 @@
         "type" : "simple"
       },
       "tooltip" : "Optional list of <a href='https://developers.notion.com/reference/sort-data-source-entries' target='_blank'>sorts</a> as a FEEL list.",
-      "placeholder" : "=[{property: \"Due date\", direction: \"ascending\"}]",
+      "placeholder" : "[{property: \"Due date\", direction: \"ascending\"}]",
       "type" : "Text"
     },
     {
@@ -908,7 +908,7 @@
         "type" : "simple"
       },
       "tooltip" : "Names or IDs of the page properties to return, as a FEEL list. Include the title. Leave empty to return only the title of each page. Notion returns an error for a name or ID that is not in the data source.",
-      "placeholder" : "=[\"title\", \"Status\", \"Due date\"]",
+      "placeholder" : "[\"title\", \"Status\", \"Due date\"]",
       "type" : "Text"
     },
     {
@@ -994,7 +994,7 @@
         "type" : "simple"
       },
       "tooltip" : "Names or IDs of the page properties to return, as a FEEL list. Include the title. Leave empty to return only the title of each page. Pages that do not have a property skip it, so one list can name the properties of several data sources. Data source results always hold their full schema.",
-      "placeholder" : "=[\"title\", \"Status\", \"Due date\"]",
+      "placeholder" : "[\"title\", \"Status\", \"Due date\"]",
       "type" : "Text"
     },
     {

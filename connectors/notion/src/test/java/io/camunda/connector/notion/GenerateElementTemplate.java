@@ -594,7 +594,7 @@ public class GenerateElementTemplate {
             .build(),
         properties(
             CREATE_PAGE,
-            "={\n  \"Name\": {title: [{text: {content: \"Onboard \" + employeeName}}]},\n"
+            "{\n  \"Name\": {title: [{text: {content: \"Onboard \" + employeeName}}]},\n"
                 + "  \"Status\": {status: {name: \"Not started\"}}\n}",
             "Page properties as a FEEL context, keyed by property name. In a database, set the"
                 + " title property and any others. Under a page, only the title can be set, as"
@@ -610,7 +610,7 @@ public class GenerateElementTemplate {
             .build(),
         properties(
             UPDATE_PAGE,
-            "={\"Status\": {status: {name: \"Done\"}}}",
+            "{\"Status\": {status: {name: \"Done\"}}}",
             "The properties to change as a FEEL context, keyed by property name. Properties that"
                 + " are left out keep their values. See the <a href='"
                 + PROPERTIES_URL
@@ -623,7 +623,7 @@ public class GenerateElementTemplate {
                     + FILTER_URL
                     + "' target='_blank'>filter</a> as a FEEL context. Leave empty to return all"
                     + " items.")
-            .placeholder("={property: \"Status\", status: {equals: \"In progress\"}}")
+            .placeholder("{property: \"Status\", status: {equals: \"In progress\"}}")
             .build(),
         feelField(
                 QUERY_DATA_SOURCE,
@@ -632,7 +632,7 @@ public class GenerateElementTemplate {
                 "Optional list of <a href='"
                     + SORT_URL
                     + "' target='_blank'>sorts</a> as a FEEL list.")
-            .placeholder("=[{property: \"Due date\", direction: \"ascending\"}]")
+            .placeholder("[{property: \"Due date\", direction: \"ascending\"}]")
             .build(),
         filterProperties(
             QUERY_DATA_SOURCE,
@@ -742,7 +742,7 @@ public class GenerateElementTemplate {
             "Names or IDs of the page properties to return, as a FEEL list. Include the title."
                 + " Leave empty to return only the title of each page. "
                 + note)
-        .placeholder("=[\"title\", \"Status\", \"Due date\"]")
+        .placeholder("[\"title\", \"Status\", \"Due date\"]")
         .group("parameters")
         .binding(new ZeebeInput("filterProperties"))
         .feel(FeelMode.required)
