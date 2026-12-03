@@ -32,7 +32,7 @@ public class A2aSdkClient implements AutoCloseable {
   private final A2aDocumentToPartConverter documentToPartConverter;
   private final A2aSdkObjectConverter sdkObjectConverter;
 
-  public A2aSdkClient(
+  A2aSdkClient(
       Client sdkClient,
       ManagedChannelFactory channelFactory,
       A2aDocumentToPartConverter documentToPartConverter,
