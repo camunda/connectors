@@ -17,6 +17,8 @@ Each step writes its own file `<scratchpad>/connector-quality-check/<connector>/
 
 The step skills write plain bullets (`- 🔴|🟠|🟡 **<title>**: <sentence> (`<file:line>`)` then an indented `Fix:` line). When you merge, turn each bullet into one table row, so every section looks like this:
 
+**Principle: respect the reader's attention. Every sentence should earn its place.** If a sentence does not help the developer decide or act, cut it.
+
 ```
 ## <section name>
 
