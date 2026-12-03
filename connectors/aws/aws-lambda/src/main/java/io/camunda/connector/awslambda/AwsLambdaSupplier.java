@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.awslambda;
 
-import io.camunda.connector.aws.AwsHttpProxySupport;
 import java.net.URI;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
@@ -16,12 +15,9 @@ public class AwsLambdaSupplier {
 
   public LambdaClient awsLambdaService(
       final AwsCredentialsProvider credentialsProvider, final String region) {
-    return AwsHttpProxySupport.fromEnvironment()
-        .configure(
-            LambdaClient.builder()
-                .credentialsProvider(credentialsProvider)
-                .region(Region.of(region)),
-            null)
+    return LambdaClient.builder()
+        .credentialsProvider(credentialsProvider)
+        .region(Region.of(region))
         .build();
   }
 
@@ -29,14 +25,10 @@ public class AwsLambdaSupplier {
       final AwsCredentialsProvider credentialsProvider,
       final String region,
       final String endpoint) {
-    URI endpointOverride = URI.create(endpoint);
-    return AwsHttpProxySupport.fromEnvironment()
-        .configure(
-            LambdaClient.builder()
-                .credentialsProvider(credentialsProvider)
-                .region(Region.of(region))
-                .endpointOverride(endpointOverride),
-            endpointOverride)
+    return LambdaClient.builder()
+        .credentialsProvider(credentialsProvider)
+        .region(Region.of(region))
+        .endpointOverride(URI.create(endpoint))
         .build();
   }
 }

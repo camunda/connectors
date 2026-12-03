@@ -7,12 +7,10 @@
 package io.camunda.connector.slack.outbound;
 
 import com.slack.api.Slack;
-import com.slack.api.SlackConfig;
 import io.camunda.connector.api.annotation.OutboundConnector;
 import io.camunda.connector.api.outbound.OutboundConnectorContext;
 import io.camunda.connector.api.outbound.OutboundConnectorFunction;
 import io.camunda.connector.generator.java.annotation.ElementTemplate;
-import java.util.function.Supplier;
 
 @ElementTemplate(
     engineVersion = "^8.3",
@@ -37,37 +35,19 @@ import java.util.function.Supplier;
     type = "io.camunda:slack:1")
 public class SlackFunction implements OutboundConnectorFunction {
 
-  private final Supplier<Slack> slackFactory;
-  private volatile Slack slack;
+  private final Slack slack;
 
   public SlackFunction() {
-    // built on first use: the runtime creates this function at start-up, and an invalid proxy
-    // variable must fail the Slack requests, not the start
-    this.slackFactory = () -> SlackClients.create(new SlackConfig());
+    this(Slack.getInstance());
   }
 
   public SlackFunction(final Slack slack) {
-    this.slackFactory = () -> slack;
     this.slack = slack;
   }
 
   @Override
   public Object execute(OutboundConnectorContext context) throws Exception {
     final var slackRequest = context.bindVariables(SlackRequest.class);
-    return slackRequest.invoke(slack());
-  }
-
-  private Slack slack() {
-    Slack current = slack;
-    if (current == null) {
-      synchronized (this) {
-        current = slack;
-        if (current == null) {
-          current = slackFactory.get();
-          slack = current;
-        }
-      }
-    }
-    return current;
+    return slackRequest.invoke(slack);
   }
 }

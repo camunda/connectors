@@ -10,8 +10,6 @@ import static java.util.Optional.empty;
 import static java.util.Optional.of;
 import static java.util.Optional.ofNullable;
 
-import io.camunda.connector.http.client.proxy.EnvironmentProxyConfiguration;
-import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connectors.soap.SoapConnectorInput.Authentication;
 import io.camunda.connectors.soap.SoapConnectorInput.Authentication.None;
 import io.camunda.connectors.soap.SoapConnectorInput.Authentication.Signature;
@@ -55,6 +53,7 @@ import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.http.client.ClientHttpRequestFactory;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.oxm.Marshaller;
 import org.springframework.oxm.Unmarshaller;
 import org.springframework.oxm.XmlMappingException;
@@ -75,22 +74,13 @@ public class SpringSoapClient implements SoapClient {
   private static final String SINGLE_CERTIFICATE_PASSWORD = "pw";
 
   private final Supplier<WebServiceClient> webServiceClientFactory;
-  private final ProxyConfiguration proxyConfiguration;
 
   public SpringSoapClient() {
     this(WebServiceClient::new);
   }
 
   public SpringSoapClient(Supplier<WebServiceClient> webServiceClientFactory) {
-    // HttpURLConnection cannot reach a proxy served over TLS, so the PLAIN variables take
-    // precedence
-    this(webServiceClientFactory, EnvironmentProxyConfiguration.withPlainProxySupport());
-  }
-
-  SpringSoapClient(
-      Supplier<WebServiceClient> webServiceClientFactory, ProxyConfiguration proxyConfiguration) {
     this.webServiceClientFactory = webServiceClientFactory;
-    this.proxyConfiguration = proxyConfiguration;
   }
 
   @Override
@@ -147,7 +137,7 @@ public class SpringSoapClient implements SoapClient {
   }
 
   private ClientHttpRequestFactory buildRequestFactory(Integer connectionTimeoutInSeconds) {
-    final var requestFactory = new ProxiedClientHttpRequestFactory(proxyConfiguration);
+    final var requestFactory = new SimpleClientHttpRequestFactory();
     if (connectionTimeoutInSeconds != null && connectionTimeoutInSeconds > 0) {
       requestFactory.setConnectTimeout(connectionTimeoutInSeconds * 1000);
       requestFactory.setReadTimeout(connectionTimeoutInSeconds * 1000);

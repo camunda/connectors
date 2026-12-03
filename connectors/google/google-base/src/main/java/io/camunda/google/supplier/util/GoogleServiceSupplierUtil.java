@@ -6,6 +6,7 @@
  */
 package io.camunda.google.supplier.util;
 
+import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.services.drive.DriveScopes;
 import com.google.auth.Credentials;
@@ -15,6 +16,8 @@ import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.UserCredentials;
 import io.camunda.google.model.Authentication;
 import io.camunda.google.model.AuthenticationType;
+import java.io.IOException;
+import java.security.GeneralSecurityException;
 
 public final class GoogleServiceSupplierUtil {
 
@@ -36,8 +39,6 @@ public final class GoogleServiceSupplierUtil {
       return googleCredentials;
     }
     return UserCredentials.newBuilder()
-        .setHttpTransportFactory(
-            GoogleHttpProxySupport.transportFactory(GoogleHttpProxySupport.environment()))
         .setClientId(auth.oauthClientId())
         .setClientSecret(auth.oauthClientSecret())
         .setRefreshToken(auth.oauthRefreshToken())
@@ -45,6 +46,10 @@ public final class GoogleServiceSupplierUtil {
   }
 
   public static NetHttpTransport getNetHttpTransport() {
-    return GoogleHttpProxySupport.apiTransport(GoogleHttpProxySupport.environment());
+    try {
+      return GoogleNetHttpTransport.newTrustedTransport();
+    } catch (GeneralSecurityException | IOException e) {
+      throw new RuntimeException("An error occurred while creating the HTTP_TRANSPORT", e);
+    }
   }
 }

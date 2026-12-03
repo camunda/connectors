@@ -53,15 +53,6 @@
             <artifactId>element-template-generator-core</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>io.camunda.connector</groupId>
-            <artifactId>http-client</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.camunda.connector</groupId>
-            <artifactId>connector-test-utils</artifactId>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
 
 </project>
