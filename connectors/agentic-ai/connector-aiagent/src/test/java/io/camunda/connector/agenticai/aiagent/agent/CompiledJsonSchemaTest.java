@@ -8,11 +8,14 @@ package io.camunda.connector.agenticai.aiagent.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -38,12 +41,14 @@ class CompiledJsonSchemaTest {
   @Test
   void aRefOrADialectAtAnHttpUrlFailsToCompileWithoutARequest() throws IOException {
     final var requests = new AtomicInteger();
-    final var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    final var server =
+        HttpServer.create(
+            new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), 0), 0);
     server.createContext(
         "/",
         exchange -> {
           requests.incrementAndGet();
-          final var body = "{\"type\": \"string\"}".getBytes();
+          final var body = "{\"type\": \"string\"}".getBytes(StandardCharsets.UTF_8);
           exchange.sendResponseHeaders(200, body.length);
           exchange.getResponseBody().write(body);
           exchange.close();
@@ -163,10 +168,7 @@ class CompiledJsonSchemaTest {
   @ParameterizedTest
   @ValueSource(strings = {"/shared", "urn:example:shared", "shared-schema"})
   void aRefToTheNonAbsoluteIdOfAnotherToolSchemaNeverResolvesToItsContent(String id) {
-    try {
-      CompiledJsonSchema.compile(json(schemaWithId(id)));
-    } catch (IllegalArgumentException ignored) {
-    }
+    var unused = catchThrowable(() -> CompiledJsonSchema.compile(json(schemaWithId(id))));
 
     assertThatThrownBy(() ->
             CompiledJsonSchema.compile(

@@ -43,6 +43,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -202,7 +203,7 @@ class AnthropicChatModelFactoryTest {
   }
 
   private static AnthropicChatModelConfiguration apiConfig(
-      String modelId, TimeoutConfiguration timeouts) {
+      String modelId, @Nullable TimeoutConfiguration timeouts) {
     return new AnthropicChatModelConfiguration(
         new AnthropicConnection(
             new AnthropicApiBackend(

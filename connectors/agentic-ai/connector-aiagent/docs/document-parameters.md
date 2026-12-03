@@ -45,10 +45,11 @@ process (`AgentToolsResolverImpl.loadAdHocToolsSchema`):
   parameter that takes text or a document, declare two parameters.
 - **Without the feature** (*Use document references* cleared, a v1 connector, or an instance created before 8.11), the
   agent instance has no document parameters. A tool with the type `document`, and an enabled runtime tool with a
-  document parameter, fail the job with the error code `DOCUMENT_PARAMETER_SCHEMA_INVALID` before the model is called,
+  document parameter, fail the job with the error code `DOCUMENT_PARAMETER_NOT_SUPPORTED` before the model is called,
   and the message says that the agent instance has no document reference support. An instance keeps its features, so
-  selecting *Use document references* helps only new instances; a running instance needs a process version without the
-  type `document`. A tool without it keeps its schema as authored. See [ADR 018](../../docs/adr/018-document-flow.md).
+  selecting *Use document references* helps only new instances; a running instance needs a process version without
+  the type `document`. A tool without it keeps its schema as authored. See
+  [ADR 018](../../docs/adr/018-document-flow.md).
 
 The model passes the handle it read, also as a string that holds the object as JSON:
 
@@ -72,8 +73,8 @@ Parameter 'message.attachments' must be an array.
 The agent resolves a call at three places. The tool call of the assistant message is never rewritten, so the stored
 conversation and the history keep what the model sent.
 
-- **Admission.** `ToolCallAdmission` rejects a call with an invalid value: the call gets the sentences as its
-  `ToolCall.rejection` and is never executed or activated (see
+- **Admission.** `ToolCallAdmission` rejects a call with an invalid value: the call gets the sentences
+  (`DocumentParameterResolver.rejection`) as its `ToolCall.rejection` and is never executed or activated (see
   [What Happens When Tools Complete](../../docs/architecture/agentic-loop.md#what-happens-when-tools-complete)).
   The check of the arguments against the input schema leaves out the schema of each document parameter: it accepts any
   value but `null`, so a handle sent as a JSON string passes and a wrong value gets only the sentence above. A missing

@@ -46,22 +46,21 @@ public record TurnInput(
   }
 
   /**
-   * The agent context the turn continues with: {@code agentContext} with the response documents
-   * selected, in order, and the documents of this input registered. It depends on the context and
-   * the input only, so a job that runs again computes the same context.
+   * The agent context with the documents of this input registered and its response documents
+   * selected, in order.
    *
    * @throws AgentDocumentIdCollisionException if a document gets the id of a different document the
    *     context already holds, or of another document of this input
    */
-  public AgentContext applyTo(AgentContext agentContext) {
+  public AgentContext agentContextWithDocuments(AgentContext agentContext) {
     var updated = agentContext;
     for (final var selection : responseDocuments) {
       updated = updated.withResponseDocument(selection);
     }
-    if (documents.isEmpty()) {
-      return updated;
+    if (!documents.isEmpty()) {
+      updated = updated.withDocuments(updated.documents().register(documents));
     }
-    return updated.withDocuments(updated.documents().register(documents));
+    return updated;
   }
 
   public boolean isEmpty() {

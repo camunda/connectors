@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -804,7 +805,8 @@ class GeminiContentRequestConverterTest {
   @Test
   void configuresJsonResponseFormatWithoutSchema() {
     final var response =
-        new AgentTaskResponseConfiguration(new JsonResponseFormatConfiguration(null, null), null);
+        new AgentTaskResponseConfiguration(
+            new JsonResponseFormatConfiguration(null, castToNonNull(null)), null);
     final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
     final var config = converter.toGenerateContentConfig(model(null), response, snapshot);
@@ -817,7 +819,7 @@ class GeminiContentRequestConverterTest {
   void treatsEmptyJsonSchemaAsNoSchema() {
     final var response =
         new AgentTaskResponseConfiguration(
-            new JsonResponseFormatConfiguration(Map.of(), null), null);
+            new JsonResponseFormatConfiguration(Map.of(), castToNonNull(null)), null);
     final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
     final var config = converter.toGenerateContentConfig(model(null), response, snapshot);

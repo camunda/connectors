@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -111,7 +112,7 @@ class DocumentBlocksModelFacingTest {
         new AgentConfiguration(
             TestMessagesFixture.TEST_CHAT_MODEL,
             TestMessagesFixture.TEST_SYSTEM_PROMPT,
-            null,
+            castToNonNull(null),
             null,
             null,
             null,
@@ -125,10 +126,11 @@ class DocumentBlocksModelFacingTest {
             .withDocuments(agentDocuments);
     final var conversation =
         AgentConversation.rehydrate(configuration, context, previous, null, List.of(answer));
-    return TestDocuments.documentExpander()
-        .expand(
+    return TestDocuments.documentHandlingResolver()
+        .resolve(conversation.persistedContext())
+        .forModel(
             conversation.window(100),
-            conversation.persistedContext().documentHandling(),
+            conversation.persistedContext(),
             TestDocuments.documentFactory())
         .messages();
   }

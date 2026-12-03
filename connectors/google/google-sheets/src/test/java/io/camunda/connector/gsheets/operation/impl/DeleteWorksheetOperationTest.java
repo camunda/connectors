@@ -73,12 +73,12 @@ class DeleteWorksheetOperationTest extends BaseTest {
 
       // When
       new DeleteWorksheetOperation(model)
-          .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null));
+          .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null));
 
       // Then
       mockedServiceSupplier.verify(() ->
           GoogleSheetsServiceSupplier.getGoogleSheetsService(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
 
       List<Request> requests = requestsCaptor.getValue().getRequests();
       assertThat(requests, hasSize(1));

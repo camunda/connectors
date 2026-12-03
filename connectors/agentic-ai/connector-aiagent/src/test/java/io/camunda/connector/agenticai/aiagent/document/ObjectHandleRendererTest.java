@@ -73,6 +73,15 @@ class ObjectHandleRendererTest {
   }
 
   @Test
+  void collectsADocumentThatAppearsSeveralTimesOncePerOccurrenceInOrderOfAppearance() {
+    final var first = camundaDocument("one");
+    final var second = camundaDocument("two");
+
+    assertThat(renderer.documentsIn(List.of(first, Map.of("files", List.of(second, first)))))
+        .containsExactly(first, second, first);
+  }
+
+  @Test
   void collectsADocumentWhoseReferenceTheAgentDoesNotSupportWithoutFailing() {
     final var inline = new InlineDocument("secret content", "report.txt", "text/plain");
 
@@ -120,6 +129,7 @@ class ObjectHandleRendererTest {
 
     @SuppressWarnings("unchecked")
     final var handle = (Map<String, Object>) ((Map<String, Object>) rendered.tree()).get("file");
+    assertThat(handle).isNotNull();
     assertThat(handle.keySet()).containsExactly("type", "id", "fileName", "contentType");
   }
 

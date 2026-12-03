@@ -21,8 +21,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import io.camunda.connector.api.annotation.Configuration;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.validation.ConfigurationValidationResult;
@@ -32,7 +36,16 @@ import io.camunda.connector.feel.FeelExpressionEvaluator;
 import io.camunda.connector.runtime.core.FeelEvaluationResultMapper;
 import io.camunda.connector.runtime.core.secret.LegacySecretSyntaxRejectingProcessor;
 import io.camunda.connector.runtime.core.validation.ValidationUtil;
+import jakarta.validation.Constraint;
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.Payload;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +73,71 @@ class ConfigurationValidationServiceTest {
     @Override
     public ConfigurationValidationResult validate(ThrowingConfig configuration) {
       throw new ConnectorException("UNAUTHORIZED", "invalid key");
+    }
+  }
+
+  @Configuration(id = "overflows", name = "Overflows")
+  record OverflowingConfig(String value) {}
+
+  static class OverflowingValidator implements ConfigurationValidator<OverflowingConfig> {
+    @Override
+    public ConfigurationValidationResult validate(OverflowingConfig configuration) {
+      throw new StackOverflowError(configuration.value());
+    }
+  }
+
+  /**
+   * Throws an Error while a value is bound, as a broken custom deserializer can. Jackson wraps an
+   * Error thrown from a constructor, but lets one from a deserializer through.
+   */
+  public static class OverflowingDeserializer extends JsonDeserializer<String> {
+    @Override
+    public String deserialize(JsonParser parser, DeserializationContext context)
+        throws IOException {
+      throw new StackOverflowError(parser.getValueAsString());
+    }
+  }
+
+  @Configuration(id = "bindingOverflows", name = "BindingOverflows")
+  record BindingOverflowingConfig(
+      @JsonDeserialize(using = OverflowingDeserializer.class) String value) {}
+
+  static class BindingOverflowingValidator
+      implements ConfigurationValidator<BindingOverflowingConfig> {
+    @Override
+    public ConfigurationValidationResult validate(BindingOverflowingConfig configuration) {
+      throw new AssertionError("validator must not run when binding failed");
+    }
+  }
+
+  @Target(ElementType.FIELD)
+  @Retention(RetentionPolicy.RUNTIME)
+  @Constraint(validatedBy = OverflowingConstraintValidator.class)
+  @interface OverflowsOnValidation {
+    String message() default "overflows";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
+  }
+
+  /** Throws an Error during bean validation, as a broken custom constraint can. */
+  public static class OverflowingConstraintValidator
+      implements ConstraintValidator<OverflowsOnValidation, String> {
+    @Override
+    public boolean isValid(String value, ConstraintValidatorContext context) {
+      throw new StackOverflowError(value);
+    }
+  }
+
+  @Configuration(id = "validationOverflows", name = "ValidationOverflows")
+  record ValidationOverflowingConfig(@OverflowsOnValidation String value) {}
+
+  static class ValidationOverflowingValidator
+      implements ConfigurationValidator<ValidationOverflowingConfig> {
+    @Override
+    public ConfigurationValidationResult validate(ValidationOverflowingConfig configuration) {
+      throw new AssertionError("validator must not run when bean validation failed");
     }
   }
 
@@ -541,5 +619,100 @@ class ConfigurationValidationServiceTest {
             "ok", "=camunda.vars.env.awsProd", "tenant", "engine-a"));
 
     assertThat(expressions).containsExactly("=camunda.vars.env.awsProd");
+  }
+
+  private ConfigurationValidationService resolvedService() {
+    var registry =
+        new ConfigurationValidationRegistry(
+            List.of(
+                new OkValidator(),
+                new ConstrainedValidator(),
+                new OverflowingValidator(),
+                new BindingOverflowingValidator(),
+                new ValidationOverflowingValidator(),
+                recordingValidator));
+    return new ConfigurationValidationService(
+        registry,
+        ValidationUtil.discoverDefaultValidationProviderImplementation(),
+        FeelEvaluationResultMapper.create());
+  }
+
+  @Test
+  void validatesAResolvedConfiguration() throws Exception {
+    var result = resolvedService().validate("recording", "{\"value\":\"x\"}");
+
+    assertThat(result.status()).isEqualTo(Status.SUCCESS);
+    assertThat(recordingValidator.seen.value()).isEqualTo("x");
+  }
+
+  @Test
+  void returnsUnsupportedForAResolvedConfigurationWithAnUnknownId() throws Exception {
+    var result = resolvedService().validate("unknown", "{}");
+
+    assertThat(result.status()).isEqualTo(Status.UNSUPPORTED);
+  }
+
+  @Test
+  void returnsInvalidInputWhenAResolvedConfigurationCannotBeBound() throws Exception {
+    var result = resolvedService().validate("ok", "{\"value\":{\"secret\":\"supersecretvalue\"}}");
+
+    assertThat(result.status()).isEqualTo(Status.FAILURE);
+    assertThat(result.code()).isEqualTo("INVALID_INPUT");
+    assertThat(result.message())
+        .isEqualTo("The resolved configuration is not valid.")
+        .doesNotContain("supersecretvalue");
+  }
+
+  @Test
+  void returnsInvalidInputWhenAResolvedConfigurationIsNotJson() {
+    var result = resolvedService().validate("recording", "{\"value\": supersecretvalue");
+
+    assertThat(result.status()).isEqualTo(Status.FAILURE);
+    assertThat(result.code()).isEqualTo("INVALID_INPUT");
+    assertThat(result.message()).doesNotContain("supersecretvalue");
+    assertThat(recordingValidator.seen).isNull();
+  }
+
+  @Test
+  void answersErrorWhenTheValidatorThrowsAnError() {
+    var result = resolvedService().validate("overflows", "{\"value\":\"supersecretvalue\"}");
+
+    assertThat(result.status()).isEqualTo(Status.FAILURE);
+    assertThat(result.code()).isEqualTo("ERROR");
+    assertThat(result.message())
+        .isEqualTo("Validation could not be completed.")
+        .doesNotContain("supersecretvalue");
+  }
+
+  @Test
+  void answersInvalidInputWhenBindingThrowsAnError() {
+    var result = resolvedService().validate("bindingOverflows", "{\"value\":\"supersecretvalue\"}");
+
+    assertThat(result.status()).isEqualTo(Status.FAILURE);
+    assertThat(result.code()).isEqualTo("INVALID_INPUT");
+    assertThat(result.message())
+        .isEqualTo("The resolved configuration is not valid.")
+        .doesNotContain("supersecretvalue");
+  }
+
+  @Test
+  void answersInvalidInputWhenBeanValidationThrowsAnError() {
+    var result =
+        resolvedService().validate("validationOverflows", "{\"value\":\"supersecretvalue\"}");
+
+    assertThat(result.status()).isEqualTo(Status.FAILURE);
+    assertThat(result.code()).isEqualTo("INVALID_INPUT");
+    assertThat(result.message())
+        .isEqualTo("The resolved configuration is not valid.")
+        .doesNotContain("supersecretvalue");
+  }
+
+  @Test
+  void runsBeanValidationOnAResolvedConfiguration() throws Exception {
+    var result = resolvedService().validate("constrained", "{\"token\":\"supersecretvalue\"}");
+
+    assertThat(result.status()).isEqualTo(Status.FAILURE);
+    assertThat(result.code()).isEqualTo("INVALID_INPUT");
+    assertThat(result.message()).doesNotContain("supersecretvalue");
   }
 }

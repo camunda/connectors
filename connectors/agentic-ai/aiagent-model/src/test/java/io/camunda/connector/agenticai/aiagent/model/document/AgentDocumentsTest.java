@@ -170,7 +170,9 @@ class AgentDocumentsTest {
                         .reference())));
 
     assertThatThrownBy(() -> documents.register(other, AgentDocumentOrigin.toolCall("t", "c")))
-        .isInstanceOf(AgentDocumentIdCollisionException.class)
+        .isInstanceOfSatisfying(
+            AgentDocumentIdCollisionException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo("DOCUMENT_ID_COLLISION"))
         .hasMessageContaining("'" + AgentDocumentId.of(other) + "'")
         .hasMessageContaining("two different documents");
   }

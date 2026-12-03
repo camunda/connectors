@@ -37,6 +37,7 @@ import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTok
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -82,7 +83,7 @@ class MistralChatModelFactoryTest {
   }
 
   private static MistralChatModelConfiguration config(
-      String modelId, TimeoutConfiguration timeouts) {
+      String modelId, @Nullable TimeoutConfiguration timeouts) {
     return new MistralChatModelConfiguration(
         new MistralConnection(
             new MistralApiBackend(

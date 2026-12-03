@@ -205,18 +205,17 @@ client in its properties does not start.
 
 `AgentConversationTurnInputComposer`:
 
-- `compose(configuration, agentContext, previousConversation, agentInput)` is replaced by two steps. `resolve` with the
-  same parameters resolves only the results of the process tool calls of the previous turn and returns a
-  `CompositionResult`. `assemble(CompositionResult.Ready)` builds the input of the next turn and returns a `TurnInput`.
+- `compose(configuration, agentContext, previousConversation, agentInput)` is replaced by two steps.
+  `resolve(configuration, agentContext, documentHandling, previousConversation, agentInput)` resolves only the results of
+  the process tool calls of the previous turn and returns a `CompositionResult`.
+  `assemble(CompositionResult.Ready, DocumentHandling)` builds the input of the next turn and returns a `TurnInput`.
   Between the two, the request handler produces the tool call results of the local tool calls (calls of runtime tools and
   rejected calls) and adds them to the `Ready`. The composer executes no tool.
 - `CompositionResult` has the variants `Deferred`, `NoInput` and `Ready`. `NextTurn` is removed; its messages are in
   `TurnInput`, with the documents that enter the conversation with it and the response documents the runtime tool results
-  select; the request handler applies it to the agent context it persists (`TurnInput.applyTo`). `Ready` holds the agent context, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
+  select; the request handler adds its documents to the agent context it persists (`TurnInput.agentContextWithDocuments`). `Ready` holds the agent context, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
   of a turn without tool call results, and the event messages. `Deferred.arrivedResults` holds only the results that
   arrived from the process.
-- The constructor of `AgentConversationTurnInputComposerImpl` takes a `ToolCallResultsInputBuilder` and an
-  `ObjectHandleRenderer`, beans of the auto-configuration.
 
 `AgentResponseHandler.createResponse(AgentConversation)` keeps its signature. The tool calls of the response must be the
 process tool calls of the last turn (`AgentConversationTurn.processToolCalls()`): the agent produces the tool call
@@ -228,7 +227,7 @@ auto-configuration.
 
 `ToolCallResultsInputBuilder` builds the tool call result message and the messages that follow it from the results of a
 `ToolCallBatch`, for the composer. It returns the documents of the results and the response documents they select in the
-`TurnInput`, which the caller applies with `TurnInput.applyTo`, and it applies the effects that add content (see
+`TurnInput`, which the caller adds to its agent context with `TurnInput.agentContextWithDocuments`, and it applies the effects that add content (see
 "Runtime tools and tool names"). It fails the job for an effect that names a document that is neither known when the
 batch starts nor returned by the result.
 
@@ -248,9 +247,10 @@ Migration: none for the handler of an instance without the feature. A handler wh
 ### Agent instance client and mappers
 
 - `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take the `HistoryDocuments` of the job right after the
-  agent instance key. Build it with `HistoryDocuments.of(executionContext, agentContext)`: it holds the document handling
-  of the agent instance, which decides how the documents of the messages are shown, and the document factory of the job.
-  The agent documents of a `Tracked` instance are what document handles are expanded with.
+  agent instance key. Build it with `HistoryDocuments.of(executionContext, agentContext)`: it holds whether the agent
+  instance tracks its documents, which decides how the documents of the messages are shown, its agent documents and the
+  document restorer of the job. The agent documents of an instance that tracks them are what document handles are
+  expanded with.
 - `AgentInstanceClient.applyToolCallResults` takes `List<ToolCallResultContent>` instead of `List<ToolCallResult>`;
   convert with `ToolCallResultContent.from(result)`.
 - `AgentInstanceToolMapper` and `AgentInstanceHistoryMapper` keep their API. A runtime tool, decided by
@@ -266,9 +266,8 @@ extensions should keep `CamundaAgentInstanceClient` and the mappers and decorate
 ### Replaceable bean constructors
 
 The constructors of `AgentTaskRequestHandler` and `AgentSubProcessRequestHandler` (and `BaseAgentRequestHandler`) take
-`RuntimeTools`, `ToolCallAdmission`, `LocalToolCallExecutor` and `DocumentExpander`. The constructor of
-`AgentConversationTurnInputComposerImpl` takes a `ToolCallResultsInputBuilder` and an `ObjectHandleRenderer`, the
-constructor of `LocalToolCallExecutor` takes `RuntimeTools` and an `ObjectHandleRenderer`. The runtime tools restore documents with the document factory of the job (`AgentExecutionContext.documentFactory()`),
+`RuntimeTools`, `ToolCallAdmission`, `LocalToolCallExecutor` and `DocumentHandlingResolver`. The constructor of
+`LocalToolCallExecutor` takes `RuntimeTools`. The runtime tools restore documents with the document factory of the job (`AgentExecutionContext.documentFactory()`),
 never with a `DocumentFactory` bean. The
 auto-configuration provides these beans and the two built-in runtime tools, each `@ConditionalOnMissingBean`. A custom bean
 built with `new` needs the extra arguments; inject them as beans.
@@ -293,10 +292,9 @@ bean, inject the `AgentTaskExecutionContextFactory` or `AgentSubProcessExecution
 ### Conversation window
 
 `AgentConversation.window(int size)` keeps its signature. The request handler hands the snapshot to
-`DocumentExpander.expand(snapshot, documentHandling, documentFactory)` before it calls the model, with the document
-factory of the job.
-`AgentConversation.nextRuntimeToolRound` takes a `UnaryOperator<AgentContext>` as a second parameter. The conversation
-applies it to its persisted context, and the next round continues with the context that it returns.
+`DocumentHandling.forModel(snapshot, agentContext, documentFactory)` before it calls the model, with the document factory
+of the job.
+`AgentConversation.nextRuntimeToolRound` takes the `AgentContext` the next round continues with as a second parameter.
 
 ### Runtime tools and tool names
 
@@ -411,9 +409,8 @@ runtime then logs a warning at startup.
   Derive the id of a document with `AgentDocumentId.of(Document)` or `AgentDocumentId.of(DocumentReference)`; the id has
   the format described above.
 - New in the libraries: the persisted document state (`AgentDocuments`, `AgentDocument`, the sealed `AgentDocumentOrigin`,
-  persisted with the discriminator `type`: `user_message`, `event` or `tool_call`, the sealed `DocumentHandling` of an
-  agent instance, `Untracked` or `Tracked`, and `ResponseDocumentSelection`, a document selected for the final
-  response) is in `aiagent.model.document` of `aiagent-model`, which depends on the
+  persisted with the discriminator `type`: `user_message`, `event` or `tool_call`, and `ResponseDocumentSelection`, a
+  document selected for the final response) is in `aiagent.model.document` of `aiagent-model`, which depends on the
   `jackson-datatype-document` library of the connector SDK for the document reference, and the runtime tool SPI (`RuntimeTool`, `RuntimeToolCall`,
   `RuntimeToolContext`, `RuntimeToolResult`, `ToolCallEffect`, `RuntimeToolException`) are in `aiagent.api.tool` of `aiagent-api`. A
   `RuntimeToolExecution` carries the `RuntimeToolResult` the tool returned (`result()`); the

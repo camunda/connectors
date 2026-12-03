@@ -16,7 +16,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
@@ -155,7 +154,7 @@ class DocumentExpanderTest {
     final var snapshot =
         expander.expand(
             new ConversationSnapshot(List.of(userMessage(block)), List.of()),
-            new DocumentHandling.Tracked(agentDocuments),
+            agentDocuments,
             jobDocumentFactory);
 
     assertThat(restored)
@@ -441,23 +440,11 @@ class DocumentExpanderTest {
             List.of(userMessage(reference)),
             List.of(ToolDefinition.builder().name("tool").description("d").build()));
 
-    final var expanded =
-        expander.expand(snapshot, new DocumentHandling.Tracked(agentDocuments), documentFactory);
+    final var expanded = expander.expand(snapshot, agentDocuments, documentFactory);
 
     assertThat(expanded.toolDefinitions()).isEqualTo(snapshot.toolDefinitions());
     assertThat(((UserMessage) expanded.messages().getFirst()).content())
         .hasSize(2)
         .startsWith(handleOf(agentDocuments, reference));
-  }
-
-  @Test
-  void leavesTheSnapshotOfAnAgentThatDoesNotTrackItsDocumentsAlone() {
-    final var snapshot =
-        new ConversationSnapshot(
-            List.of(userMessage(DocumentContent.documentContent(camundaDocument("hello")))),
-            List.of());
-
-    assertThat(expander.expand(snapshot, new DocumentHandling.Untracked(), documentFactory))
-        .isSameAs(snapshot);
   }
 }

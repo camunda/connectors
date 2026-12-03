@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.
 import static io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.ANTHROPIC_ID;
 import static io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration.MISTRAL_ID;
 import static io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OPENAI_ID;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -612,7 +613,8 @@ class OpenAiCompletionsRequestConverterTest {
   @Test
   void configuresJsonObjectResponseFormatWhenNoSchema() {
     final ResponseConfiguration response =
-        new AgentTaskResponseConfiguration(new JsonResponseFormatConfiguration(null, null), null);
+        new AgentTaskResponseConfiguration(
+            new JsonResponseFormatConfiguration(null, castToNonNull(null)), null);
     final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
     final var params = converter.toRequest(spec(), response, snapshot);
@@ -627,7 +629,7 @@ class OpenAiCompletionsRequestConverterTest {
   void configuresJsonObjectResponseFormatWhenEmptySchema() {
     final ResponseConfiguration response =
         new AgentTaskResponseConfiguration(
-            new JsonResponseFormatConfiguration(Map.of(), null), null);
+            new JsonResponseFormatConfiguration(Map.of(), castToNonNull(null)), null);
     final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
     final var params = converter.toRequest(spec(), response, snapshot);

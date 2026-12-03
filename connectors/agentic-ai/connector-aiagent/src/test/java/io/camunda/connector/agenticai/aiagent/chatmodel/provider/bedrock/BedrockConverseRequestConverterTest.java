@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -275,7 +276,10 @@ class BedrockConverseRequestConverterTest {
       final var toolUse = assistantMessage.content().get(0).toolUse();
       assertThat(toolUse.toolUseId()).isEqualTo("id");
       assertThat(toolUse.name()).isEqualTo("name");
-      assertThat(toolUse.input().asMap().get("a").asNumber().intValue()).isEqualTo(5);
+      assertThat(toolUse.input().asMap().get("a"))
+          .isNotNull()
+          .extracting(a -> a.asNumber().intValue())
+          .isEqualTo(5);
 
       final var toolResultMessage = request.messages().get(2);
       assertThat(toolResultMessage.role()).isEqualTo(ConversationRole.USER);
@@ -373,18 +377,21 @@ class BedrockConverseRequestConverterTest {
       assertThat(toolSpec.description()).isEqualTo("desc");
 
       final var schemaDoc = toolSpec.inputSchema().json();
-      assertThat(schemaDoc.asMap().get("type").asString()).isEqualTo("object");
-      assertThat(
-              schemaDoc
-                  .asMap()
-                  .get("properties")
-                  .asMap()
-                  .get("quantity")
-                  .asMap()
-                  .get("type")
-                  .asString())
+      assertThat(schemaDoc.asMap().get("type"))
+          .isNotNull()
+          .extracting(software.amazon.awssdk.core.document.Document::asString)
+          .isEqualTo("object");
+      final var properties = schemaDoc.asMap().get("properties");
+      assertThat(properties).isNotNull();
+      final var quantity = properties.asMap().get("quantity");
+      assertThat(quantity).isNotNull();
+      assertThat(quantity.asMap().get("type"))
+          .isNotNull()
+          .extracting(software.amazon.awssdk.core.document.Document::asString)
           .isEqualTo("integer");
-      assertThat(schemaDoc.asMap().get("required").asList())
+      final var required = schemaDoc.asMap().get("required");
+      assertThat(required).isNotNull();
+      assertThat(required.asList())
           .extracting(software.amazon.awssdk.core.document.Document::asString)
           .containsExactly("quantity");
     }
@@ -429,7 +436,8 @@ class BedrockConverseRequestConverterTest {
     @Test
     void jsonResponseFormatWithoutSchemaEmitsNoOutputConfig() {
       final var response =
-          new AgentTaskResponseConfiguration(new JsonResponseFormatConfiguration(null, null), null);
+          new AgentTaskResponseConfiguration(
+              new JsonResponseFormatConfiguration(null, castToNonNull(null)), null);
       final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
       final var request = converter.toConverseStreamRequest(model(null), response, snapshot);
@@ -441,7 +449,7 @@ class BedrockConverseRequestConverterTest {
     void jsonResponseFormatWithEmptySchemaEmitsNoOutputConfig() {
       final var response =
           new AgentTaskResponseConfiguration(
-              new JsonResponseFormatConfiguration(Map.of(), null), null);
+              new JsonResponseFormatConfiguration(Map.of(), castToNonNull(null)), null);
       final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
       final var request = converter.toConverseStreamRequest(model(null), response, snapshot);
@@ -491,7 +499,11 @@ class BedrockConverseRequestConverterTest {
 
       final var fields = request.additionalModelRequestFields();
       assertThat(fields).isNotNull();
-      assertThat(fields.asMap().get("thinking").asMap().get("type").asString())
+      final var thinking = fields.asMap().get("thinking");
+      assertThat(thinking).isNotNull();
+      assertThat(thinking.asMap().get("type"))
+          .isNotNull()
+          .extracting(software.amazon.awssdk.core.document.Document::asString)
           .isEqualTo("enabled");
     }
 

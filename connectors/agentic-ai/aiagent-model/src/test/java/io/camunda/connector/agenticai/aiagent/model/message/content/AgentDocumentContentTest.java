@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.model.message.content;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -44,7 +45,8 @@ class AgentDocumentContentTest {
 
   @Test
   void rejectsAMissingId() {
-    assertThatThrownBy(() -> new AgentDocumentContent(null, DocumentDelivery.REFERENCE, null))
+    assertThatThrownBy(
+            () -> new AgentDocumentContent(castToNonNull(null), DocumentDelivery.REFERENCE, null))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

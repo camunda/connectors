@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CALLS;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -22,7 +23,6 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.OpenAiCo
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversation;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput;
 import io.camunda.connector.agenticai.aiagent.conversation.TurnReconstructor;
-import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -67,7 +67,7 @@ class ToolResultDocumentRenderingTest {
       new AgentConfiguration(
           TestMessagesFixture.TEST_CHAT_MODEL,
           TestMessagesFixture.TEST_SYSTEM_PROMPT,
-          null,
+          castToNonNull(null),
           null,
           null,
           null,
@@ -75,9 +75,9 @@ class ToolResultDocumentRenderingTest {
 
   private final DocumentFactoryImpl documentFactory =
       new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
-  private final DocumentExpander expander = TestDocuments.documentExpander();
 
   private AgentConversationTurnInputComposerImpl composer;
+  private DocumentHandlingResolver documentHandlingResolver;
 
   @BeforeEach
   void setUp() {
@@ -85,11 +85,8 @@ class ToolResultDocumentRenderingTest {
     when(gatewayToolHandlers.transformToolCallResults(any(), any()))
         .thenAnswer(invocation -> invocation.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
-    composer =
-        new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers,
-            new ToolCallResultsInputBuilder(),
-            TestDocuments.objectHandleRenderer());
+    composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+    documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
   private Document document(String content, String fileName, String contentType) {
@@ -122,11 +119,13 @@ class ToolResultDocumentRenderingTest {
                 composer.resolve(
                     CONFIGURATION,
                     CONTEXT,
+                    documentHandlingResolver.resolve(CONTEXT),
                     previous,
                     AgentInput.from(
                         new UserPromptConfiguration("user input", List.of()),
                         DocumentDelivery.CONTENT,
-                        results)));
+                        results)),
+            documentHandlingResolver.resolve(CONTEXT));
 
     // the stored message holds the bare document as a reference and the nested one as it is
     final var stored = (ToolCallResultMessage) nextTurn.messages().getFirst();
@@ -143,10 +142,11 @@ class ToolResultDocumentRenderingTest {
             null,
             nextTurn.messages());
     final var windowed =
-        expander
-            .expand(
+        documentHandlingResolver
+            .resolve(conversation.persistedContext())
+            .forModel(
                 conversation.window(100),
-                conversation.persistedContext().documentHandling(),
+                conversation.persistedContext(),
                 TestDocuments.documentFactory())
             .messages()
             .stream()

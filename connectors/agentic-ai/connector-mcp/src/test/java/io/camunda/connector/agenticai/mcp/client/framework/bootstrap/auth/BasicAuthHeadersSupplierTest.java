@@ -34,7 +34,7 @@ class BasicAuthHeadersSupplierTest {
 
     var authHeader = headers.get("Authorization");
 
-    assertThat(authHeader).startsWith("Basic ");
+    assertThat(authHeader).isNotNull().startsWith("Basic ");
     var encodedPart = authHeader.substring("Basic ".length());
     var decoded = new String(Base64.getDecoder().decode(encodedPart), StandardCharsets.UTF_8);
     assertThat(decoded).isEqualTo("user@example.com:p@ssw0rd!");

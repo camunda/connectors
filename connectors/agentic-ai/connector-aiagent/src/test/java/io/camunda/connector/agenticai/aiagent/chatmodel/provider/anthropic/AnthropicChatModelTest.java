@@ -36,6 +36,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicBackend.AnthropicApiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicConnection;
@@ -69,6 +70,8 @@ class AnthropicChatModelTest {
               null));
 
   private final AgentExecutionContext executionContext = mock(AgentExecutionContext.class);
+  private final AgentConfiguration agentConfiguration = mock(AgentConfiguration.class);
+  private final ResponseConfiguration responseConfiguration = mock(ResponseConfiguration.class);
 
   private final ChatRequest request =
       new ChatRequest(executionContext, new ConversationSnapshot(List.of(), List.of()));
@@ -77,7 +80,8 @@ class AnthropicChatModelTest {
 
   @BeforeEach
   void setUp() {
-    when(executionContext.configuration()).thenReturn(mock(AgentConfiguration.class));
+    when(agentConfiguration.response()).thenReturn(responseConfiguration);
+    when(executionContext.configuration()).thenReturn(agentConfiguration);
     api =
         new AnthropicChatModel(
             client, configuration, requestConverter, responseConverter, streamAssembler);
@@ -100,8 +104,7 @@ class AnthropicChatModelTest {
 
     assertThat(result).isSameAs(expected);
     verify(requestConverter)
-        .toMessageCreateParams(
-            configuration, executionContext.configuration().response(), request.snapshot());
+        .toMessageCreateParams(configuration, responseConfiguration, request.snapshot());
     verify(messageService).createStreaming(params);
     verify(streamAssembler).assemble(streamResponse);
     verify(streamResponse).close();
