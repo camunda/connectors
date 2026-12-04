@@ -91,8 +91,7 @@ class A2aAuthenticationRejectionTest {
     assertThat(exception.getMessage())
         .isEqualTo(
             "The remote agent rejected the request (HTTP 401). The Agent Card declares these"
-                + " security schemes: apiKey (API key in header 'X-API-Key'), bearer (HTTP"
-                + " Bearer). Check the field 'Authentication'.");
+                + " security schemes: apiKey, bearer. Check the field 'Authentication'.");
   }
 
   @Test

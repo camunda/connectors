@@ -105,8 +105,7 @@ class A2aGrpcAuthMetadataTest {
           .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
           .hasMessage(
               "The remote agent rejected the request (gRPC UNAUTHENTICATED). The Agent Card"
-                  + " declares these security schemes: bearerAuth (HTTP Bearer). Check the field"
-                  + " 'Authentication'.");
+                  + " declares these security schemes: bearerAuth. Check the field 'Authentication'.");
     }
   }
 

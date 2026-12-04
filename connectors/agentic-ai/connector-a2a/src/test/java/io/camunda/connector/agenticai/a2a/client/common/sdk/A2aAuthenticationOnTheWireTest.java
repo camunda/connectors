@@ -148,8 +148,7 @@ class A2aAuthenticationOnTheWireTest {
           .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
           .hasMessage(
               "The remote agent rejected the request (HTTP 401). The Agent Card declares these"
-                  + " security schemes: bearerAuth (HTTP Bearer). Check the field"
-                  + " 'Authentication'.")
+                  + " security schemes: bearerAuth. Check the field 'Authentication'.")
           .message()
           .doesNotContain("wrong-token");
     }

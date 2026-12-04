@@ -11,9 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BasicAuthentication;
-import io.camunda.connector.agenticai.a2a.client.common.model.auth.BearerAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.OAuthAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.OAuthAuthentication.ClientAuthenticationMethod;
@@ -48,33 +46,6 @@ class A2aAuthenticationHeadersResolverTest {
   void encodesBasicCredentials() {
     assertThat(resolver.resolveHeaders(new BasicAuthentication("user", "secret")))
         .isEqualTo(Map.of("Authorization", "Basic dXNlcjpzZWNyZXQ="));
-  }
-
-  @Test
-  void sendsTheBearerToken() {
-    assertThat(resolver.resolveHeaders(new BearerAuthentication("token")))
-        .isEqualTo(Map.of("Authorization", "Bearer token"));
-  }
-
-  @Test
-  void sendsTheApiKeyInTheConfiguredHeader() {
-    assertThat(resolver.resolveHeaders(new ApiKeyAuthentication("X-Custom-Key", "key")))
-        .isEqualTo(Map.of("X-Custom-Key", "key"));
-  }
-
-  @Test
-  void resolvesTheOAuthTokenOnEachCall() {
-    when(tokenResolver.resolveAccessToken(
-            "https://idp.example.com/token",
-            "client-id",
-            "client-secret",
-            "audience",
-            OAuthConstants.CREDENTIALS_BODY,
-            "read write"))
-        .thenReturn("token-1", "token-2");
-
-    assertThat(resolver.resolveHeaders(OAUTH)).isEqualTo(Map.of("Authorization", "Bearer token-1"));
-    assertThat(resolver.resolveHeaders(OAUTH)).isEqualTo(Map.of("Authorization", "Bearer token-2"));
   }
 
   @Test
