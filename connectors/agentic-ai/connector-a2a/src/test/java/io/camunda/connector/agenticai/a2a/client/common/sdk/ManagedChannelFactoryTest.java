@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
-import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -31,6 +30,7 @@ import java.net.UnknownHostException;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -241,8 +241,7 @@ class ManagedChannelFactoryTest {
 
   @Test
   void proxyDetectorUsesTheHttpsProxyWhenTlsIsEnabled() throws Exception {
-    final var detector =
-        captureProxyDetector(true, proxyFor("https", castToNonNull(null), castToNonNull(null)));
+    final var detector = captureProxyDetector(true, proxyFor("https", null, null));
 
     final var proxied =
         (HttpConnectProxiedSocketAddress)
@@ -261,14 +260,12 @@ class ManagedChannelFactoryTest {
 
   static Stream<Arguments> proxiesWithoutOneForTheSchemeOfTheChannel() {
     return Stream.of(
-        Arguments.of(true, proxyFor("http", castToNonNull(null), castToNonNull(null))),
-        Arguments.of(false, NO_PROXY));
+        Arguments.of(true, proxyFor("http", null, null)), Arguments.of(false, NO_PROXY));
   }
 
   @Test
   void proxyDetectorResolvesTheProxyAddress() throws Exception {
-    final var detector =
-        captureProxyDetector(false, proxyFor("http", castToNonNull(null), castToNonNull(null)));
+    final var detector = captureProxyDetector(false, proxyFor("http", null, null));
 
     final var proxied =
         (HttpConnectProxiedSocketAddress)
@@ -297,8 +294,7 @@ class ManagedChannelFactoryTest {
     final var previous = System.getProperty("http.nonProxyHosts");
     System.setProperty("http.nonProxyHosts", "*.internal.example.com");
     try {
-      final var detector =
-          captureProxyDetector(false, proxyFor("http", castToNonNull(null), castToNonNull(null)));
+      final var detector = captureProxyDetector(false, proxyFor("http", null, null));
 
       assertThat(
               detector.proxyFor(
@@ -313,7 +309,8 @@ class ManagedChannelFactoryTest {
     }
   }
 
-  private static AgenticAiHttpProxySupport proxyFor(String scheme, String user, String password) {
+  private static AgenticAiHttpProxySupport proxyFor(
+      String scheme, @Nullable String user, @Nullable String password) {
     return new AgenticAiHttpProxySupport(protocol ->
         scheme.equals(protocol)
             ? Optional.of(

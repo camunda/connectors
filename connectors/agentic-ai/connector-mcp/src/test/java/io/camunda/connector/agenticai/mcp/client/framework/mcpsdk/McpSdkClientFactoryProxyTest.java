@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.mcp.client.framework.mcpsdk;
 
-import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,6 +22,7 @@ import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import java.time.Duration;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -51,10 +51,9 @@ class McpSdkClientFactoryProxyTest {
                             Map.of(),
                             NO_AUTHENTICATION,
                             Duration.ofSeconds(1)),
-                        castToNonNull(null)))) {
+                        null))) {
       fakeProxy.assertRoutes(
-          requestLine,
-          () -> client.listTools(AllowDenyList.allowingEverything(), castToNonNull(null)));
+          requestLine, () -> client.listTools(AllowDenyList.allowingEverything(), Map.of()));
     }
   }
 
@@ -67,7 +66,7 @@ class McpSdkClientFactoryProxyTest {
                     "client-id",
                     configuration(
                         McpClientType.SSE,
-                        castToNonNull(null),
+                        null,
                         new SseHttpMcpClientTransportConfiguration(
                             "http://192.0.2.1:1/sse",
                             Map.of(),
@@ -75,7 +74,7 @@ class McpSdkClientFactoryProxyTest {
                             Duration.ofSeconds(1))))) {
       fakeProxy.assertRoutes(
           "http://192.0.2.1:1/sse",
-          () -> client.listTools(AllowDenyList.allowingEverything(), castToNonNull(null)));
+          () -> client.listTools(AllowDenyList.allowingEverything(), Map.of()));
     }
   }
 
@@ -89,8 +88,8 @@ class McpSdkClientFactoryProxyTest {
 
   private static McpClientConfiguration configuration(
       McpClientType type,
-      StreamableHttpMcpClientTransportConfiguration http,
-      SseHttpMcpClientTransportConfiguration sse) {
+      @Nullable StreamableHttpMcpClientTransportConfiguration http,
+      @Nullable SseHttpMcpClientTransportConfiguration sse) {
     return new McpClientConfiguration(
         true,
         type,
