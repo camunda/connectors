@@ -19,14 +19,19 @@ import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.BearerAuthentication;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationHeadersResolver;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.api.error.ConnectorException;
+import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import java.util.List;
 import java.util.Map;
 import org.a2aproject.sdk.A2A;
 import org.a2aproject.sdk.client.http.A2AHttpClient;
 import org.a2aproject.sdk.spec.A2AClientError;
+import org.a2aproject.sdk.spec.A2AClientHTTPError;
 import org.a2aproject.sdk.spec.AgentCapabilities;
 import org.a2aproject.sdk.spec.AgentCard;
 import org.a2aproject.sdk.spec.AgentInterface;
@@ -36,6 +41,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
 class A2aAgentCardFetcherTest {
@@ -46,8 +52,11 @@ class A2aAgentCardFetcherTest {
   private static final Map<String, String> VERSION_HEADER = Map.of("A2A-Version", "1.0");
 
   private final A2AHttpClient mockHttpClient = mock(A2AHttpClient.class);
+  private final OAuthClientCredentialsTokenResolver tokenResolver =
+      mock(OAuthClientCredentialsTokenResolver.class);
   private final A2aAgentCardFetcher agentCardFetcher =
-      new A2aAgentCardFetcherImpl(mockHttpClientFactory());
+      new A2aAgentCardFetcherImpl(
+          mockHttpClientFactory(), new A2aAuthenticationHeadersResolver(tokenResolver));
 
   private A2aHttpClientFactory mockHttpClientFactory() {
     A2aHttpClientFactory factory = mock(A2aHttpClientFactory.class);
@@ -66,7 +75,7 @@ class A2aAgentCardFetcherTest {
           .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
           .thenReturn(agentCard);
 
-      final var result = agentCardFetcher.fetchAgentCard(request);
+      final var result = agentCardFetcher.fetchAgentCard(request, new NoAuthentication());
 
       a2aStatic.verify(() -> A2A.getAgentCard(mockHttpClient, AGENT_URL, location, VERSION_HEADER));
       assertAgentCard(result, DEFAULT_INPUT_MODES, DEFAULT_OUTPUT_MODES);
@@ -84,7 +93,7 @@ class A2aAgentCardFetcherTest {
           .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
           .thenReturn(agentCard);
 
-      final var result = agentCardFetcher.fetchAgentCard(request);
+      final var result = agentCardFetcher.fetchAgentCard(request, new NoAuthentication());
 
       a2aStatic.verify(() ->
           A2A.getAgentCard(
@@ -105,7 +114,7 @@ class A2aAgentCardFetcherTest {
           .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
           .thenReturn(agentCard);
 
-      final var result = agentCardFetcher.fetchAgentCard(request);
+      final var result = agentCardFetcher.fetchAgentCard(request, new NoAuthentication());
 
       a2aStatic.verify(() ->
           A2A.getAgentCard(
@@ -155,7 +164,8 @@ class A2aAgentCardFetcherTest {
           .thenReturn(agentCard);
 
       final var result =
-          agentCardFetcher.fetchAgentCardRaw(buildConfiguration(castToNonNull(null)));
+          agentCardFetcher.fetchAgentCardRaw(
+              buildConfiguration(castToNonNull(null)), new NoAuthentication());
 
       assertThat(result.sdkAgentCard()).isSameAs(agentCard);
       assertThat(result.name()).isEqualTo("Travel agent");
@@ -176,7 +186,7 @@ class A2aAgentCardFetcherTest {
           .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
           .thenThrow(expectedException);
 
-      assertThatThrownBy(() -> agentCardFetcher.fetchAgentCard(request))
+      assertThatThrownBy(() -> agentCardFetcher.fetchAgentCard(request, new NoAuthentication()))
           .isInstanceOf(ConnectorException.class)
           .hasFieldOrPropertyWithValue(
               "errorCode", "ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED")
@@ -196,12 +206,78 @@ class A2aAgentCardFetcherTest {
           .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
           .thenThrow(expectedException);
 
-      assertThatThrownBy(() -> agentCardFetcher.fetchAgentCard(request))
+      assertThatThrownBy(() -> agentCardFetcher.fetchAgentCard(request, new NoAuthentication()))
           .isInstanceOf(ConnectorException.class)
           .hasFieldOrPropertyWithValue(
               "errorCode", "ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED")
           .hasMessageContaining("Failed to load agent card from .well-known/agent-card.json")
           .hasCause(expectedException);
+    }
+  }
+
+  @Test
+  void sendsTheAuthenticationHeadersWithTheAgentCardRequest() {
+    final var agentCard = createAgentCard(null, null);
+
+    try (MockedStatic<A2A> a2aStatic = mockStatic(A2A.class)) {
+      a2aStatic
+          .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
+          .thenReturn(agentCard);
+
+      agentCardFetcher.fetchAgentCard(
+          buildConfiguration(castToNonNull(null)), new BearerAuthentication("card-token"));
+
+      a2aStatic.verify(() ->
+          A2A.getAgentCard(
+              mockHttpClient,
+              AGENT_URL,
+              ".well-known/agent-card.json",
+              Map.of("A2A-Version", "1.0", "Authorization", "Bearer card-token")));
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {401, 403})
+  void translatesARejectedAgentCardRequestIntoAnAuthenticationError(int status) {
+    final var rejection = new A2AClientHTTPError(status, "rejected", null, Map.of());
+
+    try (MockedStatic<A2A> a2aStatic = mockStatic(A2A.class)) {
+      a2aStatic
+          .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
+          .thenThrow(rejection);
+
+      assertThatThrownBy(() ->
+              agentCardFetcher.fetchAgentCard(
+                  buildConfiguration(castToNonNull(null)), new NoAuthentication()))
+          .isInstanceOf(ConnectorException.class)
+          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
+          .hasMessage(
+              "The remote agent rejected the Agent Card request (HTTP %d). The security schemes of"
+                      .formatted(status)
+                  + " the agent are unknown. Check the fields 'Authentication' and 'Authenticate"
+                  + " Agent Card request'.")
+          .hasCause(rejection);
+    }
+  }
+
+  @Test
+  void reportsARejectedPollingAgentCardRequestAsARetrievalFailure() {
+    final var rejection = new A2AClientHTTPError(401, "rejected", null, Map.of());
+
+    try (MockedStatic<A2A> a2aStatic = mockStatic(A2A.class)) {
+      a2aStatic
+          .when(() ->
+              A2A.getAgentCard(
+                  mockHttpClient, AGENT_URL, ".well-known/agent-card.json", VERSION_HEADER))
+          .thenThrow(rejection);
+
+      assertThatThrownBy(() ->
+              agentCardFetcher.fetchAgentCardForPolling(buildConfiguration(castToNonNull(null))))
+          .isInstanceOf(ConnectorException.class)
+          .hasFieldOrPropertyWithValue(
+              "errorCode", "ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED")
+          .hasMessage("Failed to load agent card from .well-known/agent-card.json")
+          .hasCause(rejection);
     }
   }
 

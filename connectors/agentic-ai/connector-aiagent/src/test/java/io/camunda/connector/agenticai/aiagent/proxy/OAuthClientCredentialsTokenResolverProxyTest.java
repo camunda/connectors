@@ -6,12 +6,21 @@
  */
 package io.camunda.connector.agenticai.aiagent.proxy;
 
+import static io.camunda.connector.agenticai.aiagent.chatmodel.LogEventsTestSupport.logsOf;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import io.camunda.connector.agenticai.aiagent.request.v2.OAuthClientCredentialsAuthentication.ClientAuthenticationMethod;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import io.camunda.connector.http.client.authentication.OAuthService;
 import io.camunda.connector.http.client.authentication.cacheimpl.CaffeineOAuthTokenCache;
 import io.camunda.connector.http.client.client.apache.CustomApacheHttpClient;
+import io.camunda.connector.http.client.client.apache.CustomResponseHandler;
+import java.io.IOException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -54,6 +63,32 @@ class OAuthClientCredentialsTokenResolverProxyTest {
                   null,
                   ClientAuthenticationMethod.BASIC_AUTH_HEADER.oauthConstant(),
                   null));
+    }
+  }
+
+  @DisabledIfSystemProperty(named = "quickly", matches = ".*")
+  @Test
+  void malformedTokenResponseDoesNotReachTheHttpResponseLogger() throws IOException {
+    try (var fakeProxy = new FakeProxyServer(null, null, "test-token-response-body")) {
+      environment.set("CONNECTOR_HTTP_PROXY_HOST", "127.0.0.1");
+      environment.set("CONNECTOR_HTTP_PROXY_PORT", String.valueOf(proxyPort(fakeProxy)));
+
+      final var events =
+          logsOf(
+              CustomResponseHandler.class,
+              () ->
+                  assertThatThrownBy(() ->
+                          tokenResolver.resolveAccessToken(
+                              "http://192.0.2.1:1/oauth/token",
+                              "client-id",
+                              "client-secret",
+                              null,
+                              ClientAuthenticationMethod.BASIC_AUTH_HEADER.oauthConstant(),
+                              null))
+                      .isInstanceOf(ConnectorException.class));
+
+      assertThat(fakeProxy.lastRequestLine()).startsWith("POST ");
+      assertThat(events).isEmpty();
     }
   }
 

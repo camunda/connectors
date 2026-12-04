@@ -28,6 +28,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aArtifact;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aClientResponse;
@@ -243,7 +244,7 @@ class A2aPollingTaskTest {
     when(processInstanceContext.bind(A2aPollingRuntimeProperties.class))
         .thenReturn(runtimeProperties(a2aClientResponse(WORKING_TASK)));
 
-    when(agentCardFetcher.fetchAgentCardRaw(CONNECTION))
+    when(agentCardFetcher.fetchAgentCardForPolling(CONNECTION))
         .thenThrow(new RuntimeException("Fetching agent card failed"));
 
     pollingTask.run();
@@ -267,7 +268,7 @@ class A2aPollingTaskTest {
     when(processInstanceContext.bind(A2aPollingRuntimeProperties.class))
         .thenReturn(runtimeProperties(a2aClientResponse(WORKING_TASK)));
 
-    when(agentCardFetcher.fetchAgentCardRaw(CONNECTION)).thenReturn(agentCard);
+    when(agentCardFetcher.fetchAgentCardForPolling(CONNECTION)).thenReturn(agentCard);
     when(clientFactory.buildClient(eq(agentCard), any(), eq(a2aClientConfig())))
         .thenThrow(new RuntimeException("Creating client failed"));
 
@@ -292,7 +293,7 @@ class A2aPollingTaskTest {
     when(processInstanceContext.bind(A2aPollingRuntimeProperties.class))
         .thenReturn(runtimeProperties(a2aClientResponse(WORKING_TASK)));
 
-    when(agentCardFetcher.fetchAgentCardRaw(CONNECTION)).thenReturn(agentCard);
+    when(agentCardFetcher.fetchAgentCardForPolling(CONNECTION)).thenReturn(agentCard);
     when(clientFactory.buildClient(eq(agentCard), any(), eq(a2aClientConfig()))).thenReturn(client);
     when(client.getTask(WORKING_TASK.id(), 3))
         .thenThrow(new RuntimeException("Fetching task failed"));
@@ -320,7 +321,7 @@ class A2aPollingTaskTest {
     when(processInstanceContext.bind(A2aPollingRuntimeProperties.class))
         .thenReturn(runtimeProperties(a2aClientResponse(WORKING_TASK)));
 
-    when(agentCardFetcher.fetchAgentCardRaw(CONNECTION)).thenReturn(agentCard);
+    when(agentCardFetcher.fetchAgentCardForPolling(CONNECTION)).thenReturn(agentCard);
     when(clientFactory.buildClient(eq(agentCard), any(), eq(a2aClientConfig()))).thenReturn(client);
     when(client.getTask(WORKING_TASK.id(), 3)).thenReturn(COMPLETED_TASK);
 
@@ -335,14 +336,14 @@ class A2aPollingTaskTest {
     when(processInstanceContext.bind(A2aPollingRuntimeProperties.class))
         .thenReturn(runtimeProperties(a2aClientResponse(WORKING_TASK)));
 
-    when(agentCardFetcher.fetchAgentCardRaw(CONNECTION)).thenReturn(agentCard);
+    when(agentCardFetcher.fetchAgentCardForPolling(CONNECTION)).thenReturn(agentCard);
     when(clientFactory.buildClient(eq(agentCard), any(), eq(a2aClientConfig()))).thenReturn(client);
     when(client.getTask(WORKING_TASK.id(), 3)).thenReturn(WORKING_TASK);
 
     pollingTask.run();
     pollingTask.run();
 
-    verify(agentCardFetcher, times(1)).fetchAgentCardRaw(any(A2aConnectionConfiguration.class));
+    verify(agentCardFetcher, times(1)).fetchAgentCardForPolling(CONNECTION);
     verify(clientFactory, times(1)).buildClient(any(A2aSdkAgentCard.class), any(), any());
     verify(client, times(2)).getTask(anyString(), anyInt());
 
@@ -365,7 +366,11 @@ class A2aPollingTaskTest {
   }
 
   private static A2aSdkClientConfig a2aClientConfig() {
-    return new A2aSdkClientConfigBuilder().historyLength(3).blocking(false).build();
+    return new A2aSdkClientConfigBuilder()
+        .historyLength(3)
+        .blocking(false)
+        .authentication(new NoAuthentication())
+        .build();
   }
 
   private A2aClientResponse a2aClientResponse(A2aResult result) {

@@ -13,10 +13,13 @@ import static org.mockito.Mockito.when;
 import com.sun.net.httpserver.HttpServer;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration.GrpcConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationHeadersResolver;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.test.utils.annotation.SlowTest;
 import io.grpc.HandlerRegistry;
@@ -123,7 +126,8 @@ class A2aVersionHeaderOnTheWireTest {
             new AgenticAiHttpProxySupport(ProxyConfiguration.NONE),
             mock(A2aSendMessageResponseHandler.class),
             mock(A2aDocumentToPartConverter.class),
-            mock(A2aSdkObjectConverter.class));
+            mock(A2aSdkObjectConverter.class),
+            new A2aAuthenticationHeadersResolver(mock(OAuthClientCredentialsTokenResolver.class)));
     final var card =
         new A2aSdkAgentCard(
             AgentCard.builder()
@@ -141,7 +145,11 @@ class A2aVersionHeaderOnTheWireTest {
         factory.buildClient(
             card,
             A2aSdkClientListener.NOOP,
-            new A2aSdkClientConfigBuilder().historyLength(1).blocking(true).build())) {
+            new A2aSdkClientConfigBuilder()
+                .historyLength(1)
+                .blocking(true)
+                .authentication(new NoAuthentication())
+                .build())) {
       try {
         client.getTask("task-1", 1);
       } catch (RuntimeException expected) {
