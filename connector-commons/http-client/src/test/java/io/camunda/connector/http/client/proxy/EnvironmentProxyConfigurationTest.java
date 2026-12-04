@@ -74,6 +74,23 @@ class EnvironmentProxyConfigurationTest {
 
   @ParameterizedTest
   @MethodSource("protocolAndPlainFlag")
+  void shouldDefaultBlankSchemeToHttp(String protocol, boolean plain) throws Exception {
+    String prefix = prefix(protocol, plain);
+    withEnvironmentVariables(
+            prefix + "HOST", "proxy.example.com",
+            prefix + "PORT", "8080",
+            prefix + "SCHEME", " ")
+        .execute(() -> {
+          var details = createConfig(plain).getProxyDetails(protocol);
+
+          assertThat(details)
+              .isPresent()
+              .hasValueSatisfying(d -> assertThat(d.scheme()).isEqualTo("http"));
+        });
+  }
+
+  @ParameterizedTest
+  @MethodSource("protocolAndPlainFlag")
   void shouldReturnEmpty_whenHostSetButPortMissing(String protocol, boolean plain)
       throws Exception {
     String prefix = prefix(protocol, plain);
@@ -230,6 +247,39 @@ class EnvironmentProxyConfigurationTest {
                     () -> EnvironmentProxyConfiguration.withDefaults().getProxyDetails("http"))
                 .isInstanceOf(ConnectorInputException.class)
                 .hasMessageContaining("out of range"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("protocolAndPlainFlag")
+  void shouldFailOnLookupOnly_whenPortIsInvalid(String protocol, boolean plain) throws Exception {
+    String prefix = prefix(protocol, plain);
+    withEnvironmentVariables(
+            prefix + "HOST", "proxy.example.com",
+            prefix + "PORT", "99999")
+        .execute(() -> {
+          // the runtime builds the configuration at start-up, which must not fail
+          var config = createConfig(plain);
+          assertThatThrownBy(() -> config.getProxyDetails(protocol))
+              .isInstanceOf(ConnectorInputException.class)
+              .hasMessageContaining(prefix + "PORT");
+        });
+  }
+
+  @Test
+  void shouldKeepTheOtherProtocol_whenOnePortIsInvalid() throws Exception {
+    withEnvironmentVariables(
+            "CONNECTOR_HTTP_PROXY_HOST", "proxy.example.com",
+            "CONNECTOR_HTTP_PROXY_PORT", "3128",
+            "CONNECTOR_HTTPS_PROXY_HOST", "proxy.example.com",
+            "CONNECTOR_HTTPS_PROXY_PORT", "99999")
+        .execute(() -> {
+          var config = EnvironmentProxyConfiguration.withDefaults();
+          assertThat(config.getProxyDetails("http"))
+              .hasValueSatisfying(d -> assertThat(d.port()).isEqualTo(3128));
+          assertThatThrownBy(() -> config.getProxyDetails("https"))
+              .isInstanceOf(ConnectorInputException.class)
+              .hasMessageContaining("CONNECTOR_HTTPS_PROXY_PORT");
+        });
   }
 
   @Test

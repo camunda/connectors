@@ -7,12 +7,19 @@
 package io.camunda.connector.kafka.model;
 
 import io.camunda.connector.api.error.ConnectorInputException;
+import io.camunda.connector.http.client.proxy.EnvironmentProxyConfiguration;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.kafka.model.schema.AvroInlineSchemaStrategy;
 import io.camunda.connector.kafka.model.schema.OutboundSchemaRegistryStrategy;
 import io.camunda.connector.kafka.outbound.model.KafkaConnectorRequest;
 import io.camunda.connector.kafka.outbound.model.ResolvedSchema;
+import io.confluent.kafka.schemaregistry.client.SchemaRegistryClientConfig;
 import io.confluent.kafka.serializers.KafkaAvroSerializer;
 import io.confluent.kafka.serializers.json.KafkaJsonSchemaSerializer;
+import java.net.URI;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import org.apache.commons.lang3.StringUtils;
@@ -20,8 +27,15 @@ import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.config.SaslConfigs;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class KafkaPropertiesUtil {
+
+  private static final Logger LOG = LoggerFactory.getLogger(KafkaPropertiesUtil.class);
+
+  private static final String SCHEMA_REGISTRY_URL = "schema.registry.url";
+  private static final String SCHEMA_REGISTRY_PREFIX = "schema.registry.";
 
   private static final String SESSION_TIMEOUT_MS_RECOMMENDED_VALUE = "45000";
   private static final String DEFAULT_API_TIMEOUT_MS = "60000";
@@ -54,6 +68,16 @@ public final class KafkaPropertiesUtil {
 
   public static Properties assembleKafkaClientProperties(
       KafkaConnectorRequest request, Optional<ResolvedSchema> resolvedSchema) {
+    // the schema registry client uses HttpURLConnection, which cannot reach a proxy served over
+    // TLS, so the PLAIN variables take precedence
+    return assembleKafkaClientProperties(
+        request, resolvedSchema, EnvironmentProxyConfiguration.withPlainProxySupport());
+  }
+
+  public static Properties assembleKafkaClientProperties(
+      KafkaConnectorRequest request,
+      Optional<ResolvedSchema> resolvedSchema,
+      ProxyConfiguration proxyConfiguration) {
     Properties props = new Properties();
 
     // Step 1: collect properties directly from the form
@@ -75,7 +99,7 @@ public final class KafkaPropertiesUtil {
           messageProps.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, BYTE_ARRAY_SERIALIZER);
           break;
         case OutboundSchemaRegistryStrategy strategy:
-          messageProps.put("schema.registry.url", strategy.getSchemaRegistryUrl());
+          messageProps.put(SCHEMA_REGISTRY_URL, strategy.getSchemaRegistryUrl());
           var serializer =
               switch (strategy.getSchemaType()) {
                 case AVRO -> KafkaAvroSerializer.class;
@@ -122,7 +146,63 @@ public final class KafkaPropertiesUtil {
       props.put(FixedSubjectNameStrategy.SUBJECT_CONFIG, resolved.subject());
     });
 
+    // Step 5: the schema registry client must go through the connector HTTP proxy, so these win
+    // over additional properties
+    applySchemaRegistryProxy(props, proxyConfiguration);
+
     return props;
+  }
+
+  /**
+   * Routes the schema registry client through the connector HTTP proxy. The client reads its
+   * settings both with and without the {@code schema.registry.} prefix, so both are set. Kafka
+   * broker connections are raw TCP and are not affected.
+   */
+  public static void applySchemaRegistryProxy(
+      Properties props, ProxyConfiguration proxyConfiguration) {
+    Object urls = props.get(SCHEMA_REGISTRY_URL);
+    if (urls == null) {
+      return;
+    }
+    URI registry = firstRegistryUrl(urls);
+    if (registry != null
+        && registry.getHost() != null
+        && NonProxyHosts.isNonProxyHost(registry.getHost())) {
+      return;
+    }
+    String scheme =
+        registry != null && registry.getScheme() != null
+            ? registry.getScheme()
+            : ProxyConfiguration.SCHEME_HTTPS;
+    proxyConfiguration
+        .getProxyDetails(scheme)
+        .ifPresent(details -> {
+          if (details.hasCredentials()) {
+            LOG.warn(
+                "The schema registry client does not support proxy authentication; requests to the"
+                    + " proxy are sent without credentials");
+          }
+          for (String prefix : List.of("", SCHEMA_REGISTRY_PREFIX)) {
+            props.put(prefix + SchemaRegistryClientConfig.PROXY_HOST, details.host());
+            props.put(prefix + SchemaRegistryClientConfig.PROXY_PORT, details.port());
+          }
+        });
+  }
+
+  // the serializer accepts a single URL, a comma separated string or a list
+  private static URI firstRegistryUrl(Object urls) {
+    String first =
+        urls instanceof Collection<?> list
+            ? list.stream().findFirst().map(String::valueOf).orElse(null)
+            : String.valueOf(urls).split(",", -1)[0];
+    if (first == null || first.isBlank()) {
+      return null;
+    }
+    try {
+      return URI.create(first.trim());
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
   }
 
   public static Properties produceAuthenticationProperties(KafkaAuthentication authentication) {

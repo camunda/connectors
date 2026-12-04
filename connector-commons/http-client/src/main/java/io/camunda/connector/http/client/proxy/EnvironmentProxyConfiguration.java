@@ -59,11 +59,20 @@ public class EnvironmentProxyConfiguration implements ProxyConfiguration {
   private static final List<String> PROTOCOLS = List.of(SCHEME_HTTP, SCHEME_HTTPS);
 
   private final boolean supportPlainProxyVars;
-  private final Map<String, ProxyDetails> proxyConfigForProtocols;
+  private final Map<String, ProxyDetails> proxyConfigForProtocols = new HashMap<>();
+  // Connectors build this configuration when the runtime starts, so an invalid variable must not
+  // fail there: it fails the requests that look up a proxy for that protocol instead.
+  private final Map<String, ConnectorInputException> invalidProtocols = new HashMap<>();
 
   private EnvironmentProxyConfiguration(boolean supportPlainProxyVars) {
     this.supportPlainProxyVars = supportPlainProxyVars;
-    this.proxyConfigForProtocols = loadProxyConfig();
+    for (String protocol : PROTOCOLS) {
+      try {
+        getConfigFromEnvVars(protocol).ifPresent(d -> proxyConfigForProtocols.put(protocol, d));
+      } catch (ConnectorInputException e) {
+        invalidProtocols.put(protocol, e);
+      }
+    }
   }
 
   /**
@@ -82,17 +91,14 @@ public class EnvironmentProxyConfiguration implements ProxyConfiguration {
     return new EnvironmentProxyConfiguration(true);
   }
 
-  private Map<String, ProxyDetails> loadProxyConfig() {
-    Map<String, ProxyDetails> config = new HashMap<>();
-    for (String protocol : PROTOCOLS) {
-      getConfigFromEnvVars(protocol).ifPresent(d -> config.put(protocol, d));
-    }
-    return config;
-  }
-
   @Override
   public Optional<ProxyDetails> getProxyDetails(String protocol) {
-    return Optional.ofNullable(proxyConfigForProtocols.get(ProtocolNormalizer.normalize(protocol)));
+    String normalized = ProtocolNormalizer.normalize(protocol);
+    ConnectorInputException invalid = invalidProtocols.get(normalized);
+    if (invalid != null) {
+      throw new ConnectorInputException(invalid.getMessage(), invalid.getCause());
+    }
+    return Optional.ofNullable(proxyConfigForProtocols.get(normalized));
   }
 
   private Optional<ProxyDetails> getConfigFromEnvVars(String protocol) {
@@ -114,7 +120,8 @@ public class EnvironmentProxyConfiguration implements ProxyConfiguration {
 
       return Optional.of(
           new ProxyDetails(
-              System.getenv().getOrDefault(prefix + "SCHEME", DEFAULT_SCHEME),
+              // a set but empty scheme means the default as well
+              StringUtils.defaultIfBlank(System.getenv(prefix + "SCHEME"), DEFAULT_SCHEME),
               System.getenv(prefix + "HOST"),
               parsePort(prefix + "PORT"),
               System.getenv(prefix + "USER"),

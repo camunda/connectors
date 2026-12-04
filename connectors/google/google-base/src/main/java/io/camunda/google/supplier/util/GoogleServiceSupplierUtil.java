@@ -6,7 +6,6 @@
  */
 package io.camunda.google.supplier.util;
 
-import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.services.drive.DriveScopes;
 import com.google.auth.Credentials;
@@ -21,7 +20,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
@@ -58,6 +56,8 @@ public final class GoogleServiceSupplierUtil {
       return getServiceAccountCredentials(auth.serviceAccountKey());
     }
     return UserCredentials.newBuilder()
+        .setHttpTransportFactory(
+            GoogleHttpProxySupport.transportFactory(GoogleHttpProxySupport.environment()))
         .setClientId(auth.oauthClientId())
         .setClientSecret(auth.oauthClientSecret())
         .setRefreshToken(auth.oauthRefreshToken())
@@ -69,7 +69,8 @@ public final class GoogleServiceSupplierUtil {
     try {
       credentials =
           ServiceAccountCredentials.fromStream(
-              new ByteArrayInputStream(key.getBytes(StandardCharsets.UTF_8)));
+              new ByteArrayInputStream(key.getBytes(StandardCharsets.UTF_8)),
+              GoogleHttpProxySupport.transportFactory(GoogleHttpProxySupport.environment()));
     } catch (IOException | RuntimeException e) {
       // the message of the library exception can quote parts of the key, and a field of the wrong
       // type surfaces as a ClassCastException, so any failure becomes the same message
@@ -87,10 +88,6 @@ public final class GoogleServiceSupplierUtil {
   }
 
   public static NetHttpTransport getNetHttpTransport() {
-    try {
-      return GoogleNetHttpTransport.newTrustedTransport();
-    } catch (GeneralSecurityException | IOException e) {
-      throw new RuntimeException("An error occurred while creating the HTTP_TRANSPORT", e);
-    }
+    return GoogleHttpProxySupport.apiTransport(GoogleHttpProxySupport.environment());
   }
 }

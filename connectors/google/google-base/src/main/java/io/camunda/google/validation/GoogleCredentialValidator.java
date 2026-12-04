@@ -10,7 +10,6 @@ import com.google.api.client.http.GenericUrl;
 import com.google.api.client.http.HttpRequest;
 import com.google.api.client.http.HttpResponse;
 import com.google.api.client.http.HttpResponseException;
-import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.services.drive.DriveScopes;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.UserCredentials;
@@ -20,6 +19,7 @@ import io.camunda.connector.api.validation.ConfigurationValidator;
 import io.camunda.google.model.Authentication;
 import io.camunda.google.model.AuthenticationType;
 import io.camunda.google.model.GoogleCredentialConfiguration;
+import io.camunda.google.supplier.util.GoogleHttpProxySupport;
 import io.camunda.google.supplier.util.GoogleServiceSupplierUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -109,6 +109,8 @@ public class GoogleCredentialValidator
   private static void refreshAccessToken(Authentication authentication) throws Exception {
     UserCredentials credentials =
         UserCredentials.newBuilder()
+            .setHttpTransportFactory(
+                GoogleHttpProxySupport.transportFactory(GoogleHttpProxySupport.environment()))
             .setClientId(authentication.oauthClientId())
             .setClientSecret(authentication.oauthClientSecret())
             .setRefreshToken(authentication.oauthRefreshToken())
@@ -126,7 +128,10 @@ public class GoogleCredentialValidator
   private static void introspectBearerToken(String bearerToken) throws Exception {
     GenericUrl url = new GenericUrl(TOKENINFO_URL);
     url.put("access_token", bearerToken);
-    HttpRequest request = new NetHttpTransport().createRequestFactory().buildGetRequest(url);
+    HttpRequest request =
+        GoogleHttpProxySupport.jvmTrustTransport(GoogleHttpProxySupport.environment())
+            .createRequestFactory()
+            .buildGetRequest(url);
     request.setLoggingEnabled(false);
     request.setCurlLoggingEnabled(false);
     HttpResponse response = request.execute();

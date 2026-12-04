@@ -9,6 +9,7 @@ package io.camunda.connector.aws.model.impl;
 import io.camunda.connector.api.validation.ConfigurationValidationResult;
 import io.camunda.connector.api.validation.ConfigurationValidationResult.ErrorCode;
 import io.camunda.connector.api.validation.ConfigurationValidator;
+import io.camunda.connector.aws.AwsHttpProxySupport;
 import io.camunda.connector.aws.CredentialsProviderSupport;
 import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
@@ -102,7 +103,8 @@ public class AwsCredentialValidator implements ConfigurationValidator<AwsCredent
 
   private static void callGetCallerIdentity(AwsCredentialConfiguration configuration) {
     try (StsClient sts =
-        StsClient.builder()
+        AwsHttpProxySupport.fromEnvironment()
+            .configure(StsClient.builder(), null)
             .credentialsProvider(
                 CredentialsProviderSupport.credentialsProvider(configuration.authentication()))
             .region(resolveValidationRegion(configuration.region()))
