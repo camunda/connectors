@@ -6,37 +6,77 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
+import static io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.TOOL_ARGUMENT_VALIDATION_ENABLED_PROPERTY;
+
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
+import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
+import io.camunda.connector.api.error.ConnectorException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Admits the tool calls of an assistant message from the model, before the message enters the
  * conversation: each call gets the kind of the offered tool of its name, and a rejection when no
- * tool has the name or, for an agent instance that tracks its documents, a document parameter does
- * not name a known document. The decision is persisted with the call and never made again.
+ * tool has the name, when its arguments do not match the input schema of the tool (unless the check
+ * of the arguments is switched off), or, for an agent instance that tracks its documents, when a
+ * document parameter does not name a known document. The decision is persisted with the call and
+ * never made again.
  */
 public class ToolCallAdmission {
 
-  private final DocumentParameterResolver documentParameterResolver;
+  private static final Logger LOGGER = LoggerFactory.getLogger(ToolCallAdmission.class);
 
-  public ToolCallAdmission(DocumentParameterResolver documentParameterResolver) {
+  /**
+   * Stands in for a document parameter: the document resolution checks its value, except for null.
+   */
+  private static final Map<String, Object> NOT_NULL = Map.of("not", Map.of("type", "null"));
+
+  private final DocumentParameterResolver documentParameterResolver;
+  private final boolean argumentValidationEnabled;
+
+  /**
+   * @param argumentValidationEnabled whether the arguments of a call are checked against the input
+   *     schema of its tool. When it is {@code false}, no schema is compiled, no call is rejected
+   *     because its arguments do not match the input schema of its tool, and the constructor logs a
+   *     warning. A call of a tool that is not offered, and a call with an invalid document
+   *     parameter, are still rejected.
+   */
+  public ToolCallAdmission(
+      DocumentParameterResolver documentParameterResolver, boolean argumentValidationEnabled) {
     this.documentParameterResolver = documentParameterResolver;
+    this.argumentValidationEnabled = argumentValidationEnabled;
+    if (!argumentValidationEnabled) {
+      LOGGER.warn(
+          "The check of tool call arguments against the input schema of the tool is off ({}=false)."
+              + " The AI Agent admits calls whose arguments do not match the schema.",
+          TOOL_ARGUMENT_VALIDATION_ENABLED_PROPERTY);
+    }
   }
 
   /**
    * Admits the calls of the message.
    *
+   * <p>The arguments of a call are checked against the input schema of its tool, for every kind of
+   * tool, with each document parameter schema left out: the document resolution checks these
+   * values. When the check finds problems, it runs again without the {@code null} object entries
+   * that it reported, and the problems of this second run reject the call. The arguments of the
+   * call do not change. Only the schemas of the called tools are compiled.
+   *
    * @param agentContext the agent context the message is answered with
    * @param offeredTools the tools offered to the model in this job
    * @return the message with every call admitted or rejected; a message without calls as it is
+   * @throws ConnectorException with the code {@code TOOL_INPUT_SCHEMA_INVALID} when the input
+   *     schema of a called tool does not compile. The message names the tool and the schema error.
    */
   public AssistantMessage admit(
       AgentContext agentContext, List<ToolDefinition> offeredTools, AssistantMessage message) {
@@ -54,15 +94,38 @@ public class ToolCallAdmission {
             .toList());
   }
 
+  private static CompiledJsonSchema compile(ToolDefinition definition) {
+    try {
+      return CompiledJsonSchema.compile(
+          DocumentParameter.replaceDocumentSchemas(definition.inputSchema(), NOT_NULL));
+    } catch (IllegalArgumentException e) {
+      throw new ConnectorException(
+          AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID,
+          ("The input schema of the tool '%s' does not compile: %s. To turn the check of tool call"
+                  + " arguments off, set %s=false.")
+              .formatted(
+                  definition.name(), e.getMessage(), TOOL_ARGUMENT_VALIDATION_ENABLED_PROPERTY),
+          e);
+    }
+  }
+
   private ToolCall admit(
       AgentContext agentContext, @Nullable ToolDefinition definition, ToolCall call) {
     if (definition == null) {
       return call.withRejection("The tool '%s' does not exist.".formatted(call.name()));
     }
+    final var rejections = new ArrayList<String>();
+    documentParameterResolver.rejection(agentContext, definition, call).ifPresent(rejections::add);
+    if (argumentValidationEnabled) {
+      final var problems = compile(definition).problems(call.arguments());
+      if (!problems.isEmpty()) {
+        rejections.add(
+            ("The arguments do not match the input schema of the tool '%s': %s. Call the tool again"
+                    + " with arguments that match its schema.")
+                .formatted(definition.name(), String.join("; ", problems)));
+      }
+    }
     final var admitted = call.withKind(definition.kind());
-    return documentParameterResolver
-        .rejection(agentContext, definition, call)
-        .map(admitted::withRejection)
-        .orElse(admitted);
+    return rejections.isEmpty() ? admitted : admitted.withRejection(String.join(" ", rejections));
   }
 }

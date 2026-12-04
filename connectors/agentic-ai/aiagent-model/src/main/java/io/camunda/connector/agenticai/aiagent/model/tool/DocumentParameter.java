@@ -132,6 +132,18 @@ public record DocumentParameter(List<Step> path) {
   }
 
   /**
+   * The input schema of a tool with the schema of each document parameter replaced by {@code
+   * replacement}. The other entries keep their order and values.
+   */
+  public static Map<String, Object> replaceDocumentSchemas(
+      Map<String, Object> inputSchema, Map<String, Object> replacement) {
+    return mapChildren(
+        inputSchema,
+        (step, child) ->
+            isDocumentSchema(child) ? replacement : replaceDocumentSchemas(child, replacement));
+  }
+
+  /**
    * The schema of a document parameter: the object schema of an {@link AgentDocumentHandle}.
    *
    * <pre>{@code

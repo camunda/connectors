@@ -16,6 +16,7 @@
  */
 package io.camunda.connector.e2e.agenticai.aiagent.task;
 
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.COMPLEX_TOOL_ARGUMENTS;
 import static io.camunda.connector.e2e.agenticai.aiagent.fixtures.AgentTestFixtures.AI_AGENT_ELEMENT_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -63,7 +64,7 @@ public class AgentTaskProcessMigrationTests extends BaseAgentTaskTest {
             10,
             20,
             ToolCall.of("aaa111", "SuperfluxProduct", "{\"a\": 5, \"b\": 3}"),
-            ToolCall.of("bbb222", COMPLEX_TOOL_ID, "{}")),
+            ToolCall.of("bbb222", COMPLEX_TOOL_ID, COMPLEX_TOOL_ARGUMENTS)),
         Turn.text("Ok, all done.", 11, 22));
     enqueueUserFeedback(userSatisfiedFeedback());
   }

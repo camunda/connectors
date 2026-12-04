@@ -267,7 +267,7 @@ class ReturnDocumentToolTest {
             .build();
 
     final var admitted =
-        new ToolCallAdmission(resolver)
+        new ToolCallAdmission(resolver, true)
             .admit(agentContext, List.of(tool.definition()), message)
             .toolCalls();
     // the batch answers a rejected call with its rejection, so nothing is left to execute
