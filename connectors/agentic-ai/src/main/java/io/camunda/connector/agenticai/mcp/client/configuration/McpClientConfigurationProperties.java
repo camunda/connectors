@@ -44,6 +44,17 @@ public record McpClientConfigurationProperties(
       @Nullable Duration reconnectInterval)
       implements McpClientConfigurationPropertiesMcpClientConfigurationBuilder.With {
 
+    /**
+     * Derives the type from the transport when no type is set and exactly one of the STDIO and SSE
+     * transports is configured. Earlier 8.8 versions have no type property, so their runtime
+     * configuration keeps working.
+     */
+    public McpClientConfiguration {
+      if (type == null && http == null && (stdio == null) != (sse == null)) {
+        type = stdio != null ? McpClientType.STDIO : McpClientType.SSE;
+      }
+    }
+
     public enum McpClientType {
       STDIO(McpClientConfiguration::stdio),
       HTTP(McpClientConfiguration::http),
