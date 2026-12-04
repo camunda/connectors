@@ -263,3 +263,5 @@ public class GeminiChatModelFactory implements ChatModelFactory {
     return (int) Math.max(1, timeout.toMillis());
   }
 }
+
+
