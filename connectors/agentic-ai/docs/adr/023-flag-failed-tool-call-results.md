@@ -51,9 +51,10 @@ each provider converter would have to strip it. Option 4 leaves the model withou
 ### D1: One component on both result types
 
 `ToolCallResult` and `ToolCallResultContent` have the component `toolCallError`, with its JSON key set on the component.
-The key is written only for a flagged result, so a result without the marker serializes as before. The value is read as
-a JSON boolean with the default coercion of Jackson, and a value that it cannot read as a boolean fails the load. Each
-step that builds a result from another one copies the flag.
+The key is written only for a flagged result, so a result without the marker serializes as before. Values that Jackson
+reads as a boolean, such as the strings `"true"` and `"false"` or an integer, count, and `null` reads as not flagged.
+Other values, such as an object, a decimal number or the string `"boom"`, fail the load. Each step that builds a result
+from another one copies the flag.
 
 ### D2: What the runtime flags
 
@@ -74,9 +75,10 @@ The agent instance history shows no marker.
 * The marker adds an optional top-level key to a stored result. An older connector version that reads it keeps the key in
   `properties` and ignores it.
 * A result without the marker serializes and reaches the provider as before.
-* A `toolCallError` value that Jackson cannot read as a boolean, such as an object or the string `"boom"`, fails the
-  load of the result. Before, a process tool result kept any value of this key in `properties`. The coercion reads the
-  strings `"true"` and `"false"` and numbers as booleans, and `null` as not flagged.
+* A `toolCallError` value that Jackson cannot read as a boolean, such as an object, a decimal number or the string
+  `"boom"`, fails the load of the result, also of a result that an earlier version stored. Before, a process tool result
+  kept any value of this key in `properties`. Values that Jackson reads as a boolean, such as the strings `"true"` and
+  `"false"` or an integer, count, and `null` reads as not flagged.
 * A process tool result that carries `toolCallError: true` is flagged. For MCP and A2A tools, the gateway tool handler
   registry flags the result that the handler rebuilds when the input result is flagged.
 * A rejection that was stored before an upgrade, with its batch still open, gets a flagged result when the batch is
