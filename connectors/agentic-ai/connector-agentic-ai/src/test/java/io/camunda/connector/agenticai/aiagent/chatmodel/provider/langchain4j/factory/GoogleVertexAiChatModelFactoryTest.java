@@ -45,9 +45,13 @@ import io.camunda.connector.agenticai.aiagent.model.request.v1.GoogleVertexAiPro
 import io.camunda.connector.agenticai.aiagent.model.request.v1.GoogleVertexAiProviderConfiguration.GoogleVertexAiModel.GoogleVertexAiModelParameters;
 import io.camunda.connector.agenticai.aiagent.model.request.v1.shared.TimeoutConfiguration;
 import io.camunda.connector.api.error.ConnectorInputException;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.stream.Stream;
+import okhttp3.Authenticator;
+import okhttp3.OkHttpClient;
 import org.assertj.core.api.ThrowingConsumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -254,16 +258,29 @@ class GoogleVertexAiChatModelFactoryTest {
   }
 
   @Test
-  void doesNotApplyClientOptionsWhenProxyNotConfigured() {
+  void usesHttpClientThatDoesNotFollowRedirects() {
     testGoogleVertexAiChatModelBuilder(
         createProviderConfig(null, null, new ApplicationDefaultCredentialsAuthentication(), null),
-        builders -> verify(builders.clientBuilder, never()).clientOptions(any()));
+        builders -> {
+          final var httpClient = captureCustomHttpClient(builders);
+          assertThat(httpClient.followRedirects()).isFalse();
+          assertThat(httpClient.connectTimeoutMillis()).isZero();
+          assertThat(httpClient.readTimeoutMillis()).isZero();
+          assertThat(httpClient.writeTimeoutMillis()).isZero();
+          assertThat(httpClient.proxy()).isNull();
+        });
   }
 
   @Test
   void appliesProxyOptionsWhenConfigured() {
     final var proxyOptions =
-        ProxyOptions.builder().type(ProxyType.Known.HTTP).host("proxy.local").port(8080).build();
+        ProxyOptions.builder()
+            .type(ProxyType.Known.HTTP)
+            .host("proxy.local")
+            .port(8080)
+            .username("proxy-user")
+            .password("proxy-password")
+            .build();
     doReturn(Optional.of(proxyOptions))
         .when(proxySupport)
         .createGoogleGenAiProxyOptions(any(), any());
@@ -271,8 +288,14 @@ class GoogleVertexAiChatModelFactoryTest {
     testGoogleVertexAiChatModelBuilder(
         createProviderConfig(null, null, new ApplicationDefaultCredentialsAuthentication(), null),
         builders -> {
-          verify(builders.clientBuilder).clientOptions(clientOptionsArgumentCaptor.capture());
-          assertThat(clientOptionsArgumentCaptor.getValue().proxyOptions()).contains(proxyOptions);
+          final var httpClient = captureCustomHttpClient(builders);
+          assertThat(httpClient.proxy()).isNotNull();
+          assertThat(httpClient.proxy().type()).isEqualTo(Proxy.Type.HTTP);
+          assertThat((InetSocketAddress) httpClient.proxy().address())
+              .extracting(InetSocketAddress::getHostString, InetSocketAddress::getPort)
+              .containsExactly("proxy.local", 8080);
+          assertThat(httpClient.proxyAuthenticator()).isNotEqualTo(Authenticator.NONE);
+          assertThat(httpClient.followRedirects()).isFalse();
         });
   }
 
@@ -296,6 +319,11 @@ class GoogleVertexAiChatModelFactoryTest {
           .isInstanceOf(ConnectorInputException.class)
           .hasMessageContaining("Failed to create Enterprise Agent Platform (Vertex AI) client");
     }
+  }
+
+  private OkHttpClient captureCustomHttpClient(GoogleVertexAiBuilderContext builders) {
+    verify(builders.clientBuilder).clientOptions(clientOptionsArgumentCaptor.capture());
+    return clientOptionsArgumentCaptor.getValue().customHttpClient().orElseThrow();
   }
 
   private HttpOptions captureHttpOptions(GoogleVertexAiBuilderContext builders) {
