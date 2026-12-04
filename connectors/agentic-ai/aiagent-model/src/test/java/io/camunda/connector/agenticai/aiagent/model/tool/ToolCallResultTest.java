@@ -90,13 +90,13 @@ class ToolCallResultTest {
                 "call-1", "search", OffsetDateTime.now(ZoneId.systemDefault())));
 
     assertThat(result.properties()).isEqualTo(Map.of(ToolCallResult.PROPERTY_INTERRUPTED, true));
-    assertThat(result.toolCallError()).isFalse();
+    assertThat(result.error()).isFalse();
   }
 
   @Test
   void anUnflaggedResultWritesNoToolCallErrorKeyAndAFlaggedResultRoundTrips() throws Exception {
     ToolCallResult unflagged = ToolCallResult.builder().id("call-1").content("x").build();
-    ToolCallResult flagged = unflagged.withToolCallError(true);
+    ToolCallResult flagged = unflagged.withError(true);
 
     String flaggedJson = objectMapper.writeValueAsString(flagged);
 
@@ -117,8 +117,18 @@ class ToolCallResultTest {
         objectMapper.readValue(
             "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":true}", ToolCallResult.class);
 
-    assertThat(result.toolCallError()).isTrue();
+    assertThat(result.error()).isTrue();
     assertThat(result.properties()).isEmpty();
+  }
+
+  @Test
+  void theErrorKeyBindsToThePropertiesAndNotToTheFlag() throws Exception {
+    ToolCallResult result =
+        objectMapper.readValue(
+            "{\"id\":\"call-1\",\"content\":\"x\",\"error\":true}", ToolCallResult.class);
+
+    assertThat(result.error()).isFalse();
+    assertThat(result.properties()).isEqualTo(Map.of("error", true));
   }
 
   @Test
@@ -175,7 +185,7 @@ class ToolCallResultTest {
             .elementId("gatewayElement")
             .content("raw result")
             .completedAt(completedAt)
-            .toolCallError(true)
+            .error(true)
             .properties(Map.of("custom", "value"))
             .build();
     ToolCallResult result =
@@ -192,7 +202,7 @@ class ToolCallResultTest {
                 .name("search")
                 .content("result")
                 .completedAt(completedAt)
-                .toolCallError(true)
+                .error(true)
                 .properties(Map.of("custom", "value"))
                 .build());
   }

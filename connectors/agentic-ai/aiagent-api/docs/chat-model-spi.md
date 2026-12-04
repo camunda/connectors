@@ -26,7 +26,7 @@ and `ChatModelHttpProxySupport` for LangChain4j. `ProxySupportArchTest` enforces
 providers in this repository.
 
 The tool call results in the snapshot can be flagged as tool call errors. A provider that has an error field for tool
-results may map `ToolCallResultContent.toolCallError()` to it. A provider without one sends the content.
+results may map `ToolCallResultContent.error()` to it. A provider without one sends the content.
 
 `ChatModelConfiguration` is a neutral descriptor a factory inspects to decide whether it can serve a
 request. It exposes just `provider()` (the provider discriminator) and `model()` (the model

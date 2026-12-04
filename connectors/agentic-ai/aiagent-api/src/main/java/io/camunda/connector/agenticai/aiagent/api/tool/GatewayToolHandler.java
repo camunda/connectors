@@ -48,8 +48,8 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    * handler does not manage unchanged. Each result that it manages keeps the {@code id} of its
    * input result and sets the {@code name} and the {@code content}. The simplest way is to derive
    * it from the input result with {@code withName} and {@code withContent}. It does not need to
-   * copy the {@code completedAt}, the {@code toolCallError} flag, the {@code properties} or the
-   * {@code elementId} of the input result. The agent keeps the values that the handler sets.
+   * copy the {@code completedAt}, the {@code error} flag, the {@code properties} or the {@code
+   * elementId} of the input result. The agent keeps the values that the handler sets.
    */
   @Override
   List<ToolCallResult> transformToolCallResults(

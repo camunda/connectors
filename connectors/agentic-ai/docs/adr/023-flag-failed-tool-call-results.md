@@ -32,25 +32,25 @@ valid.
 
 ## Considered Options
 
-1. A boolean record component `toolCallError` of the tool call result.
-2. An entry `toolCallError` in the `properties` of the tool call result, read as the boolean `true` only.
-3. A marker inside the content of the result.
-4. No marker.
+1. A boolean record component `error` of the tool call result, with the JSON key `toolCallError`.
+2. A boolean record component `error` of the tool call result, with the JSON key `error`.
+3. An entry `toolCallError` in the `properties` of the tool call result, read as the boolean `true` only.
+4. A marker inside the content of the result.
+5. No marker.
 
 ## Decision Outcome
 
-Chosen option: **Option 1, the record component `toolCallError`**, because the marker is a core field of the result. A
-typed component needs no reading rule in each reader, and the JSON key is set once on each record. A result that is not
-flagged writes no key, so it needs no new schema version.
+Chosen option: **Option 1, the record component `error` with the JSON key `toolCallError`**, because the marker is a
+core field of the result. A typed component needs no reading rule in each reader, and the JSON key is set once on each
+record. A result that is not flagged writes no key, so it needs no new schema version.
 
-The name `toolCallError` keeps the component off the top-level `error` key that a process tool can return and that
-stored 8.9 data can hold, so a component named `error` is ruled out. Option 2 keeps the marker in an
-untyped map, so each reader needs a rule for its value. Option 3 puts the marker into the text that the model reads, and
-each provider converter would have to strip it. Option 4 leaves the model without the signal.
+Option 2 uses the top-level key `error`, which can collide with a key that a custom output element sets. Option 3 keeps
+the marker in an untyped map, so each reader needs a rule for its value. Option 4 puts the marker into the text that the
+model reads, and each provider converter would have to strip it. Option 5 leaves the model without the signal.
 
 ### D1: One component on both result types
 
-`ToolCallResult` and `ToolCallResultContent` have the component `toolCallError`, with its JSON key set on the component.
+`ToolCallResult` and `ToolCallResultContent` have the component `error` with the JSON key `toolCallError`.
 The key is written only for a flagged result, so a result without the marker serializes as before. Values that Jackson
 reads as a boolean, such as the strings `"true"` and `"false"` or an integer, count, and `null` reads as not flagged.
 Other values, such as an object, a decimal number or the string `"boom"`, fail the load. Each step that builds a result

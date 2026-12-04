@@ -72,10 +72,10 @@ extensionProperties = {
 `GatewayToolHandler#transformToolCallResults` returns one result for each input result, in the same order. It returns
 the results that the handler does not manage unchanged. Each result that it manages keeps the `id` of the input
 result and sets the `name` and the `content`. The built-in handlers derive it from the input result. The handler does
-not need to copy the `completedAt`, the `toolCallError` flag, the `properties` or the `elementId`. The non-null ids of the
+not need to copy the `completedAt`, the `error` flag, the `properties` or the `elementId`. The non-null ids of the
 input results must be unique. For each returned result whose `id` matches an input result, the registry fills the values
 that the handlers left out (`ToolCallResult#withMissingValuesFrom`): the `completedAt` of the input result when the
-returned result has none, the `toolCallError` flag when the input result is flagged, and the `properties` of the input
+returned result has none, the `error` flag when the input result is flagged, and the `properties` of the input
 result, with the entries of the returned result winning on the same key. The
 registry fills a missing `elementId` from the `name`.
 

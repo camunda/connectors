@@ -28,9 +28,10 @@ import org.jspecify.annotations.Nullable;
  * ToolCallResultContent#from(ToolCallResult)}, which carries a structured {@code List<Content>}
  * instead.
  *
- * <p>{@code toolCallError} marks a result as a tool call error, and the property {@link
- * #PROPERTY_INTERRUPTED} marks it as interrupted. A result lifted with {@link
- * ToolCallResultContent#from(ToolCallResult)} keeps both.
+ * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
+ * toolCallError}, only when it is true. The property {@link #PROPERTY_INTERRUPTED} marks a result
+ * as interrupted. A result lifted with {@link ToolCallResultContent#from(ToolCallResult)} keeps
+ * both.
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCallResult.ToolCallResultJacksonProxyBuilder.class)
@@ -46,8 +47,7 @@ public record ToolCallResult(
         @JsonSerialize(using = FeelOffsetDateTimeSerializer.class)
         @JsonDeserialize(using = FeelOffsetDateTimeDeserializer.class)
         OffsetDateTime completedAt,
-    @JsonProperty("toolCallError") @JsonInclude(JsonInclude.Include.NON_DEFAULT)
-        boolean toolCallError,
+    @JsonProperty("toolCallError") @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean error,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter @JsonAnyGetter
         Map<String, Object> properties)
     implements ToolCallResultBuilder.With {
@@ -84,7 +84,7 @@ public record ToolCallResult(
     final var mergedProperties = new HashMap<>(input.properties());
     mergedProperties.putAll(properties());
     return withCompletedAt(completedAt() != null ? completedAt() : input.completedAt())
-        .withToolCallError(toolCallError() || input.toolCallError())
+        .withError(error() || input.error())
         .withProperties(mergedProperties);
   }
 

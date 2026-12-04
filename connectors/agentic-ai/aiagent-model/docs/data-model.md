@@ -114,7 +114,7 @@ into plain JSON values (maps, lists, strings, numbers, booleans) when the tool r
 also those in a record, as they are. The documents of the result are found in plain JSON values, and the object is the
 one a later job reads from the conversation.
 
-**Tool call error flag.** The boolean component `toolCallError` of `ToolCallResult` and `ToolCallResultContent` marks a
+**Tool call error flag.** The boolean component `error` of `ToolCallResult` and `ToolCallResultContent` marks a
 result as a tool call error. The agent sets it on the result of a rejected call and on the result of a runtime tool error,
 and does not set it on the result of a process tool or of a cancelled call. A process tool result with the top-level key
 `toolCallError: true` is flagged too. `ToolCallResultContent.from` and `ToolCallResult#withMissingValuesFrom` carry the

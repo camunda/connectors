@@ -277,7 +277,7 @@ class AnthropicMessageRequestConverterTest {
             .content(List.of(TextContent.textContent("the tool failed")))
             .build();
 
-    final var flaggedBody = toolResultRequestBody(unflagged.withToolCallError(true));
+    final var flaggedBody = toolResultRequestBody(unflagged.withError(true));
     final var unflaggedBody = toolResultRequestBody(unflagged);
 
     final var flaggedToolResult =

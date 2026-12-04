@@ -25,7 +25,7 @@ public record RuntimeToolExecution(
         .name(call.name())
         .content(result.content())
         .completedAt(completedAt)
-        .toolCallError(result instanceof RuntimeToolResult.Error)
+        .error(result instanceof RuntimeToolResult.Error)
         .build();
   }
 }

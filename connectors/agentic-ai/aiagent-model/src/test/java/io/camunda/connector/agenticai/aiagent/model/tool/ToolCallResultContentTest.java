@@ -39,7 +39,7 @@ class ToolCallResultContentTest {
               .elementId("search-element")
               .content("Found 3 items")
               .completedAt(completedAt)
-              .toolCallError(true)
+              .error(true)
               .properties(Map.of("custom", "value"))
               .build();
 
@@ -49,7 +49,7 @@ class ToolCallResultContentTest {
       assertThat(result.name()).isEqualTo("search");
       assertThat(result.elementId()).isEqualTo("search-element");
       assertThat(result.completedAt()).isEqualTo(completedAt);
-      assertThat(result.toolCallError()).isTrue();
+      assertThat(result.error()).isTrue();
       assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
       assertThat(result.content()).containsExactly(TextContent.textContent("Found 3 items"));
     }
@@ -66,7 +66,7 @@ class ToolCallResultContentTest {
 
     @Test
     void anUnflaggedResultWritesNoKeyAndAFlaggedResultRoundTrips() throws Exception {
-      ToolCallResultContent flagged = unflagged.withToolCallError(true);
+      ToolCallResultContent flagged = unflagged.withError(true);
 
       String flaggedJson = objectMapper.writeValueAsString(flagged);
 
@@ -92,8 +92,21 @@ class ToolCallResultContentTest {
 
       ToolCallResultContent result = objectMapper.readValue(json, ToolCallResultContent.class);
 
-      assertThat(result.toolCallError()).isTrue();
+      assertThat(result.error()).isTrue();
       assertThat(result.properties()).isEmpty();
+    }
+
+    @Test
+    void theErrorKeyBindsToThePropertiesAndNotToTheFlag() throws Exception {
+      String json =
+          """
+          {"id": "call-1", "content": [{"type": "text", "text": "x"}], "error": true}
+          """;
+
+      ToolCallResultContent result = objectMapper.readValue(json, ToolCallResultContent.class);
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEqualTo(Map.of("error", true));
     }
   }
 
@@ -115,7 +128,7 @@ class ToolCallResultContentTest {
                   .content(
                       List.of(TextContent.textContent("The tool 'acme_unknown' does not exist.")))
                   .completedAt(completedAt)
-                  .toolCallError(true)
+                  .error(true)
                   .build());
     }
 

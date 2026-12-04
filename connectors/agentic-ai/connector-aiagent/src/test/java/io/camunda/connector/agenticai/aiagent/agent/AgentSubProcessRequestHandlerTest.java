@@ -3125,7 +3125,7 @@ class AgentSubProcessRequestHandlerTest {
                             .id("call-1")
                             .name("upload")
                             .content(List.of(TextContent.textContent(BOGUS_DOCUMENT)))
-                            .toolCallError(true)
+                            .error(true)
                             .build(),
                         ToolCallResultContent.builder()
                             .id("call-2")
@@ -3423,7 +3423,7 @@ class AgentSubProcessRequestHandlerTest {
                     .id(callId)
                     .name(toolName)
                     .content(List.of(TextContent.textContent(text)))
-                    .toolCallError(true)
+                    .error(true)
                     .build()))
         .build();
   }

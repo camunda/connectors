@@ -30,8 +30,9 @@ import org.jspecify.annotations.Nullable;
  * provider-specific chat model implementations) can inspect the shape of a tool result without
  * stringifying it.
  *
- * <p>{@code toolCallError} marks a result as a tool call error. A provider with an error field for
- * tool results may send the flag in it. A result that is not flagged writes no key.
+ * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
+ * toolCallError}, only when it is true. A provider with an error field for tool results may send
+ * the flag in it.
  *
  * <p><b>Backward compatibility (Camunda 8.9):</b> before this type existed, a persisted tool call
  * result was a flat JSON object matching {@link ToolCallResult} — {@code content} was a raw
@@ -56,8 +57,7 @@ public record ToolCallResultContent(
         @JsonSerialize(using = FeelOffsetDateTimeSerializer.class)
         @JsonDeserialize(using = FeelOffsetDateTimeDeserializer.class)
         OffsetDateTime completedAt,
-    @JsonProperty("toolCallError") @JsonInclude(JsonInclude.Include.NON_DEFAULT)
-        boolean toolCallError,
+    @JsonProperty("toolCallError") @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean error,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter @JsonAnyGetter
         Map<String, Object> properties)
     implements ToolCallResultContentBuilder.With {
@@ -82,7 +82,7 @@ public record ToolCallResultContent(
         .name(toolCall.name())
         .content(Content.blocksOf(toolCall.rejection()))
         .completedAt(completedAt)
-        .toolCallError(true)
+        .error(true)
         .build();
   }
 
@@ -97,7 +97,7 @@ public record ToolCallResultContent(
         .name(result.name())
         .elementId(result.elementId())
         .completedAt(result.completedAt())
-        .toolCallError(result.toolCallError())
+        .error(result.error())
         .properties(result.properties())
         .content(Content.blocksOf(result.content()))
         .build();

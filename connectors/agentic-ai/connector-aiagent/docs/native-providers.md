@@ -85,7 +85,7 @@ expanded: the converter renders the `Document` as its reference JSON in a text b
 ### Tool-result errors
 
 `AnthropicMessageRequestConverter` sends `is_error: true` in the `tool_result` block of a result that is flagged as a tool call
-error (`ToolCallResultContent.toolCallError`, see [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md)).
+error (`ToolCallResultContent.error`, see [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md)).
 A result that is not flagged gets no `is_error` key. All Anthropic backends use this converter.
 
 ### Token usage

@@ -502,7 +502,7 @@ class GatewayToolHandlerRegistryTest {
                 .name("GatewayA")
                 .content("gateway content")
                 .completedAt(completedAt)
-                .toolCallError(true)
+                .error(true)
                 .properties(Map.of("custom", "value"))
                 .build();
         final var firstEvent =
@@ -548,7 +548,7 @@ class GatewayToolHandlerRegistryTest {
                         .elementId("GatewayA_AFirstTool")
                         .content("gateway content")
                         .completedAt(completedAt)
-                        .toolCallError(true)
+                        .error(true)
                         .properties(Map.of("custom", "value"))
                         .build(),
                     firstEvent,
