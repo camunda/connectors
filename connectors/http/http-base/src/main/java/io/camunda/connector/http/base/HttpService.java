@@ -32,7 +32,7 @@ public class HttpService {
 
   private final CloudFunctionService cloudFunctionService;
 
-  private final HttpClient httpClient = CustomApacheHttpClient.getDefault();
+  private final HttpClient httpClient = new CustomApacheHttpClient();
 
   private final HttpBlockListManager httpBlocklistManager = new DefaultHttpBlocklistManager();
 

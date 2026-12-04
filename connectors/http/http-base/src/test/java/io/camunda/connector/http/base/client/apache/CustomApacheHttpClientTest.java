@@ -40,9 +40,12 @@ import static com.github.tomakehurst.wiremock.client.WireMock.unauthorized;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static uk.org.webcompere.systemstubs.SystemStubs.restoreSystemProperties;
+import static uk.org.webcompere.systemstubs.SystemStubs.withEnvironmentVariables;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -65,13 +68,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.apache.commons.text.StringEscapeUtils;
-import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpHeaders;
 import org.apache.hc.core5.http.HttpStatus;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -88,13 +90,13 @@ import wiremock.com.fasterxml.jackson.databind.node.POJONode;
 @WireMockTest
 public class CustomApacheHttpClientTest {
 
-  private final CustomApacheHttpClient customApacheHttpClient = CustomApacheHttpClient.getDefault();
+  private final CustomApacheHttpClient customApacheHttpClient = new CustomApacheHttpClient();
   private final ObjectMapper objectMapper = ConnectorsObjectMapperSupplier.DEFAULT_MAPPER;
 
   @Nested
   class ProxyTests {
 
-    private static final WireMockServer proxy = new WireMockServer();
+    private static final WireMockServer proxy = new WireMockServer(options().dynamicPort());
     private static CustomApacheHttpClient proxiedApacheHttpClient;
     private static GenericContainer<?> proxyContainer;
 
@@ -106,11 +108,15 @@ public class CustomApacheHttpClientTest {
               .withExposedPorts(3128)
               .withClasspathResourceMapping(
                   "squid.conf", "/etc/squid/squid.conf", BindMode.READ_ONLY)
+              .withClasspathResourceMapping("passwords", "/etc/squid/passwords", BindMode.READ_ONLY)
               .waitingFor(org.testcontainers.containers.wait.strategy.Wait.forListeningPort());
       Testcontainers.exposeHostPorts(proxy.port());
       proxyContainer.withAccessToHost(true);
       proxyContainer.start();
-      // Set up the HttpClient to use the proxy
+      proxiedApacheHttpClient = new CustomApacheHttpClient();
+    }
+
+    private static void setAllSystemProperties() {
       String proxyHost = proxyContainer.getHost();
       Integer proxyPort = proxyContainer.getMappedPort(3128);
       System.setProperty("http.proxyHost", proxyHost);
@@ -119,29 +125,171 @@ public class CustomApacheHttpClientTest {
       System.setProperty("https.proxyHost", proxyHost);
       System.setProperty("https.proxyPort", proxyPort.toString());
       System.setProperty("https.nonProxyHosts", "");
-      proxiedApacheHttpClient = CustomApacheHttpClient.create(HttpClients.custom());
+      System.setProperty("http.proxyUser", "my-user");
+      System.setProperty("http.proxyPassword", "demo");
+    }
+
+    private static void unsetAllSystemProperties() {
+      System.clearProperty("http.proxyHost");
+      System.clearProperty("http.proxyPort");
+      System.clearProperty("http.nonProxyHosts");
+      System.clearProperty("https.proxyHost");
+      System.clearProperty("https.proxyPort");
+      System.clearProperty("https.nonProxyHosts");
+      System.clearProperty("http.proxyUser");
+      System.clearProperty("http.proxyPassword");
     }
 
     @AfterAll
     public static void tearDown() {
-      System.setProperty("http.proxyHost", "");
-      System.setProperty("http.proxyPort", "");
-      System.setProperty("http.nonProxyHosts", "");
-      System.setProperty("https.proxyHost", "");
-      System.setProperty("https.proxyPort", "");
-      System.setProperty("https.nonProxyHosts", "");
-      proxy.stop();
+      unsetAllSystemProperties();
       proxyContainer.stop();
+      proxy.stop();
     }
 
-    @AfterEach
+    @BeforeEach
     public void resetProxy() {
+      unsetAllSystemProperties();
       proxy.resetAll();
+    }
+
+    @Test
+    public void shouldReturn200_whenAuthenticationRequiredAndProvidedAsSystemProperty(
+        WireMockRuntimeInfo wmRuntimeInfo) {
+      proxy.stubFor(get("/protected").willReturn(ok().withBody("Hello, world!")));
+      setAllSystemProperties();
+
+      HttpCommonRequest request = new HttpCommonRequest();
+      request.setMethod(HttpMethod.GET);
+      request.setUrl(getWireMockBaseUrlWithPath(wmRuntimeInfo, "/protected"));
+      HttpCommonResult result = proxiedApacheHttpClient.execute(request);
+      assertThat(result).isNotNull();
+      assertThat(result.status()).isEqualTo(200);
+      assertThat(result.body()).isEqualTo("Hello, world!");
+      assertThat(result.headers().get("Via")).asString().contains("squid");
+      proxy.verify(getRequestedFor(urlEqualTo("/protected")));
+    }
+
+    private static Stream<Arguments> provideValidDataAsEnvVars() {
+      return Stream.of(
+          Arguments.of("my-user", "demo", "/protected"),
+          Arguments.of( // username: user-with?special%char password: pass%?word
+              "user-with?special%char", "pass%?word", "/protected"),
+          Arguments.of("", "", "/path"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideValidDataAsEnvVars")
+    public void shouldReturn200_whenValidEnvVar(
+        String user, String password, String path, WireMockRuntimeInfo wmRuntimeInfo)
+        throws Exception {
+      restoreSystemProperties(() -> {
+        withEnvironmentVariables(
+                "CONNECTOR_HTTP_PROXY_HOST",
+                "localhost",
+                "CONNECTOR_HTTP_PROXY_PORT",
+                proxyContainer.getMappedPort(3128).toString(),
+                "CONNECTOR_HTTP_PROXY_USER",
+                user,
+                "CONNECTOR_HTTP_PROXY_PASSWORD",
+                password)
+            .execute(() -> {
+              proxy.stubFor(get(path).willReturn(ok().withBody("Hello, world!")));
+
+              HttpCommonRequest request = new HttpCommonRequest();
+              request.setMethod(HttpMethod.GET);
+              request.setUrl(getWireMockBaseUrlWithPath(wmRuntimeInfo, path));
+              HttpCommonResult result =
+                  proxiedApacheHttpClient.execute(
+                      request); // http://host.testcontainers.internal:33029/protected
+              assertThat(result).isNotNull();
+              assertThat(result.status()).isEqualTo(200);
+              assertThat(result.body()).isEqualTo("Hello, world!");
+              assertThat(result.headers().get("Via")).asString().contains("squid");
+              proxy.verify(getRequestedFor(urlEqualTo(path)));
+            });
+      });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "invalid"})
+    public void
+        shouldThrowException_whenAuthenticationRequiredAndNotProvidedOrInvalidAsSystemProperty(
+            String input, WireMockRuntimeInfo wmRuntimeInfo) {
+      proxy.stubFor(get("/protected").willReturn(ok().withBody("Hello, world!")));
+      setAllSystemProperties();
+      System.setProperty("http.proxyUser", input);
+      System.setProperty("http.proxyPassword", input);
+
+      HttpCommonRequest request = new HttpCommonRequest();
+      request.setMethod(HttpMethod.GET);
+      request.setUrl(getWireMockBaseUrlWithPath(wmRuntimeInfo, "/protected"));
+      ConnectorException e =
+          assertThrows(ConnectorException.class, () -> proxiedApacheHttpClient.execute(request));
+      assertThat(e.getMessage()).isEqualTo("Proxy Authentication Required");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "my-user", "invalid"})
+    public void shouldThrowException_whenAuthenticationRequiredAndNotProvidedAsEnvVars(
+        String loginData, WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
+      restoreSystemProperties(() -> {
+        withEnvironmentVariables(
+                "CONNECTOR_HTTP_PROXY_HOST",
+                "localhost",
+                "CONNECTOR_HTTP_PROXY_PORT",
+                proxyContainer.getMappedPort(3128).toString(),
+                "CONNECTOR_HTTP_PROXY_USER",
+                loginData,
+                "CONNECTOR_HTTP_PROXY_PASSWORD",
+                loginData)
+            .execute(() -> {
+              proxy.stubFor(get("/protected").willReturn(ok().withBody("Hello, world!")));
+              HttpCommonRequest request = new HttpCommonRequest();
+              request.setMethod(HttpMethod.GET);
+              request.setUrl(getWireMockBaseUrlWithPath(wmRuntimeInfo, "/protected"));
+              ConnectorException e =
+                  assertThrows(
+                      ConnectorException.class, () -> proxiedApacheHttpClient.execute(request));
+              assertThat(e.getMessage()).isEqualTo("Proxy Authentication Required");
+            });
+      });
+    }
+
+    @Test
+    public void shouldAlwaysUseEnvVars_WhenEnvVarAndSystemPropertiesAreProvided(
+        WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
+      restoreSystemProperties(() -> {
+        withEnvironmentVariables(
+                "CONNECTOR_HTTP_PROXY_HOST",
+                "localhost",
+                "CONNECTOR_HTTP_PROXY_PORT",
+                proxyContainer.getMappedPort(3128).toString(),
+                "CONNECTOR_HTTP_PROXY_USER",
+                // Fake user/password to ensure this is used
+                // The system properties contain the correct user/password
+                "WRONG_USER",
+                "CONNECTOR_HTTP_PROXY_PASSWORD",
+                "WRONG_PASSWORD")
+            .execute(() -> {
+              proxy.stubFor(get("/protected").willReturn(ok().withBody("Hello, world!")));
+              setAllSystemProperties();
+
+              HttpCommonRequest request = new HttpCommonRequest();
+              request.setMethod(HttpMethod.GET);
+              request.setUrl(getWireMockBaseUrlWithPath(wmRuntimeInfo, "/protected"));
+              ConnectorException e =
+                  assertThrows(
+                      ConnectorException.class, () -> proxiedApacheHttpClient.execute(request));
+              assertThat(e.getMessage()).isEqualTo("Proxy Authentication Required");
+            });
+      });
     }
 
     @Test
     public void shouldReturn200_whenGetAndProxySet(WireMockRuntimeInfo wmRuntimeInfo) {
       proxy.stubFor(get("/path").willReturn(ok().withBody("Hello, world!")));
+      setAllSystemProperties();
 
       HttpCommonRequest request = new HttpCommonRequest();
       request.setMethod(HttpMethod.GET);
@@ -158,6 +306,7 @@ public class CustomApacheHttpClientTest {
     public void shouldReturn200_whenPostAndProxySet(WireMockRuntimeInfo wmRuntimeInfo) {
       proxy.stubFor(
           post("/path").willReturn(created().withJsonBody(new POJONode(Map.of("key1", "value1")))));
+      setAllSystemProperties();
 
       HttpCommonRequest request = new HttpCommonRequest();
       request.setMethod(HttpMethod.POST);
@@ -174,6 +323,7 @@ public class CustomApacheHttpClientTest {
     public void shouldReturn200_whenPutAndProxySet(WireMockRuntimeInfo wmRuntimeInfo) {
       proxy.stubFor(
           put("/path").willReturn(ok().withJsonBody(new POJONode(Map.of("key1", "value1")))));
+      setAllSystemProperties();
 
       HttpCommonRequest request = new HttpCommonRequest();
       request.setMethod(HttpMethod.PUT);
@@ -189,6 +339,7 @@ public class CustomApacheHttpClientTest {
     @Test
     public void shouldReturn200_whenDeleteAndProxySet(WireMockRuntimeInfo wmRuntimeInfo) {
       proxy.stubFor(delete("/path").willReturn(noContent()));
+      setAllSystemProperties();
 
       HttpCommonRequest request = new HttpCommonRequest();
       request.setMethod(HttpMethod.DELETE);
