@@ -16,6 +16,8 @@ import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientC
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.test.utils.annotation.SlowTest;
 import io.grpc.HandlerRegistry;
 import io.grpc.Metadata;
@@ -118,6 +120,7 @@ class A2aVersionHeaderOnTheWireTest {
         new A2aSdkClientFactoryImpl(
             new TransportConfiguration(new GrpcConfiguration(false)),
             httpClientFactory,
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE),
             mock(A2aSendMessageResponseHandler.class),
             mock(A2aDocumentToPartConverter.class),
             mock(A2aSdkObjectConverter.class));

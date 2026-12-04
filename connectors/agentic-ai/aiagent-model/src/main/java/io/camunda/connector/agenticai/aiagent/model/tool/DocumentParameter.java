@@ -139,7 +139,7 @@ public record DocumentParameter(List<Step> path) {
    *   "type": "object",
    *   "description": "<description>",
    *   "properties": {
-   *     "type": {"type": "string", "enum": ["camunda.agenticai.document"]},
+   *     "type": {"type": "string", "enum": ["camunda.agenticai.documentHandle"]},
    *     "id": {"type": "string", "description": "The id of the document."}
    *   },
    *   "required": ["type", "id"]
@@ -240,7 +240,8 @@ public record DocumentParameter(List<Step> path) {
 
   /**
    * Whether the schema node is the schema of a document handle (see {@link #documentSchema}): an
-   * object whose {@code properties.type.enum} is exactly {@code ["camunda.agenticai.document"]}.
+   * object whose {@code properties.type.enum} is exactly {@code
+   * ["camunda.agenticai.documentHandle"]}.
    */
   private static boolean isDocumentSchema(Map<?, ?> schema) {
     return TYPE_OBJECT.equals(schema.get(PROPERTY_TYPE))

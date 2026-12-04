@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
+import io.camunda.connector.agenticai.aiagent.document.DocumentMarkerCodec;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
@@ -54,27 +54,15 @@ public final class ToolCallResultDocumentAssertions {
   public static final String EXTRACTED_DOCUMENTS_PREAMBLE =
       "Documents extracted from tool calls (<doc /> tag + content pair):";
 
+  /** The preamble of the message after the tool results with the content of their documents. */
   public static final String DOCUMENT_CONTENT_PREAMBLE =
-      "Document content from tool calls (added by the system):";
-
-  /** The file name and the id of a document as the sentences about its content name it. */
-  private static String refOf(ParsedDocumentHandle handle) {
-    return handle.fileName() == null
-        ? handle.id().value()
-        : "%s (%s)".formatted(handle.fileName(), handle.id().value());
-  }
-
-  /** What the agent writes into the tool result when the content follows in the next message. */
-  public static String contentFollowsSentence(ParsedDocumentHandle handle) {
-    return "The content of %s follows in the next message.".formatted(refOf(handle));
-  }
+      "Content of the documents from the tool results above (added by the system):";
 
   private static final String HANDLE_START = "{\"type\":\"" + AgentDocumentHandle.TYPE + "\"";
 
   private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-  private static final ObjectHandleRenderer HANDLE_RENDERER =
-      new ObjectHandleRenderer(OBJECT_MAPPER);
+  private static final DocumentMarkerCodec HANDLE_RENDERER = new DocumentMarkerCodec(OBJECT_MAPPER);
 
   private ToolCallResultDocumentAssertions() {}
 

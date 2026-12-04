@@ -11,6 +11,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentT
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.grpc.ManagedChannelFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import java.util.function.BiConsumer;
 import org.a2aproject.sdk.client.Client;
 import org.a2aproject.sdk.client.ClientEvent;
@@ -36,6 +37,7 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
 
   private final A2AHttpClient httpClient;
   private final TransportConfiguration transportConfiguration;
+  private final AgenticAiHttpProxySupport proxySupport;
   private final A2aSendMessageResponseHandler responseHandler;
   private final A2aDocumentToPartConverter documentToPartConverter;
   private final A2aSdkObjectConverter sdkObjectConverter;
@@ -43,10 +45,12 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
   public A2aSdkClientFactoryImpl(
       TransportConfiguration transportConfiguration,
       A2aHttpClientFactory httpClientFactory,
+      AgenticAiHttpProxySupport proxySupport,
       A2aSendMessageResponseHandler responseHandler,
       A2aDocumentToPartConverter documentToPartConverter,
       A2aSdkObjectConverter sdkObjectConverter) {
     this.transportConfiguration = transportConfiguration;
+    this.proxySupport = proxySupport;
     this.responseHandler = responseHandler;
     this.documentToPartConverter = documentToPartConverter;
     this.sdkObjectConverter = sdkObjectConverter;
@@ -58,7 +62,7 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
       A2aSdkAgentCard agentCard, A2aSdkClientListener listener, A2aSdkClientConfig config) {
     // Create a channel factory that will create and track gRPC channels
     final ManagedChannelFactory managedChannelFactory =
-        new ManagedChannelFactory(transportConfiguration.grpc().useTls());
+        new ManagedChannelFactory(transportConfiguration.grpc().useTls(), proxySupport);
     final GrpcTransportConfig grpcTransportConfig =
         new GrpcTransportConfig(managedChannelFactory::create);
     final var jsonrpcTransportConfig = new JSONRPCTransportConfig(httpClient, true);

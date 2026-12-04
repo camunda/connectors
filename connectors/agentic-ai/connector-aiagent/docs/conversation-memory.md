@@ -20,9 +20,10 @@ invocation and transformed through copy-on-write methods.
 - `withStoredConversation(ref)`: updates the base context's persistence cursor after storing.
 - `window(int size)`: applies `MessageWindowFilter.apply(allMessages(), size)` and returns a read-only
   `ConversationSnapshot` whose tool definitions are those of `AgentConfiguration.toolDefinitions()`. The request handler
-  hands the snapshot to `DocumentHandling.forModel(snapshot, agentContext, documentFactory)` of the document handling of the job
-  before the model is called; for an agent instance with the `documents` feature it calls
-  `DocumentExpander.expand(snapshot, documents, documentFactory)`. The document factory is the one of the job
+  hands the snapshot to `DocumentHandling.forModel(snapshot, agentContext, documentFactory)` of the document handling of
+  the job before the model is called; for an agent instance with the `documents` feature it calls
+  `DocumentExpander.expand(snapshot, agentContext, documentFactory)`. The
+  document factory is the one of the job
   (`AgentExecutionContext.documentFactory()`): it restores the documents from the document store of the physical tenant
   of the job.
 - `persistedContext()`: the base `AgentContext` without the metrics and iteration bookkeeping that `toAgentContext()`
@@ -66,19 +67,23 @@ detection described above.
 
 `ConversationSnapshot` (record, `...aiagent.api.conversation`) is the transient, windowed, read-only view sent
 to the LLM: `(List<Message> messages, List<ToolDefinition> toolDefinitions)`. For an agent instance with the
-`documents` feature `DocumentExpander.expand` expands the document blocks
-(`AgentDocumentContent`, a typed content block with the delivery `reference` or `content`) with the agent documents
-(see [Document Extraction from Tool Call Results](../../docs/architecture/extension-points.md#document-extraction-from-tool-call-results)).
-The stored messages hold the document block only. In a user message a block becomes its handle text as a
-`TextContent` and, for the delivery `content`, the `DocumentContent` restored from the agent document after it. In a tool
-result a top-level block becomes the handle text as a `TextContent`, and a document nested in an object becomes its handle
-object inside the object, so the model providers have no document specific code for tool results. A block whose document
-the agent does not know stays its handle text (the id only), and the expansion never fails the request. The result depends only on the
-messages and the agent documents, so the request bytes are stable across requests (prompt caching). For an agent instance
+`documents` feature `DocumentExpander.expand` expands the document markers (`AgentDocumentMarker`, with the delivery
+`reference` or `content`, inside the object content of a message) with the agent documents
+(see [Document Extraction from Tool Call Results](../../docs/architecture/extension-points.md#document-extraction-from-tool-call-results)
+and [ADR 022](../../docs/adr/022-stored-form-of-documents.md)).
+The stored messages hold the marker only. A marker that is the whole object of a block becomes its handle text as a
+`TextContent`, and a marker nested in an object becomes its handle object inside the object, so the model providers
+have no document specific code. A literal becomes the object it wraps. The content of a document with the delivery
+`content` goes by a fixed rule of the expansion: for a user message the `DocumentContent` restored from
+the agent document follows the handle; for a tool result it goes into one derived user message after the tool result
+message, which the expansion adds and never stores (`DocumentExpander.withDerivedMessages`). A marker whose document
+the agent does not know becomes its handle text (the id only), and the expansion never fails the request. The
+expansion of a message depends only on the message and the agent documents, so the request bytes are
+stable across requests (prompt caching). For an agent instance
 that does not track its documents the expander is not called: its document handling (`UntrackedDocumentHandling`) hands the snapshot to the model as it is, the messages are left as they
 are and a `Document` in a tool result is serialized as its Camunda reference JSON. No provider receives a document inside a
 tool result, so the content of a document reaches the model only in a user message. The content of a document stays in every request until
-the message that holds it leaves the window; there is no removal.
+the message that holds its marker leaves the window; there is no removal.
 
 The window never announces a document whose message it hides. The agent documents still resolve the handle of such a document,
 so a handle that is still in the model's context, in its own text for example, can be passed to a tool or loaded again.

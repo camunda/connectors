@@ -16,6 +16,8 @@ import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientC
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.util.List;
 import org.a2aproject.sdk.client.Client;
 import org.a2aproject.sdk.client.http.A2AHttpClient;
@@ -47,6 +49,7 @@ class A2aSdkClientFactoryTest {
     return new A2aSdkClientFactoryImpl(
         transportConfig,
         mockHttpClientFactory(),
+        new AgenticAiHttpProxySupport(ProxyConfiguration.NONE),
         mock(A2aSendMessageResponseHandler.class),
         mock(A2aDocumentToPartConverter.class),
         mock(A2aSdkObjectConverter.class));
@@ -253,6 +256,7 @@ class A2aSdkClientFactoryTest {
         new A2aSdkClientFactoryImpl(
             new TransportConfiguration(new GrpcConfiguration(true)),
             httpClientFactory,
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE),
             mock(A2aSendMessageResponseHandler.class),
             mock(A2aDocumentToPartConverter.class),
             mock(A2aSdkObjectConverter.class));

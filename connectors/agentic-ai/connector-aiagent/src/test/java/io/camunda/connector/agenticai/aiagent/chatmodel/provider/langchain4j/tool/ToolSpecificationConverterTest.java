@@ -104,7 +104,7 @@ class ToolSpecificationConverterTest {
     return JsonObjectSchema.builder()
         .description(description)
         .addProperty(
-            "type", JsonEnumSchema.builder().enumValues("camunda.agenticai.document").build())
+            "type", JsonEnumSchema.builder().enumValues("camunda.agenticai.documentHandle").build())
         .addProperty(
             "id", JsonStringSchema.builder().description("The id of the document.").build())
         .required("type", "id")
@@ -166,7 +166,7 @@ class ToolSpecificationConverterTest {
                   "type": "object",
                   "description": "The file",
                   "properties": {
-                    "type": {"enum": ["camunda.agenticai.document"]},
+                    "type": {"enum": ["camunda.agenticai.documentHandle"]},
                     "id": {"type": "string", "description": "The id of the document."}
                   },
                   "required": ["type", "id"]
@@ -177,7 +177,7 @@ class ToolSpecificationConverterTest {
                   "items": {
                     "type": "object",
                     "properties": {
-                      "type": {"enum": ["camunda.agenticai.document"]},
+                      "type": {"enum": ["camunda.agenticai.documentHandle"]},
                       "id": {"type": "string", "description": "The id of the document."}
                     },
                     "required": ["type", "id"]

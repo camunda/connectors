@@ -10,6 +10,7 @@ import io.camunda.connector.agenticai.aiagent.conversation.AgentInput;
 import io.camunda.connector.agenticai.aiagent.conversation.PreviousConversation;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentIdCollisionException;
 
 /**
  * Composes the input of the next conversation turn from the history and the current invocation, in
@@ -24,7 +25,8 @@ public interface AgentConversationTurnInputComposer {
    * the result is {@link CompositionResult.Deferred}.
    *
    * @param documentHandling the document handling of the agent instance, which turns the documents
-   *     of the user prompt, the events and the tool call results into the input
+   *     of the user prompt, the events and the tool call results into the input; a {@link
+   *     CompositionResult.Ready} carries it to {@link #assemble}
    */
   CompositionResult resolve(
       AgentConfiguration configuration,
@@ -41,9 +43,11 @@ public interface AgentConversationTurnInputComposer {
    * the caller adds the documents of the input to the agent context it persists ({@link
    * TurnInput#agentContextWithDocuments}).
    *
-   * @param documentHandling the document handling of the agent instance, the one {@code ready} was
-   *     resolved with
    * @throws IllegalStateException if a call of the batch has no result
+   * @throws IllegalArgumentException if an effect of a result names a document that is neither
+   *     known to the agent nor returned by the result
+   * @throws AgentDocumentIdCollisionException if a document of a result that has an effect gets the
+   *     id of a different document that the agent knows
    */
-  TurnInput assemble(CompositionResult.Ready ready, DocumentHandling documentHandling);
+  TurnInput assemble(CompositionResult.Ready ready);
 }

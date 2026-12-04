@@ -23,7 +23,6 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
@@ -84,8 +83,7 @@ public class RuntimeTools {
             .registerModule(
                 new SimpleModule()
                     .addSerializer(new DocumentAsItIs())
-                    .addSerializer(new NoAgentDocument())
-                    .addSerializer(new NoAgentDocumentContent()));
+                    .addSerializer(new NoAgentDocument()));
     this.documentParameterResolver = documentParameterResolver;
   }
 
@@ -110,8 +108,8 @@ public class RuntimeTools {
    * with the definition the tool is registered with before the tool is called. A call of a tool
    * that is not enabled when it is executed gets an error result, and so does a call with an
    * invalid document parameter, and a {@link RuntimeToolException}. Any other exception propagates.
-   * A result that holds an {@link AgentDocument} or an {@link AgentDocumentContent} block fails the
-   * job with an {@link IllegalArgumentException}, a defect of the tool.
+   * A result that holds an {@link AgentDocument} fails the job with an {@link
+   * IllegalArgumentException}, a defect of the tool.
    *
    * <p>The admission checked the document parameters against the definition offered in the job of
    * the assistant message. When the message also has calls of process tools, the runtime calls are
@@ -175,13 +173,6 @@ public class RuntimeTools {
     if (!(result instanceof RuntimeToolResult.Success success)) {
       return result;
     }
-    success.content().stream()
-        .filter(AgentDocumentContent.class::isInstance)
-        .map(AgentDocumentContent.class::cast)
-        .findFirst()
-        .ifPresent(reference -> {
-          throw documentOfTheAgentInResult(toolCall, AgentDocumentInResult.of(reference), null);
-        });
     return new RuntimeToolResult.Success(
         success.content().stream().map(content -> plainContent(toolCall, content)).toList(),
         success.effects());
@@ -196,9 +187,7 @@ public class RuntimeTools {
    * <p>A result holds a document as the {@link Document} of the connector SDK ({@link
    * RuntimeToolContext#document}). The model works with the handles of documents and has no use for
    * the store details of an {@link AgentDocument}, so an {@link AgentDocument} in a result is a
-   * defect of the tool and fails the job. An {@link AgentDocumentContent} block, the reference of
-   * the conversation, fails the job too, also one nested in the object, because content comes only
-   * through an effect.
+   * defect of the tool and fails the job.
    */
   private Content plainContent(ToolCall toolCall, Content content) {
     if (!(content instanceof ObjectContent objectContent)) {
@@ -285,33 +274,6 @@ public class RuntimeTools {
     }
   }
 
-  /**
-   * Fails the serialization of a document block of the conversation nested in an object, see {@link
-   * #plainContent}.
-   */
-  private static final class NoAgentDocumentContent extends JsonSerializer<AgentDocumentContent> {
-
-    @Override
-    public Class<AgentDocumentContent> handledType() {
-      return AgentDocumentContent.class;
-    }
-
-    @Override
-    public void serialize(
-        AgentDocumentContent reference, JsonGenerator gen, SerializerProvider provider) {
-      throw AgentDocumentInResult.of(reference);
-    }
-
-    @Override
-    public void serializeWithType(
-        AgentDocumentContent reference,
-        JsonGenerator gen,
-        SerializerProvider provider,
-        TypeSerializer typeSerializer) {
-      serialize(reference, gen, provider);
-    }
-  }
-
   /** A document of the agent in a result; the message names it. */
   private static final class AgentDocumentInResult extends RuntimeException {
 
@@ -323,11 +285,6 @@ public class RuntimeTools {
 
     static AgentDocumentInResult of(AgentDocument document) {
       return new AgentDocumentInResult("the agent document '%s'".formatted(document.id().value()));
-    }
-
-    static AgentDocumentInResult of(AgentDocumentContent reference) {
-      return new AgentDocumentInResult(
-          "a reference to the document '%s'".formatted(reference.id().value()));
     }
   }
 }

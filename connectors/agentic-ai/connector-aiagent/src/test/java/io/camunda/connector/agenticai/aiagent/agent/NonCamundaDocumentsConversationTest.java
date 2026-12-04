@@ -83,7 +83,9 @@ class NonCamundaDocumentsConversationTest {
     when(gatewayToolHandlers.transformToolCallResults(any(), any()))
         .thenAnswer(invocation -> invocation.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
-    composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+    composer =
+        new AgentConversationTurnInputComposerImpl(
+            gatewayToolHandlers, new ToolCallResultsInputBuilder());
     documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
@@ -118,9 +120,7 @@ class NonCamundaDocumentsConversationTest {
 
   private TurnInput assemble(CompositionResult result) {
     assertThat(result).isInstanceOf(CompositionResult.Ready.class);
-    return composer.assemble(
-        (CompositionResult.Ready) result,
-        documentHandlingResolver.resolve(((CompositionResult.Ready) result).agentContext()));
+    return composer.assemble((CompositionResult.Ready) result);
   }
 
   private void assertFailsWith(Runnable composition, String message) {
@@ -276,7 +276,7 @@ class NonCamundaDocumentsConversationTest {
             ToolCallResultContent.from(dateTime()));
     assertThat(((UserMessage) input.messages().getLast()).content())
         .containsExactly(
-            textContent(ToolCallResultsInputBuilder.TOOL_CALL_DOCUMENTS_PREAMBLE),
+            textContent(UntrackedDocumentHandling.TOOL_CALL_DOCUMENTS_PREAMBLE),
             textContent(DocumentReferenceXmlTag.from(EXTERNAL, "abcdef", "getWeather").toXml()),
             DocumentContent.documentContent(EXTERNAL));
   }

@@ -115,7 +115,7 @@ Transport selection is based on what the remote agent card advertises:
 
 The SDK sends the header `A2A-Version: 1.0` on every request on all three transports. The SDK does not add it to the
 agent card request, so `A2aAgentCardFetcherImpl` adds it. JSON-RPC and REST use the HTTP client from
-`A2aHttpClientFactory`, which applies the proxy configuration. gRPC does not support a proxy.
+`A2aHttpClientFactory`, which applies the proxy configuration. gRPC gets the proxy from `ManagedChannelFactory`.
 
 ### A2aSdkClient (AutoCloseable)
 
@@ -141,6 +141,10 @@ the REST `getTask`, do not follow redirects. A redirect to another origin drops 
 
 Creates and tracks `io.grpc.ManagedChannel` instances with coordinated shutdown: 5-second graceful window, 2-second
 forced shutdown.
+
+When a connector proxy is configured for the scheme that `grpc.useTls` selects (https when true, http when false),
+the channel connects through it with the configured credentials. Without one, the channel uses gRPC's default
+proxy detection (the JVM proxy settings).
 
 ## Converter Chain
 
