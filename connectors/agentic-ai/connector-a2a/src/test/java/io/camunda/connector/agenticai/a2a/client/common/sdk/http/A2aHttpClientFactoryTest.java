@@ -16,7 +16,6 @@ import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
 import java.net.http.HttpClient;
 import org.a2aproject.sdk.client.http.A2AHttpClient;
-import org.a2aproject.sdk.client.http.JdkA2AHttpClient;
 import org.junit.jupiter.api.Test;
 
 class A2aHttpClientFactoryTest {
@@ -32,7 +31,7 @@ class A2aHttpClientFactoryTest {
     var factory = new A2aHttpClientFactory(proxySupport);
     A2AHttpClient httpClient = factory.createHttpClient();
 
-    assertThat(httpClient).isNotNull().isInstanceOf(JdkA2AHttpClient.class);
+    assertThat(httpClient).isNotNull().isInstanceOf(A2aNoRedirectHttpClient.class);
     verify(proxyConfigurator).configure(any(HttpClient.Builder.class));
   }
 }

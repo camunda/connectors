@@ -27,10 +27,10 @@ public class A2aHttpClientFactory {
             .configure(
                 HttpClient.newBuilder()
                     .version(HttpClient.Version.HTTP_2)
-                    // the SDK follows redirects itself and then uses this client directly
                     .followRedirects(HttpClient.Redirect.NEVER))
             .build();
 
-    return new JdkA2AHttpClient(httpClient);
+    // The SDK follows a redirect of the agent card request itself, so the client wrapper stops it.
+    return new A2aNoRedirectHttpClient(new JdkA2AHttpClient(httpClient));
   }
 }
