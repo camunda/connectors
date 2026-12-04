@@ -98,7 +98,7 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
    * JVM proxy settings selected, it falls back to the proxy credentials of the JVM {@code
    * Authenticator}, then to the {@code http(s).proxyUser} and {@code http(s).proxyPassword} system
    * properties, with the JVM default proxy port when {@code http(s).proxyPort} is not set. Neither
-   * the token server nor a connector proxy ever gets JVM credentials.
+   * the token server nor a connector proxy at another address ever gets JVM credentials.
    */
   static final class ProxyCredentialsProvider extends BasicCredentialsProvider {
     private final Set<String> jvmProxies;
