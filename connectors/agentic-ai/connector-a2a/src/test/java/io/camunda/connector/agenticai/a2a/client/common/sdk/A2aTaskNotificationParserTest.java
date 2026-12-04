@@ -15,10 +15,10 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObject
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
-class A2aTaskNotificationParserImplTest {
+class A2aTaskNotificationParserTest {
 
   private final A2aTaskNotificationParser parser =
-      new A2aTaskNotificationParserImpl(new A2aSdkObjectConverterImpl(new A2aPartConverterImpl()));
+      new A2aTaskNotificationParser(new A2aSdkObjectConverterImpl(new A2aPartConverterImpl()));
 
   private static byte[] bytes(String json) {
     return json.getBytes(StandardCharsets.UTF_8);

@@ -95,7 +95,7 @@ Discriminated by `type`:
 ## SDK Adapter Package
 
 All code that uses the A2A Java SDK (`org.a2aproject.sdk`) lives in the package
-`io.camunda.connector.agenticai.a2a.client.common.sdk` and its `convert` subpackage. The ArchUnit rule
+`io.camunda.connector.agenticai.a2a.client.common.sdk` and its subpackages. The ArchUnit rule
 `VendorSdkArchTest` fails the build when any other package imports an SDK type. Code outside the adapter uses
 only these neutral types:
 
@@ -138,7 +138,8 @@ Thin wrapper around the A2A SDK `Client`:
 ### A2aHttpClientFactory
 
 Builds a `JdkA2AHttpClient` from the SDK on a JDK `HttpClient` that has the proxy configuration applied. The client does not follow
-redirects. The transports follow them through the SDK. A redirect to another origin drops the proxy credentials.
+redirects. JSON-RPC and REST POST calls follow one redirect through the SDK. GET calls, including the agent card request and
+the REST `getTask`, do not follow redirects. A redirect to another origin drops the proxy credentials.
 
 ### ManagedChannelFactory
 
@@ -196,7 +197,7 @@ All converters are in the adapter package `common.sdk.convert`.
 
 ### Push Notification Parsing
 
-**`A2aTaskNotificationParser` / `A2aTaskNotificationParserImpl`**: Parses the webhook payload with the SDK JSON
+**`A2aTaskNotificationParser`**: Parses the webhook payload with the SDK JSON
 utility as a streaming event. It accepts a `Task` only and throws `IllegalArgumentException` for any other event.
 
 ## Async Patterns

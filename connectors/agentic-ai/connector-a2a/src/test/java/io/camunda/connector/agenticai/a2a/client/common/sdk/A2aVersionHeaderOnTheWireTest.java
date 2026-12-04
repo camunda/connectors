@@ -19,6 +19,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentT
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.test.utils.annotation.SlowTest;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -35,6 +36,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /** Checks the header on the wire, because the SDK and not this connector adds it. */
+@SlowTest
 class A2aVersionHeaderOnTheWireTest {
 
   private final List<String> versionHeaders = new CopyOnWriteArrayList<>();

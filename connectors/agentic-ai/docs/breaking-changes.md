@@ -141,7 +141,11 @@ payload, and polling sends the 1.0 method names. Upgrade the remote agent to A2A
 The SDK types are confined to the package `a2a.client.common.sdk`. A replacement bean of `A2aPartConverter`,
 `A2aSdkObjectConverter`, `A2aDocumentToPartConverter`, `A2aSendMessageResponseHandler`, `A2aAgentCardFetcher` or
 `A2aSdkClientFactory` depends on the SDK version. The constructors of `A2aSdkClientFactoryImpl`, `A2aMessageSenderImpl` and
-`A2aClientWebhookExecutable` and the return type of `A2aAgentCardFetcher.fetchAgentCardRaw` changed.
+`A2aClientWebhookExecutable` and the return type of `A2aAgentCardFetcher.fetchAgentCardRaw` changed. A replacement of
+`A2aAgentCardFetcher` or `A2aSdkClientFactory` can only delegate to the default bean, because only the adapter package can
+create `A2aSdkAgentCard` and `A2aSdkClient`. The agent card request and the REST `getTask` call no longer follow
+redirects. A push notification configuration sends only its first authentication scheme and logs a warning for the
+others.
 
 #### Memory and custom provider configuration
 
