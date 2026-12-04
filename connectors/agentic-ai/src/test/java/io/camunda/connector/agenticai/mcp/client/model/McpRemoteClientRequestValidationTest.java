@@ -121,7 +121,6 @@ class McpRemoteClientRequestValidationTest {
   void validationFailsWhenConnectorModeIsNull() {
     final var transport = createValidTransport();
     final var options = createOptionsConfiguration(false);
-    final var tools = createValidToolsConfiguration();
     final var requestData = new McpRemoteClientRequestData(transport, options, null);
     final var request = new McpRemoteClientRequest(requestData);
 
@@ -175,7 +174,6 @@ class McpRemoteClientRequestValidationTest {
             new StreamableHttpMcpRemoteClientConnection(
                 new NoAuthentication(), "", Collections.emptyMap(), null));
     final var options = createOptionsConfiguration(false);
-    final var tools = createValidToolsConfiguration();
     final var connectorMode = createValidConnectorMode();
     final var requestData = new McpRemoteClientRequestData(transport, options, connectorMode);
     final var request = new McpRemoteClientRequest(requestData);
@@ -190,7 +188,6 @@ class McpRemoteClientRequestValidationTest {
   void validationFailsWhenTransportConnectionIsNull() {
     final var transport = new StreamableHttpMcpRemoteClientTransportConfiguration(null);
     final var options = createOptionsConfiguration(false);
-    final var tools = createValidToolsConfiguration();
     final var connectorMode = createValidConnectorMode();
     final var requestData = new McpRemoteClientRequestData(transport, options, connectorMode);
     final var request = new McpRemoteClientRequest(requestData);
@@ -204,7 +201,6 @@ class McpRemoteClientRequestValidationTest {
   private McpRemoteClientRequest createValidRequest() {
     final var transport = createValidTransport();
     final var options = createOptionsConfiguration(false);
-    final var tools = createValidToolsConfiguration();
     final var connectorMode = createValidConnectorMode();
     final var requestData = new McpRemoteClientRequestData(transport, options, connectorMode);
     return new McpRemoteClientRequest(requestData);

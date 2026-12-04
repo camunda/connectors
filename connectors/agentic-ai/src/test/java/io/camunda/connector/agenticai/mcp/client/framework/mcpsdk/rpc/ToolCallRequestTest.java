@@ -57,7 +57,7 @@ class ToolCallRequestTest {
   @Test
   void executesTool_whenToolAllowedByFilter() {
     when(mcpClient.callTool(any(McpSchema.CallToolRequest.class)))
-        .thenReturn(callToolResult("Tool execution result"));
+        .thenReturn(textResult("Tool execution result"));
 
     final var result =
         testee.execute(
@@ -102,7 +102,7 @@ class ToolCallRequestTest {
   @NullAndEmptySource
   void handlesEmptyArguments(Map<String, Object> arguments) {
     when(mcpClient.callTool(any(McpSchema.CallToolRequest.class)))
-        .thenReturn(callToolResult("Success with no args"));
+        .thenReturn(textResult("Success with no args"));
 
     final var parameters = new LinkedHashMap<String, Object>();
     parameters.put("name", "test-tool");
@@ -126,7 +126,7 @@ class ToolCallRequestTest {
   @MethodSource("toolExecutionArguments")
   void handlesDifferentTypesOfArguments(String toolName, Map<String, Object> arguments) {
     when(mcpClient.callTool(any(McpSchema.CallToolRequest.class)))
-        .thenReturn(callToolResult("Successful result"));
+        .thenReturn(textResult("Successful result"));
 
     final var result =
         testee.execute(
@@ -195,7 +195,7 @@ class ToolCallRequestTest {
   @ParameterizedTest
   @ValueSource(strings = {"", " ", "\n"})
   void returnsDefaultResponseText_whenResponseContentIsBlankText(String text) {
-    when(mcpClient.callTool(any(McpSchema.CallToolRequest.class))).thenReturn(callToolResult(text));
+    when(mcpClient.callTool(any(McpSchema.CallToolRequest.class))).thenReturn(textResult(text));
 
     final var result =
         testee.execute(
@@ -320,7 +320,7 @@ class ToolCallRequestTest {
   @Test
   void forwardsMetaUnmodified_whenMetaConfigured() {
     when(mcpClient.callTool(any(McpSchema.CallToolRequest.class)))
-        .thenReturn(callToolResult("Tool execution result"));
+        .thenReturn(textResult("Tool execution result"));
 
     final var meta = McpRpcTestFixtures.EXAMPLE_META;
 
@@ -339,7 +339,7 @@ class ToolCallRequestTest {
   @NullAndEmptySource
   void doesNotSendMeta_whenMetaNotConfigured(Map<String, Object> meta) {
     when(mcpClient.callTool(any(McpSchema.CallToolRequest.class)))
-        .thenReturn(callToolResult("Tool execution result"));
+        .thenReturn(textResult("Tool execution result"));
 
     testee.execute(
         mcpClient,
@@ -357,13 +357,13 @@ class ToolCallRequestTest {
         argumentSet(
             "text content",
             new ToolCallExpectation(
-                callToolResult("This is a text"),
+                textResult("This is a text"),
                 new McpClientCallToolResult(
                     "a-name", List.of(new McpTextContent("This is a text", null)), false))),
         argumentSet(
             "image content",
             new ToolCallExpectation(
-                callToolResult("image".getBytes(StandardCharsets.UTF_8)),
+                imageResult("image".getBytes(StandardCharsets.UTF_8)),
                 new McpClientCallToolResult(
                     "a-name",
                     List.of(
@@ -373,7 +373,7 @@ class ToolCallRequestTest {
         argumentSet(
             "structured content",
             new ToolCallExpectation(
-                callToolResult(Map.of("key", "value", "key2", List.of(1, 2, 3))),
+                structuredResult(Map.of("key", "value", "key2", List.of(1, 2, 3))),
                 new McpClientCallToolResult(
                     "a-name",
                     List.of(
@@ -423,12 +423,12 @@ class ToolCallRequestTest {
                     false))));
   }
 
-  private static McpSchema.CallToolResult callToolResult(String resultText) {
+  private static McpSchema.CallToolResult textResult(String resultText) {
     return new McpSchema.CallToolResult(
         List.of(new McpSchema.TextContent(resultText)), false, null, null);
   }
 
-  private static McpSchema.CallToolResult callToolResult(byte[] blob) {
+  private static McpSchema.CallToolResult imageResult(byte[] blob) {
     return new McpSchema.CallToolResult(
         List.of(
             new McpSchema.ImageContent(
@@ -438,7 +438,7 @@ class ToolCallRequestTest {
         null);
   }
 
-  private static McpSchema.CallToolResult callToolResult(Object structuredContent) {
+  private static McpSchema.CallToolResult structuredResult(Object structuredContent) {
     return new McpSchema.CallToolResult(List.of(), false, structuredContent, null);
   }
 
