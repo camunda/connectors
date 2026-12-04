@@ -46,6 +46,11 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
     transport.shutdown();
   }
 
+  /**
+   * Builds the Apache transport. The JDK transport cannot send Basic proxy credentials on CONNECT
+   * tunnels, and the non-deprecated Apache transport is a separate artifact, so the deprecated
+   * {@code ApacheHttpTransport} and {@code DefaultHttpClient} stay.
+   */
   @SuppressWarnings("deprecation")
   private HttpTransport createTransport() {
     final var proxies =
@@ -58,7 +63,7 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
 
     final var created =
         new ApacheHttpTransport.Builder()
-            .setProxySelector(new HostNameProxySelector(new JdkProxySelector(proxyConfiguration)))
+            .setProxySelector(new HostNameProxySelector(proxyConfiguration))
             .build();
     final var credentialsProvider =
         ((DefaultHttpClient) created.getHttpClient()).getCredentialsProvider();
@@ -71,17 +76,27 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
     return created;
   }
 
-  /** Keeps the proxy host name, because Apache HttpClient 4 looks up credentials by that name. */
+  /**
+   * Selects the connector proxy of the scheme, and the JVM proxy settings for a scheme without one.
+   * Keeps the proxy host name, because Apache HttpClient 4 looks up credentials by that name.
+   */
   private static final class HostNameProxySelector extends ProxySelector {
+    private final ProxyConfiguration proxyConfiguration;
     private final ProxySelector delegate;
 
-    HostNameProxySelector(ProxySelector delegate) {
-      this.delegate = delegate;
+    HostNameProxySelector(ProxyConfiguration proxyConfiguration) {
+      this.proxyConfiguration = proxyConfiguration;
+      this.delegate = new JdkProxySelector(proxyConfiguration);
     }
 
     @Override
     public List<Proxy> select(URI uri) {
-      return delegate.select(uri).stream().map(HostNameProxySelector::unresolved).toList();
+      final var jvmDefault = ProxySelector.getDefault();
+      final var source =
+          jvmDefault != null && proxyConfiguration.getProxyDetails(uri.getScheme()).isEmpty()
+              ? jvmDefault
+              : delegate;
+      return source.select(uri).stream().map(HostNameProxySelector::unresolved).toList();
     }
 
     @Override

@@ -18,6 +18,7 @@ import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class GoogleAuthHttpProxySupportTest {
@@ -108,6 +109,44 @@ class GoogleAuthHttpProxySupportTest {
             .isTrue();
         assertThat(fakeProxy.lastProxyAuthorizationHeader()).isEqualTo(PROXY_AUTHORIZATION);
       }
+    }
+  }
+
+  @Test
+  void usesTheJvmProxySettingsForASchemeWithoutAConnectorProxy() throws Exception {
+    try (var connectorProxy = new FakeProxyServer(null, null, "{}");
+        var jvmProxy = new FakeProxyServer(null, null, "{}")) {
+      final var https =
+          connectorProxy.toProxyConfiguration().getProxyDetails("https").orElseThrow();
+      final ProxyConfiguration httpsOnly =
+          scheme -> "https".equals(scheme) ? Optional.of(https) : Optional.empty();
+      final var previousHost = System.getProperty("http.proxyHost");
+      final var previousPort = System.getProperty("http.proxyPort");
+      System.setProperty("http.proxyHost", "127.0.0.1");
+      System.setProperty(
+          "http.proxyPort",
+          String.valueOf(
+              jvmProxy.toProxyConfiguration().getProxyDetails("http").orElseThrow().port()));
+      try (var support = new GoogleAuthHttpProxySupport(httpsOnly)) {
+        get(support.httpTransportFactory().create(), "http://192.0.2.2:1/token");
+
+        assertThat(
+                jvmProxy.awaitRequestLineContaining(
+                    "GET http://192.0.2.2:1/token", Duration.ofSeconds(3)))
+            .isTrue();
+        assertThat(connectorProxy.lastRequestLine()).isNull();
+      } finally {
+        restore("http.proxyHost", previousHost);
+        restore("http.proxyPort", previousPort);
+      }
+    }
+  }
+
+  private static void restore(String key, @Nullable String value) {
+    if (value == null) {
+      System.clearProperty(key);
+    } else {
+      System.setProperty(key, value);
     }
   }
 
