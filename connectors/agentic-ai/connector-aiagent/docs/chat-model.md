@@ -50,5 +50,5 @@ The vendor SDK clients of the Anthropic, OpenAI, Mistral and Gemini providers do
 Anthropic client has no client-level option for this, so `AnthropicChatModelFactory` adds an interceptor that turns
 off redirects for each request.
 
-The token request of a Vertex AI service account key does not follow redirects either. `GeminiChatModelFactory`
-reads the key with the transport of `NoRedirectHttpTransportFactory`.
+The token request of a Vertex AI service account key does not follow redirects either. The transport of
+`GoogleAuthHttpProxySupport` removes the `Location` header from a redirect response.
