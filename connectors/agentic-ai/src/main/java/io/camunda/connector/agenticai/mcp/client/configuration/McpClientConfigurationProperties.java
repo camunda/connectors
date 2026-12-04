@@ -45,9 +45,8 @@ public record McpClientConfigurationProperties(
       implements McpClientConfigurationPropertiesMcpClientConfigurationBuilder.With {
 
     /**
-     * Derives the type from the transport when no type is set and exactly one of the STDIO and SSE
-     * transports is configured. Earlier 8.8 versions have no type property, so their runtime
-     * configuration keeps working.
+     * Sets {@code type} to STDIO or SSE when {@code type} and {@code http} are null and exactly one
+     * of {@code stdio} and {@code sse} is set.
      */
     public McpClientConfiguration {
       if (type == null && http == null && (stdio == null) != (sse == null)) {
