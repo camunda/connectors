@@ -45,7 +45,7 @@ public class AgentTaskExecutionContext implements AgentExecutionContext {
     this.data = data;
     this.toolElementsResolver = toolElementsResolver;
     this.configuration =
-        new AgentConfiguration(
+        AgentConfiguration.fromContextData(
             chatModel,
             data.systemPrompt(),
             data.userPrompt(),

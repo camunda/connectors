@@ -7,18 +7,26 @@
 package io.camunda.connector.agenticai.aiagent.model;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.AD_HOC_TOOL_ELEMENTS;
+import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.adhoctoolsschema.processdefinition.ProcessDefinitionAdHocToolElementsResolver;
+import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
 import io.camunda.connector.agenticai.aiagent.model.request.AgentTaskRequestData;
+import io.camunda.connector.agenticai.aiagent.model.request.AgentTaskResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.AgentTaskV1Request;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.ToolsConfiguration;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.outbound.JobContext;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +57,7 @@ class AgentTaskExecutionContextTest {
   @BeforeEach
   void setUp() {
     when(agentRequest.data()).thenReturn(agentRequestData);
+    lenient().when(agentRequestData.response()).thenReturn(null);
     executionContext =
         new AgentTaskExecutionContext(jobContext, agentRequest, toolElementsResolver);
   }
@@ -102,6 +111,30 @@ class AgentTaskExecutionContextTest {
 
     verify(toolElementsResolver, times(1))
         .resolveToolElements(null, PROCESS_DEFINITION_KEY, CONTAINER_ELEMENT_ID);
+  }
+
+  @Test
+  void failsWhenTheResponseSchemaIsOverTheLimits() {
+    when(agentRequestData.response())
+        .thenReturn(
+            new AgentTaskResponseConfiguration(
+                new JsonResponseFormatConfiguration(
+                    Map.of("type", "string", "description", "a".repeat(262_144)),
+                    JsonResponseFormatConfiguration.DEFAULT_SCHEMA_NAME),
+                null));
+
+    assertThatThrownBy(() ->
+            new AgentTaskExecutionContext(
+                jobContext, agentRequestData, TEST_CHAT_MODEL, toolElementsResolver))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_RESPONSE_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "The response JSON schema is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema.");
+            });
   }
 
   static Stream<ToolsConfiguration> missingToolCallResults() {

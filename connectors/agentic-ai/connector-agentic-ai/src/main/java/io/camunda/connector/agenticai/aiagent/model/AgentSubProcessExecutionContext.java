@@ -49,7 +49,7 @@ public class AgentSubProcessExecutionContext implements AgentExecutionContext {
     this.initialToolCallResults = initialToolCallResults;
     this.toolElements = toolElements;
     this.configuration =
-        new AgentConfiguration(
+        AgentConfiguration.fromContextData(
             chatModel,
             data.systemPrompt(),
             data.userPrompt(),
