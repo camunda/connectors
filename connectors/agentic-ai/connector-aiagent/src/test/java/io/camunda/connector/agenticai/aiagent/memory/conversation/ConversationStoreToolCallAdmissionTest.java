@@ -35,7 +35,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -228,7 +227,7 @@ public abstract class ConversationStoreToolCallAdmissionTest {
                     "type",
                     "object",
                     "properties",
-                    Map.of("doc", DocumentParameter.documentSchema("The file")))));
+                    Map.of("doc", AgentDocumentHandle.schema("The file")))));
     final var admitted =
         new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE))
             .admit(

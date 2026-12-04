@@ -142,7 +142,7 @@ These are used during discovery checking and tool call result transformation.
 ### Documents and Gateway Tools
 
 A gateway handler that defines its tools itself can declare document parameters with
-`DocumentParameter.documentSchema(...)` in the definitions it returns from `handleToolDiscoveryResults`; they are stored as
+`AgentDocumentHandle.schema(...)` in the definitions it returns from `handleToolDiscoveryResults`; they are stored as
 they are. `transformToolCalls()` receives the Camunda document references in place of the handles. A call with an invalid
 document value gets an error result and never reaches the handler. The MCP and A2A handlers declare no document
 parameters: the remote side defines their schemas.
@@ -443,7 +443,7 @@ module of the AI Agent is a small example.
   result the model reads. The agent flags the result of a rejected call and each of these error results as a tool call
   error ([ADR 023](../adr/023-flag-failed-tool-call-results.md)).
 
-**Document parameters.** A parameter that carries a document is declared with `DocumentParameter.documentSchema(...)`. The agent
+**Document parameters.** A parameter that carries a document is declared with `AgentDocumentHandle.schema(...)`. The agent
 resolves it before the call: `RuntimeToolCall` holds the `AgentDocumentId` of the document, which `argumentsAs` binds to a
 property typed `AgentDocumentId`. A call with a value that is not the handle of a known document is rejected at admission,
 and the tool is not called. The tool gets the id of a known document and need not check it.

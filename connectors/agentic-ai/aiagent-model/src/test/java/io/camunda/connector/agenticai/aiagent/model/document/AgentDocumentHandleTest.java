@@ -27,7 +27,10 @@ import io.camunda.connector.runtime.core.document.ExternalDocument;
 import io.camunda.connector.runtime.core.document.InlineDocument;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -121,6 +124,117 @@ class AgentDocumentHandleTest {
   void rejectsAnotherType() {
     assertThatThrownBy(() -> new AgentDocumentHandle("other", ID, null, null, null))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void theDocumentSchemaIsTheObjectSchemaOfAHandleWithTheDescription() throws Exception {
+    final var schema = AgentDocumentHandle.schema("The file");
+
+    assertThat(schema).isEqualTo(expectedSchema("The file"));
+    // the order of the keys is part of the schema: it is stored with the tool definition
+    assertThat(OBJECT_MAPPER.writeValueAsString(schema))
+        .isEqualTo(
+            "{\"type\":\"object\",\"description\":\"The file\",\"properties\":{"
+                + "\"type\":{\"type\":\"string\",\"enum\":[\"camunda.agenticai.documentHandle\"]},"
+                + "\"id\":{\"type\":\"string\",\"description\":\"The id of the document.\"}},"
+                + "\"required\":[\"type\",\"id\"]}");
+  }
+
+  @Test
+  void theDocumentSchemaWithoutAUsableDescriptionHasNone() {
+    final var schema = AgentDocumentHandle.schema(null);
+
+    assertThat(schema).isEqualTo(expectedSchema(null));
+    assertThat(List.copyOf(schema.keySet())).containsExactly("type", "properties", "required");
+    assertThat(AgentDocumentHandle.schema("  ")).isEqualTo(expectedSchema(null));
+  }
+
+  @Test
+  void theDocumentSchemaHasNoFormatAndNoAdditionalPropertiesRule() {
+    assertThat(AgentDocumentHandle.schema("The file"))
+        .doesNotContainKeys("format", "additionalProperties");
+  }
+
+  @Test
+  void theIdOfAHandleObjectIgnoresItsOtherFields() {
+    final var handle = new LinkedHashMap<String, Object>();
+    handle.put("type", AgentDocumentHandle.TYPE);
+    handle.put("id", ID);
+    handle.put("fileName", "renamed.txt");
+    handle.put("size", 1);
+    handle.put("unknown", List.of(1, 2));
+
+    assertThat(AgentDocumentHandle.idOf(handle)).contains(AgentDocumentId.of(ID));
+  }
+
+  @Test
+  void theIdOfAStringThatHoldsAHandleObjectIsTheIdOfTheHandle() throws Exception {
+    final var handle = Map.of("type", AgentDocumentHandle.TYPE, "id", ID);
+
+    assertThat(AgentDocumentHandle.idOf(OBJECT_MAPPER.writeValueAsString(handle)))
+        .contains(AgentDocumentId.of(ID));
+    assertThat(AgentDocumentHandle.idOf("\n " + OBJECT_MAPPER.writeValueAsString(handle) + " \t"))
+        .contains(AgentDocumentId.of(ID));
+  }
+
+  @Test
+  void theIdOfAStringThatHoldsAHandleObjectReadsAnyFieldAsPlainData() {
+    final var text =
+        "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_0123456789ab\","
+            + "\"note\":{\"camunda.function.type\":\"base64\",\"params\":[\"x\"]}}";
+
+    assertThat(AgentDocumentHandle.idOf(text)).contains(AgentDocumentId.of(ID));
+  }
+
+  @Test
+  void aValueThatIsNoHandleHasNoId() {
+    final var withoutType = Map.of("id", ID);
+    final var otherType = Map.of("type", "other", "id", ID);
+    final var blankId = Map.of("type", AgentDocumentHandle.TYPE, "id", " ");
+    final var numberId = Map.of("type", AgentDocumentHandle.TYPE, "id", 7);
+    final var noId = Map.of("type", AgentDocumentHandle.TYPE);
+    final var handleText = "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"" + ID + "\"}";
+
+    for (final Object value :
+        Arrays.asList(
+            null,
+            withoutType,
+            otherType,
+            blankId,
+            numberId,
+            noId,
+            Map.of(),
+            "  ",
+            ID,
+            "nope",
+            "[" + handleText + "]",
+            "{\"id\":\"" + ID + "\"}",
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":7}",
+            "{not json",
+            handleText + " and more",
+            handleText + handleText,
+            42,
+            true,
+            List.of(Map.of("type", AgentDocumentHandle.TYPE, "id", ID)))) {
+      assertThat(AgentDocumentHandle.idOf(value)).as("%s", value).isEmpty();
+    }
+  }
+
+  private static Map<String, Object> expectedSchema(@Nullable String description) {
+    final var expected = new LinkedHashMap<String, Object>();
+    expected.put("type", "object");
+    if (description != null) {
+      expected.put("description", description);
+    }
+    expected.put(
+        "properties",
+        Map.of(
+            "type",
+            Map.of("type", "string", "enum", List.of("camunda.agenticai.documentHandle")),
+            "id",
+            Map.of("type", "string", "description", "The id of the document.")));
+    expected.put("required", List.of("type", "id"));
+    return expected;
   }
 
   private static AgentDocuments agentDocumentsOf(Document document, AgentDocumentOrigin origin) {

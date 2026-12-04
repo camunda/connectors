@@ -15,7 +15,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpda
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
@@ -88,7 +88,7 @@ class AgentToolsResolverTest {
                       "type",
                       "object",
                       "properties",
-                      Map.of("doc", DocumentParameter.documentSchema(null)))));
+                      Map.of("doc", AgentDocumentHandle.schema(null)))));
       assertThat(result.gatewayToolDefinitions()).containsExactly(GATEWAY_TOOL);
     }
 
@@ -264,10 +264,7 @@ class AgentToolsResolverTest {
       final var stored =
           TOOL_1.withInputSchema(
               Map.of(
-                  "type",
-                  "object",
-                  "properties",
-                  Map.of("doc", DocumentParameter.documentSchema(null))));
+                  "type", "object", "properties", Map.of("doc", AgentDocumentHandle.schema(null))));
       final var agentContext = withDocumentsFeature().withToolDefinitions(List.of(stored));
 
       when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
@@ -304,7 +301,7 @@ class AgentToolsResolverTest {
                       "type",
                       "object",
                       "properties",
-                      Map.of("doc", DocumentParameter.documentSchema(null)))));
+                      Map.of("doc", AgentDocumentHandle.schema(null)))));
     }
 
     @Test

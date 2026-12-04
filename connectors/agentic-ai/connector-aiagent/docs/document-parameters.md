@@ -26,7 +26,7 @@ The tool schema generation keeps the type `document` as authored (see
 process (`AgentToolsResolverImpl.loadAdHocToolsSchema`):
 
 - **With the `documents` feature**, `DocumentParameter.fromDocumentType` replaces each type `document` with the schema
-  of a document handle (`DocumentParameter.documentSchema`):
+  of a document handle (`AgentDocumentHandle.schema`):
 
   ```json
   {
@@ -57,7 +57,8 @@ The model passes the handle it read, also as a string that holds the object as J
 {"report": {"type": "camunda.agenticai.documentHandle", "id": "doc_0123456789ab"}}
 ```
 
-`DocumentParameterResolver.resolve` replaces each handle. A process tool receives the Camunda document reference of the
+`DocumentParameterResolver.resolve` replaces each handle: `DocumentParameter.resolveAll` walks the arguments along the
+`DocumentParameter.path()` and `AgentDocumentHandle.idOf` reads the handle. A process tool receives the Camunda document reference of the
 document, a runtime tool its `AgentDocumentId`. A missing or `null` argument stays as it is. Any other value is invalid: a
 bare id, an unknown id, other text, a number. The agent answers a call with an invalid value itself, with one sentence per
 invalid value, and the tool does not run:

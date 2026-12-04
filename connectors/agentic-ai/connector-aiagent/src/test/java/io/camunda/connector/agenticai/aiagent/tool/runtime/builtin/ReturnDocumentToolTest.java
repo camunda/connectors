@@ -33,7 +33,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSel
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
@@ -134,7 +133,7 @@ class ReturnDocumentToolTest {
                         "description",
                         "Key of the document in the response. Pattern: [A-Za-z_][A-Za-z0-9_-]*."),
                     "document",
-                    DocumentParameter.documentSchema("Handle of the document to return."),
+                    AgentDocumentHandle.schema("Handle of the document to return."),
                     "description",
                     Map.of(
                         "type",

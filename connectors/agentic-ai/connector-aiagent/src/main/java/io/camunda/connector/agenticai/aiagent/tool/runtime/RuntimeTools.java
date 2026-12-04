@@ -25,6 +25,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
@@ -146,9 +147,9 @@ public class RuntimeTools {
       RuntimeToolContext context, Registration registration, ToolCall toolCall) {
     return switch (documentParameterResolver.resolve(
         context.agentContext(), registration.definition(), toolCall)) {
-      case DocumentParameterResolver.Resolution.Invalid invalid ->
+      case DocumentParameter.Resolution.Invalid invalid ->
           RuntimeToolResult.error(invalid.message());
-      case DocumentParameterResolver.Resolution.Resolved resolved ->
+      case DocumentParameter.Resolution.Resolved resolved ->
           callTool(context, registration.tool(), toolCall, resolved.arguments());
     };
   }

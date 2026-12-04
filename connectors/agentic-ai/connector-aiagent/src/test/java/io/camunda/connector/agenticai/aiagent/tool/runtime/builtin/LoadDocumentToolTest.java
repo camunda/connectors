@@ -36,7 +36,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessag
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
@@ -153,8 +152,7 @@ class LoadDocumentToolTest {
                 "type",
                 "object",
                 "properties",
-                Map.of(
-                    "id", DocumentParameter.documentSchema("The handle of the document to load.")),
+                Map.of("id", AgentDocumentHandle.schema("The handle of the document to load.")),
                 "required",
                 List.of("id")));
   }
