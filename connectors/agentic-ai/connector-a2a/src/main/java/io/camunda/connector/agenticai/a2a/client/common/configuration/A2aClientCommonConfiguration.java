@@ -14,7 +14,6 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactoryI
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSendMessageResponseHandler;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSendMessageResponseHandlerImpl;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotificationParser;
-import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotificationParserImpl;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverterImpl;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aPartConverter;
@@ -63,7 +62,7 @@ public class A2aClientCommonConfiguration {
   @ConditionalOnMissingBean
   public A2aTaskNotificationParser a2aTaskNotificationParser(
       A2aSdkObjectConverter sdkObjectConverter) {
-    return new A2aTaskNotificationParserImpl(sdkObjectConverter);
+    return new A2aTaskNotificationParser(sdkObjectConverter);
   }
 
   @Bean
@@ -84,12 +83,14 @@ public class A2aClientCommonConfiguration {
   public A2aSdkClientFactory a2aSdkClientFactory(
       A2aClientCommonConfigurationProperties properties,
       A2aHttpClientFactory httpClientFactory,
+      AgenticAiHttpProxySupport proxySupport,
       A2aSendMessageResponseHandler responseHandler,
       A2aDocumentToPartConverter documentToPartConverter,
       A2aSdkObjectConverter sdkObjectConverter) {
     return new A2aSdkClientFactoryImpl(
         properties.transport(),
         httpClientFactory,
+        proxySupport,
         responseHandler,
         documentToPartConverter,
         sdkObjectConverter);

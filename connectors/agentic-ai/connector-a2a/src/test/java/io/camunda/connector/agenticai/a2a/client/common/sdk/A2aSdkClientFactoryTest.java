@@ -16,6 +16,9 @@ import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientC
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.api.error.ConnectorInputException;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.util.List;
 import org.a2aproject.sdk.client.Client;
 import org.a2aproject.sdk.client.http.A2AHttpClient;
@@ -47,6 +50,7 @@ class A2aSdkClientFactoryTest {
     return new A2aSdkClientFactoryImpl(
         transportConfig,
         mockHttpClientFactory(),
+        new AgenticAiHttpProxySupport(ProxyConfiguration.NONE),
         mock(A2aSendMessageResponseHandler.class),
         mock(A2aDocumentToPartConverter.class),
         mock(A2aSdkObjectConverter.class));
@@ -245,6 +249,24 @@ class A2aSdkClientFactoryTest {
   }
 
   @Test
+  void rejectsPushNotificationWithMoreThanOneAuthenticationScheme() {
+    A2aSdkClientFactory factory =
+        newFactory(new TransportConfiguration(new GrpcConfiguration(true)));
+    var pushNotificationConfig =
+        new A2aSdkClientConfig.PushNotificationConfig(
+            "https://example.com/webhook", "my-token", List.of("bearer", "api-key"), "secret");
+
+    assertThatThrownBy(() ->
+            factory.buildClient(
+                agentCard(TransportProtocol.GRPC.asString(), "localhost:50051"),
+                A2aSdkClientListener.NOOP,
+                new A2aSdkClientConfig(5, false, pushNotificationConfig)))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("2 are set")
+        .hasMessageContaining("'Authentication schemes'");
+  }
+
+  @Test
   void everyTransportSendsTheVersionHeaderAndJsonRpcAndRestUseTheProxiedHttpClient() {
     final var httpClient = mock(A2AHttpClient.class);
     final var httpClientFactory = mock(A2aHttpClientFactory.class);
@@ -253,6 +275,7 @@ class A2aSdkClientFactoryTest {
         new A2aSdkClientFactoryImpl(
             new TransportConfiguration(new GrpcConfiguration(true)),
             httpClientFactory,
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE),
             mock(A2aSendMessageResponseHandler.class),
             mock(A2aDocumentToPartConverter.class),
             mock(A2aSdkObjectConverter.class));
@@ -277,36 +300,6 @@ class A2aSdkClientFactoryTest {
                 assertThat(config.getHttpClient()).isSameAs(httpClient);
               }));
       verify(clientBuilder).withTransport(eq(GrpcTransport.class), any(GrpcTransportConfig.class));
-    }
-  }
-
-  @Test
-  void usesTheFirstAuthenticationSchemeWhenSeveralAreConfigured() {
-    final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
-    A2aSdkClientFactory factory = newFactory(transportConfig);
-    A2aSdkAgentCard agentCard = agentCard(TransportProtocol.GRPC.asString(), "localhost:50051");
-
-    try (var mockClient = mockStatic(Client.class, Answers.CALLS_REAL_METHODS)) {
-      var clientBuilder = spy(Client.builder(agentCard.sdkAgentCard()));
-      mockClient.when(() -> Client.builder(agentCard.sdkAgentCard())).thenReturn(clientBuilder);
-
-      var pushNotificationConfig =
-          new A2aSdkClientConfig.PushNotificationConfig(
-              "https://example.com/webhook", "my-token", List.of("bearer", "api-key"), "secret");
-      factory.buildClient(
-          agentCard,
-          A2aSdkClientListener.NOOP,
-          new A2aSdkClientConfig(5, false, pushNotificationConfig));
-
-      verify(clientBuilder)
-          .clientConfig(
-              assertArg(clientConfig -> {
-                var pushConfig = castToNonNull(clientConfig.getTaskPushNotificationConfig());
-                var authInfo = pushConfig.authentication();
-                assertThat(authInfo).isNotNull();
-                assertThat(authInfo.scheme()).isEqualTo("bearer");
-                assertThat(authInfo.credentials()).isEqualTo("secret");
-              }));
     }
   }
 

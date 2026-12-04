@@ -7,7 +7,8 @@
 
 **Accepted**. Extends [ADR 004](004-document-handling-in-tool-call-results.md), which stays as it is. Builds on the
 runtime tools of [ADR 016](016-runtime-tools.md). Extended by [ADR 021](021-document-handling-per-agent-instance.md),
-which resolves the document handling of an agent instance once per job.
+which resolves the document handling of an agent instance once per job, and by
+[ADR 022](022-stored-form-of-documents.md), which decides the stored form of documents and their expansion for the model.
 
 ## Context and Problem Statement
 

@@ -36,7 +36,7 @@ import org.jspecify.annotations.Nullable;
  * document parameter must be the handle of a document the agent knows:
  *
  * <pre>{@code
- * {"type": "camunda.agenticai.document", "id": "doc_0123456789ab"}
+ * {"type": "camunda.agenticai.documentHandle", "id": "doc_0123456789ab"}
  * }</pre>
  *
  * A string that holds such an object as JSON is a handle too. Other fields of the object are

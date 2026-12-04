@@ -127,7 +127,7 @@ development tool deviates from.
 | Error codes | [`error-codes.md`](connector-aiagent/docs/error-codes.md) |
 | Spring auto-configuration, feature toggles, config defaults | [`spring-auto-configuration.md`](docs/architecture/spring-auto-configuration.md) |
 | Process instance migration (what's allowed / blocked) | [`process-instance-migration.md`](connector-aiagent/docs/process-instance-migration.md) |
-| Agent documents: registry, handles, expansion for the model, only Camunda documents, references per agent (`data.documents.references`, the `documents` agent instance feature), user prompt delivery (`reference` or `content`, `data.documents.userPromptDelivery`), returning (`c8__return_document`, `responseDocuments`) and loading (`c8__load_document`) documents | [`extension-points.md`](docs/architecture/extension-points.md#document-extraction-from-tool-call-results), [`data-model.md`](aiagent-model/docs/data-model.md), [`response-handling.md`](connector-aiagent/docs/response-handling.md#agentresponsehandlerimpl), [ADR 018](docs/adr/018-document-flow.md#document-references-per-agent) |
+| Agent documents: registry, handles, expansion for the model, only Camunda documents, references per agent (`data.documents.references`, the `documents` agent instance feature), user prompt delivery (`reference` or `content`, `data.documents.userPromptDelivery`), returning (`c8__return_document`, `responseDocuments`) and loading (`c8__load_document`) documents | [`extension-points.md`](docs/architecture/extension-points.md#document-extraction-from-tool-call-results), [`data-model.md`](aiagent-model/docs/data-model.md), [`response-handling.md`](connector-aiagent/docs/response-handling.md#agentresponsehandlerimpl), [ADR 018](docs/adr/018-document-flow.md#document-references-per-agent), [ADR 022](docs/adr/022-stored-form-of-documents.md) |
 | Document parameters of tools (`fromAi` type `document`, resolution, rejection) | [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [`extension-points.md`](docs/architecture/extension-points.md#documents-and-gateway-tools), [ADR 018](docs/adr/018-document-flow.md) |
 | MCP integration | [`mcp-gateway-tool.md`](aiagent-mcp-integration/docs/mcp-gateway-tool.md), [`mcp-client.md`](connector-mcp/docs/mcp-client.md) |
 | A2A integration | [`a2a-gateway-tool.md`](aiagent-a2a-integration/docs/a2a-gateway-tool.md), [`a2a-client.md`](connector-a2a/docs/a2a-client.md) |
@@ -204,8 +204,8 @@ High-frequency traps (detail behind each link):
 - **Agent instance features gate behavior per instance**: never add one to an existing context. Whether an instance
   tracks its documents (`AgentContext.tracksDocuments()`) is fixed when it is created. The request handler resolves the
   `DocumentHandling` of the instance once per job (`DocumentHandlingResolver`), and the steps call it instead of reading
-  the fact. The agent instance history gets the fact through `HistoryDocuments`, which the request handler builds from
-  the agent context. Gate a new public format or persisted state on an agent instance feature and keep the legacy path
+  the fact. The agent instance history gets the history view that the handling renders (`DocumentHandling.historyView`)
+  and never reads the fact. Gate a new public format or persisted state on an agent instance feature and keep the legacy path
   covered by `LegacyDocumentConversationTest`; tool call admission is the one exception.
   [`data-model.md`](aiagent-model/docs/data-model.md), [ADR 016](docs/adr/016-runtime-tools.md),
   [ADR 018](docs/adr/018-document-flow.md), [ADR 021](docs/adr/021-document-handling-per-agent-instance.md).
@@ -213,16 +213,18 @@ High-frequency traps (detail behind each link):
   `ToolCall.rejection`; nothing computes them again, every conversation store keeps both, and a rejected call is never
   executed. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
   [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [ADR 016](docs/adr/016-runtime-tools.md).
-- **Documents are persisted as references and expanded for the model**: an instance that tracks its documents stores
-  document blocks that `DocumentExpander` expands after the window, and accepts only Camunda documents, checked in one
-  step (`AgentDocument.ingest`). A provider never receives an `AgentDocumentContent`: every provider content converter
-  fails with `UnexpandedAgentDocumentException` on one. Name new document types per [document type
+- **Documents are persisted as markers and expanded for the model**: an instance that tracks its documents stores each
+  document as an `AgentDocumentMarker` inside object content, written once when the item arrives
+  (`DocumentMarkerCodec.mark`), and accepts only Camunda documents, checked in one step (`AgentDocument.ingest`).
+  `DocumentExpander` expands the markers after the window. `Content` holds only
+  blocks a provider reads: a provider converter reads the expanded `DocumentContent` and has no branch for markers.
+  Name new document types per [document type
   naming](aiagent-model/docs/data-model.md#document-type-naming). Details:
   [`data-model.md`](aiagent-model/docs/data-model.md),
   [`extension-points.md`](docs/architecture/extension-points.md#document-extraction-from-tool-call-results),
   [`conversation-memory.md`](connector-aiagent/docs/conversation-memory.md#agentconversation-conversationsnapshot--messagewindowfilter),
   [`agent-instance.md`](connector-aiagent/docs/agent-instance.md#conversation-history-items), [ADR
-  018](docs/adr/018-document-flow.md).
+  018](docs/adr/018-document-flow.md), [ADR 022](docs/adr/022-stored-form-of-documents.md).
 - **`Message.id()` is random per construction**: two freshly built messages with equal content always have different
   ids, so a test that compares an independently built expected message fails on `id`. A persisted and reloaded message
   keeps its own id.

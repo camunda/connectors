@@ -114,7 +114,7 @@ Discriminated by `type`:
 ## SDK Adapter Package
 
 All code that uses the A2A Java SDK (`org.a2aproject.sdk`) lives in the package
-`io.camunda.connector.agenticai.a2a.client.common.sdk` and its `convert` subpackage. The ArchUnit rule
+`io.camunda.connector.agenticai.a2a.client.common.sdk` and its subpackages. The ArchUnit rule
 `VendorSdkArchTest` fails the build when any other package imports an SDK type. Code outside the adapter uses
 only these neutral types:
 
@@ -134,7 +134,7 @@ Transport selection is based on what the remote agent card advertises:
 
 The SDK sends the header `A2A-Version: 1.0` on every request on all three transports. The SDK does not add it to the
 agent card request, so `A2aAgentCardFetcherImpl` adds it. JSON-RPC and REST use the HTTP client from
-`A2aHttpClientFactory`, which applies the proxy configuration. gRPC does not support a proxy.
+`A2aHttpClientFactory`, which applies the proxy configuration. gRPC gets the proxy from `ManagedChannelFactory`.
 
 ### A2aSdkClient (AutoCloseable)
 
@@ -148,17 +148,22 @@ Thin wrapper around the A2A SDK `Client`:
 - `historyLength: int`: number of history messages to request
 - `blocking: boolean`: the SDK polls internally and blocks
 - `pushNotificationConfig`: webhook configuration (mutually exclusive with blocking). The SDK supports one
-  authentication scheme. If the configuration has more than one, the factory uses the first and logs a warning.
+  authentication scheme. If the configuration has more than one, the factory throws a `ConnectorInputException`.
 
 ### A2aHttpClientFactory
 
 Builds a `JdkA2AHttpClient` from the SDK on a JDK `HttpClient` that has the proxy configuration applied. The client does not follow
-redirects. The transports follow them through the SDK. A redirect to another origin drops the proxy credentials.
+redirects. JSON-RPC and REST POST calls follow one redirect through the SDK. GET calls, including the agent card request and
+the REST `getTask`, do not follow redirects. A redirect to another origin drops the proxy credentials.
 
 ### ManagedChannelFactory
 
 Creates and tracks `io.grpc.ManagedChannel` instances with coordinated shutdown: 5-second graceful window, 2-second
 forced shutdown.
+
+When a connector proxy is configured for the scheme that `grpc.useTls` selects (https when true, http when false),
+the channel connects through it with the configured credentials. Without one, the channel uses gRPC's default
+proxy detection (the JVM proxy settings).
 
 ## Converter Chain
 
@@ -191,7 +196,7 @@ All converters are in the adapter package `common.sdk.convert`.
 
 ### Push Notification Parsing
 
-**`A2aTaskNotificationParser` / `A2aTaskNotificationParserImpl`**: Parses the webhook payload with the SDK JSON
+**`A2aTaskNotificationParser`**: Parses the webhook payload with the SDK JSON
 utility as a streaming event. It accepts a `Task` only and throws `IllegalArgumentException` for any other event.
 
 ## Async Patterns

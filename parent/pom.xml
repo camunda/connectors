@@ -192,7 +192,7 @@ limitations under the License.</license.inlineheader>
     <version.wss4j>4.0.3</version.wss4j>
     <version.xmlsec>4.0.4</version.xmlsec>
 
-    <version.slack>1.56.0</version.slack>
+    <version.slack>1.57.0</version.slack>
 
     <version.testcontainers>2.0.5</version.testcontainers>
     <version.awaitility>4.4.0</version.awaitility>

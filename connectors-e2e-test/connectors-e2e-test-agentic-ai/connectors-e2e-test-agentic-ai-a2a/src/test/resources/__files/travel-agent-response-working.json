@@ -5,50 +5,43 @@
     "id": "task-001",
     "contextId": "ctx-001",
     "status": {
-      "state": "working",
+      "state": "TASK_STATE_WORKING",
       "message": {
-        "role": "agent",
+        "role": "ROLE_AGENT",
         "parts": [
           {
-            "kind": "text",
             "text": "Still looking for a room."
           }
         ],
         "messageId": "msg-003",
         "taskId": "task-001",
-        "contextId": "ctx-001",
-        "kind": "message"
+        "contextId": "ctx-001"
       },
       "timestamp": "2024-03-15T10:11:00Z"
     },
     "history": [
       {
-        "role": "user",
+        "role": "ROLE_USER",
         "parts": [
           {
-            "kind": "text",
             "text": "Book a single hotel room"
           }
         ],
         "messageId": "msg-001",
         "taskId": "task-001",
-        "contextId": "ctx-001",
-        "kind": "message"
+        "contextId": "ctx-001"
       },
       {
-        "role": "agent",
+        "role": "ROLE_AGENT",
         "parts": [
           {
-            "kind": "text",
             "text": "Task received. I will start searching for rooms."
           }
         ],
         "messageId": "msg-002",
         "taskId": "task-001",
-        "contextId": "ctx-001",
-        "kind": "message"
+        "contextId": "ctx-001"
       }
-    ],
-    "kind": "task"
+    ]
   }
 }

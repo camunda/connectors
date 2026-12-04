@@ -33,7 +33,7 @@ process (`AgentToolsResolverImpl.loadAdHocToolsSchema`):
     "type": "object",
     "description": "The report to upload.",
     "properties": {
-      "type": {"type": "string", "enum": ["camunda.agenticai.document"]},
+      "type": {"type": "string", "enum": ["camunda.agenticai.documentHandle"]},
       "id": {"type": "string", "description": "The id of the document."}
     },
     "required": ["type", "id"]
@@ -54,7 +54,7 @@ process (`AgentToolsResolverImpl.loadAdHocToolsSchema`):
 The model passes the handle it read, also as a string that holds the object as JSON:
 
 ```json
-{"report": {"type": "camunda.agenticai.document", "id": "doc_0123456789ab"}}
+{"report": {"type": "camunda.agenticai.documentHandle", "id": "doc_0123456789ab"}}
 ```
 
 `DocumentParameterResolver.resolve` replaces each handle. A process tool receives the Camunda document reference of the
@@ -64,8 +64,8 @@ invalid value, and the tool does not run:
 
 ```text
 Parameter 'docs[1]' takes a document, but the conversation has no documents. Do not pass a document.
-Parameter 'docs[1]' has the id 'doc_000000000000', but the conversation has no document with this id. Pass the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.document","id":"doc_…"}.
-Parameter 'docs[1]' must be the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.document","id":"doc_…"}.
+Parameter 'docs[1]' has the id 'doc_000000000000', but the conversation has no document with this id. Pass the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.documentHandle","id":"doc_…"}.
+Parameter 'docs[1]' must be the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.documentHandle","id":"doc_…"}.
 Parameter 'message' must be an object.
 Parameter 'message.attachments' must be an array.
 ```

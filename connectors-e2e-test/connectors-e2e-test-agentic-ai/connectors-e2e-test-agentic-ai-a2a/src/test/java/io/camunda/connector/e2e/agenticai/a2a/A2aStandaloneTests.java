@@ -199,7 +199,7 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
 
     WireMock.verify(
         postRequestedFor(urlPathEqualTo("/travel-agent"))
-            .withRequestBody(WireMock.containing("message/send"))
+            .withRequestBody(WireMock.containing("SendMessage"))
             .withRequestBody(WireMock.containing(token)));
   }
 
@@ -294,7 +294,7 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
         webhookUrl,
         extractTaskFromJsonRpc(testFileContent("travel-agent-response-completed.json").get()),
         Map.of(
-            "X-HMAC-Signature", "1fe75a1c849df2aacb18952f187938b64edff510f341c9ab55df03783aee85a0"),
+            "X-HMAC-Signature", "782f7736aac23ab207051dbb4ea9e30a6c07152603ca94794e4a5cd9be181840"),
         500);
 
     awaitProcessCompletion(zeebeTest);
@@ -396,7 +396,7 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
 
     stubFor(
         post(urlPathEqualTo("/travel-agent"))
-            .withRequestBody(WireMock.containing("message/send"))
+            .withRequestBody(WireMock.containing("SendMessage"))
             .willReturn(
                 aResponse()
                     .withBody(testFileContent("travel-agent-response-submitted.json").get())));
@@ -405,7 +405,7 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
         post(urlPathEqualTo("/travel-agent"))
             .inScenario("polling")
             .whenScenarioStateIs(STARTED)
-            .withRequestBody(WireMock.containing("tasks/get"))
+            .withRequestBody(WireMock.containing("GetTask"))
             .willReturn(
                 aResponse().withBody(testFileContent("travel-agent-response-working.json").get()))
             .willSetStateTo("complete-task"));
@@ -414,7 +414,7 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
         post(urlPathEqualTo("/travel-agent"))
             .inScenario("polling")
             .whenScenarioStateIs("complete-task")
-            .withRequestBody(WireMock.containing("tasks/get"))
+            .withRequestBody(WireMock.containing("GetTask"))
             .willReturn(
                 aResponse()
                     .withBody(testFileContent("travel-agent-response-completed.json").get())));

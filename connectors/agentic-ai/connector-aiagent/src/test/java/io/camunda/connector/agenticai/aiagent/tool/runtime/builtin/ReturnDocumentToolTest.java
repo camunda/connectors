@@ -17,6 +17,7 @@ import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch;
+import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.agent.TurnInput;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
@@ -278,15 +279,17 @@ class ReturnDocumentToolTest {
             documentHandlingResolver.resolve(agentContext),
             batch.unanswered());
     final var input =
-        documentHandlingResolver
-            .resolve(agentContext)
-            .toolCallResultsInput(agentContext, batch.withEntries(entries));
+        new ToolCallResultsInputBuilder()
+            .toolCallResultsInput(
+                agentContext.documents(),
+                batch.withEntries(entries),
+                documentHandlingResolver.resolve(agentContext));
 
     assertThat(admitted.getFirst().rejection())
         .isEqualTo(
             "Parameter 'document' has the id 'unknown', but the conversation has no document"
                 + " with this id. Pass the handle of a document from the conversation: a JSON"
-                + " object such as {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.");
+                + " object such as {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.");
     assertThat(entries).isEmpty();
     assertThat(batch.entriesInCallOrder())
         .singleElement()
@@ -350,7 +353,9 @@ class ReturnDocumentToolTest {
             List.of(calls));
     final var batch = ToolCallBatch.of(List.of(calls)).withEntries(entries);
     final var input =
-        documentHandlingResolver.resolve(agentContext).toolCallResultsInput(agentContext, batch);
+        new ToolCallResultsInputBuilder()
+            .toolCallResultsInput(
+                agentContext.documents(), batch, documentHandlingResolver.resolve(agentContext));
     return new Run(entries, input, input.agentContextWithDocuments(agentContext));
   }
 }
