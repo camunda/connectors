@@ -10,7 +10,9 @@ import static io.camunda.connector.agenticai.autoconfigure.ApplicationContextAss
 import static io.camunda.connector.agenticai.autoconfigure.ApplicationContextAssertions.assertHasAllBeansOf;
 import static io.camunda.connector.agenticai.autoconfigure.ApplicationContextAssertions.assertHasAllBeansOfAtLeastOnce;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.mcp.client.*;
 import io.camunda.connector.agenticai.mcp.client.execution.McpClientExecutor;
 import io.camunda.connector.agenticai.mcp.client.framework.bootstrap.McpClientHeadersSupplierFactory;
@@ -21,7 +23,10 @@ import io.camunda.connector.agenticai.mcp.discovery.McpClientGatewayToolDefiniti
 import io.camunda.connector.agenticai.mcp.discovery.McpClientGatewayToolHandler;
 import io.camunda.connector.api.annotation.OutboundConnector;
 import io.camunda.connector.api.outbound.OutboundConnectorFunction;
+import io.camunda.connector.runtime.core.config.OutboundConnectorConfiguration;
+import io.camunda.connector.runtime.core.outbound.DefaultOutboundConnectorFactory;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -137,6 +142,35 @@ public class McpAutoConfigurationTest {
                     "io.camunda.agenticai:mcpclient:1",
                     "io.camunda.agenticai:mcpremoteclient:0",
                     "io.camunda.agenticai:mcpremoteclient:1"));
+  }
+
+  @Test
+  void appliesHistoricalTimeoutOverridesToVersion0JobTypes() {
+    contextRunner
+        .withPropertyValues("camunda.connector.agenticai.mcp.client.enabled=true")
+        .run(context -> {
+          var factory =
+              new DefaultOutboundConnectorFactory(
+                  new ObjectMapper(),
+                  null,
+                  List.copyOf(context.getBeansOfType(OutboundConnectorFunction.class).values()),
+                  List.of(),
+                  Map.of(
+                          "CONNECTOR_MCP_CLIENT_TIMEOUT", "1000",
+                          "CONNECTOR_MCP_REMOTE_CLIENT_TIMEOUT", "2000")
+                      ::get);
+
+          assertThat(factory.getConfigurations())
+              .filteredOn(
+                  configuration -> configuration.type().startsWith("io.camunda.agenticai:mcp"))
+              .extracting(
+                  OutboundConnectorConfiguration::type, OutboundConnectorConfiguration::timeout)
+              .containsExactlyInAnyOrder(
+                  tuple("io.camunda.agenticai:mcpclient:0", 1000L),
+                  tuple("io.camunda.agenticai:mcpclient:1", null),
+                  tuple("io.camunda.agenticai:mcpremoteclient:0", 2000L),
+                  tuple("io.camunda.agenticai:mcpremoteclient:1", null));
+        });
   }
 
   @Test

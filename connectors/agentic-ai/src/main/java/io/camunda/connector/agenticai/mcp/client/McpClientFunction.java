@@ -17,7 +17,7 @@ import io.camunda.connector.api.outbound.OutboundConnectorFunction;
 import io.camunda.connector.generator.java.annotation.ElementTemplate;
 
 @OutboundConnector(
-    name = "MCP Client",
+    name = "MCP Client (v1)",
     inputVariables = {"data"},
     type = "io.camunda.agenticai:mcpclient:1")
 @ElementTemplate(

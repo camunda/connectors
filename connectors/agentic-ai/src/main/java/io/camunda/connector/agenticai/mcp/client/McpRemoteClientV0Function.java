@@ -20,7 +20,7 @@ import io.camunda.connector.api.outbound.OutboundConnectorFunction;
  */
 @Deprecated(forRemoval = true)
 @OutboundConnector(
-    name = "MCP Remote Client (v0)",
+    name = "MCP Remote Client",
     inputVariables = {"data"},
     type = "io.camunda.agenticai:mcpremoteclient:0")
 public class McpRemoteClientV0Function implements OutboundConnectorFunction {
