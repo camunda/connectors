@@ -32,15 +32,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * Verifies that AI Agent sub-processes modeled against <em>older</em> element template versions
- * keep working against the current connector code.
+ * Verifies that AI Agent sub-processes modeled against older element templates, or migrated from
+ * them, work against the current connector code.
  *
- * <p>The BPMN fixtures under {@code src/test/resources/regression/} are recordings of real,
- * previously deployed processes. They must be deployed <strong>exactly as recorded</strong> — do
- * not regenerate them, do not reapply the current element template to them, and do not hand-edit
- * their input mappings to match today's defaults. The moment a fixture is brought in line with the
- * current template it stops representing a legacy deployment and this class no longer tests
- * anything.
+ * <p>The BPMN fixtures under {@code src/test/resources/regression/} are recordings of previously
+ * deployed processes or browser-engine migrations of those recordings. They must be deployed
+ * <strong>exactly as recorded or migrated</strong> — do not reapply the current element template or
+ * hand-edit their input mappings to match today's defaults. The original fixtures must remain
+ * unchanged; the browser migration tests check the migrated fixtures against their source.
  *
  * <p>For that reason these tests deploy the fixture model directly instead of going through {@link
  * io.camunda.connector.e2e.agenticai.aiagent.BaseAgentTest#createProcessInstance(
@@ -55,6 +54,7 @@ public class AgentSubProcessElementTemplateRegressionTests extends BaseAgentSubP
 
   @ParameterizedTest
   @CsvSource({
+    "ai-agent-process-migrated-v1-to-v2.bpmn, false",
     "ai-agent-process-8.11.0.bpmn, true",
     "ai-agent-process-8.10.0.bpmn, false",
     "ai-agent-process-8.9.0.bpmn, false",

@@ -862,6 +862,18 @@ ${project.basedir}/element-templates/hybrid/agenticai-ai-agent-subprocess.v2-hyb
               </properties>
             </configuration>
           </execution>
+          <execution>
+            <id>inject-update-paths-v2</id>
+            <phase>process-classes</phase>
+            <goals>
+              <goal>execute</goal>
+            </goals>
+            <configuration>
+              <scripts>
+                <script>file:///${project.basedir}/bin/inject-update-paths.groovy</script>
+              </scripts>
+            </configuration>
+          </execution>
         </executions>
         <dependencies>
           <dependency>
