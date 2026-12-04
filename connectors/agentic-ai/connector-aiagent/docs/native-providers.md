@@ -463,7 +463,8 @@ changes, but the SDK exposes no more reliable signal for this condition.
 
 The token request of a service account key goes through `GoogleAuthHttpProxySupport`. It uses the connector
 proxy of the scheme, with the configured credentials, and the JVM proxy settings for a scheme without one, with the
-credentials of the JVM default authenticator.
+`http(s).proxyUser` and `http(s).proxyPassword` credentials or the credentials of the JVM default authenticator. It
+answers no authentication challenge of the token server.
 Application default credentials do not use the connector proxy. They honor only the JVM proxy settings.
 
 ### Timeout and retry
