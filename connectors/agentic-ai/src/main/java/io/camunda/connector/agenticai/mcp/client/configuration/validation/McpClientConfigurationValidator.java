@@ -15,10 +15,18 @@ public class McpClientConfigurationValidator
 
   @Override
   public boolean isValid(McpClientConfiguration config, ConstraintValidatorContext cxt) {
-    var stdioConfigured = config.stdio() != null;
-    var sseConfigured = config.sse() != null;
+    // only validate transport if type is set - otherwise rely on type not null validation
+    if (config.type() != null) {
+      if (config.transport() == null) {
+        cxt.disableDefaultConstraintViolation();
+        cxt.buildConstraintViolationWithTemplate(
+                "MCP client transport configuration is missing for the configured type '%s'"
+                    .formatted(config.type()))
+            .addConstraintViolation();
+        return false;
+      }
+    }
 
-    // make sure exactly one of the 2 transports is configured
-    return stdioConfigured ^ sseConfigured;
+    return true;
   }
 }

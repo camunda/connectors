@@ -8,15 +8,15 @@ package io.camunda.connector.agenticai.autoconfigure;
 
 import static io.camunda.connector.agenticai.autoconfigure.ApplicationContextAssertions.assertDoesNotHaveAnyBeansOf;
 import static io.camunda.connector.agenticai.autoconfigure.ApplicationContextAssertions.assertHasAllBeansOf;
+import static io.camunda.connector.agenticai.autoconfigure.ApplicationContextAssertions.assertHasAllBeansOfAtLeastOnce;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.camunda.connector.agenticai.mcp.client.McpClientFactory;
-import io.camunda.connector.agenticai.mcp.client.McpClientFunction;
-import io.camunda.connector.agenticai.mcp.client.McpClientHandler;
-import io.camunda.connector.agenticai.mcp.client.McpClientRegistry;
-import io.camunda.connector.agenticai.mcp.client.McpRemoteClientFunction;
-import io.camunda.connector.agenticai.mcp.client.McpRemoteClientHandler;
-import io.camunda.connector.agenticai.mcp.client.framework.langchain4j.Langchain4JMcpClientExecutor;
+import io.camunda.connector.agenticai.mcp.client.*;
+import io.camunda.connector.agenticai.mcp.client.execution.McpClientExecutor;
+import io.camunda.connector.agenticai.mcp.client.framework.bootstrap.McpClientHeadersSupplierFactory;
+import io.camunda.connector.agenticai.mcp.client.framework.mcpsdk.McpSdkClientFactory;
+import io.camunda.connector.agenticai.mcp.client.handler.McpClientHandler;
+import io.camunda.connector.agenticai.mcp.client.handler.McpRemoteClientHandler;
 import io.camunda.connector.agenticai.mcp.discovery.McpClientGatewayToolDefinitionResolver;
 import io.camunda.connector.agenticai.mcp.discovery.McpClientGatewayToolHandler;
 import java.util.List;
@@ -27,7 +27,13 @@ public class McpAutoConfigurationTest {
 
   // this will need to be updated in case we support different frameworks
   private static final List<Class<?>> SHARED_MCP_CLIENT_BEANS =
-      List.of(McpClientFactory.class, Langchain4JMcpClientExecutor.class);
+      List.of(
+          McpClientFactory.class,
+          McpClientResultDocumentHandler.class,
+          McpClientHeadersSupplierFactory.class,
+          McpClientExecutor.class);
+
+  private static final List<Class<?>> MCP_SDK_MCP_CLIENT_BEANS = List.of(McpSdkClientFactory.class);
 
   private static final List<Class<?>> REMOTE_MCP_CLIENT_BEANS =
       List.of(McpRemoteClientFunction.class, McpRemoteClientHandler.class);
@@ -71,6 +77,7 @@ public class McpAutoConfigurationTest {
     contextRunner
         .withPropertyValues("camunda.connector.agenticai.mcp.remote-client.enabled=false")
         .run(context -> {
+          assertDoesNotHaveAnyBeansOf(context, MCP_SDK_MCP_CLIENT_BEANS);
           assertDoesNotHaveAnyBeansOf(context, SHARED_MCP_CLIENT_BEANS);
           assertDoesNotHaveAnyBeansOf(context, REMOTE_MCP_CLIENT_BEANS);
         });
@@ -78,9 +85,7 @@ public class McpAutoConfigurationTest {
 
   @Test
   void doesNotEnableRuntimeMcpClientIntegrationByDefault() {
-    contextRunner.run(context -> {
-      assertDoesNotHaveAnyBeansOf(context, RUNTIME_MCP_CLIENT_BEANS);
-    });
+    contextRunner.run(context -> assertDoesNotHaveAnyBeansOf(context, RUNTIME_MCP_CLIENT_BEANS));
   }
 
   @Test
@@ -88,7 +93,7 @@ public class McpAutoConfigurationTest {
     contextRunner
         .withPropertyValues("camunda.connector.agenticai.mcp.client.enabled=true")
         .run(context -> {
-          assertHasAllBeansOf(context, SHARED_MCP_CLIENT_BEANS);
+          assertHasAllBeansOfAtLeastOnce(context, SHARED_MCP_CLIENT_BEANS);
           assertHasAllBeansOf(context, RUNTIME_MCP_CLIENT_BEANS);
         });
   }

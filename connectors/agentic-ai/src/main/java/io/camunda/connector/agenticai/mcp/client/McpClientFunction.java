@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.mcp.client;
 
 import io.camunda.connector.agenticai.adhoctoolsschema.schema.GatewayToolDefinitionResolver;
+import io.camunda.connector.agenticai.mcp.client.handler.McpClientHandler;
 import io.camunda.connector.agenticai.mcp.client.model.McpClientRequest;
 import io.camunda.connector.agenticai.mcp.client.model.result.McpClientResult;
 import io.camunda.connector.agenticai.mcp.discovery.McpClientGatewayToolHandler;
@@ -18,20 +19,27 @@ import io.camunda.connector.generator.java.annotation.ElementTemplate;
 @OutboundConnector(
     name = "MCP Client",
     inputVariables = {"data"},
-    type = "io.camunda.agenticai:mcpclient:0")
+    type = "io.camunda.agenticai:mcpclient:1")
 @ElementTemplate(
     id = "io.camunda.connectors.agenticai.mcp.client.v0",
-    name = "MCP Client (experimental)",
+    name = "MCP Client",
     description =
-        "MCP (Model Context Protocol) client using MCP connections configured on the connector runtime. Only supports tool operations.",
-    engineVersion = "^8.8",
-    version = 0,
+        "MCP (Model Context Protocol) client using MCP connections configured on the connector runtime.",
+    documentationRef =
+        "https://docs.camunda.io/docs/8.9/components/connectors/out-of-the-box-connectors/agentic-ai-mcp-client-connector/",
+    engineVersion = "^8.9",
+    version = 3,
     inputDataClass = McpClientRequest.class,
     defaultResultVariable = "toolCallResult",
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "client", label = "MCP Client"),
-      @ElementTemplate.PropertyGroup(id = "tools", label = "Tools"),
-      @ElementTemplate.PropertyGroup(id = "operation", label = "Operation", openByDefault = false)
+      @ElementTemplate.PropertyGroup(
+          id = "connectorMode",
+          label = "Connector mode",
+          tooltip =
+              "Select how this connector is used. When the connector is used as an AI agent tool, select the AI Agent tool mode."),
+      @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
+      @ElementTemplate.PropertyGroup(id = "filters", label = "Filters", openByDefault = false),
     },
     extensionProperties = {
       @ElementTemplate.ExtensionProperty(
