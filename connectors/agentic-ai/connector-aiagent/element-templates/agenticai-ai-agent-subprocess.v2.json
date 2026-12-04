@@ -321,11 +321,7 @@
             "to" : "provider.googleGemini.backend.googleVertexAi.region"
           }, {
             "from" : "provider.googleVertexAi.endpoint",
-            "to" : "provider.googleGemini.backend.googleVertexAi.endpoint",
-            "note" : {
-              "level" : "warning",
-              "message" : "The custom Vertex AI endpoint was moved to a hidden v2 field. It applies at runtime, but Modeler no longer shows or edits it."
-            }
+            "to" : "provider.googleGemini.backend.googleVertexAi.endpoint"
           }, {
             "from" : "provider.googleVertexAi.authentication.type",
             "to" : "provider.googleGemini.backend.googleVertexAi.authentication.type"
@@ -2338,8 +2334,9 @@
     "type" : "String"
   }, {
     "id" : "provider.googleGemini.backend.googleVertexAi.endpoint",
-    "label" : "API endpoint",
+    "label" : "Custom endpoint",
     "optional" : true,
+    "feel" : "optional",
     "group" : "provider",
     "binding" : {
       "name" : "provider.googleGemini.backend.googleVertexAi.endpoint",
@@ -2356,7 +2353,8 @@
         "type" : "simple"
       } ]
     },
-    "type" : "Hidden"
+    "tooltip" : "Use trusted endpoints only: requests send Google access tokens. Leave empty for the regional default. SaaS uses service-account credentials. Application default credentials require Hybrid/Self-Managed.",
+    "type" : "String"
   }, {
     "id" : "provider.googleGemini.backend.googleVertexAi.authentication.type",
     "label" : "Authentication",

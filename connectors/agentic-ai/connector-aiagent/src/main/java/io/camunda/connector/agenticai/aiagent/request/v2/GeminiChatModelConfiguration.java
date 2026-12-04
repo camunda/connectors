@@ -149,15 +149,14 @@ public record GeminiChatModelConfiguration(@Valid @NotNull GeminiConnection goog
                   feel = FeelMode.optional,
                   constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
               String region,
-          // Hidden: never shown in the modeler. Exists solely so e2e tests can point the client
-          // at a local WireMock server via HttpOptions.baseUrl(); real deployments never set it.
-          // Mirrors GoogleGeminiApi's own hidden endpoint field 1:1 (same rationale).
           @HttpUrl
               @TemplateProperty(
                   group = "provider",
-                  label = "API endpoint",
-                  type = TemplateProperty.PropertyType.Hidden,
-                  feel = FeelMode.disabled,
+                  label = "Custom endpoint",
+                  tooltip =
+                      "Use trusted endpoints only: requests send Google access tokens. Leave empty for the regional default. SaaS uses service-account credentials. Application default credentials require Hybrid/Self-Managed.",
+                  type = TemplateProperty.PropertyType.String,
+                  feel = FeelMode.optional,
                   optional = true)
               @Nullable String endpoint,
           @Valid @NotNull GoogleVertexAiAuthentication authentication) {
