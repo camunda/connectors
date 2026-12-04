@@ -153,6 +153,10 @@ limitations under the License.</license.inlineheader>
     <!-- CVE-2026-59949: lz4-java transitive override — remove once kafka-clients ships lz4-java >= 1.11.1
          Ref: https://nvd.nist.gov/vuln/detail/CVE-2026-59949 -->
     <version.lz4-java>1.15.0</version.lz4-java>
+    <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4: conscrypt-openjdk-uber transitive override (pulled by google-cloud-* client
+         libraries) — remove once the Google libraries BOM / google-cloud-* libs ship conscrypt >= 2.10.0
+         Ref: https://github.com/advisories/GHSA-h3wp-2gww-26c4 -->
+    <version.conscrypt>2.10.0</version.conscrypt>
     <!-- CVE-2026-118259 / GHSA-ccrj-gw8r-854m: OpenTelemetry transitive override — remove once
          spring-boot-dependencies manages opentelemetry >= 1.67.0 (3.5.16-spring-boot-3.5.23 ships 1.49.0)
          Ref: https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m -->
@@ -584,6 +588,15 @@ limitations under the License.</license.inlineheader>
         <version>${version.lz4-java}</version>
       </dependency>
 
+      <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4: override conscrypt-openjdk-uber transitive version brought in by
+           the google-cloud-* client libraries (2.5.2 / 2.8.0). Remove once the Google libraries BOM ships
+           conscrypt >= 2.10.0. -->
+      <dependency>
+        <groupId>org.conscrypt</groupId>
+        <artifactId>conscrypt-openjdk-uber</artifactId>
+        <version>${version.conscrypt}</version>
+      </dependency>
+
       <!-- Temporary override: remove once spring-boot-dependencies manages
            rabbit-amqp-client >= 5.34.0. Guarded by the version.spring-boot enforcer rule below.
            Setting Spring Boot's own rabbit-amqp-client.version property would not work here:
@@ -995,6 +1008,22 @@ Likewise check if the snappy-java CVE-2026-90559 override can be removed: if the
 version ships snappy-java &gt;= 1.1.10.10, remove the version.snappy-java property and its explicit
 dependency in connectors/kafka/pom.xml.
 See: https://nvd.nist.gov/vuln/detail/CVE-2026-59949, https://nvd.nist.gov/vuln/detail/CVE-2026-90559
+                </regexMessage>
+              </requireProperty>
+              <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4 guard: fails if the Google libraries BOM is bumped, as a
+                   reminder to check whether the conscrypt override can be removed (see version.conscrypt).
+                   Accepts both BOMs live on this branch: 26.85.1 here and 26.94.0 in secret-providers/pom.xml. -->
+              <requireProperty>
+                <property>version.google-libraries-bom</property>
+                <regex>^26\.(85\.1|94\.0)$</regex>
+                <regexMessage>
+version.google-libraries-bom was changed! Check if the conscrypt CVE-2026-132784 override can be removed.
+First temporarily remove the conscrypt-openjdk-uber dependencyManagement entry (the override masks the real
+resolved version), then run `mvn dependency:tree -Dincludes=org.conscrypt` on the saas bundle. If every path
+resolves org.conscrypt:conscrypt-openjdk-uber &gt;= 2.10.0, remove the version.conscrypt property, the
+conscrypt-openjdk-uber dependencyManagement entry, and this enforcer rule from parent/pom.xml. Otherwise
+restore the entry and update the regex of this rule to the new BOM version.
+See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
                 </regexMessage>
               </requireProperty>
               <!-- CVE-2026-87823/87824/87825/87877 guard: fails if version.box-sdk is bumped,
