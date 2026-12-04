@@ -53,7 +53,9 @@ public class A2aClientCommonConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public A2aSdkClientFactory a2aSdkClientFactory(
-      A2aClientCommonConfigurationProperties properties, A2aHttpClientFactory httpClientFactory) {
-    return new A2aSdkClientFactoryImpl(properties.transport(), httpClientFactory);
+      A2aClientCommonConfigurationProperties properties,
+      A2aHttpClientFactory httpClientFactory,
+      AgenticAiHttpProxySupport proxySupport) {
+    return new A2aSdkClientFactoryImpl(properties.transport(), httpClientFactory, proxySupport);
   }
 }
