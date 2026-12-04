@@ -75,7 +75,7 @@ class A2aClientRequestHandlerTest {
                   CONNECTION,
                   new A2aConnectorModeConfiguration.StandaloneModeConfiguration(operation)));
 
-      var expectedResult = new A2aAgentCard("name", "desc", List.of());
+      var expectedResult = A2aAgentCard.builder().name("name").description("desc").build();
       when(agentCardFetcher.fetchAgentCard(CONNECTION)).thenReturn(expectedResult);
 
       var response = handler.handle(request);
@@ -116,7 +116,7 @@ class A2aClientRequestHandlerTest {
                       A2aArtifact.builder()
                           .artifactId("artifact-1")
                           .name("artifact1")
-                          .contents(List.of(A2aTextPart.textPart("ok")))
+                          .parts(List.of(A2aTextPart.textPart("ok")))
                           .build()))
               .build();
       when(messageSender.sendMessage(agentCard, operation)).thenReturn(expectedSendResult);
@@ -144,7 +144,7 @@ class A2aClientRequestHandlerTest {
               new A2aRequestData(
                   CONNECTION, new A2aConnectorModeConfiguration.ToolModeConfiguration(operation)));
 
-      var expectedResult = new A2aAgentCard("name", "desc", List.of());
+      var expectedResult = A2aAgentCard.builder().name("name").description("desc").build();
       when(agentCardFetcher.fetchAgentCard(CONNECTION)).thenReturn(expectedResult);
 
       var response = handler.handle(request);
@@ -181,7 +181,7 @@ class A2aClientRequestHandlerTest {
               .role(A2aMessage.Role.AGENT)
               .messageId("message-1")
               .contextId("context-1")
-              .contents(List.of(A2aTextPart.textPart("ok")))
+              .parts(List.of(A2aTextPart.textPart("ok")))
               .build();
       when(messageSender.sendMessage(eq(agentCard), any())).thenReturn(expectedSendResult);
 
@@ -236,7 +236,7 @@ class A2aClientRequestHandlerTest {
               .role(A2aMessage.Role.AGENT)
               .messageId("message-2")
               .contextId("ctx-123")
-              .contents(List.of(A2aTextPart.textPart("response")))
+              .parts(List.of(A2aTextPart.textPart("response")))
               .build();
       when(messageSender.sendMessage(eq(agentCard), any())).thenReturn(expectedSendResult);
 

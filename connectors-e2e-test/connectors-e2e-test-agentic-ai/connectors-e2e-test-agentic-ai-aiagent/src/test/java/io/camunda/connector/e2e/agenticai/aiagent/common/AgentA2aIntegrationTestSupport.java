@@ -57,7 +57,7 @@ public class AgentA2aIntegrationTestSupport {
           .role(A2aMessage.Role.AGENT)
           .messageId("msg-123")
           .contextId("ctx-123")
-          .contents(List.of(A2aTextPart.textPart("Hotel room booked successfully!")))
+          .parts(List.of(A2aTextPart.textPart("Hotel room booked successfully!")))
           .build();
 
   private final A2aTask weatherAgentResponse =
@@ -74,7 +74,7 @@ public class AgentA2aIntegrationTestSupport {
                   A2aArtifact.builder()
                       .artifactId("art-001")
                       .name("WeatherInfo")
-                      .contents(List.of(A2aTextPart.textPart("It's sunny in London!")))
+                      .parts(List.of(A2aTextPart.textPart("It's sunny in London!")))
                       .build()))
           .history(
               List.of(
@@ -83,7 +83,7 @@ public class AgentA2aIntegrationTestSupport {
                       .messageId("msg-001")
                       .contextId("ctx-001")
                       .taskId("task-001")
-                      .contents(List.of(A2aTextPart.textPart("What's the weather in London?")))
+                      .parts(List.of(A2aTextPart.textPart("What's the weather in London?")))
                       .build()))
           .build();
 
@@ -101,7 +101,7 @@ public class AgentA2aIntegrationTestSupport {
                   A2aArtifact.builder()
                       .artifactId("art-001")
                       .name("ExchangeRate")
-                      .contents(List.of(A2aTextPart.textPart("1 USD = 0.85 EUR")))
+                      .parts(List.of(A2aTextPart.textPart("1 USD = 0.85 EUR")))
                       .build()))
           .history(
               List.of(
@@ -110,7 +110,7 @@ public class AgentA2aIntegrationTestSupport {
                       .messageId("msg-001")
                       .contextId("ctx-001")
                       .taskId("task-001")
-                      .contents(
+                      .parts(
                           List.of(A2aTextPart.textPart("What's the exchange rate for USD to EUR?")))
                       .build()))
           .build();

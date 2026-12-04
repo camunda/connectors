@@ -57,7 +57,7 @@ public record A2aTaskStatus(
           return taskState;
         }
       }
-      throw new IllegalArgumentException("Unknown state: " + stateStr);
+      return UNKNOWN;
     }
   }
 

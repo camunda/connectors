@@ -11,10 +11,16 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import io.camunda.connector.agenticai.common.annotation.AgenticAiRecord;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
+/**
+ * Projection of the A2A agent card. Skills without own input or output modes carry the default
+ * modes of the card.
+ */
 @AgenticAiRecord
 @JsonDeserialize(builder = A2aAgentCard.A2aAgentCardJacksonProxyBuilder.class)
-public record A2aAgentCard(String name, String description, List<AgentSkill> skills)
+public record A2aAgentCard(
+    String name, String description, @Nullable String version, List<AgentSkill> skills)
     implements A2aResult {
 
   public static final String AGENT_CARD = "agentCard";

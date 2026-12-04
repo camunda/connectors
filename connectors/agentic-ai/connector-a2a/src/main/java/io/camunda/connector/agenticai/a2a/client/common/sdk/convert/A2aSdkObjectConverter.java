@@ -6,8 +6,10 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk.convert;
 
+import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
+import org.a2aproject.sdk.spec.AgentCard;
 import org.a2aproject.sdk.spec.Message;
 import org.a2aproject.sdk.spec.Task;
 
@@ -15,4 +17,6 @@ public interface A2aSdkObjectConverter {
   A2aMessage convert(Message message);
 
   A2aTask convert(Task task);
+
+  A2aAgentCard convert(AgentCard agentCard);
 }

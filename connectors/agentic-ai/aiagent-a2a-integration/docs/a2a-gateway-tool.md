@@ -24,7 +24,7 @@ becomes a single tool the LLM can send messages to. A2A supports multi-turn conv
 | Discovery          | `listTools` → N tool definitions    | `fetchAgentCard` → 1 tool definition                              |
 | Tool name format   | `MCP_<element>___<mcpTool>`          | `A2A_<element>` (no sub-tool)                                      |
 | Input schema       | Per-tool (from MCP server)           | Fixed (text + taskId + contextId + referenceTaskIds)               |
-| Tool description   | Per-tool (from MCP server)           | Serialized agent card JSON                                         |
+| Tool description   | Per-tool (from MCP server)           | `name`, `description` and `skills` of the agent card as JSON       |
 | Multi-turn         | Not applicable (stateless tools)     | Supported (taskId/contextId for continuation)                      |
 | System prompt      | None                                 | A2A protocol instructions injected automatically                   |
 | Response handling  | Simple content return                | Task lifecycle (submitted/working/input-required/completed/failed) |
@@ -64,7 +64,8 @@ Simpler than MCP because there's only one "tool" per A2A element (the agent itse
 8. A2aGatewayToolHandler.handleToolDiscoveryResults():
    - Creates single ToolDefinition per A2A element:
      name: "A2A_<elementId>"
-     description: serialized agent card JSON (the LLM reads agent capabilities from this)
+     description: the name, description and skills of the agent card as JSON (the LLM reads
+       agent capabilities from this; the other card fields are left out)
      inputSchema: fixed schema from a2a/tool-input-schema.json
 9. Tools merged into agentContext.toolDefinitions
 10. State → READY
@@ -88,7 +89,7 @@ Simpler than MCP because there's only one "tool" per A2A element (the agent itse
 7. LLM receives the response and decides next action based on task state
 8. For an agent instance without the documents feature,
    A2aGatewayToolHandler.extractDocuments() walks the typed A2aSendMessageResult and collects
-   Camunda Documents from A2aDocumentPart entries: A2aMessage.contents at the root, plus
+   Camunda Documents from A2aDocumentPart entries: A2aMessage.parts at the root, plus
    A2aTask.artifacts and (recursively) A2aTask.history. Documents flow into the synthetic
    document UserMessage produced by ToolCallResultDocumentExtractor (see extension-points.md
    "Document Extraction from Tool Call Results"). An instance with the feature registers the

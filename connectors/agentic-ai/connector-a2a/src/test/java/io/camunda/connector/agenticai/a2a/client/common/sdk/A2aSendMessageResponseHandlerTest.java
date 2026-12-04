@@ -69,7 +69,7 @@ class A2aSendMessageResponseHandlerTest {
               .messageId("msg-123")
               .contextId("ctx-456")
               .role(A2aMessage.Role.AGENT)
-              .contents(List.of(textPart("Hello from agent")))
+              .parts(List.of(textPart("Hello from agent")))
               .build();
       when(sdkObjectConverter.convert(message)).thenReturn(expectedMessage);
 

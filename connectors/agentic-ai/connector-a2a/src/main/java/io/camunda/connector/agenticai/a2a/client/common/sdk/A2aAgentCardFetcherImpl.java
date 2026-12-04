@@ -6,12 +6,14 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
+import static io.camunda.connector.agenticai.a2a.client.common.A2aConstants.A2A_PROTOCOL_VERSION;
 import static io.camunda.connector.agenticai.a2a.client.common.A2aErrorCodes.ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.Map;
@@ -19,7 +21,6 @@ import org.a2aproject.sdk.A2A;
 import org.a2aproject.sdk.client.http.A2AHttpClient;
 import org.a2aproject.sdk.spec.A2AClientError;
 import org.a2aproject.sdk.spec.AgentCard;
-import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,19 +31,21 @@ public class A2aAgentCardFetcherImpl implements A2aAgentCardFetcher {
 
   // The SDK adds this header to its own transport calls but not to the agent card request.
   static final String A2A_VERSION_HEADER = "A2A-Version";
-  static final String A2A_VERSION = "1.0";
 
   private final A2AHttpClient httpClient;
+  private final A2aSdkObjectConverter sdkObjectConverter;
 
-  public A2aAgentCardFetcherImpl(A2aHttpClientFactory httpClientFactory) {
+  public A2aAgentCardFetcherImpl(
+      A2aHttpClientFactory httpClientFactory, A2aSdkObjectConverter sdkObjectConverter) {
     this.httpClient = httpClientFactory.createHttpClient();
+    this.sdkObjectConverter = sdkObjectConverter;
   }
 
   @Override
   public A2aAgentCard fetchAgentCard(A2aConnectionConfiguration connection) {
     LOGGER.debug("Fetching agent-card from URL: {}", connection.url());
     AgentCard agentCard = fetchSdkAgentCard(connection);
-    return convertAgentCard(agentCard);
+    return sdkObjectConverter.convert(agentCard);
   }
 
   @Override
@@ -57,35 +60,15 @@ public class A2aAgentCardFetcherImpl implements A2aAgentCardFetcher {
             : DEFAULT_AGENT_CARD_PATH;
     try {
       return A2A.getAgentCard(
-          httpClient, connection.url(), relativeCardPath, Map.of(A2A_VERSION_HEADER, A2A_VERSION));
+          httpClient,
+          connection.url(),
+          relativeCardPath,
+          Map.of(A2A_VERSION_HEADER, A2A_PROTOCOL_VERSION));
     } catch (A2AClientError e) {
       throw new ConnectorException(
           ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED,
           "Failed to load agent card from %s".formatted(relativeCardPath),
           e);
     }
-  }
-
-  private A2aAgentCard convertAgentCard(AgentCard agentCard) {
-    final var agentSkills =
-        agentCard.skills().stream()
-            .map(skill ->
-                A2aAgentCard.AgentSkill.builder()
-                    .id(skill.id())
-                    .name(skill.name())
-                    .description(skill.description())
-                    .tags(skill.tags())
-                    .examples(skill.examples())
-                    .inputModes(
-                        CollectionUtils.isEmpty(skill.inputModes())
-                            ? agentCard.defaultInputModes()
-                            : skill.inputModes())
-                    .outputModes(
-                        CollectionUtils.isEmpty(skill.outputModes())
-                            ? agentCard.defaultOutputModes()
-                            : skill.outputModes())
-                    .build())
-            .toList();
-    return new A2aAgentCard(agentCard.name(), agentCard.description(), agentSkills);
   }
 }

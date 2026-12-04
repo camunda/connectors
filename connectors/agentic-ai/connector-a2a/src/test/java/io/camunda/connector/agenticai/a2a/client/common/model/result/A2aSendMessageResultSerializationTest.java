@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.model.result;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -13,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aDataPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aDocumentPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart;
+import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aUrlPart;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.document.DocumentFactory;
@@ -69,12 +71,12 @@ class A2aSendMessageResultSerializationTest {
             .taskId("task-1")
             .referenceTaskIds(List.of("ref-1", "ref-2"))
             .metadata(Map.of("messageKey", "messageValue"))
-            .contents(
+            .parts(
                 List.of(
                     A2aTextPart.textPart("plain text"),
-                    new A2aTextPart("text with metadata", Map.of("source", "agent")),
+                    new A2aTextPart("text with metadata", null, Map.of("source", "agent")),
                     A2aDataPart.dataPart(Map.of("field", "value", "count", 42)),
-                    new A2aDataPart(List.of("a", "b"), Map.of("kind", "list")),
+                    new A2aDataPart(List.of("a", "b"), null, Map.of("kind", "list")),
                     A2aDocumentPart.documentPart(document),
                     new A2aDocumentPart(document, Map.of("role", "attachment"))))
             .build();
@@ -91,11 +93,11 @@ class A2aSendMessageResultSerializationTest {
           "taskId": "task-1",
           "referenceTaskIds": ["ref-1", "ref-2"],
           "metadata": {"messageKey": "messageValue"},
-          "contents": [
+          "parts": [
             {"type": "text", "text": "plain text"},
             {"type": "text", "text": "text with metadata", "metadata": {"source": "agent"}},
-            {"type": "object", "content": {"field": "value", "count": 42}},
-            {"type": "object", "content": ["a", "b"], "metadata": {"kind": "list"}},
+            {"type": "object", "data": {"field": "value", "count": 42}},
+            {"type": "object", "data": ["a", "b"], "metadata": {"kind": "list"}},
             {"type": "document", "document": %1$s},
             {"type": "document", "document": %1$s, "metadata": {"role": "attachment"}}
           ]
@@ -117,10 +119,10 @@ class A2aSendMessageResultSerializationTest {
             .contextId("ctx-2")
             .referenceTaskIds(List.of())
             .metadata(Map.of())
-            .contents(
+            .parts(
                 List.of(
-                    new A2aTextPart("empty metadata text", Map.of()),
-                    new A2aDataPart(Map.of("k", "v"), Map.of())))
+                    new A2aTextPart("empty metadata text", null, Map.of()),
+                    new A2aDataPart(Map.of("k", "v"), null, Map.of())))
             .build();
 
     var json = objectMapper.writeValueAsString(message);
@@ -132,9 +134,9 @@ class A2aSendMessageResultSerializationTest {
           "role": "user",
           "messageId": "msg-2",
           "contextId": "ctx-2",
-          "contents": [
+          "parts": [
             {"type": "text", "text": "empty metadata text"},
-            {"type": "object", "content": {"k": "v"}}
+            {"type": "object", "data": {"k": "v"}}
           ]
         }
         """,
@@ -144,10 +146,10 @@ class A2aSendMessageResultSerializationTest {
     var deserialized = objectMapper.readValue(json, A2aSendMessageResult.class);
     assertThat(deserialized).isInstanceOf(A2aMessage.class);
     var deserializedMessage = (A2aMessage) deserialized;
-    assertThat(deserializedMessage.contents()).hasSize(2);
-    assertThat(deserializedMessage.contents().get(0))
+    assertThat(deserializedMessage.parts()).hasSize(2);
+    assertThat(deserializedMessage.parts().get(0))
         .isEqualTo(A2aTextPart.textPart("empty metadata text"));
-    assertThat(deserializedMessage.contents().get(1))
+    assertThat(deserializedMessage.parts().get(1))
         .isEqualTo(A2aDataPart.dataPart(Map.of("k", "v")));
   }
 
@@ -164,7 +166,7 @@ class A2aSendMessageResultSerializationTest {
             .contextId("ctx-1")
             .referenceTaskIds(List.of())
             .metadata(Map.of())
-            .contents(List.of(A2aTextPart.textPart("Done")))
+            .parts(List.of(A2aTextPart.textPart("Done")))
             .build();
 
     var artifact =
@@ -173,10 +175,10 @@ class A2aSendMessageResultSerializationTest {
             .name("Report")
             .description("The final report")
             .metadata(Map.of("artifactKey", "artifactValue"))
-            .contents(
+            .parts(
                 List.of(
                     A2aTextPart.textPart("artifact text"),
-                    new A2aDataPart(Map.of("result", true), Map.of("format", "json")),
+                    new A2aDataPart(Map.of("result", true), null, Map.of("format", "json")),
                     A2aDocumentPart.documentPart(artifactDocument)))
             .build();
 
@@ -184,7 +186,7 @@ class A2aSendMessageResultSerializationTest {
         A2aArtifact.builder()
             .artifactId("art-2")
             .metadata(Map.of())
-            .contents(List.of(A2aTextPart.textPart("second artifact")))
+            .parts(List.of(A2aTextPart.textPart("second artifact")))
             .build();
 
     var historyMessage =
@@ -195,9 +197,9 @@ class A2aSendMessageResultSerializationTest {
             .taskId("task-1")
             .referenceTaskIds(List.of())
             .metadata(Map.of("historyKey", "historyValue"))
-            .contents(
+            .parts(
                 List.of(
-                    new A2aTextPart("question", Map.of("lang", "en")),
+                    new A2aTextPart("question", null, Map.of("lang", "en")),
                     A2aDocumentPart.documentPart(historyDocument)))
             .build();
 
@@ -231,7 +233,7 @@ class A2aSendMessageResultSerializationTest {
               "role": "agent",
               "messageId": "status-msg",
               "contextId": "ctx-1",
-              "contents": [{"type": "text", "text": "Done"}]
+              "parts": [{"type": "text", "text": "Done"}]
             },
             "timestamp": "2026-01-02T03:04:05Z"
           },
@@ -241,16 +243,16 @@ class A2aSendMessageResultSerializationTest {
               "artifactId": "art-1",
               "name": "Report",
               "description": "The final report",
-              "contents": [
+              "parts": [
                 {"type": "text", "text": "artifact text"},
-                {"type": "object", "content": {"result": true}, "metadata": {"format": "json"}},
+                {"type": "object", "data": {"result": true}, "metadata": {"format": "json"}},
                 {"type": "document", "document": %1$s}
               ],
               "metadata": {"artifactKey": "artifactValue"}
             },
             {
               "artifactId": "art-2",
-              "contents": [{"type": "text", "text": "second artifact"}]
+              "parts": [{"type": "text", "text": "second artifact"}]
             }
           ],
           "history": [
@@ -261,7 +263,7 @@ class A2aSendMessageResultSerializationTest {
               "contextId": "ctx-1",
               "taskId": "task-1",
               "metadata": {"historyKey": "historyValue"},
-              "contents": [
+              "parts": [
                 {"type": "text", "text": "question", "metadata": {"lang": "en"}},
                 {"type": "document", "document": %2$s}
               ]
@@ -276,6 +278,210 @@ class A2aSendMessageResultSerializationTest {
         true);
 
     assertRoundTrip(json, task);
+  }
+
+  @Test
+  void serializesProtocolFieldsOfMessagesAndArtifacts() throws Exception {
+    var artifact =
+        A2aArtifact.builder()
+            .artifactId("art-1")
+            .extensions(List.of("https://example.com/ext/artifact"))
+            .parts(List.of(A2aTextPart.textPart("artifact text")))
+            .build();
+    var task =
+        A2aTask.builder()
+            .id("task-1")
+            .contextId("ctx-1")
+            .status(A2aTaskStatus.builder().state(A2aTaskStatus.TaskState.WORKING).build())
+            .artifacts(List.of(artifact))
+            .history(
+                List.of(
+                    A2aMessage.builder()
+                        .role(A2aMessage.Role.AGENT)
+                        .messageId("msg-1")
+                        .contextId("ctx-1")
+                        .extensions(List.of("https://example.com/ext/message"))
+                        .parts(
+                            List.of(
+                                new A2aTextPart("# Title", "text/markdown", null),
+                                new A2aDataPart(Map.of("k", "v"), "application/json", null),
+                                new A2aUrlPart(
+                                    "https://example.com/a.png",
+                                    "image/png",
+                                    "a.png",
+                                    Map.of("source", "agent"))))
+                        .build()))
+            .build();
+
+    var json = objectMapper.writeValueAsString(task);
+
+    JSONAssert.assertEquals(
+        """
+        {
+          "kind": "task",
+          "id": "task-1",
+          "contextId": "ctx-1",
+          "status": {"state": "working"},
+          "artifacts": [
+            {
+              "artifactId": "art-1",
+              "parts": [{"type": "text", "text": "artifact text"}],
+              "extensions": ["https://example.com/ext/artifact"]
+            }
+          ],
+          "history": [
+            {
+              "kind": "message",
+              "role": "agent",
+              "messageId": "msg-1",
+              "contextId": "ctx-1",
+              "extensions": ["https://example.com/ext/message"],
+              "parts": [
+                {"type": "text", "text": "# Title", "mediaType": "text/markdown"},
+                {"type": "object", "data": {"k": "v"}, "mediaType": "application/json"},
+                {
+                  "type": "url",
+                  "url": "https://example.com/a.png",
+                  "mediaType": "image/png",
+                  "filename": "a.png",
+                  "metadata": {"source": "agent"}
+                }
+              ]
+            }
+          ]
+        }
+        """,
+        json,
+        true);
+
+    assertRoundTrip(json, task);
+  }
+
+  @Test
+  void deserializesUnknownStateAndRoleAsUnknown() throws Exception {
+    var json =
+        """
+        {
+          "kind": "task",
+          "id": "task-1",
+          "contextId": "ctx-1",
+          "status": {
+            "state": "some-future-state",
+            "message": {"kind": "message", "role": "some-future-role", "messageId": "m", "contextId": "ctx-1", "parts": []}
+          }
+        }
+        """;
+
+    var task = (A2aTask) objectMapper.readValue(json, A2aSendMessageResult.class);
+
+    assertThat(task.status().state()).isEqualTo(A2aTaskStatus.TaskState.UNKNOWN);
+    assertThat(requireNonNull(task.status().message()).role()).isEqualTo(A2aMessage.Role.UNKNOWN);
+  }
+
+  @Test
+  void deserializesResultStoredWithPreviousFieldNames() throws Exception {
+    var json =
+        """
+        {
+          "kind": "task",
+          "id": "task-1",
+          "contextId": "ctx-1",
+          "status": {"state": "completed"},
+          "artifacts": [
+            {"artifactId": "a-1", "contents": [{"type": "object", "content": {"k": "v"}}]}
+          ],
+          "history": [
+            {"kind": "message", "role": "agent", "messageId": "m", "contextId": "ctx-1",
+             "contents": [{"type": "text", "text": "hi"}]}
+          ]
+        }
+        """;
+
+    var task = (A2aTask) objectMapper.readValue(json, A2aSendMessageResult.class);
+
+    assertThat(task.artifacts().getFirst().parts())
+        .containsExactly(A2aDataPart.dataPart(Map.of("k", "v")));
+    assertThat(task.history().getFirst().parts()).containsExactly(A2aTextPart.textPart("hi"));
+  }
+
+  @Test
+  void serializesResponseEnvelopeWithProtocolVersion() throws Exception {
+    var response =
+        A2aClientResponse.builder()
+            .result(
+                A2aMessage.builder()
+                    .role(A2aMessage.Role.AGENT)
+                    .messageId("msg-1")
+                    .contextId("ctx-1")
+                    .parts(List.of(A2aTextPart.textPart("hi")))
+                    .build())
+            .build();
+
+    var json = objectMapper.writeValueAsString(response);
+
+    JSONAssert.assertEquals(
+        """
+        {
+          "result": {
+            "kind": "message",
+            "role": "agent",
+            "messageId": "msg-1",
+            "contextId": "ctx-1",
+            "parts": [{"type": "text", "text": "hi"}]
+          },
+          "protocolVersion": "1.0"
+        }
+        """,
+        json,
+        true);
+    assertThat(objectMapper.readValue(json, A2aClientResponse.class)).isEqualTo(response);
+  }
+
+  @Test
+  void serializesAgentCard() throws Exception {
+    var card =
+        A2aAgentCard.builder()
+            .name("Travel agent")
+            .description("Books travel")
+            .version("1.2.3")
+            .skills(
+                List.of(
+                    A2aAgentCard.AgentSkill.builder()
+                        .id("book")
+                        .name("Book")
+                        .description("Books a trip")
+                        .tags(List.of("travel"))
+                        .examples(List.of())
+                        .inputModes(List.of("text/plain"))
+                        .outputModes(List.of("application/json"))
+                        .build()))
+            .build();
+
+    var json = objectMapper.writeValueAsString(card);
+
+    JSONAssert.assertEquals(
+        """
+        {
+          "kind": "agentCard",
+          "name": "Travel agent",
+          "description": "Books travel",
+          "version": "1.2.3",
+          "skills": [
+            {
+              "id": "book",
+              "name": "Book",
+              "description": "Books a trip",
+              "tags": ["travel"],
+              "examples": [],
+              "inputModes": ["text/plain"],
+              "outputModes": ["application/json"]
+            }
+          ]
+        }
+        """,
+        json,
+        true);
+    assertThat(objectMapper.readValue(json, A2aResult.class)).isEqualTo(card);
   }
 
   private void assertRoundTrip(String json, A2aSendMessageResult original)

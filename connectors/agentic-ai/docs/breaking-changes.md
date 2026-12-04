@@ -25,6 +25,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Module split](#module-split)   | Every extension: Maven dependencies, some imports, memory and custom provider configuration, conversation context subtypes, auto-configuration |
 | [MCP gateway tool property](#mcp-gateway-tool-property) | Runtimes that disable the MCP Client connectors as AI Agent tools |
 | [Server URL validation](#server-url-validation) | MCP and A2A server URLs that are not HTTP or HTTPS URLs |
+| [A2A Client output](#a2a-client-output) | Processes and code that read the output of the A2A Client connectors |
 | [Turn input composer and response handler](#turn-input-composer-and-response-handler) | Custom `AgentConversationTurnInputComposer` and `AgentResponseHandler` |
 | [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that overrides `extractDocuments` |
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
@@ -131,9 +132,9 @@ dependencies. A custom runtime that runs all agentic AI connectors, like the pre
 `AgentMetadata.agentInstanceKey` is an `AgentInstanceKey` (still persisted as a plain number) instead of a
 `Long`. `AgentInstanceKey.from(AgentMetadata)` is removed: read `metadata.agentInstanceKey()`.
 
-A2A messages and artifacts (`A2aMessage.contents()`, `A2aArtifact.contents()`) hold `A2aPart`
-records (`A2aTextPart`, `A2aDataPart`, `A2aDocumentPart` in `a2a.client.common.model.part`) instead of the AI Agent message content
-types. The serialized JSON is unchanged.
+A2A messages and artifacts (`A2aMessage.parts()`, `A2aArtifact.parts()`) hold `A2aPart`
+records (in `a2a.client.common.model.part`) instead of the AI Agent message content
+types. See [A2A Client output](#a2a-client-output) for the changed JSON.
 
 The A2A client uses A2A Java SDK 1.5.1 and speaks only A2A 1.0. A process instance that waits for a push
 notification or polls an agent that speaks A2A 0.3 does not complete after the upgrade. The webhook cannot read the 0.3
@@ -216,6 +217,32 @@ The MCP and A2A server URLs must be HTTP or HTTPS URLs (`common.validation.HttpU
 
 A URL without the `http://` or `https://` scheme fails the validation. A runtime with such an MCP
 client in its properties does not start.
+
+### A2A Client output
+
+The output of the A2A Client connectors mirrors the A2A 1.0 objects and uses the protocol field names.
+A FEEL expression, a result expression or code that reads the old names must use the new ones:
+
+| 8.10 | 8.11 |
+| --- | --- |
+| `contents` of a message or an artifact (`A2aMessage.contents()`, `A2aArtifact.contents()`) | `parts` (`parts()`) |
+| `content` of a part with `type: "object"` (`A2aDataPart.content()`) | `data` (`data()`) |
+| A message role that is not `agent` maps to `user` | Only the protocol role user maps to `user`. An unspecified role maps to `unknown` |
+| Reading a result with an unknown task state or role (for example in the A2A gateway tool) fails | The value maps to `unknown` |
+| A file part fails the job | A file part with a URL maps to a part with `type: "url"`. A file part with raw bytes and a part of an unknown type are skipped with a warning |
+| The A2A gateway tool description holds the `kind`, `name`, `description` and `skills` of the agent card | It holds the `name`, `description` and `skills` |
+
+New fields: `mediaType` of text and data parts and `extensions` of messages and artifacts, left out when they are
+empty, `version` of the agent card, and `protocolVersion` (`1.0`) next to `result` in the connector output
+(`A2aClientResponse`).
+
+The constructors of the part records, `A2aMessage`, `A2aArtifact`, `A2aAgentCard` and `A2aClientResponse` changed.
+`A2aAgentCardFetcherImpl` takes an `A2aSdkObjectConverter`. Use the builders where they exist.
+`A2aSdkObjectConverter` has a new method that converts the agent card, and `A2aPartConverter` returns `null` for a part
+that it skips. A replacement bean of either must follow.
+
+The A2A gateway tool still reads a tool call result that 8.10 stored with `contents` and `content`, so a process
+instance that crosses the upgrade keeps working.
 
 ### Turn input composer and response handler
 

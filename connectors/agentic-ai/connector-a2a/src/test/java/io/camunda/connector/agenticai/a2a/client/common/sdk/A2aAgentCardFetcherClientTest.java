@@ -9,6 +9,8 @@ package io.camunda.connector.agenticai.a2a.client.common.sdk;
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aPartConverterImpl;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverterImpl;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
@@ -22,7 +24,8 @@ class A2aAgentCardFetcherClientTest {
       final var fetcher =
           new A2aAgentCardFetcherImpl(
               new A2aHttpClientFactory(
-                  new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration())));
+                  new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration())),
+              new A2aSdkObjectConverterImpl(new A2aPartConverterImpl()));
 
       fakeProxy.assertRoutes(
           "GET http://192.0.2.1:1/.well-known/agent-card.json",

@@ -222,7 +222,7 @@ class A2aMessageSenderTest {
         .messageId(messageId)
         .role(A2aMessage.Role.AGENT)
         .contextId("ctx-123")
-        .contents(List.of(new A2aTextPart("content", null)))
+        .parts(List.of(new A2aTextPart("content", null, null)))
         .build();
   }
 
