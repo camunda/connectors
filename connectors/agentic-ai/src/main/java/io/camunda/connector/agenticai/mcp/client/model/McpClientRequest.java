@@ -26,6 +26,9 @@ public record McpClientRequest(@Valid @NotNull McpClientRequestData data) {
      * deprecated structure, where filters are only applicable for MCP tools and not for other
      * connector modes, thus the filter being on this level instead of inside the connector mode.
      *
+     * <p>On 8.8, it also maps the <code>operation</code> input of version 0 element templates to
+     * the AI agent tool mode.
+     *
      * @deprecated This is only used to ensure element templates of version below 2 are still
      *     supported
      */
@@ -34,7 +37,13 @@ public record McpClientRequest(@Valid @NotNull McpClientRequestData data) {
     public static McpClientRequestData create(
         @JsonProperty("client") @Valid @NotNull ClientConfiguration client,
         @JsonProperty("connectorMode") @Valid @NotNull McpConnectorModeConfiguration connectorMode,
-        @JsonProperty("tools") @Valid @Nullable McpClientToolsFilterConfiguration tools) {
+        @JsonProperty("tools") @Valid @Nullable McpClientToolsFilterConfiguration tools,
+        @JsonProperty("operation") @Nullable McpClientOperationConfiguration operation) {
+
+      if (connectorMode == null && operation != null) {
+        connectorMode =
+            new McpConnectorModeConfiguration.ToolModeConfiguration(operation, null, null);
+      }
 
       var targetConnectorMode =
           tools == null
