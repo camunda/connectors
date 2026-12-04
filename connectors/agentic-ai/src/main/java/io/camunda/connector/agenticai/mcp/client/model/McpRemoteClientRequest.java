@@ -27,9 +27,10 @@ public record McpRemoteClientRequest(@Valid @NotNull McpRemoteClientRequestData 
      * deprecated structure, where filters are only applicable for MCP tools and not for other
      * connector modes, thus the filter being on this level instead of inside the connector mode.
      *
-     * <p>On 8.8, it also maps the inputs of version 0 element templates: <code>connection</code> to
-     * the SSE transport and <code>operation</code> to the AI agent tool mode. Version 0 clients are
-     * cached, as they were before.
+     * <p>When {@code connection} is set and {@code transport} is null, maps {@code connection} to
+     * the SSE transport and sets {@code options.clientCache} to true if {@code options} is null.
+     * When {@code operation} is set and {@code connectorMode} is null, maps {@code operation} to
+     * the AI agent tool mode.
      *
      * @deprecated This is only used to ensure element templates of version below 2 are still
      *     supported
