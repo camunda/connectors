@@ -41,15 +41,14 @@ The two sub-packages ship as separate Maven modules:
 
 ### Result Type Hierarchy
 
-The model mirrors the A2A 1.0 objects and uses the protocol field names. `A2aSdkObjectConverterImpl` maps the
+The model mirrors the A2A 1.0 objects and uses the protocol field names. The agent card holds only the
+fields that a process or the LLM uses; a field is added when a feature needs it. `A2aSdkObjectConverterImpl` maps the
 SDK types, and `A2aPartConverterImpl` maps the parts.
 
 ```
 A2aResult (sealed interface, discriminated by "kind")
 ├── A2aAgentCard (kind: "agentCard")
-│   └── name, description, supportedInterfaces, provider, version, documentationUrl, capabilities,
-│       securitySchemes: Map<String, A2aSecurityScheme>, securityRequirements, defaultInputModes,
-│       defaultOutputModes, skills: List<AgentSkill>, signatures, iconUrl
+│   └── name, description, version, skills: List<AgentSkill>
 └── A2aSendMessageResult (sealed sub-interface)
     ├── A2aMessage (kind: "message")
     │   └── role, messageId, contextId, taskId, referenceTaskIds, parts: List<A2aPart>, metadata, extensions

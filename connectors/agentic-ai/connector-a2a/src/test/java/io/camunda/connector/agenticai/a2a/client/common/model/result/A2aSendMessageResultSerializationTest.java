@@ -438,49 +438,12 @@ class A2aSendMessageResultSerializationTest {
   }
 
   @Test
-  void serializesFullAgentCard() throws Exception {
+  void serializesAgentCard() throws Exception {
     var card =
         A2aAgentCard.builder()
             .name("Travel agent")
             .description("Books travel")
-            .supportedInterfaces(
-                List.of(
-                    new A2aAgentCard.AgentInterface(
-                        "https://agent.example.com", "JSONRPC", "tenant-1", "1.0")))
-            .provider(new A2aAgentCard.AgentProvider("Example Org", "https://example.com"))
             .version("1.2.3")
-            .documentationUrl("https://example.com/docs")
-            .capabilities(
-                new A2aAgentCard.AgentCapabilities(
-                    true,
-                    false,
-                    false,
-                    List.of(
-                        new A2aAgentCard.AgentExtension(
-                            "https://example.com/ext", "An extension", true, Map.of("p", 1)))))
-            .securitySchemes(
-                Map.of(
-                    "bearer", new A2aSecurityScheme.HttpAuth("bearer", "JWT", null),
-                    "key", new A2aSecurityScheme.ApiKey("header", "X-API-Key", null),
-                    "oauth",
-                        new A2aSecurityScheme.OAuth2(
-                            new A2aSecurityScheme.OAuthFlows(
-                                null,
-                                new A2aSecurityScheme.ClientCredentialsFlow(
-                                    "https://idp.example.com/token", null, Map.of("read", "Read")),
-                                null),
-                            null,
-                            null),
-                    "oidc",
-                        new A2aSecurityScheme.OpenIdConnect(
-                            "https://idp.example.com/.well-known/openid-configuration", null),
-                    "mtls", new A2aSecurityScheme.MutualTls("Client certificate")))
-            .securityRequirements(
-                List.of(
-                    new A2aAgentCard.SecurityRequirement(
-                        Map.of("oauth", new A2aAgentCard.StringList(List.of("read"))))))
-            .defaultInputModes(List.of("text/plain"))
-            .defaultOutputModes(List.of("application/json"))
             .skills(
                 List.of(
                     A2aAgentCard.AgentSkill.builder()
@@ -492,9 +455,6 @@ class A2aSendMessageResultSerializationTest {
                         .inputModes(List.of("text/plain"))
                         .outputModes(List.of("application/json"))
                         .build()))
-            .signatures(
-                List.of(new A2aAgentCard.AgentCardSignature("eyJhbGciOiJFUzI1NiJ9", "sig", null)))
-            .iconUrl("https://example.com/icon.png")
             .build();
 
     var json = objectMapper.writeValueAsString(card);
@@ -505,35 +465,7 @@ class A2aSendMessageResultSerializationTest {
           "kind": "agentCard",
           "name": "Travel agent",
           "description": "Books travel",
-          "supportedInterfaces": [
-            {"url": "https://agent.example.com", "protocolBinding": "JSONRPC", "tenant": "tenant-1", "protocolVersion": "1.0"}
-          ],
-          "provider": {"organization": "Example Org", "url": "https://example.com"},
           "version": "1.2.3",
-          "documentationUrl": "https://example.com/docs",
-          "capabilities": {
-            "streaming": true,
-            "pushNotifications": false,
-            "extendedAgentCard": false,
-            "extensions": [
-              {"uri": "https://example.com/ext", "description": "An extension", "required": true, "params": {"p": 1}}
-            ]
-          },
-          "securitySchemes": {
-            "bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
-            "key": {"type": "apiKey", "location": "header", "name": "X-API-Key"},
-            "oauth": {
-              "type": "oauth2",
-              "flows": {
-                "clientCredentials": {"tokenUrl": "https://idp.example.com/token", "scopes": {"read": "Read"}}
-              }
-            },
-            "oidc": {"type": "openIdConnect", "openIdConnectUrl": "https://idp.example.com/.well-known/openid-configuration"},
-            "mtls": {"type": "mutualTLS", "description": "Client certificate"}
-          },
-          "securityRequirements": [{"schemes": {"oauth": {"list": ["read"]}}}],
-          "defaultInputModes": ["text/plain"],
-          "defaultOutputModes": ["application/json"],
           "skills": [
             {
               "id": "book",
@@ -544,9 +476,7 @@ class A2aSendMessageResultSerializationTest {
               "inputModes": ["text/plain"],
               "outputModes": ["application/json"]
             }
-          ],
-          "signatures": [{"protected": "eyJhbGciOiJFUzI1NiJ9", "signature": "sig"}],
-          "iconUrl": "https://example.com/icon.png"
+          ]
         }
         """,
         json,

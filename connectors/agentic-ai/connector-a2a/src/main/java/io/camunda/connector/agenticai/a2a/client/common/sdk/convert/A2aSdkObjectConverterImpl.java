@@ -9,26 +9,15 @@ package io.camunda.connector.agenticai.a2a.client.common.sdk.convert;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aArtifact;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
-import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSecurityScheme;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import org.a2aproject.sdk.spec.APIKeySecurityScheme;
-import org.a2aproject.sdk.spec.AgentCapabilities;
 import org.a2aproject.sdk.spec.AgentCard;
 import org.a2aproject.sdk.spec.AgentSkill;
-import org.a2aproject.sdk.spec.HTTPAuthSecurityScheme;
 import org.a2aproject.sdk.spec.Message;
-import org.a2aproject.sdk.spec.MutualTLSSecurityScheme;
-import org.a2aproject.sdk.spec.OAuth2SecurityScheme;
-import org.a2aproject.sdk.spec.OAuthFlows;
-import org.a2aproject.sdk.spec.OpenIdConnectSecurityScheme;
-import org.a2aproject.sdk.spec.SecurityRequirement;
-import org.a2aproject.sdk.spec.SecurityScheme;
 import org.a2aproject.sdk.spec.Task;
 import org.a2aproject.sdk.spec.TaskState;
 import org.a2aproject.sdk.spec.TaskStatus;
@@ -93,33 +82,8 @@ public class A2aSdkObjectConverterImpl implements A2aSdkObjectConverter {
     return A2aAgentCard.builder()
         .name(agentCard.name())
         .description(agentCard.description())
-        .supportedInterfaces(
-            mapList(
-                agentCard.supportedInterfaces(),
-                i ->
-                    new A2aAgentCard.AgentInterface(
-                        i.url(), i.protocolBinding(), i.tenant(), i.protocolVersion())))
-        .provider(
-            agentCard.provider() == null
-                ? null
-                : new A2aAgentCard.AgentProvider(
-                    agentCard.provider().organization(), agentCard.provider().url()))
         .version(agentCard.version())
-        .documentationUrl(agentCard.documentationUrl())
-        .capabilities(convertCapabilities(agentCard.capabilities()))
-        .securitySchemes(convertSecuritySchemes(agentCard.securitySchemes()))
-        .securityRequirements(
-            mapList(agentCard.securityRequirements(), A2aSdkObjectConverterImpl::convert))
-        .defaultInputModes(agentCard.defaultInputModes())
-        .defaultOutputModes(agentCard.defaultOutputModes())
         .skills(mapList(agentCard.skills(), skill -> convertSkill(agentCard, skill)))
-        .signatures(
-            mapList(
-                agentCard.signatures(),
-                s ->
-                    new A2aAgentCard.AgentCardSignature(
-                        s.protectedHeader(), s.signature(), s.header())))
-        .iconUrl(agentCard.iconUrl())
         .build();
   }
 
@@ -160,84 +124,7 @@ public class A2aSdkObjectConverterImpl implements A2aSdkObjectConverter {
             CollectionUtils.isEmpty(skill.outputModes())
                 ? agentCard.defaultOutputModes()
                 : skill.outputModes())
-        .securityRequirements(
-            mapList(skill.securityRequirements(), A2aSdkObjectConverterImpl::convert))
         .build();
-  }
-
-  private static A2aAgentCard.@Nullable AgentCapabilities convertCapabilities(
-      @Nullable AgentCapabilities capabilities) {
-    if (capabilities == null) {
-      return null;
-    }
-    return new A2aAgentCard.AgentCapabilities(
-        capabilities.streaming(),
-        capabilities.pushNotifications(),
-        capabilities.extendedAgentCard(),
-        mapList(
-            capabilities.extensions(),
-            e ->
-                new A2aAgentCard.AgentExtension(
-                    e.uri(), e.description(), e.required(), e.params())));
-  }
-
-  private static A2aAgentCard.SecurityRequirement convert(SecurityRequirement requirement) {
-    final var schemes = new LinkedHashMap<String, A2aAgentCard.StringList>();
-    requirement
-        .schemes()
-        .forEach((name, scopes) -> schemes.put(name, new A2aAgentCard.StringList(scopes)));
-    return new A2aAgentCard.SecurityRequirement(schemes);
-  }
-
-  private static Map<String, A2aSecurityScheme> convertSecuritySchemes(
-      @Nullable Map<String, SecurityScheme> schemes) {
-    final var result = new LinkedHashMap<String, A2aSecurityScheme>();
-    if (schemes != null) {
-      schemes.forEach((name, scheme) -> result.put(name, convert(scheme)));
-    }
-    return result;
-  }
-
-  private static A2aSecurityScheme convert(SecurityScheme scheme) {
-    return switch (scheme) {
-      case HTTPAuthSecurityScheme http ->
-          new A2aSecurityScheme.HttpAuth(http.scheme(), http.bearerFormat(), http.description());
-      case APIKeySecurityScheme apiKey ->
-          new A2aSecurityScheme.ApiKey(
-              apiKey.location().asString(), apiKey.name(), apiKey.description());
-      case OAuth2SecurityScheme oauth2 ->
-          new A2aSecurityScheme.OAuth2(
-              convert(oauth2.flows()), oauth2.oauth2MetadataUrl(), oauth2.description());
-      case OpenIdConnectSecurityScheme oidc ->
-          new A2aSecurityScheme.OpenIdConnect(oidc.openIdConnectUrl(), oidc.description());
-      case MutualTLSSecurityScheme mtls -> new A2aSecurityScheme.MutualTls(mtls.description());
-    };
-  }
-
-  private static A2aSecurityScheme.OAuthFlows convert(OAuthFlows flows) {
-    final var code = flows.authorizationCode();
-    final var client = flows.clientCredentials();
-    final var device = flows.deviceCode();
-    return new A2aSecurityScheme.OAuthFlows(
-        code == null
-            ? null
-            : new A2aSecurityScheme.AuthorizationCodeFlow(
-                code.authorizationUrl(),
-                code.tokenUrl(),
-                code.refreshUrl(),
-                code.scopes(),
-                code.pkceRequired()),
-        client == null
-            ? null
-            : new A2aSecurityScheme.ClientCredentialsFlow(
-                client.tokenUrl(), client.refreshUrl(), client.scopes()),
-        device == null
-            ? null
-            : new A2aSecurityScheme.DeviceCodeFlow(
-                device.deviceAuthorizationUrl(),
-                device.tokenUrl(),
-                device.refreshUrl(),
-                device.scopes()));
   }
 
   private static <S extends Enum<S>, T> T mapEnum(Map<S, T> table, @Nullable S value, T unknown) {

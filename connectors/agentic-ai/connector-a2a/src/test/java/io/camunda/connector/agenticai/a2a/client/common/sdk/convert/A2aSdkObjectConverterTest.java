@@ -16,36 +16,20 @@ import static org.mockito.Mockito.when;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
-import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSecurityScheme;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-import org.a2aproject.sdk.spec.APIKeySecurityScheme;
 import org.a2aproject.sdk.spec.AgentCapabilities;
 import org.a2aproject.sdk.spec.AgentCard;
-import org.a2aproject.sdk.spec.AgentCardSignature;
-import org.a2aproject.sdk.spec.AgentExtension;
 import org.a2aproject.sdk.spec.AgentInterface;
-import org.a2aproject.sdk.spec.AgentProvider;
 import org.a2aproject.sdk.spec.AgentSkill;
 import org.a2aproject.sdk.spec.Artifact;
-import org.a2aproject.sdk.spec.AuthorizationCodeOAuthFlow;
-import org.a2aproject.sdk.spec.ClientCredentialsOAuthFlow;
-import org.a2aproject.sdk.spec.DeviceCodeOAuthFlow;
-import org.a2aproject.sdk.spec.HTTPAuthSecurityScheme;
 import org.a2aproject.sdk.spec.Message;
-import org.a2aproject.sdk.spec.MutualTLSSecurityScheme;
-import org.a2aproject.sdk.spec.OAuth2SecurityScheme;
-import org.a2aproject.sdk.spec.OAuthFlows;
-import org.a2aproject.sdk.spec.OpenIdConnectSecurityScheme;
 import org.a2aproject.sdk.spec.Part;
-import org.a2aproject.sdk.spec.SecurityRequirement;
-import org.a2aproject.sdk.spec.SecurityScheme;
 import org.a2aproject.sdk.spec.Task;
 import org.a2aproject.sdk.spec.TaskState;
 import org.a2aproject.sdk.spec.TaskStatus;
@@ -365,30 +349,16 @@ class A2aSdkObjectConverterTest {
   class ConvertAgentCard {
 
     @Test
-    void shouldMirrorTheFullAgentCard() {
+    void shouldConvertTheAgentCard() {
       AgentCard agentCard =
           AgentCard.builder()
               .name("Travel agent")
               .description("Books travel")
-              .provider(new AgentProvider("Example Org", "https://example.com"))
               .version("1.2.3")
               .documentationUrl("https://example.com/docs")
-              .iconUrl("https://example.com/icon.png")
-              .capabilities(
-                  AgentCapabilities.builder()
-                      .streaming(true)
-                      .extensions(
-                          List.of(
-                              new AgentExtension(
-                                  "An extension", Map.of("p", 1), true, "https://example.com/ext")))
-                      .build())
+              .capabilities(AgentCapabilities.builder().streaming(true).build())
               .supportedInterfaces(
-                  List.of(
-                      new AgentInterface(
-                          "JSONRPC", "https://agent.example.com", "tenant-1", "1.0")))
-              .securitySchemes(securitySchemes())
-              .securityRequirements(
-                  List.of(new SecurityRequirement(Map.of("oauth", List.of("read")))))
+                  List.of(new AgentInterface("JSONRPC", "https://agent.example.com")))
               .defaultInputModes(List.of("text/plain"))
               .defaultOutputModes(List.of("application/json"))
               .skills(
@@ -398,10 +368,7 @@ class A2aSdkObjectConverterTest {
                           .name("Book")
                           .description("Books a trip")
                           .tags(List.of("travel"))
-                          .securityRequirements(
-                              List.of(new SecurityRequirement(Map.of("bearer", List.of()))))
                           .build()))
-              .signatures(List.of(new AgentCardSignature(Map.of("kid", "k1"), "header", "sig")))
               .build();
 
       A2aAgentCard result = converter.convert(agentCard);
@@ -411,31 +378,7 @@ class A2aSdkObjectConverterTest {
               A2aAgentCard.builder()
                   .name("Travel agent")
                   .description("Books travel")
-                  .supportedInterfaces(
-                      List.of(
-                          new A2aAgentCard.AgentInterface(
-                              "https://agent.example.com", "JSONRPC", "tenant-1", "1.0")))
-                  .provider(new A2aAgentCard.AgentProvider("Example Org", "https://example.com"))
                   .version("1.2.3")
-                  .documentationUrl("https://example.com/docs")
-                  .capabilities(
-                      new A2aAgentCard.AgentCapabilities(
-                          true,
-                          false,
-                          false,
-                          List.of(
-                              new A2aAgentCard.AgentExtension(
-                                  "https://example.com/ext",
-                                  "An extension",
-                                  true,
-                                  Map.of("p", 1)))))
-                  .securitySchemes(expectedSecuritySchemes())
-                  .securityRequirements(
-                      List.of(
-                          new A2aAgentCard.SecurityRequirement(
-                              Map.of("oauth", new A2aAgentCard.StringList(List.of("read"))))))
-                  .defaultInputModes(List.of("text/plain"))
-                  .defaultOutputModes(List.of("application/json"))
                   .skills(
                       List.of(
                           A2aAgentCard.AgentSkill.builder()
@@ -446,79 +389,8 @@ class A2aSdkObjectConverterTest {
                               .examples(List.of())
                               .inputModes(List.of("text/plain"))
                               .outputModes(List.of("application/json"))
-                              .securityRequirements(
-                                  List.of(
-                                      new A2aAgentCard.SecurityRequirement(
-                                          Map.of(
-                                              "bearer", new A2aAgentCard.StringList(List.of())))))
                               .build()))
-                  .signatures(
-                      List.of(
-                          new A2aAgentCard.AgentCardSignature(
-                              "header", "sig", Map.of("kid", "k1"))))
-                  .iconUrl("https://example.com/icon.png")
                   .build());
-    }
-
-    @SuppressWarnings("NullAway") // the SDK accepts absent optional fields
-    private static Map<String, SecurityScheme> securitySchemes() {
-      final var schemes = new LinkedHashMap<String, SecurityScheme>();
-      schemes.put("bearer", new HTTPAuthSecurityScheme("JWT", "bearer", "Bearer token"));
-      schemes.put(
-          "key", new APIKeySecurityScheme(APIKeySecurityScheme.Location.HEADER, "X-API-Key", null));
-      schemes.put(
-          "oauth",
-          new OAuth2SecurityScheme(
-              new OAuthFlows(
-                  new AuthorizationCodeOAuthFlow(
-                      "https://idp.example.com/authorize",
-                      null,
-                      Map.of("read", "Read"),
-                      "https://idp.example.com/token",
-                      true),
-                  new ClientCredentialsOAuthFlow(
-                      null, Map.of("read", "Read"), "https://idp.example.com/token"),
-                  new DeviceCodeOAuthFlow(
-                      "https://idp.example.com/device",
-                      "https://idp.example.com/token",
-                      null,
-                      Map.of())),
-              null,
-              "https://idp.example.com/.well-known/oauth-authorization-server"));
-      schemes.put(
-          "oidc",
-          new OpenIdConnectSecurityScheme(
-              "https://idp.example.com/.well-known/openid-configuration", null));
-      schemes.put("mtls", new MutualTLSSecurityScheme("Client certificate"));
-      return schemes;
-    }
-
-    private static Map<String, A2aSecurityScheme> expectedSecuritySchemes() {
-      return Map.of(
-          "bearer", new A2aSecurityScheme.HttpAuth("bearer", "JWT", "Bearer token"),
-          "key", new A2aSecurityScheme.ApiKey("header", "X-API-Key", null),
-          "oauth",
-              new A2aSecurityScheme.OAuth2(
-                  new A2aSecurityScheme.OAuthFlows(
-                      new A2aSecurityScheme.AuthorizationCodeFlow(
-                          "https://idp.example.com/authorize",
-                          "https://idp.example.com/token",
-                          null,
-                          Map.of("read", "Read"),
-                          true),
-                      new A2aSecurityScheme.ClientCredentialsFlow(
-                          "https://idp.example.com/token", null, Map.of("read", "Read")),
-                      new A2aSecurityScheme.DeviceCodeFlow(
-                          "https://idp.example.com/device",
-                          "https://idp.example.com/token",
-                          null,
-                          Map.of())),
-                  "https://idp.example.com/.well-known/oauth-authorization-server",
-                  null),
-          "oidc",
-              new A2aSecurityScheme.OpenIdConnect(
-                  "https://idp.example.com/.well-known/openid-configuration", null),
-          "mtls", new A2aSecurityScheme.MutualTls("Client certificate"));
     }
   }
 

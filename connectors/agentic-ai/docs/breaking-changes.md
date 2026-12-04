@@ -226,11 +226,11 @@ A FEEL expression, a result expression or code that reads the old names must use
 | A message role that is not `agent` maps to `user` | Only the protocol role user maps to `user`. An unspecified role maps to `unknown` |
 | Reading a result with an unknown task state or role (for example in the A2A gateway tool) fails | The value maps to `unknown` |
 | A file part fails the job | A file part with a URL maps to a part with `type: "url"`. A file part with raw bytes and a part of an unknown type are skipped with a warning |
-| The agent card holds `name`, `description` and `skills` | The agent card holds all fields of the A2A 1.0 card, for example `supportedInterfaces`, `capabilities` and `securitySchemes` |
-| The A2A gateway tool description holds the `kind`, `name`, `description` and `skills` of the agent card | It holds the `name`, `description` and `skills`. The new card fields are left out |
+| The A2A gateway tool description holds the `kind`, `name`, `description` and `skills` of the agent card | It holds the `name`, `description` and `skills` |
 
 New fields: `mediaType` of text and data parts and `extensions` of messages and artifacts, left out when they are
-empty, and `protocolVersion` (`1.0`) next to `result` in the connector output (`A2aClientResponse`).
+empty, `version` of the agent card, and `protocolVersion` (`1.0`) next to `result` in the connector output
+(`A2aClientResponse`).
 
 The constructors of the part records, `A2aMessage`, `A2aArtifact`, `A2aAgentCard` and `A2aClientResponse` changed.
 `A2aAgentCardFetcherImpl` takes an `A2aSdkObjectConverter`. Use the builders where they exist.
