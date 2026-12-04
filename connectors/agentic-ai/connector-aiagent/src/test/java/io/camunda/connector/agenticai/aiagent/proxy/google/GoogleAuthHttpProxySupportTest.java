@@ -250,6 +250,41 @@ class GoogleAuthHttpProxySupportTest {
     }
   }
 
+  @Test
+  void doesNotAnswerAProxyChallengeOfADirectlyReachedServerWithTheJvmProxyCredentials()
+      throws Exception {
+    final List<Boolean> authorized = new CopyOnWriteArrayList<>();
+    final var server =
+        HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext(
+        "/token",
+        exchange -> {
+          authorized.add(exchange.getRequestHeaders().containsKey("Proxy-Authorization"));
+          exchange.getResponseHeaders().add("Proxy-Authenticate", "Basic realm=\"token\"");
+          exchange.sendResponseHeaders(407, -1);
+          exchange.close();
+        });
+    server.start();
+    final var previousAuthenticator = Authenticator.getDefault();
+    Authenticator.setDefault(JVM_AUTHENTICATOR);
+    try (var connectorProxy = new FakeProxyServer(null, null, "{}")) {
+      final var https =
+          connectorProxy.toProxyConfiguration().getProxyDetails("https").orElseThrow();
+      final ProxyConfiguration httpsOnly =
+          scheme -> "https".equals(scheme) ? Optional.of(https) : Optional.empty();
+      try (var support = new GoogleAuthHttpProxySupport(httpsOnly)) {
+        get(
+            support.httpTransportFactory().create(),
+            "http://127.0.0.1:" + server.getAddress().getPort() + "/token");
+
+        assertThat(authorized).containsExactly(false);
+      }
+    } finally {
+      Authenticator.setDefault(previousAuthenticator);
+      server.stop(0);
+    }
+  }
+
   private static void restore(String key, @Nullable String value) {
     if (value == null) {
       System.clearProperty(key);
