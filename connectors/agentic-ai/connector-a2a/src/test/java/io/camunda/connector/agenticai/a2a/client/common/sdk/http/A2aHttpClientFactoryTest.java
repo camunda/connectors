@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 import io.a2a.client.http.A2AHttpClient;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.http.HttpClient;
 import org.junit.jupiter.api.Test;
 
@@ -33,5 +34,17 @@ class A2aHttpClientFactoryTest {
 
     assertThat(httpClient).isNotNull().isInstanceOf(CustomJdkA2AHttpClient.class);
     verify(proxyConfigurator).configure(any(HttpClient.Builder.class));
+  }
+
+  @Test
+  void createdHttpClientDoesNotFollowRedirects() throws Exception {
+    var factory = new A2aHttpClientFactory(new AgenticAiHttpProxySupport(ProxyConfiguration.NONE));
+
+    try (var server = new RedirectingHttpServer()) {
+      var response = factory.createHttpClient().createGet().url(server.startUrl()).get();
+
+      assertThat(response.status()).isEqualTo(302);
+      assertThat(server.targetRequests()).isZero();
+    }
   }
 }
