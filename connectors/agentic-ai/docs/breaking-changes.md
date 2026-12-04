@@ -420,7 +420,7 @@ before. The flag is stored as the key `toolCallError` of the tool call result, a
   value, so state written by 8.10 loads unchanged.
 - A `ToolCall` of a stored assistant message carries `kind` and `rejection`, also in an agent instance created before 8.11
   and without the `runtimeTools` feature. `kind` is the kind of the tool the call names; a call of a tool name that is not
-  offered, or of a tool of either kind whose document parameter is not the handle of a known document (only with the `documents`
+  offered, or of a tool of either kind whose document parameter is neither the handle nor the id of a known document (only with the `documents`
   feature), gets a `rejection`, the error text that is its tool call result; a call of a name that is not offered keeps the kind `PROCESS`, any
   other rejected call keeps the kind of its tool. The JSON holds `kind`
   only for a call of a runtime tool and `rejection` only when set, and a missing value reads as `PROCESS` and as none, so

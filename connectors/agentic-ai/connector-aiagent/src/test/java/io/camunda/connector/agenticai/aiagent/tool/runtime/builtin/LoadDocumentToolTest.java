@@ -152,9 +152,10 @@ class LoadDocumentToolTest {
                 "type",
                 "object",
                 "properties",
-                Map.of("id", AgentDocumentHandle.schema("The handle of the document to load.")),
+                Map.of(
+                    "document", AgentDocumentHandle.schema("The handle of the document to load.")),
                 "required",
-                List.of("id")));
+                List.of("document")));
   }
 
   @Test
@@ -199,6 +200,17 @@ class LoadDocumentToolTest {
   }
 
   @Test
+  void loadsADocumentPassedAsItsPlainId() {
+    final var entry = camundaEntry("doc-1", "text/plain", 10L);
+
+    final var withId = run(List.of(entry), callWith("1", "doc-1"));
+
+    assertThat(withId.entry().effects())
+        .containsExactly(new ToolCallEffect.AddDocumentContent(AgentDocumentId.of("doc-1")));
+    assertThat(withId.addedContent()).containsExactly(contentMarkerOf(entry));
+  }
+
+  @Test
   void loadsADocumentAgainWhenAnEarlierTurnLoadedItsContent() {
     final var entry = camundaEntry("doc-1", "text/plain", 10L);
 
@@ -214,7 +226,7 @@ class LoadDocumentToolTest {
   }
 
   @Test
-  void answersAMissingIdWithAnErrorWithoutEffects() {
+  void answersAMissingDocumentWithAnErrorWithoutEffects() {
     final var context =
         new RuntimeToolContextImpl(withConfiguration(CONFIGURATION), WITH_DOCUMENTS);
     final var arguments =
@@ -225,15 +237,15 @@ class LoadDocumentToolTest {
     assertThat(result)
         .isEqualTo(
             RuntimeToolResult.error(
-                "Parameter 'id' is required: pass the handle of a document from the conversation."));
+                "Parameter 'document' is required: pass the handle of a document from the conversation."));
   }
 
   private static ToolCall call(String id, String documentId) {
     return callWith(id, Map.of("type", AgentDocumentHandle.TYPE, "id", documentId));
   }
 
-  private static ToolCall callWith(String id, Object idArgument) {
-    return new ToolCall(id, LoadDocumentTool.NAME, Map.of("id", idArgument))
+  private static ToolCall callWith(String id, Object documentArgument) {
+    return new ToolCall(id, LoadDocumentTool.NAME, Map.of("document", documentArgument))
         .withKind(ToolKind.RUNTIME);
   }
 

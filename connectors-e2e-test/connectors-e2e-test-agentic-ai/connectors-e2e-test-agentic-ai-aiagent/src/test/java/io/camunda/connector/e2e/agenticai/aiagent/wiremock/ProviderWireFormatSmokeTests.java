@@ -288,7 +288,7 @@ public class ProviderWireFormatSmokeTests extends BaseAgentSubProcessTest {
             new ToolCallStub(
                 "get111",
                 "c8__load_document",
-                "{\"id\": {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"@@DOC_ID_0@@\"}}")),
+                "{\"document\": {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"@@DOC_ID_0@@\"}}")),
         TurnStub.text(responseText, 11, 22));
     enqueueUserFeedback(userSatisfiedFeedback());
 

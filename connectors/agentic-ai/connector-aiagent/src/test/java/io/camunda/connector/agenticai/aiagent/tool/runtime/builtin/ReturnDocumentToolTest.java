@@ -195,6 +195,14 @@ class ReturnDocumentToolTest {
   }
 
   @Test
+  void selectsADocumentPassedAsItsPlainId() {
+    final var run = run(call("1", Map.of("key", "report", "document", reportId.value())));
+
+    assertThat(run.responseDocuments())
+        .containsExactly(new ResponseDocumentSelection("report", reportId, null));
+  }
+
+  @Test
   void theDescriptionIsOptional() {
     final var run = run(call("1", Map.of("key", "report", "document", reportHandle)));
 

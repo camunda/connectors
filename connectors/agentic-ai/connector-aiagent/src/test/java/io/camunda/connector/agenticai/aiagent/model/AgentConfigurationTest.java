@@ -12,6 +12,7 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.request.LimitsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -478,6 +479,10 @@ class AgentConfigurationTest {
               weatherConfiguration(),
               "cfad171d2bfc9b4cc3f71f1983247fc174ef479ea0e54c64230e3c6c20fd21de"),
           argumentSet(
+              "a tool with a document parameter",
+              documentConfiguration(),
+              "bef683120b34ae665f4bb6be1a920d7aa9555fb9b921730e0ef9b2872a8af055"),
+          argumentSet(
               "numbers, a null, an empty list, a date and a duration",
               edgeCaseConfiguration(),
               "c68448466b9d196fba68938d9b04807c76800f1078569589b2bab78c1bc37af6"));
@@ -499,6 +504,23 @@ class AgentConfigurationTest {
                           "city", ordered("type", "string"), "days", ordered("type", "integer")),
                       "required",
                       List.of("city")))));
+    }
+
+    private static AgentConfiguration documentConfiguration() {
+      return configuration(
+          "gpt-4o",
+          "Be nice.",
+          10,
+          List.of(
+              tool(
+                  "upload",
+                  ordered(
+                      "type",
+                      "object",
+                      "properties",
+                      ordered("report", AgentDocumentHandle.schema("The report to upload.")),
+                      "required",
+                      List.of("report")))));
     }
 
     private static AgentConfiguration edgeCaseConfiguration() {

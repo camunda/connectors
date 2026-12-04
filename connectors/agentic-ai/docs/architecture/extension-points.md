@@ -200,7 +200,7 @@ its parts, each as a 4-byte big-endian length and its UTF-8 bytes. The content h
 so the same document always gets the same id. An absent part is hashed as such, never as the text `null`. The id never
 exposes a store id or the id of the document in its store.
 
-**Loading content: `c8__load_document`.** The model calls the tool with the handle of a document (`id`). Every agent
+**Loading content: `c8__load_document`.** The model calls the tool with the handle or the id of a document (`document`). Every agent
 instance with the `documents` feature offers it. The tool returns the effect `AddDocumentContent`
 (`ToolCallEffect.addDocumentContent`) and the text `The content of the document follows.` A missing or unknown id gives
 an error result.
@@ -445,7 +445,7 @@ module of the AI Agent is a small example.
 
 **Document parameters.** A parameter that carries a document is declared with `AgentDocumentHandle.schema(...)`. The agent
 resolves it before the call: `RuntimeToolCall` holds the `AgentDocumentId` of the document, which `argumentsAs` binds to a
-property typed `AgentDocumentId`. A call with a value that is not the handle of a known document is rejected at admission,
+property typed `AgentDocumentId`. A call with a value that is neither the handle nor the id of a known document is rejected at admission,
 and the tool is not called. The tool gets the id of a known document and need not check it.
 
 **Documents.** `RuntimeToolContext#document(AgentDocumentId)` returns the `Document` of the connector SDK for a known

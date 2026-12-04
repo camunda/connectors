@@ -13,6 +13,7 @@ import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstan
 
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -20,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -28,7 +30,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A parameter of a tool that carries a document, found in the input schema of the {@link
  * ToolDefinition tool definition}. Its schema is the schema of an {@link AgentDocumentHandle} (see
- * {@link AgentDocumentHandle#schema}), and the value the model passes is a handle.
+ * {@link AgentDocumentHandle#schema}), and the value the model passes is a handle or the id of a
+ * document (see {@link #resolveAll}).
  *
  * <p>A document parameter sits at the top level of the input schema, in the {@code items} of an
  * array or in the {@code properties} of an object, at any depth (see {@link #mapChildren}). The
@@ -127,10 +130,11 @@ public record DocumentParameter(List<Step> path) {
 
   /**
    * Resolves the document parameters of the arguments of a tool call: the value of each parameter
-   * must be the {@link AgentDocumentHandle handle} of a known document, and the {@code replacement}
-   * makes what the tool receives of the document. A missing or {@code null} argument stays as it
-   * is. Any other value is invalid, and the call gets one problem per invalid value, which tells
-   * the model what to pass instead. The arguments are not changed.
+   * must be the {@link AgentDocumentHandle handle} of a known document, or the id of a known
+   * document as a plain string, and the {@code replacement} makes what the tool receives of the
+   * document. A missing or {@code null} argument stays as it is. Any other value is invalid, and
+   * the call gets one problem per invalid value, which tells the model what to pass instead. The
+   * arguments are not changed.
    *
    * @param parameters the document parameters of the tool
    * @param arguments the arguments of the call, a JSON object
@@ -217,27 +221,38 @@ public record DocumentParameter(List<Step> path) {
     private @Nullable Object resolveDocument(@Nullable Object value, String path) {
       if (documents.isEmpty()) {
         problems.add(
-            ("Parameter '%s' takes a document, but the conversation has no documents."
-                    + " Do not pass a document.")
+            ("Parameter '%s' takes a document, but no document is known yet. Pass a handle after a"
+                    + " tool result or the user message gave you one.")
                 .formatted(path));
         return value;
       }
-      final var id = AgentDocumentHandle.idOf(value);
-      if (id.isEmpty()) {
-        problems.add(
-            "Parameter '%s' must be the handle of a document from the conversation: %s"
-                .formatted(path, handleExample()));
-        return value;
-      }
-      final var document = documents.find(id.get());
-      if (document.isEmpty()) {
+      final var handleId = AgentDocumentHandle.idOf(value);
+      if (handleId.isPresent()) {
+        final var document = documents.find(handleId.get());
+        if (document.isPresent()) {
+          return replacement.apply(document.get());
+        }
         problems.add(
             ("Parameter '%s' has the id '%s', but the conversation has no document with this id."
                     + " Pass the handle of a document from the conversation: %s")
-                .formatted(path, id.get(), handleExample()));
+                .formatted(path, handleId.get(), handleExample()));
         return value;
       }
-      return replacement.apply(document.get());
+      final var document = knownDocumentWithId(value);
+      if (document.isPresent()) {
+        return replacement.apply(document.get());
+      }
+      problems.add(
+          "Parameter '%s' must be the handle of a document from the conversation: %s"
+              .formatted(path, handleExample()));
+      return value;
+    }
+
+    /** The known document whose id the value is, as a plain string. */
+    private Optional<AgentDocument> knownDocumentWithId(@Nullable Object value) {
+      return value instanceof String text && !text.isBlank()
+          ? documents.find(AgentDocumentId.of(text.strip()))
+          : Optional.empty();
     }
 
     private static String handleExample() {

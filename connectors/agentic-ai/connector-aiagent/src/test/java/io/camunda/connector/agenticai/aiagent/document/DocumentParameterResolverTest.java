@@ -101,6 +101,13 @@ class DocumentParameterResolverTest {
   }
 
   @Test
+  void replacesTheIdOfAKnownDocumentWithTheDocumentReference() {
+    final var result = resolve(Map.of("doc", firstId.value()), object("doc", DOC));
+
+    assertThat(result).isEqualTo(new Resolution.Resolved(Map.of("doc", reference(firstId))));
+  }
+
+  @Test
   void resolvesTheCallOfAToolOfTheProcessWithTheToolDefinitionOfTheAgentContext() {
     final var call = new ToolCall("call", "upload", Map.of("doc", firstHandle, "other", "kept"));
 

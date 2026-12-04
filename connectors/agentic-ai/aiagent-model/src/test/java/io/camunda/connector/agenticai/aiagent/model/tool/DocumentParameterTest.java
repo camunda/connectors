@@ -337,6 +337,20 @@ class DocumentParameterTest {
   }
 
   @Test
+  void resolvesTheIdOfAKnownDocumentPassedAsAPlainString() {
+    final var result =
+        resolve(
+            Map.of(
+                "a", FIRST.value(),
+                "b", "\n " + SECOND.value() + " \t",
+                "docs", List.of(SECOND.value(), handle(FIRST))),
+            object("a", doc(), "b", doc(), "docs", Map.of("type", "array", "items", doc())));
+
+    assertThat(result)
+        .isEqualTo(new Resolved(Map.of("a", FIRST, "b", SECOND, "docs", List.of(SECOND, FIRST))));
+  }
+
+  @Test
   void resolvesEveryElementOfAnArray() {
     final var result =
         resolve(
@@ -444,7 +458,6 @@ class DocumentParameterTest {
             Map.of(),
             "  ",
             "doc_000000000000",
-            FIRST.value(),
             "nope",
             "[" + handleJson(FIRST) + "]",
             "{\"id\":\"" + FIRST + "\"}",
@@ -480,8 +493,8 @@ class DocumentParameterTest {
           .isEqualTo(
               new Invalid(
                   List.of(
-                      "Parameter 'doc' takes a document, but the conversation has no documents."
-                          + " Do not pass a document.")));
+                      "Parameter 'doc' takes a document, but no document is known yet. Pass a"
+                          + " handle after a tool result or the user message gave you one.")));
     }
   }
 

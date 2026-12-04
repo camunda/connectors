@@ -51,20 +51,28 @@ process (`AgentToolsResolverImpl.loadAdHocToolsSchema`):
   the type `document`. A tool without it keeps its schema as authored. See
   [ADR 018](../../docs/adr/018-document-flow.md).
 
-The model passes the handle it read, also as a string that holds the object as JSON:
+The model passes the handle it read, also as a string that holds the object as JSON, or the id of the document as a plain
+string:
 
 ```json
 {"report": {"type": "camunda.agenticai.documentHandle", "id": "doc_0123456789ab"}}
 ```
 
+```json
+{"report": "doc_0123456789ab"}
+```
+
+The schema stays the handle schema, so the stored tool definitions and the configuration fingerprint do not depend on the
+plain id.
+
 `DocumentParameterResolver.resolve` replaces each handle: `DocumentParameter.resolveAll` walks the arguments along the
 `DocumentParameter.path()` and `AgentDocumentHandle.idOf` reads the handle. A process tool receives the Camunda document reference of the
-document, a runtime tool its `AgentDocumentId`. A missing or `null` argument stays as it is. Any other value is invalid: a
-bare id, an unknown id, other text, a number. The agent answers a call with an invalid value itself, with one sentence per
+document, a runtime tool its `AgentDocumentId`. A missing or `null` argument stays as it is. Any other value is invalid: an
+unknown id, other text, a number. The agent answers a call with an invalid value itself, with one sentence per
 invalid value, and the tool does not run:
 
 ```text
-Parameter 'docs[1]' takes a document, but the conversation has no documents. Do not pass a document.
+Parameter 'docs[1]' takes a document, but no document is known yet. Pass a handle after a tool result or the user message gave you one.
 Parameter 'docs[1]' has the id 'doc_000000000000', but the conversation has no document with this id. Pass the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.documentHandle","id":"doc_…"}.
 Parameter 'docs[1]' must be the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.documentHandle","id":"doc_…"}.
 Parameter 'message' must be an object.

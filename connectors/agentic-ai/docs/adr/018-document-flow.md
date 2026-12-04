@@ -124,7 +124,7 @@ Alternatives:
 The model sees each document as a handle:
 
 ```json
-{"type":"camunda.agenticai.document","id":"doc_0123456789ab","fileName":"a.pdf","contentType":"application/pdf","size":123}
+{"type":"camunda.agenticai.documentHandle","id":"doc_0123456789ab","fileName":"a.pdf","contentType":"application/pdf","size":123}
 ```
 
 The model passes `type` and `id` to a tool. The other fields are information only. No
@@ -221,10 +221,12 @@ A tool declares a document parameter with the `fromAi` type `document`. The para
 object with `type` and `id`. The schema goes to the provider without changes. The model writes into the argument the
 same object that it reads in a message.
 
-A value is a document only when it is a handle of a known document. The agent also accepts the handle as a JSON string,
-because models often send nested objects as strings. The agent does not accept a bare id, because a word that is equal
-to an id must not become a document. For a document parameter, the agent answers an incorrect value with an error
-result. The tool does not run.
+A value is a document when it is a handle of a known document, or the id of a known document as a plain string. The agent
+also accepts the handle as a JSON string, because models often send nested objects as strings. A model that reads the id
+in a handle often passes the id alone. A document parameter can hold nothing but a document, because union types are not
+supported, so a plain string needs no `type` to tell it from text, and only the id of a known document counts. The schema
+stays the handle schema, so stored tool definitions and configuration fingerprints do not change. For a document
+parameter, the agent answers any other value with an error result. The tool does not run.
 
 A document parameter is the parameter itself, the items of an array or a property of an object, at any depth. The agent
 fails the job for a `document` anywhere else, such as in an `anyOf` or `oneOf` alternative or in a type array.
@@ -250,7 +252,9 @@ Alternatives:
 * *A custom schema type.* Each consumer of stored tool definitions must know a non-standard type.
 * *A string with a format marker.* Some providers reject an unknown format, and each description needs a hint.
 * *A separate field next to the schema.* It must stay in sync with the schema.
-* *Accept a bare id or an object without `type`.* A text or an object of the tool result can become a document.
+* *A plain id string as the schema.* The schema is smaller, but the model reads handles as objects, and it changes every
+  stored tool definition and configuration fingerprint.
+* *Accept an object without `type`.* An object of the tool result can become a document.
 * *Union parameters.* Rejected for the complexity described above. Two parameters, an optional property or a list
   cover the same cases.
 

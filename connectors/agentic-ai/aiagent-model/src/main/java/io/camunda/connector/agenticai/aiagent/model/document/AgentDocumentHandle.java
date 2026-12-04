@@ -42,8 +42,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The keys are written in the order {@code type}, {@code id}, {@code fileName}, {@code
  * contentType}, {@code size}; a null or blank value is omitted. The model passes a document to a
- * tool with the {@code type} and the {@code id}; the other fields are information for the model
- * only. The handle holds no origin: the message it sits in shows where the document came from.
+ * tool with the {@code type} and the {@code id}, or with the {@code id} alone as a plain string;
+ * the other fields are information for the model only. The handle holds no origin: the message it
+ * sits in shows where the document came from.
  *
  * <p>The handle is a plain record; the code that shows it to the model writes it as compact JSON
  * text, stable across requests (prompt caching), or as a JSON object with the same keys in the same

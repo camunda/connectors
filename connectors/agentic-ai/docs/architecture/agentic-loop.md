@@ -316,7 +316,7 @@ call to the kind of the tool of its name in the tool list of the job (the tools 
 tools; for an instance without the feature, the tools of the process). A call whose name is not in the list gets a
 `rejection`, the error text that is its tool call result (`The tool '<name>' does not exist.`); its kind stays
 `PROCESS`. For an agent instance with the `documents` feature, a call of a tool of either kind with a document parameter
-([Document parameters](../../connector-aiagent/docs/document-parameters.md)) whose value is not the handle of a known document is rejected the same way, with an error message that names
+([Document parameters](../../connector-aiagent/docs/document-parameters.md)) whose value is neither the handle nor the id of a known document is rejected the same way, with an error message that names
 the parameter, and keeps its kind. A rejection can apply to a call of any kind. The agent admits the calls once, between the model result and
 `AgentConversation.ingest`, for every agent instance, with or without the `runtimeTools` feature, persists
 them with the message and never computes them again, so they may appear in the state of any agent instance. The JSON of a
