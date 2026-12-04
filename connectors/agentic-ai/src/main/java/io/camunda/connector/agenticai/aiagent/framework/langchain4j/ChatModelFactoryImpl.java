@@ -6,6 +6,9 @@
  */
 package io.camunda.connector.agenticai.aiagent.framework.langchain4j;
 
+import com.azure.core.http.HttpClient;
+import com.azure.core.util.HttpClientOptions;
+import com.azure.identity.AzureAuthorityHosts;
 import com.azure.identity.ClientSecretCredentialBuilder;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.ServiceAccountCredentials;
@@ -132,6 +135,11 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
         if (StringUtils.isNotBlank(auth.authorityHost())) {
           clientSecretCredentialBuilder.authorityHost(auth.authorityHost());
         }
+        proxySupport
+            .createAzureProxyOptions(AzureAuthorityHosts.AZURE_PUBLIC_CLOUD)
+            .map(proxyOptions ->
+                HttpClient.createDefault(new HttpClientOptions().setProxyOptions(proxyOptions)))
+            .ifPresent(clientSecretCredentialBuilder::httpClient);
         builder.tokenCredential(clientSecretCredentialBuilder.build());
       }
     }
