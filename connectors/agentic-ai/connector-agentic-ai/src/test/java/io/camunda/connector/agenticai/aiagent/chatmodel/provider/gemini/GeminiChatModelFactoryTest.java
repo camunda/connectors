@@ -39,6 +39,7 @@ import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelCo
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiBackend.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiConnection;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiModel;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.ApiProperties;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.AzureProperties;
@@ -92,6 +93,7 @@ class GeminiChatModelFactoryTest {
         new GeminiChatModelFactory(
             chatModelProperties,
             httpProxySupport,
+            new GoogleAuthHttpProxySupport(ProxyConfiguration.NONE),
             new GeminiContentRequestConverter(new GeminiContentConverter(new ObjectMapper())),
             new GeminiContentResponseConverter());
   }
@@ -331,7 +333,7 @@ class GeminiChatModelFactoryTest {
       final var scopedSac = mock(GoogleCredentials.class);
       when(mockedSac.createScoped("https://www.googleapis.com/auth/cloud-platform"))
           .thenReturn(scopedSac);
-      sacMock.when(() -> ServiceAccountCredentials.fromStream(any())).thenReturn(mockedSac);
+      sacMock.when(() -> ServiceAccountCredentials.fromStream(any(), any())).thenReturn(mockedSac);
 
       final var clientBuilder =
           createVertexAiChatModel(
@@ -419,7 +421,7 @@ class GeminiChatModelFactoryTest {
     try (MockedStatic<ServiceAccountCredentials> sacMock =
         mockStatic(ServiceAccountCredentials.class)) {
       sacMock
-          .when(() -> ServiceAccountCredentials.fromStream(any()))
+          .when(() -> ServiceAccountCredentials.fromStream(any(), any()))
           .thenThrow(new IOException("bad key"));
 
       assertThatThrownBy(() ->
