@@ -144,8 +144,8 @@ The SDK types are confined to the package `a2a.client.common.sdk`. A replacement
 `A2aClientWebhookExecutable` and the return type of `A2aAgentCardFetcher.fetchAgentCardRaw` changed. A replacement of
 `A2aAgentCardFetcher` or `A2aSdkClientFactory` can only delegate to the default bean, because only the adapter package can
 create `A2aSdkAgentCard` and `A2aSdkClient`. The agent card request and the REST `getTask` call no longer follow
-redirects. A push notification configuration sends only its first authentication scheme and logs a warning for the
-others.
+redirects. A push notification configuration with more than one authentication scheme fails with a
+`ConnectorInputException`, because A2A 1.0 supports one scheme.
 
 #### Memory and custom provider configuration
 

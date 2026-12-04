@@ -12,6 +12,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObject
 import io.camunda.connector.agenticai.a2a.client.common.sdk.grpc.ManagedChannelFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.api.error.ConnectorInputException;
 import java.util.function.BiConsumer;
 import org.a2aproject.sdk.client.Client;
 import org.a2aproject.sdk.client.ClientEvent;
@@ -29,11 +30,8 @@ import org.a2aproject.sdk.spec.AuthenticationInfo;
 import org.a2aproject.sdk.spec.TaskPushNotificationConfig;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
-  private static final Logger LOGGER = LoggerFactory.getLogger(A2aSdkClientFactoryImpl.class);
 
   private final A2AHttpClient httpClient;
   private final TransportConfiguration transportConfiguration;
@@ -115,10 +113,9 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
     final var schemes = config.authSchemes();
     if (CollectionUtils.isNotEmpty(schemes)) {
       if (schemes.size() > 1) {
-        LOGGER.warn(
-            "A2A 1.0 supports a single push notification authentication scheme. Using '{}' and ignoring {}.",
-            schemes.getFirst(),
-            schemes.subList(1, schemes.size()));
+        throw new ConnectorInputException(
+            "A2A 1.0 supports one push notification authentication scheme, but %d are set. Set one scheme in 'Authentication schemes'."
+                .formatted(schemes.size()));
       }
       authentication = new AuthenticationInfo(schemes.getFirst(), config.credentials());
     }

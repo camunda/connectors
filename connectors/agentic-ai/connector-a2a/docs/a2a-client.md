@@ -129,7 +129,7 @@ Thin wrapper around the A2A SDK `Client`:
 - `historyLength: int`: number of history messages to request
 - `blocking: boolean`: the SDK polls internally and blocks
 - `pushNotificationConfig`: webhook configuration (mutually exclusive with blocking). The SDK supports one
-  authentication scheme. If the configuration has more than one, the factory uses the first and logs a warning.
+  authentication scheme. If the configuration has more than one, the factory throws a `ConnectorInputException`.
 
 ### A2aHttpClientFactory
 
