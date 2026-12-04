@@ -19,14 +19,18 @@ package io.camunda.connector.e2e.agenticai.aiagent.task.provider.anthropic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import io.camunda.connector.e2e.ElementTemplate;
+import io.camunda.connector.e2e.agenticai.aiagent.task.BaseAgentTaskTest;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.anthropic.AnthropicMessagesRecordedConversation;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.anthropic.AnthropicMessagesRecordedConversation.RecordedMessage;
+import io.camunda.connector.e2e.agenticai.aiagent.wiremock.anthropic.AnthropicMessagesV2WireFormatFixture;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.anthropic.StreamingAnthropicMessagesSseChatModelStubs;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.spi.ToolCallStub;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.spi.TurnStub;
 import io.camunda.connector.test.utils.annotation.SlowTest;
 import io.camunda.process.test.api.CamundaAssert;
 import java.util.Map;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -36,7 +40,7 @@ import org.junit.jupiter.api.Test;
  * does not exist.
  */
 @SlowTest
-class AgentTaskAnthropicToolErrorFlagTests extends BaseAnthropicTaskTest {
+class AgentTaskAnthropicToolErrorFlagTests extends BaseAgentTaskTest {
 
   private static final String PROCESS_TOOL = "SuperfluxProduct";
   private static final String PROCESS_TOOL_RESULT = "24";
@@ -46,6 +50,11 @@ class AgentTaskAnthropicToolErrorFlagTests extends BaseAnthropicTaskTest {
   private static final String REJECTED_CALL_ID = "call_delete";
   private static final String PROCESS_TOOL_CALL_ID = "call_superflux";
   private static final String FINAL_TEXT = "The superflux product of 5 and 3 is 24.";
+
+  @Override
+  protected Function<ElementTemplate, ElementTemplate> providerConfigurer() {
+    return new AnthropicMessagesV2WireFormatFixture().configureProvider(wireMock);
+  }
 
   @Test
   void flagsTheResultOfARejectedCallAfterTheProcessToolOfTheSameTurnCompletes() throws Exception {
