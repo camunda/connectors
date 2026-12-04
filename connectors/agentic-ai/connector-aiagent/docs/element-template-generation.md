@@ -11,6 +11,22 @@ generated dropdowns. Edit preset defaults in
 [`../bin/transform-ai-agent-provider-steps.groovy`](../bin/transform-ai-agent-provider-steps.groovy), not
 the generated JSON.
 
+## Migration paths
+
+[`../bin/inject-update-paths.groovy`](../bin/inject-update-paths.groovy) adds the shared v1-to-v2
+`updatePaths` declaration to all four v2 templates, using each variant's matching v1 template ID.
+It also keeps document references off when upgrading v2 templates from before version 5. The existing
+`metadata.migratesFrom` recipes remain for c8ctl until
+[camunda/c8ctl#775](https://github.com/camunda/c8ctl/issues/775) provides a released shared-engine
+integration and a migration plan for their additional rules. During this transition the two engines
+can produce different results; in particular, the legacy recipes enable prompt caching.
+The 8.9 Task regression fixture stores its system prompt as literal text. The browser engine prefixes
+it with `=` when migrating, so it must be wrapped as a FEEL string (`="..."`) before deployment.
+The hint keeps older saved default prompts instead of replacing them with the v2 default.
+The [migration regression tests](../src/test/element-template-migration/) use the released browser
+engine and generated templates. Run `npm ci` and then `npm test` in that directory. Set
+`CHROME_BIN` if Chrome is not at the default path for macOS or Linux.
+
 ## Properties the frozen templates leave out
 
 A template can leave out properties of the request data it shares with other templates. The frozen v1
@@ -26,8 +42,8 @@ too, so the template has no empty group.
 
 The generated AI Agent Task and Sub-process templates in `element-templates/` and in
 `element-templates/hybrid/` (v1 and v2) carry a hidden `zeebe:agentDefinition` property so the engine
-detects a native agent at deploy time (camunda/connectors#8176). The snapshots in
-`element-templates/versioned/` do not carry it. A job from such a template has no agent definition key
+detects a native agent at deploy time (camunda/connectors#8176). Older snapshots made before that
+marker was introduced do not carry it. A job from such a template has no agent definition key
 header, so the connector creates no agent instance for it.
 [`../bin/transform-ai-agent-task-template.groovy`](../bin/transform-ai-agent-task-template.groovy) adds it
 to each task template (`agentType=aiAgentTask`);

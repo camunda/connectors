@@ -31,15 +31,7 @@ import io.camunda.connector.generator.java.annotation.ElementTemplate.PropertyGr
     documentationRef =
         "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-task/",
     engineVersion = "^8.11",
-    version = 5,
-    updatePaths = {
-      @ElementTemplate.UpdatePath(
-          beforeVersion = 5,
-          changes =
-              "The AI Agent now treats documents as references. "
-                  + "It adds built-in tools so that the model can orchestrate documents and load their content on demand. "
-                  + "Learn more in the documentation: https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-documents/")
-    },
+    version = 6,
     category = @ElementTemplate.Category(id = "aiTools", name = "AI Tools"),
     inputDataClass = AgentTaskV2Request.class,
     outputDataClass = AgentResponse.class,
