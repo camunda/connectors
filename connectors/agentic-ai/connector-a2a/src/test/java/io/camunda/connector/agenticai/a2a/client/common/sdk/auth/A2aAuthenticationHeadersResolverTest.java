@@ -52,14 +52,13 @@ class A2aAuthenticationHeadersResolverTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"a2A-vErSiOn", "CONTENT-TYPE", "authorization"})
+  @ValueSource(strings = {"a2A-vErSiOn", "CONTENT-TYPE"})
   void rejectsReservedApiKeyHeaderNamesWithoutDisclosingTheKey(String headerName) {
     assertThatThrownBy(() -> resolver.resolveHeaders(new ApiKeyAuthentication(headerName, "key-1")))
         .isInstanceOf(ConnectorException.class)
         .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
         .hasMessage(
-            "The API key header name is reserved. Use a name other than A2A-Version, Content-Type,"
-                + " or Authorization.");
+            "The API key header name is reserved. Use a name other than A2A-Version or Content-Type.");
   }
 
   @Test

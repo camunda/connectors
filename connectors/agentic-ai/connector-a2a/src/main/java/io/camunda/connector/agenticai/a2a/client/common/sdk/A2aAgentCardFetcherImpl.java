@@ -12,6 +12,7 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.A2aAuthentication;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationHeadersResolver;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
@@ -49,18 +50,25 @@ public class A2aAgentCardFetcherImpl implements A2aAgentCardFetcher {
   public A2aAgentCard fetchAgentCard(
       A2aConnectionConfiguration connection, A2aAuthentication authentication) {
     LOGGER.debug("Fetching agent-card from URL: {}", connection.url());
-    AgentCard agentCard = fetchSdkAgentCard(connection, authentication);
+    AgentCard agentCard = fetchSdkAgentCard(connection, authentication, true);
     return convertAgentCard(agentCard);
   }
 
   @Override
   public A2aSdkAgentCard fetchAgentCardRaw(
       A2aConnectionConfiguration connection, A2aAuthentication authentication) {
-    return new A2aSdkAgentCard(fetchSdkAgentCard(connection, authentication));
+    return new A2aSdkAgentCard(fetchSdkAgentCard(connection, authentication, true));
+  }
+
+  @Override
+  public A2aSdkAgentCard fetchAgentCardForPolling(A2aConnectionConfiguration connection) {
+    return new A2aSdkAgentCard(fetchSdkAgentCard(connection, new NoAuthentication(), false));
   }
 
   private AgentCard fetchSdkAgentCard(
-      A2aConnectionConfiguration connection, A2aAuthentication authentication) {
+      A2aConnectionConfiguration connection,
+      A2aAuthentication authentication,
+      boolean includeAuthenticationHints) {
     final var relativeCardPath =
         isNotBlank(connection.agentCardLocation())
             ? connection.agentCardLocation()
@@ -71,13 +79,16 @@ public class A2aAgentCardFetcherImpl implements A2aAgentCardFetcher {
     try {
       return A2A.getAgentCard(httpClient, connection.url(), relativeCardPath, headers);
     } catch (A2AClientError e) {
-      throw A2aAuthenticationRejection.find(e)
-          .map(rejection -> rejection.toAgentCardException(e))
-          .orElseGet(() ->
-              new ConnectorException(
-                  ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED,
-                  "Failed to load agent card from %s".formatted(relativeCardPath),
-                  e));
+      if (includeAuthenticationHints) {
+        final var rejection = A2aAuthenticationRejection.find(e);
+        if (rejection.isPresent()) {
+          throw rejection.get().toAgentCardException(e);
+        }
+      }
+      throw new ConnectorException(
+          ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED,
+          "Failed to load agent card from %s".formatted(relativeCardPath),
+          e);
     }
   }
 

@@ -21,4 +21,7 @@ public interface A2aAgentCardFetcher {
 
   A2aSdkAgentCard fetchAgentCardRaw(
       A2aConnectionConfiguration connection, A2aAuthentication authentication);
+
+  /** Fetches the public Agent Card for polling, which has no authentication configuration. */
+  A2aSdkAgentCard fetchAgentCardForPolling(A2aConnectionConfiguration connection);
 }

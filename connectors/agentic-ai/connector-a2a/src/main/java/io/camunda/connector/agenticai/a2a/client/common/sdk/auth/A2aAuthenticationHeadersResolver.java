@@ -28,8 +28,7 @@ import java.util.Set;
 public class A2aAuthenticationHeadersResolver {
 
   private static final String AUTHORIZATION = "Authorization";
-  private static final Set<String> RESERVED_API_KEY_HEADERS =
-      Set.of("a2a-version", "content-type", "authorization");
+  private static final Set<String> RESERVED_API_KEY_HEADERS = Set.of("a2a-version", "content-type");
 
   private final OAuthClientCredentialsTokenResolver tokenResolver;
 
@@ -60,8 +59,7 @@ public class A2aAuthenticationHeadersResolver {
     if (RESERVED_API_KEY_HEADERS.contains(apiKey.name().toLowerCase(Locale.ROOT))) {
       throw new ConnectorException(
           ERROR_CODE_A2A_CLIENT_AUTHENTICATION_FAILED,
-          "The API key header name is reserved. Use a name other than A2A-Version, Content-Type,"
-              + " or Authorization.");
+          "The API key header name is reserved. Use a name other than A2A-Version or Content-Type.");
     }
     return Map.of(apiKey.name(), apiKey.value());
   }

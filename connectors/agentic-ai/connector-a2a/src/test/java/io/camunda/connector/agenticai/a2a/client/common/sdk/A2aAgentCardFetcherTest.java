@@ -260,6 +260,27 @@ class A2aAgentCardFetcherTest {
     }
   }
 
+  @Test
+  void reportsARejectedPollingAgentCardRequestAsARetrievalFailure() {
+    final var rejection = new A2AClientHTTPError(401, "rejected", null, Map.of());
+
+    try (MockedStatic<A2A> a2aStatic = mockStatic(A2A.class)) {
+      a2aStatic
+          .when(() ->
+              A2A.getAgentCard(
+                  mockHttpClient, AGENT_URL, ".well-known/agent-card.json", VERSION_HEADER))
+          .thenThrow(rejection);
+
+      assertThatThrownBy(() ->
+              agentCardFetcher.fetchAgentCardForPolling(buildConfiguration(castToNonNull(null))))
+          .isInstanceOf(ConnectorException.class)
+          .hasFieldOrPropertyWithValue(
+              "errorCode", "ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED")
+          .hasMessage("Failed to load agent card from .well-known/agent-card.json")
+          .hasCause(rejection);
+    }
+  }
+
   private void assertAgentCard(
       A2aAgentCard agentCardResult, List<String> inputModes, List<String> outputModes) {
     assertThat(agentCardResult.name()).isEqualTo("Travel agent");

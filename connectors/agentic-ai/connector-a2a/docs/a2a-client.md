@@ -155,8 +155,7 @@ proxy detection (the JVM proxy settings).
 `A2aAuthentication` (package `a2a.client.common.model.auth`) is a sealed interface with one record per scheme:
 `NoAuthentication`, `BasicAuthentication`, `BearerAuthentication`, `ApiKeyAuthentication` and `OAuthAuthentication`
 (OAuth 2.0 client credentials). The API key goes in a request header with a configurable name. The names
-A2A-Version, Content-Type and Authorization are reserved, regardless of case. Each record's `toString()`
-redacts the secrets.
+A2A-Version and Content-Type are reserved, regardless of case. Each record's `toString()` redacts the secrets.
 
 `A2aAuthenticationHeadersResolver#resolveHeaders` turns an `A2aAuthentication` into request headers. It resolves an
 OAuth token through `OAuthClientCredentialsTokenResolver` for each request; the token resolver caches the token. A
@@ -169,7 +168,8 @@ headers to each JSON-RPC and REST request, and to the metadata of each gRPC call
 The outbound connector reads the credentials from `A2aRequestData#authentication` and passes them to the message
 sender. `A2aAgentCardFetcherImpl` sends the same headers with the agent card request only when
 `A2aRequestData#authenticateAgentCardRequest` is true, see `A2aRequestData#agentCardAuthentication`. The polling
-connector uses `NoAuthentication`.
+connector fetches a public Agent Card without credentials. A rejected polling fetch reports an Agent Card
+retrieval failure without pointing to outbound authentication fields.
 
 ## Converter Chain
 

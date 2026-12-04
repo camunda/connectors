@@ -32,6 +32,9 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFa
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.authentication.OAuthService;
+import io.camunda.connector.http.client.authentication.cacheimpl.CaffeineOAuthTokenCache;
+import io.camunda.connector.http.client.client.apache.CustomApacheHttpClient;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.test.utils.annotation.SlowTest;
 import java.io.IOException;
@@ -117,6 +120,18 @@ class A2aAuthenticationOnTheWireTest {
   @EnumSource(
       value = TransportProtocol.class,
       names = {"JSONRPC", "HTTP_JSON"})
+  void sendsTheApiKeyInTheAuthorizationHeader(TransportProtocol transport) {
+    callTwice(transport, new ApiKeyAuthentication("Authorization", "ApiKey key-1"));
+
+    assertThat(requests)
+        .hasSize(2)
+        .allSatisfy(headers -> assertThat(headers).containsEntry("authorization", "ApiKey key-1"));
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = TransportProtocol.class,
+      names = {"JSONRPC", "HTTP_JSON"})
   void resolvesTheOAuthTokenForEachCall(TransportProtocol transport) {
     when(tokenResolver.resolveAccessToken(
             anyString(), anyString(), anyString(), any(), anyString(), any()))
@@ -178,25 +193,35 @@ class A2aAuthenticationOnTheWireTest {
   @EnumSource(
       value = TransportProtocol.class,
       names = {"JSONRPC", "HTTP_JSON"})
-  void failsWithAnAuthenticationErrorWhenTheOAuthTokenRequestFails(TransportProtocol transport) {
-    when(tokenResolver.resolveAccessToken(
-            anyString(), anyString(), anyString(), any(), anyString(), any()))
-        .thenThrow(new ConnectorException("OAUTH_TOKEN_ERROR", "token endpoint unavailable"));
+  void rejectsAnOAuthRedirectWithoutSendingAnAgentRequest(TransportProtocol transport) {
+    server.createContext(
+        "/oauth/token",
+        exchange -> {
+          exchange.getResponseHeaders().add("Location", "/");
+          exchange.sendResponseHeaders(302, -1);
+          exchange.close();
+        });
+    final var realTokenResolver =
+        new OAuthClientCredentialsTokenResolver(
+            new OAuthService(), new CaffeineOAuthTokenCache(), new CustomApacheHttpClient());
 
     try (var client =
         newClient(
             transport,
             new OAuthAuthentication(
-                "https://idp.example.com/token",
+                "http://localhost:" + server.getAddress().getPort() + "/oauth/token",
                 "client",
                 "secret",
                 null,
                 castToNonNull(null),
-                null))) {
+                null),
+            realTokenResolver)) {
       assertThatThrownBy(
               () -> client.sendMessage(new A2aOutgoingMessage("Hello", null, null, null, null)))
           .isInstanceOf(ConnectorException.class)
-          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED");
+          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
+          .hasMessageContaining("(302)")
+          .hasNoCause();
     }
     assertThat(requests).isEmpty();
   }
@@ -217,6 +242,13 @@ class A2aAuthenticationOnTheWireTest {
   }
 
   private A2aSdkClient newClient(TransportProtocol transport, A2aAuthentication authentication) {
+    return newClient(transport, authentication, tokenResolver);
+  }
+
+  private A2aSdkClient newClient(
+      TransportProtocol transport,
+      A2aAuthentication authentication,
+      OAuthClientCredentialsTokenResolver resolver) {
     final var httpClientFactory = mock(A2aHttpClientFactory.class);
     when(httpClientFactory.createHttpClient()).thenReturn(new JdkA2AHttpClient());
     final var factory =
@@ -227,7 +259,7 @@ class A2aAuthenticationOnTheWireTest {
             mock(A2aSendMessageResponseHandler.class),
             mock(A2aDocumentToPartConverter.class),
             mock(A2aSdkObjectConverter.class),
-            new A2aAuthenticationHeadersResolver(tokenResolver));
+            new A2aAuthenticationHeadersResolver(resolver));
     final var card =
         new A2aSdkAgentCard(
             AgentCard.builder()
