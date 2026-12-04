@@ -68,6 +68,17 @@ class AgentV2ElementTemplateTest {
                       ]
                     }
                     """));
+    assertThat(template(file).path("metadata").path("migratesFrom").findParents("to"))
+        .filteredOn(rule ->
+            rule.path("to")
+                .asText()
+                .equals("provider.googleGemini.backend.googleVertexAi.endpoint"))
+        .singleElement()
+        .isEqualTo(
+            JsonNodeFactory.instance
+                .objectNode()
+                .put("from", "provider.googleVertexAi.endpoint")
+                .put("to", "provider.googleGemini.backend.googleVertexAi.endpoint"));
   }
 
   @ParameterizedTest

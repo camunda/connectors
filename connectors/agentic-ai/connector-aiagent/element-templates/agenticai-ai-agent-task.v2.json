@@ -321,11 +321,7 @@
             "to" : "provider.googleGemini.backend.googleVertexAi.region"
           }, {
             "from" : "provider.googleVertexAi.endpoint",
-            "to" : "provider.googleGemini.backend.googleVertexAi.endpoint",
-            "note" : {
-              "level" : "warning",
-              "message" : "The custom Vertex AI endpoint was moved to a hidden v2 field. It applies at runtime, but Modeler no longer shows or edits it."
-            }
+            "to" : "provider.googleGemini.backend.googleVertexAi.endpoint"
           }, {
             "from" : "provider.googleVertexAi.authentication.type",
             "to" : "provider.googleGemini.backend.googleVertexAi.authentication.type"
