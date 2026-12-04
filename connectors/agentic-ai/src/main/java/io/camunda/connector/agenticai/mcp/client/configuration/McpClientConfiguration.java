@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.mcp.client.configuration;
 import io.camunda.connector.agenticai.mcp.client.McpClientFactory;
 import io.camunda.connector.agenticai.mcp.client.McpClientFunction;
 import io.camunda.connector.agenticai.mcp.client.McpClientRegistry;
+import io.camunda.connector.agenticai.mcp.client.McpClientV0Function;
 import io.camunda.connector.agenticai.mcp.client.configuration.annotation.RuntimeMcpClientFactory;
 import io.camunda.connector.agenticai.mcp.client.configuration.mcpsdk.McpSdkMcpClientConfiguration;
 import io.camunda.connector.agenticai.mcp.client.execution.McpClientExecutor;
@@ -42,6 +43,12 @@ public class McpClientConfiguration {
   @ConditionalOnMissingBean
   public McpClientFunction mcpClientFunction(McpClientHandler mcpClientHandler) {
     return new McpClientFunction(mcpClientHandler);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public McpClientV0Function mcpClientV0Function(McpClientFunction mcpClientFunction) {
+    return new McpClientV0Function(mcpClientFunction);
   }
 
   @Bean

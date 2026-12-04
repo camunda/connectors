@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.mcp.client.configuration;
 import io.camunda.connector.agenticai.mcp.client.McpClientFactory;
 import io.camunda.connector.agenticai.mcp.client.McpRemoteClientFunction;
 import io.camunda.connector.agenticai.mcp.client.McpRemoteClientRegistry;
+import io.camunda.connector.agenticai.mcp.client.McpRemoteClientV0Function;
 import io.camunda.connector.agenticai.mcp.client.configuration.annotation.RemoteMcpClientFactory;
 import io.camunda.connector.agenticai.mcp.client.configuration.mcpsdk.McpSdkMcpRemoteClientConfiguration;
 import io.camunda.connector.agenticai.mcp.client.execution.McpClientExecutor;
@@ -34,6 +35,13 @@ public class McpRemoteClientConfiguration {
   @ConditionalOnMissingBean
   public McpRemoteClientFunction mcpRemoteClientFunction(McpRemoteClientHandler handler) {
     return new McpRemoteClientFunction(handler);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public McpRemoteClientV0Function mcpRemoteClientV0Function(
+      McpRemoteClientFunction mcpRemoteClientFunction) {
+    return new McpRemoteClientV0Function(mcpRemoteClientFunction);
   }
 
   @Bean
