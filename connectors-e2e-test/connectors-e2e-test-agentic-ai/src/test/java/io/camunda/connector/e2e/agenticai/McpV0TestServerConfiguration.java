@@ -33,7 +33,7 @@ import org.testcontainers.containers.GenericContainer;
 public class McpV0TestServerConfiguration {
 
   /** The id of the runtime MCP client. */
-  public static final String CLIENT_ID = "a-mcp-client-v0";
+  private static final String CLIENT_ID = "a-mcp-client-v0";
 
   private static final int PORT = 12001;
 
