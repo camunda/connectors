@@ -60,7 +60,7 @@ public record McpRemoteClientRequest(@Valid @NotNull McpRemoteClientRequestData 
       }
 
       var targetConnectorMode =
-          tools == null
+          tools == null || connectorMode == null
               ? connectorMode
               : switch (connectorMode) {
                 case McpConnectorModeConfiguration.StandaloneModeConfiguration

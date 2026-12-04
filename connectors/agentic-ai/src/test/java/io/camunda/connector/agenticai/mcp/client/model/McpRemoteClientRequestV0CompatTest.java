@@ -135,6 +135,22 @@ class McpRemoteClientRequestV0CompatTest {
     assertThat(request.data().options().clientCache()).isFalse();
   }
 
+  @Test
+  void failsValidationWhenV0ToolFiltersHaveNoOperation() {
+    assertThatThrownBy(() ->
+            bind(
+                """
+                {
+                  "data": {
+                    "connection": { "sseUrl": "http://localhost:1234/sse" },
+                    "tools": { "included": ["toolA"] }
+                  }
+                }
+                """))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("data.connectorMode");
+  }
+
   private McpRemoteClientRequest bind(String variables) {
     return OutboundConnectorContextBuilder.create()
         .variables(variables)
