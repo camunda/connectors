@@ -7,7 +7,6 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_TOOL_CALL_RESULTS_ON_EMPTY_CONTEXT;
-import static io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent.objectContent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput;
@@ -51,9 +50,13 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
           + " Execution waited for all in-flight tool executions to complete before proceeding.";
 
   private final GatewayToolHandlerRegistry gatewayToolHandlers;
+  private final ToolCallResultsInputBuilder toolCallResultsInputBuilder;
 
-  public AgentConversationTurnInputComposerImpl(GatewayToolHandlerRegistry gatewayToolHandlers) {
+  public AgentConversationTurnInputComposerImpl(
+      GatewayToolHandlerRegistry gatewayToolHandlers,
+      ToolCallResultsInputBuilder toolCallResultsInputBuilder) {
     this.gatewayToolHandlers = gatewayToolHandlers;
+    this.toolCallResultsInputBuilder = toolCallResultsInputBuilder;
   }
 
   @Override
@@ -101,7 +104,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
       // either we have all results or we interrupted the missing tool calls
       // if incomplete, we wait on further tool call results to be added
       if (!processResults.complete()) {
-        return new CompositionResult.Deferred(processResults.arrivedResults());
+        return new CompositionResult.Deferred(processEntries);
       }
 
       var batch = ToolCallBatch.of(previousTurn.toolCalls()).withEntries(processEntries);
@@ -114,7 +117,8 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
                     .map(call -> cancelled(call, documentHandling))
                     .toList());
       }
-      return new CompositionResult.Ready(agentContext, batch, TurnInput.empty(), events);
+      return new CompositionResult.Ready(
+          agentContext, documentHandling, batch, TurnInput.empty(), events);
     }
 
     final var userPrompt = userPromptInput(agentInput.userPrompt(), documentHandling);
@@ -123,15 +127,16 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
       return new CompositionResult.NoInput();
     }
     return new CompositionResult.Ready(
-        agentContext, ToolCallBatch.of(List.of()), userPrompt, events);
+        agentContext, documentHandling, ToolCallBatch.of(List.of()), userPrompt, events);
   }
 
   @Override
-  public TurnInput assemble(CompositionResult.Ready ready, DocumentHandling documentHandling) {
+  public TurnInput assemble(CompositionResult.Ready ready) {
     final var input =
         ready.toolCallBatch().toolCalls().isEmpty()
             ? ready.userPrompt()
-            : documentHandling.toolCallResultsInput(ready.agentContext(), ready.toolCallBatch());
+            : toolCallResultsInputBuilder.toolCallResultsInput(
+                ready.agentContext().documents(), ready.toolCallBatch(), ready.documentHandling());
     return input.followedBy(ready.events());
   }
 
@@ -222,33 +227,26 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
     Object eventContent = eventResult.content();
     final var messageId = MessageUtil.generateId();
 
-    List<Content> userMessageContent = new ArrayList<>();
-    if (eventContent == null || isEventContentEmpty(eventContent)) {
-      userMessageContent.add(
-          textContent(
-              interruptToolCallsOnEventResults
-                  ? EVENT_CONTENT_EMPTY_INTERRUPT_TOOL_CALLS_EMPTY_MESSAGE
-                  : EVENT_CONTENT_EMPTY_WAIT_FOR_TOOL_CALL_RESULTS_EMPTY_MESSAGE));
-    } else {
-      userMessageContent.add(
-          switch (eventContent) {
-            case String textContent -> textContent(textContent);
-            default -> objectContent(eventContent);
-          });
-    }
-
     // events arrive as ToolCallResult with null id/name, so their documents have no tool call
-    final var documents = documentHandling.eventDocuments(eventResult, messageId);
-    userMessageContent.addAll(documents.content());
+    final var eventMessage =
+        eventContent == null || isEventContentEmpty(eventContent)
+            ? new DocumentHandling.MessageDocuments(
+                List.of(
+                    textContent(
+                        interruptToolCallsOnEventResults
+                            ? EVENT_CONTENT_EMPTY_INTERRUPT_TOOL_CALLS_EMPTY_MESSAGE
+                            : EVENT_CONTENT_EMPTY_WAIT_FOR_TOOL_CALL_RESULTS_EMPTY_MESSAGE)),
+                List.of())
+            : documentHandling.eventContent(eventResult, messageId);
 
     return new TurnInput(
         List.of(
             UserMessage.builder()
                 .id(messageId)
-                .content(userMessageContent)
+                .content(eventMessage.content())
                 .metadata(MessageMetadata.defaults())
                 .build()),
-        documents.documents());
+        eventMessage.documents());
   }
 
   private boolean isEventContentEmpty(@Nullable Object eventContent) {

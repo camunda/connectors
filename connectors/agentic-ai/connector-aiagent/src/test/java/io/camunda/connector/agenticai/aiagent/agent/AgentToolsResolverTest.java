@@ -54,6 +54,13 @@ class AgentToolsResolverTest {
     return Map.of("type", "object", "properties", Map.of("doc", Map.of("type", "document")));
   }
 
+  private static Map<String, Object> nestedInputSchema(int levels, Map<String, Object> leaf) {
+    return levels == 0
+        ? leaf
+        : Map.of(
+            "type", "object", "properties", Map.of("child", nestedInputSchema(levels - 1, leaf)));
+  }
+
   @Nested
   class LoadAdHocToolsSchema {
 
@@ -114,6 +121,64 @@ class AgentToolsResolverTest {
                 assertThat(e.getMessage())
                     .isEqualTo(
                         "Invalid tool 'tool'. Parameter 'body': The type 'document' can only be the type of a parameter, of the items of an array or of an object property. Use a separate parameter for a document.");
+              });
+    }
+
+    @Test
+    void failsOnAnInputSchemaOverTheLimitsBeforeTheDocumentMapping() {
+      final var misplacedDocumentType =
+          Map.<String, Object>of("anyOf", List.of(Map.of("type", "document")));
+      when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
+          .thenReturn(
+              new AdHocToolsSchemaResponse(
+                  List.of(
+                      TOOL.withInputSchema(
+                          Map.of(
+                              "type",
+                              "object",
+                              "description",
+                              "a".repeat(262_144),
+                              "properties",
+                              Map.of("body", misplacedDocumentType)))),
+                  List.of()));
+
+      assertThatThrownBy(() -> agentToolsResolver.loadAdHocToolsSchema(executionContext))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e -> {
+                assertThat(e.getErrorCode())
+                    .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+                assertThat(e.getMessage())
+                    .isEqualTo(
+                        "The input schema of the tool 'tool' is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema.");
+              });
+    }
+
+    @Test
+    void acceptsAnInputSchemaAtTheDepthLimitAfterTheDocumentMapping() {
+      final var tool = TOOL.withInputSchema(nestedInputSchema(30, Map.of("type", "document")));
+      when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(tool), List.of()));
+
+      assertThat(agentToolsResolver.loadAdHocToolsSchema(executionContext).toolDefinitions())
+          .hasSize(1);
+    }
+
+    @Test
+    void failsOnAnInputSchemaThatTheDocumentMappingNestsOverTheDepthLimit() {
+      final var tool = TOOL.withInputSchema(nestedInputSchema(31, Map.of("type", "document")));
+      when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(tool), List.of()));
+
+      assertThatThrownBy(() -> agentToolsResolver.loadAdHocToolsSchema(executionContext))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e -> {
+                assertThat(e.getErrorCode())
+                    .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+                assertThat(e.getMessage())
+                    .isEqualTo(
+                        "The input schema of the tool 'tool' is nested deeper than 64 levels. Reduce the nesting of the schema.");
               });
     }
   }

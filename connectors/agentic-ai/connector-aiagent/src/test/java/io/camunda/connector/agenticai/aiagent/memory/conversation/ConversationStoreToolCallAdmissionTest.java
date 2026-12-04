@@ -17,6 +17,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import io.camunda.connector.agenticai.aiagent.agent.AgentConversationTurnInputComposerImpl;
 import io.camunda.connector.agenticai.aiagent.agent.CompositionResult;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
+import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationStore;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationStoreRequest;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput;
@@ -131,7 +132,8 @@ public abstract class ConversationStoreToolCallAdmissionTest {
     final var documentHandling =
         TestDocuments.documentHandlingResolver().resolve(scenario.context());
     final var composer =
-        new AgentConversationTurnInputComposerImpl(new GatewayToolHandlerRegistryImpl());
+        new AgentConversationTurnInputComposerImpl(
+            new GatewayToolHandlerRegistryImpl(), new ToolCallResultsInputBuilder());
     final var weatherResult =
         new ToolCallResult(
             VALID.id(),
@@ -139,6 +141,7 @@ public abstract class ConversationStoreToolCallAdmissionTest {
             null,
             "Sunny",
             OffsetDateTime.now(ZoneId.systemDefault()),
+            false,
             Map.of());
     final var lookupResult =
         new ToolCallResult(
@@ -147,6 +150,7 @@ public abstract class ConversationStoreToolCallAdmissionTest {
             null,
             "Customer 42",
             OffsetDateTime.now(ZoneId.systemDefault()),
+            false,
             Map.of());
 
     final var composition =
@@ -180,9 +184,7 @@ public abstract class ConversationStoreToolCallAdmissionTest {
                 documentHandling.runtimeToolCallEntry(
                     ToolCallResultContent.from(lookupResult), List.of())));
     final var results =
-        ((ToolCallResultMessage)
-                composer.assemble(answered, documentHandling).messages().getFirst())
-            .results();
+        ((ToolCallResultMessage) composer.assemble(answered).messages().getFirst()).results();
     assertThat(results)
         .extracting(ToolCallResultContent::id)
         .containsExactly(VALID.id(), RUNTIME.id(), UNKNOWN_TOOL.id(), UNKNOWN_DOCUMENT.id());

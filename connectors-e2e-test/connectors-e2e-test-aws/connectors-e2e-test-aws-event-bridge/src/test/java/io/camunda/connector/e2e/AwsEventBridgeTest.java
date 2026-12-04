@@ -131,7 +131,6 @@ public class AwsEventBridgeTest extends BaseAwsTest {
             .property("retryBackoff", "PT0S")
             .property("retryCount", "0")
             .property("resultVariable", "result")
-            .property("configuration.endpoint", localstack.getEndpoint().toString())
             .writeTo(new File(tempDir, "template.json"));
 
     var updatedModel =

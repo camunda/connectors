@@ -96,6 +96,7 @@ escalation:
       paths:
         - "connectors/agentic-ai/*/src/main/*Proxy*"
         - "connectors/agentic-ai/*/src/main/*/proxy/*"
+        - "connectors/agentic-ai/connector-a2a/src/main/*/ManagedChannelFactory.java"
 
 notifications:
   # Tagged when the agent's session transcript could not be captured.

@@ -57,10 +57,10 @@ class ToolCallAdmissionTest {
 
   private static final Document REPORT = createDocument("report data", "report.txt");
   private static final Map<String, Object> REPORT_HANDLE =
-      Map.of("type", "camunda.agenticai.document", "id", AgentDocumentId.of(REPORT).value());
+      Map.of("type", "camunda.agenticai.documentHandle", "id", AgentDocumentId.of(REPORT).value());
 
   private static final Map<String, Object> UNKNOWN_HANDLE =
-      Map.of("type", "camunda.agenticai.document", "id", "doc_000000000000");
+      Map.of("type", "camunda.agenticai.documentHandle", "id", "doc_000000000000");
 
   private static final AgentContext KNOWING_REPORT =
       AgentContext.empty()
@@ -310,14 +310,14 @@ class ToolCallAdmissionTest {
 
   private static String mustBeHandle(String path) {
     return ("Parameter '%s' must be the handle of a document from the conversation: a JSON object"
-            + " such as {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.")
+            + " such as {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
         .formatted(path);
   }
 
   private static String rejection(String path, String id) {
     return ("Parameter '%s' has the id '%s', but the conversation has no document with this id."
             + " Pass the handle of a document from the conversation: a JSON object such as"
-            + " {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.")
+            + " {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
         .formatted(path, id);
   }
 

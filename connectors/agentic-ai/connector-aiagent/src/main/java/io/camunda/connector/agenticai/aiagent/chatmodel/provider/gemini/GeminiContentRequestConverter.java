@@ -342,10 +342,10 @@ public class GeminiContentRequestConverter {
    * through unchanged; they carry no name/id to begin with.
    *
    * <p>A tool returning null/blank content normalizes to an empty {@code List<Content>} ({@link
-   * ToolCallResultContent#contentFromObject}), which would otherwise produce no parts at all here,
-   * leaving the preceding {@code functionCall} without a correlated response. Fall back to a single
-   * {@link ToolCallResult#CONTENT_NO_RESULT} functionResponse in that case, same convention already
-   * used for a canceled tool call.
+   * io.camunda.connector.agenticai.aiagent.model.message.content.Content#blocksOf}), which would
+   * otherwise produce no parts at all here, leaving the preceding {@code functionCall} without a
+   * correlated response. Fall back to a single {@link ToolCallResult#CONTENT_NO_RESULT}
+   * functionResponse in that case, same convention already used for a canceled tool call.
    */
   private List<Part> toolResultParts(ToolCallResultContent result) {
     final List<Part> parts = contentConverter.toFunctionResponseParts(result.content());

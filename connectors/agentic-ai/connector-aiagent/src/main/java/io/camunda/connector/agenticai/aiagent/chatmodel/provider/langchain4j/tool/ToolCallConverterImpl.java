@@ -14,8 +14,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.ToolCallArguments;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.UnexpandedAgentDocumentException;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -100,7 +98,6 @@ public class ToolCallConverterImpl implements ToolCallConverter {
     try {
       return switch (content) {
         case TextContent t -> t.text();
-        case AgentDocumentContent block -> throw new UnexpandedAgentDocumentException(block);
         case ObjectContent o -> objectMapper.writeValueAsString(o.content());
         case DocumentContent d -> objectMapper.writeValueAsString(d.document());
         case ReasoningContent ignored ->

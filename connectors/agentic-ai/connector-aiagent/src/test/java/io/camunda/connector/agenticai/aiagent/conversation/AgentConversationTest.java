@@ -21,6 +21,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentMetrics.TokenUsage;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
@@ -28,8 +29,8 @@ import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSel
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -298,7 +299,7 @@ class AgentConversationTest {
   }
 
   @Test
-  void window_expandsDocumentBlocksFromTheAgentDocumentsAndLeavesTheStoredMessagesAlone() {
+  void window_expandsDocumentMarkersFromTheAgentDocumentsAndLeavesTheStoredMessagesAlone() {
     var document =
         new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
             .create(
@@ -309,8 +310,9 @@ class AgentConversationTest {
     var entry =
         AgentDocument.of(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
     var reference =
-        AgentDocumentContent.of(AgentDocumentId.of(document))
-            .withDelivery(DocumentDelivery.CONTENT);
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.CONTENT)
+                .toMap());
     var storedMessage =
         UserMessage.builder().content(List.of(textContent("see"), reference)).build();
     var conv =
@@ -334,8 +336,7 @@ class AgentConversationTest {
                   .containsExactly(
                       textContent("see"),
                       textContent(
-                          TestDocuments.handleText(
-                              AgentDocuments.of(List.of(entry)), reference.id())));
+                          TestDocuments.handleText(AgentDocuments.of(List.of(entry)), entry.id())));
               assertThat(expanded.content().get(2))
                   .isInstanceOfSatisfying(
                       DocumentContent.class,
@@ -352,7 +353,7 @@ class AgentConversationTest {
   }
 
   @Test
-  void window_expandsABlockWithReferenceDeliveryToItsHandleWithoutContent() {
+  void window_expandsAMarkerWithReferenceDeliveryToItsHandleWithoutContent() {
     var document =
         new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
             .create(
@@ -362,7 +363,10 @@ class AgentConversationTest {
                     .build());
     var entry =
         AgentDocument.of(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
-    var reference = AgentDocumentContent.of(AgentDocumentId.of(document));
+    var reference =
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.REFERENCE)
+                .toMap());
     var storedMessage =
         UserMessage.builder().content(List.of(textContent("see"), reference)).build();
     var conv =
@@ -385,8 +389,7 @@ class AgentConversationTest {
                   .containsExactly(
                       textContent("see"),
                       textContent(
-                          TestDocuments.handleText(
-                              AgentDocuments.of(List.of(entry)), reference.id())));
+                          TestDocuments.handleText(AgentDocuments.of(List.of(entry)), entry.id())));
             });
     assertThat(storedMessage.content()).containsExactly(textContent("see"), reference);
   }
@@ -407,8 +410,9 @@ class AgentConversationTest {
         withContent.withContent(
             List.of(
                 textContent("see"),
-                AgentDocumentContent.of(AgentDocumentId.of(document))
-                    .withDelivery(DocumentDelivery.CONTENT)));
+                ObjectContent.objectContent(
+                    new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.CONTENT)
+                        .toMap())));
     var conv =
         AgentConversation.rehydrate(
             CONFIG,

@@ -10,9 +10,11 @@ on the module's classes).
 The agentic AI ecosystem evolves quickly. The APIs used for these customizations can change between
 minor releases.
 
-This list is curated: it covers the obvious extension points (SPIs and replaceable beans) and the
-most common code changes, not every moved class or changed signature. Compile your extension against
-the new version to find the rest.
+This list is curated: it covers the public SPIs (`aiagent-api`, the model types in `aiagent-model` and the
+LangChain4j bridge of [ADR 019](adr/019-langchain4j-extension-bridge.md)), and the changes to defaults, limits,
+configuration properties and public formats that existing deployments rely on. It does not cover every moved
+class or changed signature. A bean or a provider class in `connector-aiagent` is not a public SPI. Compile your
+extension against the new version to find the rest.
 
 ## Camunda 8.10 to 8.11
 
@@ -28,9 +30,10 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
 | [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers or the AI Agent connector functions |
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
+| [Tool call error flag](#tool-call-error-flag) | Processes on the Anthropic provider whose model reads a rejected call, a runtime tool error or a flagged process tool result |
 | [Runtime tools and tool names](#runtime-tools-and-tool-names)                | Processes with a tool element named like a runtime tool        |
 | [Model classes](#model-classes)                                              | Code that constructs or pattern-matches the model records (`AgentContext`, `ToolCall`), switches over `Content` |
-| [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks |
+| [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks, output mappings that set `toolCallError` |
 | [V1 provider configuration](#v1-provider-configuration) | Runtimes that set the switch `rewrite-v1-provider-config-to-v2`, and custom LangChain4j factories |
 
 ### Module split
@@ -207,14 +210,14 @@ client in its properties does not start.
 - `compose(configuration, agentContext, previousConversation, agentInput)` is replaced by two steps.
   `resolve(configuration, agentContext, documentHandling, previousConversation, agentInput)` resolves only the results of
   the process tool calls of the previous turn and returns a `CompositionResult`.
-  `assemble(CompositionResult.Ready, DocumentHandling)` builds the input of the next turn and returns a `TurnInput`.
+  `assemble(CompositionResult.Ready)` builds the input of the next turn and returns a `TurnInput`.
   Between the two, the request handler produces the tool call results of the local tool calls (calls of runtime tools and
   rejected calls) and adds them to the `Ready`. The composer executes no tool.
 - `CompositionResult` has the variants `Deferred`, `NoInput` and `Ready`. `NextTurn` is removed; its messages are in
   `TurnInput`, with the documents that enter the conversation with it and the response documents the runtime tool results
-  select; the request handler adds its documents to the agent context it persists (`TurnInput.agentContextWithDocuments`). `Ready` holds the agent context, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
-  of a turn without tool call results, and the event messages. `Deferred.arrivedResults` holds only the results that
-  arrived from the process.
+  select; the request handler adds its documents to the agent context it persists (`TurnInput.agentContextWithDocuments`). `Ready` holds the agent context, the `DocumentHandling` that `resolve` was called with, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
+  of a turn without tool call results, and the event messages. `Deferred.arrivedEntries` holds only the entries of the
+  results that arrived from the process, in their stored form and with their documents.
 
 `AgentResponseHandler.createResponse(AgentConversation)` keeps its signature. The tool calls of the response must be the
 process tool calls of the last turn (`AgentConversationTurn.processToolCalls()`): the agent produces the tool call
@@ -225,7 +228,8 @@ them. The constructor of `AgentResponseHandlerImpl` takes the `DocumentParameter
 auto-configuration.
 
 `ToolCallResultsInputBuilder` builds the tool call result message and the messages that follow it from the results of a
-`ToolCallBatch`, for the composer. It returns the documents of the results and the response documents they select in the
+`ToolCallBatch`, for the composer, whose constructor takes it after the `GatewayToolHandlerRegistry`. Both are beans of
+the auto-configuration. It returns the documents of the results and the response documents they select in the
 `TurnInput`, which the caller adds to its agent context with `TurnInput.agentContextWithDocuments`, and it applies the effects that add content (see
 "Runtime tools and tool names"). It fails the job for an effect that names a document that is neither known when the
 batch starts nor returned by the result.
@@ -245,21 +249,21 @@ Migration: none for the handler of an instance without the feature. A handler wh
 
 ### Agent instance client and mappers
 
-- `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take the `HistoryDocuments` of the job right after the
-  agent instance key. Build it with `HistoryDocuments.of(executionContext, agentContext)`: it holds whether the agent
-  instance tracks its documents, which decides how the documents of the messages are shown, its agent documents and the
-  document restorer of the job. The agent documents of an instance that tracks them are what document handles are
-  expanded with.
-- `AgentInstanceClient.applyToolCallResults` takes `List<ToolCallResultContent>` instead of `List<ToolCallResult>`;
-  convert with `ToolCallResultContent.from(result)`.
+- `AgentInstanceClient.applyTurnStart` takes the history view of the input messages of the turn, a `List<Message>`,
+  right after the agent instance key, and writes it instead of the input messages of the turn. The request handler
+  renders it with `DocumentHandling.historyView`: for an agent instance that tracks its documents every document is its
+  handle followed by its document block, for one that does not the view is the stored message. The client reads no
+  document setting and renders no document.
+- `AgentInstanceClient.applyToolCallResults` takes the history view of the results, a `List<ToolCallResultContent>`,
+  instead of `List<ToolCallResult>`, rendered the same way.
 - `AgentInstanceToolMapper` and `AgentInstanceHistoryMapper` keep their API. A runtime tool, decided by
   `ToolDefinition.kind()`, and a local tool call and its result, decided by `ToolCall.isLocal()` (a runtime tool call or
   a rejected call), are reported without an element id.
-- `AgentInstanceHistoryMapper`: the constructor takes an `ObjectHandleRenderer`, and `inputHistoryItems` takes the
-  `HistoryDocuments` of the job.
+  `AgentInstanceHistoryMapper.inputHistoryItems` maps the history view of a message.
 
-Migration: if you implement or decorate `AgentInstanceClient.applyTurnStart` or `applyToolCallResults`, take the
-`HistoryDocuments` and convert the tool call results as described above. Most
+Migration: if you implement or decorate `AgentInstanceClient.applyTurnStart` or `applyToolCallResults`, write the
+history view you get; to build one yourself, call `DocumentHandling.historyView` with the messages, or convert a
+`ToolCallResult` with `ToolCallResultContent.from(result)` for an agent instance that does not track its documents. Most
 extensions should keep `CamundaAgentInstanceClient` and the mappers and decorate them instead.
 
 ### Replaceable bean constructors
@@ -295,6 +299,17 @@ bean, inject the `AgentTaskExecutionContextFactory` or `AgentSubProcessExecution
 of the job.
 `AgentConversation.nextRuntimeToolRound` takes the `AgentContext` the next round continues with as a second parameter.
 
+### Tool call error flag
+
+The agent flags the result of a rejected call and the result of a runtime tool error as a tool call error. An agent on the
+Anthropic provider (all its backends) sends these results with `is_error: true` in the `tool_result` block. A process tool
+result with the top-level key `toolCallError: true` is sent the same way. Other
+providers send the text as before. Before, no result carried `is_error`.
+
+Migration: none needed, unless an output mapping sets the top-level key `toolCallError` to a value that is not a
+boolean (see [Persisted data](#persisted-data-8-11)). A model may now treat these results as errors more clearly than
+before. The flag is stored as the key `toolCallError` of the tool call result, and an older runtime ignores it.
+
 ### Runtime tools and tool names
 
 - Agent instances created by a v2 connector from 8.11 on have the `runtimeTools` feature. Those with the
@@ -324,10 +339,10 @@ of the job.
   response (`ToolCallEffect.selectResponseDocument(key, AgentDocumentId, description)`); `withEffect` adds such a variant of the sealed
   `ToolCallEffect`, listed by `Success.effects()`, which the agent applies after all calls of the message ran, in call
   order. The content effect adds the content without a check of the type or the size of the document. The agent
-  also writes, after the content a result returned, one sentence per document whose content the result asks for; a tool
-  needs no text of its own for it. An error result has no effects. A result holds a document as the `Document` of the connector SDK:
-  an `AgentDocument` or an `AgentDocumentContent` block in a result, and an effect that names a document neither known to
-  the agent nor returned by the result, fail the job.
+  also appends, after the content a result returned, the handle of each document whose content the result asks for, and
+  adds the content in a message after the tool results; a tool needs no text of its own for it. An error result has no effects. A result holds a document as the `Document` of the connector SDK:
+  an `AgentDocument` in a result, and an effect that names a document neither known to the agent nor returned by the
+  result, fail the job; data in a result that looks like a document marker stays data.
   The runtime tool SPI is marked `@Experimental` in 8.11 and may change in a minor release. A
   rejected call gets an error result from the agent, and a call of a runtime tool that is not enabled when it is
   executed gets an error result from `RuntimeTools`; neither goes to the process.
@@ -364,9 +379,6 @@ of the job.
   rejection of the tool calls of an assistant message once, when it receives the message. `ToolCall.resultSource()`
   (`PROCESS`, `RUNTIME` or `REJECTED`) and `ToolCall.isLocal()` derive who produces the tool call result; neither is
   written to JSON.
-- The sealed `Content` interface permits `AgentDocumentContent` (content type `agent_document`). A `switch` over
-  `Content` must handle it. A custom chat model provider never receives it: the agent expands it before the request is
-  built.
 - For an agent instance with the `documents` feature, documents reach a chat model provider differently. A user prompt
   document goes out as its handle with the delivery `reference`, and as content with the delivery `content`. A document in a tool result is text, its handle, instead of a `DocumentContent` or
   the reference JSON, and the content of a document follows in a user message only when the model loaded it with
@@ -374,15 +386,15 @@ of the job.
   therefore sees text for these instances; instances without the feature, also the new instances of the v1 connectors,
   keep the earlier form.
 - New in the model: `AgentDocumentId`, the value type of a document id (persisted as a plain string), used by the agent
-  documents and `AgentDocumentContent`. The id is `doc_` followed by 12 lowercase hex characters derived from the
+  documents and the document markers. The id is `doc_` followed by 12 lowercase hex characters derived from the
   identity of the document (the store and the id in the store of a Camunda document), so it is no longer the id of the
   document in its store.
-  `AgentDocumentContent` holds the `AgentDocumentId`, the `delivery` and the content `metadata`; the file name, content
-  type and size the model reads are those of the agent document of the id, and the `AgentDocumentHandle` (JSON, see below) is built from it.
-  `DocumentContent` stays the content of a new document;
-  `AgentDocumentContent` is the persisted form of a document the agent knows.
+  `AgentDocumentMarker` (JSON `{"type":"camunda.agenticai.documentMarker","id":…}`) holds the `AgentDocumentId` and the
+  `delivery`; the file name, content type and size the model reads are those of the agent document of the id, and the
+  `AgentDocumentHandle` (JSON, see below) is built from it. `ReservedTypeLiteral` wraps an incoming object whose `type`
+  is reserved. `Content` keeps its 8.10 subtypes; `DocumentContent` stays the content of a new document.
 - New in the model: `aiagent.model.document.AgentDocumentHandle`, the JSON object the model reads for a document of an agent
-  instance with the `documents` feature, `{"type":"camunda.agenticai.document","id":"doc_…","fileName":…,"contentType":…,"size":…}`
+  instance with the `documents` feature, `{"type":"camunda.agenticai.documentHandle","id":"doc_…","fileName":…,"contentType":…,"size":…}`
   (the keys in this order, absent values omitted, no origin). It replaces the XML tag `<doc id="…" … />` for these
   instances; instances without the feature keep the XML tag. A custom `ChatModel` sees the handle as the text of a
   `TextContent`.
@@ -404,9 +416,8 @@ of the job.
 - The configuration fingerprint, the id of the `CONFIGURATION` agent instance history item, is computed differently: it is a
   SHA-256 over a JSON serialization of the configuration. Every running agent instance, also one created before 8.11, writes
   one additional `CONFIGURATION` history item on its first job after the upgrade.
-- `AgentContext` gains `documents` (the agent documents) and `responseDocuments`, and the conversation of an agent instance
-  with the `documents` feature can contain `agent_document` content blocks. A missing field binds to its empty value, so
-  state written by 8.10 loads unchanged.
+- `AgentContext` gains `documents` (the agent documents) and `responseDocuments`. A missing field binds to its empty
+  value, so state written by 8.10 loads unchanged.
 - A `ToolCall` of a stored assistant message carries `kind` and `rejection`, also in an agent instance created before 8.11
   and without the `runtimeTools` feature. `kind` is the kind of the tool the call names; a call of a tool name that is not
   offered, or of a tool of either kind whose document parameter is not the handle of a known document (only with the `documents`
@@ -416,9 +427,20 @@ of the job.
   state written by 8.10 loads unchanged. The agent never computes them again, so a custom `ConversationStore` must keep
   them: a store that drops them turns a runtime tool call or a rejected call into a process tool call that never gets a
   result. Serializing the `ToolCall` record with Jackson keeps them.
-- A stored message can hold an `AgentDocumentContent`, which a custom `ConversationStore` must keep like any other
-  content block (serializing `Content` with Jackson keeps it). What a block stands for is in the agent documents of the agent
-  context, not in the store, so code that rewrites the agent context must keep `documents` and `responseDocuments`.
+- A tool call result reads its top-level key `toolCallError` as a boolean, for a new process tool result and for a
+  result that 8.10 stored. Values that Jackson reads as a boolean, such as the strings `"true"` and `"false"` or an
+  integer, count, and `null` reads as not flagged. Other values, such as an object, a decimal number or the string
+  `"boom"`, fail the job. 8.10 kept any value of this key in `properties`. Only a custom `outputElement` of the ad-hoc
+  sub-process that holds the tools can set the key, for example with an AI Agent Task. Migration: rename the key in the
+  `outputElement`. A conversation that 8.10 stored with such a value still fails to load after the rename.
+- The conversation of an agent instance with the `documents` feature stores each document as a document marker, a plain
+  JSON object `{"type":"camunda.agenticai.documentMarker","id":"doc_…"}` (with `"delivery":"content"` for a document
+  whose content goes to the model) inside the object content of a message, at the place of the document, and an
+  incoming object whose `type` is `camunda.agenticai.documentMarker` or `camunda.agenticai.literal` wrapped in
+  `{"type":"camunda.agenticai.literal","value":…}` (`AgentDocumentMarker`, `ReservedTypeLiteral`). A custom
+  `ConversationStore` keeps them like any other object content. What a marker stands for is in the agent documents of
+  the agent context, not in the store, so code that rewrites the agent context must keep `documents` and
+  `responseDocuments`. Instances without the feature store their documents as before.
 - The assistant message in the `responseMessage` of an `AgentResponse` (`includeAssistantMessage`) also carries `kind`
   for a runtime tool call and `rejection` for a rejected call.
 - Do not rely on the JSON shape of these fields in external systems.

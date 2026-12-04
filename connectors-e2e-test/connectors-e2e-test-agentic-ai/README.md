@@ -134,6 +134,11 @@ Change the host command as follows:
 - **Prompt caching**: Bedrock prompt caching runs in its provider shard. OpenAI and Gemini prompt caching stay
   manual because their cache placement is opportunistic: unset `REAL_LLM_PROVIDER_GROUP`, provide only the
   credentials of the provider under test, and use `-Dgroups=prompt-caching`.
+- **Tool error flag**: `RealProviderToolErrorFlagE2ETestIT` uses the `core-smoke` group and runs for the Bedrock Mantle
+  row in the `bedrock` shard. The `anthropic-v2/claude-sonnet-5-5` row and the Anthropic Foundry row are manual only:
+  set `ANTHROPIC_API_KEY`, or `ANTHROPIC_FOUNDRY_API_KEY` and `ANTHROPIC_FOUNDRY_ENDPOINT`, set
+  `REAL_LLM_PROVIDER_GROUP` to `anthropic`, and run with `-Dgroups=core-smoke`. The `claude-sonnet-4-6` row and the
+  Foundry client credentials row have no capability, because they use the same converter as the rows above.
 - **Tool-result documents**: use `-Dgroups=document-tool-results` and set the credentials of the rows to
   exercise. Always set `REAL_LLM_PROVIDER_GROUP` to the intended provider group; otherwise every row whose
   credentials are available can run. With `REAL_LLM_PROVIDER_GROUP=openai`, it selects only the OpenAI document
