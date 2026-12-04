@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.a2a.client.common.sdk.http;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -58,11 +59,24 @@ class CustomJdkA2AHttpClientTest {
   }
 
   @Test
+  void defaultConstructorCreatesClientThatDoesNotFollowRedirects() throws Exception {
+    server.stubFor(
+        get(urlPathEqualTo("/resource"))
+            .willReturn(aResponse().withStatus(302).withHeader("Location", "/redirect-target")));
+    server.stubFor(get(urlPathEqualTo("/redirect-target")).willReturn(aResponse().withStatus(200)));
+
+    var response = new CustomJdkA2AHttpClient().createGet().url(serverUrl("/resource")).get();
+
+    assertThat(response.status()).isEqualTo(302);
+    server.verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
+  }
+
+  @Test
   void customHttpClientConstructorCreatesClient() {
     HttpClient httpClient =
         HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_2)
-            .followRedirects(HttpClient.Redirect.NORMAL)
+            .followRedirects(HttpClient.Redirect.NEVER)
             .build();
     var client = new CustomJdkA2AHttpClient(httpClient);
     assertThat(client.createGet()).isNotNull();
@@ -242,7 +256,7 @@ class CustomJdkA2AHttpClientTest {
     return new CustomJdkA2AHttpClient(
         HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1)
-            .followRedirects(HttpClient.Redirect.NORMAL)
+            .followRedirects(HttpClient.Redirect.NEVER)
             .build());
   }
 
