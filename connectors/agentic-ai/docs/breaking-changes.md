@@ -30,9 +30,10 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
 | [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers or the AI Agent connector functions |
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
+| [Tool call error flag](#tool-call-error-flag) | Processes on the Anthropic provider whose model reads a rejected call, a runtime tool error or a flagged process tool result |
 | [Runtime tools and tool names](#runtime-tools-and-tool-names)                | Processes with a tool element named like a runtime tool        |
 | [Model classes](#model-classes)                                              | Code that constructs or pattern-matches the model records (`AgentContext`, `ToolCall`), switches over `Content` |
-| [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks |
+| [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks, output mappings that set `toolCallError` |
 | [V1 provider configuration](#v1-provider-configuration) | Runtimes that set the switch `rewrite-v1-provider-config-to-v2`, and custom LangChain4j factories |
 
 ### Module split
@@ -313,6 +314,17 @@ bean, inject the `AgentTaskExecutionContextFactory` or `AgentSubProcessExecution
 of the job.
 `AgentConversation.nextRuntimeToolRound` takes the `AgentContext` the next round continues with as a second parameter.
 
+### Tool call error flag
+
+The agent flags the result of a rejected call and the result of a runtime tool error as a tool call error. An agent on the
+Anthropic provider (all its backends) sends these results with `is_error: true` in the `tool_result` block. A process tool
+result with the top-level key `toolCallError: true` is sent the same way. Other
+providers send the text as before. Before, no result carried `is_error`.
+
+Migration: none needed, unless an output mapping sets the top-level key `toolCallError` to a value that is not a
+boolean (see [Persisted data](#persisted-data-8-11)). A model may now treat these results as errors more clearly than
+before. The flag is stored as the key `toolCallError` of the tool call result, and an older runtime ignores it.
+
 ### Runtime tools and tool names
 
 - Agent instances created by a v2 connector from 8.11 on have the `runtimeTools` feature. Those with the
@@ -430,6 +442,12 @@ of the job.
   state written by 8.10 loads unchanged. The agent never computes them again, so a custom `ConversationStore` must keep
   them: a store that drops them turns a runtime tool call or a rejected call into a process tool call that never gets a
   result. Serializing the `ToolCall` record with Jackson keeps them.
+- A tool call result reads its top-level key `toolCallError` as a boolean, for a new process tool result and for a
+  result that 8.10 stored. Values that Jackson reads as a boolean, such as the strings `"true"` and `"false"` or an
+  integer, count, and `null` reads as not flagged. Other values, such as an object, a decimal number or the string
+  `"boom"`, fail the job. 8.10 kept any value of this key in `properties`. Only a custom `outputElement` of the ad-hoc
+  sub-process that holds the tools can set the key, for example with an AI Agent Task. Migration: rename the key in the
+  `outputElement`. A conversation that 8.10 stored with such a value still fails to load after the rename.
 - The conversation of an agent instance with the `documents` feature stores each document as a document marker, a plain
   JSON object `{"type":"camunda.agenticai.documentMarker","id":"doc_…"}` (with `"delivery":"content"` for a document
   whose content goes to the model) inside the object content of a message, at the place of the document, and an

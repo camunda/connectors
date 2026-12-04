@@ -72,10 +72,11 @@ extensionProperties = {
 `GatewayToolHandler#transformToolCallResults` returns one result for each input result, in the same order. It returns
 the results that the handler does not manage unchanged. Each result that it manages keeps the `id` of the input
 result and sets the `name` and the `content`. The built-in handlers derive it from the input result. The handler does
-not need to copy the `completedAt`, the `properties` or the `elementId`. The non-null ids of the input results must be unique.
-For each returned result whose `id` matches an input result, the registry fills the values that the handlers left
-out (`ToolCallResult#withMissingValuesFrom`): the `completedAt` of the input result when the returned result has
-none, and the `properties` of the input result, with the entries of the returned result winning on the same key. The
+not need to copy the `completedAt`, the `error` flag, the `properties` or the `elementId`. The non-null ids of the
+input results must be unique. For each returned result whose `id` matches an input result, the registry fills the values
+that the handlers left out (`ToolCallResult#withMissingValuesFrom`): the `completedAt` of the input result when the
+returned result has none, the `error` flag when the input result is flagged, and the `properties` of the input
+result, with the entries of the returned result winning on the same key. The
 registry fills a missing `elementId` from the `name`.
 
 ### Gateway Tool Handler Registry
@@ -439,7 +440,8 @@ module of the AI Agent is a small example.
 - *Failures.* A call of a tool that is not offered in the job is rejected and gets the error result "does not exist" from the
   agent; it never reaches the tool, also when a tool of that name is enabled later. A call of a tool that is no longer
   enabled when it is executed ("is not available"), a `RuntimeToolException` and `RuntimeToolResult.error` give an error
-  result the model reads.
+  result the model reads. The agent flags the result of a rejected call and each of these error results as a tool call
+  error ([ADR 023](../adr/023-flag-failed-tool-call-results.md)).
 
 **Document parameters.** A parameter that carries a document is declared with `DocumentParameter.documentSchema(...)`. The agent
 resolves it before the call: `RuntimeToolCall` holds the `AgentDocumentId` of the document, which `argumentsAs` binds to a

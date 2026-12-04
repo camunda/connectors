@@ -275,7 +275,7 @@ public class A2aStandaloneTests extends BaseAgenticAiTest {
         webhookUrl,
         extractTaskFromJsonRpc(testFileContent("travel-agent-response-working.json").get()),
         Map.of(
-            "X-HMAC-Signature", "d2515228699764ba7e6df716539d1ddabbb8cc329e99fc70448c2753cc37bd92"),
+            "X-HMAC-Signature", "0fb34bd03027f208d350d3653bb69c4e7f10b74fb629f96c98162d5bf556539b"),
         100);
 
     // Post completed state with invalid HMAC signature - should NOT activate webhook
