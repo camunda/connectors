@@ -23,8 +23,12 @@ import io.camunda.connector.api.annotation.OutboundConnector;
 import io.camunda.connector.api.outbound.OutboundConnectorFunction;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
+@ExtendWith(OutputCaptureExtension.class)
 public class McpAutoConfigurationTest {
 
   // this will need to be updated in case we support different frameworks
@@ -133,5 +137,31 @@ public class McpAutoConfigurationTest {
                     "io.camunda.agenticai:mcpclient:1",
                     "io.camunda.agenticai:mcpremoteclient:0",
                     "io.camunda.agenticai:mcpremoteclient:1"));
+  }
+
+  @Test
+  void startsAndWarnsOnceIfRemovedLangchain4jFrameworkIsConfigured(CapturedOutput output) {
+    contextRunner
+        .withPropertyValues(
+            "camunda.connector.agenticai.mcp.client.enabled=true",
+            "camunda.connector.agenticai.mcp.client.framework=langchain4j",
+            "camunda.connector.agenticai.mcp.remote-client.framework=langchain4j")
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          assertHasAllBeansOf(context, RUNTIME_MCP_CLIENT_BEANS);
+          assertHasAllBeansOf(context, REMOTE_MCP_CLIENT_BEANS);
+          assertThat(output.getOut())
+              .containsOnlyOnce(
+                  "The MCP client framework 'langchain4j' was removed, the MCP SDK is used instead. Remove the properties [camunda.connector.agenticai.mcp.client.framework, camunda.connector.agenticai.mcp.remote-client.framework].");
+        });
+  }
+
+  @Test
+  void doesNotWarnIfRemovedFrameworkIsNotConfigured(CapturedOutput output) {
+    contextRunner.run(context -> {
+      assertThat(context).hasNotFailed();
+      assertThat(output.getOut())
+          .doesNotContain("The MCP client framework 'langchain4j' was removed");
+    });
   }
 }
