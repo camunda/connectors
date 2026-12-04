@@ -168,7 +168,7 @@ class ProxySupportArchTest {
                   + " settings");
 
   @ArchTest
-  static final ArchRule GOOGLE_AUTH_CREDENTIALS_USE_THE_PROXY_AWARE_TRANSPORT =
+  static final ArchRule NO_GOOGLE_AUTH_CREDENTIALS_FROM_DEFAULT_TRANSPORT_FACTORIES =
       noClasses()
           .should()
           .callMethodWhere(CREATES_CREDENTIALS_WITH_DEFAULT_TRANSPORT)
