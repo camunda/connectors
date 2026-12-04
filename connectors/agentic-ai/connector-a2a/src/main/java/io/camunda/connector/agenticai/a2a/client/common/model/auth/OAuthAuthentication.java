@@ -11,6 +11,7 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
 import io.camunda.connector.generator.java.annotation.TemplateProperty.DropdownPropertyChoice;
 import io.camunda.connector.generator.java.annotation.TemplateProperty.PropertyType;
 import io.camunda.connector.generator.java.annotation.TemplateSubType;
+import io.camunda.connector.hostvalidator.VerifiedHost;
 import io.camunda.connector.http.client.authentication.OAuthConstants;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -26,6 +27,7 @@ public record OAuthAuthentication(
         @Pattern(
             regexp = "^(=|(http://|https://|secrets|\\{\\{).*$)",
             message = "Must be a http(s) URL")
+        @VerifiedHost(isUri = true)
         @TemplateProperty(
             group = "authentication",
             label = "OAuth 2.0 token endpoint",

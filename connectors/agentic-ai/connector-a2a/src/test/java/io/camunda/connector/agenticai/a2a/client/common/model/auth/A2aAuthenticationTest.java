@@ -78,4 +78,28 @@ class A2aAuthenticationTest {
         .extracting(violation -> violation.getPropertyPath().toString())
         .containsExactly("name");
   }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "http://127.0.0.1/token",
+        "http://localhost/token",
+        "http://10.0.0.5:8080/token",
+        "http://169.254.169.254/latest/api/token"
+      })
+  void rejectsALoopbackOrPrivateOAuthTokenEndpoint(String endpoint) {
+    assertThat(validator.validate(oauthWithEndpoint(endpoint)))
+        .extracting(violation -> violation.getPropertyPath().toString())
+        .containsExactly("oauthTokenEndpoint");
+  }
+
+  @Test
+  void acceptsAPublicOAuthTokenEndpoint() {
+    assertThat(validator.validate(oauthWithEndpoint("https://93.184.216.34/token"))).isEmpty();
+  }
+
+  private static OAuthAuthentication oauthWithEndpoint(String endpoint) {
+    return new OAuthAuthentication(
+        endpoint, "client-id", "oauth-secret", null, castToNonNull(null), null);
+  }
 }
