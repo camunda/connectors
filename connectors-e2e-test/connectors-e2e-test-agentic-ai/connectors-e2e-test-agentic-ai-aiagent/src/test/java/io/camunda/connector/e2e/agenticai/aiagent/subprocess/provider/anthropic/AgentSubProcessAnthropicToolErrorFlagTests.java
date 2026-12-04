@@ -16,7 +16,6 @@
  */
 package io.camunda.connector.e2e.agenticai.aiagent.subprocess.provider.anthropic;
 
-import static io.camunda.connector.e2e.agenticai.aiagent.fixtures.AgentTestFixtures.AI_AGENT_ELEMENT_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -27,45 +26,25 @@ import io.camunda.connector.e2e.agenticai.aiagent.wiremock.spi.ToolCallStub;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.spi.TurnStub;
 import io.camunda.connector.test.utils.annotation.SlowTest;
 import io.camunda.process.test.api.CamundaAssert;
-import io.camunda.zeebe.model.bpmn.BpmnModelInstance;
-import io.camunda.zeebe.model.bpmn.instance.AdHocSubProcess;
-import io.camunda.zeebe.model.bpmn.instance.ScriptTask;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
  * The native Anthropic provider sends {@code is_error: true} with the result of a rejected tool
  * call. The rejection is stored in one job, and the next job sends its result with the flag after
- * the process tool of the same turn completes. The process is the default one with the {@code
- * Tag_Items} tool added. The rejected call names a tool that does not exist.
+ * the process tool of the same turn completes. The rejected call names a tool that does not exist.
  */
 @SlowTest
 class AgentSubProcessAnthropicToolErrorFlagTests extends BaseAnthropicSubProcessTest {
 
-  private static final String TAG_TOOL = "Tag_Items";
-  private static final String TAG_TOOL_RESULT = "Tagged the items.";
+  private static final String PROCESS_TOOL = "SuperfluxProduct";
+  private static final String PROCESS_TOOL_RESULT = "24";
   private static final String UNKNOWN_TOOL = "Delete_Items";
-  private static final String USER_PROMPT = "Tag the items with a and b.";
-  private static final String MIXED_CALLS_TEXT = "I will tag and delete the items.";
+  private static final String USER_PROMPT = "Calculate the superflux product of 5 and 3.";
+  private static final String MIXED_CALLS_TEXT = "I will calculate and delete the items.";
   private static final String REJECTED_CALL_ID = "call_delete";
-  private static final String PROCESS_TOOL_CALL_ID = "call_tag";
-  private static final String FINAL_TEXT = "I tagged the items.";
-
-  @Override
-  protected BpmnModelInstance customizeModel(BpmnModelInstance model) {
-    final var tool = model.newInstance(ScriptTask.class, TAG_TOOL);
-    tool.setName("Tag items");
-    tool.builder()
-        .zeebeInput(
-            "=fromAi(toolCall.tags, \"The tags to add\", \"array\", {items: {type: \"string\"}})",
-            "tags")
-        .zeebeExpression("=\"%s\"".formatted(TAG_TOOL_RESULT))
-        .zeebeResultVariable("toolCallResult")
-        .documentation("Adds tags to the items");
-    final AdHocSubProcess adHocSubProcess = model.getModelElementById(AI_AGENT_ELEMENT_ID);
-    adHocSubProcess.addChildElement(tool);
-    return model;
-  }
+  private static final String PROCESS_TOOL_CALL_ID = "call_superflux";
+  private static final String FINAL_TEXT = "The superflux product of 5 and 3 is 24.";
 
   @Test
   void flagsTheResultOfARejectedCallAfterTheProcessToolOfTheSameTurnCompletes() throws Exception {
@@ -75,7 +54,7 @@ class AgentSubProcessAnthropicToolErrorFlagTests extends BaseAnthropicSubProcess
             10,
             20,
             new ToolCallStub(REJECTED_CALL_ID, UNKNOWN_TOOL, "{}"),
-            new ToolCallStub(PROCESS_TOOL_CALL_ID, TAG_TOOL, "{\"tags\": [\"a\", \"b\"]}")),
+            new ToolCallStub(PROCESS_TOOL_CALL_ID, PROCESS_TOOL, "{\"a\": 5, \"b\": 3}")),
         TurnStub.text(FINAL_TEXT, 10, 20));
     enqueueUserFeedback(userSatisfiedFeedback());
 
@@ -84,7 +63,7 @@ class AgentSubProcessAnthropicToolErrorFlagTests extends BaseAnthropicSubProcess
 
     CamundaAssert.assertThat(zeebeTest.getProcessInstanceEvent())
         .hasNoActiveIncidents()
-        .hasCompletedElement(TAG_TOOL, 1);
+        .hasCompletedElement(PROCESS_TOOL, 1);
     assertThat(userFeedbackJobWorkerCounter.get()).isEqualTo(1);
 
     final var requests = AnthropicMessagesRecordedConversation.recorded().requests();
@@ -105,6 +84,6 @@ class AgentSubProcessAnthropicToolErrorFlagTests extends BaseAnthropicSubProcess
                 REJECTED_CALL_ID,
                 "The tool '%s' does not exist.".formatted(UNKNOWN_TOOL),
                 Boolean.TRUE),
-            tuple(PROCESS_TOOL_CALL_ID, TAG_TOOL_RESULT, null));
+            tuple(PROCESS_TOOL_CALL_ID, PROCESS_TOOL_RESULT, null));
   }
 }
