@@ -123,6 +123,137 @@ class A2aAgentCardFetcherTest {
     }
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://evil.example.net/agent.json",
+        "//evil.example.net/agent.json",
+        "http:evil.example.net/agent.json",
+        "mailto:a@evil.example.net",
+        "\\\\evil.example.net\\agent.json"
+      })
+  void rejectsAnAgentCardLocationWithASchemeOrAHostBeforeAnyRequest(String location) {
+    final var request = buildConfiguration(location);
+
+    try (MockedStatic<A2A> a2aStatic = mockStatic(A2A.class)) {
+      assertThatThrownBy(() -> agentCardFetcher.fetchAgentCard(request, new NoAuthentication()))
+          .isInstanceOf(ConnectorException.class)
+          .hasMessageContaining("Agent card location")
+          .hasMessageContaining("relative");
+
+      a2aStatic.verifyNoInteractions();
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/agent.json",
+        "cards/agent.json?tenant=a",
+        "../agent.json",
+        "evil.example.net/agent.json"
+      })
+  void acceptsAnAgentCardLocationThatIsAPathRelativeToTheServerUrl(String location) {
+    final var request = buildConfiguration(location);
+
+    try (MockedStatic<A2A> a2aStatic = mockStatic(A2A.class)) {
+      a2aStatic
+          .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
+          .thenReturn(createAgentCard(null, null));
+
+      agentCardFetcher.fetchAgentCard(request, new NoAuthentication());
+
+      a2aStatic.verify(() -> A2A.getAgentCard(mockHttpClient, AGENT_URL, location, VERSION_HEADER));
+    }
+  }
+
+  @Test
+  void failsWhenTheCardDeclaresAnInterfaceOnAnUntrustedHost() {
+    final var request = buildConfiguration(castToNonNull(null));
+    final var card =
+        cardWithInterface(new AgentInterface("JSONRPC", "https://evil.example.net/a2a"));
+
+    try (MockedStatic<A2A> a2aStatic = mockStatic(A2A.class)) {
+      a2aStatic
+          .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
+          .thenReturn(card);
+
+      assertThatThrownBy(() -> agentCardFetcher.fetchAgentCardRaw(request, new NoAuthentication()))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e -> assertThat(e.getErrorCode()).isEqualTo("A2A_CLIENT_UNTRUSTED_INTERFACE_ORIGIN"));
+    }
+  }
+
+  @Test
+  void acceptsAnInterfaceOnATrustedHost() {
+    final var request =
+        new A2aConnectionConfiguration(AGENT_URL, castToNonNull(null), List.of("grpc.example.com"));
+    final var card = cardWithInterface(new AgentInterface("GRPC", "grpc.example.com:443"));
+
+    try (MockedStatic<A2A> a2aStatic = mockStatic(A2A.class)) {
+      a2aStatic
+          .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
+          .thenReturn(card);
+
+      assertThat(agentCardFetcher.fetchAgentCardRaw(request, new NoAuthentication())).isNotNull();
+    }
+  }
+
+  @Test
+  void namesTheStatusAndNoTargetWhenTheAgentCardRequestGetsARedirect() {
+    final var request = buildConfiguration(castToNonNull(null));
+    final var redirect =
+        new A2AClientHTTPError(
+            302,
+            "Failed to obtain agent card: 302",
+            "",
+            Map.of("Location", List.of("http://169.254.169.254/latest")));
+
+    try (MockedStatic<A2A> a2aStatic = mockStatic(A2A.class)) {
+      a2aStatic
+          .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
+          .thenThrow(redirect);
+
+      assertThatThrownBy(() -> agentCardFetcher.fetchAgentCard(request, new NoAuthentication()))
+          .isInstanceOf(ConnectorException.class)
+          .hasMessageContaining("HTTP 302")
+          .hasMessageContaining("follows no redirect")
+          .hasMessageNotContaining("169.254.169.254");
+    }
+  }
+
+  @Test
+  void putsNoResponseBodyIntoTheTextOfAFailedAgentCardRequest() {
+    final var request = buildConfiguration(castToNonNull(null));
+    final var failure =
+        new A2AClientHTTPError(
+            500, "Failed to obtain agent card: 500", "internal-service-secret-body", Map.of());
+
+    try (MockedStatic<A2A> a2aStatic = mockStatic(A2A.class)) {
+      a2aStatic
+          .when(() -> A2A.getAgentCard(any(A2AHttpClient.class), anyString(), any(), anyMap()))
+          .thenThrow(failure);
+
+      assertThatThrownBy(() -> agentCardFetcher.fetchAgentCard(request, new NoAuthentication()))
+          .isInstanceOf(ConnectorException.class)
+          .hasMessageNotContaining("internal-service-secret-body");
+    }
+  }
+
+  private AgentCard cardWithInterface(AgentInterface agentInterface) {
+    return AgentCard.builder()
+        .name("Travel agent")
+        .description("Helps with travel bookings")
+        .version("1.0.0")
+        .capabilities(AgentCapabilities.builder().build())
+        .defaultInputModes(DEFAULT_INPUT_MODES)
+        .defaultOutputModes(DEFAULT_OUTPUT_MODES)
+        .skills(List.of())
+        .supportedInterfaces(List.of(agentInterface))
+        .build();
+  }
+
   private A2aConnectionConfiguration buildConfiguration(String agentCardLocation) {
     return new A2aConnectionConfiguration(AGENT_URL, agentCardLocation);
   }
@@ -149,8 +280,7 @@ class A2aAgentCardFetcherTest {
                     .outputModes(skillOutputModes != null ? skillOutputModes : List.of())
                     .build()))
         .supportedInterfaces(
-            List.of(
-                new AgentInterface(TransportProtocol.JSONRPC.asString(), "http://localhost:9999")))
+            List.of(new AgentInterface(TransportProtocol.JSONRPC.asString(), AGENT_URL + "/a2a")))
         .build();
   }
 

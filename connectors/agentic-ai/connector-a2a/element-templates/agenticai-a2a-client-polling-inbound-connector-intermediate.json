@@ -81,6 +81,19 @@
     },
     "type" : "String"
   }, {
+    "id" : "data.connection.additionalTrustedHosts",
+    "label" : "Additional trusted hosts",
+    "description" : "Warning: These hosts may receive your credentials.",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "connection",
+    "binding" : {
+      "name" : "data.connection.additionalTrustedHosts",
+      "type" : "zeebe:property"
+    },
+    "tooltip" : "The client sends requests and credentials only to the host of the server URL. Use this when the Agent Card declares an interface on another host, for example <code>[\"grpc.example.com\"]</code>.",
+    "type" : "String"
+  }, {
     "id" : "internal_clientResponse",
     "label" : "A2A Client Response",
     "description" : "The response returned by the A2A client connector. Should contain a task, a message, or an agent card.",
