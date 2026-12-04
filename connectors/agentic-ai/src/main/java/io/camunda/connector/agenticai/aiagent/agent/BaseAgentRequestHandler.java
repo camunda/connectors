@@ -18,10 +18,14 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentResponse;
 import io.camunda.connector.agenticai.aiagent.model.request.MemoryConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.common.jsonschema.JsonSchemaLimits;
 import io.camunda.connector.agenticai.model.message.Message;
 import io.camunda.connector.agenticai.model.tool.ToolCallProcessVariable;
 import io.camunda.connector.agenticai.model.tool.ToolCallResult;
+import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Optional;
 import org.apache.commons.lang3.tuple.Pair;
@@ -63,6 +67,7 @@ public abstract class BaseAgentRequestHandler<C extends AgentExecutionContext, R
 
   @Override
   public R handleRequest(final C executionContext) {
+    requireResponseSchemaWithinLimits(executionContext.response());
     final var agentInitializationResult = agentInitializer.initializeAgent(executionContext);
     return switch (agentInitializationResult) {
       // directly return agent response if needed (e.g. tool discovery tool calls before calling the
@@ -90,6 +95,25 @@ public abstract class BaseAgentRequestHandler<C extends AgentExecutionContext, R
         yield handleRequest(executionContext, agentContext, toolCallResults);
       }
     };
+  }
+
+  /**
+   * @throws ConnectorException with code {@code RESPONSE_SCHEMA_INVALID} when the response JSON
+   *     schema is over the limits of {@link JsonSchemaLimits#requireWithinLimits}
+   */
+  private static void requireResponseSchemaWithinLimits(@Nullable ResponseConfiguration response) {
+    if (response == null
+        || !(response.format() instanceof JsonResponseFormatConfiguration json)
+        || json.schema() == null
+        || json.schema().isEmpty()) {
+      return;
+    }
+    try {
+      JsonSchemaLimits.requireWithinLimits("The response JSON schema", json.schema());
+    } catch (IllegalArgumentException e) {
+      throw new ConnectorException(
+          AgentErrorCodes.ERROR_CODE_RESPONSE_SCHEMA_INVALID, e.getMessage(), e);
+    }
   }
 
   private R handleRequest(

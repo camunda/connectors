@@ -39,8 +39,12 @@ import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.OutboundConnectorAgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.request.MemoryConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.MemoryStorageConfiguration.InProcessMemoryStorageConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.OutboundConnectorResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.TextResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.model.message.Message;
@@ -301,6 +305,83 @@ class OutboundConnectorAgentRequestHandlerTest {
                   .isEqualTo(
                       "Agent cannot proceed as no user message content (user message, tool call results) is left to add.");
             });
+  }
+
+  @Test
+  void failsWhenTheResponseSchemaIsOverTheLimitsBeforeTheInitialization() {
+    reset(conversationStoreRegistry);
+
+    when(agentExecutionContext.response())
+        .thenReturn(
+            new OutboundConnectorResponseConfiguration(
+                new JsonResponseFormatConfiguration(
+                    Map.of("type", "string", "description", "a".repeat(262_144)), "Response"),
+                null));
+
+    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_RESPONSE_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "The response JSON schema is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema.");
+            });
+
+    verifyNoInteractions(agentInitializer, conversationStoreRegistry, messagesHandler, framework);
+  }
+
+  @Test
+  void failsWhenTheResponseSchemaIsNestedDeeperThanTheLimitBeforeTheInitialization() {
+    reset(conversationStoreRegistry);
+
+    Map<String, Object> schema = Map.of("type", "string");
+    for (int level = 1; level < 65; level++) {
+      schema = Map.of("type", "array", "items", schema);
+    }
+    when(agentExecutionContext.response())
+        .thenReturn(
+            new OutboundConnectorResponseConfiguration(
+                new JsonResponseFormatConfiguration(schema, "Response"), null));
+
+    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_RESPONSE_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "The response JSON schema is nested deeper than 64 levels. Reduce the nesting of the schema.");
+            });
+
+    verifyNoInteractions(agentInitializer, conversationStoreRegistry, messagesHandler, framework);
+  }
+
+  @ParameterizedTest
+  @MethodSource("responseConfigurationsWithoutASchema")
+  void initializesTheAgentWhenTheResponseHasNoSchema(ResponseConfiguration response) {
+    reset(conversationStoreRegistry);
+
+    when(agentExecutionContext.response()).thenReturn(response);
+    final var agentResponse =
+        AgentResponse.builder()
+            .context(AgentContext.builder().state(AgentState.TOOL_DISCOVERY).build())
+            .build();
+    when(agentInitializer.initializeAgent(agentExecutionContext))
+        .thenReturn(new AgentResponseInitializationResult(agentResponse));
+
+    assertThat(requestHandler.handleRequest(agentExecutionContext)).isEqualTo(agentResponse);
+  }
+
+  static Stream<ResponseConfiguration> responseConfigurationsWithoutASchema() {
+    return Stream.of(
+        new OutboundConnectorResponseConfiguration(new TextResponseFormatConfiguration(true), null),
+        new OutboundConnectorResponseConfiguration(
+            new JsonResponseFormatConfiguration(null, "Response"), null),
+        new OutboundConnectorResponseConfiguration(
+            new JsonResponseFormatConfiguration(Map.of(), "Response"), null));
   }
 
   @ParameterizedTest

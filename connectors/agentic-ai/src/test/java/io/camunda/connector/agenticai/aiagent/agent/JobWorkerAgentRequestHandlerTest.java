@@ -45,11 +45,13 @@ import io.camunda.connector.agenticai.aiagent.model.AgentResponse;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.JobWorkerAgentCompletion;
 import io.camunda.connector.agenticai.aiagent.model.JobWorkerAgentExecutionContext;
+import io.camunda.connector.agenticai.aiagent.model.request.JobWorkerResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.MemoryConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.MemoryStorageConfiguration.InProcessMemoryStorageConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.model.message.Message;
@@ -117,6 +119,7 @@ class JobWorkerAgentRequestHandlerTest {
   void setUp() {
     lenient().when(job.getKey()).thenReturn(123456L);
     when(agentExecutionContext.job()).thenReturn(job);
+    lenient().when(agentExecutionContext.response()).thenReturn(null);
 
     conversationStore = spy(new InProcessConversationStore());
     doReturn(conversationStore)
@@ -409,11 +412,38 @@ class JobWorkerAgentRequestHandlerTest {
     verifyNoInteractions(framework);
   }
 
+  @Test
+  void failsWhenTheResponseSchemaIsOverTheLimitsBeforeTheInitialization() {
+    Mockito.reset(conversationStoreRegistry, agentExecutionContext);
+
+    when(agentExecutionContext.response())
+        .thenReturn(
+            new JobWorkerResponseConfiguration(
+                new JsonResponseFormatConfiguration(
+                    Map.of("type", "string", "description", "a".repeat(262_144)), "Response"),
+                null,
+                null));
+
+    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_RESPONSE_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "The response JSON schema is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema.");
+            });
+
+    verifyNoInteractions(agentInitializer, conversationStoreRegistry, messagesHandler, framework);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"getWeather", "MCP_files___read"})
   void failsWhenAStoredToolDefinitionHasAnInputSchemaOverTheLimitsBeforeTheModelCall(
       String toolName) {
     Mockito.reset(conversationStoreRegistry, agentExecutionContext);
+    when(agentExecutionContext.response()).thenReturn(null);
 
     final var context =
         INITIAL_AGENT_CONTEXT.withToolDefinitions(
