@@ -1531,24 +1531,6 @@
       }
     },
     {
-      "label": "Allow collaboration",
-      "tooltip": "Allow commits from members who can merge to the target branch",
-      "group": "operation",
-      "type": "Boolean",
-      "feel": "optional",
-      "value": "=false",
-      "binding": {
-        "type": "zeebe:input",
-        "name": "allowCollaboration"
-      },
-      "condition": {
-        "property": "reposOperation",
-        "oneOf": [
-          "createRepositoryFile"
-        ]
-      }
-    },
-    {
       "label": "Assignee IDs",
       "tooltip": "The ID of the users to assign the merge request to as an array of numbers",
       "group": "operation",
@@ -1593,23 +1575,6 @@
       "binding": {
         "type": "zeebe:input",
         "name": "labels"
-      },
-      "condition": {
-        "property": "mergeOperation",
-        "oneOf": [
-          "createMergeRequest"
-        ]
-      }
-    },
-    {
-      "label": "Milestone ID",
-      "group": "operation",
-      "type": "String",
-      "feel": "optional",
-      "optional": true,
-      "binding": {
-        "type": "zeebe:input",
-        "name": "assigneeIds"
       },
       "condition": {
         "property": "mergeOperation",
@@ -1706,7 +1671,7 @@
     },
     {
       "type": "Hidden",
-      "value": "={\"source_branch\": if sourceBranch = null then null else sourceBranch, \"target_branch\": if targetBranch = null then null else targetBranch, \"title\": if title = null then null else title, \"assignee_ids\": if assigneeIds = null then null else assigneeIds, \"description\": if description = null then null else description, \"labels\": if labels = null then null else labels, \"milestone_id\": if milestoneId = null then null else milestoneId, \"remove_source_branch\": if removeSourceBranch = null then null else removeSourceBranch, \"reviewer_ids\": if reviewerIds = null then null else reviewerIds, \"squash\": if squash = null then null else squash, \"target_project_id\": if targetProjectId = null then null else targetProjectId}",
+      "value": "={\"source_branch\": if sourceBranch = null then null else sourceBranch, \"target_branch\": if targetBranch = null then null else targetBranch, \"title\": if title = null then null else title, \"assignee_ids\": if assigneeIds = null then null else assigneeIds, \"description\": if description = null then null else description, \"labels\": if labels = null then null else labels, \"remove_source_branch\": if removeSourceBranch = null then null else removeSourceBranch, \"reviewer_ids\": if reviewerIds = null then null else reviewerIds, \"squash\": if squash = null then null else squash, \"target_project_id\": if targetProjectId = null then null else targetProjectId}",
       "binding": {
         "type": "zeebe:input",
         "name": "body"
