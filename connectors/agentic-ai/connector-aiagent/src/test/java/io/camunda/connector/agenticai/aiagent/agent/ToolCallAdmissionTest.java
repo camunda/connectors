@@ -49,6 +49,9 @@ class ToolCallAdmissionTest {
 
   private static final String BOGUS_DOC = mustBeHandle("doc");
 
+  private static final String INVALID_JSON =
+      "The arguments of this call were not a JSON object and were discarded.";
+
   private static final AgentContext WITHOUT_DOCUMENTS =
       AgentContext.empty().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS));
 
@@ -105,6 +108,48 @@ class ToolCallAdmissionTest {
             new ToolCall("x1", "acme_unknown", Map.of())
                 .withRejection("The tool 'acme_unknown' does not exist."),
             new ToolCall("p1", "getWeather", Map.of()));
+  }
+
+  @Test
+  void aRejectedCallOfAToolWithOnlyOptionalParametersStaysRejectedAndGetsTheKindOfTheTool() {
+    final var optionalOnlyTool =
+        ToolDefinition.runtime(
+            "acme_note",
+            "Note",
+            Map.of("type", "object", "properties", Map.of("text", Map.of("type", "string"))));
+    final var call = new ToolCall("r1", "acme_note", Map.of()).withRejection(INVALID_JSON);
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, List.of(optionalOnlyTool), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .singleElement()
+        .satisfies(admittedCall -> {
+          assertThat(admittedCall).isEqualTo(call.withKind(ToolKind.RUNTIME));
+          assertThat(admittedCall.resultSource()).isEqualTo(ToolCall.ResultSource.REJECTED);
+        });
+  }
+
+  @Test
+  void aRejectedCallGetsNoDocumentParameterCheck() {
+    final var call =
+        new ToolCall("p1", "upload", Map.of("doc", "bogus")).withRejection(INVALID_JSON);
+
+    final var admitted =
+        admission.admit(KNOWING_REPORT, List.of(PROCESS_UPLOAD_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  @Test
+  void aRejectedCallOfAToolThatIsNotOfferedIsRejectedForTheMissingTool() {
+    final var call = new ToolCall("x1", "acme_unknown", Map.of()).withRejection(INVALID_JSON);
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, List.of(PROCESS_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(call.withRejection("The tool 'acme_unknown' does not exist."));
   }
 
   @Test

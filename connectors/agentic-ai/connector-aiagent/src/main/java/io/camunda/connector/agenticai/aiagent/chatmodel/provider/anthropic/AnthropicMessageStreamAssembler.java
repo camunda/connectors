@@ -16,12 +16,21 @@ public interface AnthropicMessageStreamAssembler {
 
   Message assemble(StreamResponse<RawMessageStreamEvent> stream);
 
-  /** Default implementation, backed by the vendor SDK's {@link MessageAccumulator}. */
+  /**
+   * Default implementation, backed by the vendor SDK's {@link MessageAccumulator}. The input of a
+   * streamed tool use that has text, other than blank text, is in the message as that text, as a
+   * string. {@link AnthropicMessageResponseConverter} reads it as the JSON arguments of the call.
+   */
   static AnthropicMessageStreamAssembler accumulating() {
     return stream -> {
       final MessageAccumulator accumulator = MessageAccumulator.create();
-      stream.stream().forEach(accumulator::accumulate);
-      return accumulator.message();
+      final AnthropicToolInputText toolInputText = new AnthropicToolInputText();
+      stream.stream()
+          .forEach(event -> {
+            toolInputText.observe(event);
+            accumulator.accumulate(event);
+          });
+      return toolInputText.apply(accumulator.message());
     };
   }
 }

@@ -25,7 +25,7 @@ import com.openai.models.responses.ResponseUsage;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException.PartialResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.OpenAiToolCallArguments;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.ToolCallArguments;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
@@ -68,12 +68,6 @@ public class OpenAiResponsesResponseConverter {
 
   /** Phase of the answer text; only stamped for phased output, so unphased history stays as is. */
   static final String METADATA_PHASE = "phase";
-
-  private final ObjectMapper objectMapper;
-
-  public OpenAiResponsesResponseConverter(ObjectMapper objectMapper) {
-    this.objectMapper = objectMapper;
-  }
 
   public ChatResult toResult(Response response, Duration executionTime) {
     checkForFailure(response);
@@ -231,11 +225,8 @@ public class OpenAiResponsesResponseConverter {
   }
 
   private ToolCall toToolCall(ResponseFunctionToolCall functionCall) {
-    return ToolCall.builder()
-        .id(functionCall.callId())
-        .name(functionCall.name())
-        .arguments(OpenAiToolCallArguments.parse(objectMapper, functionCall.arguments()))
-        .build();
+    return ToolCallArguments.toolCall(
+        functionCall.callId(), functionCall.name(), functionCall.arguments());
   }
 
   /**
