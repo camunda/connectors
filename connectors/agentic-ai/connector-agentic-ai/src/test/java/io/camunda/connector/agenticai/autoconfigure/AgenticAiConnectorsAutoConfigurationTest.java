@@ -624,6 +624,7 @@ class AgenticAiConnectorsAutoConfigurationTest {
           super(
               mock(AgenticAiConnectorsConfigurationProperties.ChatModelProperties.class),
               mock(ChatModelHttpProxySupport.class),
+              mock(GoogleAuthHttpProxySupport.class),
               mock(ChatMessageConverter.class),
               mock(ToolSpecificationConverter.class),
               mock(JsonSchemaConverter.class));

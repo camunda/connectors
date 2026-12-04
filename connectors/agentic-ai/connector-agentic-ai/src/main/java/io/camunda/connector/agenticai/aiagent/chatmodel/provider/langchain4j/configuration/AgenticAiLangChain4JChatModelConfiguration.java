@@ -16,6 +16,7 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.fac
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.factory.OpenAiCompatibleChatModelFactory;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.jsonschema.JsonSchemaConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.tool.ToolSpecificationConverter;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties;
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -87,12 +88,14 @@ public class AgenticAiLangChain4JChatModelConfiguration {
   public GoogleVertexAiChatModelFactory langChain4JGoogleVertexAiChatModelFactory(
       AgenticAiConnectorsConfigurationProperties config,
       ChatModelHttpProxySupport chatModelHttpProxySupport,
+      GoogleAuthHttpProxySupport googleAuthHttpProxySupport,
       ChatMessageConverter chatMessageConverter,
       ToolSpecificationConverter toolSpecificationConverter,
       JsonSchemaConverter jsonSchemaConverter) {
     return new GoogleVertexAiChatModelFactory(
         config.aiagent().chatModel(),
         chatModelHttpProxySupport,
+        googleAuthHttpProxySupport,
         chatMessageConverter,
         toolSpecificationConverter,
         jsonSchemaConverter);
