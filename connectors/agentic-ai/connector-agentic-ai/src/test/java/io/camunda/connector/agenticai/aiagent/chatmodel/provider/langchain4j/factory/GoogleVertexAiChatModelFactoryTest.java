@@ -142,7 +142,11 @@ class GoogleVertexAiChatModelFactoryTest {
       final var scopedSac = mock(GoogleCredentials.class);
       when(mockedSac.createScoped("https://www.googleapis.com/auth/cloud-platform"))
           .thenReturn(scopedSac);
-      staticMockedSac.when(() -> ServiceAccountCredentials.fromStream(any())).thenReturn(mockedSac);
+      staticMockedSac
+          .when(() ->
+              ServiceAccountCredentials.fromStream(
+                  any(), any(NoRedirectHttpTransportFactory.class)))
+          .thenReturn(mockedSac);
 
       testGoogleVertexAiChatModelBuilder(
           createProviderConfig(
@@ -152,7 +156,8 @@ class GoogleVertexAiChatModelFactoryTest {
               DEFAULT_MODEL_PARAMETERS),
           builders -> verify(builders.clientBuilder).credentials(scopedSac));
 
-      staticMockedSac.verify(() -> ServiceAccountCredentials.fromStream(any()));
+      staticMockedSac.verify(() ->
+          ServiceAccountCredentials.fromStream(any(), any(NoRedirectHttpTransportFactory.class)));
     }
   }
 
