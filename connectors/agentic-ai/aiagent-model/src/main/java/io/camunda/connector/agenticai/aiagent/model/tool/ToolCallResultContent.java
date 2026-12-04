@@ -30,8 +30,8 @@ import org.jspecify.annotations.Nullable;
  * provider-specific chat model implementations) can inspect the shape of a tool result without
  * stringifying it.
  *
- * <p>{@code toolCallError} marks a result as a tool call error, which a provider with an error
- * field for tool results sends with it. A result that is not flagged writes no key.
+ * <p>{@code toolCallError} marks a result as a tool call error. A provider with an error field for
+ * tool results may send the flag in it. A result that is not flagged writes no key.
  *
  * <p><b>Backward compatibility (Camunda 8.9):</b> before this type existed, a persisted tool call
  * result was a flat JSON object matching {@link ToolCallResult} — {@code content} was a raw
