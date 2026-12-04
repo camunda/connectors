@@ -27,8 +27,6 @@ global:
     ingress:
       # The domain name under which to expose the preview environment
       domain: connectors.camunda.cloud
-    secrets:
-      name: camunda-credentials
 
   # Drives the chart's external URLs (Console links, Web Modeler websocket client).
   # external=true keeps them derived while leaving routing to the Gateway API HTTPRoutes.
@@ -49,7 +47,7 @@ global:
       admin:
         enabled: true
         secret:
-          existingSecret: camunda-credentials
+          existingSecret: identity-client-tokens
           existingSecretKey: identity-admin-client-token
       webModeler:
         redirectUrl: https://{{ include "ingress.domain" . }}/modeler
@@ -63,7 +61,7 @@ global:
       auth:
         adminUser: admin
         secret:
-          existingSecret: camunda-credentials
+          existingSecret: preview-credentials
           existingSecretKey: identity-keycloak-admin-password
 
   zeebeClusterName: zeebe-cluster
@@ -98,7 +96,7 @@ camunda-platform:
         method: oidc
         oidc:
           secret:
-            existingSecret: camunda-credentials
+            existingSecret: identity-client-tokens
             existingSecretKey: identity-connectors-client-token
     env:
       - name: JAVA_OPTS
@@ -146,7 +144,7 @@ camunda-platform:
         oidc:
           redirectUrl: https://{{ include "ingress.domain" . }}/orchestration
           secret:
-            existingSecret: camunda-credentials
+            existingSecret: identity-client-tokens
             existingSecretKey: identity-orchestration-client-token
     data:
       disk:
@@ -180,7 +178,7 @@ camunda-platform:
       enabled: true
       username: demo
       secret:
-        existingSecret: camunda-credentials
+        existingSecret: preview-credentials
         existingSecretKey: identity-firstuser-password
     resources:
       limits:
