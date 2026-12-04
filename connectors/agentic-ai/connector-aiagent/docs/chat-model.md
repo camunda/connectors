@@ -43,3 +43,12 @@ The `AgentExecutionContextFactory` bean rewrites the v1 provider configuration t
 run on the native providers. A
 `CustomProviderConfiguration` is served by a user-supplied factory, see
 [`extension-points.md`](../../docs/architecture/extension-points.md#add-an-llm-provider).
+
+## Redirects
+
+The vendor SDK clients of the Anthropic, OpenAI, Mistral and Gemini providers do not follow redirects. The
+Anthropic client has no client-level option for this, so `AnthropicChatModelFactory` adds an interceptor that turns
+off redirects for each request.
+
+The token request of a Vertex AI service account key does not follow redirects either. `GeminiChatModelFactory`
+reads the key with the transport of `NoRedirectHttpTransportFactory`.
