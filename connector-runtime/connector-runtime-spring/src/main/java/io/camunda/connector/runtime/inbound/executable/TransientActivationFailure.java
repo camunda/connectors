@@ -19,17 +19,19 @@ package io.camunda.connector.runtime.inbound.executable;
 import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.connector.runtime.core.secret.SecretReferenceResolver.SecretResolutionFailedException;
 import java.io.InterruptedIOException;
-import java.net.ConnectException;
+import java.net.SocketException;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
+import org.apache.hc.core5.http.ConnectionClosedException;
+import org.apache.hc.core5.http.NoHttpResponseException;
 
 /**
  * Tells whether an activation failed for a reason that goes away on its own: the cluster could not
  * answer for a while (for example the FEEL evaluation in {@code bindProperties} while partitions
- * have no leader), or a connection failed or timed out. A problem in the connector configuration,
- * such as an invalid FEEL expression, is not transient.
+ * have no leader), or a connection failed, was dropped or timed out. A problem in the connector
+ * configuration, such as an invalid FEEL expression, is not transient.
  */
 final class TransientActivationFailure {
 
@@ -48,9 +50,13 @@ final class TransientActivationFailure {
       if (t instanceof ClientHttpException http) {
         return RETRYABLE_HTTP_CODES.contains(http.code());
       }
-      // InterruptedIOException covers socket and connect timeouts
+      // InterruptedIOException covers socket and connect timeouts; SocketException covers a
+      // refused or reset connection; a pod shutting down closes keep-alive connections, which
+      // the HTTP client reports as ConnectionClosedException or NoHttpResponseException
       if (t instanceof InterruptedIOException
-          || t instanceof ConnectException
+          || t instanceof SocketException
+          || t instanceof ConnectionClosedException
+          || t instanceof NoHttpResponseException
           || t instanceof TimeoutException) {
         return true;
       }

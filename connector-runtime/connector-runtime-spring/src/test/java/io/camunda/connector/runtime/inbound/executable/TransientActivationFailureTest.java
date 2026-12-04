@@ -22,7 +22,10 @@ import io.camunda.client.api.command.ClientException;
 import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.connector.runtime.core.secret.SecretReferenceResolver.SecretResolutionFailedException;
 import java.net.ConnectException;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
+import org.apache.hc.core5.http.ConnectionClosedException;
+import org.apache.hc.core5.http.NoHttpResponseException;
 import org.junit.jupiter.api.Test;
 
 class TransientActivationFailureTest {
@@ -44,6 +47,24 @@ class TransientActivationFailureTest {
     assertThat(
             TransientActivationFailure.isCause(
                 wrapped(new SecretResolutionFailedException(1, "ClientException"))))
+        .isTrue();
+  }
+
+  @Test
+  void connectionDroppedByTheClusterIsTransient() {
+    assertThat(
+            TransientActivationFailure.isCause(
+                wrapped(
+                    new ClientException(
+                        new ConnectionClosedException("Connection closed by peer")))))
+        .isTrue();
+    assertThat(
+            TransientActivationFailure.isCause(
+                wrapped(new ClientException(new NoHttpResponseException("no response")))))
+        .isTrue();
+    assertThat(
+            TransientActivationFailure.isCause(
+                wrapped(new ClientException(new SocketException("Connection reset")))))
         .isTrue();
   }
 
