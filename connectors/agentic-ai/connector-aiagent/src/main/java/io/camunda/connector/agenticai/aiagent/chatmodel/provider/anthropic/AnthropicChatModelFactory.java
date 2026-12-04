@@ -12,6 +12,11 @@ import com.anthropic.bedrock.backends.BedrockMantleBackend;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.ClientOptions;
+import com.anthropic.core.RequestOptions;
+import com.anthropic.core.http.HttpClient;
+import com.anthropic.core.http.HttpRequest;
+import com.anthropic.core.http.HttpResponse;
+import com.anthropic.core.http.Interceptor;
 import com.anthropic.foundry.backends.FoundryBackend;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelFactory;
@@ -34,6 +39,7 @@ import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTok
 import java.net.URI;
 import java.time.Duration;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -108,6 +114,7 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
         };
 
     builder.timeout(timeout);
+    builder.addInterceptor(noRedirects());
 
     httpProxySupport
         .okHttpProxy(targetEndpoint)
@@ -118,6 +125,35 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
           }
         });
     return builder.build();
+  }
+
+  /**
+   * Turns off redirects in the request options of each request. The Anthropic client has no
+   * client-level redirect option.
+   */
+  private static Interceptor noRedirects() {
+    return httpClient ->
+        new HttpClient() {
+          @Override
+          public HttpResponse execute(HttpRequest request, RequestOptions requestOptions) {
+            return httpClient.execute(request, withoutRedirects(requestOptions));
+          }
+
+          @Override
+          public CompletableFuture<HttpResponse> executeAsync(
+              HttpRequest request, RequestOptions requestOptions) {
+            return httpClient.executeAsync(request, withoutRedirects(requestOptions));
+          }
+
+          @Override
+          public void close() {
+            httpClient.close();
+          }
+        };
+  }
+
+  private static RequestOptions withoutRedirects(RequestOptions requestOptions) {
+    return requestOptions.toBuilder().followRedirects(false).build();
   }
 
   /**
