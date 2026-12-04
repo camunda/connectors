@@ -189,11 +189,15 @@ public abstract class BaseAgentRequestHandler<
 
   /**
    * The definitions of the tools offered to the model in this job: the tools of the process and the
-   * enabled runtime tools.
+   * enabled runtime tools. The check of the schema limits runs before the check of the runtime tool
+   * names and the check of the document parameters.
    *
-   * @throws ConnectorException if a tool of the process has the name of an enabled runtime tool, or
-   *     if the document handling of the agent instance does not support a document parameter of an
-   *     offered tool (see {@link DocumentHandling#requireSupportedDocumentParameters})
+   * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} if the input schema of a
+   *     tool is over the limits of {@link ToolInputSchemaLimits#requireWithinLimits}, with code
+   *     {@code RUNTIME_TOOL_NAME_CONFLICT} if a tool of the process has the name of an enabled
+   *     runtime tool, or if the document handling of the agent instance does not support a document
+   *     parameter of an offered tool (see {@link
+   *     DocumentHandling#requireSupportedDocumentParameters})
    */
   private List<ToolDefinition> toolDefinitions(
       AgentExecutionContext executionContext,
@@ -202,6 +206,9 @@ public abstract class BaseAgentRequestHandler<
     final var processToolDefinitions = agentContext.toolDefinitions();
     final var runtimeToolDefinitions =
         runtimeTools.enabledDefinitions(executionContext, agentContext);
+    final var toolDefinitions =
+        Stream.concat(processToolDefinitions.stream(), runtimeToolDefinitions.stream()).toList();
+    requireToolInputSchemasWithinLimits(toolDefinitions);
     final var runtimeToolNames =
         runtimeToolDefinitions.stream().map(ToolDefinition::name).collect(Collectors.toSet());
     processToolDefinitions.stream()
@@ -214,10 +221,12 @@ public abstract class BaseAgentRequestHandler<
               "Tool name conflict: the tool '%s' of the process has the name of a runtime tool of the AI Agent. Rename the tool in the process."
                   .formatted(name));
         });
-    final var definitions =
-        Stream.concat(processToolDefinitions.stream(), runtimeToolDefinitions.stream()).toList();
-    documentHandling.requireSupportedDocumentParameters(definitions);
-    return definitions;
+    documentHandling.requireSupportedDocumentParameters(toolDefinitions);
+    return toolDefinitions;
+  }
+
+  private static void requireToolInputSchemasWithinLimits(List<ToolDefinition> toolDefinitions) {
+    toolDefinitions.forEach(ToolInputSchemaLimits::requireWithinLimits);
   }
 
   /**

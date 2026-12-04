@@ -1676,6 +1676,60 @@ class AgentSubProcessRequestHandlerTest {
     verifyNoInteractions(chatModelRegistry, chatModel, agentInputComposer);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"getWeather", "MCP_files___read"})
+  void failsWhenAStoredToolDefinitionHasAnInputSchemaOverTheLimitsBeforeTheModelCall(
+      String toolName) {
+    final var context =
+        INITIAL_AGENT_CONTEXT.withToolDefinitions(
+            List.of(
+                ToolDefinition.builder()
+                    .name(toolName)
+                    .inputSchema(Map.of("type", "object", "description", "a".repeat(262_144)))
+                    .build()));
+    when(agentInitializer.initializeAgent(agentExecutionContext))
+        .thenReturn(new ReadyToConverse(context, List.of()));
+
+    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "The input schema of the tool '%s' is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema."
+                          .formatted(toolName));
+            });
+
+    verifyNoInteractions(chatModelRegistry, chatModel, agentInputComposer);
+  }
+
+  @Test
+  void failsWhenARuntimeToolDefinitionHasAnInputSchemaOverTheLimitsBeforeTheModelCall() {
+    doReturn(
+            List.of(
+                ToolDefinition.runtime(
+                    "acme_large",
+                    null,
+                    Map.of("type", "object", "description", "a".repeat(262_144)))))
+        .when(runtimeTools)
+        .enabledDefinitions(any(), any());
+    when(agentInitializer.initializeAgent(agentExecutionContext))
+        .thenReturn(new ReadyToConverse(INITIAL_AGENT_CONTEXT, List.of()));
+
+    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+              assertThat(e.getMessage()).startsWith("The input schema of the tool 'acme_large'");
+            });
+
+    verifyNoInteractions(chatModelRegistry, chatModel, agentInputComposer);
+  }
+
   @Test
   void offersNoBuiltInDocumentToolToAnAgentThatDoesNotTrackItsDocuments() {
     mockSystemPrompt();
