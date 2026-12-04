@@ -14,7 +14,10 @@ import io.camunda.connector.http.client.client.jdk.proxy.JdkProxySelector;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.io.IOException;
+import java.net.Authenticator;
+import java.net.Authenticator.RequestorType;
 import java.net.InetSocketAddress;
+import java.net.PasswordAuthentication;
 import java.net.Proxy;
 import java.net.ProxySelector;
 import java.net.SocketAddress;
@@ -26,9 +29,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import org.apache.http.auth.AuthScope;
 import org.apache.http.auth.Credentials;
+import org.apache.http.auth.NTCredentials;
 import org.apache.http.auth.UsernamePasswordCredentials;
+import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.apache.http.impl.client.DefaultHttpClient;
-import org.apache.http.impl.client.SystemDefaultCredentialsProvider;
 import org.jspecify.annotations.Nullable;
 
 /** Provides HTTP proxy support for the token requests of google-auth-library credentials. */
@@ -54,10 +58,10 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
 
   /**
    * Returns a {@code NetHttpTransport} when no connector proxy is configured, else an Apache
-   * transport that answers proxy challenges with the configured credentials. For any other proxy,
-   * such as the JVM proxy of a scheme without a connector proxy, it uses the credentials of the JVM
-   * {@code Authenticator}. The JDK transport cannot send Basic proxy credentials on CONNECT
-   * tunnels, and the non-deprecated Apache transport is a separate artifact.
+   * transport that answers proxy challenges with the configured credentials, and the challenges of
+   * the JVM proxy of a scheme without a connector proxy with the JVM proxy credentials. The JDK
+   * transport cannot send Basic proxy credentials on CONNECT tunnels, and the non-deprecated Apache
+   * transport is a separate artifact.
    */
   @SuppressWarnings("deprecation")
   private HttpTransport createTransport() {
@@ -69,12 +73,12 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
       return new NetHttpTransport();
     }
 
-    final Set<String> selectedProxies = ConcurrentHashMap.newKeySet();
+    final Set<String> jvmProxies = ConcurrentHashMap.newKeySet();
     final var created =
         new ApacheHttpTransport.Builder()
-            .setProxySelector(new HostNameProxySelector(proxyConfiguration, selectedProxies))
+            .setProxySelector(new HostNameProxySelector(proxyConfiguration, jvmProxies))
             .build();
-    final var credentialsProvider = new ProxyCredentialsProvider(selectedProxies);
+    final var credentialsProvider = new ProxyCredentialsProvider(jvmProxies);
     proxies.stream()
         .filter(ProxyDetails::hasCredentials)
         .forEach(proxy ->
@@ -90,20 +94,59 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
   }
 
   /**
-   * Answers only the challenges of the proxies that the proxy selector returned, so the token
-   * server never gets proxy credentials.
+   * Answers proxy challenges with the configured connector proxy credentials. For a proxy that the
+   * JVM proxy settings selected, it falls back to the proxy credentials of the JVM {@code
+   * Authenticator}, then to the {@code http(s).proxyUser} and {@code http(s).proxyPassword} system
+   * properties. Neither the token server nor a connector proxy ever gets JVM credentials.
    */
-  private static final class ProxyCredentialsProvider extends SystemDefaultCredentialsProvider {
-    private final Set<String> selectedProxies;
+  private static final class ProxyCredentialsProvider extends BasicCredentialsProvider {
+    private final Set<String> jvmProxies;
 
-    ProxyCredentialsProvider(Set<String> selectedProxies) {
-      this.selectedProxies = selectedProxies;
+    ProxyCredentialsProvider(Set<String> jvmProxies) {
+      this.jvmProxies = jvmProxies;
     }
 
     @Override
     public @Nullable Credentials getCredentials(AuthScope scope) {
-      return selectedProxies.contains(address(scope.getHost(), scope.getPort()))
-          ? super.getCredentials(scope)
+      final var configured = super.getCredentials(scope);
+      if (configured != null || !jvmProxies.contains(address(scope.getHost(), scope.getPort()))) {
+        return configured;
+      }
+      var jvm =
+          Authenticator.requestPasswordAuthentication(
+              scope.getHost(),
+              null,
+              scope.getPort(),
+              "http",
+              scope.getRealm(),
+              scope.getScheme(),
+              null,
+              RequestorType.PROXY);
+      if (jvm == null) {
+        jvm = systemPropertyCredentials("http", scope);
+      }
+      if (jvm == null) {
+        jvm = systemPropertyCredentials("https", scope);
+      }
+      if (jvm == null) {
+        return null;
+      }
+      final var password = new String(jvm.getPassword());
+      return "NTLM".equalsIgnoreCase(scope.getScheme())
+          ? new NTCredentials(jvm.getUserName(), password, null, null)
+          : new UsernamePasswordCredentials(jvm.getUserName(), password);
+    }
+
+    private static @Nullable PasswordAuthentication systemPropertyCredentials(
+        String protocol, AuthScope scope) {
+      final var user = System.getProperty(protocol + ".proxyUser");
+      final var proxy =
+          System.getProperty(protocol + ".proxyHost")
+              + ":"
+              + System.getProperty(protocol + ".proxyPort");
+      return user != null && proxy.equalsIgnoreCase(scope.getHost() + ":" + scope.getPort())
+          ? new PasswordAuthentication(
+              user, System.getProperty(protocol + ".proxyPassword", "").toCharArray())
           : null;
     }
   }
@@ -111,27 +154,33 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
   /**
    * Selects the connector proxy of the scheme, and the JVM proxy settings for a scheme without one.
    * Keeps the proxy host name, because Apache HttpClient 4 looks up credentials by that name, and
-   * records the address of each selected proxy.
+   * records the address of each proxy that the JVM proxy settings selected.
    */
   private static final class HostNameProxySelector extends ProxySelector {
     private final ProxyConfiguration proxyConfiguration;
-    private final Set<String> selectedProxies;
+    private final Set<String> jvmProxies;
     private final ProxySelector delegate;
 
-    HostNameProxySelector(ProxyConfiguration proxyConfiguration, Set<String> selectedProxies) {
+    HostNameProxySelector(ProxyConfiguration proxyConfiguration, Set<String> jvmProxies) {
       this.proxyConfiguration = proxyConfiguration;
-      this.selectedProxies = selectedProxies;
+      this.jvmProxies = jvmProxies;
       this.delegate = new JdkProxySelector(proxyConfiguration);
     }
 
     @Override
     public List<Proxy> select(URI uri) {
       final var jvmDefault = ProxySelector.getDefault();
-      final var source =
-          jvmDefault != null && proxyConfiguration.getProxyDetails(uri.getScheme()).isEmpty()
-              ? jvmDefault
-              : delegate;
-      return source.select(uri).stream().map(this::unresolved).toList();
+      if (jvmDefault == null || proxyConfiguration.getProxyDetails(uri.getScheme()).isPresent()) {
+        return delegate.select(uri).stream().map(HostNameProxySelector::unresolved).toList();
+      }
+      final var selected =
+          jvmDefault.select(uri).stream().map(HostNameProxySelector::unresolved).toList();
+      selected.stream()
+          .map(Proxy::address)
+          .filter(InetSocketAddress.class::isInstance)
+          .map(InetSocketAddress.class::cast)
+          .forEach(address -> jvmProxies.add(address(address.getHostString(), address.getPort())));
+      return selected;
     }
 
     @Override
@@ -139,14 +188,12 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
       delegate.connectFailed(uri, address, failure);
     }
 
-    private Proxy unresolved(Proxy proxy) {
-      if (!(proxy.address() instanceof InetSocketAddress address)) {
-        return proxy;
-      }
-      selectedProxies.add(address(address.getHostString(), address.getPort()));
-      return new Proxy(
-          proxy.type(),
-          InetSocketAddress.createUnresolved(address.getHostString(), address.getPort()));
+    private static Proxy unresolved(Proxy proxy) {
+      return proxy.address() instanceof InetSocketAddress address
+          ? new Proxy(
+              proxy.type(),
+              InetSocketAddress.createUnresolved(address.getHostString(), address.getPort()))
+          : proxy;
     }
   }
 }

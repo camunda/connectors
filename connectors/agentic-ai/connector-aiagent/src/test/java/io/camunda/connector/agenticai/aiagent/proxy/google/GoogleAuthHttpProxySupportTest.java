@@ -32,13 +32,13 @@ class GoogleAuthHttpProxySupportTest {
 
   private static final String PROXY_AUTHORIZATION = "Basic cHJveHktdXNlcjpwcm94eS1zZWNyZXQ=";
 
-  private static final Authenticator PROXY_ONLY_AUTHENTICATOR =
+  private static final Authenticator JVM_AUTHENTICATOR =
       new Authenticator() {
         @Override
-        protected @Nullable PasswordAuthentication getPasswordAuthentication() {
+        protected PasswordAuthentication getPasswordAuthentication() {
           return getRequestorType() == RequestorType.PROXY
               ? new PasswordAuthentication("jvm-user", "jvm-secret".toCharArray())
-              : null;
+              : new PasswordAuthentication("server-user", "server-secret".toCharArray());
         }
       };
 
@@ -160,7 +160,7 @@ class GoogleAuthHttpProxySupportTest {
   }
 
   @Test
-  void answersTheJvmProxyChallengeWithTheJvmAuthenticatorCredentials() throws Exception {
+  void answersTheJvmProxyChallengeWithTheProxyCredentialsOfTheJvmAuthenticator() throws Exception {
     try (var connectorProxy = new FakeProxyServer(null, null, "{}");
         var jvmProxy = new FakeProxyServer("jvm-user", "jvm-secret", "{}")) {
       final var http = connectorProxy.toProxyConfiguration().getProxyDetails("http").orElseThrow();
@@ -174,7 +174,7 @@ class GoogleAuthHttpProxySupportTest {
           "https.proxyPort",
           String.valueOf(
               jvmProxy.toProxyConfiguration().getProxyDetails("https").orElseThrow().port()));
-      Authenticator.setDefault(PROXY_ONLY_AUTHENTICATOR);
+      Authenticator.setDefault(JVM_AUTHENTICATOR);
       try (var support = new GoogleAuthHttpProxySupport(httpOnly)) {
         get(support.httpTransportFactory().create(), "https://192.0.2.2:1/token");
 
@@ -188,6 +188,29 @@ class GoogleAuthHttpProxySupportTest {
       } finally {
         restore("https.proxyHost", previousHost);
         restore("https.proxyPort", previousPort);
+        Authenticator.setDefault(previousAuthenticator);
+      }
+    }
+  }
+
+  @Test
+  void doesNotAnswerTheChallengeOfAConnectorProxyWithoutCredentialsWithJvmCredentials()
+      throws Exception {
+    try (var connectorProxy = new FakeProxyServer("connector-user", "connector-secret", "{}")) {
+      final var port = connectorProxy.toProxyConfiguration().getProxyDetails("http").orElseThrow();
+      final ProxyConfiguration withoutCredentials =
+          scheme -> Optional.of(new ProxyDetails(scheme, port.host(), port.port(), null, null));
+      final var previousAuthenticator = Authenticator.getDefault();
+      Authenticator.setDefault(JVM_AUTHENTICATOR);
+      try (var support = new GoogleAuthHttpProxySupport(withoutCredentials)) {
+        get(support.httpTransportFactory().create(), "http://192.0.2.2:1/token");
+
+        assertThat(
+                connectorProxy.awaitRequestLineContaining(
+                    "GET http://192.0.2.2:1/token", Duration.ofSeconds(3)))
+            .isTrue();
+        assertThat(connectorProxy.lastProxyAuthorizationHeader()).isNull();
+      } finally {
         Authenticator.setDefault(previousAuthenticator);
       }
     }
@@ -208,7 +231,7 @@ class GoogleAuthHttpProxySupportTest {
         });
     server.start();
     final var previousAuthenticator = Authenticator.getDefault();
-    Authenticator.setDefault(PROXY_ONLY_AUTHENTICATOR);
+    Authenticator.setDefault(JVM_AUTHENTICATOR);
     try (var connectorProxy = new FakeProxyServer(null, null, "{}")) {
       final var https =
           connectorProxy.toProxyConfiguration().getProxyDetails("https").orElseThrow();
