@@ -4,7 +4,7 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-package io.camunda.connector.agenticai.a2a.client.common.convert;
+package io.camunda.connector.agenticai.a2a.client.common.sdk.convert;
 
 import static io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart.textPart;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,20 +12,21 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.a2a.spec.Artifact;
-import io.a2a.spec.Message;
-import io.a2a.spec.Part;
-import io.a2a.spec.Task;
-import io.a2a.spec.TaskState;
-import io.a2a.spec.TaskStatus;
-import io.a2a.spec.TextPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
+import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import org.a2aproject.sdk.spec.Artifact;
+import org.a2aproject.sdk.spec.Message;
+import org.a2aproject.sdk.spec.Part;
+import org.a2aproject.sdk.spec.Task;
+import org.a2aproject.sdk.spec.TaskState;
+import org.a2aproject.sdk.spec.TaskStatus;
+import org.a2aproject.sdk.spec.TextPart;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -54,14 +55,14 @@ class A2aSdkObjectConverterTest {
     void shouldConvertMessageWithBasicFields() {
       List<A2aPart> contents = List.of(textPart("Hello from agent"));
       Message message =
-          new Message.Builder()
+          Message.builder()
               .messageId("msg-123")
               .contextId("ctx-456")
-              .role(Message.Role.AGENT)
+              .role(Message.Role.ROLE_AGENT)
               .parts(List.of(new TextPart("Hello from agent")))
               .build();
 
-      when(partConverter.convert(message.getParts())).thenReturn(contents);
+      when(partConverter.convert(message.parts())).thenReturn(contents);
 
       A2aMessage result = converter.convert(message);
 
@@ -75,17 +76,17 @@ class A2aSdkObjectConverterTest {
     void shouldIncludeAllMessageFields() {
       List<A2aPart> contents = List.of(textPart("text"));
       Message message =
-          new Message.Builder()
+          Message.builder()
               .messageId("msg-1")
               .contextId("ctx-1")
               .taskId("task-1")
               .referenceTaskIds(List.of("ref-1", "ref-2"))
               .metadata(Map.of("key", "value"))
-              .role(Message.Role.AGENT)
+              .role(Message.Role.ROLE_AGENT)
               .parts(List.of(new TextPart("text")))
               .build();
 
-      when(partConverter.convert(message.getParts())).thenReturn(contents);
+      when(partConverter.convert(message.parts())).thenReturn(contents);
 
       A2aMessage result = converter.convert(message);
 
@@ -106,13 +107,13 @@ class A2aSdkObjectConverterTest {
     @EnumSource(
         value = TaskState.class,
         mode = EnumSource.Mode.EXCLUDE,
-        names = {"INPUT_REQUIRED", "AUTH_REQUIRED"})
+        names = {"TASK_STATE_INPUT_REQUIRED", "TASK_STATE_AUTH_REQUIRED"})
     void shouldConvertTaskWithAllSupportedStates(TaskState taskState) {
       Task task = createTask("task-" + taskState.name(), "ctx-1", taskState);
 
       A2aTask result = converter.convert(task);
 
-      assertThat(result.status().state().name()).isEqualTo(taskState.name());
+      assertThat(result.status().state()).isEqualTo(expectedState(taskState));
       assertThat(result.id()).isEqualTo("task-" + taskState.name());
       assertThat(result.contextId()).isEqualTo("ctx-1");
       assertThat(result.history()).isEmpty();
@@ -120,8 +121,8 @@ class A2aSdkObjectConverterTest {
 
     @Test
     void shouldIncludeTaskMetadata() {
-      Task task = createTask("task-1", "ctx-1", TaskState.COMPLETED);
-      when(task.getMetadata()).thenReturn(Map.of("meta-key", "meta-value"));
+      Task task = createTask("task-1", "ctx-1", TaskState.TASK_STATE_COMPLETED);
+      when(task.metadata()).thenReturn(Map.of("meta-key", "meta-value"));
 
       A2aTask result = converter.convert(task);
 
@@ -130,9 +131,9 @@ class A2aSdkObjectConverterTest {
 
     @Test
     void shouldIncludeStatusTimestamp() {
-      Task task = createTask("task-1", "ctx-1", TaskState.COMPLETED);
+      Task task = createTask("task-1", "ctx-1", TaskState.TASK_STATE_COMPLETED);
       OffsetDateTime timestamp = OffsetDateTime.now(ZoneId.systemDefault());
-      TaskStatus status = task.getStatus();
+      TaskStatus status = task.status();
       when(status.timestamp()).thenReturn(timestamp);
 
       A2aTask result = converter.convert(task);
@@ -142,7 +143,7 @@ class A2aSdkObjectConverterTest {
 
     @Test
     void shouldConvertTaskArtifacts() {
-      Task task = createTask("task-1", "ctx-1", TaskState.COMPLETED);
+      Task task = createTask("task-1", "ctx-1", TaskState.TASK_STATE_COMPLETED);
       List<Part<?>> parts = List.of(new TextPart("artifact content"));
       List<A2aPart> contents = List.of(textPart("artifact content"));
 
@@ -152,7 +153,7 @@ class A2aSdkObjectConverterTest {
       when(artifact.description()).thenReturn("Task result");
       when(artifact.metadata()).thenReturn(Map.of("type", "text"));
       when(artifact.parts()).thenReturn(parts);
-      when(task.getArtifacts()).thenReturn(List.of(artifact));
+      when(task.artifacts()).thenReturn(List.of(artifact));
 
       when(partConverter.convert(parts)).thenReturn(contents);
 
@@ -170,11 +171,11 @@ class A2aSdkObjectConverterTest {
 
     @Test
     void shouldHandleMultipleArtifacts() {
-      Task task = createTask("task-1", "ctx-1", TaskState.COMPLETED);
+      Task task = createTask("task-1", "ctx-1", TaskState.TASK_STATE_COMPLETED);
 
       Artifact artifact1 = createArtifact("art-1", "file1.txt");
       Artifact artifact2 = createArtifact("art-2", "file2.txt");
-      when(task.getArtifacts()).thenReturn(List.of(artifact1, artifact2));
+      when(task.artifacts()).thenReturn(List.of(artifact1, artifact2));
 
       List<A2aPart> contents = List.of(textPart("content"));
       when(partConverter.convert(artifact1.parts())).thenReturn(contents);
@@ -189,21 +190,21 @@ class A2aSdkObjectConverterTest {
 
     @Test
     void shouldIncludeStatusMessage() {
-      Task task = createTask("task-1", "ctx-1", TaskState.COMPLETED);
-      TaskStatus status = task.getStatus();
+      Task task = createTask("task-1", "ctx-1", TaskState.TASK_STATE_COMPLETED);
+      TaskStatus status = task.status();
 
       List<A2aPart> messageContents = List.of(textPart("Status update"));
 
       Message statusMessage =
-          new Message.Builder()
+          Message.builder()
               .messageId("status-msg-1")
               .contextId("ctx-1")
-              .role(Message.Role.AGENT)
+              .role(Message.Role.ROLE_AGENT)
               .parts(List.of(new TextPart("Status update")))
               .build();
 
       when(status.message()).thenReturn(statusMessage);
-      when(partConverter.convert(statusMessage.getParts())).thenReturn(messageContents);
+      when(partConverter.convert(statusMessage.parts())).thenReturn(messageContents);
 
       A2aTask result = converter.convert(task);
 
@@ -215,20 +216,20 @@ class A2aSdkObjectConverterTest {
 
   @Test
   void shouldConvertSingleHistoryMessage() {
-    Task task = createTask("task-h-one", "ctx-h", TaskState.COMPLETED);
+    Task task = createTask("task-h-one", "ctx-h", TaskState.TASK_STATE_COMPLETED);
 
     Message historyMessage =
-        new Message.Builder()
+        Message.builder()
             .messageId("hist-1")
             .contextId("ctx-h")
-            .taskId(task.getId())
-            .role(Message.Role.USER)
+            .taskId(task.id())
+            .role(Message.Role.ROLE_USER)
             .parts(List.of(new TextPart("History one")))
             .build();
 
     List<A2aPart> convertedContent = List.of(textPart("History one"));
-    when(partConverter.convert(historyMessage.getParts())).thenReturn(convertedContent);
-    when(task.getHistory()).thenReturn(List.of(historyMessage));
+    when(partConverter.convert(historyMessage.parts())).thenReturn(convertedContent);
+    when(task.history()).thenReturn(List.of(historyMessage));
 
     A2aTask result = converter.convert(task);
 
@@ -244,29 +245,29 @@ class A2aSdkObjectConverterTest {
 
   @Test
   void shouldConvertMultipleHistoryMessagesPreservingOrder() {
-    Task task = createTask("task-h-multi", "ctx-h", TaskState.COMPLETED);
+    Task task = createTask("task-h-multi", "ctx-h", TaskState.TASK_STATE_COMPLETED);
 
     Message m1 =
-        new Message.Builder()
+        Message.builder()
             .messageId("hist-1")
             .contextId("ctx-h")
-            .taskId(task.getId())
-            .role(Message.Role.USER)
+            .taskId(task.id())
+            .role(Message.Role.ROLE_USER)
             .parts(List.of(new TextPart("First")))
             .build();
     Message m2 =
-        new Message.Builder()
+        Message.builder()
             .messageId("hist-2")
             .contextId("ctx-h")
-            .taskId(task.getId())
-            .role(Message.Role.AGENT)
+            .taskId(task.id())
+            .role(Message.Role.ROLE_AGENT)
             .parts(List.of(new TextPart("Second")))
             .metadata(Map.of("type", "text"))
             .build();
 
-    when(partConverter.convert(m1.getParts())).thenReturn(List.of(textPart("First")));
-    when(partConverter.convert(m2.getParts())).thenReturn(List.of(textPart("Second")));
-    when(task.getHistory()).thenReturn(List.of(m1, m2));
+    when(partConverter.convert(m1.parts())).thenReturn(List.of(textPart("First")));
+    when(partConverter.convert(m2.parts())).thenReturn(List.of(textPart("Second")));
+    when(task.history()).thenReturn(List.of(m1, m2));
 
     A2aTask result = converter.convert(task);
 
@@ -296,11 +297,11 @@ class A2aSdkObjectConverterTest {
     lenient().when(status.timestamp()).thenReturn(null);
 
     Task task = mock(Task.class);
-    lenient().when(task.getId()).thenReturn(taskId);
-    lenient().when(task.getContextId()).thenReturn(contextId);
-    lenient().when(task.getStatus()).thenReturn(status);
-    lenient().when(task.getMetadata()).thenReturn(Map.of());
-    lenient().when(task.getArtifacts()).thenReturn(List.of());
+    lenient().when(task.id()).thenReturn(taskId);
+    lenient().when(task.contextId()).thenReturn(contextId);
+    lenient().when(task.status()).thenReturn(status);
+    lenient().when(task.metadata()).thenReturn(Map.of());
+    lenient().when(task.artifacts()).thenReturn(List.of());
 
     return task;
   }
@@ -311,5 +312,11 @@ class A2aSdkObjectConverterTest {
     when(artifact.name()).thenReturn(name);
     when(artifact.parts()).thenReturn(List.of(new TextPart("content")));
     return artifact;
+  }
+
+  private static A2aTaskStatus.TaskState expectedState(TaskState state) {
+    return state == TaskState.TASK_STATE_UNSPECIFIED
+        ? A2aTaskStatus.TaskState.UNKNOWN
+        : A2aTaskStatus.TaskState.valueOf(state.name().substring("TASK_STATE_".length()));
   }
 }
