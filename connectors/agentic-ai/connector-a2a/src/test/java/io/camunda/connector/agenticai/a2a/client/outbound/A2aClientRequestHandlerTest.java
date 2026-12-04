@@ -109,7 +109,7 @@ class A2aClientRequestHandlerTest {
       var data =
           new A2aRequestData(
               CONNECTION,
-              castToNonNull(null),
+              null,
               true,
               new A2aConnectorModeConfiguration.StandaloneModeConfiguration(
                   new FetchAgentCardOperationConfiguration()));

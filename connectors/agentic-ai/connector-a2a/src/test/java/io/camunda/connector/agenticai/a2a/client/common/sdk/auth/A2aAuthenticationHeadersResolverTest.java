@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BasicAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.OAuthAuthentication;
@@ -20,6 +21,8 @@ import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTok
 import io.camunda.connector.http.client.authentication.OAuthConstants;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class A2aAuthenticationHeadersResolverTest {
 
@@ -46,6 +49,17 @@ class A2aAuthenticationHeadersResolverTest {
   void encodesBasicCredentials() {
     assertThat(resolver.resolveHeaders(new BasicAuthentication("user", "secret")))
         .isEqualTo(Map.of("Authorization", "Basic dXNlcjpzZWNyZXQ="));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"a2A-vErSiOn", "CONTENT-TYPE", "authorization"})
+  void rejectsReservedApiKeyHeaderNamesWithoutDisclosingTheKey(String headerName) {
+    assertThatThrownBy(() -> resolver.resolveHeaders(new ApiKeyAuthentication(headerName, "key-1")))
+        .isInstanceOf(ConnectorException.class)
+        .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
+        .hasMessage(
+            "The API key header name is reserved. Use a name other than A2A-Version, Content-Type,"
+                + " or Authorization.");
   }
 
   @Test

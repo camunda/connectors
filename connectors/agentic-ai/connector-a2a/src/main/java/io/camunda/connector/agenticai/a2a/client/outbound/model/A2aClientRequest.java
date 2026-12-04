@@ -43,10 +43,15 @@ public record A2aClientRequest(@Valid @NotNull A2aClientRequest.A2aRequestData d
           @Nullable Boolean authenticateAgentCardRequest,
       @Valid @NotNull A2aConnectorModeConfiguration connectorMode) {
 
-    public A2aRequestData {
-      if (authentication == null) {
-        authentication = new NoAuthentication();
-      }
+    public A2aRequestData(
+        A2aConnectionConfiguration connection,
+        @Nullable A2aAuthentication authentication,
+        @Nullable Boolean authenticateAgentCardRequest,
+        A2aConnectorModeConfiguration connectorMode) {
+      this.connection = connection;
+      this.authentication = authentication == null ? new NoAuthentication() : authentication;
+      this.authenticateAgentCardRequest = authenticateAgentCardRequest;
+      this.connectorMode = connectorMode;
     }
 
     /** The authentication of the Agent Card request: none, unless the user enables it. */

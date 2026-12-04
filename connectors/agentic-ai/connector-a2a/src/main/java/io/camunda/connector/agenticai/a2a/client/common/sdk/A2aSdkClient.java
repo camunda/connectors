@@ -51,7 +51,9 @@ public class A2aSdkClient implements AutoCloseable {
     try {
       sdkClient.sendMessage(message);
     } catch (A2AClientException e) {
-      throw translate(e, ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED);
+      throw A2aAuthenticationRejection.find(e)
+          .map(rejection -> rejection.toCallException(agentCard, e))
+          .orElseGet(() -> new ConnectorException(ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED, e));
     }
   }
 
@@ -60,14 +62,8 @@ public class A2aSdkClient implements AutoCloseable {
       return sdkObjectConverter.convert(
           sdkClient.getTask(new TaskQueryParams(taskId, historyLength)));
     } catch (A2AClientException e) {
-      throw translate(e, ERROR_CODE_A2A_CLIENT_TASK_RETRIEVAL_FAILED);
+      throw new ConnectorException(ERROR_CODE_A2A_CLIENT_TASK_RETRIEVAL_FAILED, e);
     }
-  }
-
-  private ConnectorException translate(A2AClientException error, String errorCode) {
-    return A2aAuthenticationRejection.find(error)
-        .map(rejection -> rejection.toCallException(agentCard, error))
-        .orElseGet(() -> new ConnectorException(errorCode, error));
   }
 
   private Message createMessage(A2aOutgoingMessage outgoingMessage) {

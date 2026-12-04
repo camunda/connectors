@@ -23,6 +23,7 @@ import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientC
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.A2aAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BearerAuthentication;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.OAuthAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationHeadersResolver;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
@@ -30,6 +31,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObject
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.test.utils.annotation.SlowTest;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -49,6 +51,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /** Checks the credentials and the rejection handling of the HTTP transports on the wire. */
+@SlowTest
 class A2aAuthenticationOnTheWireTest {
 
   private static final Map<String, SecurityScheme> SECURITY_SCHEMES =
@@ -143,7 +146,8 @@ class A2aAuthenticationOnTheWireTest {
     status = 401;
 
     try (var client = newClient(transport, new BearerAuthentication("wrong-token"))) {
-      assertThatThrownBy(() -> client.getTask("task-1", 1))
+      assertThatThrownBy(
+              () -> client.sendMessage(new A2aOutgoingMessage("Hello", null, null, null, null)))
           .isInstanceOf(ConnectorException.class)
           .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
           .hasMessage(
@@ -151,6 +155,20 @@ class A2aAuthenticationOnTheWireTest {
                   + " security schemes: bearerAuth. Check the field 'Authentication'.")
           .message()
           .doesNotContain("wrong-token");
+    }
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = TransportProtocol.class,
+      names = {"JSONRPC", "HTTP_JSON"})
+  void reportsUnauthenticatedPollingAsATaskRetrievalFailure(TransportProtocol transport) {
+    status = 401;
+
+    try (var client = newClient(transport, new NoAuthentication())) {
+      assertThatThrownBy(() -> client.getTask("task-1", 1))
+          .isInstanceOf(ConnectorException.class)
+          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_TASK_RETRIEVAL_FAILED");
     }
   }
 
@@ -173,7 +191,8 @@ class A2aAuthenticationOnTheWireTest {
                 null,
                 castToNonNull(null),
                 null))) {
-      assertThatThrownBy(() -> client.getTask("task-1", 1))
+      assertThatThrownBy(
+              () -> client.sendMessage(new A2aOutgoingMessage("Hello", null, null, null, null)))
           .isInstanceOf(ConnectorException.class)
           .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED");
     }

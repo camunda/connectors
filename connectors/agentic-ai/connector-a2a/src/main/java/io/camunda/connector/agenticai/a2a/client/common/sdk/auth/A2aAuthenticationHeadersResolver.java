@@ -17,7 +17,9 @@ import io.camunda.connector.agenticai.a2a.client.common.model.auth.OAuthAuthenti
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.Base64Helper;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Resolves the request headers of an {@link A2aAuthentication}. Call it for each request: an OAuth
@@ -26,6 +28,8 @@ import java.util.Map;
 public class A2aAuthenticationHeadersResolver {
 
   private static final String AUTHORIZATION = "Authorization";
+  private static final Set<String> RESERVED_API_KEY_HEADERS =
+      Set.of("a2a-version", "content-type", "authorization");
 
   private final OAuthClientCredentialsTokenResolver tokenResolver;
 
@@ -37,7 +41,7 @@ public class A2aAuthenticationHeadersResolver {
    * Returns the headers that authenticate a request.
    *
    * @throws ConnectorException with code {@code A2A_CLIENT_AUTHENTICATION_FAILED} when the OAuth
-   *     2.0 token request fails
+   *     2.0 token request fails or the API key header name is reserved
    */
   public Map<String, String> resolveHeaders(A2aAuthentication authentication) {
     return switch (authentication) {
@@ -47,9 +51,19 @@ public class A2aAuthenticationHeadersResolver {
               AUTHORIZATION,
               Base64Helper.buildBasicAuthenticationHeader(basic.username(), basic.password()));
       case BearerAuthentication bearer -> Map.of(AUTHORIZATION, "Bearer " + bearer.token());
-      case ApiKeyAuthentication apiKey -> Map.of(apiKey.name(), apiKey.value());
+      case ApiKeyAuthentication apiKey -> apiKeyHeader(apiKey);
       case OAuthAuthentication oauth -> Map.of(AUTHORIZATION, "Bearer " + accessToken(oauth));
     };
+  }
+
+  private static Map<String, String> apiKeyHeader(ApiKeyAuthentication apiKey) {
+    if (RESERVED_API_KEY_HEADERS.contains(apiKey.name().toLowerCase(Locale.ROOT))) {
+      throw new ConnectorException(
+          ERROR_CODE_A2A_CLIENT_AUTHENTICATION_FAILED,
+          "The API key header name is reserved. Use a name other than A2A-Version, Content-Type,"
+              + " or Authorization.");
+    }
+    return Map.of(apiKey.name(), apiKey.value());
   }
 
   private String accessToken(OAuthAuthentication oauth) {

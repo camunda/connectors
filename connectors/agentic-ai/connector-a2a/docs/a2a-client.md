@@ -120,11 +120,11 @@ agent card request, so `A2aAgentCardFetcherImpl` adds it. JSON-RPC and REST use 
 ### A2aSdkClient (AutoCloseable)
 
 Thin wrapper around the A2A SDK `Client`:
-- `sendMessage(A2aOutgoingMessage)`: builds the SDK message and wraps `A2AClientException` in `ConnectorException`
-- `getTask(String taskId, int historyLength)`: returns an `A2aTask` and wraps `A2AClientException` in `ConnectorException`
-- An HTTP 401 or 403, or a gRPC `UNAUTHENTICATED` or `PERMISSION_DENIED`, becomes a `ConnectorException` with the code
-  `A2A_CLIENT_AUTHENTICATION_FAILED`. Its message names the security schemes of the agent card and the field
-  'Authentication'.
+- `sendMessage(A2aOutgoingMessage)`: builds the SDK message and wraps `A2AClientException` in `ConnectorException`.
+  An HTTP 401 or 403, or a gRPC `UNAUTHENTICATED` or `PERMISSION_DENIED`, becomes `A2A_CLIENT_AUTHENTICATION_FAILED`.
+  The message names the security schemes of the agent card and the field 'Authentication'.
+- `getTask(String taskId, int historyLength)`: returns an `A2aTask`. It reports SDK failures as
+  `A2A_CLIENT_TASK_RETRIEVAL_FAILED` without pointing polling users to an authentication field.
 - `close()`: shuts down the SDK client and the gRPC channels
 
 ### A2aSdkClientConfig
@@ -150,8 +150,9 @@ forced shutdown.
 
 `A2aAuthentication` (package `a2a.client.common.model.auth`) is a sealed interface with one record per scheme:
 `NoAuthentication`, `BasicAuthentication`, `BearerAuthentication`, `ApiKeyAuthentication` and `OAuthAuthentication`
-(OAuth 2.0 client credentials). The API key goes in a request header with a configurable name. `toString()` of each
-record redacts the secrets.
+(OAuth 2.0 client credentials). The API key goes in a request header with a configurable name. The names
+A2A-Version, Content-Type and Authorization are reserved, regardless of case. Each record's `toString()`
+redacts the secrets.
 
 `A2aAuthenticationHeadersResolver#resolveHeaders` turns an `A2aAuthentication` into request headers. It resolves an
 OAuth token through `OAuthClientCredentialsTokenResolver` for each request; the token resolver caches the token. A
@@ -279,13 +280,13 @@ Registers: `A2aClientWebhookExecutable` (prototype scope)
 
 From `A2aErrorCodes`:
 
-| Constant                                              | Value                                               | Context                                       |
-| ----------------------------------------------------- | --------------------------------------------------- | --------------------------------------------- |
-| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT` | `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`          | Blocking mode timeout waiting for response    |
-| `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED`   | `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED` | Failed to fetch agent card from remote server |
-| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED`           | `A2A_CLIENT_SEND_MESSAGE_FAILED`                    | Error sending message to remote agent         |
-| `ERROR_CODE_A2A_CLIENT_TASK_RETRIEVAL_FAILED`         | `A2A_CLIENT_TASK_RETRIEVAL_FAILED`                  | Error polling task status                     |
-| `ERROR_CODE_A2A_CLIENT_AUTHENTICATION_FAILED`         | `A2A_CLIENT_AUTHENTICATION_FAILED`                  | The remote agent rejected the credentials, or the OAuth token request failed |
+| Constant                                              | Value                                               | Context                                                                                            |
+| ----------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT` | `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`          | Blocking mode timeout waiting for response                                                         |
+| `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED`   | `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED` | Failed to fetch agent card from remote server                                                      |
+| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED`           | `A2A_CLIENT_SEND_MESSAGE_FAILED`                    | Error sending message to remote agent                                                              |
+| `ERROR_CODE_A2A_CLIENT_TASK_RETRIEVAL_FAILED`         | `A2A_CLIENT_TASK_RETRIEVAL_FAILED`                  | Error polling task status                                                                          |
+| `ERROR_CODE_A2A_CLIENT_AUTHENTICATION_FAILED`         | `A2A_CLIENT_AUTHENTICATION_FAILED`                  | Agent rejected an outbound request, OAuth token request failed, or API key header name is reserved |
 
 ## Key Source Files
 
