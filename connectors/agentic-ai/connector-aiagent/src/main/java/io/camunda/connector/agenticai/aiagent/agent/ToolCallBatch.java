@@ -7,11 +7,8 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
-import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
-import io.camunda.connector.api.document.Document;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.HashMap;
@@ -61,8 +58,7 @@ public record ToolCallBatch(List<ToolCall> toolCalls, Map<String, Entry> entries
                     call ->
                         new Entry(
                             ToolCallResultContent.forRejectedToolCall(call, now),
-                            List.of(),
-                            List.of(),
+                            ArrivedResultDocuments.none(),
                             List.of())));
     return new ToolCallBatch(toolCalls, rejections);
   }
@@ -103,54 +99,24 @@ public record ToolCallBatch(List<ToolCall> toolCalls, Map<String, Entry> entries
   }
 
   /**
-   * A tool call result of the batch, with the documents the agent takes from it and what the result
-   * asks of the agent. The {@link DocumentHandling} of the agent instance builds it.
+   * A tool call result of the batch, with what the agent takes from it besides its content and what
+   * the result asks of the agent. The {@link DocumentHandling} of the agent instance builds the
+   * entry when the result arrives (see {@link DocumentHandling#processToolCallEntry} and {@link
+   * DocumentHandling#runtimeToolCallEntry}).
    *
-   * @param result the result as it enters the conversation
-   * @param documents the documents the result brings into the documents of an agent instance that
-   *     tracks its documents, ingested with the call as their origin ({@link
-   *     AgentDocument#ingest}); empty for an instance that does not track its documents
-   * @param extractedDocuments the documents that follow the results next to their XML tags, for an
-   *     agent instance that does not track its documents; empty for one that tracks them
+   * @param result the result as it is stored in the conversation
+   * @param documents the documents of the result, see {@link ArrivedResultDocuments}
    * @param effects what the result asks of the agent besides its content, in the order they were
    *     added
    */
   public record Entry(
       ToolCallResultContent result,
-      List<AgentDocument> documents,
-      List<Document> extractedDocuments,
+      ArrivedResultDocuments documents,
       List<ToolCallEffect> effects) {
 
     public Entry {
       Objects.requireNonNull(result.id(), "The tool call result of an entry must have an id");
-      documents = List.copyOf(documents);
-      extractedDocuments = List.copyOf(extractedDocuments);
       effects = List.copyOf(effects);
-    }
-
-    /**
-     * The entry of a result as the process returned it, for an agent instance that does not track
-     * its documents. The documents are extracted from the result, by its gateway tool handler if it
-     * has one.
-     */
-    static Entry from(ToolCallResult result, ToolCallResultDocumentExtractor extractor) {
-      final var documents =
-          extractor.extractDocuments(List.of(result)).stream()
-              .flatMap(group -> group.documents().stream())
-              .toList();
-      return new Entry(ToolCallResultContent.from(result), List.of(), documents, List.of());
-    }
-
-    /**
-     * The entry of a result that asks something of the agent, for an agent instance that does not
-     * track its documents; the documents are the ones the generic walker finds in its content.
-     */
-    static Entry from(ToolCallResultContent result, List<ToolCallEffect> effects) {
-      return new Entry(
-          result,
-          List.of(),
-          ToolCallResultDocumentExtractor.documentsOf(result.content()),
-          effects);
     }
   }
 }

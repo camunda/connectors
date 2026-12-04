@@ -55,14 +55,14 @@ class AgentDocumentHandleTest {
 
     assertThat(json(handle))
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_0123456789ab\","
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_0123456789ab\","
                 + "\"fileName\":\"a.pdf\",\"contentType\":\"application/pdf\",\"size\":123}");
   }
 
   @Test
   void writesTheIdOnly() throws Exception {
     assertThat(json(AgentDocumentHandle.of(AgentDocumentId.of(ID))))
-        .isEqualTo("{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_0123456789ab\"}");
+        .isEqualTo("{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_0123456789ab\"}");
   }
 
   @Test
@@ -72,7 +72,7 @@ class AgentDocumentHandleTest {
 
     assertThat(json(handle))
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_0123456789ab\","
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_0123456789ab\","
                 + "\"fileName\":\"a \\\"b\\\" <c> \\\\ ä.txt\"}");
   }
 
@@ -82,7 +82,7 @@ class AgentDocumentHandleTest {
 
     assertThat(json(handle))
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_0123456789ab\",\"size\":0}");
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_0123456789ab\",\"size\":0}");
   }
 
   @Test
@@ -100,7 +100,7 @@ class AgentDocumentHandleTest {
 
     assertThat(json(AgentDocumentHandle.of(document)))
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_0123456789ab\","
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_0123456789ab\","
                 + "\"fileName\":\"a.txt\",\"contentType\":\"text/plain\"}");
   }
 
@@ -124,7 +124,7 @@ class AgentDocumentHandleTest {
   }
 
   private static AgentDocuments agentDocumentsOf(Document document, AgentDocumentOrigin origin) {
-    return AgentDocuments.empty().register(document, origin);
+    return AgentDocuments.empty().register(List.of(AgentDocument.of(document, origin)));
   }
 
   /** The text of the handle of the known document. */
@@ -173,7 +173,7 @@ class AgentDocumentHandleTest {
 
     assertThat(text)
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"fileName\":\"report.pdf\",\"contentType\":\"application/pdf\"}"
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"fileName\":\"report.pdf\",\"contentType\":\"application/pdf\"}"
                 .formatted(AgentDocumentId.of(doc)));
     assertThat(text).doesNotContain("storeId", "contentHash", "documentId", "metadata", "url");
   }
@@ -184,7 +184,7 @@ class AgentDocumentHandleTest {
 
     assertThat(text(doc))
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\"}"
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\"}"
                 .formatted(AgentDocumentId.of(doc)));
   }
 
@@ -200,7 +200,7 @@ class AgentDocumentHandleTest {
 
     assertThat(text(doc))
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"contentType\":\"text/plain\"}"
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"contentType\":\"text/plain\"}"
                 .formatted(AgentDocumentId.of(doc)));
   }
 
@@ -215,7 +215,7 @@ class AgentDocumentHandleTest {
 
     assertThat(text(doc))
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"fileName\":\"doc-1.txt\"}"
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"fileName\":\"doc-1.txt\"}"
                 .formatted(AgentDocumentId.of(doc)));
   }
 
@@ -225,7 +225,7 @@ class AgentDocumentHandleTest {
 
     assertThat(text(doc))
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"fileName\":\"report.pdf\",\"contentType\":\"application/pdf\",\"size\":48213}"
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"fileName\":\"report.pdf\",\"contentType\":\"application/pdf\",\"size\":48213}"
                 .formatted(AgentDocumentId.of(doc)));
   }
 
@@ -276,7 +276,8 @@ class AgentDocumentHandleTest {
   @Test
   void aDocumentTheAgentDoesNotKnowIsRenderedWithItsIdOnly() {
     final var id = AgentDocumentId.of("doc_000000000000");
-    final var expected = "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_000000000000\"}";
+    final var expected =
+        "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_000000000000\"}";
 
     assertThat(json(AgentDocumentHandle.of(AgentDocuments.empty(), id))).isEqualTo(expected);
     assertThat(json(AgentDocumentHandle.of(id))).isEqualTo(expected);

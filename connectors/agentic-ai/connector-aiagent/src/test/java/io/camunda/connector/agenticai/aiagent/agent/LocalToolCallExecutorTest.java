@@ -18,18 +18,22 @@ import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
+import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
 import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
@@ -62,7 +66,10 @@ class LocalToolCallExecutorTest {
           .withDocuments(
               AgentDocuments.empty()
                   .register(
-                      KNOWN_DOCUMENT, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
+                      List.of(
+                          AgentDocument.of(
+                              KNOWN_DOCUMENT,
+                              AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
 
   private static final ToolCall RUNTIME_CALL =
       new ToolCall("runtime-1", "getWeather", Map.of("city", "Berlin")).withKind(ToolKind.RUNTIME);
@@ -119,8 +126,10 @@ class LocalToolCallExecutorTest {
     verifyNoMoreInteractions(runtimeTools);
     assertThat(entries)
         .containsExactly(
-            ToolCallBatch.Entry.from(executions.get(0).toolCallResult(), List.of()),
-            ToolCallBatch.Entry.from(executions.get(1).toolCallResult(), List.of()));
+            new ToolCallBatch.Entry(
+                executions.get(0).toolCallResult(), ArrivedResultDocuments.none(), List.of()),
+            new ToolCallBatch.Entry(
+                executions.get(1).toolCallResult(), ArrivedResultDocuments.none(), List.of()));
   }
 
   @Test
@@ -138,8 +147,7 @@ class LocalToolCallExecutorTest {
         .containsExactly(
             new ToolCallBatch.Entry(
                 execution.toolCallResult(),
-                List.of(),
-                List.of(),
+                ArrivedResultDocuments.none(),
                 List.of(new ToolCallEffect.AddDocumentContent(KNOWN_ID))));
   }
 
@@ -231,7 +239,21 @@ class LocalToolCallExecutorTest {
     var entries = execute(AGENT_CONTEXT, List.of(RUNTIME_CALL));
 
     assertThat(entries)
-        .containsExactly(ToolCallBatch.Entry.from(execution.toolCallResult(), List.of()));
+        .containsExactly(
+            new ToolCallBatch.Entry(
+                execution.toolCallResult(),
+                new ArrivedResultDocuments(
+                    List.of(),
+                    List.of(
+                        TextContent.textContent(
+                            DocumentReferenceXmlTag.from(inline, "runtime-1", "getWeather")
+                                .toXml()),
+                        DocumentContent.documentContent(inline),
+                        TextContent.textContent(
+                            DocumentReferenceXmlTag.from(external, "runtime-1", "getWeather")
+                                .toXml()),
+                        DocumentContent.documentContent(external))),
+                List.of()));
   }
 
   @Test
@@ -286,7 +308,7 @@ class LocalToolCallExecutorTest {
   }
 
   @Test
-  void keepsTheEffectsOfAResultOfAnAgentThatDoesNotTrackItsDocuments() {
+  void rejectsTheEffectsOfAResultOfAnAgentThatDoesNotTrackItsDocuments() {
     var returned = createDocument("returned", "returned.txt");
     var id = AgentDocumentId.of(returned);
     var execution =
@@ -296,12 +318,10 @@ class LocalToolCallExecutorTest {
     when(runtimeTools.execute(executionContext, AGENT_CONTEXT, List.of(RUNTIME_CALL)))
         .thenReturn(List.of(execution));
 
-    var entries = execute(AGENT_CONTEXT, List.of(RUNTIME_CALL));
-
-    assertThat(entries)
-        .containsExactly(
-            ToolCallBatch.Entry.from(
-                execution.toolCallResult(), List.of(new ToolCallEffect.AddDocumentContent(id))));
+    assertThatThrownBy(() -> execute(AGENT_CONTEXT, List.of(RUNTIME_CALL)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "The runtime tool 'getWeather' refers to a document by its id, which an agent instance that does not track its documents does not support");
   }
 
   @Test
@@ -374,13 +394,24 @@ class LocalToolCallExecutorTest {
                 ToolCallResultContent.builder()
                     .id("runtime-1")
                     .name("getWeather")
-                    .content(List.of(content))
+                    .content(
+                        List.of(
+                            ObjectContent.objectContent(
+                                Map.of(
+                                    "name",
+                                    "report",
+                                    "file",
+                                    new AgentDocumentMarker(
+                                            AgentDocumentId.of(document),
+                                            DocumentDelivery.REFERENCE)
+                                        .toMap()))))
                     .completedAt(now)
                     .build(),
-                List.of(
-                    AgentDocument.of(
-                        document, AgentDocumentOrigin.toolCall("getWeather", "runtime-1"))),
-                List.of(),
+                new ArrivedResultDocuments(
+                    List.of(
+                        AgentDocument.of(
+                            document, AgentDocumentOrigin.toolCall("getWeather", "runtime-1"))),
+                    List.of()),
                 List.of()));
   }
 
@@ -407,8 +438,7 @@ class LocalToolCallExecutorTest {
                     .content(List.of(content))
                     .completedAt(now)
                     .build(),
-                List.of(),
-                List.of(),
+                ArrivedResultDocuments.none(),
                 List.of()));
   }
 }

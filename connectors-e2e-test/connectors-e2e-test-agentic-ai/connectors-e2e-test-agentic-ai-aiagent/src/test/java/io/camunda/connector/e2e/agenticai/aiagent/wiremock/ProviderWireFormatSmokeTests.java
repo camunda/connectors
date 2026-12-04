@@ -263,8 +263,8 @@ public class ProviderWireFormatSmokeTests extends BaseAgentSubProcessTest {
   }
 
   /**
-   * The answer of the load-document tool says that the content follows, and the content follows in
-   * a message of its own.
+   * The answer of the load-document tool says that the content follows and shows the handle, and
+   * the content follows in a message of its own.
    */
   private void documentOfAToolResultRequestedByTheModel() throws Exception {
     final var userPrompt = "Download the document and summarize it";
@@ -288,7 +288,7 @@ public class ProviderWireFormatSmokeTests extends BaseAgentSubProcessTest {
             new ToolCallStub(
                 "get111",
                 "c8__load_document",
-                "{\"id\": {\"type\":\"camunda.agenticai.document\",\"id\":\"@@DOC_ID_0@@\"}}")),
+                "{\"id\": {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"@@DOC_ID_0@@\"}}")),
         TurnStub.text(responseText, 11, 22));
     enqueueUserFeedback(userSatisfiedFeedback());
 
@@ -307,7 +307,7 @@ public class ProviderWireFormatSmokeTests extends BaseAgentSubProcessTest {
         ProviderWireFormatExpectedMessage.assistantWithToolCalls(
             toolCallMessage, "c8__load_document"),
         ProviderWireFormatExpectedMessage.toolCallResultMatching(
-            "get111", "The content of " + DOCUMENT_REF_REGEX + " follows in the next message\\."),
+            "get111", "The content of the document follows\\.\\s*" + HANDLE_REGEX),
         ProviderWireFormatExpectedMessage.userWithDocument(
             ToolCallResultDocumentAssertions.DOCUMENT_CONTENT_PREAMBLE, "test.jpg"));
     assertNoDocumentInternalsInLlmRequests(fixture.recordedRequests());
@@ -391,9 +391,6 @@ public class ProviderWireFormatSmokeTests extends BaseAgentSubProcessTest {
   /** The handle of a document, which the model reads as text. */
   private static final String HANDLE_REGEX =
       ToolCallResultDocumentAssertions.handleRegex("test.jpg");
-
-  /** The file name and the id of a document as the sentences about its content name it. */
-  private static final String DOCUMENT_REF_REGEX = "(?:[^()]+ \\()?doc_[0-9a-f]{12}\\)?";
 
   private static final Map<String, Object> HAIKU_SCHEMA =
       Map.of(

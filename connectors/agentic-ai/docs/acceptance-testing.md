@@ -13,14 +13,15 @@ Each test asserts the outcome it is about
 
 ## Choosing e2e vs unit tests (mandatory decision)
 
-Choose the test level before implementing each code change; an e2e test is not required for every
-change. If you add no e2e test for a change in the E2E-required list below, state the reason in the
-PR. In a stack of PRs, the reason can name the later PR that adds the e2e test. If you cannot tell
-which test level the change needs, ask the user before you write code. The examples below are
-illustrative, not exhaustive; reason from
-the principle: does correctness depend on the engine and BPMN wiring?
+Choose the test level before you implement each code change. An e2e test is only for user-facing
+behavior: a result that a process developer or operator sees through BPMN, element templates,
+process variables, incidents or the exposed API, and whose correctness depends on the engine and
+BPMN wiring. Test all other behavior without a cluster. If you add no e2e test for a change in the
+E2E-required list below, state the reason in the PR. In a stack of PRs, the reason can name the later
+PR that adds the e2e test. If you cannot tell which test level the change needs, ask the user before
+you write code. The examples below are illustrative, not exhaustive.
 
-- **E2E test required** when the change touches the distributed / BPMN contract:
+- **E2E test required** when the change alters user-facing behavior on the distributed / BPMN contract:
     - job completion semantics or ad-hoc sub-process directives
     - element activation from tool calls
     - variable flow to/from Zeebe (`toolCallResults`, `agentContext`, `toolCall`, `toolCallResult`)
@@ -31,6 +32,13 @@ the principle: does correctness depend on the engine and BPMN wiring?
 - **Tests without a cluster are sufficient** when correctness is provable without the engine:
     - prompt composition, schema generation, content/tool conversion
     - response formatting, error messages, pure transformations
+    - provider request and response mapping
+    - a refactor that does not change user-facing behavior
+- **One e2e test per user-facing scenario:** the main path, and each failure that the user sees, such
+  as an incident or an error variable. Add an e2e variant (a provider, an option, a content type)
+  only when it changes the BPMN wiring or the result that the user sees, or when the
+  [real-provider coverage](#real-provider-coverage) requires it. Test the other variants without a
+  cluster.
 
 When the change needs an e2e test, or adds or changes one, add the `e2e-tests` label to the PR. CI
 then runs all e2e modules on each push. Without the label, the e2e tests run only nightly, after the
@@ -40,29 +48,66 @@ merge.
 
 These rules apply [P4](implementation-rules.md#principles): each test protects one behavior that a
 plausible change can break. Pin the outcome the test is about ([domain rule 6](implementation-rules.md#domain-rules))
-at the level of the unit that owns it. The test level decision above stays mandatory.
+in the slice that owns it (see [Test topology](#test-topology)). The test level decision above stays
+mandatory.
 
-- **A test lives in the test of the unit that it exercises.** A test class tests the unit it is named
-  after: a domain type, a step or an adapter. Put a test of a different type into the test of that
-  type. A component test stays at its component level and tests use cases.
 - **A test that only reads back its input has no purpose.** Do not assert that an accessor returns its
   constructor argument. Test derived values, validation and decisions.
 - **Mock only I/O collaborators.** These are SPIs, stores, clients and the engine. Build records
   and domain types for real, with their constructors or builders. Test a core decision without
   mocks. Example: `AgentConversationTest`. A build check can find a mock of a record or a domain type.
+- **Assert outcomes. Verify only interactions with I/O collaborators.** Assert the returned value or state.
+  Use `verify` and `inOrder` only for calls to an external system, where domain rule 6 needs the
+  number of calls.
+
+## Simple test code
+
+These rules apply to all test code, including the e2e modules. A reader understands a test from the
+test method alone. (P4, P5)
+
+- **Arrange, act, assert.** The test method shows the input, the call and the expected outcome, in
+  this order.
+- **No logic in a test.** Write no loop, condition or computed expected value. Write the expected
+  value as a literal. For variants of one behavior, use a parameterized test.
+- **Keep test data in the test.** Build the data of one test class in that class. Add a shared
+  fixture, builder or helper only when two or more test classes use it.
+- **Group with `@Nested` by behavior.** Group the cases of a large test class by behavior, one level
+  deep. Do not group by production class. A group that needs its own setup is a separate slice: move
+  it into its own test class.
+- **No test-only abstractions.** Add no base class, JUnit extension or custom assertion for one test
+  class. Reuse the existing base classes, fixtures and assertions.
+
+## Test topology
+
+- **A unit test runs in-process.** It opens no socket and starts no server or container. Replace the I/O at the slice edge with an in-memory fake, for example the HTTP client
+  seam of a vendor SDK. A test that uses WireMock, Testcontainers or a real network connection is an
+  integration test. Mark it with `@SlowTest`, so that a build with `-Dquickly` skips it.
+- **Test a slice through its entry point.** A unit is a slice of behavior with one entry point: a
+  domain type, a step, an adapter or the public types of a package. A unit is not each class. Test
+  the classes inside a slice through its entry point. A test class is named after the entry point and
+  lives in its package. A component test stays at its component level and tests use cases.
+- **A refactor inside a slice keeps its tests green.** Build the classes inside the slice for real,
+  and replace only the I/O collaborators at its edge (see *Mock only I/O collaborators*). Then an
+  extracted helper or a moved method needs no change to the tests. A test that must change for such
+  a refactor tests a slice that is too fine.
+- **Test each behavior once, in the slice that owns it.** A component or e2e test covers the wiring
+  of its level. It does not test again the branches that a slice test proves. Overlap alone does not
+  make an existing test redundant (P4).
 - **Test shared behavior once.** In unit and component tests, test the behavior of a base class in one
   place. A flavor test covers only what the flavor changes. A PR can delete a duplicate test when it
   names the test that keeps the coverage. E2e tests cover the AI Agent Task and the AI Agent
   Sub-process separately, because their BPMN models differ.
-- **Assert outcomes. Verify only interactions with I/O collaborators.** Assert the returned value or state.
-  Use `verify` and `inOrder` only for calls to an external system, where domain rule 6 needs the
-  number of calls.
+- **One home for shared test helpers.** Put the shared test helpers of a module into its one test
+  support package, for example `testutil` in `connector-aiagent`. Do not add a second package for the
+  same purpose. The e2e modules follow the package rules in the e2e
+  [`AGENTS.md`](../../../connectors-e2e-test/connectors-e2e-test-agentic-ai/AGENTS.md#writing-tests).
 
 ## Test suites
 
 Unit and component/integration tests that do not require a Camunda cluster belong in the connector
 modules. Use JUnit 5, Mockito and AssertJ as appropriate; Spring context slice, autoconfiguration
-and WireMock tests are also valid when they exercise the relevant behavior.
+and WireMock tests are also valid when they exercise the relevant behavior. A WireMock test is an
+integration test (see [Test topology](#test-topology)).
 
 E2E tests live in `connectors-e2e-test/connectors-e2e-test-agentic-ai/`: see its
 [`AGENTS.md`](../../../connectors-e2e-test/connectors-e2e-test-agentic-ai/AGENTS.md) and the
