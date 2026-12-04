@@ -668,6 +668,247 @@
           "new": "class io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition",
           "annotation": "@io.camunda.connector.agenticai.common.annotation.AgenticAiRecord",
           "justification": "The annotation common.AgenticAiRecord moved to common.annotation.AgenticAiRecord. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.adhoctoolsschema.model.AdHocToolElementBuilder",
+          "justification": "8.10 builder of AdHocToolElement moved with it to aiagent.model.tool.AdHocToolElementBuilder. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.adhoctoolsschema.model.AdHocToolElementParameterBuilder",
+          "justification": "8.10 builder of AdHocToolElementParameter moved with it to aiagent.model.tool.AdHocToolElementParameterBuilder. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.method.returnTypeChanged",
+          "old": "method io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationContext io.camunda.connector.agenticai.aiagent.model.AgentContextBuilder.With::conversation()",
+          "new": "method io.camunda.connector.agenticai.aiagent.model.conversation.ConversationContext io.camunda.connector.agenticai.aiagent.model.AgentContextBuilder.With::conversation()",
+          "justification": "The signature uses the moved type aiagent.model.conversation.ConversationContext instead of aiagent.memory.conversation.ConversationContext. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.method.addedToInterface",
+          "new": "method io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments io.camunda.connector.agenticai.aiagent.model.AgentContextBuilder.With::documents()",
+          "justification": "New record components of AgentContext (documents, features, responseDocuments) and AgentConfiguration (documents). See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.method.addedToInterface",
+          "new": "method java.util.List<java.lang.String> io.camunda.connector.agenticai.aiagent.model.AgentContextBuilder.With::features()",
+          "justification": "New record components of AgentContext (documents, features, responseDocuments) and AgentConfiguration (documents). See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.method.addedToInterface",
+          "new": "method java.util.List<io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection> io.camunda.connector.agenticai.aiagent.model.AgentContextBuilder.With::responseDocuments()",
+          "justification": "New record components of AgentContext (documents, features, responseDocuments) and AgentConfiguration (documents). See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.method.numberOfParametersChanged",
+          "old": "method void io.camunda.connector.agenticai.aiagent.model.AgentContextBuilder::<init>(int, io.camunda.connector.agenticai.aiagent.model.AgentState, io.camunda.connector.agenticai.aiagent.model.AgentMetadata, io.camunda.connector.agenticai.aiagent.model.AgentMetrics, java.util.List<io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition>, io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationContext, java.util.Map<java.lang.String, java.lang.Object>)",
+          "new": "method void io.camunda.connector.agenticai.aiagent.model.AgentContextBuilder::<init>(int, io.camunda.connector.agenticai.aiagent.model.AgentState, io.camunda.connector.agenticai.aiagent.model.AgentMetadata, io.camunda.connector.agenticai.aiagent.model.AgentMetrics, java.util.List<io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition>, io.camunda.connector.agenticai.aiagent.model.conversation.ConversationContext, io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments, java.util.List<java.lang.String>, java.util.Map<java.lang.String, java.lang.Object>, java.util.List<io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection>)",
+          "justification": "New record components of AgentContext (documents, features, responseDocuments) and AgentConfiguration (documents). See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.method.numberOfParametersChanged",
+          "old": "method io.camunda.connector.agenticai.aiagent.model.AgentContext io.camunda.connector.agenticai.aiagent.model.AgentContextBuilder::AgentContext(int, io.camunda.connector.agenticai.aiagent.model.AgentState, io.camunda.connector.agenticai.aiagent.model.AgentMetadata, io.camunda.connector.agenticai.aiagent.model.AgentMetrics, java.util.List<io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition>, io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationContext, java.util.Map<java.lang.String, java.lang.Object>)",
+          "new": "method io.camunda.connector.agenticai.aiagent.model.AgentContext io.camunda.connector.agenticai.aiagent.model.AgentContextBuilder::AgentContext(int, io.camunda.connector.agenticai.aiagent.model.AgentState, io.camunda.connector.agenticai.aiagent.model.AgentMetadata, io.camunda.connector.agenticai.aiagent.model.AgentMetrics, java.util.List<io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition>, io.camunda.connector.agenticai.aiagent.model.conversation.ConversationContext, io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments, java.util.List<java.lang.String>, java.util.Map<java.lang.String, java.lang.Object>, java.util.List<io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection>)",
+          "justification": "New record components of AgentContext (documents, features, responseDocuments) and AgentConfiguration (documents). See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.method.returnTypeChanged",
+          "old": "method io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationContext io.camunda.connector.agenticai.aiagent.model.AgentContextBuilder::conversation()",
+          "new": "method io.camunda.connector.agenticai.aiagent.model.conversation.ConversationContext io.camunda.connector.agenticai.aiagent.model.AgentContextBuilder::conversation()",
+          "justification": "The signature uses the moved type aiagent.model.conversation.ConversationContext instead of aiagent.memory.conversation.ConversationContext. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.method.returnTypeChanged",
+          "old": "method java.lang.Long io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder.With::agentInstanceKey()",
+          "new": "method io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder.With::agentInstanceKey()",
+          "justification": "AgentMetadata.agentInstanceKey is an AgentInstanceKey instead of a Long, still persisted as a plain number. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.method.parameterTypeChanged",
+          "old": "parameter void io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder::<init>(java.lang.Long, java.lang.Long, ===java.lang.Long===, java.lang.Integer, java.util.Map<java.lang.Integer, java.lang.String>)",
+          "new": "parameter void io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder::<init>(java.lang.Long, java.lang.Long, ===io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey===, java.lang.Integer, java.util.Map<java.lang.Integer, java.lang.String>)",
+          "parameterIndex": "2",
+          "justification": "AgentMetadata.agentInstanceKey is an AgentInstanceKey instead of a Long, still persisted as a plain number. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.method.parameterTypeChanged",
+          "old": "parameter io.camunda.connector.agenticai.aiagent.model.AgentMetadata io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder::AgentMetadata(java.lang.Long, java.lang.Long, ===java.lang.Long===, java.lang.Integer, java.util.Map<java.lang.Integer, java.lang.String>)",
+          "new": "parameter io.camunda.connector.agenticai.aiagent.model.AgentMetadata io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder::AgentMetadata(java.lang.Long, java.lang.Long, ===io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey===, java.lang.Integer, java.util.Map<java.lang.Integer, java.lang.String>)",
+          "parameterIndex": "2",
+          "justification": "AgentMetadata.agentInstanceKey is an AgentInstanceKey instead of a Long, still persisted as a plain number. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.method.returnTypeChanged",
+          "old": "method java.lang.Long io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder::agentInstanceKey()",
+          "new": "method io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder::agentInstanceKey()",
+          "justification": "AgentMetadata.agentInstanceKey is an AgentInstanceKey instead of a Long, still persisted as a plain number. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.method.parameterTypeChanged",
+          "old": "parameter io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder::agentInstanceKey(===java.lang.Long===)",
+          "new": "parameter io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder io.camunda.connector.agenticai.aiagent.model.AgentMetadataBuilder::agentInstanceKey(===io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey===)",
+          "parameterIndex": "0",
+          "justification": "AgentMetadata.agentInstanceKey is an AgentInstanceKey instead of a Long, still persisted as a plain number. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.method.addedToInterface",
+          "new": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolKind io.camunda.connector.agenticai.aiagent.model.tool.ToolCallBuilder.With::kind()",
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind). The constructors with three or four arguments for ToolCall and three for ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.method.addedToInterface",
+          "new": "method java.lang.String io.camunda.connector.agenticai.aiagent.model.tool.ToolCallBuilder.With::rejection()",
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind). The constructors with three or four arguments for ToolCall and three for ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.method.numberOfParametersChanged",
+          "old": "method void io.camunda.connector.agenticai.aiagent.model.tool.ToolCallBuilder::<init>(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, java.util.Map<java.lang.String, java.lang.Object>)",
+          "new": "method void io.camunda.connector.agenticai.aiagent.model.tool.ToolCallBuilder::<init>(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, java.util.Map<java.lang.String, java.lang.Object>, io.camunda.connector.agenticai.aiagent.model.tool.ToolKind, java.lang.String)",
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind). The constructors with three or four arguments for ToolCall and three for ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.method.numberOfParametersChanged",
+          "old": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolCall io.camunda.connector.agenticai.aiagent.model.tool.ToolCallBuilder::ToolCall(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, java.util.Map<java.lang.String, java.lang.Object>)",
+          "new": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolCall io.camunda.connector.agenticai.aiagent.model.tool.ToolCallBuilder::ToolCall(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, java.util.Map<java.lang.String, java.lang.Object>, io.camunda.connector.agenticai.aiagent.model.tool.ToolKind, java.lang.String)",
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind). The constructors with three or four arguments for ToolCall and three for ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder.With::completedAt()",
+          "new": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder.With::completedAt()",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonDeserialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeDeserializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeDeserializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder.With::completedAt()",
+          "new": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder.With::completedAt()",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonSerialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeSerializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeSerializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "parameter void io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder::<init>(java.lang.String, java.lang.String, java.lang.String, java.lang.Object, ===java.time.OffsetDateTime===, java.util.Map<java.lang.String, java.lang.Object>)",
+          "new": "parameter void io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder::<init>(java.lang.String, java.lang.String, java.lang.String, java.lang.Object, ===java.time.OffsetDateTime===, java.util.Map<java.lang.String, java.lang.Object>)",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonDeserialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeDeserializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeDeserializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "parameter void io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder::<init>(java.lang.String, java.lang.String, java.lang.String, java.lang.Object, ===java.time.OffsetDateTime===, java.util.Map<java.lang.String, java.lang.Object>)",
+          "new": "parameter void io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder::<init>(java.lang.String, java.lang.String, java.lang.String, java.lang.Object, ===java.time.OffsetDateTime===, java.util.Map<java.lang.String, java.lang.Object>)",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonSerialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeSerializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeSerializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder::completedAt()",
+          "new": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder::completedAt()",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonDeserialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeDeserializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeDeserializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder::completedAt()",
+          "new": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultBuilder::completedAt()",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonSerialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeSerializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeSerializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder.With::completedAt()",
+          "new": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder.With::completedAt()",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonDeserialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeDeserializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeDeserializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder.With::completedAt()",
+          "new": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder.With::completedAt()",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonSerialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeSerializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeSerializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "parameter void io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder::<init>(java.lang.String, java.lang.String, java.util.List<io.camunda.connector.agenticai.aiagent.model.message.content.Content>, java.lang.String, ===java.time.OffsetDateTime===, java.util.Map<java.lang.String, java.lang.Object>)",
+          "new": "parameter void io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder::<init>(java.lang.String, java.lang.String, java.util.List<io.camunda.connector.agenticai.aiagent.model.message.content.Content>, java.lang.String, ===java.time.OffsetDateTime===, java.util.Map<java.lang.String, java.lang.Object>)",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonDeserialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeDeserializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeDeserializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "parameter void io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder::<init>(java.lang.String, java.lang.String, java.util.List<io.camunda.connector.agenticai.aiagent.model.message.content.Content>, java.lang.String, ===java.time.OffsetDateTime===, java.util.Map<java.lang.String, java.lang.Object>)",
+          "new": "parameter void io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder::<init>(java.lang.String, java.lang.String, java.util.List<io.camunda.connector.agenticai.aiagent.model.message.content.Content>, java.lang.String, ===java.time.OffsetDateTime===, java.util.Map<java.lang.String, java.lang.Object>)",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonSerialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeSerializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeSerializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder::completedAt()",
+          "new": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder::completedAt()",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonDeserialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeDeserializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeDeserializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.annotation.attributeValueChanged",
+          "old": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder::completedAt()",
+          "new": "method java.time.OffsetDateTime io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContentBuilder::completedAt()",
+          "annotationType": "com.fasterxml.jackson.databind.annotation.JsonSerialize",
+          "attribute": "using",
+          "oldValue": "io.camunda.connector.agenticai.common.util.FeelOffsetDateTimeSerializer.class",
+          "newValue": "io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeSerializer.class",
+          "justification": "The Jackson (de)serializers common.util.FeelOffsetDateTime* moved to common.json. The JSON is unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.method.addedToInterface",
+          "new": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolKind io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder.With::kind()",
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind). The constructors with three or four arguments for ToolCall and three for ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.method.numberOfParametersChanged",
+          "old": "method void io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::<init>(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>)",
+          "new": "method void io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::<init>(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, io.camunda.connector.agenticai.aiagent.model.tool.ToolKind)",
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind). The constructors with three or four arguments for ToolCall and three for ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.method.numberOfParametersChanged",
+          "old": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::ToolDefinition(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>)",
+          "new": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::ToolDefinition(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, io.camunda.connector.agenticai.aiagent.model.tool.ToolKind)",
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind). The constructors with three or four arguments for ToolCall and three for ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
         }
       ]
     }
