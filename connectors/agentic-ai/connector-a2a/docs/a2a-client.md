@@ -65,8 +65,6 @@ A2aResult (sealed interface, discriminated by "kind")
 `REJECTED`, `UNKNOWN`. `Role` enum: `USER`, `AGENT`, `UNKNOWN`. A state or role that the connector does not know,
 including the protocol value `UNSPECIFIED`, maps to `UNKNOWN`.
 
-`A2aSecurityScheme` is discriminated by `type`: `http`, `apiKey`, `oauth2`, `openIdConnect`, `mutualTLS`.
-
 ### Parts
 
 `A2aPart` is discriminated by `type`:
