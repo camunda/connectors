@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 
 class ToolCallResultContentTest {
 
@@ -37,6 +39,7 @@ class ToolCallResultContentTest {
               .elementId("search-element")
               .content("Found 3 items")
               .completedAt(completedAt)
+              .error(true)
               .properties(Map.of("custom", "value"))
               .build();
 
@@ -46,8 +49,64 @@ class ToolCallResultContentTest {
       assertThat(result.name()).isEqualTo("search");
       assertThat(result.elementId()).isEqualTo("search-element");
       assertThat(result.completedAt()).isEqualTo(completedAt);
+      assertThat(result.error()).isTrue();
       assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
       assertThat(result.content()).containsExactly(TextContent.textContent("Found 3 items"));
+    }
+  }
+
+  @Nested
+  class ToolCallError {
+
+    private final ToolCallResultContent unflagged =
+        ToolCallResultContent.builder()
+            .id("call-1")
+            .content(List.of(TextContent.textContent("x")))
+            .build();
+
+    @Test
+    void anUnflaggedResultWritesNoKeyAndAFlaggedResultRoundTrips() throws Exception {
+      ToolCallResultContent flagged = unflagged.withError(true);
+
+      String flaggedJson = objectMapper.writeValueAsString(flagged);
+
+      JSONAssert.assertEquals(
+          "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}]}",
+          objectMapper.writeValueAsString(unflagged),
+          JSONCompareMode.STRICT);
+      JSONAssert.assertEquals(
+          "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}],"
+              + "\"toolCallError\":true}",
+          flaggedJson,
+          JSONCompareMode.STRICT);
+      assertThat(objectMapper.readValue(flaggedJson, ToolCallResultContent.class))
+          .isEqualTo(flagged);
+    }
+
+    @Test
+    void theKeyBindsToTheFlagAndNotToTheProperties() throws Exception {
+      String json =
+          """
+          {"id": "call-1", "content": [{"type": "text", "text": "x"}], "toolCallError": true}
+          """;
+
+      ToolCallResultContent result = objectMapper.readValue(json, ToolCallResultContent.class);
+
+      assertThat(result.error()).isTrue();
+      assertThat(result.properties()).isEmpty();
+    }
+
+    @Test
+    void theErrorKeyBindsToThePropertiesAndNotToTheFlag() throws Exception {
+      String json =
+          """
+          {"id": "call-1", "content": [{"type": "text", "text": "x"}], "error": true}
+          """;
+
+      ToolCallResultContent result = objectMapper.readValue(json, ToolCallResultContent.class);
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEqualTo(Map.of("error", true));
     }
   }
 
@@ -69,6 +128,7 @@ class ToolCallResultContentTest {
                   .content(
                       List.of(TextContent.textContent("The tool 'acme_unknown' does not exist.")))
                   .completedAt(completedAt)
+                  .error(true)
                   .build());
     }
 

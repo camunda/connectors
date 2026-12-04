@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.model.tool;
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
@@ -28,6 +29,10 @@ import org.jspecify.annotations.Nullable;
  * this type carries a structured {@link Content} list so later stages (capability-aware routing,
  * provider-specific chat model implementations) can inspect the shape of a tool result without
  * stringifying it.
+ *
+ * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
+ * toolCallError}, only when it is true. A provider with an error field for tool results may send
+ * the flag in it.
  *
  * <p><b>Backward compatibility (Camunda 8.9):</b> before this type existed, a persisted tool call
  * result was a flat JSON object matching {@link ToolCallResult} — {@code content} was a raw
@@ -52,6 +57,7 @@ public record ToolCallResultContent(
         @JsonSerialize(using = FeelOffsetDateTimeSerializer.class)
         @JsonDeserialize(using = FeelOffsetDateTimeDeserializer.class)
         OffsetDateTime completedAt,
+    @JsonProperty("toolCallError") @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean error,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter @JsonAnyGetter
         Map<String, Object> properties)
     implements ToolCallResultContentBuilder.With {
@@ -61,7 +67,7 @@ public record ToolCallResultContent(
   }
 
   /**
-   * The tool call result of a rejected call: its rejection as text.
+   * The tool call result of a rejected call: its rejection as text, flagged as a tool call error.
    *
    * @throws IllegalArgumentException if the call is not rejected
    */
@@ -76,6 +82,7 @@ public record ToolCallResultContent(
         .name(toolCall.name())
         .content(Content.blocksOf(toolCall.rejection()))
         .completedAt(completedAt)
+        .error(true)
         .build();
   }
 
@@ -90,6 +97,7 @@ public record ToolCallResultContent(
         .name(result.name())
         .elementId(result.elementId())
         .completedAt(result.completedAt())
+        .error(result.error())
         .properties(result.properties())
         .content(Content.blocksOf(result.content()))
         .build();

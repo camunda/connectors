@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -75,6 +76,24 @@ class ToolCallBatchTest {
     assertThat(batch.entriesById().get("rejected-runtime")).isNotNull();
     assertThat(batch.entriesById().get("rejected-runtime").result().content())
         .containsExactly(textContent("The call is not allowed."));
+  }
+
+  @Test
+  void aRejectedCallHasAFlaggedResultAndAnUnansweredCallNone() {
+    var rejectedCall =
+        new ToolCall("rejected", "unknownTool", Map.of())
+            .withRejection("The tool 'unknownTool' does not exist.");
+    var rejectedRuntimeCall =
+        new ToolCall("rejected-runtime", "acme_lookup", Map.of())
+            .withKind(ToolKind.RUNTIME)
+            .withRejection("The call is not allowed.");
+
+    var batch = ToolCallBatch.of(List.of(FIRST_CALL, rejectedCall, rejectedRuntimeCall));
+
+    assertThat(batch.entriesById().values())
+        .extracting(entry -> entry.result().id(), entry -> entry.result().error())
+        .containsExactlyInAnyOrder(tuple("rejected", true), tuple("rejected-runtime", true));
+    assertThat(batch.unanswered()).containsExactly(FIRST_CALL);
   }
 
   @Test

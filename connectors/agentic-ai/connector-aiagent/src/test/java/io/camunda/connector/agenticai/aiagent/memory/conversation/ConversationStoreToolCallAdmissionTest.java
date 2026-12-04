@@ -141,6 +141,7 @@ public abstract class ConversationStoreToolCallAdmissionTest {
             null,
             "Sunny",
             OffsetDateTime.now(ZoneId.systemDefault()),
+            false,
             Map.of());
     final var lookupResult =
         new ToolCallResult(
@@ -149,6 +150,7 @@ public abstract class ConversationStoreToolCallAdmissionTest {
             null,
             "Customer 42",
             OffsetDateTime.now(ZoneId.systemDefault()),
+            false,
             Map.of());
 
     final var composition =

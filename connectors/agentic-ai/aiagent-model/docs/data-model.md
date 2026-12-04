@@ -114,6 +114,17 @@ into plain JSON values (maps, lists, strings, numbers, booleans) when the tool r
 also those in a record, as they are. The documents of the result are found in plain JSON values, and the object is the
 one a later job reads from the conversation.
 
+**Tool call error flag.** The boolean component `error` of `ToolCallResult` and `ToolCallResultContent` marks a
+result as a tool call error. The agent sets it on the result of a rejected call and on the result of a runtime tool error,
+and does not set it on the result of a process tool or of a cancelled call. A process tool result with the top-level key
+`toolCallError: true` is flagged too. `ToolCallResultContent.from` and `ToolCallResult#withMissingValuesFrom` carry the
+flag. It is stored as the top-level key `toolCallError` of the result, written only when it is `true`, so the
+in-process, Camunda document and AWS AgentCore stores keep it, and an older result without it reads as not flagged.
+Values that Jackson reads as a boolean, such as the strings `"true"` and `"false"` or an integer, count, and `null`
+reads as not flagged. Other values, such as an object, a decimal number or the string `"boom"`, fail the load of the
+result. See
+[ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md).
+
 The sealed `Content` model gained two additive members alongside the existing `TextContent` /
 `DocumentContent` / `ObjectContent`:
 - **`ReasoningContent`** — an opaque provider reasoning payload (`provider`, `payload`, `text`,

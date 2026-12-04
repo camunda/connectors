@@ -44,8 +44,8 @@ public record ToolCallBatch(List<ToolCall> toolCalls, Map<String, Entry> entries
 
   /**
    * A batch of the calls of an assistant message. A rejected call has its result from the start:
-   * its rejection, decided when the call was admitted. A rejection is a text of the agent and holds
-   * no document. Every other call is unanswered.
+   * its rejection, flagged as a tool call error, decided when the call was admitted. A rejection is
+   * a text of the agent and holds no document. Every other call is unanswered.
    */
   public static ToolCallBatch of(List<ToolCall> toolCalls) {
     final var now = OffsetDateTime.now(ZoneId.systemDefault());
