@@ -74,7 +74,7 @@ class ProxyRoutingTest {
   @BeforeEach
   void startProxy() throws IOException {
     clearJvmProxyProperties();
-    proxy = new RecordingProxy();
+    proxy = RecordingProxy.start();
   }
 
   @AfterEach
@@ -99,16 +99,18 @@ class ProxyRoutingTest {
     return request;
   }
 
-  private void withProxyEnv(ThrowingRunnable test, String... extra) throws Exception {
+  private void withProxyEnv(ThrowingRunnable test) throws Exception {
+    withProxyEnv(test, Map.of());
+  }
+
+  private void withProxyEnv(ThrowingRunnable test, Map<String, String> extra) throws Exception {
     EnvironmentVariables env =
         new EnvironmentVariables()
             .set("CONNECTOR_HTTP_PROXY_HOST", "localhost")
             .set("CONNECTOR_HTTP_PROXY_PORT", String.valueOf(proxy.port()))
             .set("CONNECTOR_HTTPS_PROXY_HOST", "localhost")
             .set("CONNECTOR_HTTPS_PROXY_PORT", String.valueOf(proxy.port()));
-    for (int i = 0; i < extra.length; i += 2) {
-      env.set(extra[i], extra[i + 1]);
-    }
+    extra.forEach(env::set);
     restoreSystemProperties(() -> env.execute(test));
   }
 
@@ -126,8 +128,7 @@ class ProxyRoutingTest {
           assertThat(proxy.requestLines())
               .containsExactly("GET http://" + metadataHost + METADATA_TOKEN_PATH + " HTTP/1.1");
         },
-        "CONNECTOR_HTTP_NON_PROXY_HOSTS",
-        "localhost|*.camunda.io");
+        Map.of("CONNECTOR_HTTP_NON_PROXY_HOSTS", "localhost|*.camunda.io"));
   }
 
   @Test
@@ -166,8 +167,7 @@ class ProxyRoutingTest {
           assertThat(proxy.requestLines()).isEmpty();
           verify(getRequestedFor(urlEqualTo("/direct")));
         },
-        "CONNECTOR_HTTP_NON_PROXY_HOSTS",
-        "localhost");
+        Map.of("CONNECTOR_HTTP_NON_PROXY_HOSTS", "localhost"));
   }
 
   @Test
@@ -227,8 +227,7 @@ class ProxyRoutingTest {
             assertThat(System.getProperty(property)).as(property).isNull();
           }
         },
-        "CONNECTOR_HTTP_NON_PROXY_HOSTS",
-        "localhost");
+        Map.of("CONNECTOR_HTTP_NON_PROXY_HOSTS", "localhost"));
   }
 
   @Test
@@ -279,12 +278,15 @@ class ProxyRoutingTest {
     private final ServerSocket serverSocket =
         new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
     private final List<String> requests = new CopyOnWriteArrayList<>();
-    private final Thread acceptor;
 
-    RecordingProxy() throws IOException {
-      acceptor = new Thread(this::acceptLoop, "recording-proxy");
+    private RecordingProxy() throws IOException {}
+
+    static RecordingProxy start() throws IOException {
+      RecordingProxy proxy = new RecordingProxy();
+      Thread acceptor = new Thread(proxy::acceptLoop, "recording-proxy");
       acceptor.setDaemon(true);
       acceptor.start();
+      return proxy;
     }
 
     int port() {
@@ -310,16 +312,22 @@ class ProxyRoutingTest {
     }
 
     private void handle(Socket socket) throws IOException {
-      var in =
-          new BufferedReader(
-              new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+      try (var in =
+              new BufferedReader(
+                  new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+          OutputStream out = socket.getOutputStream()) {
+        handle(in, out);
+      }
+    }
+
+    private void handle(BufferedReader in, OutputStream out) throws IOException {
       StringBuilder request = new StringBuilder();
       int contentLength = 0;
       String line;
       while ((line = in.readLine()) != null && !line.isEmpty()) {
         request.append(line).append('\n');
         if (line.toLowerCase().startsWith("content-length:")) {
-          contentLength = Integer.parseInt(line.substring(15).trim());
+          contentLength = parseContentLength(line.substring(15).trim());
         }
       }
       for (int i = 0; i < contentLength; i++) {
@@ -337,9 +345,16 @@ class ProxyRoutingTest {
                 + "\r\nConnection: close\r\n\r\n"
                 + body;
       }
-      OutputStream out = socket.getOutputStream();
       out.write(response.getBytes(StandardCharsets.UTF_8));
       out.flush();
+    }
+
+    private static int parseContentLength(String value) {
+      try {
+        return Integer.parseInt(value);
+      } catch (NumberFormatException e) {
+        return 0;
+      }
     }
 
     @Override
