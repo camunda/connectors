@@ -25,6 +25,7 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.too
 import io.camunda.connector.agenticai.aiagent.model.request.v1.GoogleVertexAiProviderConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.v1.GoogleVertexAiProviderConfiguration.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
 import io.camunda.connector.agenticai.aiagent.model.request.v1.GoogleVertexAiProviderConfiguration.GoogleVertexAiConnection;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.api.error.ConnectorInputException;
 import java.io.ByteArrayInputStream;
@@ -49,16 +50,19 @@ public class GoogleVertexAiChatModelFactory
 
   private final ChatModelProperties config;
   private final ChatModelHttpProxySupport proxySupport;
+  private final GoogleAuthHttpProxySupport googleAuthHttpProxySupport;
 
   public GoogleVertexAiChatModelFactory(
       ChatModelProperties config,
       ChatModelHttpProxySupport proxySupport,
+      GoogleAuthHttpProxySupport googleAuthHttpProxySupport,
       ChatMessageConverter chatMessageConverter,
       ToolSpecificationConverter toolSpecificationConverter,
       JsonSchemaConverter jsonSchemaConverter) {
     super(chatMessageConverter, toolSpecificationConverter, jsonSchemaConverter);
     this.config = config;
     this.proxySupport = proxySupport;
+    this.googleAuthHttpProxySupport = googleAuthHttpProxySupport;
   }
 
   @Override
@@ -162,7 +166,8 @@ public class GoogleVertexAiChatModelFactory
       // application default credentials it resolves itself and passes these through verbatim,
       // so without this the token request fails with invalid_scope.
       return ServiceAccountCredentials.fromStream(
-              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)))
+              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)),
+              googleAuthHttpProxySupport.httpTransportFactory())
           .createScoped(GOOGLE_CLOUD_PLATFORM_SCOPE);
     } catch (IOException e) {
       LOGGER.error("Failed to parse service account credentials", e);

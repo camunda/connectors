@@ -44,7 +44,9 @@ import io.camunda.connector.agenticai.aiagent.model.request.v1.GoogleVertexAiPro
 import io.camunda.connector.agenticai.aiagent.model.request.v1.GoogleVertexAiProviderConfiguration.GoogleVertexAiModel;
 import io.camunda.connector.agenticai.aiagent.model.request.v1.GoogleVertexAiProviderConfiguration.GoogleVertexAiModel.GoogleVertexAiModelParameters;
 import io.camunda.connector.agenticai.aiagent.model.request.v1.shared.TimeoutConfiguration;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -80,6 +82,7 @@ class GoogleVertexAiChatModelFactoryTest {
       new GoogleVertexAiChatModelFactory(
           createDefaultChatModelProperties(),
           proxySupport,
+          new GoogleAuthHttpProxySupport(ProxyConfiguration.NONE),
           mock(ChatMessageConverter.class),
           mock(ToolSpecificationConverter.class),
           mock(JsonSchemaConverter.class));
@@ -138,7 +141,9 @@ class GoogleVertexAiChatModelFactoryTest {
       final var scopedSac = mock(GoogleCredentials.class);
       when(mockedSac.createScoped("https://www.googleapis.com/auth/cloud-platform"))
           .thenReturn(scopedSac);
-      staticMockedSac.when(() -> ServiceAccountCredentials.fromStream(any())).thenReturn(mockedSac);
+      staticMockedSac
+          .when(() -> ServiceAccountCredentials.fromStream(any(), any()))
+          .thenReturn(mockedSac);
 
       testGoogleVertexAiChatModelBuilder(
           createProviderConfig(
@@ -148,7 +153,7 @@ class GoogleVertexAiChatModelFactoryTest {
               DEFAULT_MODEL_PARAMETERS),
           builders -> verify(builders.clientBuilder).credentials(scopedSac));
 
-      staticMockedSac.verify(() -> ServiceAccountCredentials.fromStream(any()));
+      staticMockedSac.verify(() -> ServiceAccountCredentials.fromStream(any(), any()));
     }
   }
 
