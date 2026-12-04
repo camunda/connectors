@@ -104,10 +104,16 @@ public abstract class BaseAgentRequestHandler<
     };
   }
 
+  /**
+   * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} when the input schema of
+   *     a tool of the agent context is over the limits of {@link
+   *     ToolInputSchemaLimits#requireWithinLimits}
+   */
   private R converse(
       final C executionContext,
       final AgentContext agentContext,
       final List<ToolCallResult> toolCallResults) {
+    agentContext.toolDefinitions().forEach(ToolInputSchemaLimits::requireWithinLimits);
     final var store =
         conversationStoreRegistry.getConversationStore(executionContext, agentContext);
 
