@@ -6,6 +6,8 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
+
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
@@ -26,7 +28,7 @@ class A2aAgentCardFetcherClientTest {
           "GET http://192.0.2.1:1/.well-known/agent-card.json",
           () ->
               fetcher.fetchAgentCardRaw(
-                  new A2aConnectionConfiguration("http://192.0.2.1:1", null)));
+                  new A2aConnectionConfiguration("http://192.0.2.1:1", castToNonNull(null))));
     }
   }
 }

@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client.framework.mcpsdk;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -50,9 +51,10 @@ class McpSdkClientFactoryProxyTest {
                             Map.of(),
                             NO_AUTHENTICATION,
                             Duration.ofSeconds(1)),
-                        null))) {
+                        castToNonNull(null)))) {
       fakeProxy.assertRoutes(
-          requestLine, () -> client.listTools(AllowDenyList.allowingEverything(), null));
+          requestLine,
+          () -> client.listTools(AllowDenyList.allowingEverything(), castToNonNull(null)));
     }
   }
 
@@ -65,7 +67,7 @@ class McpSdkClientFactoryProxyTest {
                     "client-id",
                     configuration(
                         McpClientType.SSE,
-                        null,
+                        castToNonNull(null),
                         new SseHttpMcpClientTransportConfiguration(
                             "http://192.0.2.1:1/sse",
                             Map.of(),
@@ -73,7 +75,7 @@ class McpSdkClientFactoryProxyTest {
                             Duration.ofSeconds(1))))) {
       fakeProxy.assertRoutes(
           "http://192.0.2.1:1/sse",
-          () -> client.listTools(AllowDenyList.allowingEverything(), null));
+          () -> client.listTools(AllowDenyList.allowingEverything(), castToNonNull(null)));
     }
   }
 

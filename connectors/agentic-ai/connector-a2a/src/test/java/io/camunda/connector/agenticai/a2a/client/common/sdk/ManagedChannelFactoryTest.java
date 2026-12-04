@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -240,7 +241,8 @@ class ManagedChannelFactoryTest {
 
   @Test
   void proxyDetectorUsesTheHttpsProxyWhenTlsIsEnabled() throws Exception {
-    final var detector = captureProxyDetector(true, proxyFor("https", null, null));
+    final var detector =
+        captureProxyDetector(true, proxyFor("https", castToNonNull(null), castToNonNull(null)));
 
     final var proxied =
         (HttpConnectProxiedSocketAddress)
@@ -259,12 +261,14 @@ class ManagedChannelFactoryTest {
 
   static Stream<Arguments> proxiesWithoutOneForTheSchemeOfTheChannel() {
     return Stream.of(
-        Arguments.of(true, proxyFor("http", null, null)), Arguments.of(false, NO_PROXY));
+        Arguments.of(true, proxyFor("http", castToNonNull(null), castToNonNull(null))),
+        Arguments.of(false, NO_PROXY));
   }
 
   @Test
   void proxyDetectorResolvesTheProxyAddress() throws Exception {
-    final var detector = captureProxyDetector(false, proxyFor("http", null, null));
+    final var detector =
+        captureProxyDetector(false, proxyFor("http", castToNonNull(null), castToNonNull(null)));
 
     final var proxied =
         (HttpConnectProxiedSocketAddress)
@@ -293,7 +297,8 @@ class ManagedChannelFactoryTest {
     final var previous = System.getProperty("http.nonProxyHosts");
     System.setProperty("http.nonProxyHosts", "*.internal.example.com");
     try {
-      final var detector = captureProxyDetector(false, proxyFor("http", null, null));
+      final var detector =
+          captureProxyDetector(false, proxyFor("http", castToNonNull(null), castToNonNull(null)));
 
       assertThat(
               detector.proxyFor(
