@@ -364,8 +364,540 @@
       } ]
     }
   },
+  "updatePaths" : [ {
+    "templateId" : "io.camunda.connectors.agenticai.aiagent.jobworker.v1",
+    "message" : "Migration to the AI Agent v2 template is available.",
+    "changes" : "- Most settings migrate automatically, including authentication, models, prompts, and shared settings.\n- Review Anthropic endpoints after migration.\n- If an older Task prompt was stored as plain text, wrap it in a FEEL string (=\"...\") after migration.\n- Make the v2 worker available and deploy a new process version. Keep v1 workers for existing definitions and instances.\n- Test the agent and consult the [upgrade guide](https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-upgrade/).",
+    "hints" : [ {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.type"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.type"
+      },
+      "values" : {
+        "azureOpenAi" : "openai",
+        "openaiCompatible" : "openai",
+        "google-vertex-ai" : "google-gemini"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.type"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.api.type"
+      },
+      "values" : {
+        "*" : "completions"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.type"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.type"
+      },
+      "values" : {
+        "openai" : "openai-api",
+        "azureOpenAi" : "foundry",
+        "openaiCompatible" : "custom"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.type"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.backend.type"
+      },
+      "values" : {
+        "*" : "google-vertex-ai"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.type"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.anthropic.model.parameters.promptCaching.enabled"
+      },
+      "values" : {
+        "*" : "=false"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.type"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.bedrock.model.parameters.promptCaching.enabled"
+      },
+      "values" : {
+        "*" : "=false"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.type"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "data.documents.references"
+      },
+      "values" : {
+        "*" : "=false"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.anthropic.endpoint"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.anthropic.backend.type"
+      },
+      "values" : {
+        "*" : "custom"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.anthropic.endpoint"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.anthropic.backend.custom.endpoint"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.anthropic.authentication.apiKey"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.anthropic.backend.anthropic.apiKey"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.anthropic.authentication.apiKey"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.anthropic.backend.custom.authentication.type"
+      },
+      "values" : {
+        "*" : "apiKey"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.anthropic.authentication.apiKey"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.anthropic.backend.custom.authentication.apiKey"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.authentication.apiKey"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.openai.apiKey"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.authentication.organizationId"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.openai.organizationId"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.authentication.projectId"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.openai.projectId"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.endpoint"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.foundry.endpoint"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.authentication.type"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.foundry.authentication.type"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.authentication.apiKey"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.foundry.authentication.apiKey"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.authentication.clientId"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.foundry.authentication.clientId"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.authentication.clientSecret"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.foundry.authentication.clientSecret"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.authentication.tenantId"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.foundry.authentication.tenantId"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.authentication.authorityHost"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.foundry.authentication.authorityHost"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.timeouts.timeout"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.timeouts.timeout"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.model.deploymentName"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.model.model"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openaiCompatible.endpoint"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.custom.endpoint"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openaiCompatible.authentication.apiKey"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.custom.authentication.type"
+      },
+      "values" : {
+        "*" : "apiKey"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openaiCompatible.authentication.apiKey"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.custom.authentication.apiKey"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openaiCompatible.headers"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.custom.headers"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openaiCompatible.queryParameters"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.custom.queryParameters"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openaiCompatible.timeouts.timeout"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.timeouts.timeout"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openaiCompatible.model.model"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.model.model"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openaiCompatible.model.parameters.customParameters"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.backend.custom.bodyProperties"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.model.parameters.maxCompletionTokens"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.api.completions.maxCompletionTokens"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.model.parameters.temperature"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.api.completions.temperature"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.model.parameters.topP"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.api.completions.topP"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openaiCompatible.model.parameters.maxCompletionTokens"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.api.completions.maxCompletionTokens"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openaiCompatible.model.parameters.temperature"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.api.completions.temperature"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openaiCompatible.model.parameters.topP"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.api.completions.topP"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.model.parameters.maxTokens"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.api.completions.maxCompletionTokens"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.model.parameters.temperature"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.api.completions.temperature"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.azureOpenAi.model.parameters.topP"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.api.completions.topP"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleVertexAi.projectId"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.backend.googleVertexAi.projectId"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleVertexAi.region"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.backend.googleVertexAi.region"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleVertexAi.endpoint"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.backend.googleVertexAi.endpoint"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleVertexAi.authentication.type"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.backend.googleVertexAi.authentication.type"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleVertexAi.authentication.jsonKey"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.backend.googleVertexAi.authentication.jsonKey"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleVertexAi.timeouts.timeout"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.timeouts.timeout"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleVertexAi.model.model"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.model.model"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleVertexAi.model.parameters.maxOutputTokens"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.model.parameters.maxTokens"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleVertexAi.model.parameters.temperature"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.model.parameters.temperature"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleVertexAi.model.parameters.topP"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.model.parameters.topP"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleVertexAi.model.parameters.topK"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.googleGemini.model.parameters.topK"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "data.systemPrompt.prompt"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "data.systemPrompt.prompt"
+      }
+    } ]
+  }, {
+    "beforeVersion" : 5,
+    "hints" : [ {
+      "from" : {
+        "type" : "zeebe:input",
+        "name" : "provider.type"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "data.documents.references"
+      },
+      "values" : {
+        "*" : "=false"
+      }
+    } ]
+  } ],
   "documentationRef" : "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-subprocess/",
-  "version" : 5,
+  "version" : 6,
   "category" : {
     "id" : "aiTools",
     "name" : "AI Tools"
@@ -4822,7 +5354,7 @@
     "id" : "version",
     "label" : "Version",
     "description" : "Version of the element template",
-    "value" : "5",
+    "value" : "6",
     "group" : "connector",
     "binding" : {
       "key" : "elementTemplateVersion",
