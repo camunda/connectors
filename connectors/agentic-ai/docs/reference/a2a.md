@@ -76,6 +76,8 @@ becomes a single tool the LLM can send messages to. A2A supports multi-turn conv
 - Receives push notifications from A2A servers
 - HMAC signature verification for security
 
+The A2A HTTP client of the outbound and polling connectors does not follow redirects.
+
 ---
 
 <a id="4-package-structure"></a>

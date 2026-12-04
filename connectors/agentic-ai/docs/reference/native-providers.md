@@ -26,6 +26,12 @@ them separately, and some leave thinking tokens out of the output count. Each pr
 has a **Token usage** table that shows which provider fields each bucket is computed from, and what
 those fields contain.
 
+## Redirects
+
+The Anthropic, OpenAI, Gemini and Mistral clients do not follow HTTP redirects. A redirect response
+fails the model call. The access token request of a Gemini service account key does not follow
+redirects either.
+
 ## Anthropic
 
 One wire format (the Messages API), so a single backend axis covers everything: `AnthropicBackend`
