@@ -129,6 +129,12 @@ class A2aSdkObjectConverterTest {
     }
 
     @Test
+    void roleTableCoversEverySdkRole() {
+      assertThat(roleTable().map(args -> args.get()[0]))
+          .containsAll(List.of(Message.Role.values()));
+    }
+
+    @Test
     void shouldPassThroughMessageExtensions() {
       Message message =
           Message.builder()
@@ -172,6 +178,12 @@ class A2aSdkObjectConverterTest {
       assertThat(result.id()).isEqualTo("task-1");
       assertThat(result.contextId()).isEqualTo("ctx-1");
       assertThat(result.history()).isEmpty();
+    }
+
+    @Test
+    void taskStateTableCoversEverySdkTaskState() {
+      assertThat(taskStateTable().map(args -> args.get()[0]))
+          .containsAll(List.of(TaskState.values()));
     }
 
     @Test
