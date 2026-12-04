@@ -430,9 +430,9 @@ before. The flag is stored as the key `toolCallError` of the tool call result, a
 - A tool call result reads its top-level key `toolCallError` as a boolean, for a new process tool result and for a
   result that 8.10 stored. Values that Jackson reads as a boolean, such as the strings `"true"` and `"false"` or an
   integer, count, and `null` reads as not flagged. Other values, such as an object, a decimal number or the string
-  `"boom"`, fail the job. 8.10 kept any value of this key in `properties`. Only a custom output mapping of a process
-  tool can set the key, for example the `outputElement` of a multi-instance AI Agent Task. Migration: rename the key in
-  the output mapping. A conversation that 8.10 stored with such a value still fails to load after the rename.
+  `"boom"`, fail the job. 8.10 kept any value of this key in `properties`. Only a custom `outputElement` of the ad-hoc
+  sub-process that holds the tools can set the key, for example with an AI Agent Task. Migration: rename the key in the
+  `outputElement`. A conversation that 8.10 stored with such a value still fails to load after the rename.
 - The conversation of an agent instance with the `documents` feature stores each document as a document marker, a plain
   JSON object `{"type":"camunda.agenticai.documentMarker","id":"doc_…"}` (with `"delivery":"content"` for a document
   whose content goes to the model) inside the object content of a message, at the place of the document, and an
