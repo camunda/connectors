@@ -383,10 +383,8 @@ custom-backend variant (no user-configurable headers/query params, unlike Anthro
 `*CustomBackend`). `descriptiveProvider()` reports this backend too, e.g.
 `google-gemini/google-vertex-ai`.
 
-The Vertex AI backend exposes an optional **Custom endpoint** in all four v2 templates. It accepts a
-literal URL or a FEEL expression through `GoogleVertexAi.endpoint` and overrides the SDK base URL.
-When omitted, the SDK selects its default endpoint for the configured region. Authentication,
-project and region remain required configuration; the endpoint does not replace them.
+Vertex AI's optional **Custom endpoint** accepts a URL or FEEL expression. When omitted, the SDK
+uses the default endpoint for the configured region.
 
 ### Reasoning
 
