@@ -156,8 +156,8 @@ redacts the secrets.
 
 `A2aAuthenticationHeadersResolver#resolveHeaders` turns an `A2aAuthentication` into request headers. It resolves an
 OAuth token through `OAuthClientCredentialsTokenResolver` for each request; the token resolver caches the token. A
-failed token request becomes a `ConnectorException` with the code `A2A_CLIENT_AUTHENTICATION_FAILED`, and its message
-carries no secret.
+failed token request becomes a `ConnectorException` with the code `A2A_CLIENT_AUTHENTICATION_FAILED`. The connector
+reports the token request's error code without attaching the underlying exception.
 
 `A2aSdkClientFactoryImpl` registers one `A2aAuthenticationInterceptor` on all three transports. It adds the resolved
 headers to each JSON-RPC and REST request, and to the metadata of each gRPC call.

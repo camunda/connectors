@@ -80,8 +80,7 @@ public class A2aAuthenticationHeadersResolver {
       throw new ConnectorException(
           ERROR_CODE_A2A_CLIENT_AUTHENTICATION_FAILED,
           "Failed to get an OAuth 2.0 access token from the token endpoint (%s). Check the field 'Authentication'."
-              .formatted(e.getErrorCode()),
-          e);
+              .formatted(e.getErrorCode()));
     }
   }
 }

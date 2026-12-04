@@ -82,6 +82,6 @@ class A2aAuthenticationHeadersResolverTest {
         .hasMessage(
             "Failed to get an OAuth 2.0 access token from the token endpoint"
                 + " (OAUTH_TOKEN_ERROR). Check the field 'Authentication'.")
-        .hasCause(cause);
+        .hasNoCause();
   }
 }
