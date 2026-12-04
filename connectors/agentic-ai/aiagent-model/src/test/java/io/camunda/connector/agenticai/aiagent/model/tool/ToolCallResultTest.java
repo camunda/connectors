@@ -7,12 +7,16 @@
 package io.camunda.connector.agenticai.aiagent.model.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 
 class ToolCallResultTest {
 
@@ -86,7 +90,44 @@ class ToolCallResultTest {
                 "call-1", "search", OffsetDateTime.now(ZoneId.systemDefault())));
 
     assertThat(result.properties()).isEqualTo(Map.of(ToolCallResult.PROPERTY_INTERRUPTED, true));
-    assertThat(result.isToolCallError()).isFalse();
+    assertThat(result.toolCallError()).isFalse();
+  }
+
+  @Test
+  void anUnflaggedResultWritesNoToolCallErrorKeyAndAFlaggedResultRoundTrips() throws Exception {
+    ToolCallResult unflagged = ToolCallResult.builder().id("call-1").content("x").build();
+    ToolCallResult flagged = unflagged.withToolCallError(true);
+
+    String flaggedJson = objectMapper.writeValueAsString(flagged);
+
+    JSONAssert.assertEquals(
+        "{\"id\":\"call-1\",\"content\":\"x\"}",
+        objectMapper.writeValueAsString(unflagged),
+        JSONCompareMode.STRICT);
+    JSONAssert.assertEquals(
+        "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":true}",
+        flaggedJson,
+        JSONCompareMode.STRICT);
+    assertThat(objectMapper.readValue(flaggedJson, ToolCallResult.class)).isEqualTo(flagged);
+  }
+
+  @Test
+  void theToolCallErrorKeyBindsToTheFlagAndNotToTheProperties() throws Exception {
+    ToolCallResult result =
+        objectMapper.readValue(
+            "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":true}", ToolCallResult.class);
+
+    assertThat(result.toolCallError()).isTrue();
+    assertThat(result.properties()).isEmpty();
+  }
+
+  @Test
+  void aToolCallErrorValueThatIsNoBooleanFailsTheLoad() {
+    assertThatThrownBy(() ->
+            objectMapper.readValue(
+                "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":\"boom\"}",
+                ToolCallResult.class))
+        .isInstanceOf(MismatchedInputException.class);
   }
 
   @Test
@@ -124,7 +165,7 @@ class ToolCallResultTest {
   }
 
   @Test
-  void withMissingValuesFromTakesCompletedAtAndPropertiesOfTheInputWhenThisResultHasNone() {
+  void withMissingValuesFromTakesCompletedAtFlagAndPropertiesOfTheInputWhenThisResultHasNone() {
     // given
     OffsetDateTime completedAt = OffsetDateTime.parse("2026-07-02T11:55:00.522622+02:00");
     ToolCallResult input =
@@ -134,6 +175,7 @@ class ToolCallResultTest {
             .elementId("gatewayElement")
             .content("raw result")
             .completedAt(completedAt)
+            .toolCallError(true)
             .properties(Map.of("custom", "value"))
             .build();
     ToolCallResult result =
@@ -150,6 +192,7 @@ class ToolCallResultTest {
                 .name("search")
                 .content("result")
                 .completedAt(completedAt)
+                .toolCallError(true)
                 .properties(Map.of("custom", "value"))
                 .build());
   }

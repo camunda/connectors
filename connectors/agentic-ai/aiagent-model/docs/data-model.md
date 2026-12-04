@@ -114,12 +114,15 @@ into plain JSON values (maps, lists, strings, numbers, booleans) when the tool r
 also those in a record, as they are. The documents of the result are found in plain JSON values, and the object is the
 one a later job reads from the conversation.
 
-**Tool call error flag.** The property `toolCallError` (`ToolCallResult.PROPERTY_TOOL_CALL_ERROR`) in `properties` marks a result
-as a tool call error. The agent sets it on the result of a rejected call and on the result of a runtime tool error
-(`ToolCallResultContent.asToolCallError`), and does not set it on the result of a process tool or of a cancelled call.
-`ToolCallResultContent.isToolCallError` reads it: only the boolean `true` counts as flagged. The property is stored as a
-top-level key of the result, like `interrupted`, so the in-process, Camunda document and AWS AgentCore stores keep it,
-and an older result without it reads as not flagged. See [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md).
+**Tool call error flag.** The boolean component `toolCallError` of `ToolCallResult` and `ToolCallResultContent` marks a
+result as a tool call error. The agent sets it on the result of a rejected call and on the result of a runtime tool error,
+and does not set it on the result of a process tool or of a cancelled call. A process tool result with the top-level key
+`toolCallError: true` is flagged too. `ToolCallResultContent.from` and `ToolCallResult#withMissingValuesFrom` carry the
+flag. It is stored as the top-level key `toolCallError` of the result, written only when it is `true`, so the
+in-process, Camunda document and AWS AgentCore stores keep it, and an older result without it reads as not flagged. The
+value is read with the default coercion of Jackson: the strings `"true"` and `"false"` and numbers count as booleans,
+`null` as not flagged, and any other value fails the load of the result. See
+[ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md).
 
 The sealed `Content` model gained two additive members alongside the existing `TextContent` /
 `DocumentContent` / `ObjectContent`:

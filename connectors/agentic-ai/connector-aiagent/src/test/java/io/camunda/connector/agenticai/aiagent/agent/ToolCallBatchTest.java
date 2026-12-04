@@ -91,7 +91,7 @@ class ToolCallBatchTest {
     var batch = ToolCallBatch.of(List.of(FIRST_CALL, rejectedCall, rejectedRuntimeCall));
 
     assertThat(batch.entriesById().values())
-        .extracting(entry -> entry.result().id(), entry -> entry.result().isToolCallError())
+        .extracting(entry -> entry.result().id(), entry -> entry.result().toolCallError())
         .containsExactlyInAnyOrder(tuple("rejected", true), tuple("rejected-runtime", true));
     assertThat(batch.unanswered()).containsExactly(FIRST_CALL);
   }

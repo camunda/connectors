@@ -1,4 +1,4 @@
-# Flag failed tool call results with a result property
+# Flag failed tool call results
 
 * Deciders: Agentic AI Team
 * Date: Dec 1, 2026
@@ -15,8 +15,8 @@ results, such as `is_error` of the Anthropic API, lets the model tell a failed c
 reading the text. The agent has no way to tell a provider that a tool call result is a failure.
 
 The agent needs a marker on the tool call result. The marker is stored with the conversation in each conversation store,
-and it passes through each step that rebuilds a result before the request. A stored result that has no marker, or a
-marker of another type, stays valid.
+and it passes through each step that rebuilds a result before the request. A stored result that has no marker stays
+valid.
 
 ## Decision Drivers
 
@@ -24,34 +24,36 @@ marker of another type, stays valid.
   running process instance keeps its behavior.
 * **No collision with stored keys**: a result keeps the top-level keys of a process result, so a new name must not take
   over a key that process developers already send.
-* **One owner**: the rule for writing and for reading the marker lives in one type, and each store and rebuild keeps it
-  without code of its own.
+* **A core field**: the agent sets the marker, the providers read it, and more uses are expected. A reader gets a
+  boolean without a rule of its own, and the JSON key is defined once for each result type.
 * **No change of the request for a result without the marker**: a provider request for such a result is the same as
   before.
 * **No data in the marker**: it carries no text that a provider has to strip or escape.
 
 ## Considered Options
 
-1. A new record component `error` of the tool call result.
+1. A boolean record component `toolCallError` of the tool call result.
 2. An entry `toolCallError` in the `properties` of the tool call result, read as the boolean `true` only.
 3. A marker inside the content of the result.
 4. No marker.
 
 ## Decision Outcome
 
-Chosen option: **Option 2, the property `toolCallError`**, because the tool call result already keeps unknown top-level
-keys in `properties` through each store and each wither, as it does for `interrupted`. The marker needs no new component
-and no new schema version.
+Chosen option: **Option 1, the record component `toolCallError`**, because the marker is a core field of the result. A
+typed component needs no reading rule in each reader, and the JSON key is set once on each record. A result that is not
+flagged writes no key, so it needs no new schema version.
 
-Option 1 collides with a top-level `error` key that a process tool can return and that stored 8.9 data can hold. Option 3
-puts the marker into the text that the model reads, and each provider converter would have to strip it. Option 4 leaves
-the model without the signal.
+The name `toolCallError` keeps the component off the top-level `error` key that a process tool can return and that
+stored 8.9 data can hold, so a component named `error` is ruled out. Option 2 keeps the marker in an
+untyped map, so each reader needs a rule for its value. Option 3 puts the marker into the text that the model reads, and
+each provider converter would have to strip it. Option 4 leaves the model without the signal.
 
-### D1: One writer and one reader
+### D1: One component on both result types
 
-`ToolCallResultContent` owns both. A method returns a copy of the result with the marker set to `true`, and a method
-reads the marker as `true` only. A string `"true"`, a number or `false` reads as not failed. The reader is excluded from
-the JSON, so a result without the marker serializes as before and a flagged result writes the key once.
+`ToolCallResult` and `ToolCallResultContent` have the component `toolCallError`, with its JSON key set on the component.
+The key is written only for a flagged result, so a result without the marker serializes as before. The value is read as
+a JSON boolean with the default coercion of Jackson, and a value that it cannot read as a boolean fails the load. Each
+step that builds a result from another one copies the flag.
 
 ### D2: What the runtime flags
 
@@ -71,10 +73,12 @@ The agent instance history shows no marker.
 
 * The marker adds an optional top-level key to a stored result. An older connector version that reads it keeps the key in
   `properties` and ignores it.
-* A JSON `null` as the value of `toolCallError` fails the load of the result. This holds today for each top-level key of
-  a result, and this decision keeps it.
+* A result without the marker serializes and reaches the provider as before.
+* A `toolCallError` value that Jackson cannot read as a boolean, such as an object or the string `"boom"`, fails the
+  load of the result. Before, a process tool result kept any value of this key in `properties`. The coercion reads the
+  strings `"true"` and `"false"` and numbers as booleans, and `null` as not flagged.
 * A process tool result that carries `toolCallError: true` is flagged. For MCP and A2A tools, the gateway tool handler
-  registry copies the top-level keys of the input result to the result that the handler rebuilds.
+  registry flags the result that the handler rebuilds when the input result is flagged.
 * A rejection that was stored before an upgrade, with its batch still open, gets a flagged result when the batch is
   built after the upgrade. A runtime tool result that was stored before the upgrade stays unflagged.
 * The result that the agent writes for a cancelled call is not flagged.

@@ -38,9 +38,8 @@ class RuntimeToolExecutionTest {
                 .name("acme_lookup")
                 .content(List.of(textContent("no")))
                 .completedAt(NOW)
-                .build()
-                .asToolCallError());
-    assertThat(error.isToolCallError()).isTrue();
+                .toolCallError(true)
+                .build());
     assertThat(success)
         .isEqualTo(
             ToolCallResultContent.builder()

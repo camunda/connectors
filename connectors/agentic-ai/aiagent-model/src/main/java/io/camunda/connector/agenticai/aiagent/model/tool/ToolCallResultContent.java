@@ -8,8 +8,8 @@ package io.camunda.connector.agenticai.aiagent.model.tool;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
@@ -29,6 +29,9 @@ import org.jspecify.annotations.Nullable;
  * this type carries a structured {@link Content} list so later stages (capability-aware routing,
  * provider-specific chat model implementations) can inspect the shape of a tool result without
  * stringifying it.
+ *
+ * <p>{@code toolCallError} marks a result as a tool call error, which a provider with an error
+ * field for tool results sends with it. A result that is not flagged writes no key.
  *
  * <p><b>Backward compatibility (Camunda 8.9):</b> before this type existed, a persisted tool call
  * result was a flat JSON object matching {@link ToolCallResult} — {@code content} was a raw
@@ -53,6 +56,8 @@ public record ToolCallResultContent(
         @JsonSerialize(using = FeelOffsetDateTimeSerializer.class)
         @JsonDeserialize(using = FeelOffsetDateTimeDeserializer.class)
         OffsetDateTime completedAt,
+    @JsonProperty("toolCallError") @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+        boolean toolCallError,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter @JsonAnyGetter
         Map<String, Object> properties)
     implements ToolCallResultContentBuilder.With {
@@ -77,8 +82,8 @@ public record ToolCallResultContent(
         .name(toolCall.name())
         .content(Content.blocksOf(toolCall.rejection()))
         .completedAt(completedAt)
-        .build()
-        .asToolCallError();
+        .toolCallError(true)
+        .build();
   }
 
   /**
@@ -92,26 +97,10 @@ public record ToolCallResultContent(
         .name(result.name())
         .elementId(result.elementId())
         .completedAt(result.completedAt())
+        .toolCallError(result.toolCallError())
         .properties(result.properties())
         .content(Content.blocksOf(result.content()))
         .build();
-  }
-
-  /**
-   * Whether the result is flagged as a tool call error: the property {@link
-   * ToolCallResult#PROPERTY_TOOL_CALL_ERROR} is the boolean {@code true}. Any other value, or no
-   * value, is not flagged.
-   */
-  @JsonIgnore
-  public boolean isToolCallError() {
-    return Boolean.TRUE.equals(properties.get(ToolCallResult.PROPERTY_TOOL_CALL_ERROR));
-  }
-
-  /** The result flagged as a tool call error, with its other properties kept. */
-  public ToolCallResultContent asToolCallError() {
-    final var flagged = new HashMap<>(properties);
-    flagged.put(ToolCallResult.PROPERTY_TOOL_CALL_ERROR, true);
-    return withProperties(flagged);
   }
 
   /**

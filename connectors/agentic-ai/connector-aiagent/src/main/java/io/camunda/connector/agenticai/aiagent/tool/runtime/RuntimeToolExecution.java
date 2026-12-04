@@ -20,16 +20,12 @@ public record RuntimeToolExecution(
    * RuntimeToolResult.Error} is flagged as a tool call error.
    */
   public ToolCallResultContent toolCallResult() {
-    final var toolCallResult =
-        ToolCallResultContent.builder()
-            .id(call.id())
-            .name(call.name())
-            .content(result.content())
-            .completedAt(completedAt)
-            .build();
-    return switch (result) {
-      case RuntimeToolResult.Success ignored -> toolCallResult;
-      case RuntimeToolResult.Error ignored -> toolCallResult.asToolCallError();
-    };
+    return ToolCallResultContent.builder()
+        .id(call.id())
+        .name(call.name())
+        .content(result.content())
+        .completedAt(completedAt)
+        .toolCallError(result instanceof RuntimeToolResult.Error)
+        .build();
   }
 }

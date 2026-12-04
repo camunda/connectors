@@ -493,7 +493,7 @@ class GatewayToolHandlerRegistryTest {
       }
 
       @Test
-      void keepsCompletedAtAndPropertiesOfEachInputResult_whenHandlerRebuildsTheResult() {
+      void keepsCompletedAtErrorFlagAndPropertiesOfEachInputResult_whenHandlerRebuildsTheResult() {
         final var completedAt = OffsetDateTime.parse("2026-11-24T10:15:30+01:00");
         final var eventCompletedAt = OffsetDateTime.parse("2026-11-24T10:16:00+01:00");
         final var gatewayResult =
@@ -502,6 +502,7 @@ class GatewayToolHandlerRegistryTest {
                 .name("GatewayA")
                 .content("gateway content")
                 .completedAt(completedAt)
+                .toolCallError(true)
                 .properties(Map.of("custom", "value"))
                 .build();
         final var firstEvent =
@@ -547,6 +548,7 @@ class GatewayToolHandlerRegistryTest {
                         .elementId("GatewayA_AFirstTool")
                         .content("gateway content")
                         .completedAt(completedAt)
+                        .toolCallError(true)
                         .properties(Map.of("custom", "value"))
                         .build(),
                     firstEvent,

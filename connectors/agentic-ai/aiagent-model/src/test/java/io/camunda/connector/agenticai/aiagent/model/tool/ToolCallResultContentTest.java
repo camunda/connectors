@@ -17,12 +17,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 
@@ -43,6 +39,7 @@ class ToolCallResultContentTest {
               .elementId("search-element")
               .content("Found 3 items")
               .completedAt(completedAt)
+              .toolCallError(true)
               .properties(Map.of("custom", "value"))
               .build();
 
@@ -52,6 +49,7 @@ class ToolCallResultContentTest {
       assertThat(result.name()).isEqualTo("search");
       assertThat(result.elementId()).isEqualTo("search-element");
       assertThat(result.completedAt()).isEqualTo(completedAt);
+      assertThat(result.toolCallError()).isTrue();
       assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
       assertThat(result.content()).containsExactly(TextContent.textContent("Found 3 items"));
     }
@@ -60,94 +58,42 @@ class ToolCallResultContentTest {
   @Nested
   class ToolCallError {
 
-    static Stream<Arguments> notFlaggedProperties() {
-      return Stream.of(
-          Arguments.of("absent", Map.<String, Object>of()),
-          Arguments.of("false", Map.<String, Object>of("toolCallError", false)),
-          Arguments.of("the string true", Map.<String, Object>of("toolCallError", "true")),
-          Arguments.of("the number 1", Map.<String, Object>of("toolCallError", 1)));
-    }
-
-    private ToolCallResultContent resultWith(Map<String, Object> properties) {
-      return ToolCallResultContent.builder()
-          .id("call-1")
-          .content(List.of(TextContent.textContent("x")))
-          .properties(properties)
-          .build();
-    }
+    private final ToolCallResultContent unflagged =
+        ToolCallResultContent.builder()
+            .id("call-1")
+            .content(List.of(TextContent.textContent("x")))
+            .build();
 
     @Test
-    void theBooleanTrueIsFlagged() {
-      assertThat(resultWith(Map.of("toolCallError", true)).isToolCallError()).isTrue();
-    }
+    void anUnflaggedResultWritesNoKeyAndAFlaggedResultRoundTrips() throws Exception {
+      ToolCallResultContent flagged = unflagged.withToolCallError(true);
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("notFlaggedProperties")
-    void readsOnlyTheBooleanTrueAsAToolCallError(String ignored, Map<String, Object> properties) {
-      assertThat(resultWith(properties).isToolCallError()).isFalse();
-    }
-
-    @Test
-    void asToolCallErrorKeepsTheOtherPropertiesAndFlagsTheResult() {
-      ToolCallResultContent original =
-          resultWith(Map.of(ToolCallResult.PROPERTY_INTERRUPTED, true, "custom", "value"));
-
-      ToolCallResultContent flagged = original.asToolCallError();
-
-      assertThat(flagged.properties())
-          .isEqualTo(
-              Map.of(
-                  ToolCallResult.PROPERTY_INTERRUPTED,
-                  true,
-                  "custom",
-                  "value",
-                  ToolCallResult.PROPERTY_TOOL_CALL_ERROR,
-                  true));
-      assertThat(flagged.isToolCallError()).isTrue();
-      assertThat(original.isToolCallError()).isFalse();
-    }
-
-    @Test
-    void anUnflaggedResultSerializesWithoutAToolCallErrorKeyAndAFlaggedResultWithOneKey()
-        throws Exception {
-      ToolCallResultContent unflagged = resultWith(Map.of());
-      ToolCallResultContent flagged = unflagged.asToolCallError();
-
-      String unflaggedJson = objectMapper.writeValueAsString(unflagged);
       String flaggedJson = objectMapper.writeValueAsString(flagged);
 
       JSONAssert.assertEquals(
           "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}]}",
-          unflaggedJson,
+          objectMapper.writeValueAsString(unflagged),
           JSONCompareMode.STRICT);
       JSONAssert.assertEquals(
           "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}],"
               + "\"toolCallError\":true}",
           flaggedJson,
           JSONCompareMode.STRICT);
-      assertThat(flaggedJson.split("\"toolCallError\"", -1)).hasSize(2);
       assertThat(objectMapper.readValue(flaggedJson, ToolCallResultContent.class))
-          .isEqualTo(flagged)
-          .extracting(ToolCallResultContent::isToolCallError)
-          .isEqualTo(true);
+          .isEqualTo(flagged);
     }
 
     @Test
-    void aResultWithATopLevelErrorAndAStringToolCallErrorLoadsAndIsNotFlagged() throws Exception {
+    void theKeyBindsToTheFlagAndNotToTheProperties() throws Exception {
       String json =
           """
-          {
-            "id": "call-1",
-            "content": [{"type": "text", "text": "x"}],
-            "error": "boom",
-            "toolCallError": "true"
-          }
+          {"id": "call-1", "content": [{"type": "text", "text": "x"}], "toolCallError": true}
           """;
 
       ToolCallResultContent result = objectMapper.readValue(json, ToolCallResultContent.class);
 
-      assertThat(result.isToolCallError()).isFalse();
-      assertThat(result.properties()).isEqualTo(Map.of("error", "boom", "toolCallError", "true"));
+      assertThat(result.toolCallError()).isTrue();
+      assertThat(result.properties()).isEmpty();
     }
   }
 
@@ -169,8 +115,8 @@ class ToolCallResultContentTest {
                   .content(
                       List.of(TextContent.textContent("The tool 'acme_unknown' does not exist.")))
                   .completedAt(completedAt)
-                  .build()
-                  .asToolCallError());
+                  .toolCallError(true)
+                  .build());
     }
 
     @Test

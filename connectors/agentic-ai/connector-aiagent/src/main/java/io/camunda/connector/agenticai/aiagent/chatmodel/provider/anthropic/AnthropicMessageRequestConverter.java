@@ -312,7 +312,7 @@ public class AnthropicMessageRequestConverter {
           ToolResultBlockParam.builder()
               .toolUseId(result.id())
               .contentOfBlocks(contentConverter.toToolResultBlocks(result.content()));
-      if (result.isToolCallError()) {
+      if (result.toolCallError()) {
         toolResult.isError(true);
       }
       blocks.add(ContentBlockParam.ofToolResult(toolResult.build()));
