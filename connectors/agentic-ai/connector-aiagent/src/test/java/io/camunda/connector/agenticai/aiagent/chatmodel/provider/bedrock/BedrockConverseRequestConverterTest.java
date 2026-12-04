@@ -17,6 +17,8 @@ import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
+import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
@@ -32,6 +34,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatMode
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseModel.BedrockConverseModelParameters;
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseModel.BedrockConversePromptCaching;
 import io.camunda.connector.api.error.ConnectorException;
+import io.camunda.connector.runtime.core.document.InlineDocument;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -286,6 +289,30 @@ class BedrockConverseRequestConverterTest {
       final var toolResult = toolResultMessage.content().get(0).toolResult();
       assertThat(toolResult.toolUseId()).isEqualTo("id");
       assertThat(toolResult.content().get(0).text()).isEqualTo("result");
+    }
+
+    @Test
+    void namesTheSameDocumentUniquelyAcrossTheMessagesOfOneRequest() {
+      final var document = new InlineDocument("hello", "hello.txt", "text/plain");
+      final var content = List.<Content>of(new DocumentContent(document, null));
+      final var snapshot =
+          new ConversationSnapshot(
+              List.of(
+                  UserMessage.builder().content(content).build(),
+                  AssistantMessage.builder().content(content).build(),
+                  UserMessage.builder().content(content).build()),
+              List.of());
+
+      final var request = converter.toConverseStreamRequest(model(null), null, snapshot);
+      final var name = "doc-e6f9c1b79ece00c10d36ac30c23e07a7f7afd15e";
+
+      assertThat(request.messages())
+          .extracting(message -> message.content().get(0).document().name())
+          .containsExactly(name, name + "-2", name + "-3");
+
+      final var nextRequest = converter.toConverseStreamRequest(model(null), null, snapshot);
+
+      assertThat(nextRequest.messages().get(0).content().get(0).document().name()).isEqualTo(name);
     }
 
     @Test

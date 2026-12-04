@@ -45,6 +45,9 @@ class BedrockConverseContentConverterTest {
   private final BedrockConverseContentConverter converter =
       new BedrockConverseContentConverter(objectMapper);
 
+  /** Name of the document with the plain text content {@code hello}. */
+  private static final String HELLO_DOCUMENT_NAME = "doc-e6f9c1b79ece00c10d36ac30c23e07a7f7afd15e";
+
   private static Document inlineDocument(String content, String name, String contentType) {
     return new InlineDocument(content, name, contentType);
   }
@@ -230,6 +233,53 @@ class BedrockConverseContentConverterTest {
       final var blocks = converter.toContentBlocks(List.of(new DocumentContent(doc, null)));
 
       assertThat(blocks.get(0).document().name()).matches("doc-[0-9a-f]{40}");
+    }
+
+    @Test
+    void keepsTheNameOfADocumentThatOccursOnceInTheRequest() {
+      final var doc = inlineDocument("hello", "hello.txt", "text/plain");
+
+      assertThat(documentNames(converter.toContentBlocks(List.of(new DocumentContent(doc, null)))))
+          .containsExactly(HELLO_DOCUMENT_NAME);
+    }
+
+    @Test
+    void suffixesEachRepeatedOccurrenceOfTheSameDocumentInOrder() {
+      final var doc = inlineDocument("hello", "hello.txt", "text/plain");
+      final var content = new DocumentContent(doc, null);
+
+      assertThat(documentNames(converter.toContentBlocks(List.of(content, content, content))))
+          .containsExactly(
+              HELLO_DOCUMENT_NAME, HELLO_DOCUMENT_NAME + "-2", HELLO_DOCUMENT_NAME + "-3");
+    }
+
+    @Test
+    void doesNotSuffixDifferentDocuments() {
+      final var docA = inlineDocument("content A", "a.txt", "text/plain");
+      final var docB = inlineDocument("content B", "b.txt", "text/plain");
+
+      final var names =
+          documentNames(
+              converter.toContentBlocks(
+                  List.of(new DocumentContent(docA, null), new DocumentContent(docB, null))));
+
+      assertThat(names).hasSize(2).allMatch(name -> name.matches("doc-[0-9a-f]{40}"));
+      assertThat(names).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void doesNotCarryDocumentNamesOverToTheNextRequest() {
+      final var doc = inlineDocument("hello", "hello.txt", "text/plain");
+      final List<Content> content = List.of(new DocumentContent(doc, null));
+
+      converter.toContentBlocks(content);
+
+      assertThat(documentNames(converter.toContentBlocks(content)))
+          .containsExactly(HELLO_DOCUMENT_NAME);
+    }
+
+    private List<String> documentNames(List<ContentBlock> blocks) {
+      return blocks.stream().map(block -> block.document().name()).toList();
     }
 
     @Test

@@ -162,6 +162,7 @@ public class BedrockConverseRequestConverter {
   }
 
   private List<Message> buildMessages(ConversationSnapshot snapshot) {
+    final var documentNames = new BedrockConverseContentConverter.DocumentNames();
     final List<Message> messages = new ArrayList<>();
     for (final var message : snapshot.messages()) {
       if (message instanceof SystemMessage) {
@@ -172,9 +173,9 @@ public class BedrockConverseRequestConverter {
             messages.add(
                 Message.builder()
                     .role(ConversationRole.USER)
-                    .content(contentConverter.toContentBlocks(user.content()))
+                    .content(contentConverter.toContentBlocks(user.content(), documentNames))
                     .build());
-        case AssistantMessage assistant -> messages.add(assistantMessage(assistant));
+        case AssistantMessage assistant -> messages.add(assistantMessage(assistant, documentNames));
         case ToolCallResultMessage toolResults -> messages.add(toolResultMessage(toolResults));
         default ->
             throw new ConnectorException(
@@ -185,9 +186,10 @@ public class BedrockConverseRequestConverter {
     return messages;
   }
 
-  private Message assistantMessage(AssistantMessage assistant) {
+  private Message assistantMessage(
+      AssistantMessage assistant, BedrockConverseContentConverter.DocumentNames documentNames) {
     final List<ContentBlock> blocks =
-        new ArrayList<>(contentConverter.toContentBlocks(assistant.content()));
+        new ArrayList<>(contentConverter.toContentBlocks(assistant.content(), documentNames));
     for (final ToolCall toolCall : assistant.toolCalls()) {
       blocks.add(ContentBlock.fromToolUse(toToolUseBlock(toolCall)));
     }
