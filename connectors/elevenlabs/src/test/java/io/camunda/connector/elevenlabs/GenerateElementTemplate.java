@@ -154,6 +154,12 @@ public class GenerateElementTemplate {
   static final String CREDENTIAL_ID = "io.camunda.connectors:elevenlabs-authentication:1";
   static final String CREDENTIAL_CHOOSER_ID = "serviceAuthenticationConfiguration";
 
+  /**
+   * The REST connector's own credential input. Mapped to null, so that a process variable of that
+   * name cannot supply a credential.
+   */
+  static final String REST_CREDENTIAL_INPUT = "authenticationConfiguration";
+
   private static final String OPERATION_PROPERTY_ID = "operationId";
   private static final String DOCUMENTATION_URL =
       "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/elevenlabs/";
@@ -544,7 +550,6 @@ public class GenerateElementTemplate {
             .label("Authentication credential")
             .tooltip(
                 "Choose a reusable ElevenLabs credential, or configure the one-time API key below.")
-            .optional(true)
             .group("authentication")
             .binding(new ZeebeInput(CREDENTIAL_CHOOSER_ID))
             .build());
@@ -566,6 +571,15 @@ public class GenerateElementTemplate {
       }
       result.add(builder.build());
     }
+    // The REST connector's own credential input is not part of this template. Map it to null, so a
+    // process variable of that name cannot bring in another credential.
+    result.add(
+        HiddenProperty.builder()
+            .id(REST_CREDENTIAL_INPUT)
+            .group("authentication")
+            .value("=null")
+            .binding(new ZeebeInput(REST_CREDENTIAL_INPUT))
+            .build());
     return result;
   }
 

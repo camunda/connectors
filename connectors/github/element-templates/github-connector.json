@@ -481,7 +481,6 @@
       "id": "serviceAuthenticationConfiguration",
       "label": "Authentication credential",
       "tooltip": "Choose a reusable GitHub credential, or configure the one-time authentication below. A credential holds a personal access token; GitHub App authentication is only available below.",
-      "optional": true,
       "group": "authentication",
       "binding": {
         "name": "serviceAuthenticationConfiguration",
@@ -489,6 +488,16 @@
       },
       "type": "Configuration",
       "configurationTemplate": "io.camunda.connectors:github-authentication:1"
+    },
+    {
+      "id": "authenticationConfiguration",
+      "value": "=null",
+      "group": "authentication",
+      "binding": {
+        "name": "authenticationConfiguration",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden"
     },
     {
       "label": "Authentication type",

@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name": "Easy Post Outbound Connector",
   "id": "io.camunda.connectors.EasyPost.v1",
-  "version": 8,
+  "version": 9,
   "engines": {
     "camunda": "^8.11"
   },
@@ -109,7 +109,6 @@
       "id": "serviceAuthenticationConfiguration",
       "label": "Authentication credential",
       "tooltip": "Choose a reusable EasyPost credential, or configure the one-time API key below.",
-      "optional": true,
       "group": "authentication",
       "binding": {
         "name": "serviceAuthenticationConfiguration",
@@ -117,6 +116,16 @@
       },
       "type": "Configuration",
       "configurationTemplate": "io.camunda.connectors:easy-post-authentication:1"
+    },
+    {
+      "id": "authenticationConfiguration",
+      "value": "=null",
+      "group": "authentication",
+      "binding": {
+        "name": "authenticationConfiguration",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden"
     },
     {
       "description": "Authentication type",
@@ -1035,7 +1044,7 @@
       "id": "version",
       "label": "Version",
       "description": "Version of the element template",
-      "value": "8",
+      "value": "9",
       "group": "connector",
       "binding": {
         "key": "elementTemplateVersion",

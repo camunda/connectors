@@ -98,7 +98,6 @@
       "id": "serviceAuthenticationConfiguration",
       "label": "Authentication credential",
       "tooltip": "Choose a reusable UiPath credential, or configure the one-time authentication below.",
-      "optional": true,
       "group": "authentication",
       "binding": {
         "name": "serviceAuthenticationConfiguration",
@@ -106,6 +105,31 @@
       },
       "type": "Configuration",
       "configurationTemplate": "io.camunda.connectors:uipath-authentication:1"
+    },
+    {
+      "id": "authenticationConfiguration",
+      "value": "=null",
+      "group": "authentication",
+      "binding": {
+        "name": "authenticationConfiguration",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden"
+    },
+    {
+      "id": "urlWhenCredentialBound",
+      "value": "=null",
+      "group": "authentication",
+      "binding": {
+        "name": "url",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden",
+      "condition": {
+        "property": "serviceAuthenticationConfiguration",
+        "isEmpty": false,
+        "type": "simple"
+      }
     },
     {
       "label": "UiPath instance URL",
@@ -606,6 +630,21 @@
         "property": "operationType",
         "oneOf": [
           "getItemById"
+        ]
+      }
+    },
+    {
+      "value": "=null",
+      "group": "input",
+      "binding": {
+        "name": "queryParameters",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden",
+      "condition": {
+        "property": "operationType",
+        "oneOf": [
+          "addQueueItem"
         ]
       }
     },
