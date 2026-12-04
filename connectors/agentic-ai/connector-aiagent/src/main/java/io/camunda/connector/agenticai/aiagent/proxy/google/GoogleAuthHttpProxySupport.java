@@ -47,9 +47,10 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
   }
 
   /**
-   * Builds the Apache transport. The JDK transport cannot send Basic proxy credentials on CONNECT
-   * tunnels, and the non-deprecated Apache transport is a separate artifact, so the deprecated
-   * {@code ApacheHttpTransport} and {@code DefaultHttpClient} stay.
+   * Returns a {@code NetHttpTransport} when no connector proxy is configured, else an Apache
+   * transport that answers proxy challenges with the configured credentials. The JDK transport
+   * cannot send Basic proxy credentials on CONNECT tunnels, and the non-deprecated Apache transport
+   * is a separate artifact.
    */
   @SuppressWarnings("deprecation")
   private HttpTransport createTransport() {
