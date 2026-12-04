@@ -18,10 +18,31 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFa
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.common.FakeProxyServer;
 import java.util.List;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class A2aSdkClientFactoryClientTest {
+
+  @Test
+  void jsonRpcTransportRoutesThroughConfiguredProxy() throws Exception {
+    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
+        var client =
+            buildClient(
+                fakeProxy, agentCard(TransportProtocol.JSONRPC, "http://192.0.2.1:1/rpc"), false)) {
+      fakeProxy.assertRoutes("POST http://192.0.2.1:1/rpc", () -> sendMessage(client));
+    }
+  }
+
+  @Test
+  void restTransportRoutesThroughConfiguredProxy() throws Exception {
+    try (var fakeProxy = new FakeProxyServer(null, null, "{}");
+        var client =
+            buildClient(
+                fakeProxy, agentCard(TransportProtocol.HTTP_JSON, "http://192.0.2.1:1"), false)) {
+      fakeProxy.assertRoutes("POST http://192.0.2.1:1/v1/message:send", () -> sendMessage(client));
+    }
+  }
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
