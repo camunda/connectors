@@ -56,9 +56,10 @@ public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
    *
    * <p>For each returned result whose {@code id} matches an input result, fills the values that the
    * handlers left out from the input result: the {@code completedAt} of the input result when the
-   * returned result has none, and the {@code properties} of the input result, with the entries of
-   * the returned result winning on the same key. For each returned result with a {@code name} and
-   * without an {@code elementId}, resolves the {@code elementId} from the {@code name}.
+   * returned result has none, the {@code toolCallError} flag, which is set when the returned result
+   * or the input result is flagged, and the {@code properties} of the input result, with the
+   * entries of the returned result winning on the same key. For each returned result with a {@code
+   * name} and without an {@code elementId}, resolves the {@code elementId} from the {@code name}.
    */
   @Override
   List<ToolCallResult> transformToolCallResults(
