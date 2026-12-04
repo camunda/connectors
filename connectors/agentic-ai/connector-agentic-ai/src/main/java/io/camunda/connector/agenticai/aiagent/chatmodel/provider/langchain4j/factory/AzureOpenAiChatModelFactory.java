@@ -8,6 +8,9 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.fa
 
 import static io.camunda.connector.agenticai.aiagent.chatmodel.provider.ChatModelProviderSupport.deriveTimeoutSetting;
 
+import com.azure.core.http.HttpClient;
+import com.azure.core.util.HttpClientOptions;
+import com.azure.identity.AzureAuthorityHosts;
 import com.azure.identity.ClientSecretCredentialBuilder;
 import dev.langchain4j.model.azure.AzureOpenAiChatModel;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ChatMessageConverter;
@@ -74,6 +77,11 @@ public class AzureOpenAiChatModelFactory
         if (StringUtils.isNotBlank(auth.authorityHost())) {
           clientSecretCredentialBuilder.authorityHost(auth.authorityHost());
         }
+        proxySupport
+            .createAzureProxyOptions(AzureAuthorityHosts.AZURE_PUBLIC_CLOUD)
+            .map(proxyOptions ->
+                HttpClient.createDefault(new HttpClientOptions().setProxyOptions(proxyOptions)))
+            .ifPresent(clientSecretCredentialBuilder::httpClient);
         builder.tokenCredential(clientSecretCredentialBuilder.build());
       }
     }
