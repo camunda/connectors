@@ -334,7 +334,7 @@ tool call result (`ToolCallResultContent.forRejectedToolCall`), flagged as a too
 executed. `LocalToolCallExecutor` executes the rest, the calls of runtime tools, through `RuntimeTools` and fails for
 any other result source; a call whose tool is no longer enabled when it is executed gets the error result `The tool
 '<name>' is not available.` Neither goes to the process. A runtime tool receives the `AgentDocumentId`s of its document parameters. The error is plain text in the tool call
-result, which the agent flags as a tool call error ([ADR 022](../adr/022-flag-failed-tool-call-results-with-a-result-property.md)).
+result, which the agent flags as a tool call error ([ADR 023](../adr/023-flag-failed-tool-call-results.md)).
 
 Only the process tool calls are activated and handed to the process (`AgentResponse.toolCalls`, built from
 `AgentConversationTurn.processToolCalls()`). What happens to the local tool calls (`localToolCalls()`) depends
