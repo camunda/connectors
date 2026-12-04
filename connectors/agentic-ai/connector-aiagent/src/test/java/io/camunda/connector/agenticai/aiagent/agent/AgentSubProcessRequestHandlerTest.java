@@ -69,6 +69,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics.TokenUsage;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
@@ -89,7 +90,6 @@ import io.camunda.connector.agenticai.aiagent.model.request.EventHandlingConfigu
 import io.camunda.connector.agenticai.aiagent.model.request.LimitsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -158,7 +158,7 @@ class AgentSubProcessRequestHandlerTest {
                               "type",
                               "object",
                               "properties",
-                              Map.of("doc", DocumentParameter.documentSchema(null))))
+                              Map.of("doc", AgentDocumentHandle.schema(null))))
                       .build()))
           .toList();
 
@@ -261,7 +261,7 @@ class AgentSubProcessRequestHandlerTest {
                       "type",
                       "object",
                       "properties",
-                      Map.of("doc", DocumentParameter.documentSchema("The file")))),
+                      Map.of("doc", AgentDocumentHandle.schema("The file")))),
               (context, call) -> RuntimeToolResult.success("uploaded"))
           .enabledWhen(context -> UPLOAD_ENABLED.get());
 
@@ -1609,13 +1609,9 @@ class AgentSubProcessRequestHandlerTest {
 
   static Stream<Map<String, Object>> documentParameterSchemas() {
     return Stream.of(
-        DocumentParameter.documentSchema(null),
-        Map.of("type", "array", "items", DocumentParameter.documentSchema(null)),
-        Map.of(
-            "type",
-            "object",
-            "properties",
-            Map.of("file", DocumentParameter.documentSchema(null))));
+        AgentDocumentHandle.schema(null),
+        Map.of("type", "array", "items", AgentDocumentHandle.schema(null)),
+        Map.of("type", "object", "properties", Map.of("file", AgentDocumentHandle.schema(null))));
   }
 
   @ParameterizedTest

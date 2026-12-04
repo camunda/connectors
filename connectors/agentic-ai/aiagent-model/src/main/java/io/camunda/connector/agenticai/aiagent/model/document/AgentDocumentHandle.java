@@ -6,11 +6,29 @@
  */
 package io.camunda.connector.agenticai.aiagent.model.document;
 
+import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_DESCRIPTION;
+import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_ENUM;
+import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_PROPERTIES;
+import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_REQUIRED;
+import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_TYPE;
+import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.TYPE_OBJECT;
+import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.TYPE_STRING;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 
@@ -55,6 +73,16 @@ public record AgentDocumentHandle(
   /** The JSON field of the {@link #id()}. */
   public static final String FIELD_ID = "id";
 
+  /** A handle as the model passes it to a tool: the {@code type} and the {@code id}. */
+  public static final String EXAMPLE = "{\"type\":\"" + TYPE + "\",\"id\":\"doc_…\"}";
+
+  // a mapper without the modules of the runtime: it reads every value as plain data, so a value the
+  // model sent never turns into a document or runs an intrinsic function
+  private static final ObjectMapper DATA_MAPPER = new ObjectMapper();
+
+  private static final ObjectReader JSON_READER =
+      DATA_MAPPER.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+
   public AgentDocumentHandle {
     if (!TYPE.equals(type)) {
       throw new IllegalArgumentException("A document handle has the type '" + TYPE + "'");
@@ -62,6 +90,92 @@ public record AgentDocumentHandle(
     Objects.requireNonNull(id, "id must not be null");
     fileName = StringUtils.defaultIfBlank(fileName, null);
     contentType = StringUtils.defaultIfBlank(contentType, null);
+  }
+
+  /**
+   * The schema of a document parameter: the object schema of a handle, which requires the {@code
+   * type} and the {@code id}.
+   *
+   * <pre>{@code
+   * {
+   *   "type": "object",
+   *   "description": "<description>",
+   *   "properties": {
+   *     "type": {"type": "string", "enum": ["camunda.agenticai.documentHandle"]},
+   *     "id": {"type": "string", "description": "The id of the document."}
+   *   },
+   *   "required": ["type", "id"]
+   * }
+   * }</pre>
+   *
+   * @param description what the parameter is for, shown to the model; without a description, the
+   *     schema has no {@code description}
+   * @return an insertion-ordered map
+   */
+  public static Map<String, Object> schema(@Nullable String description) {
+    final var type = new LinkedHashMap<String, Object>();
+    type.put(PROPERTY_TYPE, TYPE_STRING);
+    type.put(PROPERTY_ENUM, List.of(TYPE));
+
+    final var id = new LinkedHashMap<String, Object>();
+    id.put(PROPERTY_TYPE, TYPE_STRING);
+    id.put(PROPERTY_DESCRIPTION, "The id of the document.");
+
+    final var properties = new LinkedHashMap<String, Object>();
+    properties.put(FIELD_TYPE, type);
+    properties.put(FIELD_ID, id);
+
+    final var schema = new LinkedHashMap<String, Object>();
+    schema.put(PROPERTY_TYPE, TYPE_OBJECT);
+    if (StringUtils.isNotBlank(description)) {
+      schema.put(PROPERTY_DESCRIPTION, description);
+    }
+    schema.put(PROPERTY_PROPERTIES, properties);
+    schema.put(PROPERTY_REQUIRED, List.of(FIELD_TYPE, FIELD_ID));
+    return schema;
+  }
+
+  /**
+   * Whether the schema node is the {@link #schema schema of a document parameter}: an object whose
+   * {@code properties.type.enum} is exactly {@code ["camunda.agenticai.documentHandle"]}.
+   */
+  public static boolean isSchema(Map<?, ?> schema) {
+    return TYPE_OBJECT.equals(schema.get(PROPERTY_TYPE))
+        && schema.get(PROPERTY_PROPERTIES) instanceof Map<?, ?> properties
+        && properties.get(FIELD_TYPE) instanceof Map<?, ?> type
+        && List.of(TYPE).equals(type.get(PROPERTY_ENUM));
+  }
+
+  /**
+   * The id of the handle that a value the model passed to a tool stands for: the handle object
+   * itself, or the object that a string holds as JSON, when its {@code type} is {@link #TYPE}. The
+   * other fields of the object are ignored.
+   *
+   * @return the id; empty for every other value and for a handle without an id
+   */
+  public static Optional<AgentDocumentId> idOf(@Nullable Object value) {
+    final var object = value instanceof String text ? parseObject(text) : value;
+    return object instanceof Map<?, ?> handle
+            && TYPE.equals(handle.get(FIELD_TYPE))
+            && handle.get(FIELD_ID) instanceof String id
+            && !id.isBlank()
+        ? Optional.of(AgentDocumentId.of(id))
+        : Optional.empty();
+  }
+
+  /** The JSON object that a string holds as a whole, or {@code null} for any other string. */
+  private static @Nullable Map<?, ?> parseObject(String text) {
+    if (!text.stripLeading().startsWith("{")) {
+      return null;
+    }
+    try {
+      final JsonNode node = JSON_READER.readTree(text);
+      return node != null && node.isObject()
+          ? DATA_MAPPER.convertValue(node, new TypeReference<Map<String, Object>>() {})
+          : null;
+    } catch (JsonProcessingException | IllegalArgumentException e) {
+      return null;
+    }
   }
 
   /**

@@ -19,7 +19,6 @@ import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -67,8 +66,7 @@ public final class LoadDocumentTool implements RuntimeTool {
     schema.put(
         PROPERTY_PROPERTIES,
         Map.of(
-            PARAMETER_DOCUMENT,
-            DocumentParameter.documentSchema("The handle of the document to load.")));
+            PARAMETER_DOCUMENT, AgentDocumentHandle.schema("The handle of the document to load.")));
     schema.put(PROPERTY_REQUIRED, List.of(PARAMETER_DOCUMENT));
     return schema;
   }

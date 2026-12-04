@@ -123,7 +123,7 @@ every other persisted place; only the two presentations, the request to the mode
 from the agent documents.
 
 The walk class (`DocumentMarkerCodec`) is a replaceable bean. A replacement keeps these contracts: the handle shape,
-which `DocumentParameterResolver` decodes, the document parameter schema names, and the history consumers read; a
+which `AgentDocumentHandle.idOf` decodes, the document parameter schema names, and the history consumers read; a
 marker is the JSON object of `AgentDocumentMarker` (`toMap`), which the agent also reads and writes without the codec; a marker id
 equals the id of the agent document (`AgentDocumentId.of`); `mark` returns in `Marked.documents` the ingested agent
 document of every marker it writes; the reserved types and their literals; and the stored conversation of a running
