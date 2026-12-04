@@ -8,7 +8,9 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.mistral;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
@@ -18,6 +20,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static io.camunda.connector.agenticai.aiagent.model.request.v2.MistralChatModelConfiguration.MISTRAL_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -335,6 +338,25 @@ class MistralChatModelFactoryClientTest {
 
     assertThatThrownBy(() -> executeAgainst(apiBackend(wireMock)))
         .isInstanceOf(ContextWindowExceededException.class);
+  }
+
+  @Test
+  void doesNotFollowRedirects(WireMockRuntimeInfo wireMock) {
+    stubFor(
+        post(urlPathEqualTo("/chat/completions"))
+            .willReturn(aResponse().withStatus(302).withHeader("Location", "/redirect-target")));
+    stubFor(
+        get(urlPathEqualTo("/redirect-target"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "text/event-stream")
+                    .withBody(COMPLETIONS_SSE_RESPONSE_BODY)));
+
+    final var thrown = catchThrowable(() -> executeAgainst(apiBackend(wireMock)));
+
+    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
+    assertThat(thrown).isNotNull();
   }
 
   private static MistralApiBackend apiBackend(WireMockRuntimeInfo wireMock) {

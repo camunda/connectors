@@ -130,7 +130,8 @@ public class GeminiChatModelFactory implements ChatModelFactory {
         new OkHttpClient.Builder()
             .connectTimeout(CONNECT_TIMEOUT)
             .readTimeout(Duration.ZERO)
-            .writeTimeout(Duration.ZERO);
+            .writeTimeout(Duration.ZERO)
+            .followRedirects(false);
     okHttpClientBuilder.callTimeout(Duration.ofMillis(toGeminiTimeoutMillis(timeout)));
 
     httpProxySupport

@@ -8,7 +8,9 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
@@ -18,6 +20,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static io.camunda.connector.agenticai.aiagent.model.request.v2.OpenAiChatModelConfiguration.OPENAI_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -591,6 +594,34 @@ class OpenAiChatModelFactoryClientTest {
         new io.camunda.connector.http.client.authentication.OAuthService(),
         new io.camunda.connector.http.client.authentication.cacheimpl.CaffeineOAuthTokenCache(),
         new io.camunda.connector.http.client.client.apache.CustomApacheHttpClient());
+  }
+
+  @Test
+  void doesNotFollowRedirects(WireMockRuntimeInfo wireMock) {
+    stubFor(
+        post(urlPathEqualTo("/responses"))
+            .willReturn(aResponse().withStatus(302).withHeader("Location", "/redirect-target")));
+    stubFor(
+        get(urlPathEqualTo("/redirect-target"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "text/event-stream")
+                    .withBody(RESPONSES_SSE_RESPONSE_BODY)));
+
+    final var thrown =
+        catchThrowable(() ->
+            executeAgainst(
+                new OpenAiCustomBackend(
+                    new CustomBackend(
+                        wireMock.getHttpBaseUrl(),
+                        null,
+                        null,
+                        null,
+                        new ApiKeyAuthentication("custom-secret-key")))));
+
+    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
+    assertThat(thrown).isNotNull();
   }
 
   private void executeAgainst(OpenAiBackend backend) {

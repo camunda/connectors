@@ -12,6 +12,7 @@ import com.anthropic.bedrock.backends.BedrockMantleBackend;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.ClientOptions;
+import com.anthropic.core.http.Interceptor;
 import com.anthropic.core.http.ProxyAuthenticator;
 import com.anthropic.foundry.backends.FoundryBackend;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModel;
@@ -109,6 +110,9 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
         };
 
     builder.timeout(timeout);
+    builder.addInterceptor(
+        Interceptor.syncOnly((client, request, requestOptions) ->
+            client.execute(request, requestOptions.toBuilder().followRedirects(false).build())));
 
     httpProxySupport
         .okHttpProxy(URI.create(baseUrl))
