@@ -120,6 +120,7 @@ public class McpStandaloneV0Tests extends BaseAgenticAiTest {
   private static void assertCallToolResult(
       JsonNode result, String name, boolean isError, String text) {
     assertThat(result.path("name").asText()).isEqualTo(name);
+    assertThat(result.path("isError").isBoolean()).isTrue();
     assertThat(result.path("isError").asBoolean()).isEqualTo(isError);
     assertThat(result.path("content")).hasSize(1);
     final var content = result.path("content").path(0);
