@@ -98,6 +98,8 @@ public class InboundExecutableRegistryTest {
     assertThat(result.getFirst().health().getStatus()).isEqualTo(Status.DOWN);
     assertThat(result.getFirst().health().getError().message())
         .contains("Invalid connector definition: All elements in a group must have the same type");
+    assertThat(result.getFirst().health().getError().code())
+        .isEqualTo(ExecutableHealth.ACTIVATION_FAILURE);
   }
 
   @Test
@@ -263,7 +265,8 @@ public class InboundExecutableRegistryTest {
     // then
     var result = registry.query(f -> f.elementId(elementId));
     assertThat(result.getFirst().health().getStatus()).isEqualTo(Status.DOWN);
-    assertThat(result.getFirst().health().getError().message()).contains("failed");
+    assertThat(result.getFirst().health().getError())
+        .isEqualTo(new Health.Error(ExecutableHealth.ACTIVATION_FAILURE, "failed"));
   }
 
   @Test
@@ -310,6 +313,10 @@ public class InboundExecutableRegistryTest {
     var results = registry.query(f -> {});
     assertThat(results.size()).isEqualTo(2);
     assertThat(results.stream().allMatch(r -> r.health().getStatus() == Status.DOWN)).isTrue();
+    assertThat(results)
+        .allSatisfy(r ->
+            assertThat(r.health().getError().code())
+                .isEqualTo(ExecutableHealth.ACTIVATION_FAILURE));
   }
 
   @Test
@@ -386,8 +393,11 @@ public class InboundExecutableRegistryTest {
     // then
     var result = registry.query(f -> f.elementId(elementId));
     assertThat(result.getFirst().health().getStatus()).isEqualTo(Status.DOWN);
-    assertThat(result.getFirst().health().getError().message())
-        .contains("Connector unknown-type not registered");
+    assertThat(result.getFirst().health().getError())
+        .isEqualTo(
+            new Health.Error(
+                ExecutableHealth.CONNECTOR_NOT_REGISTERED,
+                "Connector unknown-type not registered"));
   }
 
   @Test
