@@ -37,14 +37,6 @@ import org.slf4j.LoggerFactory;
 public class ProxyAwareHttpClient implements Closeable {
   private static final Logger LOG = LoggerFactory.getLogger(ProxyAwareHttpClient.class);
 
-  /**
-   * One connection pool for the whole process, as before on 8.6. The pool is keyed by route, and a
-   * route includes the proxy, so proxied and direct connections never mix. Each client is built
-   * with {@code setConnectionManagerShared(true)}, so closing a client leaves the pool open.
-   */
-  private static final PoolingHttpClientConnectionManager SHARED_CONNECTION_MANAGER =
-      createConnectionManager();
-
   private final ProxyHandler proxyHandler = new ProxyHandler();
   private final TimeoutConfiguration timeoutConfiguration;
   private final ProxyContext proxyContext;
@@ -104,12 +96,11 @@ public class ProxyAwareHttpClient implements Closeable {
 
   private HttpClientBuilder createHttpClientBuilder() {
     return HttpClients.custom()
-        .setConnectionManager(SHARED_CONNECTION_MANAGER)
-        .setConnectionManagerShared(true)
+        .setConnectionManager(createConnectionManager())
         .disableRedirectHandling();
   }
 
-  private static PoolingHttpClientConnectionManager createConnectionManager() {
+  private PoolingHttpClientConnectionManager createConnectionManager() {
     PoolingHttpClientConnectionManager connectionManager = new PoolingHttpClientConnectionManager();
     connectionManager.setMaxTotal(Integer.MAX_VALUE);
     connectionManager.setDefaultMaxPerRoute(Integer.MAX_VALUE);

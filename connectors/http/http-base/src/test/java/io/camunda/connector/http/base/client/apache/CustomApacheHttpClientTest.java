@@ -90,7 +90,7 @@ import wiremock.com.fasterxml.jackson.databind.node.POJONode;
 @WireMockTest
 public class CustomApacheHttpClientTest {
 
-  private final CustomApacheHttpClient customApacheHttpClient = CustomApacheHttpClient.getDefault();
+  private final CustomApacheHttpClient customApacheHttpClient = new CustomApacheHttpClient();
   private final ObjectMapper objectMapper = ConnectorsObjectMapperSupplier.DEFAULT_MAPPER;
 
   @Nested

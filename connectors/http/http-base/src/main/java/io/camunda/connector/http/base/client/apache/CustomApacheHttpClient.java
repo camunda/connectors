@@ -29,20 +29,6 @@ import org.apache.hc.core5.http.HttpStatus;
 
 public class CustomApacheHttpClient implements HttpClient {
 
-  public static final CustomApacheHttpClient DEFAULT = new CustomApacheHttpClient();
-
-  public CustomApacheHttpClient() {}
-
-  /**
-   * Returns the default instance of {@link CustomApacheHttpClient}. The instance holds no state:
-   * every request gets its own {@link ProxyAwareHttpClient} on top of one shared connection pool.
-   *
-   * @return the default instance of {@link CustomApacheHttpClient}
-   */
-  public static CustomApacheHttpClient getDefault() {
-    return DEFAULT;
-  }
-
   /**
    * Converts the given {@link HttpCommonRequest} to an Apache {@link
    * org.apache.hc.core5.http.ClassicHttpRequest} and executes it.
@@ -56,8 +42,8 @@ public class CustomApacheHttpClient implements HttpClient {
    */
   @Override
   public HttpCommonResult execute(HttpCommonRequest request, boolean remoteExecutionEnabled) {
-    var apacheRequest = ApacheRequestFactory.get().createHttpRequest(request);
     try {
+      var apacheRequest = ApacheRequestFactory.get().createHttpRequest(request);
       var host = apacheRequest.getAuthority().getHostName();
       var scheme = apacheRequest.getScheme();
       try (var client =

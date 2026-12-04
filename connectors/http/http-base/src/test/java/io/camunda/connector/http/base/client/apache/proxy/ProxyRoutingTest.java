@@ -121,7 +121,7 @@ class ProxyRoutingTest {
     withProxyEnv(
         () -> {
           HttpCommonResult result =
-              CustomApacheHttpClient.getDefault()
+              new CustomApacheHttpClient()
                   .execute(getRequest("http://" + metadataHost + METADATA_TOKEN_PATH));
 
           assertThat(result.status()).isEqualTo(200);
@@ -147,8 +147,8 @@ class ProxyRoutingTest {
   @Test
   void httpsRequestOpensTunnelThroughProxy() throws Exception {
     withProxyEnv(() -> {
-      catchThrowable(() ->
-          CustomApacheHttpClient.getDefault().execute(getRequest("https://api.example.invalid/x")));
+      catchThrowable(
+          () -> new CustomApacheHttpClient().execute(getRequest("https://api.example.invalid/x")));
 
       assertThat(proxy.requestLines()).containsExactly("CONNECT api.example.invalid:443 HTTP/1.1");
     });
@@ -160,8 +160,7 @@ class ProxyRoutingTest {
     withProxyEnv(
         () -> {
           HttpCommonResult result =
-              CustomApacheHttpClient.getDefault()
-                  .execute(getRequest(wm.getHttpBaseUrl() + "/direct"));
+              new CustomApacheHttpClient().execute(getRequest(wm.getHttpBaseUrl() + "/direct"));
 
           assertThat(result.body()).isEqualTo("direct");
           assertThat(proxy.requestLines()).isEmpty();
@@ -175,7 +174,7 @@ class ProxyRoutingTest {
     stubFor(get("/direct").willReturn(ok("direct")));
 
     HttpCommonResult result =
-        CustomApacheHttpClient.getDefault().execute(getRequest(wm.getHttpBaseUrl() + "/direct"));
+        new CustomApacheHttpClient().execute(getRequest(wm.getHttpBaseUrl() + "/direct"));
 
     assertThat(result.body()).isEqualTo("direct");
     assertThat(proxy.requestLines()).isEmpty();
@@ -190,7 +189,7 @@ class ProxyRoutingTest {
       System.setProperty("http.nonProxyHosts", "");
 
       HttpCommonResult result =
-          CustomApacheHttpClient.getDefault().execute(getRequest("http://jvm-proxied.invalid/x"));
+          new CustomApacheHttpClient().execute(getRequest("http://jvm-proxied.invalid/x"));
 
       assertThat(result.status()).isEqualTo(200);
       assertThat(proxy.requestLines()).containsExactly("GET http://jvm-proxied.invalid/x HTTP/1.1");
@@ -204,7 +203,7 @@ class ProxyRoutingTest {
       System.setProperty("http.proxyPort", "1");
 
       HttpCommonResult result =
-          CustomApacheHttpClient.getDefault().execute(getRequest("http://env-proxied.invalid/x"));
+          new CustomApacheHttpClient().execute(getRequest("http://env-proxied.invalid/x"));
 
       assertThat(result.status()).isEqualTo(200);
       assertThat(proxy.requestLines()).containsExactly("GET http://env-proxied.invalid/x HTTP/1.1");
@@ -215,7 +214,7 @@ class ProxyRoutingTest {
   void neverWritesJvmProxyProperties() throws Exception {
     withProxyEnv(
         () -> {
-          CustomApacheHttpClient.getDefault().execute(getRequest("http://env-proxied.invalid/x"));
+          new CustomApacheHttpClient().execute(getRequest("http://env-proxied.invalid/x"));
 
           for (String property :
               List.of(
@@ -243,7 +242,7 @@ class ProxyRoutingTest {
               OAuthConstants.CREDENTIALS_BODY,
               "scopes"));
 
-      HttpCommonResult result = CustomApacheHttpClient.getDefault().execute(request);
+      HttpCommonResult result = new CustomApacheHttpClient().execute(request);
 
       assertThat(result.status()).isEqualTo(200);
       assertThat(proxy.requestLines())
