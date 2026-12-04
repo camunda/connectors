@@ -82,6 +82,12 @@ so the tool result is never sent together with a second copy. An agent instance 
 expanded: the converter renders the `Document` as its reference JSON in a text block (see
 [ADR 018](../../docs/adr/018-document-flow.md)).
 
+### Tool-result errors
+
+`AnthropicMessageRequestConverter` sends `is_error: true` in the `tool_result` block of a result that is flagged as a tool call
+error (`ToolCallResultContent.error`, see [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md)).
+A result that is not flagged gets no `is_error` key. All Anthropic backends use this converter.
+
 ### Token usage
 
 The provider's input fields are already mutually exclusive, so each bucket is copied from one field.
@@ -109,6 +115,10 @@ One wire format (the Bedrock Runtime Converse API), reaching every model family 
 (Amazon Nova, Anthropic Claude, Llama, Mistral, DeepSeek, Cohere, Gemma, gpt-oss). There is no
 backend axis: `BedrockConverseChatModelConfiguration` carries a region, an `AwsAuthentication`
 (static credentials, API key, or the default credentials chain) and an optional custom endpoint.
+
+### Tool-result errors
+
+A result that is flagged as a tool call error is sent like any other result, with no `status` field.
 
 ### HTTP overrides
 
