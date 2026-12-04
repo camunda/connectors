@@ -188,6 +188,13 @@ public abstract class ConversationStoreToolCallAdmissionTest {
         .extracting(ToolCallResultContent::id)
         .containsExactly(VALID.id(), RUNTIME.id(), UNKNOWN_TOOL.id(), UNKNOWN_DOCUMENT.id());
     assertThat(results)
+        .extracting(ToolCallResultContent::id, ToolCallResultContent::error)
+        .containsExactly(
+            tuple(VALID.id(), false),
+            tuple(RUNTIME.id(), false),
+            tuple(UNKNOWN_TOOL.id(), true),
+            tuple(UNKNOWN_DOCUMENT.id(), true));
+    assertThat(results)
         .filteredOn(result -> REJECTED_IDS.contains(result.id()))
         .extracting(ToolCallResultContent::id, ToolCallResultContent::content)
         .containsExactly(
