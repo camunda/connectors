@@ -47,6 +47,7 @@ import io.camunda.connector.agenticai.model.message.Message;
 import io.camunda.connector.agenticai.model.tool.ToolCall;
 import io.camunda.connector.agenticai.model.tool.ToolCallProcessVariable;
 import io.camunda.connector.agenticai.model.tool.ToolCallResult;
+import io.camunda.connector.agenticai.model.tool.ToolDefinition;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +60,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
@@ -299,6 +301,37 @@ class OutboundConnectorAgentRequestHandlerTest {
                   .isEqualTo(
                       "Agent cannot proceed as no user message content (user message, tool call results) is left to add.");
             });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"getWeather", "MCP_files___read"})
+  void failsWhenAStoredToolDefinitionHasAnInputSchemaOverTheLimitsBeforeTheModelCall(
+      String toolName) {
+    reset(conversationStoreRegistry);
+
+    final var context =
+        INITIAL_AGENT_CONTEXT.withToolDefinitions(
+            List.of(
+                ToolDefinition.builder()
+                    .name(toolName)
+                    .inputSchema(Map.of("type", "object", "description", "a".repeat(262_144)))
+                    .build()));
+    when(agentInitializer.initializeAgent(agentExecutionContext))
+        .thenReturn(new AgentContextInitializationResult(context, List.of()));
+
+    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "The input schema of the tool '%s' is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema."
+                          .formatted(toolName));
+            });
+
+    verifyNoInteractions(conversationStoreRegistry, messagesHandler, framework);
   }
 
   private RuntimeMemory setupRuntimeMemorySizeTest(MemoryConfiguration memoryConfiguration) {

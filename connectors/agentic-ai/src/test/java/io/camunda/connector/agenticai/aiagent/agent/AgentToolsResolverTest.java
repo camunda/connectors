@@ -45,6 +45,36 @@ class AgentToolsResolverTest {
   }
 
   @Nested
+  class LoadAdHocToolsSchema {
+
+    @Test
+    void failsOnAnInputSchemaOverTheLimits() {
+      when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
+          .thenReturn(
+              new AdHocToolsSchemaResponse(
+                  List.of(
+                      ToolDefinition.builder()
+                          .name("tool")
+                          .description("A tool")
+                          .inputSchema(Map.of("type", "object", "description", "a".repeat(262_144)))
+                          .build()),
+                  List.of()));
+
+      assertThatThrownBy(
+              () -> agentToolsResolver.loadAdHocToolsSchema(executionContext, AgentContext.empty()))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e -> {
+                assertThat(e.getErrorCode())
+                    .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+                assertThat(e.getMessage())
+                    .isEqualTo(
+                        "The input schema of the tool 'tool' is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema.");
+              });
+    }
+  }
+
+  @Nested
   class UpdateToolDefinitions {
 
     private static final ToolDefinition TOOL_1 =
@@ -309,6 +339,24 @@ class AgentToolsResolverTest {
       assertThat(result.toolDefinitions())
           .extracting(ToolDefinition::name)
           .containsExactly("tool1", "MCP_mcpClient___remoteTool", "tool2");
+    }
+
+    @Test
+    void failsOnAnUpdatedInputSchemaOverTheLimits() {
+      final var agentContext = AgentContext.empty().withToolDefinitions(List.of(TOOL_1));
+
+      final var updatedTool1 =
+          TOOL_1.withInputSchema(Map.of("type", "object", "description", "a".repeat(262_144)));
+      when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(updatedTool1), List.of()));
+
+      assertThatThrownBy(
+              () -> agentToolsResolver.updateToolDefinitions(executionContext, agentContext))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e ->
+                  assertThat(e.getErrorCode())
+                      .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID));
     }
 
     @Test

@@ -96,6 +96,7 @@ public abstract class BaseAgentRequestHandler<C extends AgentExecutionContext, R
       final C executionContext,
       final AgentContext agentContext,
       final List<ToolCallResult> toolCallResults) {
+    agentContext.toolDefinitions().forEach(ToolInputSchemaLimits::requireWithinLimits);
     final var conversationStore =
         conversationStoreRegistry.getConversationStore(executionContext, agentContext);
     final var agentResponse =

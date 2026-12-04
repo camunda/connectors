@@ -39,10 +39,16 @@ public class AgentToolsResolverImpl implements AgentToolsResolver {
     this.gatewayToolHandlers = gatewayToolHandlers;
   }
 
+  /**
+   * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} when the input schema of
+   *     a tool is over the limits of {@link ToolInputSchemaLimits#requireWithinLimits}
+   */
   @Override
   public AdHocToolsSchemaResponse loadAdHocToolsSchema(
       AgentExecutionContext executionContext, AgentContext agentContext) {
-    return toolsSchemaResolver.resolveAdHocToolsSchema(executionContext.toolElements());
+    final var schema = toolsSchemaResolver.resolveAdHocToolsSchema(executionContext.toolElements());
+    schema.toolDefinitions().forEach(ToolInputSchemaLimits::requireWithinLimits);
+    return schema;
   }
 
   @Override
