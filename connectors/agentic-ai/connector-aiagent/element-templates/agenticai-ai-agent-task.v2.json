@@ -2310,8 +2310,9 @@
     "type" : "String"
   }, {
     "id" : "provider.googleGemini.backend.googleVertexAi.endpoint",
-    "label" : "API endpoint",
+    "label" : "Custom endpoint",
     "optional" : true,
+    "feel" : "optional",
     "group" : "provider",
     "binding" : {
       "name" : "provider.googleGemini.backend.googleVertexAi.endpoint",
@@ -2328,7 +2329,8 @@
         "type" : "simple"
       } ]
     },
-    "type" : "Hidden"
+    "tooltip" : "Custom API endpoint for non-standard deployments. Leave empty to use the default Vertex AI endpoint for the specified region.",
+    "type" : "String"
   }, {
     "id" : "provider.googleGemini.backend.googleVertexAi.authentication.type",
     "label" : "Authentication",
