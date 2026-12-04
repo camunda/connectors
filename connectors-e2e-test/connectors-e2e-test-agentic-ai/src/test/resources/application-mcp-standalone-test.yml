@@ -1,0 +1,8 @@
+camunda:
+  connector:
+    agenticai:
+      mcp:
+        client:
+          clients:
+            a-mcp-client:
+              enabled: true
