@@ -230,6 +230,7 @@ def validate_matrix_json(value):
 def aggregate(registry_path, results_directory, output):
     registry = json.loads(pathlib.Path(registry_path).read_text(encoding="utf-8"))
     expected_rows = [row for row in registry["rows"] if row.get("ci")]
+    paused_rows = [row for row in expected_rows if row.get("skipReason")]
     results, aggregate_diagnostics = load_results(results_directory)
     all_tests = []
     matrix_counts = []
@@ -237,6 +238,9 @@ def aggregate(registry_path, results_directory, output):
     maven_failed = False
 
     for expected in expected_rows:
+        if expected.get("skipReason"):
+            matrix_counts.append((expected["name"], 0, 0, 0, "Temporarily skipped"))
+            continue
         result = results.pop(expected["id"], None)
         if result is None:
             diagnostics.append(f"{expected['name']}: result artifact is missing")
@@ -281,7 +285,7 @@ def aggregate(registry_path, results_directory, output):
     outcome = (
         "❌ Failed"
         if failed or maven_failed
-        else ("⚠ Incomplete" if diagnostics else "✅ Passed")
+        else ("⚠ Incomplete" if diagnostics or paused_rows else "✅ Passed")
     )
     lines.append(
         f"**Result:** {outcome} · {len(passed)} passed · {len(failed)} failed · "
@@ -289,6 +293,13 @@ def aggregate(registry_path, results_directory, output):
     )
     lines.append("")
 
+    if paused_rows:
+        lines.extend(["### Temporarily skipped matrix rows", ""])
+        lines.extend(
+            f"- {markdown(row['name'])}: {markdown(row['skipReason'])}"
+            for row in paused_rows
+        )
+        lines.append("")
     if diagnostics:
         lines.extend(["### Reporting and infrastructure diagnostics", ""])
         lines.extend(f"- ⚠ {markdown(message)}" for message in diagnostics)
