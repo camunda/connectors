@@ -59,13 +59,7 @@ class RealProviderToolErrorFlagE2ETestIT extends RealProviderApiSmokeSupport {
   void theProviderAcceptsAToolResultFlaggedAsAnError(ProviderConfig provider) {
     var model =
         buildModel(
-            provider,
-            AI_AGENT_SUB_PROCESS_V2_ELEMENT_TEMPLATE_PATH,
-            BPMN_RESOURCE,
-            template ->
-                template.property(
-                    "data.userPrompt.prompt",
-                    "=if (is defined(followUpInput)) then followUpInput else userPrompt"));
+            provider, AI_AGENT_SUB_PROCESS_V2_ELEMENT_TEMPLATE_PATH, BPMN_RESOURCE, template -> {});
     var instance =
         startAgent(
             model,

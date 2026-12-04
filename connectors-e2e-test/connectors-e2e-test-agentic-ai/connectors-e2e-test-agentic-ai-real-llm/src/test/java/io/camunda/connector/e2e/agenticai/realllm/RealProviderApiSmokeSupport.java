@@ -783,7 +783,9 @@ abstract class RealProviderApiSmokeSupport {
     var template =
         ElementTemplate.from(templatePath)
             .property("data.systemPrompt.prompt", "=systemPrompt")
-            .property("data.userPrompt.prompt", "=userPrompt")
+            .property(
+                "data.userPrompt.prompt",
+                "=if (is defined(followUpInput)) then followUpInput else userPrompt")
             .property("data.memory.storage.type", "in-process")
             .property("data.memory.contextWindowSize", "=50")
             .property("data.response.includeAssistantMessage", "=true");
