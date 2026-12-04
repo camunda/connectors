@@ -35,6 +35,7 @@ import io.camunda.connector.agenticai.aiagent.model.request.provider.OpenAiCompa
 import io.camunda.connector.agenticai.aiagent.model.request.provider.OpenAiProviderConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.provider.ProviderConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.provider.shared.TimeoutConfiguration;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties;
 import io.camunda.connector.api.error.ConnectorInputException;
 import java.io.ByteArrayInputStream;
@@ -61,12 +62,15 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
 
   private final AgenticAiConnectorsConfigurationProperties.ChatModelProperties chatModelProperties;
   private final ChatModelHttpProxySupport proxySupport;
+  private final GoogleAuthHttpProxySupport googleAuthHttpProxySupport;
 
   public ChatModelFactoryImpl(
       AgenticAiConnectorsConfigurationProperties agenticAiConnectorsConfigurationProperties,
-      ChatModelHttpProxySupport proxySupport) {
+      ChatModelHttpProxySupport proxySupport,
+      GoogleAuthHttpProxySupport googleAuthHttpProxySupport) {
     this.chatModelProperties = agenticAiConnectorsConfigurationProperties.aiagent().chatModel();
     this.proxySupport = proxySupport;
+    this.googleAuthHttpProxySupport = googleAuthHttpProxySupport;
   }
 
   @Override
@@ -298,7 +302,8 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
       // default credentials it resolves itself and passes these through verbatim, so without this
       // the token request fails with invalid_scope.
       return ServiceAccountCredentials.fromStream(
-              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)))
+              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)),
+              googleAuthHttpProxySupport.httpTransportFactory())
           .createScoped(GOOGLE_CLOUD_PLATFORM_SCOPE);
     } catch (IOException e) {
       LOGGER.error("Failed to parse service account credentials", e);
