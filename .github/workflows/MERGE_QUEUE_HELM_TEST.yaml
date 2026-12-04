@@ -450,7 +450,9 @@ jobs:
       contents: read
       id-token: write
     needs: [ build-image ]
-    if: needs.build-image.outputs.connectors-version != ''
+    # Remove false after the bundle's Vertex credentials are verified:
+    # https://github.com/camunda/c8-cross-component-e2e-tests/issues/4770
+    if: false && needs.build-image.outputs.connectors-version != ''
     timeout-minutes: 20
     steps:
       - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
