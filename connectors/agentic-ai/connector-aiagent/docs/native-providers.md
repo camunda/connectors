@@ -372,16 +372,21 @@ provider. Mistral runs through the same SDK and handles the code the same way.
 
 ## Gemini
 
-One backend today, `GeminiBackend.GeminiApiBackend` (`google-gemini-api`, API-key auth) against the
-Google GenAI Java SDK's Developer API. A second backend, `google-vertex-ai`, is added on a stacked
-branch and shares every converter described below unchanged.
+Two backends use the Google GenAI Java SDK: `GeminiBackend.GeminiApiBackend` (`google-gemini-api`,
+API-key authentication) and `GeminiBackend.GeminiVertexAiBackend` (`google-vertex-ai`, service account
+or application default credentials). Both share the converters described below.
 
 ### Backends
 
-`GeminiChatModelFactory.buildClient` builds the SDK's `Client` directly from the API key; there is no
+`GeminiChatModelFactory.buildClient` builds the SDK's `Client` from the selected backend; there is no
 custom-backend variant (no user-configurable headers/query params, unlike Anthropic/OpenAI's
 `*CustomBackend`). `descriptiveProvider()` reports this backend too, e.g.
 `google-gemini/google-vertex-ai`.
+
+The Vertex AI backend exposes an optional **Custom endpoint** in all four v2 templates. It accepts a
+literal URL or a FEEL expression through `GoogleVertexAi.endpoint` and overrides the SDK base URL.
+When omitted, the SDK selects its default endpoint for the configured region. Authentication,
+project and region remain required configuration; the endpoint does not replace them.
 
 ### Reasoning
 
