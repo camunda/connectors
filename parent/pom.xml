@@ -220,6 +220,7 @@ limitations under the License.</license.inlineheader>
     <version.auth0.jwks>0.24.2</version.auth0.jwks>
     
     <version.langchain4j>1.24.1</version.langchain4j>
+    <version.mcp-sdk>2.2.0</version.mcp-sdk>
     <!-- CVE-2026-9563: parsson transitive override — remove once langchain4j-elasticsearch and langchain4j-opensearch both ship parsson >= 1.1.8
          Ref: https://nvd.nist.gov/vuln/detail/CVE-2026-9563 -->
     <version.parsson>1.1.9</version.parsson>
@@ -346,6 +347,15 @@ limitations under the License.</license.inlineheader>
         <groupId>dev.langchain4j</groupId>
         <artifactId>langchain4j-bom</artifactId>
         <version>${version.langchain4j}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+
+      <!-- MCP SDK BOM -->
+      <dependency>
+        <groupId>io.modelcontextprotocol.sdk</groupId>
+        <artifactId>mcp-bom</artifactId>
+        <version>${version.mcp-sdk}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
