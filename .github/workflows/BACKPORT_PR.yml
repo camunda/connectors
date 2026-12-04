@@ -1,6 +1,8 @@
 name: Backport merged pull request
 on:
-  pull_request_target:
+  # Not pull_request_target: since 2026-12-02 GitHub blocks it by default in public repositories.
+  # A merged PR from a fork gets no secrets here, so backport it with a `/backport` comment.
+  pull_request:
     types: [ closed ]
   issue_comment:
     types: [ created ]
@@ -19,7 +21,7 @@ jobs:
     # https://github.com/backport-action bot user (user id: 97796249)
     if: >
       (
-        github.event_name == 'pull_request_target' &&
+        github.event_name == 'pull_request' &&
         github.event.pull_request.merged
       ) || (
         github.event_name == 'issue_comment' &&
