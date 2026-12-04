@@ -12,9 +12,13 @@ baseline version, unless the change is explicitly accepted.
 | `connectors/agentic-ai/aiagent-api`     | All public types, the AI Agent extension points                     |
 | `connectors/agentic-ai/aiagent-model`   | All public types, the agent model used by the extension points      |
 
-The AI Agent modules are skipped until their first release (8.11.0) is the baseline, see
-`revapi.skip` in `connectors/agentic-ai/pom.xml`. Their element templates, request models and
-persisted data are not covered by this check.
+No release before 8.11.0 contains the AI Agent modules. Until 8.11.0 is the baseline, they are compared
+with the 8.10 artifact `io.camunda.connector:connector-agentic-ai` at the version
+`api.baseline.version.agentic-ai` in `connectors/agentic-ai/pom.xml`, the latest 8.10 patch. The
+`api-baseline-8.10.json` of each module limits the comparison to the module's types and their 8.10
+counterparts. A type that moved to another package shows up as removed: its members are not compared.
+The accepted breaks against 8.10 in their `api-changes.json` link `breaking-changes.md`. Their element
+templates, request models and persisted data are not covered by this check.
 
 Only the module's own classes count as API. Types of its dependencies that appear in its signatures
 are not checked.
