@@ -95,10 +95,13 @@ class ListPromptsRequestTest {
             "summarize",
             "Summarize",
             "Asks the LLM to summarize a text",
-            List.of(new McpSchema.PromptArgument("style", "The summary style", null)));
+            List.of(
+                McpSchema.PromptArgument.builder("style")
+                    .description("The summary style")
+                    .build()));
 
     when(mcpClient.listPrompts())
-        .thenReturn(new McpSchema.ListPromptsResult(List.of(mcpPrompt), null));
+        .thenReturn(McpSchema.ListPromptsResult.builder(List.of(mcpPrompt)).build());
 
     final var result = testee.execute(mcpClient, EMPTY_FILTER, Map.of());
 

@@ -173,7 +173,9 @@ class ToolCallRequestTest {
     when(mcpClient.callTool(any(McpSchema.CallToolRequest.class)))
         .thenReturn(
             new McpSchema.CallToolResult(
-                List.of(new McpSchema.TextContent(" "), new McpSchema.TextContent("Result")),
+                List.of(
+                    McpSchema.TextContent.builder(" ").build(),
+                    McpSchema.TextContent.builder("Result").build()),
                 false,
                 null,
                 null));
