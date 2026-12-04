@@ -19,6 +19,8 @@ import io.camunda.connector.agenticai.mcp.client.handler.McpClientHandler;
 import io.camunda.connector.agenticai.mcp.client.handler.McpRemoteClientHandler;
 import io.camunda.connector.agenticai.mcp.discovery.McpClientGatewayToolDefinitionResolver;
 import io.camunda.connector.agenticai.mcp.discovery.McpClientGatewayToolHandler;
+import io.camunda.connector.api.annotation.OutboundConnector;
+import io.camunda.connector.api.outbound.OutboundConnectorFunction;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -36,10 +38,17 @@ public class McpAutoConfigurationTest {
   private static final List<Class<?>> MCP_SDK_MCP_CLIENT_BEANS = List.of(McpSdkClientFactory.class);
 
   private static final List<Class<?>> REMOTE_MCP_CLIENT_BEANS =
-      List.of(McpRemoteClientFunction.class, McpRemoteClientHandler.class);
+      List.of(
+          McpRemoteClientFunction.class,
+          McpRemoteClientV0Function.class,
+          McpRemoteClientHandler.class);
 
   private static final List<Class<?>> RUNTIME_MCP_CLIENT_BEANS =
-      List.of(McpClientFunction.class, McpClientHandler.class, McpClientRegistry.class);
+      List.of(
+          McpClientFunction.class,
+          McpClientV0Function.class,
+          McpClientHandler.class,
+          McpClientRegistry.class);
 
   private final ApplicationContextRunner contextRunner =
       new ApplicationContextRunner()
@@ -109,5 +118,20 @@ public class McpAutoConfigurationTest {
           assertDoesNotHaveAnyBeansOf(context, REMOTE_MCP_CLIENT_BEANS);
           assertDoesNotHaveAnyBeansOf(context, RUNTIME_MCP_CLIENT_BEANS);
         });
+  }
+
+  @Test
+  void registersFunctionsForVersion0And1JobTypes() {
+    contextRunner
+        .withPropertyValues("camunda.connector.agenticai.mcp.client.enabled=true")
+        .run(context ->
+            assertThat(context.getBeansOfType(OutboundConnectorFunction.class).values())
+                .extracting(
+                    function -> function.getClass().getAnnotation(OutboundConnector.class).type())
+                .contains(
+                    "io.camunda.agenticai:mcpclient:0",
+                    "io.camunda.agenticai:mcpclient:1",
+                    "io.camunda.agenticai:mcpremoteclient:0",
+                    "io.camunda.agenticai:mcpremoteclient:1"));
   }
 }
