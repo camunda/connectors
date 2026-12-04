@@ -24,7 +24,10 @@ import java.net.PasswordAuthentication;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.apache.http.auth.AuthScope;
+import org.apache.http.auth.UsernamePasswordCredentials;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -282,6 +285,31 @@ class GoogleAuthHttpProxySupportTest {
     } finally {
       Authenticator.setDefault(previousAuthenticator);
       server.stop(0);
+    }
+  }
+
+  @Test
+  void appliesTheDefaultPortOfTheJvmProxyWhenTheProxyPortPropertyIsMissing() {
+    final var keys =
+        List.of("https.proxyHost", "https.proxyPort", "https.proxyUser", "https.proxyPassword");
+    final var previous = keys.stream().map(System::getProperty).toList();
+    final var previousAuthenticator = Authenticator.getDefault();
+    System.setProperty("https.proxyHost", "jvm-proxy.example");
+    System.clearProperty("https.proxyPort");
+    System.setProperty("https.proxyUser", "jvm-user");
+    System.setProperty("https.proxyPassword", "jvm-secret");
+    Authenticator.setDefault(null);
+    try {
+      final var provider =
+          new GoogleAuthHttpProxySupport.ProxyCredentialsProvider(Set.of("jvm-proxy.example:443"));
+
+      assertThat(provider.getCredentials(new AuthScope("jvm-proxy.example", 443)))
+          .isEqualTo(new UsernamePasswordCredentials("jvm-user", "jvm-secret"));
+    } finally {
+      for (int i = 0; i < keys.size(); i++) {
+        restore(keys.get(i), previous.get(i));
+      }
+      Authenticator.setDefault(previousAuthenticator);
     }
   }
 

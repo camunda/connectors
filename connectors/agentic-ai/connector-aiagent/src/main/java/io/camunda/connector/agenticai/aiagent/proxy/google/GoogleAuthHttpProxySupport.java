@@ -97,9 +97,10 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
    * Answers proxy challenges with the configured connector proxy credentials. For a proxy that the
    * JVM proxy settings selected, it falls back to the proxy credentials of the JVM {@code
    * Authenticator}, then to the {@code http(s).proxyUser} and {@code http(s).proxyPassword} system
-   * properties. Neither the token server nor a connector proxy ever gets JVM credentials.
+   * properties, with the JVM default proxy port when {@code http(s).proxyPort} is not set. Neither
+   * the token server nor a connector proxy ever gets JVM credentials.
    */
-  private static final class ProxyCredentialsProvider extends BasicCredentialsProvider {
+  static final class ProxyCredentialsProvider extends BasicCredentialsProvider {
     private final Set<String> jvmProxies;
 
     ProxyCredentialsProvider(Set<String> jvmProxies) {
@@ -143,7 +144,7 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
       final var proxy =
           System.getProperty(protocol + ".proxyHost")
               + ":"
-              + System.getProperty(protocol + ".proxyPort");
+              + System.getProperty(protocol + ".proxyPort", "http".equals(protocol) ? "80" : "443");
       return user != null && proxy.equalsIgnoreCase(scope.getHost() + ":" + scope.getPort())
           ? new PasswordAuthentication(
               user, System.getProperty(protocol + ".proxyPassword", "").toCharArray())
