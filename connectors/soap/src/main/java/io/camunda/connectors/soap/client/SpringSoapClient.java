@@ -10,6 +10,8 @@ import static java.util.Optional.empty;
 import static java.util.Optional.of;
 import static java.util.Optional.ofNullable;
 
+import io.camunda.connector.api.error.ConnectorException;
+import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connectors.soap.SoapConnectorInput.Authentication;
 import io.camunda.connectors.soap.SoapConnectorInput.Authentication.None;
 import io.camunda.connectors.soap.SoapConnectorInput.Authentication.Signature;
@@ -22,7 +24,9 @@ import io.camunda.connectors.soap.SoapConnectorInput.Version._1_2;
 import io.camunda.connectors.soap.SoapConnectorInput.YesNo;
 import io.camunda.connectors.soap.xml.XmlUtilities;
 import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
@@ -33,6 +37,8 @@ import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,30 +63,49 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.oxm.Marshaller;
 import org.springframework.oxm.Unmarshaller;
 import org.springframework.oxm.XmlMappingException;
+import org.springframework.util.unit.DataSize;
 import org.springframework.ws.WebServiceMessageFactory;
 import org.springframework.ws.client.core.support.WebServiceGatewaySupport;
 import org.springframework.ws.client.support.interceptor.ClientInterceptor;
+import org.springframework.ws.soap.SoapMessageCreationException;
 import org.springframework.ws.soap.SoapVersion;
 import org.springframework.ws.soap.client.core.SoapActionCallback;
+import org.springframework.ws.soap.saaj.SaajSoapMessage;
 import org.springframework.ws.soap.saaj.SaajSoapMessageFactory;
 import org.springframework.ws.soap.security.wss4j2.Wss4jSecurityInterceptor;
 import org.springframework.ws.soap.security.wss4j2.support.CryptoFactoryBean;
+import org.springframework.ws.transport.TransportInputStream;
 import org.springframework.ws.transport.WebServiceMessageSender;
 import org.springframework.ws.transport.http.ClientHttpRequestMessageSender;
 import org.w3c.dom.Node;
 
 public class SpringSoapClient implements SoapClient {
+
+  /**
+   * Set on a runtime to change the maximum size of a SOAP response, e.g. {@code 20MB} or a number
+   * of bytes. {@code -1} removes the limit. Defaults to {@link #DEFAULT_MAX_MESSAGE_SIZE}.
+   */
+  public static final String MAX_MESSAGE_SIZE_ENV_VAR = "CAMUNDA_CONNECTOR_SOAP_MAX_MESSAGE_SIZE";
+
+  public static final DataSize DEFAULT_MAX_MESSAGE_SIZE = DataSize.ofMegabytes(10);
+
   private static final String SINGLE_CERTIFICATE_ALIAS = "user";
   private static final String SINGLE_CERTIFICATE_PASSWORD = "pw";
 
   private final Supplier<WebServiceClient> webServiceClientFactory;
+  private final String maxMessageSize;
 
   public SpringSoapClient() {
     this(WebServiceClient::new);
   }
 
   public SpringSoapClient(Supplier<WebServiceClient> webServiceClientFactory) {
+    this(webServiceClientFactory, System.getenv(MAX_MESSAGE_SIZE_ENV_VAR));
+  }
+
+  SpringSoapClient(Supplier<WebServiceClient> webServiceClientFactory, String maxMessageSize) {
     this.webServiceClientFactory = webServiceClientFactory;
+    this.maxMessageSize = maxMessageSize;
   }
 
   @Override
@@ -93,9 +118,10 @@ public class SpringSoapClient implements SoapClient {
       Integer connectionTimeoutInSeconds,
       Map<String, String> namespaces)
       throws Exception {
+    final var maxSize = parseMaxMessageSize(maxMessageSize);
     final var requestFactory = buildRequestFactory(connectionTimeoutInSeconds);
     final var messageSender = buildMessageSender(requestFactory);
-    final var messageFactory = buildMessageFactory(soapVersion);
+    final var messageFactory = buildMessageFactory(soapVersion, maxSize);
     final var marshaller = buildMarshaller(namespaces);
     final var unmarshaller = buildUnmarshaller(namespaces);
     ClientInterceptor[] interceptors = buildInterceptors(soapHeader, authentication, namespaces);
@@ -110,6 +136,26 @@ public class SpringSoapClient implements SoapClient {
     return wsClient.sendSoapRequestFromFactory(soapBody, soapVersion);
   }
 
+  static DataSize parseMaxMessageSize(String value) {
+    if (StringUtils.isBlank(value)) {
+      return DEFAULT_MAX_MESSAGE_SIZE;
+    }
+    DataSize size;
+    try {
+      size = DataSize.parse(value.trim());
+    } catch (IllegalArgumentException e) {
+      size = DataSize.ofBytes(0);
+    }
+    if (size.toBytes() == 0) {
+      throw new ConnectorInputException(
+          MAX_MESSAGE_SIZE_ENV_VAR
+              + " must be a size such as 20MB, a number of bytes, or -1 for no limit, but was '"
+              + value
+              + "'.");
+    }
+    return size;
+  }
+
   private Marshaller buildMarshaller(Map<String, String> namespaces) {
     return new StringBodyMarshaller(namespaces);
   }
@@ -118,8 +164,8 @@ public class SpringSoapClient implements SoapClient {
     return new StringBodyMarshaller(namespaces);
   }
 
-  private WebServiceMessageFactory buildMessageFactory(Version soapVersion) {
-    final var messageFactory = new SaajSoapMessageFactory();
+  private WebServiceMessageFactory buildMessageFactory(Version soapVersion, DataSize maxSize) {
+    final var messageFactory = new SizeLimitedSaajSoapMessageFactory(maxSize);
     if (soapVersion instanceof _1_1) {
       messageFactory.setSoapVersion(SoapVersion.SOAP_11);
     }
@@ -323,6 +369,88 @@ public class SpringSoapClient implements SoapClient {
       return cryptoFactoryBean.getObject();
     } catch (Exception e) {
       throw new RuntimeException("Error while loading keystore", e);
+    }
+  }
+
+  /**
+   * SAAJ swallows the size error of Spring-WS and reports only "Unable to internalize message", so
+   * this factory counts the bytes read to tell the user which limit was hit.
+   */
+  static final class SizeLimitedSaajSoapMessageFactory extends SaajSoapMessageFactory {
+    private final DataSize maxSize;
+
+    SizeLimitedSaajSoapMessageFactory(DataSize maxSize) {
+      this.maxSize = maxSize;
+      setMaxMessageSize(maxSize);
+    }
+
+    @Override
+    public SaajSoapMessage createWebServiceMessage(InputStream inputStream) throws IOException {
+      final var countingStream = new CountingInputStream(inputStream);
+      try {
+        return super.createWebServiceMessage(countingStream);
+      } catch (SoapMessageCreationException e) {
+        if (maxSize.toBytes() >= 0 && countingStream.count > maxSize.toBytes()) {
+          throw new ConnectorException(
+              "SOAP_MESSAGE_TOO_LARGE",
+              "The SOAP response is larger than the maximum message size of "
+                  + maxSize.toBytes()
+                  + " bytes. Set "
+                  + MAX_MESSAGE_SIZE_ENV_VAR
+                  + " on the connector runtime to change the limit.",
+              e);
+        }
+        throw e;
+      }
+    }
+  }
+
+  /**
+   * Counts the bytes read and keeps the transport headers, which SAAJ needs for the content type.
+   */
+  private static final class CountingInputStream extends TransportInputStream {
+    private final InputStream in;
+    private long count;
+
+    CountingInputStream(InputStream in) {
+      this.in = in;
+    }
+
+    @Override
+    protected InputStream createInputStream() {
+      return new FilterInputStream(in) {
+        @Override
+        public int read() throws IOException {
+          int b = super.read();
+          if (b != -1) {
+            count++;
+          }
+          return b;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+          int n = super.read(b, off, len);
+          if (n > 0) {
+            count += n;
+          }
+          return n;
+        }
+      };
+    }
+
+    @Override
+    public Iterator<String> getHeaderNames() throws IOException {
+      return in instanceof TransportInputStream t
+          ? t.getHeaderNames()
+          : Collections.emptyIterator();
+    }
+
+    @Override
+    public Iterator<String> getHeaders(String name) throws IOException {
+      return in instanceof TransportInputStream t
+          ? t.getHeaders(name)
+          : Collections.emptyIterator();
     }
   }
 
