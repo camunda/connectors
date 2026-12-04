@@ -123,8 +123,7 @@ class LegacyDocumentConversationTest {
     final var documentHandling = documentHandlingResolver.resolve(context);
     return composer.assemble(
         (CompositionResult.Ready)
-            composer.resolve(configuration, context, documentHandling, previous, input),
-        documentHandling);
+            composer.resolve(configuration, context, documentHandling, previous, input));
   }
 
   @org.junit.jupiter.api.BeforeEach
@@ -133,7 +132,9 @@ class LegacyDocumentConversationTest {
     when(gatewayToolHandlers.transformToolCallResults(any(), any()))
         .thenAnswer(invocation -> invocation.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
-    composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+    composer =
+        new AgentConversationTurnInputComposerImpl(
+            gatewayToolHandlers, new ToolCallResultsInputBuilder());
     documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
@@ -224,7 +225,7 @@ class LegacyDocumentConversationTest {
     final var documentMessage = (UserMessage) nextTurn.messages().get(1);
     assertThat(documentMessage.content())
         .containsExactly(
-            textContent(ToolCallResultsInputBuilder.TOOL_CALL_DOCUMENTS_PREAMBLE),
+            textContent(UntrackedDocumentHandling.TOOL_CALL_DOCUMENTS_PREAMBLE),
             textContent(legacyTag("toolName=\"Download_A_File\" toolCallId=\"call-2\" ", document)),
             DocumentContent.documentContent(document));
     assertThat(documentMessage.metadata())

@@ -32,7 +32,6 @@ import io.camunda.connector.e2e.BpmnFile;
 import io.camunda.connector.e2e.ElementTemplate;
 import io.camunda.connector.e2e.ZeebeTest;
 import io.camunda.connector.e2e.agenticai.aiagent.fixtures.DocumentSetup;
-import io.camunda.connector.e2e.agenticai.assertj.AgentSubProcessResponseAssert;
 import io.camunda.connector.e2e.app.TestConnectorRuntimeApplication;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.process.test.api.CamundaProcessTestContext;
@@ -872,12 +871,9 @@ abstract class RealProviderApiSmokeSupport {
 
   /**
    * Same completion-wait/one-shot-assertion split as {@link #assertAgentResponse}, but reads {@code
-   * responseText} directly off the raw output map instead of deserializing the whole response: the
-   * multimodal scenario's persisted agent context contains a {@link
-   * io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent} whose abstract
-   * {@code Document} the plain test {@code ObjectMapper} (no document-deserialization module
-   * registered) cannot reconstruct, so going through {@link AgentSubProcessResponseAssert} here
-   * isn't an option.
+   * responseText} directly off the raw output map instead of deserializing the whole response, so
+   * the check does not depend on how the agent context of a multimodal scenario stores its
+   * documents.
    */
   protected void assertResponseTextContains(
       ProcessInstanceEvent instance, String... expectedSubstrings) {

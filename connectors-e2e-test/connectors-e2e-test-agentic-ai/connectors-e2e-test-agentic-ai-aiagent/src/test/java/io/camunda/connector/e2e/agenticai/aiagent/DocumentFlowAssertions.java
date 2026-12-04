@@ -22,7 +22,6 @@ import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.GE
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.GET_CALL_ID;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.UPLOAD_CALL_ID;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentContentUserMessage;
-import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.contentFollowsSentence;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.parseDocumentHandle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -58,12 +57,16 @@ public final class DocumentFlowAssertions {
   private static final int SECOND_LOAD = 2;
   private static final int UPLOAD = 3;
 
+  /** The text of the result of {@code c8__load_document}, before the handle of the document. */
+  private static final String LOAD_RESULT_TEXT = "The content of the document follows.";
+
   private DocumentFlowAssertions() {}
 
   /**
    * Asserts the requests of the flow download, {@code c8__load_document}, {@code c8__load_document}
-   * again, upload, final answer: the download shows the handle only, every load adds the content in
-   * a message after its tool result, and the upload receives the id.
+   * again, upload, final answer: the download shows the handle only, every load answers with its
+   * text and the handle and adds the content in a message after its tool result, and the upload
+   * receives the id.
    *
    * @param requests the recorded requests of the five turns
    * @param contentBlockAssertion the check of the wire form of the document content
@@ -80,14 +83,15 @@ public final class DocumentFlowAssertions {
     assertThat(afterDownload.getLast().toolCallId()).isEqualTo(DOWNLOAD_CALL_ID);
     final var handle = parseDocumentHandle(afterDownload.getLast().content());
 
-    // the first load: the tool result, then the message with the handle and the content
+    // the first load: the tool result with the handle, then the message with the handle and the
+    // content
     final var afterFirstLoad = messagesAfter(requests, FIRST_LOAD);
     assertThat(afterFirstLoad)
         .extracting(m -> m.role())
         .containsExactly("system", "user", "assistant", "tool", "assistant", "tool", "user");
     final var firstLoadResult = afterFirstLoad.get(afterFirstLoad.size() - 2);
     assertThat(firstLoadResult.toolCallId()).isEqualTo(GET_CALL_ID);
-    assertThat(firstLoadResult.content()).isEqualTo(contentFollowsSentence(handle));
+    assertThat(firstLoadResult.content()).isEqualTo(LOAD_RESULT_TEXT + "\n" + handle.text());
     assertDocumentContentUserMessage(
         afterFirstLoad.getLast(), DocumentWithContent.of(handle, contentBlockAssertion));
 
@@ -109,7 +113,7 @@ public final class DocumentFlowAssertions {
             "user");
     final var secondLoadResult = afterSecondLoad.get(afterSecondLoad.size() - 2);
     assertThat(secondLoadResult.toolCallId()).isEqualTo(GET_AGAIN_CALL_ID);
-    assertThat(secondLoadResult.content()).isEqualTo(contentFollowsSentence(handle));
+    assertThat(secondLoadResult.content()).isEqualTo(LOAD_RESULT_TEXT + "\n" + handle.text());
     assertDocumentContentUserMessage(
         afterSecondLoad.getLast(), DocumentWithContent.of(handle, contentBlockAssertion));
 
@@ -145,7 +149,7 @@ public final class DocumentFlowAssertions {
       long agentInstanceKey,
       List<OpenAiCompletionsRecordedConversation.RecordedChatRequest> requests)
       throws Exception {
-    final var history = awaitCommittedHistory(client, agentInstanceKey);
+    final var history = awaitCommittedHistory(client, agentInstanceKey, FINAL_TEXT);
     final var downloaded =
         history.stream()
             .filter(item -> item.getRole() == AgentInstanceHistoryRole.TOOL_RESULT)
@@ -176,7 +180,7 @@ public final class DocumentFlowAssertions {
   }
 
   /** The id the agent gives the document of a history document block. */
-  private static AgentDocumentId agentDocumentIdOf(
+  public static AgentDocumentId agentDocumentIdOf(
       AgentInstanceHistoryContent.DocumentContent documentBlock) {
     final var reference = documentBlock.getDocumentReference();
     return AgentDocumentId.of(
@@ -184,9 +188,13 @@ public final class DocumentFlowAssertions {
             reference.getStoreId(), reference.getDocumentId(), reference.getContentHash(), null));
   }
 
-  /** The committed history of the agent instance once it holds the final answer of the model. */
-  private static List<AgentInstanceHistory> awaitCommittedHistory(
-      CamundaClient client, long agentInstanceKey) {
+  /**
+   * The committed history of the agent instance once it holds the final answer of the model.
+   *
+   * @param finalText the text of the final answer of the model
+   */
+  public static List<AgentInstanceHistory> awaitCommittedHistory(
+      CamundaClient client, long agentInstanceKey, String finalText) {
     return await()
         .alias("committed agent instance history")
         .atMost(Duration.ofSeconds(30))
@@ -200,7 +208,7 @@ public final class DocumentFlowAssertions {
                             && item.getContent().stream()
                                 .anyMatch(block ->
                                     block instanceof AgentInstanceHistoryContent.TextContent text
-                                        && FINAL_TEXT.equals(text.getText()))));
+                                        && finalText.equals(text.getText()))));
   }
 
   /** The messages of the request that carries the result of the turn. */

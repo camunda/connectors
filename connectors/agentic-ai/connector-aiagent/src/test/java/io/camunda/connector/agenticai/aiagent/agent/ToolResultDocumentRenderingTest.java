@@ -28,10 +28,10 @@ import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
@@ -85,7 +85,9 @@ class ToolResultDocumentRenderingTest {
     when(gatewayToolHandlers.transformToolCallResults(any(), any()))
         .thenAnswer(invocation -> invocation.getArgument(1));
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
-    composer = new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+    composer =
+        new AgentConversationTurnInputComposerImpl(
+            gatewayToolHandlers, new ToolCallResultsInputBuilder());
     documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
@@ -124,13 +126,15 @@ class ToolResultDocumentRenderingTest {
                     AgentInput.from(
                         new UserPromptConfiguration("user input", List.of()),
                         DocumentDelivery.CONTENT,
-                        results)),
-            documentHandlingResolver.resolve(CONTEXT));
+                        results)));
 
-    // the stored message holds the bare document as a reference and the nested one as it is
+    // the stored message holds both documents as their markers
     final var stored = (ToolCallResultMessage) nextTurn.messages().getFirst();
     assertThat(stored.results().get(0).content())
-        .containsExactly(AgentDocumentContent.of(AgentDocumentId.of(bare)));
+        .containsExactly(
+            ObjectContent.objectContent(
+                new AgentDocumentMarker(AgentDocumentId.of(bare), DocumentDelivery.REFERENCE)
+                    .toMap()));
     assertThat(stored.results().get(1).content()).singleElement().isInstanceOf(ObjectContent.class);
 
     final var agentDocuments = AgentDocuments.empty().register(nextTurn.documents());

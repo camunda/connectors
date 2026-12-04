@@ -93,6 +93,7 @@ public class A2aClientCommonConfiguration {
   public A2aSdkClientFactory a2aSdkClientFactory(
       A2aClientCommonConfigurationProperties properties,
       A2aHttpClientFactory httpClientFactory,
+      AgenticAiHttpProxySupport proxySupport,
       A2aSendMessageResponseHandler responseHandler,
       A2aDocumentToPartConverter documentToPartConverter,
       A2aSdkObjectConverter sdkObjectConverter,
@@ -100,6 +101,7 @@ public class A2aClientCommonConfiguration {
     return new A2aSdkClientFactoryImpl(
         properties.transport(),
         httpClientFactory,
+        proxySupport,
         responseHandler,
         documentToPartConverter,
         sdkObjectConverter,

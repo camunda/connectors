@@ -18,9 +18,21 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticati
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.test.utils.annotation.SlowTest;
+import io.grpc.HandlerRegistry;
+import io.grpc.Metadata;
+import io.grpc.MethodDescriptor;
+import io.grpc.Server;
+import io.grpc.ServerBuilder;
+import io.grpc.ServerCall;
+import io.grpc.ServerMethodDefinition;
+import io.grpc.Status;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.List;
@@ -32,6 +44,7 @@ import org.a2aproject.sdk.spec.AgentInterface;
 import org.a2aproject.sdk.spec.TransportProtocol;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -65,12 +78,52 @@ class A2aVersionHeaderOnTheWireTest {
       value = TransportProtocol.class,
       names = {"JSONRPC", "HTTP_JSON"})
   void sendsVersionHeaderOnEveryRequest(TransportProtocol transport) {
+    getTaskAndSendMessage(transport, "http://localhost:" + server.getAddress().getPort());
+
+    assertThat(versionHeaders).hasSize(2).containsOnly("1.0");
+  }
+
+  @Test
+  void sendsVersionMetadataOnEveryGrpcCall() throws IOException {
+    final var versionKey = Metadata.Key.of("a2a-version", Metadata.ASCII_STRING_MARSHALLER);
+    final Server grpcServer =
+        ServerBuilder.forPort(0)
+            .fallbackHandlerRegistry(
+                new HandlerRegistry() {
+                  @Override
+                  public ServerMethodDefinition<?, ?> lookupMethod(
+                      String methodName, String authority) {
+                    return ServerMethodDefinition.create(
+                        MethodDescriptor.newBuilder(new RawMarshaller(), new RawMarshaller())
+                            .setType(MethodDescriptor.MethodType.UNARY)
+                            .setFullMethodName(methodName)
+                            .build(),
+                        (call, headers) -> {
+                          versionHeaders.add(String.valueOf(headers.get(versionKey)));
+                          call.close(Status.UNIMPLEMENTED, new Metadata());
+                          return new ServerCall.Listener<>() {};
+                        });
+                  }
+                })
+            .build()
+            .start();
+    try {
+      getTaskAndSendMessage(TransportProtocol.GRPC, "localhost:" + grpcServer.getPort());
+    } finally {
+      grpcServer.shutdownNow();
+    }
+
+    assertThat(versionHeaders).hasSize(2).containsOnly("1.0");
+  }
+
+  private static void getTaskAndSendMessage(TransportProtocol transport, String url) {
     final var httpClientFactory = mock(A2aHttpClientFactory.class);
     when(httpClientFactory.createHttpClient()).thenReturn(new JdkA2AHttpClient());
     final var factory =
         new A2aSdkClientFactoryImpl(
             new TransportConfiguration(new GrpcConfiguration(false)),
             httpClientFactory,
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE),
             mock(A2aSendMessageResponseHandler.class),
             mock(A2aDocumentToPartConverter.class),
             mock(A2aSdkObjectConverter.class),
@@ -85,11 +138,7 @@ class A2aVersionHeaderOnTheWireTest {
                 .defaultInputModes(List.of("text"))
                 .defaultOutputModes(List.of("text"))
                 .skills(List.of())
-                .supportedInterfaces(
-                    List.of(
-                        new AgentInterface(
-                            transport.asString(),
-                            "http://localhost:" + server.getAddress().getPort())))
+                .supportedInterfaces(List.of(new AgentInterface(transport.asString(), url)))
                 .build());
 
     try (var client =
@@ -104,15 +153,25 @@ class A2aVersionHeaderOnTheWireTest {
       try {
         client.getTask("task-1", 1);
       } catch (RuntimeException expected) {
-        // the stub server answers 500, the header is what counts
+        // the stub server fails every call, the header is what counts
       }
       try {
         client.sendMessage(new A2aOutgoingMessage("Hello", null, null, null, null));
       } catch (RuntimeException expected) {
-        // the stub server answers 500, the header is what counts
+        // the stub server fails every call, the header is what counts
       }
     }
+  }
 
-    assertThat(versionHeaders).hasSize(2).containsOnly("1.0");
+  private static final class RawMarshaller implements MethodDescriptor.Marshaller<InputStream> {
+    @Override
+    public InputStream stream(InputStream value) {
+      return value;
+    }
+
+    @Override
+    public InputStream parse(InputStream stream) {
+      return new ByteArrayInputStream(new byte[0]);
+    }
   }
 }

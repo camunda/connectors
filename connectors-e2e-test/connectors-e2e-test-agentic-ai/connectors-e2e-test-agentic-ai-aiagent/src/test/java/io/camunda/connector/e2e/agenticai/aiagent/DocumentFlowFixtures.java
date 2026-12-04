@@ -169,7 +169,7 @@ public final class DocumentFlowFixtures {
    * parameter takes the handle of a document.
    */
   public static String handle(String documentId) {
-    return "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\"}".formatted(documentId);
+    return "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\"}".formatted(documentId);
   }
 
   /** Loads the first known document of the request. */

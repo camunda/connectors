@@ -97,7 +97,7 @@ class GatewayToolDocumentParametersTest {
             UPLOAD_TOOL,
             Map.of(
                 "document",
-                Map.of("type", "camunda.agenticai.document", "id", reportId.value()),
+                Map.of("type", "camunda.agenticai.documentHandle", "id", reportId.value()),
                 "folder",
                 "/inbox"));
 
