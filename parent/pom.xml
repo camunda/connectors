@@ -115,7 +115,7 @@ limitations under the License.</license.inlineheader>
     <version.spring-cloud-gcp-starter-logging>8.3.1</version.spring-cloud-gcp-starter-logging>
     <version.logback>1.6.8</version.logback>
 
-    <version.aws-sdk2>2.59.16</version.aws-sdk2>
+    <version.aws-sdk2>2.60.0</version.aws-sdk2>
     <version.aws-lambda-java-events>3.16.1</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
 
@@ -134,9 +134,9 @@ limitations under the License.</license.inlineheader>
 
     <version.google-api-services-drive>v3-rev20261106-2.9.2</version.google-api-services-drive>
     <version.google-oauth-client-jetty>1.39.0</version.google-oauth-client-jetty>
-    <version.google-auth-library-oauth2-http>1.58.0</version.google-auth-library-oauth2-http>
+    <version.google-auth-library-oauth2-http>1.59.0</version.google-auth-library-oauth2-http>
     <version.google-api-services-docs>v1-rev20261006-2.0.0</version.google-api-services-docs>
-    <version.google-libraries-bom>26.94.0</version.google-libraries-bom>
+    <version.google-libraries-bom>26.95.0</version.google-libraries-bom>
     <version.google-api-services-sheets>v4-rev20261109-2.9.2</version.google-api-services-sheets>
     <version.google-cloud-storage>2.60.0</version.google-cloud-storage>
     <!-- keep in sync with langchain4j-google-genai -->
@@ -177,7 +177,7 @@ limitations under the License.</license.inlineheader>
     <version.microsoft-kiota-abstraction>1.11.0</version.microsoft-kiota-abstraction>
     <version.microsoft-graph-core>3.6.6</version.microsoft-graph-core>
     <version.azure-identity>1.19.0</version.azure-identity>
-    <version.azure-core>1.61.0</version.azure-core>
+    <version.azure-core>1.62.0</version.azure-core>
     <version.azure-cosmos>4.83.0</version.azure-cosmos>
 
     <version.bouncycastle>1.87</version.bouncycastle>
