@@ -13,13 +13,14 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
+import io.camunda.connector.agenticai.mcp.client.model.McpToolDefinition;
+import io.camunda.connector.agenticai.mcp.client.model.McpToolDefinitionBuilder;
+import io.camunda.connector.agenticai.mcp.client.model.content.McpTextContent;
 import io.camunda.connector.agenticai.mcp.client.model.result.McpClientCallToolResult;
 import io.camunda.connector.agenticai.mcp.client.model.result.McpClientListToolsResult;
-import io.camunda.connector.agenticai.model.message.content.TextContent;
 import io.camunda.connector.agenticai.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.model.tool.ToolCall;
 import io.camunda.connector.agenticai.model.tool.ToolCallResult;
-import io.camunda.connector.agenticai.model.tool.ToolDefinition;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Map;
@@ -259,8 +260,8 @@ class McpClientGatewayToolHandlerTest {
       var mcpListToolsResult =
           new McpClientListToolsResult(
               List.of(
-                  createToolDefinition("tool1", "Tool 1 description"),
-                  createToolDefinition("tool2", "Tool 2 description")));
+                  createMcpToolDefinition("tool1", "Tool 1 description"),
+                  createMcpToolDefinition("tool2", "Tool 2 description")));
       var toolDiscoveryResults =
           List.of(
               createToolCallResultWithContent("MCP_toolsList_mcp1", "mcp1", mcpListToolsResult));
@@ -284,9 +285,9 @@ class McpClientGatewayToolHandlerTest {
     void handlesMultipleDiscoveryResults() {
       var agentContext = AgentContext.empty();
       var mcpListToolsResult1 =
-          new McpClientListToolsResult(List.of(createToolDefinition("tool1", "Tool 1")));
+          new McpClientListToolsResult(List.of(createMcpToolDefinition("tool1", "Tool 1")));
       var mcpListToolsResult2 =
-          new McpClientListToolsResult(List.of(createToolDefinition("tool2", "Tool 2")));
+          new McpClientListToolsResult(List.of(createMcpToolDefinition("tool2", "Tool 2")));
       var toolDiscoveryResults =
           List.of(
               createToolCallResultWithContent("MCP_toolsList_mcp1", "mcp1", mcpListToolsResult1),
@@ -299,6 +300,34 @@ class McpClientGatewayToolHandlerTest {
           .satisfiesExactly(
               toolDefinition -> assertThat(toolDefinition.name()).isEqualTo("MCP_mcp1___tool1"),
               toolDefinition -> assertThat(toolDefinition.name()).isEqualTo("MCP_mcp2___tool2"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("discoveryResultsWithoutToolDefinitions")
+    void throwsException_whenDiscoveryResultHasNoToolDefinitions(Object content) {
+      var agentContext = AgentContext.empty();
+      var toolDiscoveryResults =
+          List.of(createToolCallResultWithContent("MCP_toolsList_mcp1", "mcp1", content));
+
+      assertThatThrownBy(
+              () -> handler.handleToolDiscoveryResults(agentContext, toolDiscoveryResults))
+          .isInstanceOf(ConnectorException.class)
+          .asInstanceOf(InstanceOfAssertFactories.type(ConnectorException.class))
+          .satisfies(e -> {
+            assertThat(e.getErrorCode()).isEqualTo("MCP_GATEWAY_INVALID_TOOL_DEFINITIONS");
+            assertThat(e.getMessage())
+                .isEqualTo(
+                    "MCP client 'mcp1' returned no tool definitions. Configure the MCP client in AI Agent tool mode to use it as a tool of an AI Agent.");
+          });
+    }
+
+    static Stream<Arguments> discoveryResultsWithoutToolDefinitions() {
+      return Stream.of(
+          arguments(
+              new McpClientCallToolResult(
+                  "tool1", List.of(McpTextContent.textContent("Tool result")), false)),
+          arguments(Map.of()),
+          arguments((Object) null));
     }
 
     static Stream<Arguments> toolDiscoveryResultScenarios() {
@@ -364,7 +393,8 @@ class McpClientGatewayToolHandlerTest {
       var agentContext =
           AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1", "mcp2"));
       var mcpCallToolResult =
-          new McpClientCallToolResult("tool1", List.of(new TextContent("Tool result")), false);
+          new McpClientCallToolResult(
+              "tool1", List.of(McpTextContent.textContent("Tool result")), false);
       var toolCallResults =
           List.of(
               createToolCallResultWithContent("call1", "mcp1", mcpCallToolResult),
@@ -392,7 +422,9 @@ class McpClientGatewayToolHandlerTest {
       var mcpCallToolResult =
           new McpClientCallToolResult(
               "tool1",
-              List.of(new TextContent("First content"), new TextContent("Second content")),
+              List.of(
+                  McpTextContent.textContent("First content"),
+                  McpTextContent.textContent("Second content")),
               false);
       var toolCallResults =
           List.of(createToolCallResultWithContent("call1", "mcp1", mcpCallToolResult));
@@ -400,8 +432,11 @@ class McpClientGatewayToolHandlerTest {
       var result = handler.transformToolCallResults(agentContext, toolCallResults);
 
       assertThat(result).hasSize(1);
-      assertThat(result.get(0).content())
-          .isEqualTo(List.of(new TextContent("First content"), new TextContent("Second content")));
+      assertThat(result.getFirst().content())
+          .isEqualTo(
+              List.of(
+                  McpTextContent.textContent("First content"),
+                  McpTextContent.textContent("Second content")));
     }
 
     @Test
@@ -412,6 +447,31 @@ class McpClientGatewayToolHandlerTest {
       var result = handler.transformToolCallResults(agentContext, toolCallResults);
 
       assertThat(result).isEqualTo(toolCallResults);
+    }
+
+    @ParameterizedTest
+    @MethodSource("toolCallResultsWithoutContent")
+    void throwsException_whenMcpClientResultHasNoContent(Object content) {
+      var agentContext = AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1"));
+      var toolCallResults = List.of(createToolCallResultWithContent("call1", "mcp1", content));
+
+      assertThatThrownBy(() -> handler.transformToolCallResults(agentContext, toolCallResults))
+          .isInstanceOf(ConnectorException.class)
+          .asInstanceOf(InstanceOfAssertFactories.type(ConnectorException.class))
+          .satisfies(e -> {
+            assertThat(e.getErrorCode()).isEqualTo("MCP_GATEWAY_INVALID_TOOL_DEFINITIONS");
+            assertThat(e.getMessage())
+                .isEqualTo(
+                    "MCP client 'mcp1' returned no tool call result content. Configure the MCP client in AI Agent tool mode to use it as a tool of an AI Agent.");
+          });
+    }
+
+    static Stream<Arguments> toolCallResultsWithoutContent() {
+      return Stream.of(
+          arguments(
+              new McpClientListToolsResult(List.of(createMcpToolDefinition("tool1", "Tool 1")))),
+          arguments(Map.of()),
+          arguments((Object) null));
     }
 
     @Test
@@ -442,8 +502,8 @@ class McpClientGatewayToolHandlerTest {
     return ToolCallResult.builder().id(id).name(name).content(content).build();
   }
 
-  private ToolDefinition createToolDefinition(String name, String description) {
-    return ToolDefinition.builder()
+  private static McpToolDefinition createMcpToolDefinition(String name, String description) {
+    return McpToolDefinitionBuilder.builder()
         .name(name)
         .description(description)
         .inputSchema(Map.of("type", "object"))

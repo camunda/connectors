@@ -14,11 +14,11 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.mcp.client.model.McpClientOperation;
-import io.camunda.connector.agenticai.mcp.client.model.McpClientOperation.McpClientCallToolOperation;
-import io.camunda.connector.agenticai.mcp.client.model.McpClientOperation.McpClientListToolsOperation;
+import io.camunda.connector.agenticai.mcp.client.model.McpClientOperationDefinitions;
+import io.camunda.connector.agenticai.mcp.client.model.McpToolDefinition;
+import io.camunda.connector.agenticai.mcp.client.model.content.McpTextContent;
 import io.camunda.connector.agenticai.mcp.client.model.result.McpClientCallToolResult;
 import io.camunda.connector.agenticai.mcp.client.model.result.McpClientListToolsResult;
-import io.camunda.connector.agenticai.model.message.content.TextContent;
 import io.camunda.connector.agenticai.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.model.tool.ToolCall;
 import io.camunda.connector.agenticai.model.tool.ToolCallResult;
@@ -75,7 +75,8 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
             PROPERTY_MCP_CLIENTS,
             mcpGatewayToolDefinitions.stream().map(GatewayToolDefinition::name).toList());
 
-    final var listToolsOperation = mcpClientOperationAsMap(new McpClientListToolsOperation());
+    final var listToolsOperation =
+        mcpClientOperationAsMap(McpClientOperationDefinitions.listTools());
     List<ToolCall> discoveryToolCalls =
         mcpGatewayToolDefinitions.stream()
             .map(gatewayToolDefinition ->
@@ -156,6 +157,10 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
   private List<ToolDefinition> toolDefinitionsFromDiscoveryResult(ToolCallResult toolCallResult) {
     final var listToolsResult =
         objectMapper.convertValue(toolCallResult.content(), McpClientListToolsResult.class);
+    if (listToolsResult == null || listToolsResult.toolDefinitions() == null) {
+      throw notInToolModeException(toolCallResult, "tool definitions");
+    }
+
     return listToolsResult.toolDefinitions().stream()
         .map(toolDefinition ->
             ToolDefinition.builder()
@@ -167,7 +172,7 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
   }
 
   private String fullyQualifiedToolName(
-      ToolCallResult toolCallResult, ToolDefinition toolDefinition) {
+      ToolCallResult toolCallResult, McpToolDefinition toolDefinition) {
     final var identifier = new McpToolCallIdentifier(toolCallResult.name(), toolDefinition.name());
     return identifier.fullyQualifiedName();
   }
@@ -188,7 +193,7 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
                 toolCall.id(),
                 toolCallIdentifier.elementName(),
                 mcpClientOperationAsMap(
-                    McpClientCallToolOperation.create(
+                    McpClientOperationDefinitions.callTool(
                         toolCallIdentifier.mcpToolName(), toolCall.arguments())));
           }
 
@@ -221,6 +226,10 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
   private ToolCallResult toolCallResultFromMcpToolCall(ToolCallResult toolCallResult) {
     final var callToolResult =
         objectMapper.convertValue(toolCallResult.content(), McpClientCallToolResult.class);
+    if (callToolResult == null || callToolResult.content() == null) {
+      throw notInToolModeException(toolCallResult, "tool call result content");
+    }
+
     final var identifier = new McpToolCallIdentifier(toolCallResult.name(), callToolResult.name());
 
     final var toolCallResultBuilder =
@@ -228,13 +237,21 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
 
     // directly use the string content if the returned content is a single text content
     if (callToolResult.content().size() == 1
-        && callToolResult.content().getFirst() instanceof TextContent(String text)) {
-      toolCallResultBuilder.content(text);
+        && callToolResult.content().getFirst() instanceof McpTextContent textContent) {
+      toolCallResultBuilder.content(textContent.text());
     } else {
       toolCallResultBuilder.content(callToolResult.content());
     }
 
     return toolCallResultBuilder.build();
+  }
+
+  private ConnectorException notInToolModeException(
+      ToolCallResult toolCallResult, String missingData) {
+    return new ConnectorException(
+        ERROR_CODE_MCP_GATEWAY_INVALID_TOOL_DEFINITIONS,
+        "MCP client '%s' returned no %s. Configure the MCP client in AI Agent tool mode to use it as a tool of an AI Agent."
+            .formatted(toolCallResult.name(), missingData));
   }
 
   private Map<String, Object> mcpClientOperationAsMap(McpClientOperation mcpClientOperation) {

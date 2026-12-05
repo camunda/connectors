@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.mcp.client;
 
 import io.camunda.connector.agenticai.adhoctoolsschema.schema.GatewayToolDefinitionResolver;
+import io.camunda.connector.agenticai.mcp.client.handler.McpRemoteClientHandler;
 import io.camunda.connector.agenticai.mcp.client.model.McpRemoteClientRequest;
 import io.camunda.connector.agenticai.mcp.client.model.result.McpClientResult;
 import io.camunda.connector.agenticai.mcp.discovery.McpClientGatewayToolHandler;
@@ -16,26 +17,33 @@ import io.camunda.connector.api.outbound.OutboundConnectorFunction;
 import io.camunda.connector.generator.java.annotation.ElementTemplate;
 
 @OutboundConnector(
-    name = "MCP Remote Client",
+    name = "MCP Remote Client (v1)",
     inputVariables = {"data"},
-    type = "io.camunda.agenticai:mcpremoteclient:0")
+    type = "io.camunda.agenticai:mcpremoteclient:1")
 @ElementTemplate(
     id = "io.camunda.connectors.agenticai.mcp.remoteclient.v0",
-    name = "MCP Remote Client (experimental)",
-    description =
-        "MCP (Model Context Protocol) client, operating on temporary remote connections. Only supports tool operations.",
-    engineVersion = "^8.8",
-    version = 0,
+    name = "MCP Remote Client",
+    description = "MCP (Model Context Protocol) client, operating on temporary remote connections.",
+    documentationRef =
+        "https://docs.camunda.io/docs/8.9/components/connectors/out-of-the-box-connectors/agentic-ai-mcp-remote-client-connector/",
+    engineVersion = "^8.9",
+    version = 3,
     inputDataClass = McpRemoteClientRequest.class,
     defaultResultVariable = "toolCallResult",
     propertyGroups = {
       @ElementTemplate.PropertyGroup(
-          id = "connection",
-          label = "HTTP Connection",
+          id = "transport",
+          label = "Transport",
+          tooltip = "Configure the connection to the remote MCP server."),
+      @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),
+      @ElementTemplate.PropertyGroup(id = "options", label = "Options"),
+      @ElementTemplate.PropertyGroup(
+          id = "connectorMode",
+          label = "Connector mode",
           tooltip =
-              "Configure the HTTP/SSE connection to the remote MCP server. Setting authentication headers is not supported yet."),
-      @ElementTemplate.PropertyGroup(id = "tools", label = "Tools"),
-      @ElementTemplate.PropertyGroup(id = "operation", label = "Operation")
+              "Select how this connector is used. When the connector is used as an AI agent tool, select the AI Agent tool mode."),
+      @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
+      @ElementTemplate.PropertyGroup(id = "filters", label = "Filters", openByDefault = false),
     },
     extensionProperties = {
       @ElementTemplate.ExtensionProperty(
