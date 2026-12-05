@@ -7,7 +7,7 @@ FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e
 COPY target/*-with-dependencies.jar /tmp/runtime.jar
 RUN unzip -q /tmp/runtime.jar -d /tmp/runtime
 
-FROM reg.mini.dev/1212/openjre-base:v25.0.5-dev@sha256:9c95088749f01bede56d881ae14d057b76007b51f57beaf8bda702cd0929a9e0
+FROM reg.mini.dev/1212/openjre-base:v25.0.5-dev@sha256:f8d0c515248d56b9986098b2eb56b2684fed6b596c76ca8193a17910761263e3
 
 VOLUME /tmp
 
