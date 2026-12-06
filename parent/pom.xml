@@ -116,7 +116,7 @@ limitations under the License.</license.inlineheader>
          runtime by the <if> conditionals in logback-spring.xml, so it is pinned here. -->
     <version.janino>3.1.12</version.janino>
 
-    <version.aws-sdk2>2.59.16</version.aws-sdk2>
+    <version.aws-sdk2>2.60.0</version.aws-sdk2>
     <version.aws-lambda-java-events>3.16.1</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
 
@@ -134,9 +134,9 @@ limitations under the License.</license.inlineheader>
 
     <version.google-api-services-drive>v3-rev20261106-2.9.2</version.google-api-services-drive>
     <version.google-oauth-client-jetty>1.39.0</version.google-oauth-client-jetty>
-    <version.google-auth-library-oauth2-http>1.58.0</version.google-auth-library-oauth2-http>
+    <version.google-auth-library-oauth2-http>1.59.0</version.google-auth-library-oauth2-http>
     <version.google-api-services-docs>v1-rev20261006-2.0.0</version.google-api-services-docs>
-    <version.google-libraries-bom>26.94.0</version.google-libraries-bom>
+    <version.google-libraries-bom>26.95.0</version.google-libraries-bom>
     <version.google-api-services-sheets>v4-rev20261109-2.9.2</version.google-api-services-sheets>
     <!-- keep in sync with langchain4j-google-genai -->
     <version.google-genai>2.7.0</version.google-genai>
@@ -174,7 +174,7 @@ limitations under the License.</license.inlineheader>
     <version.microsoft-kiota-abstraction>1.11.0</version.microsoft-kiota-abstraction>
     <version.microsoft-graph-core>3.6.6</version.microsoft-graph-core>
     <version.azure-identity>1.19.0</version.azure-identity>
-    <version.azure-core>1.61.0</version.azure-core>
+    <version.azure-core>1.62.0</version.azure-core>
     <version.msal4j>1.26.1</version.msal4j>
     <version.azure-cosmos>4.83.0</version.azure-cosmos>
 
@@ -223,7 +223,7 @@ limitations under the License.</license.inlineheader>
     <plugin.version.maven-exec-plugin>3.8.0</plugin.version.maven-exec-plugin>
     <plugin.version.maven-install-plugin>3.2.0</plugin.version.maven-install-plugin>
     <plugin.version.license>5.1.2</plugin.version.license>
-    <plugin.version.license.codehaus>2.10.0</plugin.version.license.codehaus>
+    <plugin.version.license.codehaus>2.10.1</plugin.version.license.codehaus>
     <plugin.version.maven-resources-plugin>3.5.0</plugin.version.maven-resources-plugin>
     <plugin.version.maven-surefire-plugin>3.5.6</plugin.version.maven-surefire-plugin>
     <plugin.version.spotless-maven-plugin>3.12.0</plugin.version.spotless-maven-plugin>
