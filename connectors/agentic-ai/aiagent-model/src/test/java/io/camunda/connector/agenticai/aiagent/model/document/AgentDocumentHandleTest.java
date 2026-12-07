@@ -27,12 +27,15 @@ import io.camunda.connector.runtime.core.document.ExternalDocument;
 import io.camunda.connector.runtime.core.document.InlineDocument;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class AgentDocumentHandleTest {
 
@@ -186,38 +189,34 @@ class AgentDocumentHandleTest {
     assertThat(AgentDocumentHandle.idOf(text)).contains(AgentDocumentId.of(ID));
   }
 
-  @Test
-  void aValueThatIsNoHandleHasNoId() {
-    final var withoutType = Map.of("id", ID);
-    final var otherType = Map.of("type", "other", "id", ID);
-    final var blankId = Map.of("type", AgentDocumentHandle.TYPE, "id", " ");
-    final var numberId = Map.of("type", AgentDocumentHandle.TYPE, "id", 7);
-    final var noId = Map.of("type", AgentDocumentHandle.TYPE);
-    final var handleText = "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"" + ID + "\"}";
+  @ParameterizedTest
+  @MethodSource("valuesThatAreNoHandle")
+  void aValueThatIsNoHandleHasNoId(@Nullable Object value) {
+    assertThat(AgentDocumentHandle.idOf(value)).isEmpty();
+  }
 
-    for (final Object value :
-        Arrays.asList(
-            null,
-            withoutType,
-            otherType,
-            blankId,
-            numberId,
-            noId,
-            Map.of(),
-            "  ",
-            ID,
-            "nope",
-            "[" + handleText + "]",
-            "{\"id\":\"" + ID + "\"}",
-            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":7}",
-            "{not json",
-            handleText + " and more",
-            handleText + handleText,
-            42,
-            true,
-            List.of(Map.of("type", AgentDocumentHandle.TYPE, "id", ID)))) {
-      assertThat(AgentDocumentHandle.idOf(value)).as("%s", value).isEmpty();
-    }
+  static Stream<Arguments> valuesThatAreNoHandle() {
+    final var handleText = "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"" + ID + "\"}";
+    return Stream.of(
+        Arguments.of((Object) null),
+        Arguments.of(Map.of("id", ID)),
+        Arguments.of(Map.of("type", "other", "id", ID)),
+        Arguments.of(Map.of("type", AgentDocumentHandle.TYPE, "id", " ")),
+        Arguments.of(Map.of("type", AgentDocumentHandle.TYPE, "id", 7)),
+        Arguments.of(Map.of("type", AgentDocumentHandle.TYPE)),
+        Arguments.of(Map.of()),
+        Arguments.of("  "),
+        Arguments.of(ID),
+        Arguments.of("nope"),
+        Arguments.of("[" + handleText + "]"),
+        Arguments.of("{\"id\":\"" + ID + "\"}"),
+        Arguments.of("{\"type\":\"camunda.agenticai.documentHandle\",\"id\":7}"),
+        Arguments.of("{not json"),
+        Arguments.of(handleText + " and more"),
+        Arguments.of(handleText + handleText),
+        Arguments.of(42),
+        Arguments.of(true),
+        Arguments.of(List.of(Map.of("type", AgentDocumentHandle.TYPE, "id", ID))));
   }
 
   private static Map<String, Object> expectedSchema(@Nullable String description) {
