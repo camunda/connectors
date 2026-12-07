@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkProxyAuthenticator;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkProxySelector;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.net.Authenticator;
@@ -22,11 +23,24 @@ import java.net.http.HttpClient;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
+import uk.org.webcompere.systemstubs.jupiter.SystemStub;
+import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
+import uk.org.webcompere.systemstubs.properties.SystemProperties;
 
+@ExtendWith(SystemStubsExtension.class)
 class AgenticAiHttpProxySupportTest {
 
   private static final URI HTTPS_TARGET = URI.create("https://api.example.com/v1");
   private static final URI HTTP_TARGET = URI.create("http://api.example.com/v1");
+
+  @SystemStub
+  private SystemProperties systemProperties = new SystemProperties().remove("http.nonProxyHosts");
+
+  @SystemStub
+  private EnvironmentVariables environmentVariables =
+      new EnvironmentVariables().remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
 
   @Test
   void shouldConfigureProxyOnHttpClientBuilder() throws Exception {
@@ -200,14 +214,22 @@ class AgenticAiHttpProxySupportTest {
         new AgenticAiHttpProxySupport(
             testProxyConfiguration("proxy.example.com", 8080, null, null));
 
-    withNonProxyHosts(
-        "*.internal.example.com",
-        () -> {
-          assertThat(httpProxySupport.okHttpProxy(URI.create("https://llm.internal.example.com")))
-              .contains(new AgenticAiHttpProxySupport.OkHttpProxy(Proxy.NO_PROXY, null, null));
-          assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET).orElseThrow().proxy())
-              .isNotEqualTo(Proxy.NO_PROXY);
-        });
+    systemProperties.set("http.nonProxyHosts", "*.internal.example.com");
+
+    assertThat(httpProxySupport.okHttpProxy(URI.create("https://llm.internal.example.com")))
+        .contains(new AgenticAiHttpProxySupport.OkHttpProxy(Proxy.NO_PROXY, null, null));
+    assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET).orElseThrow().proxy())
+        .isNotEqualTo(Proxy.NO_PROXY);
+  }
+
+  @Test
+  void okHttpProxyReturnsNoProxyForANonProxyHostFromTheEnvironmentWithoutConnectorProxy() {
+    var httpProxySupport = new AgenticAiHttpProxySupport(ProxyConfiguration.NONE);
+    environmentVariables.set(
+        NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR, "api.example.com");
+
+    assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET))
+        .contains(new AgenticAiHttpProxySupport.OkHttpProxy(Proxy.NO_PROXY, null, null));
   }
 
   @Test
@@ -216,29 +238,11 @@ class AgenticAiHttpProxySupportTest {
         new AgenticAiHttpProxySupport(
             testProxyConfiguration("proxy.example.com", 8080, null, null));
 
-    withNonProxyHosts(
-        "*",
-        () ->
-            assertThat(
-                    httpProxySupport
-                        .okHttpProxy(URI.create("http://my_llm:8080/v1"))
-                        .orElseThrow()
-                        .proxy())
-                .isNotEqualTo(Proxy.NO_PROXY));
-  }
+    systemProperties.set("http.nonProxyHosts", "*");
 
-  private static void withNonProxyHosts(String nonProxyHosts, Runnable assertions) {
-    final var previous = System.getProperty("http.nonProxyHosts");
-    System.setProperty("http.nonProxyHosts", nonProxyHosts);
-    try {
-      assertions.run();
-    } finally {
-      if (previous == null) {
-        System.clearProperty("http.nonProxyHosts");
-      } else {
-        System.setProperty("http.nonProxyHosts", previous);
-      }
-    }
+    assertThat(
+            httpProxySupport.okHttpProxy(URI.create("http://my_llm:8080/v1")).orElseThrow().proxy())
+        .isNotEqualTo(Proxy.NO_PROXY);
   }
 
   private static ProxyConfiguration testProxyConfiguration(

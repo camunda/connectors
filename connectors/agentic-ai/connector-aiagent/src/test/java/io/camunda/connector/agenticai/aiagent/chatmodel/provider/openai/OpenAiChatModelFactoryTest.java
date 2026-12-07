@@ -55,6 +55,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiCustomEndpointAut
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.net.Proxy;
@@ -74,6 +75,7 @@ import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
 import uk.org.webcompere.systemstubs.jupiter.SystemStub;
 import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
 import uk.org.webcompere.systemstubs.properties.SystemProperties;
@@ -87,6 +89,8 @@ class OpenAiChatModelFactoryTest {
       scheme -> Optional.of(new ProxyDetails(scheme, "proxy.example.com", 3128, null, null));
 
   @SystemStub private SystemProperties systemProperties;
+
+  @SystemStub private EnvironmentVariables environmentVariables;
 
   @Mock private AgenticAiHttpProxySupport httpProxySupport;
   @Mock private OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver;
@@ -182,6 +186,7 @@ class OpenAiChatModelFactoryTest {
   void createConnectsDirectlyWhenTheTargetHostIsANonProxyHost(
       OpenAiChatModelConfiguration config, String targetHost) {
     systemProperties.set("http.nonProxyHosts", targetHost);
+    environmentVariables.remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
     final var proxiedFactory = factory(new AgenticAiHttpProxySupport(PROXY_FOR_EVERY_SCHEME));
 
     final var clientBuilder = spy(OpenAIOkHttpClient.builder());

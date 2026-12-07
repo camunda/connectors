@@ -46,6 +46,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiModel;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.io.IOException;
@@ -67,6 +68,7 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
 import uk.org.webcompere.systemstubs.jupiter.SystemStub;
 import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
 import uk.org.webcompere.systemstubs.properties.SystemProperties;
@@ -83,6 +85,8 @@ class GeminiChatModelFactoryTest {
       scheme -> Optional.of(new ProxyDetails(scheme, "proxy.example.com", 3128, null, null));
 
   @SystemStub private SystemProperties systemProperties;
+
+  @SystemStub private EnvironmentVariables environmentVariables;
 
   @Mock private AgenticAiHttpProxySupport httpProxySupport;
 
@@ -159,6 +163,7 @@ class GeminiChatModelFactoryTest {
   @Test
   void createSkipsProxyWhenDefaultGeminiApiHostIsNonProxyHost() {
     systemProperties.set("http.nonProxyHosts", "generativelanguage.googleapis.com");
+    environmentVariables.remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
     factory = factory(new AgenticAiHttpProxySupport(PROXY_FOR_EVERY_SCHEME));
 
     final ChatModel model = factory.create(apiConfig(null, null));
@@ -172,6 +177,7 @@ class GeminiChatModelFactoryTest {
   @Test
   void createSkipsProxyWhenConfiguredEndpointHostIsNonProxyHost() {
     systemProperties.set("http.nonProxyHosts", "localhost");
+    environmentVariables.remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
     factory = factory(new AgenticAiHttpProxySupport(PROXY_FOR_EVERY_SCHEME));
 
     final ChatModel model = factory.create(apiConfig("http://localhost:8080", null));
@@ -393,6 +399,7 @@ class GeminiChatModelFactoryTest {
   @Test
   void createSkipsProxyWhenDefaultVertexAiHostIsNonProxyHost() {
     systemProperties.set("http.nonProxyHosts", REGION + "-aiplatform.googleapis.com");
+    environmentVariables.remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
     factory = factory(new AgenticAiHttpProxySupport(PROXY_FOR_EVERY_SCHEME));
 
     final var clientBuilder =
