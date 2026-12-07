@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import software.amazon.awssdk.services.bedrockruntime.model.CachePointBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.CachePointType;
@@ -190,32 +191,35 @@ public class BedrockConverseRequestConverter {
   /**
    * Bedrock rejects a request in which two document blocks share a name. The first occurrence of a
    * document keeps its deterministic name, so prompt caching still hits; each later occurrence in
-   * request order gets the suffix {@code -2}, {@code -3} and so on.
+   * request order gets the suffix {@code -2}, {@code -3} and so on. The returned list is mutable,
+   * because prompt caching then places its checkpoint in the last cacheable message.
    */
   private static List<Message> withUniqueDocumentNames(List<Message> messages) {
     final Map<String, Integer> occurrences = new HashMap<>();
-    final List<Message> result = new ArrayList<>();
-    for (final Message message : messages) {
-      final List<ContentBlock> blocks = new ArrayList<>();
-      boolean renamed = false;
-      for (final ContentBlock block : message.content()) {
-        final DocumentBlock document = block.document();
-        if (document != null) {
-          final int occurrence = occurrences.merge(document.name(), 1, Integer::sum);
-          if (occurrence > 1) {
-            blocks.add(
-                block.toBuilder()
-                    .document(document.toBuilder().name(document.name() + "-" + occurrence).build())
-                    .build());
-            renamed = true;
-            continue;
-          }
-        }
-        blocks.add(block);
-      }
-      result.add(renamed ? message.toBuilder().content(blocks).build() : message);
+    return messages.stream()
+        .map(message ->
+            message.toBuilder()
+                .content(
+                    message.content().stream()
+                        .map(block -> withUniqueDocumentName(block, occurrences))
+                        .toList())
+                .build())
+        .collect(Collectors.toCollection(ArrayList::new));
+  }
+
+  private static ContentBlock withUniqueDocumentName(
+      ContentBlock block, Map<String, Integer> occurrences) {
+    final DocumentBlock document = block.document();
+    if (document == null) {
+      return block;
     }
-    return result;
+    final int occurrence = occurrences.merge(document.name(), 1, Integer::sum);
+    if (occurrence == 1) {
+      return block;
+    }
+    return block.toBuilder()
+        .document(document.toBuilder().name(document.name() + "-" + occurrence).build())
+        .build();
   }
 
   private Message assistantMessage(AssistantMessage assistant) {
