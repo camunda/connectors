@@ -395,10 +395,8 @@ custom-backend variant (no user-configurable headers/query params, unlike Anthro
 `google-gemini/google-vertex-ai`.
 
 Vertex AI's optional **Custom endpoint** accepts a URL or FEEL expression. When omitted, the SDK
-uses the default endpoint for the configured region.
-Use only trusted endpoints: requests send Google access tokens to the configured URL.
-Custom endpoints work on SaaS with service-account credentials. Hybrid/Self-Managed also supports
-application default credentials.
+uses the default endpoint for the configured region. Use only trusted endpoints: requests send
+Google access tokens to the configured URL.
 
 ### Reasoning
 

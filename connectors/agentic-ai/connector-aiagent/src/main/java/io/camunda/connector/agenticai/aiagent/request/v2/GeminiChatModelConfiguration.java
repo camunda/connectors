@@ -154,7 +154,8 @@ public record GeminiChatModelConfiguration(@Valid @NotNull GeminiConnection goog
                   group = "provider",
                   label = "Custom endpoint",
                   tooltip =
-                      "Use trusted endpoints only: requests send Google access tokens. Leave empty for the regional default. SaaS uses service-account credentials. Application default credentials require Hybrid/Self-Managed.",
+                      "Custom API endpoint for non-standard deployments. Overrides the default "
+                          + "Vertex AI endpoint for the specified region.",
                   type = TemplateProperty.PropertyType.String,
                   feel = FeelMode.optional,
                   optional = true)
