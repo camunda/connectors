@@ -44,11 +44,17 @@ public class AgenticAiHttpProxySupport {
   }
 
   /**
-   * Returns the proxy configured for the target scheme, if any, together with any credentials for
-   * an OkHttp-based SDK's own proxy authenticator (e.g. anthropic-java, openai-java, which accept a
-   * {@link Proxy} rather than a pre-built HTTP client). A non-proxy host gets a direct connection
-   * ({@link Proxy#NO_PROXY}). Empty means no connector proxy is configured for the scheme. A target
-   * without a scheme uses the https proxy.
+   * Returns the proxy for the target, together with any credentials for an OkHttp-based SDK's own
+   * proxy authenticator (e.g. anthropic-java, openai-java, which accept a {@link Proxy} rather than
+   * a pre-built HTTP client). The checks run in this order:
+   *
+   * <ol>
+   *   <li>A non-proxy host gets {@link Proxy#NO_PROXY}, a direct connection, whether or not a
+   *       connector proxy is configured.
+   *   <li>Otherwise, the connector proxy of the target scheme. A target without a scheme uses the
+   *       https proxy.
+   *   <li>Otherwise, empty.
+   * </ol>
    */
   public Optional<OkHttpProxy> okHttpProxy(URI target) {
     final var scheme =
