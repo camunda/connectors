@@ -58,7 +58,7 @@ class RejectedJobHandlerTest {
             .newWorker()
             .jobType(JOB_TYPE)
             .handler(new RejectedJobHandler(REASON))
-            .fetchVariables(RejectedJobWorkerManager.NO_VARIABLE)
+            .fetchVariables(OutboundConnectorManager.NO_VARIABLE)
             .open()) {
       var processInstanceKey =
           camundaClient
