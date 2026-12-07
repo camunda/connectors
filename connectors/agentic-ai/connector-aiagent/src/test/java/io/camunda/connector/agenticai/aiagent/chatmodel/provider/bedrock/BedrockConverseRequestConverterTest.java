@@ -303,13 +303,15 @@ class BedrockConverseRequestConverterTest {
       final var snapshot =
           new ConversationSnapshot(
               List.of(
-                  userMessage(HELLO),
+                  UserMessage.builder()
+                      .content(List.of(TextContent.textContent("read these"), HELLO, HELLO))
+                      .build(),
                   AssistantMessage.builder().content(List.of(HELLO)).build(),
                   userMessage(HELLO)),
               List.of());
 
       assertThat(documentNames(snapshot))
-          .containsExactly(HELLO_NAME, HELLO_NAME + "-2", HELLO_NAME + "-3");
+          .containsExactly(HELLO_NAME, HELLO_NAME + "-2", HELLO_NAME + "-3", HELLO_NAME + "-4");
     }
 
     @Test
@@ -343,7 +345,9 @@ class BedrockConverseRequestConverterTest {
 
     private List<String> documentNames(ConversationSnapshot snapshot) {
       return converter.toConverseStreamRequest(model(null), null, snapshot).messages().stream()
-          .map(message -> message.content().get(0).document().name())
+          .flatMap(message -> message.content().stream())
+          .filter(block -> block.document() != null)
+          .map(block -> block.document().name())
           .toList();
     }
 
