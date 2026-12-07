@@ -26,10 +26,7 @@ import io.camunda.connector.generator.java.annotation.ElementTemplate;
 import io.camunda.connector.generator.java.annotation.ElementTemplate.ConnectorElementType;
 import io.camunda.connector.generator.java.annotation.ElementTemplate.PropertyGroup;
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
-<<<<<<< HEAD
 import io.camunda.connector.generator.java.example.outbound.MyConnectorFunction.WithStaticFields.StaticFieldInput;
-=======
->>>>>>> 87f2569c (other(element-template): add condition to ExtensionProperty annotation (#5506))
 
 public abstract class MyConnectorFunction implements OutboundConnectorFunction {
 
