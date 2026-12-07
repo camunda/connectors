@@ -59,12 +59,22 @@ public class AgenticAiHttpProxySupport {
       return Optional.empty();
     }
 
+    return okHttpProxy(scheme);
+  }
+
+  /**
+   * Returns the proxy configured for the target scheme, if any. Does not check non-proxy hosts.
+   *
+   * @deprecated use {@link #okHttpProxy(URI)}, which also checks non-proxy hosts
+   */
+  @Deprecated
+  public Optional<OkHttpProxy> okHttpProxy(String scheme) {
     return proxyConfiguration
         .getProxyDetails(scheme)
         .map(proxyDetails -> {
           LOG.debug(
-              "Using proxy for target host [{}] => [{}:{}]",
-              host,
+              "Using proxy for target scheme [{}] => [{}:{}]",
+              scheme,
               proxyDetails.host(),
               proxyDetails.port());
           final var proxy =

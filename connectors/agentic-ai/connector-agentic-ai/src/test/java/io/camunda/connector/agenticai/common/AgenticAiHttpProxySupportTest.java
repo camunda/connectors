@@ -230,6 +230,22 @@ class AgenticAiHttpProxySupportTest {
   }
 
   @Test
+  @SuppressWarnings("deprecation")
+  void schemeOkHttpProxyReturnsProxyWithoutCheckingNonProxyHosts() {
+    var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, null, null);
+    var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
+
+    try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
+      var result = httpProxySupport.okHttpProxy(SCHEME_HTTPS);
+
+      assertThat(result).isPresent();
+      assertThat(result.get().proxy())
+          .isEqualTo(new Proxy(Proxy.Type.HTTP, new InetSocketAddress("proxy.example.com", 8080)));
+      nonProxyHostsMock.verifyNoInteractions();
+    }
+  }
+
+  @Test
   void okHttpProxyUsesHttpsProxyForTargetWithoutSchemeOrHost() {
     ProxyConfiguration httpsOnlyProxy =
         protocol -> {

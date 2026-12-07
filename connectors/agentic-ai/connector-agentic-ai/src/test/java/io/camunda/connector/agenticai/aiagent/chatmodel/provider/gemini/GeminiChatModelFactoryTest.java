@@ -233,7 +233,7 @@ class GeminiChatModelFactoryTest {
     // that option entirely, see GeminiChatModelFactory#buildClient's javadoc on CONNECT_TIMEOUT.
     // GeminiChatModelFactoryClientTest exercises the real wire behavior (address + credentials)
     // end to end; this only checks that the client we hand the SDK is configured at all.
-    when(httpProxySupport.okHttpProxy(any()))
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
         .thenReturn(Optional.of(proxyOf("proxy.example.com", 8080, "proxy-user", "proxy-pass")));
 
     final ChatModel model = factory.create(apiConfig(null, null));
@@ -252,7 +252,7 @@ class GeminiChatModelFactoryTest {
 
   @Test
   void createOmitsProxyAuthenticatorWhenProxyHasNoCredentials() {
-    when(httpProxySupport.okHttpProxy(any()))
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
         .thenReturn(Optional.of(proxyOf("proxy.example.com", 8080, null, null)));
 
     final ChatModel model = factory.create(apiConfig(null, null));
@@ -363,7 +363,7 @@ class GeminiChatModelFactoryTest {
 
   @Test
   void createWiresProxyOptionsForVertexAiBackendWhenProxyConfigured() {
-    when(httpProxySupport.okHttpProxy(any()))
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
         .thenReturn(Optional.of(proxyOf("proxy.example.com", 8080, "proxy-user", "proxy-pass")));
 
     final var clientBuilder =
@@ -439,7 +439,7 @@ class GeminiChatModelFactoryTest {
   }
 
   private void noProxyConfigured() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
   }
 
   private void proxyConfiguredForAllHosts() {
@@ -448,8 +448,9 @@ class GeminiChatModelFactoryTest {
             Optional.of(
                 new ProxyDetails(
                     ProxyConfiguration.SCHEME_HTTP, "proxy.example.com", 8080, null, null)));
-    when(httpProxySupport.okHttpProxy(any()))
-        .thenAnswer(invocation -> realHttpProxySupport.okHttpProxy(invocation.getArgument(0)));
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
+        .thenAnswer(
+            invocation -> realHttpProxySupport.okHttpProxy(invocation.getArgument(0, URI.class)));
   }
 
   private static AgenticAiHttpProxySupport.OkHttpProxy proxyOf(

@@ -42,6 +42,7 @@ import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.net.Proxy;
+import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -106,7 +107,7 @@ class AnthropicChatModelFactoryTest {
   @ParameterizedTest
   @MethodSource("configs")
   void createBuildsWorkingApi(AnthropicChatModelConfiguration config) {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final ChatModel api = factory.create(config);
 
@@ -125,7 +126,7 @@ class AnthropicChatModelFactoryTest {
 
   @Test
   void createBuildsWorkingApiForFoundryBackendWithClientCredentials() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final ChatModel api =
         factory.create(
@@ -140,7 +141,7 @@ class AnthropicChatModelFactoryTest {
 
   @Test
   void createBuildsWorkingApiForFoundryBackendWithManagedIdentity() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final ChatModel api =
         factory.create(
@@ -153,7 +154,7 @@ class AnthropicChatModelFactoryTest {
 
   @Test
   void createBuildsWorkingApiForBedrockBackendWithApiKey() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final ChatModel api =
         factory.create(
@@ -165,7 +166,7 @@ class AnthropicChatModelFactoryTest {
 
   @Test
   void createBuildsWorkingApiForBedrockBackendWithDefaultCredentialsChain() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final ChatModel api =
         factory.create(
@@ -179,7 +180,7 @@ class AnthropicChatModelFactoryTest {
   @ParameterizedTest
   @MethodSource("timeoutConfigurations")
   void appliesDerivedTimeoutToClient(TimeoutConfiguration timeouts, Duration expectedTimeout) {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final var clientBuilder = spy(AnthropicOkHttpClient.builder());
     try (MockedStatic<AnthropicOkHttpClient> clientMock =
@@ -210,8 +211,9 @@ class AnthropicChatModelFactoryTest {
                 new ProxyDetails(
                     ProxyConfiguration.SCHEME_HTTP, "proxy.example.com", 8080, null, null));
     final var realHttpProxySupport = new AgenticAiHttpProxySupport(proxyConfiguration);
-    when(httpProxySupport.okHttpProxy(any()))
-        .thenAnswer(invocation -> realHttpProxySupport.okHttpProxy(invocation.getArgument(0)));
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
+        .thenAnswer(
+            invocation -> realHttpProxySupport.okHttpProxy(invocation.getArgument(0, URI.class)));
 
     final var clientBuilder = spy(AnthropicOkHttpClient.builder());
     try (MockedStatic<AnthropicOkHttpClient> clientMock =

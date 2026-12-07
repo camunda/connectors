@@ -42,6 +42,7 @@ import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.net.Proxy;
+import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -115,7 +116,7 @@ class MistralChatModelFactoryTest {
 
   @Test
   void createBuildsWorkingChatModel() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     try (ChatModel chatModel = factory.create(config(MODEL_ID, null))) {
       assertThat(chatModel).isInstanceOf(MistralChatModel.class);
@@ -124,7 +125,7 @@ class MistralChatModelFactoryTest {
 
   @Test
   void createAppliesConfiguredTimeout() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final var clientBuilder = spy(OpenAIOkHttpClient.builder());
     try (MockedStatic<OpenAIOkHttpClient> clientMock =
@@ -143,7 +144,7 @@ class MistralChatModelFactoryTest {
     // endpoint() is null in config(...) below -- the built client's baseUrl must still resolve to
     // Mistral's own default rather than openai-java's built-in default (api.openai.com), which
     // would otherwise silently send the Mistral API key to OpenAI.
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final var clientBuilder = spy(OpenAIOkHttpClient.builder());
     try (MockedStatic<OpenAIOkHttpClient> clientMock =
@@ -166,8 +167,9 @@ class MistralChatModelFactoryTest {
                 new ProxyDetails(
                     ProxyConfiguration.SCHEME_HTTP, "proxy.example.com", 8080, null, null));
     final var realHttpProxySupport = new AgenticAiHttpProxySupport(proxyConfiguration);
-    when(httpProxySupport.okHttpProxy(any()))
-        .thenAnswer(invocation -> realHttpProxySupport.okHttpProxy(invocation.getArgument(0)));
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
+        .thenAnswer(
+            invocation -> realHttpProxySupport.okHttpProxy(invocation.getArgument(0, URI.class)));
 
     final var clientBuilder = spy(OpenAIOkHttpClient.builder());
     try (MockedStatic<OpenAIOkHttpClient> clientMock =
