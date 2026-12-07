@@ -83,3 +83,6 @@ __pycache__/
 # Claude Code: share skills with the team, keep local state out
 .claude/*
 !.claude/skills/
+
+# Playwright MCP output (page snapshots, console logs); see the CVE triage skill
+.playwright-mcp/
