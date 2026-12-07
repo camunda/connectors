@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -54,6 +55,10 @@ import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigura
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
+import java.net.Proxy;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -167,6 +172,55 @@ class OpenAiChatModelFactoryTest {
         Arguments.of(null, Duration.ofMinutes(3)),
         Arguments.of(new TimeoutConfiguration(null), Duration.ofMinutes(3)),
         Arguments.of(new TimeoutConfiguration(Duration.ZERO), Duration.ofMinutes(3)));
+  }
+
+  @ParameterizedTest
+  @MethodSource("targetHosts")
+  void createAppliesNoProxyWhenTargetHostIsNonProxyHost(
+      OpenAiChatModelConfiguration config, String targetHost) {
+    final ProxyConfiguration proxyConfiguration =
+        scheme ->
+            Optional.of(
+                new ProxyDetails(
+                    ProxyConfiguration.SCHEME_HTTP, "proxy.example.com", 8080, null, null));
+    final var realHttpProxySupport = new AgenticAiHttpProxySupport(proxyConfiguration);
+    when(httpProxySupport.okHttpProxy(any()))
+        .thenAnswer(invocation -> realHttpProxySupport.okHttpProxy(invocation.getArgument(0)));
+
+    final var clientBuilder = spy(OpenAIOkHttpClient.builder());
+    try (MockedStatic<OpenAIOkHttpClient> clientMock =
+            mockStatic(OpenAIOkHttpClient.class, Answers.CALLS_REAL_METHODS);
+        MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
+      clientMock.when(OpenAIOkHttpClient::builder).thenReturn(clientBuilder);
+      nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(targetHost)).thenReturn(true);
+
+      final ChatModel api = factory.create(config);
+      verify(clientBuilder, never()).proxy(any(Proxy.class));
+      api.close();
+    }
+  }
+
+  static Stream<Arguments> targetHosts() {
+    return Stream.of(
+        Arguments.of(responsesApiConfig(MODEL_ID), "api.openai.com"),
+        Arguments.of(
+            new OpenAiChatModelConfiguration(
+                new OpenAiChatModelConfiguration.OpenAiConnection(
+                    new OpenAiResponsesApi(new ResponsesParameters(null, null, null, null)),
+                    new OpenAiApiBackend(
+                        new OpenAiApiConnection(
+                            "sk-openai-test",
+                            null,
+                            null,
+                            "https://openai.internal.example.com/v1",
+                            null,
+                            null,
+                            null)),
+                    new OpenAiModel(MODEL_ID),
+                    null)),
+            "openai.internal.example.com"),
+        Arguments.of(customConfig(MODEL_ID), "custom.example.com"),
+        Arguments.of(foundryApiKeyConfig(MODEL_ID), "foundry-test.openai.azure.com"));
   }
 
   private static OpenAiChatModelConfiguration responsesApiConfig(String modelId) {
