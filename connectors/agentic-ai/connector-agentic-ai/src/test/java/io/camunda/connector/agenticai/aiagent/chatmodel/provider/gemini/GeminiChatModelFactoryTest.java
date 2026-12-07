@@ -145,7 +145,7 @@ class GeminiChatModelFactoryTest {
   }
 
   @Test
-  void createSkipsProxyWhenDefaultGeminiApiHostIsNonProxyHost() {
+  void createConnectsDirectlyWhenDefaultGeminiApiHostIsNonProxyHost() {
     proxyConfiguredForAllHosts();
     try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
       nonProxyHostsMock
@@ -155,14 +155,14 @@ class GeminiChatModelFactoryTest {
       final ChatModel model = factory.create(apiConfig(null, null));
 
       assertThat(clientOptionsOf(model).orElseThrow().customHttpClient().orElseThrow().proxy())
-          .isNull();
+          .isEqualTo(Proxy.NO_PROXY);
 
       model.close();
     }
   }
 
   @Test
-  void createSkipsProxyWhenConfiguredEndpointHostIsNonProxyHost() {
+  void createConnectsDirectlyWhenConfiguredEndpointHostIsNonProxyHost() {
     proxyConfiguredForAllHosts();
     try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
       nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost("localhost")).thenReturn(true);
@@ -170,7 +170,7 @@ class GeminiChatModelFactoryTest {
       final ChatModel model = factory.create(apiConfig("http://localhost:8080", null));
 
       assertThat(clientOptionsOf(model).orElseThrow().customHttpClient().orElseThrow().proxy())
-          .isNull();
+          .isEqualTo(Proxy.NO_PROXY);
 
       model.close();
     }
@@ -385,7 +385,7 @@ class GeminiChatModelFactoryTest {
   }
 
   @Test
-  void createSkipsProxyWhenDefaultVertexAiHostIsNonProxyHost() {
+  void createConnectsDirectlyWhenDefaultVertexAiHostIsNonProxyHost() {
     proxyConfiguredForAllHosts();
     try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
       nonProxyHostsMock
@@ -397,7 +397,8 @@ class GeminiChatModelFactoryTest {
               vertexConfig(null, new ApplicationDefaultCredentialsAuthentication()));
 
       verify(clientBuilder).clientOptions(clientOptionsCaptor.capture());
-      assertThat(clientOptionsCaptor.getValue().customHttpClient().orElseThrow().proxy()).isNull();
+      assertThat(clientOptionsCaptor.getValue().customHttpClient().orElseThrow().proxy())
+          .isEqualTo(Proxy.NO_PROXY);
     }
   }
 

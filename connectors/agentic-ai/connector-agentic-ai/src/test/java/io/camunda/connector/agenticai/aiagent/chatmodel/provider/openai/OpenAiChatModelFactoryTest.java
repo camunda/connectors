@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -177,7 +176,7 @@ class OpenAiChatModelFactoryTest {
 
   @ParameterizedTest
   @MethodSource("targetHosts")
-  void createAppliesNoProxyWhenTargetHostIsNonProxyHost(
+  void createConnectsDirectlyWhenTargetHostIsNonProxyHost(
       OpenAiChatModelConfiguration config, String targetHost) {
     final ProxyConfiguration proxyConfiguration =
         scheme ->
@@ -197,7 +196,7 @@ class OpenAiChatModelFactoryTest {
       nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(targetHost)).thenReturn(true);
 
       final ChatModel api = factory.create(config);
-      verify(clientBuilder, never()).proxy(any(Proxy.class));
+      verify(clientBuilder).proxy(Proxy.NO_PROXY);
       api.close();
     }
   }

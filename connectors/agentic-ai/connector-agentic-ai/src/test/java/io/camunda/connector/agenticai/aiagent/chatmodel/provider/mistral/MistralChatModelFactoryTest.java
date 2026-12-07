@@ -10,7 +10,6 @@ import static io.camunda.connector.agenticai.aiagent.model.request.v2.MistralCha
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -159,7 +158,7 @@ class MistralChatModelFactoryTest {
 
   @ParameterizedTest
   @MethodSource("targetHosts")
-  void createAppliesNoProxyWhenTargetHostIsNonProxyHost(
+  void createConnectsDirectlyWhenTargetHostIsNonProxyHost(
       MistralChatModelConfiguration config, String targetHost) {
     final ProxyConfiguration proxyConfiguration =
         scheme ->
@@ -179,7 +178,7 @@ class MistralChatModelFactoryTest {
       nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(targetHost)).thenReturn(true);
 
       try (ChatModel chatModel = factory.create(config)) {
-        verify(clientBuilder, never()).proxy(any(Proxy.class));
+        verify(clientBuilder).proxy(Proxy.NO_PROXY);
       }
     }
   }

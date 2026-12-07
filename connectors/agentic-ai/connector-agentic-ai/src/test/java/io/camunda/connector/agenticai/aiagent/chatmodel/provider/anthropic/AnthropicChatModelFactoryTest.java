@@ -9,7 +9,6 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -203,7 +202,7 @@ class AnthropicChatModelFactoryTest {
 
   @ParameterizedTest
   @MethodSource("targetHosts")
-  void createAppliesNoProxyWhenTargetHostIsNonProxyHost(
+  void createConnectsDirectlyWhenTargetHostIsNonProxyHost(
       AnthropicChatModelConfiguration config, String targetHost) {
     final ProxyConfiguration proxyConfiguration =
         scheme ->
@@ -223,7 +222,7 @@ class AnthropicChatModelFactoryTest {
       nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(targetHost)).thenReturn(true);
 
       final ChatModel api = factory.create(config);
-      verify(clientBuilder, never()).proxy(any(Proxy.class));
+      verify(clientBuilder).proxy(Proxy.NO_PROXY);
       api.close();
     }
   }

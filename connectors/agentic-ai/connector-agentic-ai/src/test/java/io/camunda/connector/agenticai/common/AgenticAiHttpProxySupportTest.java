@@ -215,7 +215,7 @@ class AgenticAiHttpProxySupportTest {
   }
 
   @Test
-  void okHttpProxyReturnsEmptyWhenTargetHostIsNonProxyHost() {
+  void okHttpProxyReturnsNoProxyWhenTargetHostIsNonProxyHost() {
     var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, null, null);
     var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
 
@@ -224,7 +224,11 @@ class AgenticAiHttpProxySupportTest {
           .when(() -> NonProxyHosts.isNonProxyHost("api.example.com"))
           .thenReturn(true);
 
-      assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET)).isEmpty();
+      var result = httpProxySupport.okHttpProxy(HTTPS_TARGET);
+
+      assertThat(result).isPresent();
+      assertThat(result.get().proxy()).isEqualTo(Proxy.NO_PROXY);
+      assertThat(result.get().hasCredentials()).isFalse();
       assertThat(httpProxySupport.okHttpProxy(URI.create("https://other.example.com"))).isPresent();
     }
   }
