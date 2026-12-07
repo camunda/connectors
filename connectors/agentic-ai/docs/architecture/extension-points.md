@@ -200,7 +200,7 @@ its parts, each as a 4-byte big-endian length and its UTF-8 bytes. The content h
 so the same document always gets the same id. An absent part is hashed as such, never as the text `null`. The id never
 exposes a store id or the id of the document in its store.
 
-**Loading content: `c8__load_document`.** The model calls the tool with the handle of a document (`id`). Every agent
+**Loading content: `c8__load_document`.** The model calls the tool with the handle of a document (`document`). Every agent
 instance with the `documents` feature offers it. The tool returns the effect `AddDocumentContent`
 (`ToolCallEffect.addDocumentContent`) and the text `The content of the document follows.` A missing or unknown id gives
 an error result.
