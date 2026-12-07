@@ -30,6 +30,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatMode
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseModel.BedrockConverseModelParameters;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -38,6 +39,7 @@ import software.amazon.awssdk.services.bedrockruntime.model.CachePointType;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ConversationRole;
 import software.amazon.awssdk.services.bedrockruntime.model.ConverseStreamRequest;
+import software.amazon.awssdk.services.bedrockruntime.model.DocumentBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.InferenceConfiguration;
 import software.amazon.awssdk.services.bedrockruntime.model.JsonSchemaDefinition;
 import software.amazon.awssdk.services.bedrockruntime.model.Message;
@@ -162,7 +164,6 @@ public class BedrockConverseRequestConverter {
   }
 
   private List<Message> buildMessages(ConversationSnapshot snapshot) {
-    final var documentNames = new BedrockConverseContentConverter.DocumentNames();
     final List<Message> messages = new ArrayList<>();
     for (final var message : snapshot.messages()) {
       if (message instanceof SystemMessage) {
@@ -173,9 +174,9 @@ public class BedrockConverseRequestConverter {
             messages.add(
                 Message.builder()
                     .role(ConversationRole.USER)
-                    .content(contentConverter.toContentBlocks(user.content(), documentNames))
+                    .content(contentConverter.toContentBlocks(user.content()))
                     .build());
-        case AssistantMessage assistant -> messages.add(assistantMessage(assistant, documentNames));
+        case AssistantMessage assistant -> messages.add(assistantMessage(assistant));
         case ToolCallResultMessage toolResults -> messages.add(toolResultMessage(toolResults));
         default ->
             throw new ConnectorException(
@@ -183,13 +184,43 @@ public class BedrockConverseRequestConverter {
                 "Unsupported message type: " + message.getClass().getSimpleName());
       }
     }
-    return messages;
+    return withUniqueDocumentNames(messages);
   }
 
-  private Message assistantMessage(
-      AssistantMessage assistant, BedrockConverseContentConverter.DocumentNames documentNames) {
+  /**
+   * Bedrock rejects a request in which two document blocks share a name. The first occurrence of a
+   * document keeps its deterministic name, so prompt caching still hits; each later occurrence in
+   * request order gets the suffix {@code -2}, {@code -3} and so on.
+   */
+  private static List<Message> withUniqueDocumentNames(List<Message> messages) {
+    final Map<String, Integer> occurrences = new HashMap<>();
+    final List<Message> result = new ArrayList<>();
+    for (final Message message : messages) {
+      final List<ContentBlock> blocks = new ArrayList<>();
+      boolean renamed = false;
+      for (final ContentBlock block : message.content()) {
+        final DocumentBlock document = block.document();
+        if (document != null) {
+          final int occurrence = occurrences.merge(document.name(), 1, Integer::sum);
+          if (occurrence > 1) {
+            blocks.add(
+                block.toBuilder()
+                    .document(document.toBuilder().name(document.name() + "-" + occurrence).build())
+                    .build());
+            renamed = true;
+            continue;
+          }
+        }
+        blocks.add(block);
+      }
+      result.add(renamed ? message.toBuilder().content(blocks).build() : message);
+    }
+    return result;
+  }
+
+  private Message assistantMessage(AssistantMessage assistant) {
     final List<ContentBlock> blocks =
-        new ArrayList<>(contentConverter.toContentBlocks(assistant.content(), documentNames));
+        new ArrayList<>(contentConverter.toContentBlocks(assistant.content()));
     for (final ToolCall toolCall : assistant.toolCalls()) {
       blocks.add(ContentBlock.fromToolUse(toToolUseBlock(toolCall)));
     }

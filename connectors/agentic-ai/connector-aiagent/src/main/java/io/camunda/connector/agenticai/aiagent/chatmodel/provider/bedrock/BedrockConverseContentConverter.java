@@ -27,7 +27,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -93,22 +92,12 @@ public class BedrockConverseContentConverter {
     this.objectMapper = objectMapper;
   }
 
-  /**
-   * Converts the content of one message to Converse {@link ContentBlock}s, treating this call as
-   * one request: a document that occurs more than once in {@code content} is named as described at
-   * {@link DocumentNames}. To convert the messages of one request, use {@link
-   * #toContentBlocks(List, DocumentNames)} so the names are unique across all of them.
-   */
   public List<ContentBlock> toContentBlocks(List<Content> content) {
-    return toContentBlocks(content, new DocumentNames());
-  }
-
-  List<ContentBlock> toContentBlocks(List<Content> content, DocumentNames documentNames) {
     final List<ContentBlock> blocks = new ArrayList<>();
     for (final Content c : content) {
       switch (c) {
         case TextContent text -> blocks.add(ContentBlock.fromText(text.text()));
-        case DocumentContent doc -> blocks.add(documentContentBlock(doc, documentNames));
+        case DocumentContent doc -> blocks.add(documentContentBlock(doc));
         case ObjectContent obj -> blocks.add(ContentBlock.fromText(writeAsJson(obj.content())));
         case ReasoningContent rc when BEDROCK_CONVERSE_ID.equals(rc.provider()) ->
             blocks.add(toReasoningContentBlock(rc));
@@ -156,9 +145,9 @@ public class BedrockConverseContentConverter {
    * images -> {@link ImageBlock}; native {@link DocumentFormat} types and remaining text-ish types
    * -> {@link DocumentBlock}; anything else throws.
    *
-   * <p>Every {@link DocumentBlock} is named via {@link DocumentNames#nameOf(Document)}.
+   * <p>Every {@link DocumentBlock} is named via {@link #bedrockDocumentName(Document)}.
    */
-  private ContentBlock documentContentBlock(DocumentContent doc, DocumentNames documentNames) {
+  private ContentBlock documentContentBlock(DocumentContent doc) {
     final Document document = doc.document();
     final String rawContentType = DocumentMimeTypes.requireContentType(document);
     final ContentType contentType = DocumentMimeTypes.parse(rawContentType);
@@ -175,14 +164,14 @@ public class BedrockConverseContentConverter {
                   .format(
                       lookupContentType(
                           NATIVE_DOCUMENT_FORMATS, Objects.requireNonNull(contentType)))
-                  .name(documentNames.nameOf(document))
+                  .name(bedrockDocumentName(document))
                   .source(s -> s.bytes(SdkBytes.fromByteArray(document.asByteArray())))
                   .build());
       case TEXT_FALLBACK ->
           ContentBlock.fromDocument(
               DocumentBlock.builder()
                   .format(DocumentFormat.TXT)
-                  .name(documentNames.nameOf(document))
+                  .name(bedrockDocumentName(document))
                   .source(s -> s.text(decodeUtf8(document)))
                   .build());
       case UNSUPPORTED ->
@@ -191,27 +180,6 @@ public class BedrockConverseContentConverter {
               "Unsupported content type '%s' for document with reference '%s'"
                   .formatted(rawContentType, document.reference()));
     };
-  }
-
-  /**
-   * The {@code DocumentBlock.name}s of one request. Bedrock rejects a request in which two document
-   * blocks share a name, so the first occurrence of a document gets {@link
-   * #bedrockDocumentName(Document)} and each later occurrence of the same document in the request
-   * gets that name with the suffix {@code -2}, {@code -3} and so on, in request order. The names
-   * stay deterministic for a given request content, so prompt caching still hits across requests.
-   *
-   * <p>An instance is not thread-safe and belongs to one request: create one per request, never
-   * share it.
-   */
-  static final class DocumentNames {
-
-    private final Map<String, Integer> occurrences = new HashMap<>();
-
-    String nameOf(Document document) {
-      final String name = bedrockDocumentName(document);
-      final int occurrence = occurrences.merge(name, 1, Integer::sum);
-      return occurrence == 1 ? name : name + "-" + occurrence;
-    }
   }
 
   /**
@@ -347,9 +315,9 @@ public class BedrockConverseContentConverter {
   }
 
   /**
-   * Coarse content-type buckets driving {@link #documentContentBlock(DocumentContent,
-   * DocumentNames)}'s choice of Bedrock block shape. Unknown/blank/unparseable types map
-   * conservatively to {@link #UNSUPPORTED}, which fails the request.
+   * Coarse content-type buckets driving {@link #documentContentBlock(DocumentContent)}'s choice of
+   * Bedrock block shape. Unknown/blank/unparseable types map conservatively to {@link
+   * #UNSUPPORTED}, which fails the request.
    */
   private enum DocumentBlockKind {
     IMAGE,

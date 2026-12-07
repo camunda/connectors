@@ -292,27 +292,59 @@ class BedrockConverseRequestConverterTest {
     }
 
     @Test
-    void namesTheSameDocumentUniquelyAcrossTheMessagesOfOneRequest() {
-      final var document = new InlineDocument("hello", "hello.txt", "text/plain");
-      final var content = List.<Content>of(new DocumentContent(document, null));
+    void keepsTheNameOfADocumentThatOccursOnceInTheRequest() {
+      final var snapshot = new ConversationSnapshot(List.of(userMessage(HELLO)), List.of());
+
+      assertThat(documentNames(snapshot)).containsExactly(HELLO_NAME);
+    }
+
+    @Test
+    void suffixesEachRepeatedOccurrenceOfTheSameDocumentInRequestOrder() {
       final var snapshot =
           new ConversationSnapshot(
               List.of(
-                  UserMessage.builder().content(content).build(),
-                  AssistantMessage.builder().content(content).build(),
-                  UserMessage.builder().content(content).build()),
+                  userMessage(HELLO),
+                  AssistantMessage.builder().content(List.of(HELLO)).build(),
+                  userMessage(HELLO)),
               List.of());
 
-      final var request = converter.toConverseStreamRequest(model(null), null, snapshot);
-      final var name = "doc-e6f9c1b79ece00c10d36ac30c23e07a7f7afd15e";
+      assertThat(documentNames(snapshot))
+          .containsExactly(HELLO_NAME, HELLO_NAME + "-2", HELLO_NAME + "-3");
+    }
 
-      assertThat(request.messages())
-          .extracting(message -> message.content().get(0).document().name())
-          .containsExactly(name, name + "-2", name + "-3");
+    @Test
+    void doesNotSuffixDifferentDocuments() {
+      final var other =
+          new DocumentContent(new InlineDocument("other", "b.txt", "text/plain"), null);
+      final var snapshot =
+          new ConversationSnapshot(List.of(userMessage(HELLO), userMessage(other)), List.of());
 
-      final var nextRequest = converter.toConverseStreamRequest(model(null), null, snapshot);
+      assertThat(documentNames(snapshot)).hasSize(2).doesNotHaveDuplicates();
+      assertThat(documentNames(snapshot)).allMatch(name -> name.matches("doc-[0-9a-f]{40}"));
+    }
 
-      assertThat(nextRequest.messages().get(0).content().get(0).document().name()).isEqualTo(name);
+    @Test
+    void startsAgainAtThePlainNameInTheNextRequest() {
+      final var snapshot =
+          new ConversationSnapshot(List.of(userMessage(HELLO), userMessage(HELLO)), List.of());
+
+      documentNames(snapshot);
+
+      assertThat(documentNames(snapshot)).containsExactly(HELLO_NAME, HELLO_NAME + "-2");
+    }
+
+    private static final DocumentContent HELLO =
+        new DocumentContent(new InlineDocument("hello", "hello.txt", "text/plain"), null);
+    private static final String HELLO_NAME = "doc-e6f9c1b79ece00c10d36ac30c23e07a7f7afd15e";
+
+    private static UserMessage userMessage(Content content) {
+      return UserMessage.builder().content(List.of(content)).build();
+    }
+
+    private List<String> documentNames(ConversationSnapshot snapshot) {
+      return converter.toConverseStreamRequest(model(null), null, snapshot).messages().stream()
+          .map(message -> message.content().get(0).document().name())
+          .toList();
     }
 
     @Test
