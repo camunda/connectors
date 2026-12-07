@@ -186,7 +186,8 @@ public final class DocumentFlowFixtures {
         "I will read the document.",
         10,
         20,
-        ToolCall.of(callId, "c8__load_document", "{\"id\": %s}".formatted(handle(documentId))));
+        ToolCall.of(
+            callId, "c8__load_document", "{\"document\": %s}".formatted(handle(documentId))));
   }
 
   /** Uploads the first known document of the request. */

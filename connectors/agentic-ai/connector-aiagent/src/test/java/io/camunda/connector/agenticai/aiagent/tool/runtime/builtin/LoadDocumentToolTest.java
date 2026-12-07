@@ -154,9 +154,10 @@ class LoadDocumentToolTest {
                 "object",
                 "properties",
                 Map.of(
-                    "id", DocumentParameter.documentSchema("The handle of the document to load.")),
+                    "document",
+                    DocumentParameter.documentSchema("The handle of the document to load.")),
                 "required",
-                List.of("id")));
+                List.of("document")));
   }
 
   @Test
@@ -216,7 +217,7 @@ class LoadDocumentToolTest {
   }
 
   @Test
-  void answersAMissingIdWithAnErrorWithoutEffects() {
+  void answersAMissingDocumentWithAnErrorWithoutEffects() {
     final var context =
         new RuntimeToolContextImpl(withConfiguration(CONFIGURATION), WITH_DOCUMENTS);
     final var arguments =
@@ -227,15 +228,15 @@ class LoadDocumentToolTest {
     assertThat(result)
         .isEqualTo(
             RuntimeToolResult.error(
-                "Parameter 'id' is required: pass the handle of a document from the conversation."));
+                "Parameter 'document' is required: pass the handle of a document from the conversation."));
   }
 
   private static ToolCall call(String id, String documentId) {
     return callWith(id, Map.of("type", AgentDocumentHandle.TYPE, "id", documentId));
   }
 
-  private static ToolCall callWith(String id, Object idArgument) {
-    return new ToolCall(id, LoadDocumentTool.NAME, Map.of("id", idArgument))
+  private static ToolCall callWith(String id, Object documentArgument) {
+    return new ToolCall(id, LoadDocumentTool.NAME, Map.of("document", documentArgument))
         .withKind(ToolKind.RUNTIME);
   }
 

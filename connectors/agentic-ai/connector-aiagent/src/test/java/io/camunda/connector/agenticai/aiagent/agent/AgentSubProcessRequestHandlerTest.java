@@ -2728,7 +2728,7 @@ class AgentSubProcessRequestHandlerTest {
         .thenReturn(new ReadyToConverse(CONTEXT_WITH_DOCUMENTS, List.of()));
 
     final var getCall =
-        new ToolCall("call-1", LoadDocumentTool.NAME, Map.of("id", docHandle(documentId)));
+        new ToolCall("call-1", LoadDocumentTool.NAME, Map.of("document", docHandle(documentId)));
     final var firstMessage = AssistantMessage.builder().toolCalls(List.of(getCall)).build();
     final var secondMessage = assistantMessage("done");
     final var metrics = new AgentMetrics(1, new TokenUsage(10, 20), 1);
@@ -2837,7 +2837,11 @@ class AgentSubProcessRequestHandlerTest {
 
     final var run =
         runMixedBatchInTwoJobs(
-            LoadDocumentTool.NAME, Map.of("id", docHandle(documentId)), knowing, "Sunny", () -> {});
+            LoadDocumentTool.NAME,
+            Map.of("document", docHandle(documentId)),
+            knowing,
+            "Sunny",
+            () -> {});
 
     // the model reads the results of both calls in call order and then the content, exactly as
     // for a message that calls runtime tools only
