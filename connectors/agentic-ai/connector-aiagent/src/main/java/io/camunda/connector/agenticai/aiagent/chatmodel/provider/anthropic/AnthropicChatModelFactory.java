@@ -97,20 +97,21 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
       FoundryCredentialResolver foundryCredentialResolver) {
     final var builder = AnthropicOkHttpClient.builder();
 
-    switch (backend) {
-      case AnthropicApiBackend apiBackend -> applyApiBackend(builder, apiBackend);
-      case AnthropicAwsBedrockMantleBackend awsBedrockMantleBackend ->
-          applyAwsBedrockMantleBackend(builder, awsBedrockMantleBackend);
-      case AnthropicFoundryBackend foundryBackend ->
-          applyFoundryBackend(builder, foundryBackend, foundryCredentialResolver, timeout);
-      case AnthropicCustomBackend custom ->
-          applyCustomBackend(builder, custom, oAuthClientCredentialsTokenResolver);
-    }
+    final URI targetEndpoint =
+        switch (backend) {
+          case AnthropicApiBackend apiBackend -> applyApiBackend(builder, apiBackend);
+          case AnthropicAwsBedrockMantleBackend awsBedrockMantleBackend ->
+              applyAwsBedrockMantleBackend(builder, awsBedrockMantleBackend);
+          case AnthropicFoundryBackend foundryBackend ->
+              applyFoundryBackend(builder, foundryBackend, foundryCredentialResolver, timeout);
+          case AnthropicCustomBackend custom ->
+              applyCustomBackend(builder, custom, oAuthClientCredentialsTokenResolver);
+        };
 
     builder.timeout(timeout);
 
     httpProxySupport
-        .okHttpProxy(targetEndpoint(backend))
+        .okHttpProxy(targetEndpoint)
         .ifPresent(p -> {
           builder.proxy(p.proxy());
           if (p.hasCredentials()) {
@@ -120,16 +121,24 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
     return builder.build();
   }
 
-  private static void applyApiBackend(
+  /**
+   * Returns the endpoint that the client connects to: the configured endpoint, or the production
+   * Anthropic API of the SDK when it is unset.
+   */
+  private static URI applyApiBackend(
       AnthropicOkHttpClient.Builder builder, AnthropicApiBackend apiBackend) {
     builder.apiKey(apiBackend.anthropic().apiKey());
 
     if (apiBackend.anthropic().endpoint() != null) {
       builder.baseUrl(apiBackend.anthropic().endpoint());
     }
+    return URI.create(
+        Objects.requireNonNullElse(
+            apiBackend.anthropic().endpoint(), ClientOptions.PRODUCTION_URL));
   }
 
-  private static void applyCustomBackend(
+  /** Returns the configured endpoint, which the client connects to. */
+  private static URI applyCustomBackend(
       AnthropicOkHttpClient.Builder builder,
       AnthropicCustomBackend custom,
       OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver) {
@@ -149,9 +158,11 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
                   oauth.clientAuthentication().oauthConstant(),
                   oauth.scopes()));
     }
+    return URI.create(custom.custom().endpoint());
   }
 
-  private static void applyAwsBedrockMantleBackend(
+  /** Returns the base URL of the built SDK backend, which the client connects to. */
+  private static URI applyAwsBedrockMantleBackend(
       AnthropicOkHttpClient.Builder builder,
       AnthropicAwsBedrockMantleBackend awsBedrockMantleBackend) {
     final var awsBedrockMantle = awsBedrockMantleBackend.awsBedrockMantle();
@@ -176,14 +187,17 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
           backendBuilder.apiKey(apiKeyAuth.apiKey());
     }
 
-    builder.backend(backendBuilder.build());
+    final var bedrockMantleBackend = backendBuilder.build();
+    builder.backend(bedrockMantleBackend);
+    return URI.create(bedrockMantleBackend.baseUrl());
   }
 
   /**
    * Delegates to the Anthropic SDK's own {@link FoundryBackend}. The SDK owns base-URL
-   * normalization (appending {@code /anthropic} if missing) and per-request authorization.
+   * normalization (appending {@code /anthropic} if missing) and per-request authorization. Returns
+   * the base URL of the built SDK backend, which the client connects to.
    */
-  private static void applyFoundryBackend(
+  private static URI applyFoundryBackend(
       AnthropicOkHttpClient.Builder builder,
       AnthropicFoundryBackend foundryBackend,
       FoundryCredentialResolver foundryCredentialResolver,
@@ -202,28 +216,8 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
               foundryCredentialResolver.bearerTokenSupplier(managedIdentity, timeout));
     }
 
-    builder.backend(backendBuilder.build());
-  }
-
-  /**
-   * The endpoint whose scheme and host the client connects to: the configured endpoint of the
-   * backend, or the default of the SDK when the {@code anthropic-api} or {@code aws-bedrock-mantle}
-   * backend has none. The {@code aws-bedrock-mantle} default mirrors {@code
-   * BedrockMantleBackend.baseUrl()}.
-   */
-  private static URI targetEndpoint(AnthropicBackend backend) {
-    return URI.create(
-        switch (backend) {
-          case AnthropicApiBackend apiBackend ->
-              Objects.requireNonNullElse(
-                  apiBackend.anthropic().endpoint(), ClientOptions.PRODUCTION_URL);
-          case AnthropicAwsBedrockMantleBackend awsBedrockMantleBackend ->
-              Objects.requireNonNullElse(
-                  awsBedrockMantleBackend.awsBedrockMantle().endpoint(),
-                  "https://bedrock-mantle.%s.api.aws/anthropic"
-                      .formatted(awsBedrockMantleBackend.awsBedrockMantle().region()));
-          case AnthropicFoundryBackend foundryBackend -> foundryBackend.foundry().endpoint();
-          case AnthropicCustomBackend custom -> custom.custom().endpoint();
-        });
+    final var sdkFoundryBackend = backendBuilder.build();
+    builder.backend(sdkFoundryBackend);
+    return URI.create(sdkFoundryBackend.baseUrl());
   }
 }
