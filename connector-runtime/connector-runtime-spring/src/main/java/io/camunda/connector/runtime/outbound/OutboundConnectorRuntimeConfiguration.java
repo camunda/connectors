@@ -67,6 +67,8 @@ import io.camunda.connector.runtime.outbound.job.ConfigurableSecretFilterFactory
 import io.camunda.connector.runtime.outbound.jobstream.BrokerJobStreamClient;
 import io.camunda.connector.runtime.outbound.lifecycle.OutboundConnectorManager;
 import io.camunda.connector.runtime.outbound.lifecycle.ProbeWorkerManager;
+import io.camunda.connector.runtime.outbound.lifecycle.RejectedJob;
+import io.camunda.connector.runtime.outbound.lifecycle.RejectedJobWorkerManager;
 import io.camunda.connector.runtime.outbound.secret.ProcessDefinitionIntrinsicFunctionAllowListCache;
 import io.camunda.connector.runtime.outbound.secret.ProcessDefinitionModelCache;
 import io.camunda.connector.runtime.outbound.secret.ProcessDefinitionSecretKeyCache;
@@ -88,6 +90,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.cache.Cache;
 import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.cache.support.NoOpCache;
@@ -849,6 +853,23 @@ public class OutboundConnectorRuntimeConfiguration {
             validationProvider,
             FeelEvaluationResultMapper.create()),
         probeIdPrefix);
+  }
+
+  /**
+   * Fails the jobs of the types listed in {@value RejectedJob#PROPERTY} with an incident carrying
+   * the configured reason. Lets a runtime say that a connector is not available on its cluster,
+   * instead of leaving the job without a worker.
+   */
+  @Bean
+  public RejectedJobWorkerManager rejectedJobWorkerManager(
+      JobWorkerManager jobWorkerManager,
+      OutboundConnectorFactory connectorFactory,
+      Environment environment) {
+    var rejectedJobs =
+        Binder.get(environment)
+            .bind(RejectedJob.PROPERTY, Bindable.listOf(RejectedJob.class))
+            .orElse(List.of());
+    return new RejectedJobWorkerManager(jobWorkerManager, connectorFactory, rejectedJobs);
   }
 
   /**
