@@ -6,11 +6,15 @@
  */
 package io.camunda.connector.agenticai.aiagent.framework.langchain4j;
 
+import com.azure.core.http.HttpClient;
+import com.azure.core.util.HttpClientOptions;
+import com.azure.identity.AzureAuthorityHosts;
 import com.azure.identity.ClientSecretCredentialBuilder;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.genai.Client;
 import com.google.genai.errors.GenAiIOException;
+import com.google.genai.types.ClientOptions;
 import com.google.genai.types.HttpOptions;
 import com.google.genai.types.HttpRetryOptions;
 import dev.langchain4j.model.anthropic.AnthropicChatModel;
@@ -49,7 +53,6 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
-import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeClient;
 
@@ -65,6 +68,12 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
 
   private static final String GOOGLE_CLOUD_PLATFORM_SCOPE =
       "https://www.googleapis.com/auth/cloud-platform";
+
+  private final ChatModelHttpProxySupport proxySupport;
+
+  public ChatModelFactoryImpl(ChatModelHttpProxySupport proxySupport) {
+    this.proxySupport = proxySupport;
+  }
 
   @Override
   public ChatModel createChatModel(ProviderConfiguration providerConfiguration) {
@@ -90,7 +99,8 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
         AnthropicChatModel.builder()
             .apiKey(connection.authentication().apiKey())
             .modelName(connection.model().model())
-            .timeout(DEFAULT_MODEL_CALL_TIMEOUT);
+            .timeout(DEFAULT_MODEL_CALL_TIMEOUT)
+            .httpClientBuilder(proxySupport.createJdkHttpClientBuilder());
 
     if (connection.endpoint() != null) {
       builder.baseUrl(connection.endpoint());
@@ -116,6 +126,8 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
             .deploymentName(configuration.azureOpenAi().model().deploymentName())
             .timeout(DEFAULT_MODEL_CALL_TIMEOUT);
 
+    proxySupport.createAzureProxyOptions(connection.endpoint()).ifPresent(builder::proxyOptions);
+
     switch (connection.authentication()) {
       case AzureApiKeyAuthentication azureApiKeyAuthentication ->
           builder.apiKey(azureApiKeyAuthentication.apiKey());
@@ -128,6 +140,11 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
         if (StringUtils.isNotBlank(auth.authorityHost())) {
           clientSecretCredentialBuilder.authorityHost(auth.authorityHost());
         }
+        proxySupport
+            .createAzureProxyOptions(AzureAuthorityHosts.AZURE_PUBLIC_CLOUD)
+            .map(proxyOptions ->
+                HttpClient.createDefault(new HttpClientOptions().setProxyOptions(proxyOptions)))
+            .ifPresent(clientSecretCredentialBuilder::httpClient);
         builder.tokenCredential(clientSecretCredentialBuilder.build());
       }
     }
@@ -160,15 +177,19 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
                 ClientOverrideConfiguration.builder()
                     .apiCallTimeout(DEFAULT_MODEL_CALL_TIMEOUT)
                     .build())
-            .httpClientBuilder(
-                ApacheHttpClient.builder()
-                    .connectionTimeout(Duration.ofSeconds(15))
-                    .socketTimeout(DEFAULT_MODEL_CALL_TIMEOUT))
             .region(Region.of(connection.region()));
 
+    URI endpointOverride = null;
     if (connection.endpoint() != null) {
-      bedrockClientBuilder.endpointOverride(URI.create(connection.endpoint()));
+      endpointOverride = URI.create(connection.endpoint());
+      bedrockClientBuilder.endpointOverride(endpointOverride);
     }
+
+    bedrockClientBuilder.httpClientBuilder(
+        proxySupport
+            .createAwsHttpClientBuilder(endpointOverride)
+            .connectionTimeout(Duration.ofSeconds(15))
+            .socketTimeout(DEFAULT_MODEL_CALL_TIMEOUT));
 
     final var builder =
         BedrockChatModel.builder()
@@ -227,6 +248,12 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
             .location(connection.region())
             .httpOptions(httpOptions);
 
+    proxySupport
+        .createGoogleGenAiHttpClient(null, connection.region())
+        .ifPresent(httpClient ->
+            clientBuilder.clientOptions(
+                ClientOptions.builder().customHttpClient(httpClient).build()));
+
     if (connection.authentication() instanceof ServiceAccountCredentialsAuthentication sac) {
       clientBuilder.credentials(createGoogleServiceAccountCredentials(sac));
     }
@@ -264,7 +291,8 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
         OpenAiChatModel.builder()
             .apiKey(connection.authentication().apiKey())
             .modelName(connection.model().model())
-            .timeout(DEFAULT_MODEL_CALL_TIMEOUT);
+            .timeout(DEFAULT_MODEL_CALL_TIMEOUT)
+            .httpClientBuilder(proxySupport.createJdkHttpClientBuilder());
 
     Optional.ofNullable(connection.authentication().organizationId())
         .ifPresent(builder::organizationId);
@@ -293,6 +321,7 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
         OpenAiChatModel.builder()
             .modelName(connection.model().model())
             .timeout(DEFAULT_MODEL_CALL_TIMEOUT)
+            .httpClientBuilder(proxySupport.createJdkHttpClientBuilder())
             .baseUrl(connection.endpoint());
 
     Optional.ofNullable(connection.authentication())

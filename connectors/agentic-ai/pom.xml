@@ -21,6 +21,8 @@
     <version.record-builder>48</version.record-builder>
     <version.groovy>4.0.33</version.groovy>
     <version.gmavenplus-plugin>4.3.1</version.gmavenplus-plugin>
+    <!-- the version that the module already resolves through its dependencies -->
+    <version.okhttp>4.12.0</version.okhttp>
   </properties>
 
   <licenses>
@@ -57,6 +59,10 @@
     <dependency>
       <groupId>io.camunda.connector</groupId>
       <artifactId>element-template-generator-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.camunda.connector</groupId>
+      <artifactId>http-client</artifactId>
     </dependency>
 
     <dependency>
@@ -134,6 +140,21 @@
       <groupId>com.google.genai</groupId>
       <artifactId>google-genai</artifactId>
     </dependency>
+    <!-- the proxy authenticator for the google-genai OkHttp client uses OkHttp directly -->
+    <dependency>
+      <groupId>com.squareup.okhttp3</groupId>
+      <artifactId>okhttp</artifactId>
+      <version>${version.okhttp}</version>
+    </dependency>
+    <!-- JDK HTTP clients of the langchain4j models, configured with the connector proxy -->
+    <dependency>
+      <groupId>dev.langchain4j</groupId>
+      <artifactId>langchain4j-http-client</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>dev.langchain4j</groupId>
+      <artifactId>langchain4j-http-client-jdk</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>com.azure</groupId>
@@ -170,6 +191,11 @@
     <dependency>
       <groupId>uk.org.webcompere</groupId>
       <artifactId>system-stubs-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.camunda.connector</groupId>
+      <artifactId>connector-test-utils</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
