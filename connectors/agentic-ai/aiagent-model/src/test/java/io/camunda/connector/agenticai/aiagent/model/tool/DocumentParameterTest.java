@@ -415,74 +415,75 @@ class DocumentParameterTest {
         .isEqualTo(new Resolved(Map.of("a/b~c", FIRST)));
   }
 
-  @Test
-  void rejectsEveryValueThatIsNotTheHandleOfAKnownDocument() {
-    final var unknown = Map.of("type", AgentDocumentHandle.TYPE, "id", "doc_000000000000");
-    final var unknownJson =
-        "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_000000000000\"}";
-
-    final Map<Object, String> withUnknownId =
-        Map.of(
-            unknown,
-            "doc_000000000000",
-            unknownJson,
-            "doc_000000000000",
-            "\n " + unknownJson + " \t",
-            "doc_000000000000");
-    withUnknownId.forEach((invalid, id) ->
-        assertThat(resolve(Map.of("doc", invalid), object("doc", doc())))
-            .as("%s", invalid)
-            .isEqualTo(new Invalid(List.of(unknownId("doc", id)))));
-
-    for (final Object invalid :
-        List.of(
-            Map.of("id", FIRST.value()),
-            Map.of("type", "other", "id", FIRST.value()),
-            Map.of("type", AgentDocumentHandle.TYPE, "id", " "),
-            Map.of("type", AgentDocumentHandle.TYPE, "id", 7),
-            Map.of("type", AgentDocumentHandle.TYPE),
-            Map.of(),
-            "  ",
-            "doc_000000000000",
-            FIRST.value(),
-            "nope",
-            "[" + handleJson(FIRST) + "]",
-            "{\"id\":\"" + FIRST + "\"}",
-            "{not json",
-            handleJson(FIRST) + " and more",
-            handleJson(FIRST) + handleJson(SECOND),
-            42,
-            true,
-            List.of(handle(FIRST)))) {
-      assertThat(resolve(Map.of("doc", invalid), object("doc", doc())))
-          .as("%s", invalid)
-          .isEqualTo(new Invalid(List.of(notAHandle("doc"))));
-    }
+  @ParameterizedTest
+  @MethodSource("handlesOfAnUnknownDocument")
+  void rejectsTheHandleOfAnUnknownDocument(Object invalid) {
+    assertThat(resolve(Map.of("doc", invalid), object("doc", doc())))
+        .isEqualTo(new Invalid(List.of(unknownId("doc", "doc_000000000000"))));
   }
 
-  @Test
-  void tellsThatTheConversationHasNoDocumentsForEveryInvalidValue() {
-    for (final Object value :
-        List.of(
-            "doc_000000000000",
-            "nope",
-            "",
-            42,
-            Map.of("type", AgentDocumentHandle.TYPE, "id", "doc_000000000000"),
-            Map.of("id", "x"))) {
-      assertThat(
-              DocumentParameter.resolveAll(
-                  DocumentParameter.findAll(object("doc", doc())),
-                  Map.of("doc", value),
-                  AgentDocuments.empty(),
-                  AgentDocument::id))
-          .as("%s", value)
-          .isEqualTo(
-              new Invalid(
-                  List.of(
-                      "Parameter 'doc' takes a document, but no document is known yet."
-                          + " Pass a handle after a tool result or the user message gave you one.")));
-    }
+  static Stream<Object> handlesOfAnUnknownDocument() {
+    final var unknownJson =
+        "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_000000000000\"}";
+    return Stream.of(
+        Map.of("type", AgentDocumentHandle.TYPE, "id", "doc_000000000000"),
+        unknownJson,
+        "\n " + unknownJson + " \t");
+  }
+
+  @ParameterizedTest
+  @MethodSource("valuesThatAreNoHandle")
+  void rejectsEveryValueThatIsNoHandle(Object invalid) {
+    assertThat(resolve(Map.of("doc", invalid), object("doc", doc())))
+        .isEqualTo(new Invalid(List.of(notAHandle("doc"))));
+  }
+
+  static Stream<Object> valuesThatAreNoHandle() {
+    return Stream.of(
+        Map.of("id", FIRST.value()),
+        Map.of("type", "other", "id", FIRST.value()),
+        Map.of("type", AgentDocumentHandle.TYPE, "id", " "),
+        Map.of("type", AgentDocumentHandle.TYPE, "id", 7),
+        Map.of("type", AgentDocumentHandle.TYPE),
+        Map.of(),
+        "  ",
+        "doc_000000000000",
+        FIRST.value(),
+        "nope",
+        "[" + handleJson(FIRST) + "]",
+        "{\"id\":\"" + FIRST + "\"}",
+        "{not json",
+        handleJson(FIRST) + " and more",
+        handleJson(FIRST) + handleJson(SECOND),
+        42,
+        true,
+        List.of(handle(FIRST)));
+  }
+
+  @ParameterizedTest
+  @MethodSource("invalidValuesWithoutKnownDocuments")
+  void tellsThatNoDocumentIsKnownYetForEveryInvalidValue(Object value) {
+    assertThat(
+            DocumentParameter.resolveAll(
+                DocumentParameter.findAll(object("doc", doc())),
+                Map.of("doc", value),
+                AgentDocuments.empty(),
+                AgentDocument::id))
+        .isEqualTo(
+            new Invalid(
+                List.of(
+                    "Parameter 'doc' takes a document, but no document is known yet."
+                        + " Pass a handle after a tool result or the user message gave you one.")));
+  }
+
+  static Stream<Object> invalidValuesWithoutKnownDocuments() {
+    return Stream.of(
+        "doc_000000000000",
+        "nope",
+        "",
+        42,
+        Map.of("type", AgentDocumentHandle.TYPE, "id", "doc_000000000000"),
+        Map.of("id", "x"));
   }
 
   @Test
