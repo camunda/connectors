@@ -38,7 +38,12 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
+import uk.org.webcompere.systemstubs.jupiter.SystemStub;
+import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
+import uk.org.webcompere.systemstubs.properties.SystemProperties;
 
+@ExtendWith(SystemStubsExtension.class)
 class AgenticAiHttpProxySupportTest {
 
   private static final String PROXY_HOST = "proxy.example.com";
@@ -49,6 +54,13 @@ class AgenticAiHttpProxySupportTest {
   private static final String NON_PROXY_HOST_127 = "127\\.0\\.0\\.1";
   private static final URI HTTPS_TARGET = URI.create("https://api.example.com/v1");
   private static final URI HTTP_TARGET = URI.create("http://api.example.com/v1");
+
+  @SystemStub
+  private SystemProperties systemProperties = new SystemProperties().remove("http.nonProxyHosts");
+
+  @SystemStub
+  private EnvironmentVariables environmentVariables =
+      new EnvironmentVariables().remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
 
   @Test
   void shouldConfigureProxyOnHttpClientBuilder() throws Exception {
@@ -219,18 +231,24 @@ class AgenticAiHttpProxySupportTest {
     var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, null, null);
     var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
 
-    try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
-      nonProxyHostsMock
-          .when(() -> NonProxyHosts.isNonProxyHost("api.example.com"))
-          .thenReturn(true);
+    systemProperties.set("http.nonProxyHosts", "api.example.com");
 
-      var result = httpProxySupport.okHttpProxy(HTTPS_TARGET);
+    var result = httpProxySupport.okHttpProxy(HTTPS_TARGET);
 
-      assertThat(result).isPresent();
-      assertThat(result.get().proxy()).isEqualTo(Proxy.NO_PROXY);
-      assertThat(result.get().hasCredentials()).isFalse();
-      assertThat(httpProxySupport.okHttpProxy(URI.create("https://other.example.com"))).isPresent();
-    }
+    assertThat(result).isPresent();
+    assertThat(result.get().proxy()).isEqualTo(Proxy.NO_PROXY);
+    assertThat(result.get().hasCredentials()).isFalse();
+    assertThat(httpProxySupport.okHttpProxy(URI.create("https://other.example.com"))).isPresent();
+  }
+
+  @Test
+  void okHttpProxyReturnsNoProxyForNonProxyHostWithoutConnectorProxy() {
+    var httpProxySupport = new AgenticAiHttpProxySupport(ProxyConfiguration.NONE);
+    environmentVariables.set(
+        NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR, "api.example.com");
+
+    assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET))
+        .contains(new AgenticAiHttpProxySupport.OkHttpProxy(Proxy.NO_PROXY, null, null));
   }
 
   @Test
