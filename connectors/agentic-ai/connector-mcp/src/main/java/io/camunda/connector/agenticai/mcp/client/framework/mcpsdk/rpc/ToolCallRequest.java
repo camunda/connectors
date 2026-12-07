@@ -35,6 +35,8 @@ final class ToolCallRequest {
 
   private static final String CONTENT_NO_RESULT =
       "Tool execution succeeded, but returned no result.";
+  private static final String CONTENT_ERROR_NO_RESULT =
+      "Tool execution failed, but returned no result.";
 
   private final String clientId;
   private final ObjectMapper objectMapper;
@@ -76,20 +78,29 @@ final class ToolCallRequest {
     try {
       final var result = client.callTool(toolExecutionRequest);
 
-      LOGGER.debug(
-          "MCP({}): Successfully executed tool '{}'", clientId, toolExecutionRequest.name());
+      // an MCP server reports a failed tool execution in the result, not as a protocol error
+      final var isError = result != null && Boolean.TRUE.equals(result.isError());
+      if (isError) {
+        LOGGER.debug(
+            "MCP({}): Tool '{}' reported an error in its result",
+            clientId,
+            toolExecutionRequest.name());
+      } else {
+        LOGGER.debug(
+            "MCP({}): Successfully executed tool '{}'", clientId, toolExecutionRequest.name());
+      }
 
       if (!hasContent(result)) {
         LOGGER.debug(
             "MCP({}): Tool '{}' returned no content", clientId, toolExecutionRequest.name());
-        return noResult(toolExecutionRequest.name());
+        return noResult(toolExecutionRequest.name(), isError);
       }
 
       if (result.structuredContent() != null) {
         return new McpClientCallToolResult(
             toolExecutionRequest.name(),
             List.of(McpObjectContent.objectContent(fromObjectContent(result.structuredContent()))),
-            false);
+            isError);
       }
 
       var mappedContent =
@@ -98,10 +109,10 @@ final class ToolCallRequest {
               .map(this::mapContent)
               .toList();
       if (mappedContent.isEmpty()) {
-        return noResult(toolExecutionRequest.name());
+        return noResult(toolExecutionRequest.name(), isError);
       }
 
-      return new McpClientCallToolResult(toolExecutionRequest.name(), mappedContent, false);
+      return new McpClientCallToolResult(toolExecutionRequest.name(), mappedContent, isError);
     } catch (Exception e) {
       LOGGER.error(
           "MCP({}): Failed to execute tool '{}'", clientId, toolExecutionRequest.name(), e);
@@ -168,9 +179,11 @@ final class ToolCallRequest {
         responseContent, ObjectMapperConstants.STRING_OBJECT_MAP_TYPE_REFERENCE);
   }
 
-  private McpClientCallToolResult noResult(String toolName) {
+  private McpClientCallToolResult noResult(String toolName, boolean isError) {
     return new McpClientCallToolResult(
-        toolName, List.of(McpTextContent.textContent(CONTENT_NO_RESULT)), false);
+        toolName,
+        List.of(McpTextContent.textContent(isError ? CONTENT_ERROR_NO_RESULT : CONTENT_NO_RESULT)),
+        isError);
   }
 
   private boolean isBlankText(McpSchema.Content content) {
