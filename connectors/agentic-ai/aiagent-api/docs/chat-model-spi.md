@@ -25,9 +25,9 @@ clients, `AwsSdkHttpProxySupport` for AWS SDK clients, `AzureHttpProxySupport` f
 `GoogleAuthHttpProxySupport` for the token requests of Google auth library credentials and
 `ChatModelHttpProxySupport` for LangChain4j. `ProxySupportArchTest` enforces this for the
 providers in this repository. `AgenticAiHttpProxySupport#okHttpProxy` takes the endpoint that the client
-connects to. It returns `Proxy.NO_PROXY`, a direct connection, when the host is a non-proxy host
-(`http.nonProxyHosts` or `CONNECTOR_HTTP_NON_PROXY_HOSTS`), and empty when no connector proxy is configured for
-the scheme.
+connects to. For a non-proxy host (`http.nonProxyHosts` or `CONNECTOR_HTTP_NON_PROXY_HOSTS`), it returns
+`Proxy.NO_PROXY`, a direct connection, whether or not a connector proxy is configured. For any other host, it
+returns the connector proxy of the scheme, or empty when the scheme has none.
 
 The tool call results in the snapshot can be flagged as tool call errors. A provider that has an error field for tool
 results may map `ToolCallResultContent.error()` to it. A provider without one sends the content.

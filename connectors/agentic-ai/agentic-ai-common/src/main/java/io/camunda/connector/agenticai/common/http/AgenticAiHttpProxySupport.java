@@ -42,10 +42,18 @@ public class AgenticAiHttpProxySupport {
    * credentials for an OkHttp-based SDK's own proxy authenticator (e.g. anthropic-java,
    * openai-java, which accept a {@link Proxy} rather than a pre-built HTTP client).
    *
-   * <p>Returns {@link Proxy#NO_PROXY}, a direct connection, when the host of the target matches a
-   * non-proxy host pattern ({@link NonProxyHosts#isNonProxyHost}). Returns empty when no connector
-   * proxy is configured for the scheme. A target without a parsed host, such as a host name with an
-   * underscore, gets the proxy of its scheme.
+   * <p>The rules apply in this order:
+   *
+   * <ol>
+   *   <li>When the host of the target matches a non-proxy host pattern ({@link
+   *       NonProxyHosts#isNonProxyHost}), returns {@link Proxy#NO_PROXY}, a direct connection,
+   *       whether or not a connector proxy is configured.
+   *   <li>Otherwise, returns the connector proxy of the scheme of the target.
+   *   <li>Otherwise, returns empty.
+   * </ol>
+   *
+   * <p>A target without a parsed host, such as a host name with an underscore, skips the first
+   * rule.
    */
   public Optional<OkHttpProxy> okHttpProxy(URI target) {
     final var host = target.getHost();
