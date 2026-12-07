@@ -46,15 +46,25 @@ public class AgenticAiHttpProxySupport {
   /**
    * Returns the proxy configured for the target scheme, if any, together with any credentials for
    * an OkHttp-based SDK's own proxy authenticator (e.g. anthropic-java, openai-java, which accept a
-   * {@link Proxy} rather than a pre-built HTTP client).
+   * {@link Proxy} rather than a pre-built HTTP client). Returns empty when the target host is a
+   * non-proxy host. A target without a scheme uses the https proxy.
    */
-  public Optional<OkHttpProxy> okHttpProxy(String scheme) {
+  public Optional<OkHttpProxy> okHttpProxy(URI target) {
+    final var scheme =
+        Optional.ofNullable(target.getScheme()).orElse(ProxyConfiguration.SCHEME_HTTPS);
+    final var host = target.getHost();
+
+    if (host != null && NonProxyHosts.isNonProxyHost(host)) {
+      LOG.debug("Skipping proxy for non-proxy host [{}]", host);
+      return Optional.empty();
+    }
+
     return proxyConfiguration
         .getProxyDetails(scheme)
         .map(proxyDetails -> {
           LOG.debug(
-              "Using proxy for target scheme [{}] => [{}:{}]",
-              scheme,
+              "Using proxy for target host [{}] => [{}:{}]",
+              host,
               proxyDetails.host(),
               proxyDetails.port());
           final var proxy =

@@ -11,6 +11,7 @@ import static io.camunda.connector.agenticai.aiagent.chatmodel.provider.ChatMode
 import com.anthropic.bedrock.backends.BedrockMantleBackend;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
+import com.anthropic.core.ClientOptions;
 import com.anthropic.core.http.ProxyAuthenticator;
 import com.anthropic.foundry.backends.FoundryBackend;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModel;
@@ -32,7 +33,6 @@ import io.camunda.connector.agenticai.aiagent.model.request.v2.OAuthClientCreden
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
-import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Optional;
@@ -110,10 +110,8 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
 
     builder.timeout(timeout);
 
-    final String scheme =
-        configuredEndpoint(backend).map(endpoint -> URI.create(endpoint).getScheme()).orElse(null);
     httpProxySupport
-        .okHttpProxy(scheme != null ? scheme : ProxyConfiguration.SCHEME_HTTPS)
+        .okHttpProxy(URI.create(targetEndpoint(backend)))
         .ifPresent(p -> {
           builder.proxy(p.proxy());
           if (p.hasCredentials()) {
@@ -209,18 +207,24 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
   }
 
   /**
-   * The base URL actually configured for this backend, if any: {@code custom} and {@code foundry}
-   * always set one, {@code aws-bedrock-mantle}'s is optional, and {@code anthropic-api}'s hidden
-   * override is usually unset (the SDK then defaults to the production Anthropic API).
+   * The base URL the client sends requests to: the configured endpoint, or the SDK default when it
+   * is unset. The {@code anthropic-api} default is the production Anthropic API URL. The {@code
+   * aws-bedrock-mantle} default mirrors {@code BedrockMantleBackend.baseUrl()}. The {@code custom}
+   * and {@code foundry} backends always set an endpoint.
    */
-  private static Optional<String> configuredEndpoint(AnthropicBackend backend) {
+  private static String targetEndpoint(AnthropicBackend backend) {
     return switch (backend) {
-      case AnthropicApiBackend apiBackend -> Optional.ofNullable(apiBackend.anthropic().endpoint());
-      case AnthropicAwsBedrockMantleBackend awsBedrockMantleBackend ->
-          Optional.ofNullable(awsBedrockMantleBackend.awsBedrockMantle().endpoint());
-      case AnthropicFoundryBackend foundryBackend ->
-          Optional.of(foundryBackend.foundry().endpoint());
-      case AnthropicCustomBackend custom -> Optional.of(custom.custom().endpoint());
+      case AnthropicApiBackend apiBackend ->
+          Optional.ofNullable(apiBackend.anthropic().endpoint())
+              .orElse(ClientOptions.PRODUCTION_URL);
+      case AnthropicAwsBedrockMantleBackend awsBedrockMantleBackend -> {
+        final var awsBedrockMantle = awsBedrockMantleBackend.awsBedrockMantle();
+        yield Optional.ofNullable(awsBedrockMantle.endpoint())
+            .orElse(
+                "https://bedrock-mantle.%s.api.aws/anthropic".formatted(awsBedrockMantle.region()));
+      }
+      case AnthropicFoundryBackend foundryBackend -> foundryBackend.foundry().endpoint();
+      case AnthropicCustomBackend custom -> custom.custom().endpoint();
     };
   }
 }

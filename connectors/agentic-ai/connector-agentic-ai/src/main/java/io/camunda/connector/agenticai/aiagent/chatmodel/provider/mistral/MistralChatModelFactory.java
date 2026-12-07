@@ -115,9 +115,8 @@ public class MistralChatModelFactory implements ChatModelFactory {
 
     builder.timeout(timeout);
 
-    final String scheme = URI.create(configuredEndpoint(backend)).getScheme();
     httpProxySupport
-        .okHttpProxy(scheme)
+        .okHttpProxy(URI.create(configuredEndpoint(backend)))
         .ifPresent(p -> {
           builder.proxy(p.proxy());
           if (p.hasCredentials()) {
@@ -160,7 +159,7 @@ public class MistralChatModelFactory implements ChatModelFactory {
 
   /**
    * The base URL actually configured for this backend, used both as the SDK client's {@code
-   * baseUrl} and to pick the proxy scheme: the {@code mistral-api} backend's {@code endpoint} field
+   * baseUrl} and as the proxy target: the {@code mistral-api} backend's {@code endpoint} field
    * always carries a default value (see {@link
    * MistralChatModelConfiguration.MistralBackend.MistralApiBackend.MistralApiConnection}), so it is
    * never null in practice, but the template's default is not enforced at the Java type level --
