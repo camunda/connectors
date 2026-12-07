@@ -30,14 +30,17 @@ import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatMode
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseModel.BedrockConverseModelParameters;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import software.amazon.awssdk.services.bedrockruntime.model.CachePointBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.CachePointType;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ConversationRole;
 import software.amazon.awssdk.services.bedrockruntime.model.ConverseStreamRequest;
+import software.amazon.awssdk.services.bedrockruntime.model.DocumentBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.InferenceConfiguration;
 import software.amazon.awssdk.services.bedrockruntime.model.JsonSchemaDefinition;
 import software.amazon.awssdk.services.bedrockruntime.model.Message;
@@ -182,7 +185,41 @@ public class BedrockConverseRequestConverter {
                 "Unsupported message type: " + message.getClass().getSimpleName());
       }
     }
-    return messages;
+    return withUniqueDocumentNames(messages);
+  }
+
+  /**
+   * Bedrock rejects a request in which two document blocks share a name. The first occurrence of a
+   * document keeps its deterministic name, so prompt caching still hits; each later occurrence in
+   * request order gets the suffix {@code -2}, {@code -3} and so on. The returned list is mutable,
+   * because prompt caching then places its checkpoint in the last cacheable message.
+   */
+  private static List<Message> withUniqueDocumentNames(List<Message> messages) {
+    final Map<String, Integer> occurrences = new HashMap<>();
+    return messages.stream()
+        .map(message ->
+            message.toBuilder()
+                .content(
+                    message.content().stream()
+                        .map(block -> withUniqueDocumentName(block, occurrences))
+                        .toList())
+                .build())
+        .collect(Collectors.toCollection(ArrayList::new));
+  }
+
+  private static ContentBlock withUniqueDocumentName(
+      ContentBlock block, Map<String, Integer> occurrences) {
+    final DocumentBlock document = block.document();
+    if (document == null) {
+      return block;
+    }
+    final int occurrence = occurrences.merge(document.name(), 1, Integer::sum);
+    if (occurrence == 1) {
+      return block;
+    }
+    return block.toBuilder()
+        .document(document.toBuilder().name(document.name() + "-" + occurrence).build())
+        .build();
   }
 
   private Message assistantMessage(AssistantMessage assistant) {

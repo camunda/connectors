@@ -304,9 +304,7 @@ class DocumentToolCallResultsIT {
         bedrockV2("global.anthropic.claude-sonnet-5-5"),
         bedrockV2("eu.anthropic.claude-haiku-4-5-20251001-v1:0"),
         // AWS Bedrock, v2 (native Converse API); Amazon's own multimodal Converse model.
-        // Disabled for now: it can load a document twice, and Bedrock Converse rejects a request
-        // that holds a document twice (#10620).
-        bedrockV2("eu.amazon.nova-2-lite-v1:0").disabled(),
+        bedrockV2("eu.amazon.nova-2-lite-v1:0"),
         // Google Gemini, v2, via Vertex AI
         googleGeminiVertexAiV2("gemini-3.8-flash", "global"),
         // Small open-weight models via OpenRouter, one per model family
