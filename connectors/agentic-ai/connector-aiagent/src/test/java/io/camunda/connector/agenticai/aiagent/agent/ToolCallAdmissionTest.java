@@ -132,8 +132,8 @@ class ToolCallAdmissionTest {
     final var processCall = new ToolCall("p1", "upload", Map.of("doc", REPORT_HANDLE));
     final var runtimeCall = new ToolCall("r1", "acme_upload", Map.of("doc", "bogus"));
     final var noDocuments =
-        "Parameter 'doc' takes a document, but the conversation has no documents. Do not pass a"
-            + " document.";
+        "Parameter 'doc' takes a document, but no document is known yet. Pass a handle after a tool"
+            + " result or the user message gave you one.";
 
     final var admitted =
         admission.admit(

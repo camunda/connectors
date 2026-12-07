@@ -63,7 +63,7 @@ bare id, an unknown id, other text, a number. The agent answers a call with an i
 invalid value, and the tool does not run:
 
 ```text
-Parameter 'docs[1]' takes a document, but the conversation has no documents. Do not pass a document.
+Parameter 'docs[1]' takes a document, but no document is known yet. Pass a handle after a tool result or the user message gave you one.
 Parameter 'docs[1]' has the id 'doc_000000000000', but the conversation has no document with this id. Pass the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.documentHandle","id":"doc_…"}.
 Parameter 'docs[1]' must be the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.documentHandle","id":"doc_…"}.
 Parameter 'message' must be an object.
