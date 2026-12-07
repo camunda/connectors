@@ -17,12 +17,16 @@ import java.net.Authenticator;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class AgenticAiHttpProxySupportTest {
+
+  private static final URI HTTPS_TARGET = URI.create("https://api.example.com/v1");
+  private static final URI HTTP_TARGET = URI.create("http://api.example.com/v1");
 
   @Test
   void shouldConfigureProxyOnHttpClientBuilder() throws Exception {
@@ -138,7 +142,7 @@ class AgenticAiHttpProxySupportTest {
   void okHttpProxyReturnsEmptyWhenNoProxyConfiguredForScheme() {
     var httpProxySupport = new AgenticAiHttpProxySupport(ProxyConfiguration.NONE);
 
-    assertThat(httpProxySupport.okHttpProxy(ProxyConfiguration.SCHEME_HTTPS)).isEmpty();
+    assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET)).isEmpty();
   }
 
   @Test
@@ -146,7 +150,7 @@ class AgenticAiHttpProxySupportTest {
     var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, null, null);
     var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
 
-    var result = httpProxySupport.okHttpProxy(ProxyConfiguration.SCHEME_HTTPS);
+    var result = httpProxySupport.okHttpProxy(HTTPS_TARGET);
 
     assertThat(result).isPresent();
     var okHttpProxy = result.get();
@@ -164,7 +168,7 @@ class AgenticAiHttpProxySupportTest {
     var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, "user", "pass");
     var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
 
-    var result = httpProxySupport.okHttpProxy(ProxyConfiguration.SCHEME_HTTPS);
+    var result = httpProxySupport.okHttpProxy(HTTPS_TARGET);
 
     assertThat(result).isPresent();
     var okHttpProxy = result.get();
@@ -186,8 +190,50 @@ class AgenticAiHttpProxySupportTest {
         };
     var httpProxySupport = new AgenticAiHttpProxySupport(httpOnlyProxy);
 
-    assertThat(httpProxySupport.okHttpProxy(ProxyConfiguration.SCHEME_HTTPS)).isEmpty();
-    assertThat(httpProxySupport.okHttpProxy(ProxyConfiguration.SCHEME_HTTP)).isPresent();
+    assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET)).isEmpty();
+    assertThat(httpProxySupport.okHttpProxy(HTTP_TARGET)).isPresent();
+  }
+
+  @Test
+  void okHttpProxyReturnsEmptyOnlyForANonProxyHost() {
+    var httpProxySupport =
+        new AgenticAiHttpProxySupport(
+            testProxyConfiguration("proxy.example.com", 8080, null, null));
+
+    withNonProxyHosts(
+        "*.internal.example.com",
+        () -> {
+          assertThat(httpProxySupport.okHttpProxy(URI.create("https://llm.internal.example.com")))
+              .isEmpty();
+          assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET)).isPresent();
+        });
+  }
+
+  @Test
+  void okHttpProxyReturnsProxyForTargetWithoutParsedHost() {
+    var httpProxySupport =
+        new AgenticAiHttpProxySupport(
+            testProxyConfiguration("proxy.example.com", 8080, null, null));
+
+    withNonProxyHosts(
+        "*",
+        () ->
+            assertThat(httpProxySupport.okHttpProxy(URI.create("http://my_llm:8080/v1")))
+                .isPresent());
+  }
+
+  private static void withNonProxyHosts(String nonProxyHosts, Runnable assertions) {
+    final var previous = System.getProperty("http.nonProxyHosts");
+    System.setProperty("http.nonProxyHosts", nonProxyHosts);
+    try {
+      assertions.run();
+    } finally {
+      if (previous == null) {
+        System.clearProperty("http.nonProxyHosts");
+      } else {
+        System.setProperty("http.nonProxyHosts", previous);
+      }
+    }
   }
 
   private static ProxyConfiguration testProxyConfiguration(

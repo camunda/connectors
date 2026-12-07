@@ -9,7 +9,6 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.mistral;
 import static io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration.MISTRAL_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -131,7 +130,7 @@ class MistralChatModelFactoryTest {
 
   @Test
   void createBuildsWorkingChatModel() {
-    when(httpProxySupport.okHttpProxy(anyString())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
 
     try (ChatModel chatModel = factory.create(config(MODEL_ID, null))) {
       assertThat(chatModel).isInstanceOf(MistralChatModel.class);
@@ -140,7 +139,7 @@ class MistralChatModelFactoryTest {
 
   @Test
   void createAppliesConfiguredTimeout() {
-    when(httpProxySupport.okHttpProxy(anyString())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
 
     final var clientBuilder = spy(OpenAIOkHttpClient.builder());
     try (MockedStatic<OpenAIOkHttpClient> clientMock =
@@ -159,7 +158,7 @@ class MistralChatModelFactoryTest {
     // endpoint() is null in config(...) below -- the built client's baseUrl must still resolve to
     // Mistral's own default rather than openai-java's built-in default (api.openai.com), which
     // would otherwise silently send the Mistral API key to OpenAI.
-    when(httpProxySupport.okHttpProxy(anyString())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
 
     final var clientBuilder = spy(OpenAIOkHttpClient.builder());
     try (MockedStatic<OpenAIOkHttpClient> clientMock =

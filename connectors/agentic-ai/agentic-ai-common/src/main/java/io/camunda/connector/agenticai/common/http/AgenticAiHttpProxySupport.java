@@ -7,9 +7,11 @@
 package io.camunda.connector.agenticai.common.http;
 
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.net.URI;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -36,11 +38,20 @@ public class AgenticAiHttpProxySupport {
   }
 
   /**
-   * Returns the proxy configured for the target scheme, if any, together with any credentials for
-   * an OkHttp-based SDK's own proxy authenticator (e.g. anthropic-java, openai-java, which accept a
-   * {@link Proxy} rather than a pre-built HTTP client).
+   * Returns the proxy configured for the scheme of the target, if any, together with any
+   * credentials for an OkHttp-based SDK's own proxy authenticator (e.g. anthropic-java,
+   * openai-java, which accept a {@link Proxy} rather than a pre-built HTTP client).
+   *
+   * <p>Returns empty when the host of the target matches a non-proxy host pattern ({@link
+   * NonProxyHosts#isNonProxyHost}). A target without a parsed host, such as a host name with an
+   * underscore, gets the proxy of its scheme.
    */
-  public Optional<OkHttpProxy> okHttpProxy(String scheme) {
+  public Optional<OkHttpProxy> okHttpProxy(URI target) {
+    final var host = target.getHost();
+    if (host != null && NonProxyHosts.isNonProxyHost(host)) {
+      return Optional.empty();
+    }
+    final var scheme = target.getScheme();
     return proxyConfiguration
         .getProxyDetails(scheme)
         .map(proxyDetails -> {
