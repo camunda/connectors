@@ -259,14 +259,13 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
 
   private List<PropertyBuilder> generateExtensionProperties(ElementTemplate template) {
     return Arrays.stream(template.extensionProperties())
-        .map(
-            extensionProperty ->
-                HiddenProperty.builder()
-                    .binding(new PropertyBinding.ZeebeProperty(extensionProperty.name()))
-                    .value(extensionProperty.value())
-                    .condition(
-                        TemplatePropertyAnnotationProcessor.buildCondition(
-                            extensionProperty.condition())))
+        .map(extensionProperty ->
+            HiddenProperty.builder()
+                .binding(new PropertyBinding.ZeebeProperty(extensionProperty.name()))
+                .value(extensionProperty.value())
+                .condition(
+                    TemplatePropertyAnnotationProcessor.buildCondition(
+                        extensionProperty.condition())))
         .toList();
   }
 }
