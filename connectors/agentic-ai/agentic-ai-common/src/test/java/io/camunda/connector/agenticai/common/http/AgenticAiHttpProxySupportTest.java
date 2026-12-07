@@ -195,7 +195,7 @@ class AgenticAiHttpProxySupportTest {
   }
 
   @Test
-  void okHttpProxyReturnsEmptyOnlyForANonProxyHost() {
+  void okHttpProxyReturnsNoProxyOnlyForANonProxyHost() {
     var httpProxySupport =
         new AgenticAiHttpProxySupport(
             testProxyConfiguration("proxy.example.com", 8080, null, null));
@@ -204,8 +204,9 @@ class AgenticAiHttpProxySupportTest {
         "*.internal.example.com",
         () -> {
           assertThat(httpProxySupport.okHttpProxy(URI.create("https://llm.internal.example.com")))
-              .isEmpty();
-          assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET)).isPresent();
+              .contains(new AgenticAiHttpProxySupport.OkHttpProxy(Proxy.NO_PROXY, null, null));
+          assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET).orElseThrow().proxy())
+              .isNotEqualTo(Proxy.NO_PROXY);
         });
   }
 
@@ -218,8 +219,12 @@ class AgenticAiHttpProxySupportTest {
     withNonProxyHosts(
         "*",
         () ->
-            assertThat(httpProxySupport.okHttpProxy(URI.create("http://my_llm:8080/v1")))
-                .isPresent());
+            assertThat(
+                    httpProxySupport
+                        .okHttpProxy(URI.create("http://my_llm:8080/v1"))
+                        .orElseThrow()
+                        .proxy())
+                .isNotEqualTo(Proxy.NO_PROXY));
   }
 
   private static void withNonProxyHosts(String nonProxyHosts, Runnable assertions) {

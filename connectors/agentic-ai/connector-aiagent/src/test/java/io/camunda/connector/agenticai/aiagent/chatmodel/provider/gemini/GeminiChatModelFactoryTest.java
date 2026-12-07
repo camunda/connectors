@@ -164,7 +164,7 @@ class GeminiChatModelFactoryTest {
     final ChatModel model = factory.create(apiConfig(null, null));
 
     assertThat(clientOptionsOf(model).orElseThrow().customHttpClient().orElseThrow().proxy())
-        .isNull();
+        .isEqualTo(Proxy.NO_PROXY);
 
     model.close();
   }
@@ -177,7 +177,7 @@ class GeminiChatModelFactoryTest {
     final ChatModel model = factory.create(apiConfig("http://localhost:8080", null));
 
     assertThat(clientOptionsOf(model).orElseThrow().customHttpClient().orElseThrow().proxy())
-        .isNull();
+        .isEqualTo(Proxy.NO_PROXY);
 
     model.close();
   }
@@ -400,7 +400,8 @@ class GeminiChatModelFactoryTest {
             vertexConfig(null, new ApplicationDefaultCredentialsAuthentication()));
 
     verify(clientBuilder).clientOptions(clientOptionsCaptor.capture());
-    assertThat(clientOptionsCaptor.getValue().customHttpClient().orElseThrow().proxy()).isNull();
+    assertThat(clientOptionsCaptor.getValue().customHttpClient().orElseThrow().proxy())
+        .isEqualTo(Proxy.NO_PROXY);
   }
 
   @Test
