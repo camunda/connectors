@@ -146,7 +146,8 @@ public class BatchExecutableProcessor {
                       failedEntry.getValue(),
                       failureReasonForOthers,
                       failedEntry.getKey(),
-                      Health.down(new RuntimeException(failureReasonForOthers))));
+                      Health.down(new RuntimeException(failureReasonForOthers)),
+                      failed.retryable()));
             }
           }
           notActivated.put(id, failed);
@@ -209,7 +210,13 @@ public class BatchExecutableProcessor {
       LOG.error("Failed to activate connector", e);
       connectorsInboundMetrics.increaseActivationFailure(data.connectorElements().getFirst());
       var reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-      return new FailedToActivate(data, reason, id, Health.down(new RuntimeException(reason)));
+      var retryable = TransientActivationFailure.isCause(e);
+      if (retryable) {
+        // the activation is retried automatically: release what a partial activation acquired
+        deactivateAfterFailedActivation(executable);
+      }
+      return new FailedToActivate(
+          data, reason, id, Health.down(new RuntimeException(reason)), retryable);
     }
     log(
         id,
@@ -249,6 +256,14 @@ public class BatchExecutableProcessor {
       executable.activate(context);
     }
     return activated;
+  }
+
+  private void deactivateAfterFailedActivation(InboundConnectorExecutable<?> executable) {
+    try {
+      executable.deactivate();
+    } catch (Exception e) {
+      LOG.debug("Failed to deactivate executable after failed activation", e);
+    }
   }
 
   private void deregisterAfterFailedActivation(Activated activated, Exception activationError) {
