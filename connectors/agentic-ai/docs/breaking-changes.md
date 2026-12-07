@@ -310,6 +310,10 @@ Migration: none needed, unless an output mapping sets the top-level key `toolCal
 boolean (see [Persisted data](#persisted-data-8-11)). A model may now treat these results as errors more clearly than
 before. The flag is stored as the key `toolCallError` of the tool call result, and an older runtime ignores it.
 
+`ToolCallResult` and `ToolCallResultContent` have the record component `error` before `properties`, `false` by
+default, so a canonical constructor call or a record deconstruction pattern no longer compiles. Migration: use the
+builder.
+
 ### Runtime tools and tool names
 
 - Agent instances created by a v2 connector from 8.11 on have the `runtimeTools` feature. Those with the
