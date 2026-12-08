@@ -38,7 +38,12 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
+import uk.org.webcompere.systemstubs.jupiter.SystemStub;
+import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
+import uk.org.webcompere.systemstubs.properties.SystemProperties;
 
+@ExtendWith(SystemStubsExtension.class)
 class AgenticAiHttpProxySupportTest {
 
   private static final String PROXY_HOST = "proxy.example.com";
@@ -47,6 +52,15 @@ class AgenticAiHttpProxySupportTest {
   private static final String PROXY_PASSWORD = "proxypass";
   private static final String NON_PROXY_HOST_LOCALHOST_REGEX = "localhost.*";
   private static final String NON_PROXY_HOST_127 = "127\\.0\\.0\\.1";
+  private static final URI HTTPS_TARGET = URI.create("https://api.example.com/v1");
+  private static final URI HTTP_TARGET = URI.create("http://api.example.com/v1");
+
+  @SystemStub
+  private SystemProperties systemProperties = new SystemProperties().remove("http.nonProxyHosts");
+
+  @SystemStub
+  private EnvironmentVariables environmentVariables =
+      new EnvironmentVariables().remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
 
   @Test
   void shouldConfigureProxyOnHttpClientBuilder() throws Exception {
@@ -162,7 +176,7 @@ class AgenticAiHttpProxySupportTest {
   void okHttpProxyReturnsEmptyWhenNoProxyConfiguredForScheme() {
     var httpProxySupport = new AgenticAiHttpProxySupport(ProxyConfiguration.NONE);
 
-    assertThat(httpProxySupport.okHttpProxy(ProxyConfiguration.SCHEME_HTTPS)).isEmpty();
+    assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET)).isEmpty();
   }
 
   @Test
@@ -170,7 +184,7 @@ class AgenticAiHttpProxySupportTest {
     var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, null, null);
     var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
 
-    var result = httpProxySupport.okHttpProxy(ProxyConfiguration.SCHEME_HTTPS);
+    var result = httpProxySupport.okHttpProxy(HTTPS_TARGET);
 
     assertThat(result).isPresent();
     var okHttpProxy = result.get();
@@ -186,7 +200,7 @@ class AgenticAiHttpProxySupportTest {
     var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, "user", "pass");
     var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
 
-    var result = httpProxySupport.okHttpProxy(ProxyConfiguration.SCHEME_HTTPS);
+    var result = httpProxySupport.okHttpProxy(HTTPS_TARGET);
 
     assertThat(result).isPresent();
     var okHttpProxy = result.get();
@@ -208,8 +222,84 @@ class AgenticAiHttpProxySupportTest {
         };
     var httpProxySupport = new AgenticAiHttpProxySupport(httpOnlyProxy);
 
-    assertThat(httpProxySupport.okHttpProxy(ProxyConfiguration.SCHEME_HTTPS)).isEmpty();
-    assertThat(httpProxySupport.okHttpProxy(ProxyConfiguration.SCHEME_HTTP)).isPresent();
+    assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET)).isEmpty();
+    assertThat(httpProxySupport.okHttpProxy(HTTP_TARGET)).isPresent();
+  }
+
+  @Test
+  void okHttpProxyReturnsNoProxyWhenTargetHostIsNonProxyHost() {
+    var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, null, null);
+    var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
+
+    systemProperties.set("http.nonProxyHosts", "api.example.com");
+
+    var result = httpProxySupport.okHttpProxy(HTTPS_TARGET);
+
+    assertThat(result).isPresent();
+    assertThat(result.get().proxy()).isEqualTo(Proxy.NO_PROXY);
+    assertThat(result.get().hasCredentials()).isFalse();
+    assertThat(httpProxySupport.okHttpProxy(URI.create("https://other.example.com"))).isPresent();
+  }
+
+  @Test
+  void okHttpProxyMatchesNonProxyHostsIgnoringCase() {
+    var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, null, null);
+    var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
+    var directProxy = new AgenticAiHttpProxySupport.OkHttpProxy(Proxy.NO_PROXY, null, null);
+
+    systemProperties.set("http.nonProxyHosts", "*.internal.example.com");
+    assertThat(httpProxySupport.okHttpProxy(URI.create("https://LLM.Internal.Example.COM/v1")))
+        .contains(directProxy);
+
+    systemProperties.set("http.nonProxyHosts", "*.Internal.Example.COM");
+    assertThat(httpProxySupport.okHttpProxy(URI.create("https://LLM.Internal.Example.COM/v1")))
+        .contains(directProxy);
+    assertThat(httpProxySupport.okHttpProxy(URI.create("https://llm.internal.example.com/v1")))
+        .contains(directProxy);
+  }
+
+  @Test
+  void okHttpProxyReturnsNoProxyForNonProxyHostWithoutConnectorProxy() {
+    var httpProxySupport = new AgenticAiHttpProxySupport(ProxyConfiguration.NONE);
+    environmentVariables.set(
+        NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR, "api.example.com");
+
+    assertThat(httpProxySupport.okHttpProxy(HTTPS_TARGET))
+        .contains(new AgenticAiHttpProxySupport.OkHttpProxy(Proxy.NO_PROXY, null, null));
+  }
+
+  @Test
+  @SuppressWarnings("deprecation")
+  void schemeOkHttpProxyReturnsProxyWithoutCheckingNonProxyHosts() {
+    var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, null, null);
+    var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
+
+    try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
+      var result = httpProxySupport.okHttpProxy(SCHEME_HTTPS);
+
+      assertThat(result).isPresent();
+      assertThat(result.get().proxy())
+          .isEqualTo(new Proxy(Proxy.Type.HTTP, new InetSocketAddress("proxy.example.com", 8080)));
+      nonProxyHostsMock.verifyNoInteractions();
+    }
+  }
+
+  @Test
+  void okHttpProxyUsesHttpsProxyForTargetWithoutSchemeOrHost() {
+    ProxyConfiguration httpsOnlyProxy =
+        protocol -> {
+          if (SCHEME_HTTPS.equals(protocol)) {
+            return Optional.of(
+                new ProxyDetails(SCHEME_HTTP, "proxy.example.com", 8080, null, null));
+          }
+          return Optional.empty();
+        };
+    var httpProxySupport = new AgenticAiHttpProxySupport(httpsOnlyProxy);
+
+    try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
+      assertThat(httpProxySupport.okHttpProxy(URI.create("api.example.com/v1"))).isPresent();
+      nonProxyHostsMock.verifyNoInteractions();
+    }
   }
 
   @Test

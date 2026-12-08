@@ -8,7 +8,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.mistral;
 
 import static io.camunda.connector.agenticai.aiagent.model.request.v2.MistralChatModelConfiguration.MISTRAL_ID;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -26,20 +26,32 @@ import io.camunda.connector.agenticai.aiagent.model.request.v2.CustomProviderCon
 import io.camunda.connector.agenticai.aiagent.model.request.v2.MistralChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.MistralChatModelConfiguration.MistralBackend.MistralApiBackend;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.MistralChatModelConfiguration.MistralBackend.MistralApiBackend.MistralApiConnection;
+import io.camunda.connector.agenticai.aiagent.model.request.v2.MistralChatModelConfiguration.MistralBackend.MistralCustomBackend;
+import io.camunda.connector.agenticai.aiagent.model.request.v2.MistralChatModelConfiguration.MistralBackend.MistralCustomBackend.CustomBackend;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.MistralChatModelConfiguration.MistralConnection;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.MistralChatModelConfiguration.MistralModel;
+import io.camunda.connector.agenticai.aiagent.model.request.v2.OpenAiCustomEndpointAuthentication.ApiKeyAuthentication;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.ApiProperties;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.AzureProperties;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.AzureProperties.CredentialCacheProperties;
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
+import java.net.Proxy;
+import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -103,7 +115,7 @@ class MistralChatModelFactoryTest {
 
   @Test
   void createBuildsWorkingChatModel() {
-    when(httpProxySupport.okHttpProxy(anyString())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     try (ChatModel chatModel = factory.create(config(MODEL_ID, null))) {
       assertThat(chatModel).isInstanceOf(MistralChatModel.class);
@@ -112,7 +124,7 @@ class MistralChatModelFactoryTest {
 
   @Test
   void createAppliesConfiguredTimeout() {
-    when(httpProxySupport.okHttpProxy(anyString())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final var clientBuilder = spy(OpenAIOkHttpClient.builder());
     try (MockedStatic<OpenAIOkHttpClient> clientMock =
@@ -131,7 +143,7 @@ class MistralChatModelFactoryTest {
     // endpoint() is null in config(...) below -- the built client's baseUrl must still resolve to
     // Mistral's own default rather than openai-java's built-in default (api.openai.com), which
     // would otherwise silently send the Mistral API key to OpenAI.
-    when(httpProxySupport.okHttpProxy(anyString())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final var clientBuilder = spy(OpenAIOkHttpClient.builder());
     try (MockedStatic<OpenAIOkHttpClient> clientMock =
@@ -142,5 +154,65 @@ class MistralChatModelFactoryTest {
         verify(clientBuilder).baseUrl(MistralChatModelFactory.DEFAULT_MISTRAL_API_ENDPOINT);
       }
     }
+  }
+
+  @ParameterizedTest
+  @MethodSource("targetHosts")
+  void createConnectsDirectlyWhenTargetHostIsNonProxyHost(
+      MistralChatModelConfiguration config, String targetHost) {
+    final ProxyConfiguration proxyConfiguration =
+        scheme ->
+            Optional.of(
+                new ProxyDetails(
+                    ProxyConfiguration.SCHEME_HTTP, "proxy.example.com", 8080, null, null));
+    final var realHttpProxySupport = new AgenticAiHttpProxySupport(proxyConfiguration);
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
+        .thenAnswer(
+            invocation -> realHttpProxySupport.okHttpProxy(invocation.getArgument(0, URI.class)));
+
+    final var clientBuilder = spy(OpenAIOkHttpClient.builder());
+    try (MockedStatic<OpenAIOkHttpClient> clientMock =
+            mockStatic(OpenAIOkHttpClient.class, Answers.CALLS_REAL_METHODS);
+        MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
+      clientMock.when(OpenAIOkHttpClient::builder).thenReturn(clientBuilder);
+      nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(targetHost)).thenReturn(true);
+
+      try (ChatModel chatModel = factory.create(config)) {
+        verify(clientBuilder).proxy(Proxy.NO_PROXY);
+      }
+    }
+  }
+
+  static Stream<Arguments> targetHosts() {
+    return Stream.of(
+        Arguments.of(config(MODEL_ID, null), "api.mistral.ai"),
+        Arguments.of(
+            new MistralChatModelConfiguration(
+                new MistralConnection(
+                    new MistralApiBackend(
+                        new MistralApiConnection(
+                            "sk-mistral-test",
+                            "https://mistral.internal.example.com/v1",
+                            null,
+                            null,
+                            null)),
+                    new MistralModel(MODEL_ID),
+                    null,
+                    null)),
+            "mistral.internal.example.com"),
+        Arguments.of(
+            new MistralChatModelConfiguration(
+                new MistralConnection(
+                    new MistralCustomBackend(
+                        new CustomBackend(
+                            "https://custom.example.com",
+                            null,
+                            null,
+                            null,
+                            new ApiKeyAuthentication("custom-secret-key"))),
+                    new MistralModel(MODEL_ID),
+                    null,
+                    null)),
+            "custom.example.com"));
   }
 }

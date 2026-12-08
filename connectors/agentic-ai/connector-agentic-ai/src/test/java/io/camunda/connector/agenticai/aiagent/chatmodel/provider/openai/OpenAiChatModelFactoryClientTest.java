@@ -19,7 +19,6 @@ import static io.camunda.connector.agenticai.aiagent.model.request.v2.OpenAiChat
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -73,12 +72,14 @@ import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigura
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
@@ -88,6 +89,11 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
+import uk.org.webcompere.systemstubs.jupiter.SystemStub;
+import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
+import uk.org.webcompere.systemstubs.properties.SystemProperties;
 
 /**
  * Exercises {@link OpenAiChatModelFactory}'s {@code custom}-backend, header/query-parameter and
@@ -101,7 +107,15 @@ import org.junit.jupiter.api.Test;
  * endpoint.
  */
 @WireMockTest
+@ExtendWith(SystemStubsExtension.class)
 class OpenAiChatModelFactoryClientTest {
+
+  @SystemStub
+  private SystemProperties systemProperties = new SystemProperties().remove("http.nonProxyHosts");
+
+  @SystemStub
+  private EnvironmentVariables environmentVariables =
+      new EnvironmentVariables().remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
 
   private static final String MODEL_ID = "gpt-5.5";
 
@@ -145,7 +159,7 @@ class OpenAiChatModelFactoryClientTest {
 
   @BeforeEach
   void setUp() {
-    when(httpProxySupport.okHttpProxy(anyString())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
     stubFor(
         post(urlPathMatching(".*/responses"))
             .willReturn(

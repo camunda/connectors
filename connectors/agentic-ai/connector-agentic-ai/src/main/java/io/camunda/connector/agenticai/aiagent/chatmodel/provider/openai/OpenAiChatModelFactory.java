@@ -13,6 +13,7 @@ import com.openai.azure.AzureUrlPathMode;
 import com.openai.azure.credential.AzureApiKeyCredential;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
+import com.openai.core.ClientOptions;
 import com.openai.core.http.ProxyAuthenticator;
 import com.openai.credential.BearerTokenCredential;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModel;
@@ -35,7 +36,6 @@ import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigura
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
-import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
@@ -132,10 +132,8 @@ public class OpenAiChatModelFactory implements ChatModelFactory {
 
     builder.timeout(timeout);
 
-    final String scheme =
-        configuredEndpoint(backend).map(endpoint -> URI.create(endpoint).getScheme()).orElse(null);
     httpProxySupport
-        .okHttpProxy(scheme != null ? scheme : ProxyConfiguration.SCHEME_HTTPS)
+        .okHttpProxy(URI.create(targetEndpoint(backend)))
         .ifPresent(p -> {
           builder.proxy(p.proxy());
           if (p.hasCredentials()) {
@@ -272,15 +270,16 @@ public class OpenAiChatModelFactory implements ChatModelFactory {
   }
 
   /**
-   * The base URL actually configured for this backend, if any: the {@code custom} and {@code
-   * foundry} backends' endpoints are always set, while the {@code openai-api} backend's hidden
-   * endpoint override is usually unset (the SDK then defaults to the production OpenAI API).
+   * The base URL the client sends requests to: the configured endpoint, or the SDK's production
+   * OpenAI API URL when the {@code openai-api} backend's hidden endpoint override is unset. The
+   * {@code custom} and {@code foundry} backends always set an endpoint.
    */
-  private static Optional<String> configuredEndpoint(OpenAiBackend backend) {
+  private static String targetEndpoint(OpenAiBackend backend) {
     return switch (backend) {
-      case OpenAiApiBackend apiBackend -> Optional.ofNullable(apiBackend.openai().endpoint());
-      case OpenAiFoundryBackend foundryBackend -> Optional.of(foundryBackend.foundry().endpoint());
-      case OpenAiCustomBackend custom -> Optional.of(custom.custom().endpoint());
+      case OpenAiApiBackend apiBackend ->
+          Optional.ofNullable(apiBackend.openai().endpoint()).orElse(ClientOptions.PRODUCTION_URL);
+      case OpenAiFoundryBackend foundryBackend -> foundryBackend.foundry().endpoint();
+      case OpenAiCustomBackend custom -> custom.custom().endpoint();
     };
   }
 }

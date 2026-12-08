@@ -11,6 +11,7 @@ import static io.camunda.connector.agenticai.aiagent.chatmodel.provider.ChatMode
 import com.anthropic.bedrock.backends.BedrockMantleBackend;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
+import com.anthropic.core.ClientOptions;
 import com.anthropic.core.http.ProxyAuthenticator;
 import com.anthropic.foundry.backends.FoundryBackend;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModel;
@@ -32,10 +33,8 @@ import io.camunda.connector.agenticai.aiagent.model.request.v2.OAuthClientCreden
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
-import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.URI;
 import java.time.Duration;
-import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -98,22 +97,21 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
       FoundryCredentialResolver foundryCredentialResolver) {
     final var builder = AnthropicOkHttpClient.builder();
 
-    switch (backend) {
-      case AnthropicApiBackend apiBackend -> applyApiBackend(builder, apiBackend);
-      case AnthropicAwsBedrockMantleBackend awsBedrockMantleBackend ->
-          applyAwsBedrockMantleBackend(builder, awsBedrockMantleBackend);
-      case AnthropicFoundryBackend foundryBackend ->
-          applyFoundryBackend(builder, foundryBackend, foundryCredentialResolver, timeout);
-      case AnthropicCustomBackend custom ->
-          applyCustomBackend(builder, custom, oAuthClientCredentialsTokenResolver);
-    }
+    final String baseUrl =
+        switch (backend) {
+          case AnthropicApiBackend apiBackend -> applyApiBackend(builder, apiBackend);
+          case AnthropicAwsBedrockMantleBackend awsBedrockMantleBackend ->
+              applyAwsBedrockMantleBackend(builder, awsBedrockMantleBackend);
+          case AnthropicFoundryBackend foundryBackend ->
+              applyFoundryBackend(builder, foundryBackend, foundryCredentialResolver, timeout);
+          case AnthropicCustomBackend custom ->
+              applyCustomBackend(builder, custom, oAuthClientCredentialsTokenResolver);
+        };
 
     builder.timeout(timeout);
 
-    final String scheme =
-        configuredEndpoint(backend).map(endpoint -> URI.create(endpoint).getScheme()).orElse(null);
     httpProxySupport
-        .okHttpProxy(scheme != null ? scheme : ProxyConfiguration.SCHEME_HTTPS)
+        .okHttpProxy(URI.create(baseUrl))
         .ifPresent(p -> {
           builder.proxy(p.proxy());
           if (p.hasCredentials()) {
@@ -123,16 +121,23 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
     return builder.build();
   }
 
-  private static void applyApiBackend(
+  /**
+   * Returns the base URL the client sends requests to: the configured endpoint, or the SDK's
+   * production Anthropic API URL when it is unset.
+   */
+  private static String applyApiBackend(
       AnthropicOkHttpClient.Builder builder, AnthropicApiBackend apiBackend) {
     builder.apiKey(apiBackend.anthropic().apiKey());
 
-    if (apiBackend.anthropic().endpoint() != null) {
-      builder.baseUrl(apiBackend.anthropic().endpoint());
+    if (apiBackend.anthropic().endpoint() == null) {
+      return ClientOptions.PRODUCTION_URL;
     }
+    builder.baseUrl(apiBackend.anthropic().endpoint());
+    return apiBackend.anthropic().endpoint();
   }
 
-  private static void applyCustomBackend(
+  /** Returns the configured endpoint, which the client sends requests to. */
+  private static String applyCustomBackend(
       AnthropicOkHttpClient.Builder builder,
       AnthropicCustomBackend custom,
       OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver) {
@@ -152,9 +157,11 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
                   oauth.clientAuthentication().oauthConstant(),
                   oauth.scopes()));
     }
+    return custom.custom().endpoint();
   }
 
-  private static void applyAwsBedrockMantleBackend(
+  /** Returns the base URL of the built {@link BedrockMantleBackend}. */
+  private static String applyAwsBedrockMantleBackend(
       AnthropicOkHttpClient.Builder builder,
       AnthropicAwsBedrockMantleBackend awsBedrockMantleBackend) {
     final var awsBedrockMantle = awsBedrockMantleBackend.awsBedrockMantle();
@@ -179,14 +186,17 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
           backendBuilder.apiKey(apiKeyAuth.apiKey());
     }
 
-    builder.backend(backendBuilder.build());
+    final var sdkBackend = backendBuilder.build();
+    builder.backend(sdkBackend);
+    return sdkBackend.baseUrl();
   }
 
   /**
    * Delegates to the Anthropic SDK's own {@link FoundryBackend}. The SDK owns base-URL
-   * normalization (appending {@code /anthropic} if missing) and per-request authorization.
+   * normalization (appending {@code /anthropic} if missing) and per-request authorization. Returns
+   * the base URL of the built backend.
    */
-  private static void applyFoundryBackend(
+  private static String applyFoundryBackend(
       AnthropicOkHttpClient.Builder builder,
       AnthropicFoundryBackend foundryBackend,
       FoundryCredentialResolver foundryCredentialResolver,
@@ -205,22 +215,8 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
               foundryCredentialResolver.bearerTokenSupplier(managedIdentity, timeout));
     }
 
-    builder.backend(backendBuilder.build());
-  }
-
-  /**
-   * The base URL actually configured for this backend, if any: {@code custom} and {@code foundry}
-   * always set one, {@code aws-bedrock-mantle}'s is optional, and {@code anthropic-api}'s hidden
-   * override is usually unset (the SDK then defaults to the production Anthropic API).
-   */
-  private static Optional<String> configuredEndpoint(AnthropicBackend backend) {
-    return switch (backend) {
-      case AnthropicApiBackend apiBackend -> Optional.ofNullable(apiBackend.anthropic().endpoint());
-      case AnthropicAwsBedrockMantleBackend awsBedrockMantleBackend ->
-          Optional.ofNullable(awsBedrockMantleBackend.awsBedrockMantle().endpoint());
-      case AnthropicFoundryBackend foundryBackend ->
-          Optional.of(foundryBackend.foundry().endpoint());
-      case AnthropicCustomBackend custom -> Optional.of(custom.custom().endpoint());
-    };
+    final var sdkBackend = backendBuilder.build();
+    builder.backend(sdkBackend);
+    return sdkBackend.baseUrl();
   }
 }

@@ -47,9 +47,11 @@ import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -123,7 +125,7 @@ class GeminiChatModelFactoryTest {
     assertThat(httpOptions.timeout()).contains(180_000);
     assertThat(clientOf(model).apiKey()).isEqualTo(API_KEY);
 
-    verify(httpProxySupport).okHttpProxy(ProxyConfiguration.SCHEME_HTTPS);
+    verify(httpProxySupport).okHttpProxy(URI.create("https://generativelanguage.googleapis.com"));
 
     model.close();
   }
@@ -137,35 +139,38 @@ class GeminiChatModelFactoryTest {
 
     assertThat(httpOptionsOf(model).baseUrl()).contains(endpoint);
 
-    verify(httpProxySupport).okHttpProxy(ProxyConfiguration.SCHEME_HTTP);
+    verify(httpProxySupport).okHttpProxy(URI.create(endpoint));
 
     model.close();
   }
 
   @Test
-  void createSkipsProxyWhenDefaultGeminiApiHostIsNonProxyHost() {
+  void createConnectsDirectlyWhenDefaultGeminiApiHostIsNonProxyHost() {
+    proxyConfiguredForAllHosts();
     try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
-      nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(any())).thenReturn(true);
+      nonProxyHostsMock
+          .when(() -> NonProxyHosts.isNonProxyHost("generativelanguage.googleapis.com"))
+          .thenReturn(true);
 
       final ChatModel model = factory.create(apiConfig(null, null));
 
-      nonProxyHostsMock.verify(
-          () -> NonProxyHosts.isNonProxyHost("generativelanguage.googleapis.com"));
-      verify(httpProxySupport, never()).okHttpProxy(any());
+      assertThat(clientOptionsOf(model).orElseThrow().customHttpClient().orElseThrow().proxy())
+          .isEqualTo(Proxy.NO_PROXY);
 
       model.close();
     }
   }
 
   @Test
-  void createSkipsProxyWhenConfiguredEndpointHostIsNonProxyHost() {
+  void createConnectsDirectlyWhenConfiguredEndpointHostIsNonProxyHost() {
+    proxyConfiguredForAllHosts();
     try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
-      nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(any())).thenReturn(true);
+      nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost("localhost")).thenReturn(true);
 
       final ChatModel model = factory.create(apiConfig("http://localhost:8080", null));
 
-      nonProxyHostsMock.verify(() -> NonProxyHosts.isNonProxyHost("localhost"));
-      verify(httpProxySupport, never()).okHttpProxy(any());
+      assertThat(clientOptionsOf(model).orElseThrow().customHttpClient().orElseThrow().proxy())
+          .isEqualTo(Proxy.NO_PROXY);
 
       model.close();
     }
@@ -228,7 +233,7 @@ class GeminiChatModelFactoryTest {
     // that option entirely, see GeminiChatModelFactory#buildClient's javadoc on CONNECT_TIMEOUT.
     // GeminiChatModelFactoryClientTest exercises the real wire behavior (address + credentials)
     // end to end; this only checks that the client we hand the SDK is configured at all.
-    when(httpProxySupport.okHttpProxy(any()))
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
         .thenReturn(Optional.of(proxyOf("proxy.example.com", 8080, "proxy-user", "proxy-pass")));
 
     final ChatModel model = factory.create(apiConfig(null, null));
@@ -240,14 +245,14 @@ class GeminiChatModelFactoryTest {
     assertThat(proxyAddress.getPort()).isEqualTo(8080);
     assertThat(customHttpClient.get().proxyAuthenticator()).isNotEqualTo(Authenticator.NONE);
 
-    verify(httpProxySupport).okHttpProxy(ProxyConfiguration.SCHEME_HTTPS);
+    verify(httpProxySupport).okHttpProxy(URI.create("https://generativelanguage.googleapis.com"));
 
     model.close();
   }
 
   @Test
   void createOmitsProxyAuthenticatorWhenProxyHasNoCredentials() {
-    when(httpProxySupport.okHttpProxy(any()))
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
         .thenReturn(Optional.of(proxyOf("proxy.example.com", 8080, null, null)));
 
     final ChatModel model = factory.create(apiConfig(null, null));
@@ -311,9 +316,9 @@ class GeminiChatModelFactoryTest {
     verify(clientBuilder).httpOptions(httpOptionsCaptor.capture());
     assertThat(httpOptionsCaptor.getValue().baseUrl()).isEmpty();
 
-    // .. and with no endpoint override configured, the proxy scheme falls back to the default
-    // https scheme
-    verify(httpProxySupport).okHttpProxy(ProxyConfiguration.SCHEME_HTTPS);
+    // .. and with no endpoint override configured, the proxy target is the default Vertex AI URL
+    verify(httpProxySupport)
+        .okHttpProxy(URI.create("https://" + REGION + "-aiplatform.googleapis.com"));
   }
 
   /**
@@ -353,12 +358,12 @@ class GeminiChatModelFactoryTest {
     verify(clientBuilder).httpOptions(httpOptionsCaptor.capture());
     assertThat(httpOptionsCaptor.getValue().baseUrl()).contains(endpoint);
 
-    verify(httpProxySupport).okHttpProxy(ProxyConfiguration.SCHEME_HTTP);
+    verify(httpProxySupport).okHttpProxy(URI.create(endpoint));
   }
 
   @Test
   void createWiresProxyOptionsForVertexAiBackendWhenProxyConfigured() {
-    when(httpProxySupport.okHttpProxy(any()))
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
         .thenReturn(Optional.of(proxyOf("proxy.example.com", 8080, "proxy-user", "proxy-pass")));
 
     final var clientBuilder =
@@ -375,20 +380,25 @@ class GeminiChatModelFactoryTest {
     assertThat(proxyAddress.getPort()).isEqualTo(8080);
     assertThat(customHttpClient.get().proxyAuthenticator()).isNotEqualTo(Authenticator.NONE);
 
-    verify(httpProxySupport).okHttpProxy(ProxyConfiguration.SCHEME_HTTPS);
+    verify(httpProxySupport)
+        .okHttpProxy(URI.create("https://" + REGION + "-aiplatform.googleapis.com"));
   }
 
   @Test
-  void createSkipsProxyWhenDefaultVertexAiHostIsNonProxyHost() {
+  void createConnectsDirectlyWhenDefaultVertexAiHostIsNonProxyHost() {
+    proxyConfiguredForAllHosts();
     try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
-      nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(any())).thenReturn(true);
+      nonProxyHostsMock
+          .when(() -> NonProxyHosts.isNonProxyHost(REGION + "-aiplatform.googleapis.com"))
+          .thenReturn(true);
 
-      createVertexAiChatModel(
-          vertexConfig(null, new ApplicationDefaultCredentialsAuthentication()));
+      final var clientBuilder =
+          createVertexAiChatModel(
+              vertexConfig(null, new ApplicationDefaultCredentialsAuthentication()));
 
-      nonProxyHostsMock.verify(
-          () -> NonProxyHosts.isNonProxyHost(REGION + "-aiplatform.googleapis.com"));
-      verify(httpProxySupport, never()).okHttpProxy(any());
+      verify(clientBuilder).clientOptions(clientOptionsCaptor.capture());
+      assertThat(clientOptionsCaptor.getValue().customHttpClient().orElseThrow().proxy())
+          .isEqualTo(Proxy.NO_PROXY);
     }
   }
 
@@ -430,7 +440,18 @@ class GeminiChatModelFactoryTest {
   }
 
   private void noProxyConfigured() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
+  }
+
+  private void proxyConfiguredForAllHosts() {
+    final var realHttpProxySupport =
+        new AgenticAiHttpProxySupport(scheme ->
+            Optional.of(
+                new ProxyDetails(
+                    ProxyConfiguration.SCHEME_HTTP, "proxy.example.com", 8080, null, null)));
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
+        .thenAnswer(
+            invocation -> realHttpProxySupport.okHttpProxy(invocation.getArgument(0, URI.class)));
   }
 
   private static AgenticAiHttpProxySupport.OkHttpProxy proxyOf(
