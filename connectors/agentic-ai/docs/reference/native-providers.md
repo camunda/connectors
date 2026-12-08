@@ -140,7 +140,10 @@ AWS SDK v2 generated types are not Jackson-serializable — they implement `SdkP
 `DocumentBlock.name` is required and must be stable across requests, otherwise no prompt-cache prefix
 containing a document can ever hit. `DocumentHandle.idFor(Document)`
 (`aiagent/model/document/DocumentHandle.java`) derives it deterministically: the Camunda document id
-verbatim, or a SHA-256 prefix of the external URL / inline content.
+verbatim, or a SHA-256 prefix of the external URL / inline content. Bedrock rejects a request in
+which two document blocks share a name, so within one request the first occurrence of a document
+keeps this name and each later occurrence of the same document gets the suffix `-2`, `-3` and so
+on, in request order.
 
 ### Reasoning
 
