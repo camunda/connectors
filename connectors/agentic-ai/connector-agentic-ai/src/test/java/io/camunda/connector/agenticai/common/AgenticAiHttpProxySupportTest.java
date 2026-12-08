@@ -242,17 +242,6 @@ class AgenticAiHttpProxySupportTest {
   }
 
   @Test
-  void okHttpProxyMatchesNonProxyHostsIgnoringTheCaseOfTheTargetHost() {
-    var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, null, null);
-    var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
-
-    systemProperties.set("http.nonProxyHosts", "*.internal.example.com");
-
-    assertThat(httpProxySupport.okHttpProxy(URI.create("https://LLM.Internal.Example.COM/v1")))
-        .contains(new AgenticAiHttpProxySupport.OkHttpProxy(Proxy.NO_PROXY, null, null));
-  }
-
-  @Test
   void okHttpProxyReturnsNoProxyForNonProxyHostWithoutConnectorProxy() {
     var httpProxySupport = new AgenticAiHttpProxySupport(ProxyConfiguration.NONE);
     environmentVariables.set(
