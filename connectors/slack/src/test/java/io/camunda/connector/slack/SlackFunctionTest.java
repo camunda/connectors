@@ -52,6 +52,7 @@ import io.camunda.connector.slack.outbound.model.ReactionsAddSlackResponse;
 import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -179,6 +180,31 @@ public class SlackFunctionTest extends BaseTest {
         .isEqualTo(ActualValue.USER_ID);
 
     assertThatSlackResponseIsCorrect(executeResponse);
+  }
+
+  @Test
+  public void execute_shouldSendNotificationTextOfBlockMessageAsTopLevelText() throws Exception {
+    // Given
+    var input =
+        """
+        {
+          "token": "{{secrets.TOKEN_KEY}}",
+          "method": "chat.postMessage",
+          "data": {
+            "channel": "#general",
+            "messageType": "messageBlock",
+            "notificationText": "New request from Jane",
+            "blockContent": [{"type": "divider"}]
+          }
+        }
+        """;
+    context = getContextBuilderWithSecrets().variables(input).build();
+    // When
+    slackFunction.execute(context);
+    // Then
+    ChatPostMessageRequest request = chatPostMessageRequestArgumentCaptor.getValue();
+    assertThat(request.getText()).isEqualTo("New request from Jane");
+    assertThat(request.getBlocks()).hasSize(1);
   }
 
   @ParameterizedTest

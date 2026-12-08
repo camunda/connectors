@@ -111,7 +111,7 @@ public record ChatPostMessageData(
     @TemplateProperty(
             label = "Notification text",
             tooltip =
-                "Plain text that Slack shows in notifications and to screen readers instead of the blocks. It is not shown in the message itself. See the <a href=\"https://docs.slack.dev/reference/methods/chat.postMessage#text_usage\" target=\"_blank\">Slack text usage reference</a>",
+                "Text that Slack shows in notifications and to screen readers in place of the blocks. It is not shown in the message itself. See the <a href=\"https://docs.slack.dev/reference/methods/chat.postMessage#text_usage\" target=\"_blank\">Slack text usage reference</a>",
             id = "data.notificationText",
             group = "message",
             optional = true,
