@@ -4,21 +4,25 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-package io.camunda.connector.aws.bedrock.codeinterpreter.model.request;
+package io.camunda.connector.aws.agentcore.codeinterpreter.model.request;
 
 import io.camunda.connector.aws.model.impl.AwsBaseRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import org.jspecify.annotations.Nullable;
 
 public class CodeInterpreterRequest extends AwsBaseRequest {
 
-  @Valid @NotNull private CodeInterpreterInput input;
+  @SuppressWarnings("MultipleNullnessAnnotations")
+  @Valid
+  @NotNull
+  private @Nullable CodeInterpreterInput input;
 
-  public CodeInterpreterInput getInput() {
+  public @Nullable CodeInterpreterInput getInput() {
     return input;
   }
 
-  public void setInput(CodeInterpreterInput input) {
+  public void setInput(@Nullable CodeInterpreterInput input) {
     this.input = input;
   }
 }

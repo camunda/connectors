@@ -4,7 +4,7 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-package io.camunda.connector.aws.bedrock.codeinterpreter;
+package io.camunda.connector.aws.agentcore.codeinterpreter;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
