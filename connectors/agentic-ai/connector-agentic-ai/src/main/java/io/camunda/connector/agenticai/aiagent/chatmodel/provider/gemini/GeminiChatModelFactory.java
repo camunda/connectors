@@ -22,6 +22,7 @@ import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelCo
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiBackend.GeminiApiBackend;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiBackend.GeminiVertexAiBackend;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiBackend.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
@@ -80,16 +81,19 @@ public class GeminiChatModelFactory implements ChatModelFactory {
 
   private final ChatModelProperties config;
   private final AgenticAiHttpProxySupport httpProxySupport;
+  private final GoogleAuthHttpProxySupport googleAuthHttpProxySupport;
   private final GeminiContentRequestConverter requestConverter;
   private final GeminiContentResponseConverter responseConverter;
 
   public GeminiChatModelFactory(
       ChatModelProperties config,
       AgenticAiHttpProxySupport httpProxySupport,
+      GoogleAuthHttpProxySupport googleAuthHttpProxySupport,
       GeminiContentRequestConverter requestConverter,
       GeminiContentResponseConverter responseConverter) {
     this.config = config;
     this.httpProxySupport = httpProxySupport;
+    this.googleAuthHttpProxySupport = googleAuthHttpProxySupport;
     this.requestConverter = requestConverter;
     this.responseConverter = responseConverter;
   }
@@ -106,12 +110,11 @@ public class GeminiChatModelFactory implements ChatModelFactory {
     final var timeout =
         deriveTimeoutSetting("Gemini model call", config, connection.timeouts(), LOGGER);
 
-    final var client = buildClient(connection.backend(), timeout, httpProxySupport);
+    final var client = buildClient(connection.backend(), timeout);
     return new GeminiChatModel(client, model, requestConverter, responseConverter);
   }
 
-  private static Client buildClient(
-      GeminiBackend backend, Duration timeout, AgenticAiHttpProxySupport httpProxySupport) {
+  private Client buildClient(GeminiBackend backend, Duration timeout) {
     final String endpointOverride = configuredEndpoint(backend);
 
     final var httpOptionsBuilder = HttpOptions.builder();
@@ -188,7 +191,7 @@ public class GeminiChatModelFactory implements ChatModelFactory {
     };
   }
 
-  private static void applyVertexAiBackend(
+  private void applyVertexAiBackend(
       Client.Builder clientBuilder, GeminiVertexAiBackend vertexAiBackend) {
     final var googleVertexAi = vertexAiBackend.googleVertexAi();
     clientBuilder
@@ -203,14 +206,15 @@ public class GeminiChatModelFactory implements ChatModelFactory {
     }
   }
 
-  private static GoogleCredentials createServiceAccountCredentials(
+  private GoogleCredentials createServiceAccountCredentials(
       ServiceAccountCredentialsAuthentication sac) {
     try {
       // Credentials read from a key file carry no scopes. google-genai only scopes the
       // application default credentials it resolves itself and passes these through verbatim,
       // so without this the token request fails with invalid_scope.
       return ServiceAccountCredentials.fromStream(
-              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)))
+              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)),
+              googleAuthHttpProxySupport.httpTransportFactory())
           .createScoped(GOOGLE_CLOUD_PLATFORM_SCOPE);
     } catch (IOException e) {
       throw new ConnectorInputException(
