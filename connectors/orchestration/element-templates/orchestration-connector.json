@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name": "Camunda Orchestration Cluster API connector",
   "id": "io.camunda.connectors.CamundaOrchestrationCluster.v1",
-  "version": 5,
+  "version": 6,
   "engines": {
     "camunda": "^8.11"
   },
@@ -81,7 +81,7 @@
     {"label":"Result expression","group":"output","value":"={orchestrationClusterResponse: response.body}","type":"Text","feel":"required","binding":{"type":"zeebe:taskHeader","key":"resultExpression"},"tooltip":"FEEL expression returning a context whose keys become process variables. Example: <code>={items: response.body.items, total: response.body.page.totalItems}</code>. See <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-expression\" target=\"_blank\">result expression docs</a>."},
     {"label":"Connection timeout","group":"errors","type":"String","value":"20","binding":{"type":"zeebe:input","name":"connectionTimeoutInSeconds"},"optional":true,"feel":"optional","constraints":{"notEmpty":false,"pattern":{"value":"^(=.*|[0-9]+|\\{\\{secrets\\..+\\}\\})$","message":"Must be a non-negative integer, a {{secrets.NAME}} reference, or a FEEL expression starting with ="}},"tooltip":"Seconds to wait when establishing the TCP connection. <code>0</code> disables the timeout (not recommended in production)."},
     {"label":"Error expression","group":"errors","type":"Text","feel":"required","binding":{"type":"zeebe:taskHeader","key":"errorExpression"},"tooltip":"FEEL expression that maps connector errors to a BPMN error. Example: <code>=if error.code = \"404\" then bpmnError(\"NOT_FOUND\", error.message) else null</code>. See <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#bpmn-errors\" target=\"_blank\">BPMN errors docs</a>."},
-    {"id":"version","label":"Version","value":"5","group":"connector","binding":{"key":"elementTemplateVersion","type":"zeebe:taskHeader"},"type":"Hidden","tooltip":"Version of the element template"},
+    {"id":"version","label":"Version","value":"6","group":"connector","binding":{"key":"elementTemplateVersion","type":"zeebe:taskHeader"},"type":"Hidden","tooltip":"Version of the element template"},
     {"id":"id","label":"ID","value":"io.camunda.connectors.CamundaOrchestrationCluster.v1","group":"connector","binding":{"key":"elementTemplateId","type":"zeebe:taskHeader"},"type":"Hidden","tooltip":"ID of the element template"},
     {"id":"retryCount","label":"Retries","value":"3","feel":"optional","group":"retries","binding":{"property":"retries","type":"zeebe:taskDefinition"},"type":"String"},
     {"id":"retryBackoff","label":"Retry backoff","tooltip":"ISO-8601 duration to wait between retries","value":"PT30S","group":"retries","binding":{"key":"retryBackoff","type":"zeebe:taskHeader"},"type":"String"},

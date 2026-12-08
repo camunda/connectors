@@ -113,10 +113,14 @@ class GenerateElementTemplateTest {
   @Test
   void hidesTheInlineServiceAccountOnceACredentialIsBound() {
     List<Property> authentication =
-        template.properties().stream().filter(p -> "authentication".equals(p.getGroup())).toList();
+        template.properties().stream()
+            .filter(p -> "authentication".equals(p.getGroup()))
+            .filter(p -> !GenerateElementTemplate.REST_CREDENTIAL_INPUT.equals(p.getId()))
+            .toList();
 
     assertThat(authentication.getFirst().getId())
         .isEqualTo(GenerateElementTemplate.CREDENTIAL_CHOOSER_ID);
+    assertThat(authentication.getFirst().isOptional()).isFalse();
     assertThat(authentication.subList(1, authentication.size()))
         .extracting(Property::getId)
         .containsExactly(
@@ -126,6 +130,18 @@ class GenerateElementTemplateTest {
             assertThat(p.getCondition())
                 .isEqualTo(new IsEmpty(GenerateElementTemplate.CREDENTIAL_CHOOSER_ID, true)));
     assertThat(property("authentication.password").getSecret()).isTrue();
+  }
+
+  @Test
+  void alwaysMapsTheRestConnectorsCredentialToNull() {
+    assertThat(property(GenerateElementTemplate.REST_CREDENTIAL_INPUT))
+        .isInstanceOf(HiddenProperty.class)
+        .satisfies(p -> {
+          assertThat(p.getValue()).isEqualTo("=null");
+          assertThat(p.getCondition()).isNull();
+          assertThat(p.getBinding())
+              .isEqualTo(new ZeebeInput(GenerateElementTemplate.REST_CREDENTIAL_INPUT));
+        });
   }
 
   @Test

@@ -149,7 +149,7 @@ public class GenerateElementTemplate {
       OPERATIONS.stream().map(Operation::id).collect(Collectors.toCollection(LinkedHashSet::new));
 
   static final String TEMPLATE_ID = "io.camunda.connectors.ElevenLabs.v1";
-  static final long TEMPLATE_VERSION = 1L;
+  static final long TEMPLATE_VERSION = 2L;
 
   static final String CREDENTIAL_ID = "io.camunda.connectors:elevenlabs-authentication:1";
   static final String CREDENTIAL_CHOOSER_ID = "serviceAuthenticationConfiguration";

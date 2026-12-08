@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name": "GitLab Outbound Connector",
   "id": "io.camunda.connectors.GitLab.v1",
-  "version": 10,
+  "version": 11,
   "engines": {
     "camunda": "^8.11"
   },
@@ -2190,7 +2190,7 @@
       "id": "version",
       "label": "Version",
       "description": "Version of the element template",
-      "value": "10",
+      "value": "11",
       "group": "connector",
       "binding": {
         "key": "elementTemplateVersion",

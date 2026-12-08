@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name": "ServiceNow Flow Starter",
   "id": "io.camunda.connectors.ServiceNowFlow.v1",
-  "version": 2,
+  "version": 3,
   "engines": {
     "camunda": "^8.11"
   },

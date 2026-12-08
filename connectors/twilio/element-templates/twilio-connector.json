@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name": "Twilio Outbound Connector",
   "id": "io.camunda.connectors.Twilio.v1",
-  "version": 9,
+  "version": 10,
   "engines": {
     "camunda": "^8.11"
   },
@@ -919,7 +919,7 @@
       "id": "version",
       "label": "Version",
       "description": "Version of the element template",
-      "value": "9",
+      "value": "10",
       "group": "connector",
       "binding": {
         "key": "elementTemplateVersion",
