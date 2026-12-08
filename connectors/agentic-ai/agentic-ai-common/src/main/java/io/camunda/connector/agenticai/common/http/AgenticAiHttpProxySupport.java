@@ -12,6 +12,7 @@ import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.URI;
+import java.util.Locale;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -46,8 +47,8 @@ public class AgenticAiHttpProxySupport {
    *
    * <ol>
    *   <li>When the host of the target matches a non-proxy host pattern ({@link
-   *       NonProxyHosts#isNonProxyHost}), returns {@link Proxy#NO_PROXY}, a direct connection,
-   *       whether or not a connector proxy is configured.
+   *       NonProxyHosts#isNonProxyHost}, with the host in lower case), returns {@link
+   *       Proxy#NO_PROXY}, a direct connection, whether or not a connector proxy is configured.
    *   <li>Otherwise, returns the connector proxy of the scheme of the target.
    *   <li>Otherwise, returns empty.
    * </ol>
@@ -57,7 +58,7 @@ public class AgenticAiHttpProxySupport {
    */
   public Optional<OkHttpProxy> okHttpProxy(URI target) {
     final var host = target.getHost();
-    if (host != null && NonProxyHosts.isNonProxyHost(host)) {
+    if (host != null && NonProxyHosts.isNonProxyHost(host.toLowerCase(Locale.ROOT))) {
       return Optional.of(new OkHttpProxy(Proxy.NO_PROXY, null, null));
     }
     final var scheme = target.getScheme();

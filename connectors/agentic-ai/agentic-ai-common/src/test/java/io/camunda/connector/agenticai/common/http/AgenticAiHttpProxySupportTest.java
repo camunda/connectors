@@ -179,6 +179,18 @@ class AgenticAiHttpProxySupportTest {
 
   @ParameterizedTest
   @EnumSource(NonProxyHostsSource.class)
+  void shouldMatchANonProxyHostIgnoringTheCaseOfTheTargetHost(NonProxyHostsSource source) {
+    var httpProxySupport =
+        new AgenticAiHttpProxySupport(
+            testProxyConfiguration("proxy.example.com", 8080, null, null));
+    setNonProxyHosts(source, INTERNAL_PATTERN);
+
+    assertThat(httpProxySupport.okHttpProxy(URI.create("https://LLM.Internal.Example.COM/v1")))
+        .contains(DIRECT);
+  }
+
+  @ParameterizedTest
+  @EnumSource(NonProxyHostsSource.class)
   void shouldConnectDirectlyToANonProxyHostWhenNoProxyIsConfigured(NonProxyHostsSource source) {
     var httpProxySupport = new AgenticAiHttpProxySupport(ProxyConfiguration.NONE);
     setNonProxyHosts(source, INTERNAL_PATTERN);
