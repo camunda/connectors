@@ -258,13 +258,13 @@
       <artifactId>system-stubs-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
-      <dependency>
+    <dependency>
       <groupId>io.camunda.connector.agenticai</groupId>
       <artifactId>agentic-ai-test-support</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
     </dependency>
-</dependencies>
+  </dependencies>
 
 
   <build>
