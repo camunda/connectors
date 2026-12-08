@@ -30,9 +30,10 @@ public class LocalToolCallExecutor {
 
   /**
    * Returns one entry per call, with the result as the document handling of the agent instance
-   * stores it, its documents ({@link DocumentHandling#runtimeToolCallEntry}) and its effects. The
-   * entries only hold the documents and the effects; {@link ToolCallResultsInputBuilder} returns
-   * the documents in the input of the next turn and applies the effects.
+   * stores it, its documents ({@link DocumentHandling#runtimeToolCallEntry}), its effects and the
+   * time its execution started. The entries only hold the documents and the effects; {@link
+   * ToolCallResultsInputBuilder} returns the documents in the input of the next turn and applies
+   * the effects.
    *
    * @throws IllegalStateException if a call is not a call of a runtime tool
    * @throws
@@ -59,7 +60,9 @@ public class LocalToolCallExecutor {
     }
     return runtimeTools.execute(executionContext, agentContext, calls).stream()
         .map(execution ->
-            documentHandling.runtimeToolCallEntry(execution.toolCallResult(), effectsOf(execution)))
+            documentHandling
+                .runtimeToolCallEntry(execution.toolCallResult(), effectsOf(execution))
+                .withStartedAt(execution.startedAt()))
         .toList();
   }
 
