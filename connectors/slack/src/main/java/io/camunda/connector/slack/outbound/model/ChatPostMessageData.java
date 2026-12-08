@@ -108,6 +108,20 @@ public record ChatPostMessageData(
             defaultValue =
                 "=[\n\t{\n\t\t\"type\": \"header\",\n\t\t\"text\": {\n\t\t\t\"type\": \"plain_text\",\n\t\t\t\"text\": \"New request\"\n\t\t}\n\t},\n\t{\n\t\t\"type\": \"section\",\n\t\t\"fields\": [\n\t\t\t{\n\t\t\t\t\"type\": \"mrkdwn\",\n\t\t\t\t\"text\": \"*Type:*\\nPaid Time Off\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"type\": \"mrkdwn\",\n\t\t\t\t\"text\": \"*Created by:*\\n<example.com|John Doe>\"\n\t\t\t}\n\t\t]\n\t},\n\t{\n\t\t\"type\": \"section\",\n\t\t\"fields\": [\n\t\t\t{\n\t\t\t\t\"type\": \"mrkdwn\",\n\t\t\t\t\"text\": \"*When:*\\nAug 10 - Aug 13\"\n\t\t\t}\n\t\t]\n\t},\n\t{\n\t\t\"type\": \"section\",\n\t\t\"text\": {\n\t\t\t\"type\": \"mrkdwn\",\n\t\t\t\"text\": \"<https://example.com|View request>\"\n\t\t}\n\t}\n]")
         JsonNode blockContent,
+    @TemplateProperty(
+            label = "Notification text",
+            tooltip =
+                "Plain text that Slack shows in notifications and to screen readers instead of the blocks. It is not shown in the message itself. See the <a href=\"https://docs.slack.dev/reference/methods/chat.postMessage#text_usage\" target=\"_blank\">Slack text usage reference</a>",
+            id = "data.notificationText",
+            group = "message",
+            optional = true,
+            feel = FeelMode.optional,
+            binding = @PropertyBinding(name = "data.notificationText"),
+            condition =
+                @TemplateProperty.PropertyCondition(
+                    property = "data.messageType",
+                    equals = "messageBlock"))
+        String notificationText,
     @TemplateDocumentProperty(
             id = "data.documents",
             group = "message",
@@ -138,6 +152,11 @@ public record ChatPostMessageData(
     } else {
       requestBuilder.blocks(
           BlockBuilder.create().text(text).blockContent(blockContent).getLayoutBlocks());
+      // Slack uses the top-level text in notifications and for screen readers; with blocks set,
+      // it is not shown in the message itself
+      if (StringUtils.isNotBlank(notificationText)) {
+        requestBuilder.text(notificationText);
+      }
     }
     // Upload before posting so a failed upload does not leave a message without its files
     var fileUploader = new FileUploader(methodsClient);

@@ -5,7 +5,7 @@
   "description" : "Create a channel or send a message to a channel or user",
   "keywords" : [ "post message", "create channel", "invite to channel", "add reaction", "pin message", "unpin message", "send message", "channel", "messaging", "chat", "notification" ],
   "documentationRef" : "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/slack/?slack=outbound",
-  "version" : 13,
+  "version" : 14,
   "category" : {
     "id" : "connectors",
     "name" : "Connectors"
@@ -212,6 +212,29 @@
       } ]
     },
     "tooltip" : "An array of rich message content blocks. See the <a href=\"https://api.slack.com/reference/surfaces/formatting#stack_of_blocks\" target=\"_blank\">Slack Block Kit reference</a>",
+    "type" : "String"
+  }, {
+    "id" : "data.notificationText",
+    "label" : "Notification text",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "message",
+    "binding" : {
+      "name" : "data.notificationText",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "data.messageType",
+        "equals" : "messageBlock",
+        "type" : "simple"
+      }, {
+        "property" : "method",
+        "equals" : "chat.postMessage",
+        "type" : "simple"
+      } ]
+    },
+    "tooltip" : "Plain text that Slack shows in notifications and to screen readers instead of the blocks. It is not shown in the message itself. See the <a href=\"https://docs.slack.dev/reference/methods/chat.postMessage#text_usage\" target=\"_blank\">Slack text usage reference</a>",
     "type" : "String"
   }, {
     "id" : "data_documents_documentMode",
@@ -803,7 +826,7 @@
     "id" : "version",
     "label" : "Version",
     "description" : "Version of the element template",
-    "value" : "13",
+    "value" : "14",
     "group" : "connector",
     "binding" : {
       "key" : "elementTemplateVersion",
