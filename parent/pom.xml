@@ -1012,10 +1012,11 @@ See: https://nvd.nist.gov/vuln/detail/CVE-2026-59949, https://nvd.nist.gov/vuln/
               </requireProperty>
               <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4 guard: fails if the Google libraries BOM is bumped, as a
                    reminder to check whether the conscrypt override can be removed (see version.conscrypt).
-                   Accepts both BOMs live on this branch: 26.85.1 here and 26.94.0 in secret-providers/pom.xml. -->
+                   Accepts the BOMs live on this branch: 26.85.1 here and 26.95.0 in secret-providers/pom.xml (26.94.0 kept for
+                   older bumps). 26.95.0 checked on Maven Central: still manages conscrypt-openjdk-uber 2.8.0 (&lt; 2.10.0). -->
               <requireProperty>
                 <property>version.google-libraries-bom</property>
-                <regex>^26\.(85\.1|94\.0)$</regex>
+                <regex>^26\.(85\.1|94\.0|95\.0)$</regex>
                 <regexMessage>
 version.google-libraries-bom was changed! Check if the conscrypt CVE-2026-132784 override can be removed.
 First temporarily remove the conscrypt-openjdk-uber dependencyManagement entry (the override masks the real
