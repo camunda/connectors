@@ -26,14 +26,11 @@ import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
-import io.camunda.connector.http.client.proxy.NonProxyHosts;
-import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Optional;
 import okhttp3.Credentials;
 import okhttp3.OkHttpClient;
 import org.jspecify.annotations.Nullable;
@@ -148,14 +145,9 @@ public class GeminiChatModelFactory implements ChatModelFactory {
             .writeTimeout(Duration.ZERO);
     okHttpClientBuilder.callTimeout(Duration.ofMillis(toGeminiTimeoutMillis(timeout)));
 
-    final String scheme =
-        Optional.ofNullable(endpointOverride).map(url -> URI.create(url).getScheme()).orElse(null);
-    final String targetHost = resolveTargetHost(backend, endpointOverride);
-    if (!NonProxyHosts.isNonProxyHost(targetHost)) {
-      httpProxySupport
-          .okHttpProxy(scheme != null ? scheme : ProxyConfiguration.SCHEME_HTTPS)
-          .ifPresent(proxy -> applyProxy(okHttpClientBuilder, proxy));
-    }
+    httpProxySupport
+        .okHttpProxy(targetEndpoint(backend, endpointOverride))
+        .ifPresent(proxy -> applyProxy(okHttpClientBuilder, proxy));
 
     clientBuilder.clientOptions(
         ClientOptions.builder().customHttpClient(okHttpClientBuilder.build()).build());
@@ -177,25 +169,22 @@ public class GeminiChatModelFactory implements ChatModelFactory {
   }
 
   /**
-   * Resolves the host the SDK will actually target, so the proxy can be skipped when it matches a
-   * configured non-proxy host pattern. {@code com.google.genai.types.ProxyOptions} -- the SDK's own
-   * proxy mechanism, which has no bypass list -- is never used here, because supplying a {@code
-   * customHttpClient} (required for the timeout/streaming behavior documented on {@link
+   * Resolves the endpoint the SDK will actually target, so the proxy can be skipped when its host
+   * matches a configured non-proxy host pattern. {@code com.google.genai.types.ProxyOptions} -- the
+   * SDK's own proxy mechanism, which has no bypass list -- is never used here, because supplying a
+   * {@code customHttpClient} (required for the timeout/streaming behavior documented on {@link
    * #CONNECT_TIMEOUT}) makes the SDK ignore it entirely, so the proxy and its bypass are applied to
    * the raw OkHttp client instead.
    */
-  private static String resolveTargetHost(
-      GeminiBackend backend, @Nullable String endpointOverride) {
+  private static URI targetEndpoint(GeminiBackend backend, @Nullable String endpointOverride) {
     if (endpointOverride != null) {
-      return URI.create(endpointOverride).getHost();
+      return URI.create(endpointOverride);
     }
     return switch (backend) {
-      case GeminiApiBackend ignored -> URI.create(DEFAULT_GEMINI_API_BASE_URL).getHost();
+      case GeminiApiBackend ignored -> URI.create(DEFAULT_GEMINI_API_BASE_URL);
       case GeminiVertexAiBackend vertexAiBackend ->
           URI.create(
-                  GeminiEndpoints.defaultGoogleGenAiBaseUrl(
-                      vertexAiBackend.googleVertexAi().region()))
-              .getHost();
+              GeminiEndpoints.defaultGoogleGenAiBaseUrl(vertexAiBackend.googleVertexAi().region()));
     };
   }
 

@@ -35,6 +35,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Model classes](#model-classes)                                              | Code that constructs or pattern-matches the model records (`AgentContext`, `ToolCall`), switches over `Content` |
 | [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks, output mappings that set `toolCallError` |
 | [V1 provider configuration](#v1-provider-configuration) | Runtimes that set the switch `rewrite-v1-provider-config-to-v2`, and custom LangChain4j factories |
+| [OkHttp proxy lookup](#okhttp-proxy-lookup) | Custom chat model factories that call `AgenticAiHttpProxySupport.okHttpProxy` |
 
 ### Module split
 
@@ -473,6 +474,12 @@ custom factory:
   constructor of `LangChain4JChatModel` with your own mapper.
 - `LangChain4JChatModel` takes the `ChatModelConfiguration` and a `ToolCallMetadataCodec`, and `ChatMessageConverter` takes the provider ID and a `ToolCallMetadataCodec`, instead of the v1 `ProviderConfiguration`.
 - The v1 `ProviderConfiguration` records no longer implement `ChatModelConfiguration`.
+
+### OkHttp proxy lookup
+
+`AgenticAiHttpProxySupport.okHttpProxy(String scheme)` is replaced by `okHttpProxy(URI target)`. The new method takes the
+endpoint the client connects to. For a non-proxy host it returns `Proxy.NO_PROXY`, a direct connection. Migration: pass
+the endpoint URI of your client instead of its scheme, and apply the returned proxy as before.
 
 ## Camunda 8.9 to 8.10
 
