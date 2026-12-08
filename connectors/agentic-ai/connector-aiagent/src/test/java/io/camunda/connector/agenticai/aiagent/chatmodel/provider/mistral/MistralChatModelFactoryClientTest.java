@@ -18,7 +18,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration.MISTRAL_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -53,21 +53,15 @@ import io.camunda.connector.agenticai.aiagent.request.v2.OAuthClientCredentialsA
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiCustomEndpointAuthentication.ApiKeyAuthentication;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiCustomEndpointAuthentication.NoAuthentication;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
-import io.camunda.connector.http.client.proxy.ProxyConfiguration;
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -109,7 +103,7 @@ class MistralChatModelFactoryClientTest {
 
   @BeforeEach
   void setUp() {
-    when(httpProxySupport.okHttpProxy(anyString())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
     stubFor(
         post(urlPathMatching(".*/chat/completions"))
             .willReturn(
@@ -259,7 +253,7 @@ class MistralChatModelFactoryClientTest {
 
   @Test
   void appliesConfiguredProxyToBuiltClient() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null)) {
+    try (var fakeProxy = new FakeProxyServer(null, null, COMPLETIONS_SSE_RESPONSE_BODY)) {
       final var realHttpProxySupport =
           new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration());
 
@@ -272,13 +266,15 @@ class MistralChatModelFactoryClientTest {
               new MistralApiConnection(
                   "mistral-secret-key", "http://192.0.2.1:1", null, null, null)));
 
-      assertThat(fakeProxy.lastRequestLine()).contains("192.0.2.1");
+      assertThat(fakeProxy.lastRequestLine())
+          .isEqualTo("POST http://192.0.2.1:1/chat/completions HTTP/1.1");
     }
   }
 
   @Test
   void appliesProxyCredentialsViaProxyAuthenticator() throws Exception {
-    try (var fakeProxy = new FakeProxyServer("proxyuser", "proxypass")) {
+    try (var fakeProxy =
+        new FakeProxyServer("proxyuser", "proxypass", COMPLETIONS_SSE_RESPONSE_BODY)) {
       final var realHttpProxySupport =
           new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration());
 
@@ -388,147 +384,5 @@ class MistralChatModelFactoryClientTest {
 
   private static ConversationSnapshot snapshot() {
     return new ConversationSnapshot(List.of(), List.of());
-  }
-
-  /**
-   * Minimal hand-rolled HTTP forward proxy used to exercise {@link MistralChatModelFactory}'s real
-   * proxy-application branch end-to-end, mirroring {@code OpenAiChatModelFactoryClientTest}'s copy
-   * of the same helper. When credentials are configured, challenges the first request with {@code
-   * 407 Proxy Authentication Required} so the vendor SDK's {@code ProxyAuthenticator} actually has
-   * to respond, mirroring how a real authenticating proxy behaves.
-   */
-  private static final class FakeProxyServer implements AutoCloseable {
-    private final ServerSocket serverSocket;
-    private final Thread acceptThread;
-    private final String username;
-    private final String password;
-    private volatile String lastRequestLine;
-    private volatile String lastProxyAuthorizationHeader;
-
-    FakeProxyServer(String username, String password) throws IOException {
-      this.username = username;
-      this.password = password;
-      this.serverSocket = new ServerSocket(0, 0, InetAddress.getLoopbackAddress());
-      this.acceptThread = new Thread(this::acceptLoop, "fake-proxy-accept");
-      this.acceptThread.setDaemon(true);
-      this.acceptThread.start();
-    }
-
-    String lastRequestLine() {
-      return lastRequestLine;
-    }
-
-    String lastProxyAuthorizationHeader() {
-      return lastProxyAuthorizationHeader;
-    }
-
-    ProxyConfiguration toProxyConfiguration() {
-      return scheme ->
-          Optional.of(
-              new ProxyConfiguration.ProxyDetails(
-                  scheme, "127.0.0.1", serverSocket.getLocalPort(), username, password));
-    }
-
-    private void acceptLoop() {
-      while (!serverSocket.isClosed()) {
-        try (Socket socket = serverSocket.accept()) {
-          handle(socket);
-        } catch (IOException e) {
-          // server socket closed (test cleanup) or connection reset -- exit the loop
-          return;
-        }
-      }
-    }
-
-    private void handle(Socket socket) throws IOException {
-      // Reads directly off the socket's InputStream rather than through a BufferedReader /
-      // InputStreamReader: closing that wrapper closes the underlying socket (per Socket's
-      // documented stream-close coupling), which would break the response write below.
-      final InputStream in = socket.getInputStream();
-      String requestLine = readLine(in);
-      if (requestLine == null) {
-        return;
-      }
-      lastRequestLine = requestLine;
-
-      int contentLength = 0;
-      String proxyAuthorizationHeader = null;
-      String line;
-      while ((line = readLine(in)) != null && !line.isEmpty()) {
-        if (line.regionMatches(true, 0, "Content-Length:", 0, "Content-Length:".length())) {
-          try {
-            contentLength = Integer.parseInt(line.substring("Content-Length:".length()).trim());
-          } catch (NumberFormatException e) {
-            contentLength = 0;
-          }
-        }
-        if (line.regionMatches(
-            true, 0, "Proxy-Authorization:", 0, "Proxy-Authorization:".length())) {
-          proxyAuthorizationHeader = line.substring("Proxy-Authorization:".length()).trim();
-        }
-      }
-
-      int read = 0;
-      while (read < contentLength) {
-        if (in.read() < 0) {
-          break;
-        }
-        read++;
-      }
-
-      boolean authRequired = username != null;
-      boolean authSatisfied = !authRequired || proxyAuthorizationHeader != null;
-      if (authSatisfied) {
-        lastProxyAuthorizationHeader = proxyAuthorizationHeader;
-        writeResponse(
-            socket,
-            200,
-            "OK",
-            Map.of("Content-Type", "text/event-stream"),
-            COMPLETIONS_SSE_RESPONSE_BODY.getBytes(StandardCharsets.UTF_8));
-      } else {
-        writeResponse(
-            socket,
-            407,
-            "Proxy Authentication Required",
-            Map.of("Proxy-Authenticate", "Basic realm=\"fake-proxy\""),
-            new byte[0]);
-      }
-    }
-
-    /** Reads one CRLF- or LF-terminated line as US-ASCII; returns null at end of stream. */
-    private static @Nullable String readLine(InputStream in) throws IOException {
-      var line = new StringBuilder();
-      int c;
-      while ((c = in.read()) != -1 && c != '\n') {
-        if (c != '\r') {
-          line.append((char) c);
-        }
-      }
-      if (c == -1 && line.isEmpty()) {
-        return null;
-      }
-      return line.toString();
-    }
-
-    private static void writeResponse(
-        Socket socket, int status, String reason, Map<String, String> headers, byte[] body)
-        throws IOException {
-      var out = socket.getOutputStream();
-      var responseHeaders = new StringBuilder();
-      responseHeaders.append("HTTP/1.1 ").append(status).append(' ').append(reason).append("\r\n");
-      headers.forEach(
-          (name, value) -> responseHeaders.append(name).append(": ").append(value).append("\r\n"));
-      responseHeaders.append("Content-Length: ").append(body.length).append("\r\n");
-      responseHeaders.append("Connection: close\r\n\r\n");
-      out.write(responseHeaders.toString().getBytes(StandardCharsets.US_ASCII));
-      out.write(body);
-      out.flush();
-    }
-
-    @Override
-    public void close() throws IOException {
-      serverSocket.close();
-    }
   }
 }

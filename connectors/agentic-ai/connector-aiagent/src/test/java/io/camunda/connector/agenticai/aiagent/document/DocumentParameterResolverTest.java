@@ -63,25 +63,25 @@ class DocumentParameterResolverTest {
   private final Map<String, Object> secondHandle = handle(secondId);
 
   private static Map<String, Object> handle(AgentDocumentId id) {
-    return Map.of("type", "camunda.agenticai.document", "id", id.value());
+    return Map.of("type", "camunda.agenticai.documentHandle", "id", id.value());
   }
 
   private static String notAHandle(String path) {
     return ("Parameter '%s' must be the handle of a document from the conversation: a JSON object"
-            + " such as {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.")
+            + " such as {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
         .formatted(path);
   }
 
   private static String unknownId(String path, String id) {
     return ("Parameter '%s' has the id '%s', but the conversation has no document with this id."
             + " Pass the handle of a document from the conversation: a JSON object such as"
-            + " {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.")
+            + " {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
         .formatted(path, id);
   }
 
   private static String noDocuments(String path) {
-    return ("Parameter '%s' takes a document, but the conversation has no documents. Do not pass a"
-            + " document.")
+    return ("Parameter '%s' takes a document, but no document is known yet. Pass a handle after a"
+            + " tool result or the user message gave you one.")
         .formatted(path);
   }
 
@@ -212,16 +212,16 @@ class DocumentParameterResolverTest {
     final var withoutType = Map.of("id", firstId.value());
     final var otherType = Map.of("type", "other", "id", firstId.value());
     final var unknownHandle =
-        Map.of("type", "camunda.agenticai.document", "id", "doc_000000000000");
-    final var blankId = Map.of("type", "camunda.agenticai.document", "id", " ");
-    final var numberId = Map.of("type", "camunda.agenticai.document", "id", 7);
-    final var noId = Map.of("type", "camunda.agenticai.document");
+        Map.of("type", "camunda.agenticai.documentHandle", "id", "doc_000000000000");
+    final var blankId = Map.of("type", "camunda.agenticai.documentHandle", "id", " ");
+    final var numberId = Map.of("type", "camunda.agenticai.documentHandle", "id", 7);
+    final var noId = Map.of("type", "camunda.agenticai.documentHandle");
 
     final Map<Object, String> withUnknownId =
         Map.of(
             unknownHandle,
             "doc_000000000000",
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_000000000000\"}",
+            "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_000000000000\"}",
             "doc_000000000000",
             "\n " + json(unknownHandle) + " \t",
             "doc_000000000000");
@@ -268,7 +268,7 @@ class DocumentParameterResolverTest {
             "nope",
             "",
             42,
-            Map.of("type", "camunda.agenticai.document", "id", "doc_000000000000"),
+            Map.of("type", "camunda.agenticai.documentHandle", "id", "doc_000000000000"),
             Map.of("id", "x"))) {
       assertThat(
               resolver.resolve(
@@ -395,6 +395,28 @@ class DocumentParameterResolverTest {
   }
 
   @Test
+  void rejectsNoCallWhoseDocumentParametersResolve() {
+    final var call = new ToolCall("call", "upload", Map.of("doc", firstHandle));
+
+    assertThat(resolver.rejection(agentContext(), definition("upload", object("doc", DOC)), call))
+        .isEmpty();
+  }
+
+  @Test
+  void rejectsACallWithAnInvalidDocumentParameterWithTheProblemsTheModelReads() {
+    final var call =
+        new ToolCall(
+            "call",
+            "upload-many",
+            Map.of("docs", List.of(handle(AgentDocumentId.of("a")), "not a handle")));
+
+    assertThat(
+            resolver.rejection(
+                agentContext(), definition("upload-many", object("docs", array(DOC))), call))
+        .contains(unknownId("docs[0]", "a") + " " + notAHandle("docs[1]"));
+  }
+
+  @Test
   void failsToResolveTheArgumentsOfACallWithAnInvalidDocumentParameter() {
     final var call =
         new ToolCall("call", "upload", Map.of("doc", handle(AgentDocumentId.of("nope"))));
@@ -431,17 +453,6 @@ class DocumentParameterResolverTest {
     final var result = resolveProcess(agentContext(), call);
 
     assertThat(result).isEqualTo(new Resolution.Resolved(call.arguments()));
-  }
-
-  @Test
-  void anAgentInstanceWithoutTheDocumentsFeatureHasNoDocumentParameters() {
-    final var call = new ToolCall("call", "upload", Map.of("doc", "bogus"));
-    final var withoutDocuments = agentContext().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS));
-
-    assertThat(resolveProcess(withoutDocuments, call))
-        .isEqualTo(new Resolution.Resolved(call.arguments()));
-    assertThat(resolver.resolve(withoutDocuments, definition("upload", object("doc", DOC)), call))
-        .isEqualTo(new Resolution.Resolved(call.arguments()));
   }
 
   @Test
@@ -626,7 +637,7 @@ class DocumentParameterResolverTest {
             .withDocuments(AgentDocuments.empty().register(List.of(agentDocument)))
             .withToolDefinitions(List.of(definition));
     final var handleJson =
-        ("{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\","
+        ("{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\","
                 + "\"note\":{\"camunda.function.type\":\"base64\",\"params\":[\"x\"]}}")
             .formatted(agentDocument.id().value());
 

@@ -10,9 +10,11 @@ import static io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext.w
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
@@ -26,13 +28,14 @@ import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -65,7 +68,11 @@ import org.junit.jupiter.api.Test;
 class LoadDocumentToolTest {
 
   private static final AgentConfiguration CONFIGURATION =
-      new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null);
+      new AgentConfiguration(
+          TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
+
+  private static final Content CONTENT_FOLLOWS =
+      textContent("The content of the document follows.");
 
   private static final AgentContext WITH_DOCUMENTS =
       AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
@@ -74,9 +81,9 @@ class LoadDocumentToolTest {
   private final LoadDocumentTool tool = new LoadDocumentTool();
   private final RuntimeTools runtimeTools =
       new RuntimeTools(List.of(tool), objectMapper, new DocumentParameterResolver(objectMapper));
-  private final LocalToolCallExecutor executor =
-      new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer());
-  private final ToolCallResultsInputBuilder inputBuilder = new ToolCallResultsInputBuilder();
+  private final LocalToolCallExecutor executor = new LocalToolCallExecutor(runtimeTools);
+  private final DocumentHandlingResolver documentHandlingResolver =
+      TestDocuments.documentHandlingResolver();
 
   private static ObjectMapper objectMapperFor(CamundaDocumentStore store) {
     final var copy = ConnectorsObjectMapperSupplier.getCopy();
@@ -102,18 +109,10 @@ class LoadDocumentToolTest {
         reference);
   }
 
-  private static AgentDocumentContent referenceTo(AgentDocument entry) {
-    return AgentDocumentContent.of(entry.id());
-  }
-
-  private static String refOf(AgentDocument entry) {
-    final var fileName = AgentDocumentHandle.of(entry).fileName();
-    return fileName == null ? entry.id().value() : fileName + " (" + entry.id().value() + ")";
-  }
-
-  /** The sentence the agent writes into the tool result for a document that is loaded. */
-  private static Content follows(AgentDocument entry) {
-    return textContent("The content of " + refOf(entry) + " follows in the next message.");
+  /** The marker the agent appends to the tool result for a document whose content is loaded. */
+  private static Content contentMarkerOf(AgentDocument entry) {
+    return ObjectContent.objectContent(
+        new AgentDocumentMarker(entry.id(), DocumentDelivery.CONTENT).toMap());
   }
 
   /** What the agent does with a load_document call: the entry and the input of the next turn. */
@@ -123,11 +122,16 @@ class LoadDocumentToolTest {
       return ((ToolCallResultMessage) input.messages().getFirst()).results().getFirst();
     }
 
-    /** What the agent adds after the tool results: the content of the documents it loads. */
+    /**
+     * What the expansion adds after the tool results: the markers of the documents whose content it
+     * adds.
+     */
     List<Content> addedContent() {
-      return input.messages().size() < 2
+      final var withDerived =
+          TestDocuments.documentExpander().withDerivedMessages(input.messages());
+      return withDerived.size() < 2
           ? List.of()
-          : ((UserMessage) input.messages().get(1)).content().stream().skip(1).toList();
+          : ((UserMessage) withDerived.get(1)).content().stream().skip(1).toList();
     }
   }
 
@@ -139,7 +143,7 @@ class LoadDocumentToolTest {
     assertThat(definition.description())
         .isEqualTo(
             "Loads the content of a document from the conversation. A document handle is an"
-                + " object with the type \"camunda.agenticai.document\"; it holds no content. Pass"
+                + " object with the type \"camunda.agenticai.documentHandle\"; it holds no content. Pass"
                 + " the handle of the document to load. Do not call it when the conversation has"
                 + " no document handle. Do not load content that you already have.");
     // the stored schema is the schema of a document handle
@@ -150,9 +154,10 @@ class LoadDocumentToolTest {
                 "object",
                 "properties",
                 Map.of(
-                    "id", DocumentParameter.documentSchema("The handle of the document to load.")),
+                    "document",
+                    DocumentParameter.documentSchema("The handle of the document to load.")),
                 "required",
-                List.of("id")));
+                List.of("document")));
   }
 
   @Test
@@ -177,12 +182,11 @@ class LoadDocumentToolTest {
 
     assertThat(run.entry().effects())
         .containsExactly(new ToolCallEffect.AddDocumentContent(AgentDocumentId.of("doc-1")));
-    // the tool returns no text of its own, the agent writes the sentence
-    assertThat(run.entry().result().content()).isEmpty();
-    assertThat(run.result().content()).containsExactly(follows(entry));
+    // the tool returns its text, the agent appends the marker of the content
+    assertThat(run.entry().result().content()).containsExactly(CONTENT_FOLLOWS);
+    assertThat(run.result().content()).containsExactly(CONTENT_FOLLOWS, contentMarkerOf(entry));
     assertThat(run.result().properties()).isEmpty();
-    assertThat(run.addedContent())
-        .containsExactly(referenceTo(entry).withDelivery(DocumentDelivery.CONTENT));
+    assertThat(run.addedContent()).containsExactly(contentMarkerOf(entry));
   }
 
   @Test
@@ -192,10 +196,9 @@ class LoadDocumentToolTest {
     final var withHandle =
         run(
             List.of(entry),
-            callWith("1", "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc-1\"}"));
+            callWith("1", "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc-1\"}"));
 
-    assertThat(withHandle.addedContent())
-        .containsExactly(referenceTo(entry).withDelivery(DocumentDelivery.CONTENT));
+    assertThat(withHandle.addedContent()).containsExactly(contentMarkerOf(entry));
   }
 
   @Test
@@ -208,14 +211,13 @@ class LoadDocumentToolTest {
     for (final var run : List.of(earlierTurn, laterTurn)) {
       assertThat(run.entry().effects())
           .containsExactly(new ToolCallEffect.AddDocumentContent(AgentDocumentId.of("doc-1")));
-      assertThat(run.result().content()).containsExactly(follows(entry));
-      assertThat(run.addedContent())
-          .containsExactly(referenceTo(entry).withDelivery(DocumentDelivery.CONTENT));
+      assertThat(run.result().content()).containsExactly(CONTENT_FOLLOWS, contentMarkerOf(entry));
+      assertThat(run.addedContent()).containsExactly(contentMarkerOf(entry));
     }
   }
 
   @Test
-  void answersAMissingIdWithAnErrorWithoutEffects() {
+  void answersAMissingDocumentWithAnErrorWithoutEffects() {
     final var context =
         new RuntimeToolContextImpl(withConfiguration(CONFIGURATION), WITH_DOCUMENTS);
     final var arguments =
@@ -226,24 +228,31 @@ class LoadDocumentToolTest {
     assertThat(result)
         .isEqualTo(
             RuntimeToolResult.error(
-                "Parameter 'id' is required: pass the handle of a document from the conversation."));
+                "Parameter 'document' is required: pass the handle of a document from the conversation."));
   }
 
   private static ToolCall call(String id, String documentId) {
     return callWith(id, Map.of("type", AgentDocumentHandle.TYPE, "id", documentId));
   }
 
-  private static ToolCall callWith(String id, Object idArgument) {
-    return new ToolCall(id, LoadDocumentTool.NAME, Map.of("id", idArgument))
+  private static ToolCall callWith(String id, Object documentArgument) {
+    return new ToolCall(id, LoadDocumentTool.NAME, Map.of("document", documentArgument))
         .withKind(ToolKind.RUNTIME);
   }
 
   private Run run(List<AgentDocument> entries, ToolCall call) {
     final var agentContext = WITH_DOCUMENTS.withDocuments(AgentDocuments.of(entries));
     final var batchEntries =
-        executor.execute(withConfiguration(CONFIGURATION), agentContext, List.of(call));
+        executor.execute(
+            withConfiguration(CONFIGURATION),
+            agentContext,
+            documentHandlingResolver.resolve(agentContext),
+            List.of(call));
     final var batch = ToolCallBatch.of(List.of(call)).withEntries(batchEntries);
-    final var input = inputBuilder.build(agentContext, batch);
+    final var input =
+        new ToolCallResultsInputBuilder()
+            .toolCallResultsInput(
+                agentContext.documents(), batch, documentHandlingResolver.resolve(agentContext));
     return new Run(batchEntries.getFirst(), input);
   }
 }

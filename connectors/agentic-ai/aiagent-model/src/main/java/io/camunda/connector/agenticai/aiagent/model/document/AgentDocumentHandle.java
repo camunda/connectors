@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
  * tells what is known about it without reading it, e.g.
  *
  * <pre>{@code
- * {"type":"camunda.agenticai.document","id":"doc_0123456789ab","fileName":"a.pdf","contentType":"application/pdf","size":123}
+ * {"type":"camunda.agenticai.documentHandle","id":"doc_0123456789ab","fileName":"a.pdf","contentType":"application/pdf","size":123}
  * }</pre>
  *
  * <p>The keys are written in the order {@code type}, {@code id}, {@code fileName}, {@code
@@ -47,7 +47,7 @@ public record AgentDocumentHandle(
     @Nullable Long size) {
 
   /** The value of the {@code type} of every handle. */
-  public static final String TYPE = "camunda.agenticai.document";
+  public static final String TYPE = "camunda.agenticai.documentHandle";
 
   /** The JSON field of the {@link #type()}. */
   public static final String FIELD_TYPE = "type";

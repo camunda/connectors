@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.assertj.core.api.InstanceOfAssertFactories;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.skyscreamer.jsonassert.JSONAssert;
 
@@ -99,11 +100,11 @@ class ToolSpecificationConverterTest {
         });
   }
 
-  private static JsonObjectSchema handleSchema(String description) {
+  private static JsonObjectSchema handleSchema(@Nullable String description) {
     return JsonObjectSchema.builder()
         .description(description)
         .addProperty(
-            "type", JsonEnumSchema.builder().enumValues("camunda.agenticai.document").build())
+            "type", JsonEnumSchema.builder().enumValues("camunda.agenticai.documentHandle").build())
         .addProperty(
             "id", JsonStringSchema.builder().description("The id of the document.").build())
         .required("type", "id")
@@ -165,7 +166,7 @@ class ToolSpecificationConverterTest {
                   "type": "object",
                   "description": "The file",
                   "properties": {
-                    "type": {"enum": ["camunda.agenticai.document"]},
+                    "type": {"enum": ["camunda.agenticai.documentHandle"]},
                     "id": {"type": "string", "description": "The id of the document."}
                   },
                   "required": ["type", "id"]
@@ -176,7 +177,7 @@ class ToolSpecificationConverterTest {
                   "items": {
                     "type": "object",
                     "properties": {
-                      "type": {"enum": ["camunda.agenticai.document"]},
+                      "type": {"enum": ["camunda.agenticai.documentHandle"]},
                       "id": {"type": "string", "description": "The id of the document."}
                     },
                     "required": ["type", "id"]

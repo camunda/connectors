@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -69,23 +70,29 @@ class LegacyDocumentConversationTest {
       new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
 
   private AgentConversationTurnInputComposerImpl composer;
+  private DocumentHandlingResolver documentHandlingResolver;
 
   private AgentContext loadContext() throws IOException {
     try (var in = getClass().getResourceAsStream(FIXTURE)) {
       JsonNode tree = objectMapper.readTree(in);
-      return AgentContextSchemaMigration.migrateAndBindAgentContext(tree, objectMapper);
+      final var context =
+          AgentContextSchemaMigration.migrateAndBindAgentContext(tree, objectMapper);
+      assertThat(context).isNotNull();
+      return context;
     }
   }
 
   private static List<Message> messagesOf(AgentContext context) {
-    return ((InProcessConversationContext) context.conversation()).messages();
+    final var conversation = context.conversation();
+    assertThat(conversation).isNotNull();
+    return ((InProcessConversationContext) conversation).messages();
   }
 
   private static AgentConfiguration configuration() {
     return new AgentConfiguration(
         TestMessagesFixture.TEST_CHAT_MODEL,
         TestMessagesFixture.TEST_SYSTEM_PROMPT,
-        null,
+        castToNonNull(null),
         null,
         null,
         null,
@@ -113,8 +120,10 @@ class LegacyDocumentConversationTest {
       AgentContext context,
       PreviousConversation previous,
       AgentInput input) {
+    final var documentHandling = documentHandlingResolver.resolve(context);
     return composer.assemble(
-        (CompositionResult.Ready) composer.resolve(configuration, context, previous, input));
+        (CompositionResult.Ready)
+            composer.resolve(configuration, context, documentHandling, previous, input));
   }
 
   @org.junit.jupiter.api.BeforeEach
@@ -125,9 +134,8 @@ class LegacyDocumentConversationTest {
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
     composer =
         new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers,
-            new ToolCallResultsInputBuilder(),
-            TestDocuments.objectHandleRenderer());
+            gatewayToolHandlers, new ToolCallResultsInputBuilder());
+    documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
   @Test
@@ -171,7 +179,7 @@ class LegacyDocumentConversationTest {
     assertThat(event.content())
         .containsExactly(
             ObjectContent.objectContent(Map.of("attachment", eventDocument)),
-            textContent(AgentConversationTurnInputComposerImpl.UNTRACKED_EVENT_DOCUMENTS_PREAMBLE),
+            textContent(UntrackedDocumentHandling.EVENT_DOCUMENTS_PREAMBLE),
             textContent(legacyTag("", eventDocument)),
             DocumentContent.documentContent(eventDocument));
     assertThat(event.content())
@@ -217,7 +225,7 @@ class LegacyDocumentConversationTest {
     final var documentMessage = (UserMessage) nextTurn.messages().get(1);
     assertThat(documentMessage.content())
         .containsExactly(
-            textContent(ToolCallResultsInputBuilder.TOOL_CALL_DOCUMENTS_PREAMBLE),
+            textContent(UntrackedDocumentHandling.TOOL_CALL_DOCUMENTS_PREAMBLE),
             textContent(legacyTag("toolName=\"Download_A_File\" toolCallId=\"call-2\" ", document)),
             DocumentContent.documentContent(document));
     assertThat(documentMessage.metadata())
@@ -244,10 +252,11 @@ class LegacyDocumentConversationTest {
     final var conversation =
         AgentConversation.rehydrate(configuration, context, previous, null, nextTurn.messages());
     final var snapshot =
-        TestDocuments.documentExpander()
-            .expand(
+        TestDocuments.documentHandlingResolver()
+            .resolve(conversation.persistedContext())
+            .forModel(
                 conversation.window(100),
-                conversation.persistedContext().documentHandling(),
+                conversation.persistedContext(),
                 TestDocuments.documentFactory())
             .messages();
 
@@ -290,10 +299,11 @@ class LegacyDocumentConversationTest {
             List.of(TestMessagesFixture.userMessage("Next")));
 
     final var snapshot =
-        TestDocuments.documentExpander()
-            .expand(
+        TestDocuments.documentHandlingResolver()
+            .resolve(conversation.persistedContext())
+            .forModel(
                 conversation.window(100),
-                conversation.persistedContext().documentHandling(),
+                conversation.persistedContext(),
                 TestDocuments.documentFactory())
             .messages();
 
@@ -325,7 +335,7 @@ class LegacyDocumentConversationTest {
     final var configuration = configuration();
     final var runtimeTools =
         new RuntimeTools(
-            List.of(StubRuntimeTool.of("acme_lookup", (toolContext, call) -> null)),
+            List.of(StubRuntimeTool.of("acme_lookup", (toolContext, call) -> castToNonNull(null))),
             TestObjectMapperSupplier.INSTANCE,
             new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
 

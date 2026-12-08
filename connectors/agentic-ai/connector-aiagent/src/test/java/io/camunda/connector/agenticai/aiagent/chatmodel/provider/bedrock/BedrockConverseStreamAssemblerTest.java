@@ -178,8 +178,14 @@ class BedrockConverseStreamAssemblerTest {
     final var toolUse = response.output().message().content().get(0).toolUse();
     assertThat(toolUse.toolUseId()).isEqualTo("tooluse_1");
     assertThat(toolUse.name()).isEqualTo("get_weather");
-    assertThat(toolUse.input().asMap().get("city").asString()).isEqualTo("Berlin");
-    assertThat(toolUse.input().asMap().get("days").asNumber().stringValue()).isEqualTo("3");
+    assertThat(toolUse.input().asMap().get("city"))
+        .isNotNull()
+        .extracting(city -> city.asString())
+        .isEqualTo("Berlin");
+    assertThat(toolUse.input().asMap().get("days"))
+        .isNotNull()
+        .extracting(days -> days.asNumber().stringValue())
+        .isEqualTo("3");
   }
 
   @Test

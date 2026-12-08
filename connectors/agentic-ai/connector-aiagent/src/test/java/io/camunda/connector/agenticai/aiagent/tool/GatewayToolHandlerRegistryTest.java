@@ -25,6 +25,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -287,12 +288,20 @@ class GatewayToolHandlerRegistryTest {
         toolCallResults.addAll(handlerBToolCallResults);
 
         when(handlerA.handlesToolDiscoveryResult(any(ToolCallResult.class)))
-            .thenAnswer(i -> i.getArgument(0, ToolCallResult.class).id().startsWith("handlerA_"));
+            .thenAnswer(i -> {
+              final var id = i.getArgument(0, ToolCallResult.class).id();
+              assertThat(id).isNotNull();
+              return id.startsWith("handlerA_");
+            });
         when(handlerA.handleToolDiscoveryResults(AGENT_CONTEXT, handlerAToolCallResults))
             .thenReturn(GATEWAY_A_TOOL_DEFINITIONS);
 
         when(handlerB.handlesToolDiscoveryResult(any(ToolCallResult.class)))
-            .thenAnswer(i -> i.getArgument(0, ToolCallResult.class).id().startsWith("handlerB_"));
+            .thenAnswer(i -> {
+              final var id = i.getArgument(0, ToolCallResult.class).id();
+              assertThat(id).isNotNull();
+              return id.startsWith("handlerB_");
+            });
         when(handlerB.handleToolDiscoveryResults(AGENT_CONTEXT, handlerBToolCallResults))
             .thenReturn(GATEWAY_B_TOOL_DEFINITIONS);
 
@@ -384,10 +393,10 @@ class GatewayToolHandlerRegistryTest {
                     if (toolCall.id().startsWith("GatewayA")) {
                       return ToolCall.builder()
                           .id(toolCall.id())
-                          .name(toolCall.name().split("_")[0]) // extract gateway name
+                          .name(toolCall.name().split("_", 2)[0]) // extract gateway name
                           .arguments(
                               Map.ofEntries(
-                                  Map.entry("toolName", toolCall.name().split("_")[1]),
+                                  Map.entry("toolName", toolCall.name().split("_", 2)[1]),
                                   Map.entry("arguments", toolCall.arguments())))
                           .build();
                     } else {
@@ -405,10 +414,10 @@ class GatewayToolHandlerRegistryTest {
                     if (toolCall.id().startsWith("GatewayB")) {
                       return ToolCall.builder()
                           .id(toolCall.id())
-                          .name(toolCall.name().split("_")[0]) // extract gateway name
+                          .name(toolCall.name().split("_", 2)[0]) // extract gateway name
                           .arguments(
                               Map.ofEntries(
-                                  Map.entry("operation", toolCall.name().split("_")[1]),
+                                  Map.entry("operation", toolCall.name().split("_", 2)[1]),
                                   Map.entry("params", toolCall.arguments())))
                           .build();
                     } else {
@@ -483,12 +492,192 @@ class GatewayToolHandlerRegistryTest {
         testTransformToolCallResults(TOOL_CALL_RESULTS);
       }
 
+      @Test
+      void keepsCompletedAtErrorFlagAndPropertiesOfEachInputResult_whenHandlerRebuildsTheResult() {
+        final var completedAt = OffsetDateTime.parse("2026-11-24T10:15:30+01:00");
+        final var eventCompletedAt = OffsetDateTime.parse("2026-11-24T10:16:00+01:00");
+        final var gatewayResult =
+            ToolCallResult.builder()
+                .id("GatewayA_AFirstTool_123456")
+                .name("GatewayA")
+                .content("gateway content")
+                .completedAt(completedAt)
+                .error(true)
+                .properties(Map.of("custom", "value"))
+                .build();
+        final var firstEvent =
+            ToolCallResult.builder()
+                .elementId("FirstEvent")
+                .content("first event")
+                .completedAt(eventCompletedAt)
+                .build();
+        final var secondEvent =
+            ToolCallResult.builder()
+                .elementId("SecondEvent")
+                .content("second event")
+                .completedAt(eventCompletedAt)
+                .build();
+
+        when(handlerA.transformToolCallResults(eq(AGENT_CONTEXT), anyList()))
+            .thenAnswer(i -> {
+              List<ToolCallResult> results = i.getArgument(1);
+              return results.stream()
+                  .map(result ->
+                      result.id() == null
+                          ? result
+                          : ToolCallResult.builder()
+                              .id(result.id())
+                              .name("GatewayA_AFirstTool")
+                              .content(result.content())
+                              .build())
+                  .toList();
+            });
+        when(handlerB.transformToolCallResults(eq(AGENT_CONTEXT), anyList()))
+            .thenAnswer(i -> i.getArgument(1));
+
+        final var transformed =
+            registry.transformToolCallResults(
+                AGENT_CONTEXT, List.of(gatewayResult, firstEvent, secondEvent));
+
+        assertThat(transformed)
+            .isEqualTo(
+                List.of(
+                    ToolCallResult.builder()
+                        .id("GatewayA_AFirstTool_123456")
+                        .name("GatewayA_AFirstTool")
+                        .elementId("GatewayA_AFirstTool")
+                        .content("gateway content")
+                        .completedAt(completedAt)
+                        .error(true)
+                        .properties(Map.of("custom", "value"))
+                        .build(),
+                    firstEvent,
+                    secondEvent));
+      }
+
+      @Test
+      void keepsCompletedAtOfHandler_whenHandlerSetsCompletedAt() {
+        final var inputCompletedAt = OffsetDateTime.parse("2026-11-24T10:15:30+01:00");
+        final var handlerCompletedAt = OffsetDateTime.parse("2026-11-24T10:20:00+01:00");
+        final var gatewayResult =
+            ToolCallResult.builder()
+                .id("GatewayA_AFirstTool_123456")
+                .name("GatewayA")
+                .content("gateway content")
+                .completedAt(inputCompletedAt)
+                .build();
+
+        when(handlerA.transformToolCallResults(eq(AGENT_CONTEXT), anyList()))
+            .thenAnswer(i -> {
+              List<ToolCallResult> results = i.getArgument(1);
+              return results.stream()
+                  .map(result ->
+                      ToolCallResult.builder()
+                          .id(result.id())
+                          .name("GatewayA_AFirstTool")
+                          .content(result.content())
+                          .completedAt(handlerCompletedAt)
+                          .build())
+                  .toList();
+            });
+        when(handlerB.transformToolCallResults(eq(AGENT_CONTEXT), anyList()))
+            .thenAnswer(i -> i.getArgument(1));
+
+        final var transformed =
+            registry.transformToolCallResults(AGENT_CONTEXT, List.of(gatewayResult));
+
+        assertThat(transformed)
+            .isEqualTo(
+                List.of(
+                    ToolCallResult.builder()
+                        .id("GatewayA_AFirstTool_123456")
+                        .name("GatewayA_AFirstTool")
+                        .elementId("GatewayA_AFirstTool")
+                        .content("gateway content")
+                        .completedAt(handlerCompletedAt)
+                        .build()));
+      }
+
+      @Test
+      void mergesPropertiesOfInputAndHandler_whenHandlerSetsProperties() {
+        final var completedAt = OffsetDateTime.parse("2026-11-24T10:15:30+01:00");
+        final var gatewayResult =
+            ToolCallResult.builder()
+                .id("GatewayA_AFirstTool_123456")
+                .name("GatewayA")
+                .content("gateway content")
+                .completedAt(completedAt)
+                .properties(Map.of("shared", "input", "inputOnly", "input"))
+                .build();
+
+        when(handlerA.transformToolCallResults(eq(AGENT_CONTEXT), anyList()))
+            .thenAnswer(i -> {
+              List<ToolCallResult> results = i.getArgument(1);
+              return results.stream()
+                  .map(result ->
+                      ToolCallResult.builder()
+                          .id(result.id())
+                          .name("GatewayA_AFirstTool")
+                          .content(result.content())
+                          .properties(Map.of("shared", "handler", "handlerOnly", "handler"))
+                          .build())
+                  .toList();
+            });
+        when(handlerB.transformToolCallResults(eq(AGENT_CONTEXT), anyList()))
+            .thenAnswer(i -> i.getArgument(1));
+
+        final var transformed =
+            registry.transformToolCallResults(AGENT_CONTEXT, List.of(gatewayResult));
+
+        assertThat(transformed)
+            .isEqualTo(
+                List.of(
+                    ToolCallResult.builder()
+                        .id("GatewayA_AFirstTool_123456")
+                        .name("GatewayA_AFirstTool")
+                        .elementId("GatewayA_AFirstTool")
+                        .content("gateway content")
+                        .completedAt(completedAt)
+                        .properties(
+                            Map.of(
+                                "shared",
+                                "handler",
+                                "inputOnly",
+                                "input",
+                                "handlerOnly",
+                                "handler"))
+                        .build()));
+      }
+
+      @Test
+      void throwsException_whenTwoInputResultsHaveTheSameId() {
+        final var firstResult =
+            ToolCallResult.builder()
+                .id("GatewayA_AFirstTool_123456")
+                .name("GatewayA")
+                .content("first content")
+                .build();
+        final var secondResult =
+            ToolCallResult.builder()
+                .id("GatewayA_AFirstTool_123456")
+                .name("GatewayA")
+                .content("second content")
+                .build();
+
+        assertThatThrownBy(() ->
+                registry.transformToolCallResults(
+                    AGENT_CONTEXT, List.of(firstResult, secondResult)))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageStartingWith("Duplicate key GatewayA_AFirstTool_123456");
+      }
+
       private void testTransformToolCallResults(List<ToolCallResult> nonGatewayToolCallResults) {
         when(handlerA.transformToolCallResults(eq(AGENT_CONTEXT), anyList()))
             .thenAnswer(i -> {
               List<ToolCallResult> tc = i.getArgument(1);
               return tc.stream()
                   .map(toolCallResult -> {
+                    assertThat(toolCallResult.id()).isNotNull();
                     if (toolCallResult.id().startsWith("GatewayA")) {
                       return ToolCallResult.builder()
                           .id(toolCallResult.id())
@@ -507,6 +696,7 @@ class GatewayToolHandlerRegistryTest {
               List<ToolCallResult> tc = i.getArgument(1);
               return tc.stream()
                   .map(toolCallResult -> {
+                    assertThat(toolCallResult.id()).isNotNull();
                     if (toolCallResult.id().startsWith("GatewayB")) {
                       return ToolCallResult.builder()
                           .id(toolCallResult.id())

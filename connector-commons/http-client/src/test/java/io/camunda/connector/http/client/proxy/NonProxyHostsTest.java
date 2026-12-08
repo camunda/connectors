@@ -62,7 +62,12 @@ public class NonProxyHostsTest {
         Arguments.of("localhost", "example.com", false),
         // dots in patterns must be treated as literals, not regex wildcards
         Arguments.of("example.de", "exampleXde", false),
-        Arguments.of("example.de", "example-de", false));
+        Arguments.of("example.de", "example-de", false),
+        // host names are case-insensitive
+        Arguments.of("*.example.de", "API.Example.DE", true),
+        Arguments.of("*.Example.DE", "api.example.de", true),
+        Arguments.of("*.Example.DE", "API.example.de", true),
+        Arguments.of("Example.de", "example.com", false));
   }
 
   @ParameterizedTest

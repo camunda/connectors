@@ -15,21 +15,20 @@ import io.camunda.client.api.command.AgentInstanceHistoryContent;
 import io.camunda.client.api.command.AgentInstanceHistoryToolCall;
 import io.camunda.client.api.search.enums.AgentInstanceHistoryRole;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
-import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
+import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageUtil;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -56,6 +55,7 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -75,11 +75,10 @@ class AgentInstanceHistoryMapperTest {
       OffsetDateTime.parse("2026-07-02T09:59:55Z");
 
   private final AgentInstanceHistoryMapper mapper =
-      new AgentInstanceHistoryMapper(
-          Mockito.mock(GatewayToolHandlerRegistry.class), TestDocuments.objectHandleRenderer());
+      new AgentInstanceHistoryMapper(Mockito.mock(GatewayToolHandlerRegistry.class));
 
   private static AgentInstanceHistoryToolCall historyToolCall(
-      String id, String name, String elementId, Map<String, Object> arguments) {
+      String id, String name, @Nullable String elementId, Map<String, Object> arguments) {
     return new AgentInstanceHistoryToolCall()
         .toolCallId(id)
         .toolName(name)
@@ -88,7 +87,11 @@ class AgentInstanceHistoryMapperTest {
   }
 
   private static AgentInstanceHistoryMapper.InputHistoryItem toolResultItem(
-      String id, String name, String elementId, String text, Map<String, Object> arguments) {
+      String id,
+      String name,
+      @Nullable String elementId,
+      String text,
+      Map<String, Object> arguments) {
     return new AgentInstanceHistoryMapper.InputHistoryItem(
         AgentInstanceHistoryRole.TOOL_RESULT,
         List.of(new AgentInstanceHistoryContent.TextContent(text)),
@@ -97,8 +100,21 @@ class AgentInstanceHistoryMapperTest {
         id);
   }
 
-  private static HistoryDocuments historyDocuments(DocumentHandling handling) {
-    return new HistoryDocuments(handling, new DocumentRestorer(TestDocuments.documentFactory()));
+  /**
+   * The input history items of the history view of the message, as the core renders it for the
+   * agent instance of {@code agentContext} from the stored form of the message.
+   */
+  private List<AgentInstanceHistoryMapper.InputHistoryItem> inputHistoryItems(
+      Message message,
+      Map<String, ToolCall> toolCallsById,
+      OffsetDateTime turnIngestionTimestamp,
+      AgentContext agentContext) {
+    final var stored = TestDocuments.storedForm(List.of(message), agentContext);
+    final var historyView =
+        TestDocuments.documentHandlingResolver()
+            .resolve(agentContext)
+            .historyView(stored.messages(), stored.agentContext(), TestDocuments.documentFactory());
+    return mapper.inputHistoryItems(historyView.getFirst(), toolCallsById, turnIngestionTimestamp);
   }
 
   @Test
@@ -107,13 +123,13 @@ class AgentInstanceHistoryMapperTest {
         UserMessage.builder().content(MessageUtil.singleTextContent("hi")).build();
 
     final var items =
-        mapper.inputHistoryItems(
-            userMessage,
-            Map.of(),
-            TURN_INGESTION_TIMESTAMP,
-            historyDocuments(NEW_INSTANCE.documentHandling()));
+        inputHistoryItems(userMessage, Map.of(), TURN_INGESTION_TIMESTAMP, NEW_INSTANCE);
 
     assertThat(items).singleElement().extracting("producedAt").isEqualTo(TURN_INGESTION_TIMESTAMP);
+  }
+
+  private static AgentDocumentId markerId(ObjectContent marker) {
+    return AgentDocumentMarker.from(marker.content()).orElseThrow().id();
   }
 
   private static String objectJson(AgentInstanceHistoryContent content) {
@@ -145,16 +161,19 @@ class AgentInstanceHistoryMapperTest {
                 List.of(
                     AgentDocument.of(
                         document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
-    final var block = AgentDocumentContent.of(AgentDocumentId.of(document));
+    final var block =
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.REFERENCE)
+                .toMap());
     final var userMessage =
         UserMessage.builder().content(List.of(TextContent.textContent("see"), block)).build();
 
     final var items =
-        mapper.inputHistoryItems(
+        inputHistoryItems(
             userMessage,
             Map.of(),
             TURN_INGESTION_TIMESTAMP,
-            historyDocuments(WITH_DOCUMENTS.withDocuments(agentDocuments).documentHandling()));
+            WITH_DOCUMENTS.withDocuments(agentDocuments));
 
     assertThat(items)
         .singleElement()
@@ -163,13 +182,13 @@ class AgentInstanceHistoryMapperTest {
           assertThat(texts(item.content())).containsExactly("see");
           assertThat(objectJson(item.content().get(1)))
               .isEqualTo(
-                  "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"fileName\":\"report.txt\",\"contentType\":\"text/plain\"}"
-                      .formatted(block.id().value()));
+                  "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"fileName\":\"report.txt\",\"contentType\":\"text/plain\"}"
+                      .formatted(markerId(block).value()));
           assertThat(item.content().get(2))
               .isInstanceOfSatisfying(
                   AgentInstanceHistoryContent.DocumentContent.class,
-                  chip ->
-                      assertThat(chip.getDocumentReference().getMetadata().getFileName())
+                  documentBlock ->
+                      assertThat(documentBlock.getDocumentReference().getMetadata().getFileName())
                           .isEqualTo("report.txt"));
         });
   }
@@ -189,41 +208,52 @@ class AgentInstanceHistoryMapperTest {
                 List.of(
                     AgentDocument.of(document, AgentDocumentOrigin.toolCall("fetch", "call-1"))));
     final var tag =
-        AgentDocumentContent.of(AgentDocumentId.of(document))
-            .withDelivery(DocumentDelivery.CONTENT);
-    final var loadedMessage =
-        UserMessage.builder()
-            .content(
-                List.of(
-                    TextContent.textContent(
-                        "Document content from tool calls (added by the system):"),
-                    tag))
-            .metadata(Map.of(UserMessage.METADATA_TOOL_CALL_DOCUMENTS, true))
-            .build();
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.CONTENT)
+                .toMap());
+    final var loadedMessage = derivedMessage(tag);
 
     final var items =
-        mapper.inputHistoryItems(
+        inputHistoryItems(
             loadedMessage,
             Map.of(),
             TURN_INGESTION_TIMESTAMP,
-            historyDocuments(WITH_DOCUMENTS.withDocuments(agentDocuments).documentHandling()));
+            WITH_DOCUMENTS.withDocuments(agentDocuments));
 
     assertThat(items)
         .singleElement()
         .satisfies(item -> {
           assertThat(item.role()).isEqualTo(AgentInstanceHistoryRole.USER);
-          assertThat(texts(item.content()))
-              .containsExactly("Document content from tool calls (added by the system):");
+          assertThat(texts(item.content())).containsExactly(DERIVED_CONTENT_PREAMBLE);
           assertThat(item.content()).hasSize(3);
           assertThat(objectJson(item.content().get(1)))
-              .isEqualTo(TestDocuments.handleText(agentDocuments, tag.id()));
+              .isEqualTo(TestDocuments.handleText(agentDocuments, markerId(tag)));
           assertThat(item.content().get(2))
               .isInstanceOf(AgentInstanceHistoryContent.DocumentContent.class);
         });
   }
 
-  private static final String CONTENT_PREAMBLE =
-      "Document content from tool calls (added by the system):";
+  private static final String DERIVED_CONTENT_PREAMBLE =
+      "Content of the documents from the tool results above (added by the system):";
+
+  /**
+   * The derived message that the expansion adds after a tool call result message whose result ends
+   * with the content markers.
+   */
+  private static Message derivedMessage(ObjectContent... contentMarkers) {
+    final var resultMessage =
+        ToolCallResultMessage.builder()
+            .results(
+                List.of(
+                    ToolCallResultContent.builder()
+                        .id("call-1")
+                        .name("c8__load_document")
+                        .content(List.of(contentMarkers))
+                        .completedAt(TOOL_RESULT_COMPLETED_AT)
+                        .build()))
+            .build();
+    return TestDocuments.documentExpander().withDerivedMessages(List.of(resultMessage)).get(1);
+  }
 
   private static AgentDocuments knownDocuments(Document... documents) {
     return AgentDocuments.empty()
@@ -244,42 +274,41 @@ class AgentInstanceHistoryMapperTest {
   }
 
   @Test
-  void theContentMessageIsReportedAsThePreambleAndTheHandleWithItsChipOfEveryDeliveredDocument() {
+  void
+      theContentMessageIsReportedAsThePreambleAndTheHandleWithItsDocumentBlockOfEveryDeliveredDocument() {
     final var first = reportDocument("first.txt");
     final var second = reportDocument("second.txt");
     final var agentDocuments = knownDocuments(first, second);
     final var firstBlock =
-        AgentDocumentContent.of(AgentDocumentId.of(first)).withDelivery(DocumentDelivery.CONTENT);
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of(first), DocumentDelivery.CONTENT).toMap());
     final var secondBlock =
-        AgentDocumentContent.of(AgentDocumentId.of(second)).withDelivery(DocumentDelivery.CONTENT);
-    final var message =
-        UserMessage.builder()
-            .content(List.of(TextContent.textContent(CONTENT_PREAMBLE), firstBlock, secondBlock))
-            .metadata(Map.of(UserMessage.METADATA_TOOL_CALL_DOCUMENTS, true))
-            .build();
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of(second), DocumentDelivery.CONTENT).toMap());
+    final var message = derivedMessage(firstBlock, secondBlock);
 
     final var items =
-        mapper.inputHistoryItems(
+        inputHistoryItems(
             message,
             Map.of(),
             TURN_INGESTION_TIMESTAMP,
-            historyDocuments(WITH_DOCUMENTS.withDocuments(agentDocuments).documentHandling()));
+            WITH_DOCUMENTS.withDocuments(agentDocuments));
 
     assertThat(items)
         .singleElement()
         .satisfies(item -> {
           assertThat(item.content()).hasSize(5);
-          assertThat(texts(item.content())).containsExactly(CONTENT_PREAMBLE);
+          assertThat(texts(item.content())).containsExactly(DERIVED_CONTENT_PREAMBLE);
           assertThat(objectJson(item.content().get(1)))
-              .isEqualTo(TestDocuments.handleText(agentDocuments, firstBlock.id()));
+              .isEqualTo(TestDocuments.handleText(agentDocuments, markerId(firstBlock)));
           assertThat(objectJson(item.content().get(3)))
-              .isEqualTo(TestDocuments.handleText(agentDocuments, secondBlock.id()));
-          assertThat(chipDocumentIds(item.content()))
+              .isEqualTo(TestDocuments.handleText(agentDocuments, markerId(secondBlock)));
+          assertThat(documentBlockDocumentIds(item.content()))
               .containsExactly(documentId(first), documentId(second));
         });
   }
 
-  private static List<String> chipDocumentIds(List<AgentInstanceHistoryContent> content) {
+  private static List<String> documentBlockDocumentIds(List<AgentInstanceHistoryContent> content) {
     return content.stream()
         .filter(AgentInstanceHistoryContent.DocumentContent.class::isInstance)
         .map(c ->
@@ -308,11 +337,11 @@ class AgentInstanceHistoryMapperTest {
             .build();
 
     final var items =
-        mapper.inputHistoryItems(
+        inputHistoryItems(
             message,
             Map.of(),
             TURN_INGESTION_TIMESTAMP,
-            historyDocuments(WITH_DOCUMENTS.withDocuments(agentDocuments).documentHandling()));
+            WITH_DOCUMENTS.withDocuments(agentDocuments));
 
     assertThat(items)
         .singleElement()
@@ -329,11 +358,11 @@ class AgentInstanceHistoryMapperTest {
         UserMessage.builder().content(List.of(TextContent.textContent(handle))).build();
 
     final var items =
-        mapper.inputHistoryItems(
+        inputHistoryItems(
             message,
             Map.of(),
             TURN_INGESTION_TIMESTAMP,
-            historyDocuments(WITH_DOCUMENTS.withDocuments(agentDocuments).documentHandling()));
+            WITH_DOCUMENTS.withDocuments(agentDocuments));
 
     assertThat(items)
         .singleElement()
@@ -341,55 +370,57 @@ class AgentInstanceHistoryMapperTest {
   }
 
   @Test
-  void theResultOfLoadDocumentIsExactlyOneTextBlockWithTheSentenceOfTheAgent() {
+  void theResultOfLoadDocumentIsTheTextOfTheToolTheHandleAndTheDocumentBlock() {
     final var known = reportDocument("known.txt");
     final var agentDocuments = knownDocuments(known);
     final var toolCall = ToolCall.builder().id("call-1").name("c8__load_document").build();
-    final var sentence =
-        "The content of known.txt (%s) follows in the next message."
-            .formatted(AgentDocumentId.of(known).value());
+    final var sentence = "The content of the document follows.";
+    final var contentMarker =
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of(known), DocumentDelivery.CONTENT).toMap());
     final var result =
         ToolCallResultContent.builder()
             .id("call-1")
             .name("c8__load_document")
-            .content(List.of(TextContent.textContent(sentence)))
+            .content(List.of(TextContent.textContent(sentence), contentMarker))
             .completedAt(TURN_INGESTION_TIMESTAMP)
             .build();
 
     final var items =
-        mapper.inputHistoryItems(
+        inputHistoryItems(
             ToolCallResultMessage.builder().results(List.of(result)).build(),
             Map.of("call-1", toolCall),
             TURN_INGESTION_TIMESTAMP,
-            historyDocuments(WITH_DOCUMENTS.withDocuments(agentDocuments).documentHandling()));
+            WITH_DOCUMENTS.withDocuments(agentDocuments));
 
     assertThat(items)
         .singleElement()
         .satisfies(item -> {
-          assertThat(item.content()).hasSize(1);
+          assertThat(item.content()).hasSize(3);
           assertThat(texts(item.content())).containsExactly(sentence);
+          assertThat(objectJson(item.content().get(1)))
+              .isEqualTo(TestDocuments.handleText(agentDocuments, markerId(contentMarker)));
+          assertThat(documentBlockDocumentIds(item.content())).containsExactly(documentId(known));
         });
   }
 
   @Test
   void aDocumentBlockOfAnUnknownDocumentIsReportedAsTheHandleObjectOnly() {
     final var tag =
-        new AgentDocumentContent(AgentDocumentId.of("unknown"), DocumentDelivery.REFERENCE, null);
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of("unknown"), DocumentDelivery.REFERENCE)
+                .toMap());
     final var userMessage = UserMessage.builder().content(List.of(tag)).build();
 
     final var items =
-        mapper.inputHistoryItems(
-            userMessage,
-            Map.of(),
-            TURN_INGESTION_TIMESTAMP,
-            historyDocuments(WITH_DOCUMENTS.documentHandling()));
+        inputHistoryItems(userMessage, Map.of(), TURN_INGESTION_TIMESTAMP, WITH_DOCUMENTS);
 
     assertThat(items)
         .singleElement()
         .satisfies(item -> {
           assertThat(item.content()).hasSize(1);
           assertThat(objectJson(item.content().getFirst()))
-              .isEqualTo(TestDocuments.unknownHandleText(tag.id()));
+              .isEqualTo(TestDocuments.unknownHandleText(markerId(tag)));
         });
   }
 
@@ -405,11 +436,7 @@ class AgentInstanceHistoryMapperTest {
         UserMessage.builder().content(List.of(TextContent.textContent(text))).build();
 
     final var items =
-        mapper.inputHistoryItems(
-            userMessage,
-            Map.of(),
-            TURN_INGESTION_TIMESTAMP,
-            historyDocuments(WITH_DOCUMENTS.documentHandling()));
+        inputHistoryItems(userMessage, Map.of(), TURN_INGESTION_TIMESTAMP, WITH_DOCUMENTS);
 
     assertThat(items)
         .singleElement()
@@ -432,11 +459,11 @@ class AgentInstanceHistoryMapperTest {
             .build();
 
     final var items =
-        mapper.inputHistoryItems(
+        inputHistoryItems(
             ToolCallResultMessage.builder().results(List.of(result)).build(),
             Map.of("call-1", toolCall),
             TURN_INGESTION_TIMESTAMP,
-            historyDocuments(WITH_DOCUMENTS.documentHandling()));
+            WITH_DOCUMENTS);
 
     assertThat(items)
         .singleElement()
@@ -459,7 +486,7 @@ class AgentInstanceHistoryMapperTest {
 
   @Test
   void withoutTheDocumentsFeatureTextsAreReportedAsStored() {
-    final var withoutDocumentFlow = AgentContext.empty();
+    final var untracked = AgentContext.empty();
     final var tag = "<doc toolName=\"t\" toolCallId=\"c\" documentId=\"d1\" />";
     final var assistant =
         AssistantMessage.builder()
@@ -471,12 +498,7 @@ class AgentInstanceHistoryMapperTest {
             .build();
 
     assertThat(texts(mapper.assistantContent(assistant))).containsExactly("I use " + tag);
-    final var userItems =
-        mapper.inputHistoryItems(
-            user,
-            Map.of(),
-            TURN_INGESTION_TIMESTAMP,
-            historyDocuments(withoutDocumentFlow.documentHandling()));
+    final var userItems = inputHistoryItems(user, Map.of(), TURN_INGESTION_TIMESTAMP, untracked);
     assertThat(texts(userItems.getFirst().content())).containsExactly(tag, "see " + tag);
   }
 
@@ -494,11 +516,8 @@ class AgentInstanceHistoryMapperTest {
     final var message = ToolCallResultMessage.builder().results(List.of(result)).build();
 
     final var items =
-        mapper.inputHistoryItems(
-            message,
-            Map.of("call-1", toolCall),
-            TURN_INGESTION_TIMESTAMP,
-            historyDocuments(NEW_INSTANCE.documentHandling()));
+        inputHistoryItems(
+            message, Map.of("call-1", toolCall), TURN_INGESTION_TIMESTAMP, NEW_INSTANCE);
 
     assertThat(items)
         .singleElement()
@@ -534,11 +553,11 @@ class AgentInstanceHistoryMapperTest {
         ToolCallResultMessage.builder().results(List.of(fastResult, slowResult)).build();
 
     final var items =
-        mapper.inputHistoryItems(
+        inputHistoryItems(
             message,
             Map.of("fast", fastToolCall, "slow", slowToolCall),
             TURN_INGESTION_TIMESTAMP,
-            historyDocuments(NEW_INSTANCE.documentHandling()));
+            NEW_INSTANCE);
 
     assertThat(items).hasSize(2);
     assertThat(items.get(0).producedAt()).isEqualTo(fastCompletedAt);
@@ -561,11 +580,8 @@ class AgentInstanceHistoryMapperTest {
     final var message = ToolCallResultMessage.builder().results(List.of(result)).build();
 
     assertThatThrownBy(() ->
-            mapper.inputHistoryItems(
-                message,
-                Map.of("call-1", toolCall),
-                TURN_INGESTION_TIMESTAMP,
-                historyDocuments(NEW_INSTANCE.documentHandling())))
+            inputHistoryItems(
+                message, Map.of("call-1", toolCall), TURN_INGESTION_TIMESTAMP, NEW_INSTANCE))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("call-1")
         .hasMessageContaining("completedAt");
@@ -591,11 +607,11 @@ class AgentInstanceHistoryMapperTest {
     final var assistantCalls =
         mapper.assistantToolCalls(AssistantMessage.builder().toolCalls(List.of(toolCall)).build());
     final var items =
-        mapper.inputHistoryItems(
+        inputHistoryItems(
             ToolCallResultMessage.builder().results(List.of(result)).build(),
             Map.of("call-1", toolCall),
             TURN_INGESTION_TIMESTAMP,
-            historyDocuments(NEW_INSTANCE.documentHandling()));
+            NEW_INSTANCE);
 
     assertThat(assistantCalls)
         .singleElement()
@@ -780,7 +796,7 @@ class AgentInstanceHistoryMapperTest {
     }
   }
 
-  private static Map<String, Object> agentInstanceReasoning(String text, Object payload) {
+  private static Map<String, Object> agentInstanceReasoning(@Nullable String text, Object payload) {
     if (text == null || text.isBlank()) {
       return Map.of("camunda.agenticai.content.type", "reasoning", "payload", payload);
     }
@@ -872,11 +888,11 @@ class AgentInstanceHistoryMapperTest {
               .build();
 
       final var items =
-          mapper.inputHistoryItems(
+          inputHistoryItems(
               ToolCallResultMessage.builder().results(List.of(result)).build(),
               Map.of("call-1", uploadCall),
               TURN_INGESTION_TIMESTAMP,
-              historyDocuments(agentContext.documentHandling()));
+              agentContext);
 
       assertThat(items)
           .usingRecursiveComparison()
@@ -927,11 +943,11 @@ class AgentInstanceHistoryMapperTest {
           mapper.assistantToolCalls(
               AssistantMessage.builder().toolCalls(List.of(rejected)).build());
       final var items =
-          mapper.inputHistoryItems(
+          inputHistoryItems(
               ToolCallResultMessage.builder().results(List.of(result)).build(),
               Map.of("call-3", rejected),
               TURN_INGESTION_TIMESTAMP,
-              historyDocuments(agentContext.documentHandling()));
+              agentContext);
 
       assertThat(calls)
           .usingRecursiveComparison()
@@ -960,11 +976,11 @@ class AgentInstanceHistoryMapperTest {
               .build();
 
       final var items =
-          mapper.inputHistoryItems(
+          inputHistoryItems(
               ToolCallResultMessage.builder().results(List.of(result)).build(),
               Map.of("call-1", uploadCall),
               TURN_INGESTION_TIMESTAMP,
-              historyDocuments(NEW_INSTANCE.documentHandling()));
+              NEW_INSTANCE);
 
       assertThat(items)
           .usingRecursiveComparison()
@@ -1033,11 +1049,8 @@ class AgentInstanceHistoryMapperTest {
     private AgentInstanceHistoryMapper.InputHistoryItem item(
         ToolCallResultMessage message, AgentContext agentContext) {
       final var items =
-          mapper.inputHistoryItems(
-              message,
-              Map.of("call-1", call),
-              TURN_INGESTION_TIMESTAMP,
-              historyDocuments(agentContext.documentHandling()));
+          inputHistoryItems(
+              message, Map.of("call-1", call), TURN_INGESTION_TIMESTAMP, agentContext);
       assertThat(items).hasSize(1);
       return items.getFirst();
     }
@@ -1117,7 +1130,7 @@ class AgentInstanceHistoryMapperTest {
     }
 
     @Test
-    void aToolResultThatIsOneLiveDocumentIsTheHandleObjectAndTheChip() {
+    void aToolResultThatIsOneLiveDocumentIsTheHandleObjectAndTheDocumentBlock() {
       final var item = item(message(DocumentContent.documentContent(document)), agentContext);
 
       assertThat(item.role()).isEqualTo(AgentInstanceHistoryRole.TOOL_RESULT);
@@ -1128,7 +1141,7 @@ class AgentInstanceHistoryMapperTest {
     }
 
     @Test
-    void aDocumentOfAnEventIsTheHandleObjectAndTheChip() {
+    void aDocumentOfAnEventIsTheHandleObjectAndTheDocumentBlock() {
       final var event =
           ToolCallResultMessage.builder()
               .results(
@@ -1141,12 +1154,7 @@ class AgentInstanceHistoryMapperTest {
                           .build()))
               .build();
 
-      final var items =
-          mapper.inputHistoryItems(
-              event,
-              Map.of(),
-              TURN_INGESTION_TIMESTAMP,
-              historyDocuments(agentContext.documentHandling()));
+      final var items = inputHistoryItems(event, Map.of(), TURN_INGESTION_TIMESTAMP, agentContext);
 
       assertThat(items)
           .singleElement()
@@ -1159,7 +1167,7 @@ class AgentInstanceHistoryMapperTest {
     }
 
     @Test
-    void theChipOfADocumentWithoutAFileNameShowsTheAgentDocumentId() {
+    void theDocumentBlockOfADocumentWithoutAFileNameShowsTheDocumentAsItIsStored() {
       final var unnamed =
           documentFactory.create(
               DocumentCreationRequest.from("unnamed".getBytes(StandardCharsets.UTF_8))
@@ -1178,27 +1186,27 @@ class AgentInstanceHistoryMapperTest {
 
       assertThat(described(item).get(0))
           .isEqualTo(
-              "OBJECT {\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"contentType\":\"text/plain\"}"
+              "OBJECT {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"contentType\":\"text/plain\"}"
                   .formatted(id));
       assertThat(item.content().get(1))
           .isInstanceOfSatisfying(
               AgentInstanceHistoryContent.DocumentContent.class,
-              chip -> {
-                assertThat(chip.getDocumentReference().getMetadata().getFileName()).isEqualTo(id);
-                assertThat(chip.getDocumentReference().getMetadata().getContentType())
+              documentBlock -> {
+                assertThat(documentBlock.getDocumentReference().getMetadata().getFileName())
+                    .isEqualTo(unnamed.metadata().getFileName())
+                    .isNotEqualTo(id);
+                assertThat(documentBlock.getDocumentReference().getMetadata().getContentType())
                     .isEqualTo("text/plain");
               });
-      // the document and its reference are left as they are
-      assertThat(unnamed.metadata().getFileName()).isNotEqualTo(id);
-      // without tracking there is no handle, so the chip keeps the stored file name
+      // without tracking there is no handle, and the document block is the same
       final var untracked =
           item(message(DocumentContent.documentContent(unnamed)), AgentContext.empty());
       assertThat(untracked.content())
           .singleElement()
           .isInstanceOfSatisfying(
               AgentInstanceHistoryContent.DocumentContent.class,
-              chip ->
-                  assertThat(chip.getDocumentReference().getMetadata().getFileName())
+              documentBlock ->
+                  assertThat(documentBlock.getDocumentReference().getMetadata().getFileName())
                       .isEqualTo(unnamed.metadata().getFileName()));
     }
 
@@ -1208,13 +1216,24 @@ class AgentInstanceHistoryMapperTest {
       final var liveMessage = message(DocumentContent.documentContent(document));
       final var live = item(liveMessage, agentContext);
       final var stored =
-          item(message(AgentDocumentContent.of(AgentDocumentId.of(document))), agentContext);
+          item(
+              message(
+                  ObjectContent.objectContent(
+                      new AgentDocumentMarker(
+                              AgentDocumentId.of(document), DocumentDelivery.REFERENCE)
+                          .toMap())),
+              agentContext);
 
       // the early write knows no document of this turn yet
       final var early = item(liveMessage, WITH_DOCUMENTS);
       final var later =
           item(
-              persisted(message(AgentDocumentContent.of(AgentDocumentId.of(document)))),
+              persisted(
+                  message(
+                      ObjectContent.objectContent(
+                          new AgentDocumentMarker(
+                                  AgentDocumentId.of(document), DocumentDelivery.REFERENCE)
+                              .toMap()))),
               agentContext);
 
       assertThat(described(stored)).isEqualTo(described(live));
@@ -1223,25 +1242,28 @@ class AgentInstanceHistoryMapperTest {
 
     @Test
     void aReferenceBlockBetweenTextsIsTheHandleObjectAndTheDocumentInTheOrderOfTheBlocks() {
-      final var block = AgentDocumentContent.of(AgentDocumentId.of(document));
+      final var block =
+          ObjectContent.objectContent(
+              new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.REFERENCE)
+                  .toMap());
 
       final var item =
           item(
               message(
                   TextContent.textContent("Loaded the document."),
                   block,
-                  TextContent.textContent("Its content follows in the next message.")),
+                  TextContent.textContent("Read it next.")),
               agentContext);
 
       assertThat(item.content()).hasSize(4);
       assertThat(described(item).get(0)).isEqualTo("TEXT Loaded the document.");
       assertThat(described(item).get(1))
           .isEqualTo(
-              "OBJECT {\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"fileName\":\"report.pdf\",\"contentType\":\"application/pdf\"}"
-                  .formatted(block.id().value()));
+              "OBJECT {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"fileName\":\"report.pdf\",\"contentType\":\"application/pdf\"}"
+                  .formatted(markerId(block).value()));
       assertThat(item.content().get(2))
           .isInstanceOf(AgentInstanceHistoryContent.DocumentContent.class);
-      assertThat(described(item).get(3)).isEqualTo("TEXT Its content follows in the next message.");
+      assertThat(described(item).get(3)).isEqualTo("TEXT Read it next.");
     }
 
     @Test
@@ -1250,7 +1272,10 @@ class AgentInstanceHistoryMapperTest {
           item(
               message(
                   TextContent.textContent("The tool wrote " + handle),
-                  AgentDocumentContent.of(AgentDocumentId.of(otherDocument))),
+                  ObjectContent.objectContent(
+                      new AgentDocumentMarker(
+                              AgentDocumentId.of(otherDocument), DocumentDelivery.REFERENCE)
+                          .toMap())),
               agentContext);
 
       assertThat(texts(item.content())).containsExactly("The tool wrote " + handle);
@@ -1260,13 +1285,15 @@ class AgentInstanceHistoryMapperTest {
     @Test
     void aTypedReferenceOfAnUnknownDocumentIsItsHandleOnly() {
       final var unknown =
-          new AgentDocumentContent(AgentDocumentId.of("unknown"), DocumentDelivery.REFERENCE, null);
+          ObjectContent.objectContent(
+              new AgentDocumentMarker(AgentDocumentId.of("unknown"), DocumentDelivery.REFERENCE)
+                  .toMap());
 
       final var item = item(message(unknown), WITH_DOCUMENTS);
 
       assertThat(item.content()).hasSize(1);
       assertThat(described(item))
-          .containsExactly("OBJECT " + TestDocuments.unknownHandleText(unknown.id()));
+          .containsExactly("OBJECT " + TestDocuments.unknownHandleText(markerId(unknown)));
     }
 
     @Test
@@ -1305,12 +1332,13 @@ class AgentInstanceHistoryMapperTest {
       final var reported =
           ((AgentInstanceHistoryContent.ObjectContent) item.content().getFirst()).getObject();
       assertThat(reported).isEqualTo(Map.of("file", handleObject));
+      final var stored = TestDocuments.storedForm(List.of(message), agentContext);
       final var modelFacing =
           (ToolCallResultMessage)
               TestDocuments.documentExpander()
                   .expand(
-                      new ConversationSnapshot(List.of(message), List.of()),
-                      new DocumentHandling.Tracked(AgentDocuments.empty()),
+                      new ConversationSnapshot(stored.messages(), List.of()),
+                      stored.agentContext(),
                       TestDocuments.documentFactory())
                   .messages()
                   .getFirst();
@@ -1385,7 +1413,10 @@ class AgentInstanceHistoryMapperTest {
           item(
               message(
                   TextContent.textContent("done"),
-                  AgentDocumentContent.of(AgentDocumentId.of(otherDocument)),
+                  ObjectContent.objectContent(
+                      new AgentDocumentMarker(
+                              AgentDocumentId.of(otherDocument), DocumentDelivery.REFERENCE)
+                          .toMap()),
                   ObjectContent.objectContent(Map.of("file", document))),
               agentContext);
 
@@ -1431,7 +1462,10 @@ class AgentInstanceHistoryMapperTest {
       final var item =
           item(
               message(
-                  AgentDocumentContent.of(AgentDocumentId.of(document)),
+                  ObjectContent.objectContent(
+                      new AgentDocumentMarker(
+                              AgentDocumentId.of(document), DocumentDelivery.REFERENCE)
+                          .toMap()),
                   ObjectContent.objectContent(Map.of("file", otherDocument))),
               agentContext);
 

@@ -63,8 +63,10 @@ class AgentDocumentsTest {
     final var documents =
         AgentDocuments.empty()
             .register(
-                document("one", "one.txt"),
-                AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
+                List.of(
+                    AgentDocument.of(
+                        document("one", "one.txt"),
+                        AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
 
     assertThat(documents.isEmpty()).isFalse();
   }
@@ -102,8 +104,13 @@ class AgentDocumentsTest {
 
     final var documents =
         AgentDocuments.empty()
-            .register(first, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))
-            .register(second, AgentDocumentOrigin.event(TestDocuments.MESSAGE_ID));
+            .register(
+                List.of(
+                    AgentDocument.of(
+                        first, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))))
+            .register(
+                List.of(
+                    AgentDocument.of(second, AgentDocumentOrigin.event(TestDocuments.MESSAGE_ID))));
 
     assertThat(documents.all())
         .extracting(AgentDocument::id)
@@ -114,13 +121,18 @@ class AgentDocumentsTest {
   void rejectsADocumentThatIsNotACamundaDocument() {
     final var origin = AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID);
 
-    assertThatThrownBy(() -> AgentDocuments.empty().register(inline("hello", "a.txt"), origin))
+    assertThatThrownBy(() ->
+            AgentDocuments.empty()
+                .register(List.of(AgentDocument.of(inline("hello", "a.txt"), origin))))
         .isInstanceOf(UnsupportedDocumentReferenceException.class);
     assertThatThrownBy(() ->
             AgentDocuments.empty()
                 .register(
-                    documentWith(new ExternalDocumentReferenceModel("https://example.com/a", "a")),
-                    origin))
+                    List.of(
+                        AgentDocument.of(
+                            documentWith(
+                                new ExternalDocumentReferenceModel("https://example.com/a", "a")),
+                            origin))))
         .isInstanceOf(UnsupportedDocumentReferenceException.class);
   }
 
@@ -130,7 +142,8 @@ class AgentDocumentsTest {
 
     final var documents =
         AgentDocuments.empty()
-            .register(doc, AgentDocumentOrigin.toolCall("search", "call-1"))
+            .register(
+                List.of(AgentDocument.of(doc, AgentDocumentOrigin.toolCall("search", "call-1"))))
             .register(
                 List.of(
                     AgentDocument.of(doc, AgentDocumentOrigin.toolCall("other", "call-2")),
@@ -148,9 +161,15 @@ class AgentDocumentsTest {
     final var doc = document("one", "one.txt");
     final var documents =
         AgentDocuments.empty()
-            .register(doc, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
+            .register(
+                List.of(
+                    AgentDocument.of(
+                        doc, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
 
-    assertThat(documents.register(doc, AgentDocumentOrigin.toolCall("t", "c"))).isSameAs(documents);
+    assertThat(
+            documents.register(
+                List.of(AgentDocument.of(doc, AgentDocumentOrigin.toolCall("t", "c")))))
+        .isSameAs(documents);
     assertThat(documents.register(List.of())).isSameAs(documents);
   }
 
@@ -169,8 +188,12 @@ class AgentDocumentsTest {
                             registered, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))
                         .reference())));
 
-    assertThatThrownBy(() -> documents.register(other, AgentDocumentOrigin.toolCall("t", "c")))
-        .isInstanceOf(AgentDocumentIdCollisionException.class)
+    assertThatThrownBy(() ->
+            documents.register(
+                List.of(AgentDocument.of(other, AgentDocumentOrigin.toolCall("t", "c")))))
+        .isInstanceOfSatisfying(
+            AgentDocumentIdCollisionException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo("DOCUMENT_ID_COLLISION"))
         .hasMessageContaining("'" + AgentDocumentId.of(other) + "'")
         .hasMessageContaining("two different documents");
   }
@@ -218,16 +241,28 @@ class AgentDocumentsTest {
 
     assertThat(
             AgentDocuments.empty()
-                .register(doc, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))
+                .register(
+                    List.of(
+                        AgentDocument.of(
+                            doc, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))))
         .isEqualTo(
             AgentDocuments.empty()
-                .register(doc, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))
+                .register(
+                    List.of(
+                        AgentDocument.of(
+                            doc, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))))
         .hasSameHashCodeAs(
             AgentDocuments.empty()
-                .register(doc, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
+                .register(
+                    List.of(
+                        AgentDocument.of(
+                            doc, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
     assertThat(
             AgentDocuments.empty()
-                .register(doc, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))
+                .register(
+                    List.of(
+                        AgentDocument.of(
+                            doc, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))))
         .isNotEqualTo(AgentDocuments.empty());
   }
 
@@ -236,9 +271,15 @@ class AgentDocumentsTest {
     final var documents =
         AgentDocuments.empty()
             .register(
-                document("one", "one.txt"),
-                AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))
-            .register(document("two", "two.txt"), AgentDocumentOrigin.toolCall("search", "call-1"));
+                List.of(
+                    AgentDocument.of(
+                        document("one", "one.txt"),
+                        AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))))
+            .register(
+                List.of(
+                    AgentDocument.of(
+                        document("two", "two.txt"),
+                        AgentDocumentOrigin.toolCall("search", "call-1"))));
 
     final var json = objectMapper.writeValueAsString(documents);
 

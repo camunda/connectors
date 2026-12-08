@@ -11,7 +11,6 @@ import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.De
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.DiscoverTools;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.ReadyToConverse;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceClient;
-import io.camunda.connector.agenticai.aiagent.agentinstance.HistoryDocuments;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
@@ -29,23 +28,17 @@ import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput;
 import io.camunda.connector.agenticai.aiagent.conversation.PreviousConversation;
 import io.camunda.connector.agenticai.aiagent.conversation.TurnReconstructor;
-import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistry;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentIdCollisionException;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
-import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageUtil;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
-import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.systemprompt.SystemPromptComposer;
 import io.camunda.connector.agenticai.aiagent.tool.ToolCallProcessVariable;
@@ -81,7 +74,7 @@ public abstract class BaseAgentRequestHandler<
   private final RuntimeTools runtimeTools;
   private final ToolCallAdmission toolCallAdmission;
   private final LocalToolCallExecutor localToolCallExecutor;
-  private final DocumentExpander documentExpander;
+  private final DocumentHandlingResolver documentHandlingResolver;
 
   public BaseAgentRequestHandler(
       AgentInitializer agentInitializer,
@@ -94,7 +87,7 @@ public abstract class BaseAgentRequestHandler<
       RuntimeTools runtimeTools,
       ToolCallAdmission toolCallAdmission,
       LocalToolCallExecutor localToolCallExecutor,
-      DocumentExpander documentExpander) {
+      DocumentHandlingResolver documentHandlingResolver) {
     this.agentInitializer = agentInitializer;
     this.conversationStoreRegistry = conversationStoreRegistry;
     this.agentInputComposer = agentInputComposer;
@@ -105,7 +98,7 @@ public abstract class BaseAgentRequestHandler<
     this.runtimeTools = runtimeTools;
     this.toolCallAdmission = toolCallAdmission;
     this.localToolCallExecutor = localToolCallExecutor;
-    this.documentExpander = documentExpander;
+    this.documentHandlingResolver = documentHandlingResolver;
   }
 
   @Override
@@ -136,6 +129,8 @@ public abstract class BaseAgentRequestHandler<
     final var store =
         conversationStoreRegistry.getConversationStore(executionContext, agentContext);
 
+    // the documents feature of an instance never changes: its document handling is resolved once
+    final var documentHandling = documentHandlingResolver.resolve(agentContext);
     try (var session = store.createSession(executionContext, agentContext)) {
       // AgentConfiguration#toolDefinitions() becomes the authoritative current tool list for the
       // rest of this invocation once populated here: the durable tool definitions of the
@@ -143,7 +138,8 @@ public abstract class BaseAgentRequestHandler<
       final var configuration =
           executionContext
               .configuration()
-              .withToolDefinitions(toolDefinitions(executionContext, agentContext));
+              .withToolDefinitions(
+                  toolDefinitions(executionContext, agentContext, documentHandling));
       final var agentInput =
           AgentInput.from(
               configuration.userPrompt(),
@@ -157,11 +153,15 @@ public abstract class BaseAgentRequestHandler<
 
       LOGGER.trace("Composing turn input from history and invocation state");
       return switch (agentInputComposer.resolve(
-          configuration, agentContext, previousConversation, agentInput)) {
-        case CompositionResult.Deferred(var arrivedResults) -> {
+          configuration, agentContext, documentHandling, previousConversation, agentInput)) {
+        case CompositionResult.Deferred(var arrivedEntries) -> {
           LOGGER.debug("No input ready to add, completing job without agent response");
           reportArrivedToolCallResults(
-              executionContext, agentContext, arrivedResults, previousConversation);
+              executionContext,
+              agentContext,
+              documentHandling,
+              arrivedEntries,
+              previousConversation);
           yield handleNoOp(executionContext);
         }
         case CompositionResult.NoInput ignored -> {
@@ -172,9 +172,11 @@ public abstract class BaseAgentRequestHandler<
           // before the local tool calls are executed: a job at the limit executes no tool
           throwIfLimitsReached(agentContext.metrics(), configuration);
           final var input = answerLocalToolCalls(executionContext, ready);
+          final var contextWithDocuments = input.agentContextWithDocuments(ready.agentContext());
           yield proceed(
               executionContext,
-              input.applyTo(agentContext),
+              contextWithDocuments,
+              documentHandling,
               configuration,
               previousConversation,
               input.messages(),
@@ -182,25 +184,31 @@ public abstract class BaseAgentRequestHandler<
               store);
         }
       };
-    } catch (AgentDocumentIdCollisionException e) {
-      throw new ConnectorException(
-          AgentErrorCodes.ERROR_CODE_DOCUMENT_ID_COLLISION, e.getMessage(), e);
-    } catch (UnsupportedDocumentReferenceException e) {
-      throw new ConnectorException(
-          AgentErrorCodes.ERROR_CODE_UNSUPPORTED_DOCUMENT_REFERENCE, e.getMessage(), e);
     }
   }
 
   /**
-   * @throws ConnectorException if a tool of the process has the name of an enabled runtime tool, or
-   *     with code {@code DOCUMENT_PARAMETER_SCHEMA_INVALID} if the agent instance does not track
-   *     its documents and a tool takes a document
+   * The definitions of the tools offered to the model in this job: the tools of the process and the
+   * enabled runtime tools. The check of the schema limits runs before the check of the runtime tool
+   * names and the check of the document parameters.
+   *
+   * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} if the input schema of a
+   *     tool is over the limits of {@link ToolInputSchemaLimits#requireWithinLimits}, with code
+   *     {@code RUNTIME_TOOL_NAME_CONFLICT} if a tool of the process has the name of an enabled
+   *     runtime tool, or if the document handling of the agent instance does not support a document
+   *     parameter of an offered tool (see {@link
+   *     DocumentHandling#requireSupportedDocumentParameters})
    */
   private List<ToolDefinition> toolDefinitions(
-      AgentExecutionContext executionContext, AgentContext agentContext) {
+      AgentExecutionContext executionContext,
+      AgentContext agentContext,
+      DocumentHandling documentHandling) {
     final var processToolDefinitions = agentContext.toolDefinitions();
     final var runtimeToolDefinitions =
         runtimeTools.enabledDefinitions(executionContext, agentContext);
+    final var toolDefinitions =
+        Stream.concat(processToolDefinitions.stream(), runtimeToolDefinitions.stream()).toList();
+    requireToolInputSchemasWithinLimits(toolDefinitions);
     final var runtimeToolNames =
         runtimeToolDefinitions.stream().map(ToolDefinition::name).collect(Collectors.toSet());
     processToolDefinitions.stream()
@@ -213,66 +221,46 @@ public abstract class BaseAgentRequestHandler<
               "Tool name conflict: the tool '%s' of the process has the name of a runtime tool of the AI Agent. Rename the tool in the process."
                   .formatted(name));
         });
-    final var toolDefinitions =
-        Stream.concat(processToolDefinitions.stream(), runtimeToolDefinitions.stream()).toList();
-    switch (agentContext.documentHandling()) {
-      case DocumentHandling.Tracked ignored -> {}
-      case DocumentHandling.Untracked ignored ->
-          toolDefinitions.forEach(BaseAgentRequestHandler::requireNoDocumentParameter);
-    }
+    documentHandling.requireSupportedDocumentParameters(toolDefinitions);
     return toolDefinitions;
   }
 
-  /** A tool takes a document only when the agent instance tracks its documents. */
-  private static void requireNoDocumentParameter(ToolDefinition toolDefinition) {
-    final var documentParameters = toolDefinition.documentParameters();
-    if (documentParameters.isEmpty()) {
-      return;
-    }
-    throw new ConnectorException(
-        AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID,
-        switch (toolDefinition.kind()) {
-          case PROCESS ->
-              "Invalid tool '%s'. Parameter '%s': The type 'document' requires an agent instance with document reference support."
-                  .formatted(toolDefinition.name(), parameterName(documentParameters.getFirst()));
-          case RUNTIME ->
-              "Invalid tool '%s': The tool takes a document, which requires an agent instance with document reference support."
-                  .formatted(toolDefinition.name());
-        });
-  }
-
-  /** The name of the tool parameter that holds the document parameter. */
-  private static String parameterName(DocumentParameter documentParameter) {
-    return documentParameter.path().stream()
-        .filter(DocumentParameter.Step.Property.class::isInstance)
-        .map(step -> ((DocumentParameter.Step.Property) step).name())
-        .findFirst()
-        .orElse("items");
+  private static void requireToolInputSchemasWithinLimits(List<ToolDefinition> toolDefinitions) {
+    toolDefinitions.forEach(ToolInputSchemaLimits::requireWithinLimits);
   }
 
   /**
-   * Reports {@code arrivedResults} to agent instance history. No-ops when empty or when there is no
+   * Reports the results of {@code arrivedEntries} to agent instance history, in the history view
+   * that the start of the turn writes for them, except for the known limit that {@link
+   * DocumentHandling#historyViewOfArrivedResults} names. No-ops when empty or when there is no
    * previous turn to correlate against.
    */
   private void reportArrivedToolCallResults(
       C executionContext,
       AgentContext agentContext,
-      List<ToolCallResult> arrivedResults,
+      DocumentHandling documentHandling,
+      List<ToolCallBatch.Entry> arrivedEntries,
       PreviousConversation previousConversation) {
-    if (arrivedResults.isEmpty() || previousConversation.turns().isEmpty()) {
+    if (arrivedEntries.isEmpty() || previousConversation.turns().isEmpty()) {
       return;
     }
     agentInstanceClient.applyToolCallResults(
         executionContext,
         agentContext.agentInstanceKey(),
-        HistoryDocuments.of(executionContext, agentContext),
-        arrivedResults.stream().map(ToolCallResultContent::from).toList(),
+        documentHandling.historyViewOfArrivedResults(
+            arrivedEntries.stream().map(ToolCallBatch.Entry::result).toList(),
+            arrivedEntries.stream()
+                .flatMap(entry -> entry.documents().documents().stream())
+                .toList(),
+            agentContext,
+            executionContext.documentFactory()),
         previousConversation.turns().getLast());
   }
 
   private R proceed(
       final C executionContext,
       final AgentContext agentContext,
+      final DocumentHandling documentHandling,
       final AgentConfiguration agentConfiguration,
       final PreviousConversation previousConversation,
       final List<Message> inputMessages,
@@ -288,20 +276,18 @@ public abstract class BaseAgentRequestHandler<
     // preceding it — i.e. the one whose tool calls originated the current turn's tool results.
     // Non-tool-result input items (e.g. the user message) are stamped with this turn-ingestion
     // timestamp; tool-result items use their own resolved completedAt instead (ADR 008).
-    agentInstanceClient.applyTurnStart(
-        executionContext,
-        agentConfiguration,
-        agentInstanceKey,
-        HistoryDocuments.of(executionContext, conversation.persistedContext()),
-        conversation.currentTurn(),
-        conversation.lastTurn(),
-        OffsetDateTime.now(ZoneId.systemDefault()));
+    reportTurnStart(executionContext, agentConfiguration, documentHandling, conversation);
 
     final AgentConversation updatedConversation;
     try (final var chatModel = chatModelRegistry.resolve(agentConfiguration.chatModel())) {
       updatedConversation =
           driveContinuationLoop(
-              executionContext, agentConfiguration, conversation, chatModel, agentInstanceKey);
+              executionContext,
+              agentConfiguration,
+              documentHandling,
+              conversation,
+              chatModel,
+              agentInstanceKey);
     }
 
     LOGGER.debug("Storing conversation messages to session");
@@ -348,6 +334,7 @@ public abstract class BaseAgentRequestHandler<
   private AgentConversation driveContinuationLoop(
       C executionContext,
       AgentConfiguration agentConfiguration,
+      DocumentHandling documentHandling,
       AgentConversation conversation,
       ChatModel chatModel,
       @Nullable AgentInstanceKey agentInstanceKey) {
@@ -355,7 +342,12 @@ public abstract class BaseAgentRequestHandler<
     NextStep nextStep;
     do {
       final var response =
-          callModel(executionContext, agentConfiguration, workingConversation, chatModel);
+          callModel(
+              executionContext,
+              agentConfiguration,
+              documentHandling,
+              workingConversation,
+              chatModel);
       workingConversation = response.conversation();
       final var currentTurn = workingConversation.currentTurn();
       nextStep = nextStep(response.chatResult(), currentTurn);
@@ -375,7 +367,7 @@ public abstract class BaseAgentRequestHandler<
         case LOCAL_TOOL_CALL_RESULTS ->
             workingConversation =
                 addLocalToolCallResults(
-                    executionContext, agentConfiguration, workingConversation, agentInstanceKey);
+                    executionContext, agentConfiguration, documentHandling, workingConversation);
         case STOP -> {
           if (currentTurn.hasLocalToolCalls()) {
             LOGGER.debug(
@@ -402,15 +394,16 @@ public abstract class BaseAgentRequestHandler<
   private ModelResponse callModel(
       C executionContext,
       AgentConfiguration agentConfiguration,
+      DocumentHandling documentHandling,
       AgentConversation conversation,
       ChatModel chatModel) {
     LOGGER.debug(
         "Sending turn (iterationKey={}) to the model", conversation.currentTurn().iterationKey());
 
     final var snapshot =
-        documentExpander.expand(
+        documentHandling.forModel(
             conversation.window(agentConfiguration.contextWindowSize()),
-            conversation.persistedContext().documentHandling(),
+            conversation.persistedContext(),
             executionContext.documentFactory());
     final var chatResult = executeChatModel(chatModel, executionContext, snapshot);
 
@@ -449,8 +442,8 @@ public abstract class BaseAgentRequestHandler<
   private AgentConversation addLocalToolCallResults(
       C executionContext,
       AgentConfiguration agentConfiguration,
-      AgentConversation conversation,
-      @Nullable AgentInstanceKey agentInstanceKey) {
+      DocumentHandling documentHandling,
+      AgentConversation conversation) {
     final var currentTurn = conversation.currentTurn();
     LOGGER.debug(
         "Adding the results of the local tool calls of turn (iterationKey={}); calling the model again",
@@ -463,19 +456,36 @@ public abstract class BaseAgentRequestHandler<
         answerLocalToolCalls(
             executionContext,
             CompositionResult.Ready.of(
-                conversation.persistedContext(), ToolCallBatch.of(currentTurn.toolCalls())));
-    final var nextConversation =
-        conversation.nextRuntimeToolRound(input.messages(), input::applyTo);
+                conversation.persistedContext(),
+                documentHandling,
+                ToolCallBatch.of(currentTurn.toolCalls())));
+    final var agentContext = input.agentContextWithDocuments(conversation.persistedContext());
+    final var nextConversation = conversation.nextRuntimeToolRound(input.messages(), agentContext);
     // the previous turn is the one whose tool calls these results belong to
+    reportTurnStart(executionContext, agentConfiguration, documentHandling, nextConversation);
+    return nextConversation;
+  }
+
+  /**
+   * Reports the start of the current turn of {@code conversation} to agent instance history, with
+   * the history view of its input messages.
+   */
+  private void reportTurnStart(
+      C executionContext,
+      AgentConfiguration agentConfiguration,
+      DocumentHandling documentHandling,
+      AgentConversation conversation) {
     agentInstanceClient.applyTurnStart(
         executionContext,
         agentConfiguration,
-        agentInstanceKey,
-        HistoryDocuments.of(executionContext, nextConversation.persistedContext()),
-        nextConversation.currentTurn(),
-        nextConversation.lastTurn(),
+        conversation.agentInstanceKey(),
+        documentHandling.historyView(
+            conversation.currentTurn().inputMessages(),
+            conversation.persistedContext(),
+            executionContext.documentFactory()),
+        conversation.currentTurn(),
+        conversation.lastTurn(),
         OffsetDateTime.now(ZoneId.systemDefault()));
-    return nextConversation;
   }
 
   /** The input of the next turn, with the results of the local tool calls of the batch. */
@@ -484,7 +494,10 @@ public abstract class BaseAgentRequestHandler<
     return agentInputComposer.assemble(
         ready.withResults(
             localToolCallExecutor.execute(
-                executionContext, ready.agentContext(), ready.unansweredToolCalls())));
+                executionContext,
+                ready.agentContext(),
+                ready.documentHandling(),
+                ready.unansweredToolCalls())));
   }
 
   /**

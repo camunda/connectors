@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CH
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -96,7 +97,7 @@ class GatewayToolDocumentParametersTest {
             UPLOAD_TOOL,
             Map.of(
                 "document",
-                Map.of("type", "camunda.agenticai.document", "id", reportId.value()),
+                Map.of("type", "camunda.agenticai.documentHandle", "id", reportId.value()),
                 "folder",
                 "/inbox"));
 
@@ -122,7 +123,8 @@ class GatewayToolDocumentParametersTest {
 
   private AgentConversation conversation(ToolCall... calls) {
     final var config =
-        new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null)
+        new AgentConfiguration(
+                TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null)
             .withToolDefinitions(discoveredContext.toolDefinitions());
     final var context =
         AgentContext.builder()

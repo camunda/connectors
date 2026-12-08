@@ -138,6 +138,18 @@ class RealProviderSelectionTest {
   }
 
   @Test
+  void shouldSelectTheNovaDocumentProviderWhenGroupIsBedrock() {
+    environment
+        .set("AWS_BEDROCK_ACCESS_KEY", "key")
+        .set("AWS_BEDROCK_SECRET_KEY", "secret")
+        .set("REAL_LLM_PROVIDER_GROUP", "bedrock");
+
+    assertThat(DocumentToolCallResultsIT.providers())
+        .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
+        .contains("bedrock-converse-v2/eu.amazon.nova-2-lite-v1:0");
+  }
+
+  @Test
   void shouldSelectOpenRouterDocumentProvidersOnlyWhenGroupIsOpenRouter() {
     environment.set("OPENROUTER_API_KEY", "key").set("REAL_LLM_PROVIDER_GROUP", "openrouter");
 

@@ -12,7 +12,6 @@ import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocume
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch.Entry;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
@@ -20,13 +19,13 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
@@ -35,13 +34,9 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeToolExecution;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.document.Document;
-import io.camunda.connector.api.document.DocumentCreationRequest;
-import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
-import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
-import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
-import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -54,7 +49,39 @@ class ToolCallResultsInputBuilderTest {
   private static final AgentContext WITH_DOCUMENTS =
       AgentContext.empty().withFeatures(List.of(AgentFeatures.DOCUMENTS));
 
-  private final ToolCallResultsInputBuilder builder = new ToolCallResultsInputBuilder();
+  private static final DocumentHandlingResolver DOCUMENT_HANDLING_RESOLVER =
+      TestDocuments.documentHandlingResolver();
+
+  /**
+   * A result of a call and what it asks of the agent. The document handling of the agent instance
+   * makes its entry, the way the composer and the local tool call executor do.
+   */
+  private record Answer(ToolCallResultContent result, List<ToolCallEffect> effects) {}
+
+  /**
+   * The input the builder builds for the document handling of the agent instance of the context,
+   * from a batch of the calls of the answers in which every call has its answer.
+   */
+  private static TurnInput build(AgentContext context, List<Answer> answers) {
+    final var handling = DOCUMENT_HANDLING_RESOLVER.resolve(context);
+    final var entries =
+        answers.stream()
+            .map(answer -> handling.runtimeToolCallEntry(answer.result(), answer.effects()))
+            .toList();
+    final var calls =
+        entries.stream()
+            .map(entry -> {
+              final var id = entry.result().id();
+              final var name = entry.result().name();
+              assertThat(id).isNotNull();
+              assertThat(name).isNotNull();
+              return new ToolCall(id, name, Map.of());
+            })
+            .toList();
+    return new ToolCallResultsInputBuilder()
+        .toolCallResultsInput(
+            context.documents(), ToolCallBatch.of(calls).withEntries(entries), handling);
+  }
 
   private final Document first = createDocument("first", "first.txt");
   private final Document nested = createDocument("nested", "nested.txt");
@@ -74,16 +101,13 @@ class ToolCallResultsInputBuilderTest {
     return AgentDocumentId.of(document);
   }
 
-  /** The file name and the id of a document as the sentences about its content name it. */
-  private static String refOf(Document document) {
-    return AgentDocument.Descriptors.of((CamundaDocumentReference) document.reference()).fileName()
-        + " ("
-        + idOf(document).value()
-        + ")";
+  /** The block the builder appends to a result that asks for the content of the document. */
+  private static Content contentMarker(Document document) {
+    return objectContent(new AgentDocumentMarker(idOf(document), DocumentDelivery.CONTENT).toMap());
   }
 
-  private static Content followsSentence(Document document) {
-    return textContent("The content of " + refOf(document) + " follows in the next message.");
+  private static Map<String, Object> referenceMarker(Document document) {
+    return new AgentDocumentMarker(idOf(document), DocumentDelivery.REFERENCE).toMap();
   }
 
   private static AgentContext knowing(Document... documents) {
@@ -97,17 +121,17 @@ class ToolCallResultsInputBuilderTest {
                     .toList()));
   }
 
-  private static Entry runtimeEntry(String id, String name, RuntimeToolResult toolResult) {
+  private static Answer runtimeEntry(String id, String name, RuntimeToolResult toolResult) {
     final var call = new ToolCall(id, name, Map.of()).withKind(ToolKind.RUNTIME);
     final var execution = new RuntimeToolExecution(call, toolResult, COMPLETED_AT, COMPLETED_AT);
     return switch (toolResult) {
       case RuntimeToolResult.Success success ->
-          entryWithEffects(execution.toolCallResult(), success.effects());
-      case RuntimeToolResult.Error ignored -> Entry.from(execution.toolCallResult());
+          new Answer(execution.toolCallResult(), success.effects());
+      case RuntimeToolResult.Error ignored -> new Answer(execution.toolCallResult(), List.of());
     };
   }
 
-  private static Entry loading(String id, Document document) {
+  private static Answer loading(String id, Document document) {
     return runtimeEntry(
         id,
         "alpha",
@@ -115,39 +139,28 @@ class ToolCallResultsInputBuilderTest {
             .withEffect(ToolCallEffect.addDocumentContent(idOf(document))));
   }
 
-  /** The content of the message that adds the content of the document. */
-  private static List<Content> loadingMessageOf(Document document) {
-    return List.of(
-        textContent(ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE),
-        AgentDocumentContent.of(idOf(document)).withDelivery(DocumentDelivery.CONTENT));
+  private static Answer answerOf(ToolCallResultContent result) {
+    return new Answer(result, List.of());
   }
 
-  private static Entry entryOf(ToolCallResultContent result, List<Document> documents) {
-    return new Entry(result, documents, List.of());
+  private static List<Answer> batchOf(Answer... answers) {
+    return List.of(answers);
   }
 
-  private static ToolCallBatch batchOf(Entry... entries) {
-    final var calls =
-        Arrays.stream(entries)
-            .map(entry -> new ToolCall(entry.result().id(), entry.result().name(), Map.of()))
-            .toList();
-    return ToolCallBatch.of(calls).withEntries(List.of(entries));
-  }
-
-  private ToolCallBatch entries() {
+  /** Three results: one with a document of its own, one without and one with nested documents. */
+  private List<Answer> entries() {
+    final var files = new LinkedHashMap<String, Object>();
+    files.put("file", nested);
+    files.put("again", third);
     return batchOf(
-        entryOf(
-            result("c1", "alpha", textContent("one"), DocumentContent.documentContent(first)),
-            List.of(first)),
-        entryOf(result("c2", "beta", textContent("two")), List.of()),
-        entryOf(
-            result("c3", "gamma", objectContent(Map.of("file", nested, "again", third))),
-            List.of(nested, third)));
+        answerOf(result("c1", "alpha", textContent("one"), DocumentContent.documentContent(first))),
+        answerOf(result("c2", "beta", textContent("two"))),
+        answerOf(result("c3", "gamma", objectContent(files))));
   }
 
   @Test
   void withTheDocumentsFeatureTheResultsAreOneMessageAndTheDocumentsAreReportedInCallOrder() {
-    final var input = builder.build(WITH_DOCUMENTS, entries());
+    final var input = build(WITH_DOCUMENTS, entries());
 
     assertThat(input.messages()).singleElement().isInstanceOf(ToolCallResultMessage.class);
     assertThat(input.documents())
@@ -158,22 +171,23 @@ class ToolCallResultsInputBuilderTest {
   }
 
   @Test
-  void withTheDocumentsFeatureADocumentThatIsAWholeResultIsItsTagAndANestedOneStaysADocument() {
-    final var input = builder.build(WITH_DOCUMENTS, entries());
+  void withTheDocumentsFeatureEveryDocumentOfAResultIsItsMarkerInPlace() {
+    final var input = build(WITH_DOCUMENTS, entries());
 
     final var results = ((ToolCallResultMessage) input.messages().getFirst()).results();
     assertThat(results.get(0).content())
-        .containsExactly(textContent("one"), AgentDocumentContent.of(AgentDocumentId.of(first)));
+        .containsExactly(textContent("one"), objectContent(referenceMarker(first)));
     assertThat(results.get(1).content()).containsExactly(textContent("two"));
     assertThat(results.get(2).content())
-        .containsExactly(objectContent(Map.of("file", nested, "again", third)));
+        .containsExactly(
+            objectContent(
+                Map.of("file", referenceMarker(nested), "again", referenceMarker(third))));
   }
 
   @Test
   void withTheDocumentsFeatureAResultWithoutDocumentsReportsNone() {
     final var input =
-        builder.build(
-            WITH_DOCUMENTS, batchOf(entryOf(result("c2", "beta", textContent("two")), List.of())));
+        build(WITH_DOCUMENTS, batchOf(answerOf(result("c2", "beta", textContent("two")))));
 
     assertThat(input.messages()).singleElement().isInstanceOf(ToolCallResultMessage.class);
     assertThat(input.documents()).isEmpty();
@@ -181,7 +195,7 @@ class ToolCallResultsInputBuilderTest {
 
   @Test
   void withoutTheDocumentsFeatureTheDocumentsFollowTheResultsInAMessageAndNoneIsReported() {
-    final var input = builder.build(WITHOUT_DOCUMENTS, entries());
+    final var input = build(WITHOUT_DOCUMENTS, entries());
 
     assertThat(input.documents()).isEmpty();
     assertThat(input.messages()).hasSize(2);
@@ -194,7 +208,7 @@ class ToolCallResultsInputBuilderTest {
                   .isEqualTo(TestDocuments.toolCallDocumentsMetadata(message));
               assertThat(message.content())
                   .containsExactly(
-                      textContent(ToolCallResultsInputBuilder.TOOL_CALL_DOCUMENTS_PREAMBLE),
+                      textContent(UntrackedDocumentHandling.TOOL_CALL_DOCUMENTS_PREAMBLE),
                       textContent(DocumentReferenceXmlTag.from(first, "c1", "alpha").toXml()),
                       DocumentContent.documentContent(first),
                       textContent(DocumentReferenceXmlTag.from(nested, "c3", "gamma").toXml()),
@@ -208,7 +222,7 @@ class ToolCallResultsInputBuilderTest {
   }
 
   @Test
-  void aSuccessfulResultThatNamesAKnownDocumentEndsWithASentenceAndItsContentFollowsInAMessage() {
+  void aSuccessfulResultThatNamesAKnownDocumentEndsWithTheMarkerOfItsContent() {
     final var entry =
         runtimeEntry(
             "c1",
@@ -216,34 +230,16 @@ class ToolCallResultsInputBuilderTest {
             RuntimeToolResult.success("loaded")
                 .withEffect(ToolCallEffect.addDocumentContent(idOf(known))));
 
-    final var input = builder.build(knowing(known), batchOf(entry));
+    final var input = build(knowing(known), batchOf(entry));
 
-    assertThat(input.messages()).hasSize(2);
-    assertThat(input.messages().get(0)).isInstanceOf(ToolCallResultMessage.class);
+    assertThat(input.messages()).singleElement().isInstanceOf(ToolCallResultMessage.class);
     assertThat(((ToolCallResultMessage) input.messages().get(0)).results().getFirst().content())
-        .containsExactly(
-            textContent("loaded"),
-            textContent(
-                "The content of known.txt ("
-                    + idOf(known).value()
-                    + ") follows in the next message."));
-    assertThat(input.messages().get(1))
-        .isInstanceOfSatisfying(
-            UserMessage.class,
-            message -> {
-              assertThat(message.metadata())
-                  .isEqualTo(TestDocuments.toolCallDocumentsMetadata(message));
-              assertThat(message.content())
-                  .containsExactly(
-                      textContent(ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE),
-                      AgentDocumentContent.of(AgentDocumentId.of(known))
-                          .withDelivery(DocumentDelivery.CONTENT));
-            });
+        .containsExactly(textContent("loaded"), contentMarker(known));
     assertThat(input.documents()).isEmpty();
   }
 
   @Test
-  void aResultWithoutContentOfItsOwnEndsWithTheSentenceOnly() {
+  void aResultWithoutContentOfItsOwnEndsWithTheMarkerOnly() {
     final var entry =
         runtimeEntry(
             "c1",
@@ -251,40 +247,17 @@ class ToolCallResultsInputBuilderTest {
             RuntimeToolResult.success(List.of())
                 .withEffect(ToolCallEffect.addDocumentContent(idOf(known))));
 
-    final var input = builder.build(knowing(known), batchOf(entry));
+    final var input = build(knowing(known), batchOf(entry));
 
     assertThat(((ToolCallResultMessage) input.messages().get(0)).results().getFirst().content())
-        .containsExactly(followsSentence(known));
-  }
-
-  @Test
-  void aDocumentWithoutAFileNameIsNamedByItsIdAlone() {
-    final var nameless =
-        new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
-            .create(
-                DocumentCreationRequest.from("nameless".getBytes(StandardCharsets.UTF_8))
-                    .contentType("text/plain")
-                    .build());
-    final var entry =
-        runtimeEntry(
-            "c1",
-            "alpha",
-            RuntimeToolResult.success(List.of())
-                .withEffect(ToolCallEffect.addDocumentContent(idOf(nameless))));
-
-    final var input = builder.build(knowing(nameless), batchOf(entry));
-
-    assertThat(((ToolCallResultMessage) input.messages().get(0)).results().getFirst().content())
-        .containsExactly(
-            textContent(
-                "The content of " + idOf(nameless).value() + " follows in the next message."));
+        .containsExactly(contentMarker(known));
   }
 
   @Test
   void anErrorResultAsksForNoContent() {
     final var entry = runtimeEntry("c1", "alpha", RuntimeToolResult.error("no"));
 
-    final var input = builder.build(knowing(known), batchOf(entry));
+    final var input = build(knowing(known), batchOf(entry));
 
     assertThat(entry.effects()).isEmpty();
     assertThat(input.messages()).singleElement().isInstanceOf(ToolCallResultMessage.class);
@@ -292,21 +265,18 @@ class ToolCallResultsInputBuilderTest {
 
   @Test
   void aDocumentWhoseContentAnEarlierTurnAddedIsAddedAgain() {
-    final var message = loadingMessageOf(known);
-    final var earlierTurn = builder.build(knowing(known), batchOf(loading("c1", known)));
-    final var laterTurn = builder.build(knowing(known), batchOf(loading("c2", known)));
+    final var earlierTurn = build(knowing(known), batchOf(loading("c1", known)));
+    final var laterTurn = build(knowing(known), batchOf(loading("c2", known)));
 
     for (final var input : List.of(earlierTurn, laterTurn)) {
-      assertThat(input.messages()).hasSize(2);
+      assertThat(input.messages()).hasSize(1);
       assertThat(((ToolCallResultMessage) input.messages().get(0)).results().getFirst().content())
-          .containsExactly(textContent("loaded"), followsSentence(known));
-      assertThat(((UserMessage) input.messages().get(1)).content())
-          .containsExactlyElementsOf(message);
+          .containsExactly(textContent("loaded"), contentMarker(known));
     }
   }
 
   @Test
-  void aDocumentThatSeveralCallsAskForIsAddedOnceAndEveryResultSaysItFollows() {
+  void everyResultThatAsksForTheContentOfADocumentGetsItsMarker() {
     final var other = createDocument("other", "other.txt");
     final var batch =
         batchOf(
@@ -322,23 +292,17 @@ class ToolCallResultsInputBuilderTest {
                 RuntimeToolResult.success("b")
                     .withEffect(ToolCallEffect.addDocumentContent(idOf(known)))));
 
-    final var input = builder.build(knowing(known, other), batch);
+    final var input = build(knowing(known, other), batch);
 
-    assertThat(((UserMessage) input.messages().get(1)).content())
-        .containsExactly(
-            textContent(ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE),
-            AgentDocumentContent.of(AgentDocumentId.of(other))
-                .withDelivery(DocumentDelivery.CONTENT),
-            AgentDocumentContent.of(AgentDocumentId.of(known))
-                .withDelivery(DocumentDelivery.CONTENT));
+    assertThat(input.messages()).singleElement().isInstanceOf(ToolCallResultMessage.class);
     final var results = ((ToolCallResultMessage) input.messages().get(0)).results();
     assertThat(results.get(0).content())
-        .containsExactly(textContent("a"), followsSentence(other), followsSentence(known));
-    assertThat(results.get(1).content()).containsExactly(textContent("b"), followsSentence(known));
+        .containsExactly(textContent("a"), contentMarker(other), contentMarker(known));
+    assertThat(results.get(1).content()).containsExactly(textContent("b"), contentMarker(known));
   }
 
   @Test
-  void aDocumentThatACallAsksForTwiceGetsOneSentence() {
+  void aDocumentThatACallAsksForTwiceGetsOneMarker() {
     final var entry =
         runtimeEntry(
             "c1",
@@ -347,10 +311,10 @@ class ToolCallResultsInputBuilderTest {
                 .withEffect(ToolCallEffect.addDocumentContent(idOf(known)))
                 .withEffect(ToolCallEffect.addDocumentContent(idOf(known))));
 
-    final var input = builder.build(knowing(known), batchOf(entry));
+    final var input = build(knowing(known), batchOf(entry));
 
     assertThat(((ToolCallResultMessage) input.messages().get(0)).results().getFirst().content())
-        .containsExactly(textContent("a"), followsSentence(known));
+        .containsExactly(textContent("a"), contentMarker(known));
   }
 
   @Test
@@ -362,34 +326,25 @@ class ToolCallResultsInputBuilderTest {
             RuntimeToolResult.success(List.of(DocumentContent.documentContent(first)))
                 .withEffect(ToolCallEffect.addDocumentContent(idOf(first))));
 
-    final var input = builder.build(WITH_DOCUMENTS, batchOf(entry));
+    final var input = build(WITH_DOCUMENTS, batchOf(entry));
 
     assertThat(input.documents())
         .containsExactly(AgentDocument.of(first, AgentDocumentOrigin.toolCall("alpha", "c1")));
     assertThat(((ToolCallResultMessage) input.messages().get(0)).results().getFirst().content())
-        .containsExactly(AgentDocumentContent.of(idOf(first)), followsSentence(first));
-    assertThat(((UserMessage) input.messages().get(1)).content())
-        .last()
-        .isEqualTo(
-            AgentDocumentContent.of(AgentDocumentId.of(first))
-                .withDelivery(DocumentDelivery.CONTENT));
+        .containsExactly(objectContent(referenceMarker(first)), contentMarker(first));
   }
 
   @Test
-  void aResultOfAProcessToolThatCarriesAnEffectGetsTheSentenceAsWell() {
+  void aResultOfAProcessToolThatCarriesAnEffectGetsTheMarkerAsWell() {
     final var processEntry =
-        entryWithEffects(
+        new Answer(
             result("c1", "process_tool", textContent("done")),
             List.of(new ToolCallEffect.AddDocumentContent(idOf(known))));
 
-    final var input = builder.build(knowing(known), batchOf(processEntry));
+    final var input = build(knowing(known), batchOf(processEntry));
 
     assertThat(((ToolCallResultMessage) input.messages().get(0)).results().getFirst().content())
-        .containsExactly(textContent("done"), followsSentence(known));
-    assertThat(((UserMessage) input.messages().get(1)).content())
-        .containsExactly(
-            textContent(ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE),
-            AgentDocumentContent.of(idOf(known)).withDelivery(DocumentDelivery.CONTENT));
+        .containsExactly(textContent("done"), contentMarker(known));
   }
 
   @Test
@@ -406,7 +361,7 @@ class ToolCallResultsInputBuilderTest {
             RuntimeToolResult.success("a")
                 .withEffect(ToolCallEffect.addDocumentContent(idOf(first))));
 
-    assertThatThrownBy(() -> builder.build(WITH_DOCUMENTS, batchOf(returning, naming)))
+    assertThatThrownBy(() -> build(WITH_DOCUMENTS, batchOf(returning, naming)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(
             "The runtime tool 'beta' refers to the document '%s', which the agent does not know and the result does not return"
@@ -422,7 +377,7 @@ class ToolCallResultsInputBuilderTest {
             RuntimeToolResult.success("a")
                 .withEffect(ToolCallEffect.addDocumentContent(AgentDocumentId.of("unknown"))));
 
-    assertThatThrownBy(() -> builder.build(WITH_DOCUMENTS, batchOf(entry)))
+    assertThatThrownBy(() -> build(WITH_DOCUMENTS, batchOf(entry)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(
             "The runtime tool 'alpha' refers to the document '%s', which the agent does not know and the result does not return"
@@ -432,11 +387,11 @@ class ToolCallResultsInputBuilderTest {
   @Test
   void aResultOfAProcessToolThatNamesAnUnknownDocumentIsADefectToo() {
     final var processEntry =
-        entryWithEffects(
+        new Answer(
             result("c1", "process_tool", textContent("done")),
             List.of(new ToolCallEffect.AddDocumentContent(idOf(known))));
 
-    assertThatThrownBy(() -> builder.build(WITH_DOCUMENTS, batchOf(processEntry)))
+    assertThatThrownBy(() -> build(WITH_DOCUMENTS, batchOf(processEntry)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(
             "The runtime tool 'process_tool' refers to the document '%s', which the agent does not know and the result does not return"
@@ -452,7 +407,7 @@ class ToolCallResultsInputBuilderTest {
             RuntimeToolResult.success(List.of(DocumentContent.documentContent(first)))
                 .withEffect(ToolCallEffect.addDocumentContent(idOf(first))));
 
-    assertThatThrownBy(() -> builder.build(WITHOUT_DOCUMENTS, batchOf(entry)))
+    assertThatThrownBy(() -> build(WITHOUT_DOCUMENTS, batchOf(entry)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(
             "The runtime tool 'alpha' refers to a document by its id, which an agent instance that does not track its documents does not support");
@@ -468,7 +423,7 @@ class ToolCallResultsInputBuilderTest {
             RuntimeToolResult.success("a")
                 .withEffect(ToolCallEffect.selectResponseDocument("k", unknown, null)));
 
-    assertThatThrownBy(() -> builder.build(WITH_DOCUMENTS, batchOf(entry)))
+    assertThatThrownBy(() -> build(WITH_DOCUMENTS, batchOf(entry)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(
             "The runtime tool 'alpha' refers to the document '%s', which the agent does not know and the result does not return"
@@ -489,7 +444,7 @@ class ToolCallResultsInputBuilderTest {
             RuntimeToolResult.success("a")
                 .withEffect(ToolCallEffect.selectResponseDocument("k", idOf(first), null)));
 
-    assertThatThrownBy(() -> builder.build(WITH_DOCUMENTS, batchOf(returning, selecting)))
+    assertThatThrownBy(() -> build(WITH_DOCUMENTS, batchOf(returning, selecting)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(
             "The runtime tool 'beta' refers to the document '%s', which the agent does not know and the result does not return"
@@ -505,29 +460,22 @@ class ToolCallResultsInputBuilderTest {
             RuntimeToolResult.success(List.of(DocumentContent.documentContent(first)))
                 .withEffect(ToolCallEffect.selectResponseDocument("k", idOf(first), null)));
 
-    assertThatThrownBy(() -> builder.build(WITHOUT_DOCUMENTS, batchOf(entry)))
+    assertThatThrownBy(() -> build(WITHOUT_DOCUMENTS, batchOf(entry)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(
             "The runtime tool 'alpha' refers to a document by its id, which an agent instance that does not track its documents does not support");
   }
 
-  /** An entry with the documents the generic walker finds and the given effects. */
-  private static ToolCallBatch.Entry entryWithEffects(
-      ToolCallResultContent result, List<ToolCallEffect> effects) {
-    return new ToolCallBatch.Entry(
-        result, ToolCallResultDocumentExtractor.documentsOf(result.content()), effects);
-  }
-
   @Test
   void aBatchWithoutASelectionSelectsNoResponseDocumentAndLeavesTheContextAsItIs() {
     final var context = knowing(known);
-    final var textOnly = entryOf(result("c1", "alpha", textContent("one")), List.of());
+    final var textOnly = answerOf(result("c1", "alpha", textContent("one")));
 
-    final var input = builder.build(context, batchOf(textOnly));
+    final var input = build(context, batchOf(textOnly));
 
     assertThat(input.responseDocuments()).isEmpty();
-    assertThat(input.applyTo(context)).isEqualTo(context);
-    assertThat(builder.build(context, entries()).responseDocuments()).isEmpty();
+    assertThat(input.agentContextWithDocuments(context)).isEqualTo(context);
+    assertThat(build(context, entries()).responseDocuments()).isEmpty();
   }
 
   @Test
@@ -540,11 +488,11 @@ class ToolCallResultsInputBuilderTest {
                 .withEffect(ToolCallEffect.selectResponseDocument("report", idOf(known), "R")));
     final var context = knowing(known);
 
-    final var input = builder.build(context, batchOf(entry));
+    final var input = build(context, batchOf(entry));
 
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("report", idOf(known), "R"));
-    assertThat(input.applyTo(context).responseDocuments())
+    assertThat(input.agentContextWithDocuments(context).responseDocuments())
         .containsExactly(new ResponseDocumentSelection("report", idOf(known), "R"));
     assertThat(context.responseDocuments()).isEmpty();
     // the selection changes the input's response documents only: the model reads the result as it
@@ -574,14 +522,14 @@ class ToolCallResultsInputBuilderTest {
                     .withEffect(ToolCallEffect.selectResponseDocument("a", idOf(other), "three"))));
     final var context = knowing(known, other);
 
-    final var input = builder.build(context, batch);
+    final var input = build(context, batch);
 
     assertThat(input.responseDocuments())
         .containsExactly(
             new ResponseDocumentSelection("a", idOf(known), "one"),
             new ResponseDocumentSelection("b", idOf(other), null),
             new ResponseDocumentSelection("a", idOf(other), "three"));
-    assertThat(input.applyTo(context).responseDocuments())
+    assertThat(input.agentContextWithDocuments(context).responseDocuments())
         .containsExactly(
             new ResponseDocumentSelection("a", idOf(other), "three"),
             new ResponseDocumentSelection("b", idOf(other), null));
@@ -601,11 +549,11 @@ class ToolCallResultsInputBuilderTest {
             RuntimeToolResult.success("a")
                 .withEffect(ToolCallEffect.selectResponseDocument("a", idOf(other), "new")));
 
-    final var input = builder.build(context, batchOf(entry));
+    final var input = build(context, batchOf(entry));
 
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("a", idOf(other), "new"));
-    assertThat(input.applyTo(context).responseDocuments())
+    assertThat(input.agentContextWithDocuments(context).responseDocuments())
         .containsExactly(
             new ResponseDocumentSelection("a", idOf(other), "new"),
             new ResponseDocumentSelection("b", idOf(known), null));
@@ -620,23 +568,23 @@ class ToolCallResultsInputBuilderTest {
             RuntimeToolResult.success(List.of(DocumentContent.documentContent(first)))
                 .withEffect(ToolCallEffect.selectResponseDocument("created", idOf(first), null)));
 
-    final var input = builder.build(WITH_DOCUMENTS, batchOf(entry));
+    final var input = build(WITH_DOCUMENTS, batchOf(entry));
 
     assertThat(input.documents())
         .containsExactly(AgentDocument.of(first, AgentDocumentOrigin.toolCall("alpha", "c1")));
     assertThat(input.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("created", idOf(first), null));
-    final var applied = input.applyTo(WITH_DOCUMENTS);
-    assertThat(applied.responseDocuments())
+    final var agentContext = input.agentContextWithDocuments(WITH_DOCUMENTS);
+    assertThat(agentContext.responseDocuments())
         .containsExactly(new ResponseDocumentSelection("created", idOf(first), null));
-    assertThat(applied.documents().find(idOf(first))).isPresent();
+    assertThat(agentContext.documents().find(idOf(first))).isPresent();
   }
 
   @Test
   void anErrorResultSelectsNoResponseDocument() {
     final var entry = runtimeEntry("c1", "alpha", RuntimeToolResult.error("no"));
 
-    final var input = builder.build(knowing(known), batchOf(entry));
+    final var input = build(knowing(known), batchOf(entry));
 
     assertThat(entry.effects()).isEmpty();
     assertThat(input.responseDocuments()).isEmpty();
@@ -652,10 +600,11 @@ class ToolCallResultsInputBuilderTest {
                 .withEffect(ToolCallEffect.selectResponseDocument("k", idOf(known), "d")));
     final var context = knowing(known);
 
-    final var once = builder.build(context, batchOf(entry));
-    final var again = builder.build(context, batchOf(entry));
+    final var once = build(context, batchOf(entry));
+    final var again = build(context, batchOf(entry));
 
     assertThat(once.responseDocuments()).isEqualTo(again.responseDocuments());
-    assertThat(once.applyTo(context)).isEqualTo(again.applyTo(context));
+    assertThat(once.agentContextWithDocuments(context))
+        .isEqualTo(again.agentContextWithDocuments(context));
   }
 }

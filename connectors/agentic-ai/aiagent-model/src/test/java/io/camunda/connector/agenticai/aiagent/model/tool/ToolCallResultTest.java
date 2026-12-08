@@ -7,11 +7,16 @@
 package io.camunda.connector.agenticai.aiagent.model.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 
 class ToolCallResultTest {
 
@@ -78,6 +83,64 @@ class ToolCallResultTest {
   }
 
   @Test
+  void aCancelledResultIsInterruptedAndNotFlagged() {
+    ToolCallResultContent result =
+        ToolCallResultContent.from(
+            ToolCallResult.forCancelledToolCall(
+                "call-1", "search", OffsetDateTime.now(ZoneId.systemDefault())));
+
+    assertThat(result.properties()).isEqualTo(Map.of(ToolCallResult.PROPERTY_INTERRUPTED, true));
+    assertThat(result.error()).isFalse();
+  }
+
+  @Test
+  void anUnflaggedResultWritesNoToolCallErrorKeyAndAFlaggedResultRoundTrips() throws Exception {
+    ToolCallResult unflagged = ToolCallResult.builder().id("call-1").content("x").build();
+    ToolCallResult flagged = unflagged.withError(true);
+
+    String flaggedJson = objectMapper.writeValueAsString(flagged);
+
+    JSONAssert.assertEquals(
+        "{\"id\":\"call-1\",\"content\":\"x\"}",
+        objectMapper.writeValueAsString(unflagged),
+        JSONCompareMode.STRICT);
+    JSONAssert.assertEquals(
+        "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":true}",
+        flaggedJson,
+        JSONCompareMode.STRICT);
+    assertThat(objectMapper.readValue(flaggedJson, ToolCallResult.class)).isEqualTo(flagged);
+  }
+
+  @Test
+  void theToolCallErrorKeyBindsToTheFlagAndNotToTheProperties() throws Exception {
+    ToolCallResult result =
+        objectMapper.readValue(
+            "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":true}", ToolCallResult.class);
+
+    assertThat(result.error()).isTrue();
+    assertThat(result.properties()).isEmpty();
+  }
+
+  @Test
+  void theErrorKeyBindsToThePropertiesAndNotToTheFlag() throws Exception {
+    ToolCallResult result =
+        objectMapper.readValue(
+            "{\"id\":\"call-1\",\"content\":\"x\",\"error\":true}", ToolCallResult.class);
+
+    assertThat(result.error()).isFalse();
+    assertThat(result.properties()).isEqualTo(Map.of("error", true));
+  }
+
+  @Test
+  void aToolCallErrorValueThatIsNoBooleanFailsTheLoad() {
+    assertThatThrownBy(() ->
+            objectMapper.readValue(
+                "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":\"boom\"}",
+                ToolCallResult.class))
+        .isInstanceOf(MismatchedInputException.class);
+  }
+
+  @Test
   void shouldRoundTripCompletedAt() throws Exception {
     // given
     OffsetDateTime completedAt = OffsetDateTime.parse("2026-07-02T11:55:00.522622+02:00");
@@ -109,6 +172,76 @@ class ToolCallResultTest {
 
     // then
     assertThat(deserialized.completedAt()).isNull();
+  }
+
+  @Test
+  void withMissingValuesFromTakesCompletedAtFlagAndPropertiesOfTheInputWhenThisResultHasNone() {
+    // given
+    OffsetDateTime completedAt = OffsetDateTime.parse("2026-07-02T11:55:00.522622+02:00");
+    ToolCallResult input =
+        ToolCallResult.builder()
+            .id("call-1")
+            .name("gateway")
+            .elementId("gatewayElement")
+            .content("raw result")
+            .completedAt(completedAt)
+            .error(true)
+            .properties(Map.of("custom", "value"))
+            .build();
+    ToolCallResult result =
+        ToolCallResult.builder().id("call-1").name("search").content("result").build();
+
+    // when
+    ToolCallResult merged = result.withMissingValuesFrom(input);
+
+    // then
+    assertThat(merged)
+        .isEqualTo(
+            ToolCallResult.builder()
+                .id("call-1")
+                .name("search")
+                .content("result")
+                .completedAt(completedAt)
+                .error(true)
+                .properties(Map.of("custom", "value"))
+                .build());
+  }
+
+  @Test
+  void withMissingValuesFromKeepsTheValuesOfThisResult() {
+    // given
+    ToolCallResult input =
+        ToolCallResult.builder()
+            .id("call-1")
+            .name("gateway")
+            .content("raw result")
+            .completedAt(OffsetDateTime.parse("2026-07-02T11:55:00+02:00"))
+            .properties(Map.of("shared", "input", "inputOnly", "input"))
+            .build();
+    OffsetDateTime completedAt = OffsetDateTime.parse("2026-07-02T12:00:00+02:00");
+    ToolCallResult result =
+        ToolCallResult.builder()
+            .id("call-1")
+            .name("search")
+            .content("result")
+            .completedAt(completedAt)
+            .properties(Map.of("shared", "result", "resultOnly", "result"))
+            .build();
+
+    // when
+    ToolCallResult merged = result.withMissingValuesFrom(input);
+
+    // then
+    assertThat(merged)
+        .isEqualTo(
+            ToolCallResult.builder()
+                .id("call-1")
+                .name("search")
+                .content("result")
+                .completedAt(completedAt)
+                .properties(
+                    Map.of("shared", "result", "resultOnly", "result", "inputOnly", "input"))
+                .build());
   }
 
   @Test

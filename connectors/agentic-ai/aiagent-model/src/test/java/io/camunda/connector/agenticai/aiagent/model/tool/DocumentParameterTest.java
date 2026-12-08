@@ -69,7 +69,7 @@ class DocumentParameterTest {
                             "type",
                             "string",
                             "enum",
-                            List.of("camunda.agenticai.document", "other"))))))
+                            List.of("camunda.agenticai.documentHandle", "other"))))))
         .isEmpty();
     assertThat(DocumentParameter.findAll(object("p", object("type", string())))).isEmpty();
     assertThat(DocumentParameter.findAll(object("p", string()))).isEmpty();
@@ -241,6 +241,7 @@ class DocumentParameterTest {
     final var mapped = (Map<String, Object>) doc.get("doc");
     final var expected = new LinkedHashMap<>(handleSchema("A document"));
     expected.put("title", "Doc");
+    assertThat(mapped).isNotNull();
     assertThat(mapped).isEqualTo(expected);
     assertThat(List.copyOf(mapped.keySet()))
         .containsExactly("type", "description", "properties", "required", "title");
@@ -333,7 +334,7 @@ class DocumentParameterTest {
         "properties",
         Map.of(
             "type",
-            Map.of("type", "string", "enum", List.of("camunda.agenticai.document")),
+            Map.of("type", "string", "enum", List.of("camunda.agenticai.documentHandle")),
             "id",
             Map.of("type", "string", "description", "The id of the document.")));
     expected.put("required", List.of("type", "id"));
@@ -342,7 +343,9 @@ class DocumentParameterTest {
 
   @SuppressWarnings("unchecked")
   private static Map<String, Object> properties(Map<String, Object> schema) {
-    return (Map<String, Object>) schema.get("properties");
+    final var properties = schema.get("properties");
+    assertThat(properties).isNotNull();
+    return (Map<String, Object>) properties;
   }
 
   private static Map<String, Object> doc() {
@@ -352,7 +355,7 @@ class DocumentParameterTest {
         "properties",
         Map.of(
             "type",
-            Map.of("type", "string", "enum", List.of("camunda.agenticai.document")),
+            Map.of("type", "string", "enum", List.of("camunda.agenticai.documentHandle")),
             "id",
             Map.of("type", "string")),
         "required",

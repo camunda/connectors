@@ -33,14 +33,15 @@
   <properties>
     <version.record-builder>53</version.record-builder>
     <version.java-uuid-generator>5.2.0</version.java-uuid-generator>
-    <version.groovy>6.0.0</version.groovy>
+    <version.groovy>6.0.1</version.groovy>
     <version.gmavenplus-plugin>5.1.0</version.gmavenplus-plugin>
     <version.archunit>1.5.1</version.archunit>
 
-    <!-- No release before 8.11.0 contains aiagent-api and aiagent-model, so the API compatibility check
-         has no baseline yet. The enforcer rule below fails once the baseline is bumped to 8.11, as a
-         reminder to remove this property and the rule. -->
-    <revapi.skip>true</revapi.skip>
+    <!-- No release before 8.11.0 contains aiagent-api and aiagent-model. Until then, their API compatibility
+         check compares them with the 8.10 connector-agentic-ai artifact, the latest 8.10 patch, filtered to
+         the 8.10 counterparts of their types. The enforcer rule below fails once the baseline is bumped to 8.11,
+         as a reminder to remove this override. -->
+    <api.baseline.version.agentic-ai>8.10.11</api.baseline.version.agentic-ai>
   </properties>
 
   <modules>
@@ -57,6 +58,7 @@
     <module>agentic-ai-bundle</module>
     <module>agentic-ai-archunit-tests</module>
     <module>agentic-ai-docs-lint</module>
+    <module>agentic-ai-test-support</module>
   </modules>
 
   <dependencyManagement>
@@ -118,7 +120,15 @@
             <execution>
               <id>default-testCompile</id>
               <configuration>
-                <compilerArgs/>
+                <compilerArgs>
+                  <arg>-XDcompilePolicy=simple</arg>
+                  <arg>-XDshould-stop.ifError=FLOW</arg>
+                  <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                  <arg>-Werror</arg>
+                  <arg>-Xlint:-options</arg>
+                  <!-- A test passes null on purpose through TestNulls.castToNonNull -->
+                  <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:TreatGeneratedAsUnannotated=true -XepOpt:NullAway:HandleTestAssertionLibraries=true -XepOpt:NullAway:ExcludedFieldAnnotations=uk.org.webcompere.systemstubs.jupiter.SystemStub -XepOpt:NullAway:CastToNonNullMethod=io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull -XepDisableWarningsInGeneratedCode</arg>
+                </compilerArgs>
               </configuration>
             </execution>
           </executions>
@@ -143,8 +153,10 @@
                   <regex>^8\.10\.\d+$</regex>
                   <regexMessage>
 api.baseline.version was bumped past 8.10! The baseline now contains aiagent-api and aiagent-model,
-so enable their API compatibility check: remove the revapi.skip property and this enforcer rule from
-connectors/agentic-ai/pom.xml. See docs/api-compatibility.md.
+so remove their 8.10 override: the api.baseline.version.agentic-ai property and this enforcer rule from
+connectors/agentic-ai/pom.xml, the oldArtifacts and api-baseline-8.10.json configuration and file from
+aiagent-api and aiagent-model, and the accepted breaks against 8.10 from their api-changes.json.
+See docs/api-compatibility.md.
                   </regexMessage>
                 </requireProperty>
               </rules>

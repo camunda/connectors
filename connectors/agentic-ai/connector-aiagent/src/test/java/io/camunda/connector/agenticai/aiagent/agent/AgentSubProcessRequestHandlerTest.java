@@ -44,7 +44,6 @@ import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.De
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.DiscoverTools;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.ReadyToConverse;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceClient;
-import io.camunda.connector.agenticai.aiagent.agentinstance.HistoryDocuments;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
@@ -59,7 +58,6 @@ import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModelRegistry;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversation;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn;
-import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistry;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationContext;
@@ -72,20 +70,19 @@ import io.camunda.connector.agenticai.aiagent.model.AgentMetrics.TokenUsage;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
-import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.EventHandlingConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.EventHandlingConfiguration.EventHandlingBehavior;
@@ -122,6 +119,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -181,7 +179,8 @@ class AgentSubProcessRequestHandlerTest {
   @Mock private AgentResponseHandler responseHandler;
   @Mock private AgentInstanceClient agentInstanceClient;
 
-  @Spy private DocumentExpander documentExpander = TestDocuments.documentExpander();
+  private final DocumentHandlingResolver documentHandlingResolver =
+      TestDocuments.documentHandlingResolver();
 
   /** The document a runtime tool of the test returns without the agent knowing it before. */
   private static final Document NEW_REPORT = createDocument("new report", "new-report.txt");
@@ -211,7 +210,11 @@ class AgentSubProcessRequestHandlerTest {
   private static final AgentContext CONTEXT_KNOWING_A_DOCUMENT =
       CONTEXT_WITH_DOCUMENTS.withDocuments(
           AgentDocuments.empty()
-              .register(KNOWN_DOCUMENT, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
+              .register(
+                  List.of(
+                      AgentDocument.of(
+                          KNOWN_DOCUMENT,
+                          AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
 
   /** A tool that asks the agent to add the content of the known document. */
   private static final RuntimeTool LOAD_DOCUMENT_TOOL =
@@ -279,8 +282,6 @@ class AgentSubProcessRequestHandlerTest {
           TestObjectMapperSupplier.INSTANCE,
           new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
 
-  @Spy private ToolCallResultsInputBuilder resultsInputBuilder = new ToolCallResultsInputBuilder();
-
   @Mock(answer = Answers.RETURNS_DEEP_STUBS)
   private AgentSubProcessExecutionContext agentExecutionContext;
 
@@ -302,8 +303,8 @@ class AgentSubProcessRequestHandlerTest {
             agentInstanceClient,
             runtimeTools,
             new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE)),
-            new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer()),
-            documentExpander);
+            new LocalToolCallExecutor(runtimeTools),
+            documentHandlingResolver);
     TOGGLE_ENABLED.set(true);
     UPLOAD_ENABLED.set(false);
     ConversationStore conversationStore = spy(new InProcessConversationStore());
@@ -508,9 +509,12 @@ class AgentSubProcessRequestHandlerTest {
     final var interruptedMessage =
         toolCallResultMessage(
             toolCallResults.stream()
-                .map(tc ->
-                    ToolCallResult.forCancelledToolCall(
-                        tc.id(), tc.name(), OffsetDateTime.parse("2026-07-02T10:00:00Z")))
+                .map(tc -> {
+                  assertThat(tc.id()).isNotNull();
+                  assertThat(tc.name()).isNotNull();
+                  return ToolCallResult.forCancelledToolCall(
+                      tc.id(), tc.name(), OffsetDateTime.parse("2026-07-02T10:00:00Z"));
+                })
                 .toList());
     mockProceed(interruptedMessage);
 
@@ -551,7 +555,7 @@ class AgentSubProcessRequestHandlerTest {
   void silentlyCompletesJobWhenInputComposerReturnsNoOp() {
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(INITIAL_AGENT_CONTEXT, List.of()));
-    when(agentInputComposer.resolve(any(), any(), any(), any()))
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenReturn(new CompositionResult.Deferred(List.of()));
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
@@ -590,8 +594,14 @@ class AgentSubProcessRequestHandlerTest {
 
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(agentContextWithHistory, List.of(arrivedResult)));
-    when(agentInputComposer.resolve(any(), any(), any(), any()))
-        .thenReturn(new CompositionResult.Deferred(List.of(arrivedResult)));
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
+        .thenReturn(
+            new CompositionResult.Deferred(
+                List.of(
+                    new ToolCallBatch.Entry(
+                        ToolCallResultContent.from(arrivedResult),
+                        ArrivedResultDocuments.none(),
+                        List.of()))));
 
     // when
     final var response = requestHandler.handleRequest(agentExecutionContext);
@@ -606,8 +616,7 @@ class AgentSubProcessRequestHandlerTest {
     final ArgumentCaptor<List<ToolCallResultContent>> resultsCaptor =
         ArgumentCaptor.forClass(List.class);
     verify(agentInstanceClient)
-        .applyToolCallResults(
-            eq(agentExecutionContext), any(), any(), resultsCaptor.capture(), any());
+        .applyToolCallResults(eq(agentExecutionContext), any(), resultsCaptor.capture(), any());
     assertThat(resultsCaptor.getValue()).containsExactly(ToolCallResultContent.from(arrivedResult));
   }
 
@@ -615,7 +624,7 @@ class AgentSubProcessRequestHandlerTest {
   void silentlyCompletesJobWhenInputComposerReturnsNoInput() {
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(INITIAL_AGENT_CONTEXT, List.of()));
-    when(agentInputComposer.resolve(any(), any(), any(), any()))
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenReturn(new CompositionResult.NoInput());
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
@@ -1245,6 +1254,7 @@ class AgentSubProcessRequestHandlerTest {
     verify(agentInstanceClient)
         .applyTurnCompletion(eq(agentExecutionContext), any(), turnCaptor.capture(), any(), any());
     assertThat(turnCaptor.getValue().toolCalls()).isEqualTo(tagged);
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().conversation())
         .isInstanceOfSatisfying(
             InProcessConversationContext.class,
@@ -1282,9 +1292,14 @@ class AgentSubProcessRequestHandlerTest {
             .build();
     final var batch =
         ToolCallBatch.of(List.of(lookupCall, processCall))
-            .withEntries(List.of(ToolCallBatch.Entry.from(processResult)));
-    when(agentInputComposer.resolve(any(), any(), any(), any()))
-        .thenReturn(CompositionResult.Ready.of(context, batch));
+            .withEntries(
+                List.of(
+                    new ToolCallBatch.Entry(
+                        processResult, ArrivedResultDocuments.none(), List.of())));
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
+        .thenReturn(
+            CompositionResult.Ready.of(
+                context, TestDocuments.documentHandlingResolver().resolve(context), batch));
     when(agentInputComposer.assemble(any())).thenReturn(new TurnInput(List.of(USER_MESSAGE)));
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(context, List.of()));
@@ -1499,6 +1514,7 @@ class AgentSubProcessRequestHandlerTest {
     verify(runtimeTools, times(1)).execute(any(), any(), anyList());
     assertThat(chatModelRequestCaptor.getAllValues().get(2).snapshot().messages().getLast())
         .isInstanceOf(ToolCallResultMessage.class);
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().responseMessage()).isEqualTo(doneMessage);
     assertThat(response.responseValue().context().metrics().modelCalls()).isEqualTo(3);
 
@@ -1628,10 +1644,10 @@ class AgentSubProcessRequestHandlerTest {
             ConnectorException.class,
             e -> {
               assertThat(e.getErrorCode())
-                  .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID);
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_NOT_SUPPORTED);
               assertThat(e.getMessage())
                   .isEqualTo(
-                      "Invalid tool 'tool'. Parameter 'attachments': The type 'document' requires an agent instance with document reference support.");
+                      "Invalid tool 'tool'. Parameter 'attachments' takes a document, which requires an agent instance with document reference support.");
             });
 
     verifyNoInteractions(chatModelRegistry, chatModel, agentInputComposer);
@@ -1651,13 +1667,88 @@ class AgentSubProcessRequestHandlerTest {
             ConnectorException.class,
             e -> {
               assertThat(e.getErrorCode())
-                  .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID);
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_DOCUMENT_PARAMETER_NOT_SUPPORTED);
               assertThat(e.getMessage())
                   .isEqualTo(
-                      "Invalid tool 'acme_upload': The tool takes a document, which requires an agent instance with document reference support.");
+                      "Invalid tool 'acme_upload'. Parameter 'doc' takes a document, which requires an agent instance with document reference support.");
             });
 
     verifyNoInteractions(chatModelRegistry, chatModel, agentInputComposer);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"getWeather", "MCP_files___read"})
+  void failsWhenAStoredToolDefinitionHasAnInputSchemaOverTheLimitsBeforeTheModelCall(
+      String toolName) {
+    final var context =
+        INITIAL_AGENT_CONTEXT.withToolDefinitions(
+            List.of(
+                ToolDefinition.builder()
+                    .name(toolName)
+                    .inputSchema(Map.of("type", "object", "description", "a".repeat(262_144)))
+                    .build()));
+    when(agentInitializer.initializeAgent(agentExecutionContext))
+        .thenReturn(new ReadyToConverse(context, List.of()));
+
+    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+              assertThat(e.getMessage())
+                  .isEqualTo(
+                      "The input schema of the tool '%s' is larger than the limit of 262144 bytes as JSON. Reduce the size of the schema."
+                          .formatted(toolName));
+            });
+
+    verifyNoInteractions(chatModelRegistry, chatModel, agentInputComposer);
+  }
+
+  @Test
+  void failsWhenARuntimeToolDefinitionHasAnInputSchemaOverTheLimitsBeforeTheModelCall() {
+    doReturn(
+            List.of(
+                ToolDefinition.runtime(
+                    "acme_large",
+                    null,
+                    Map.of("type", "object", "description", "a".repeat(262_144)))))
+        .when(runtimeTools)
+        .enabledDefinitions(any(), any());
+    when(agentInitializer.initializeAgent(agentExecutionContext))
+        .thenReturn(new ReadyToConverse(INITIAL_AGENT_CONTEXT, List.of()));
+
+    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode())
+                  .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID);
+              assertThat(e.getMessage()).startsWith("The input schema of the tool 'acme_large'");
+            });
+
+    verifyNoInteractions(chatModelRegistry, chatModel, agentInputComposer);
+  }
+
+  @Test
+  void offersNoBuiltInDocumentToolToAnAgentThatDoesNotTrackItsDocuments() {
+    mockSystemPrompt();
+    mockProceed(USER_MESSAGE);
+    when(agentInitializer.initializeAgent(agentExecutionContext))
+        .thenReturn(
+            new ReadyToConverse(
+                INITIAL_AGENT_CONTEXT.withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS)),
+                List.of()));
+    mockChatModelExecution(assistantMessage("done"));
+    mockResponseHandler();
+
+    requestHandler.handleRequest(agentExecutionContext);
+
+    assertThat(toolDefinitionsOfTheAgentInstanceHistory())
+        .filteredOn(tool -> tool.kind() == ToolKind.RUNTIME)
+        .extracting(ToolDefinition::name)
+        .contains("acme_lookup")
+        .doesNotContain(LoadDocumentTool.NAME, ReturnDocumentTool.NAME);
   }
 
   @Test
@@ -1680,6 +1771,7 @@ class AgentSubProcessRequestHandlerTest {
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     verify(chatModel, times(1)).execute(any());
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().toolCalls())
         .containsExactly(ToolCallProcessVariable.from(hiddenCall));
     verify(runtimeTools, never()).execute(any(), any(), anyList());
@@ -1710,6 +1802,7 @@ class AgentSubProcessRequestHandlerTest {
             processCall.withKind(ToolKind.PROCESS),
             rejectedAsUnknown(unknownCall));
     // only the call of the process goes to the process
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().toolCalls())
         .containsExactly(ToolCallProcessVariable.from(processCall));
   }
@@ -1928,6 +2021,7 @@ class AgentSubProcessRequestHandlerTest {
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().documents().all()).isEmpty();
     assertThat(response.responseValue().context().features()).isEmpty();
   }
@@ -1936,13 +2030,25 @@ class AgentSubProcessRequestHandlerTest {
   void persistsAndReportsTheDocumentsFromTheComposedTurn() {
     final var document = createDocument("tool data", "tool.txt");
     mockSystemPrompt();
-    when(agentInputComposer.resolve(any(), any(), any(), any()))
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenReturn(
-            CompositionResult.Ready.of(CONTEXT_WITH_DOCUMENTS, ToolCallBatch.of(List.of())));
+            CompositionResult.Ready.of(
+                CONTEXT_WITH_DOCUMENTS,
+                TestDocuments.documentHandlingResolver().resolve(CONTEXT_WITH_DOCUMENTS),
+                ToolCallBatch.of(List.of())));
+    final var messageWithDocument =
+        UserMessage.builder()
+            .content(
+                List.of(
+                    ObjectContent.objectContent(
+                        new AgentDocumentMarker(
+                                AgentDocumentId.of(document), DocumentDelivery.REFERENCE)
+                            .toMap())))
+            .build();
     when(agentInputComposer.assemble(any()))
         .thenReturn(
             new TurnInput(
-                List.of(USER_MESSAGE),
+                List.of(messageWithDocument),
                 List.of(
                     AgentDocument.of(document, AgentDocumentOrigin.toolCall("search", "call-1")))));
     when(agentInitializer.initializeAgent(agentExecutionContext))
@@ -1952,6 +2058,7 @@ class AgentSubProcessRequestHandlerTest {
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
+    assertThat(response.responseValue()).isNotNull();
     final var context = response.responseValue().context();
     assertThat(context.documents().all())
         .singleElement()
@@ -1962,13 +2069,18 @@ class AgentSubProcessRequestHandlerTest {
         });
     assertThat(response.variables().get("agentContext")).isEqualTo(context);
 
-    // the agent instance history is written with the agent documents of the turn
-    final var startDocuments = ArgumentCaptor.forClass(HistoryDocuments.class);
+    // the agent instance history view is rendered with the agent documents of the turn
+    @SuppressWarnings("unchecked")
+    final ArgumentCaptor<List<Message>> startView = ArgumentCaptor.forClass(List.class);
     verify(agentInstanceClient)
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), startDocuments.capture(), any(), any(), any());
-    assertThat(trackedDocuments(startDocuments.getValue()).find(AgentDocumentId.of(document)))
-        .isPresent();
+            eq(agentExecutionContext), any(), any(), startView.capture(), any(), any(), any());
+    assertThat(((UserMessage) startView.getValue().getFirst()).content())
+        .filteredOn(DocumentContent.class::isInstance)
+        .singleElement()
+        .satisfies(block ->
+            assertThat(AgentDocumentId.of(((DocumentContent) block).document()))
+                .isEqualTo(AgentDocumentId.of(document)));
   }
 
   @Test
@@ -2002,8 +2114,10 @@ class AgentSubProcessRequestHandlerTest {
         new ExternalDocument("https://example.com/report.pdf", "report.pdf", u -> null);
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(CONTEXT_WITH_DOCUMENTS, List.of()));
-    when(agentInputComposer.resolve(any(), any(), any(), any()))
-        .thenThrow(UnsupportedDocumentReferenceException.inUserPrompt(external));
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
+        .thenAnswer(invocation ->
+            AgentDocument.ingest(
+                List.of(external), AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
 
     assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
         .isInstanceOfSatisfying(
@@ -2019,8 +2133,12 @@ class AgentSubProcessRequestHandlerTest {
 
   private String failureCodeOfRegistering(AgentContext context, Document document) {
     reset(agentInitializer, agentInputComposer);
-    when(agentInputComposer.resolve(any(), any(), any(), any()))
-        .thenReturn(CompositionResult.Ready.of(context, ToolCallBatch.of(List.of())));
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
+        .thenReturn(
+            CompositionResult.Ready.of(
+                context,
+                TestDocuments.documentHandlingResolver().resolve(context),
+                ToolCallBatch.of(List.of())));
     // the agent document of a reference of an unsupported type cannot be created
     when(agentInputComposer.assemble(any()))
         .thenAnswer(invocation ->
@@ -2062,6 +2180,7 @@ class AgentSubProcessRequestHandlerTest {
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     // the document is registered with the call that returned it
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().documents().all())
         .singleElement()
         .satisfies(entry -> {
@@ -2080,13 +2199,24 @@ class AgentSubProcessRequestHandlerTest {
                         TextContent.textContent("Created the report."),
                         TextContent.textContent(TestDocuments.handleText(NEW_REPORT))));
 
-    // the history of the second round is written with the agent documents that holds the document
-    final var startDocuments = ArgumentCaptor.forClass(HistoryDocuments.class);
+    // the history view of the second round is rendered with the agent documents that hold the
+    // document
+    @SuppressWarnings("unchecked")
+    final ArgumentCaptor<List<Message>> startViews = ArgumentCaptor.forClass(List.class);
     verify(agentInstanceClient, times(2))
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), startDocuments.capture(), any(), any(), any());
-    assertThat(trackedDocuments(startDocuments.getAllValues().get(0)).all()).isEmpty();
-    assertThat(trackedDocuments(startDocuments.getAllValues().get(1)).all()).hasSize(1);
+            eq(agentExecutionContext), any(), any(), startViews.capture(), any(), any(), any());
+    assertThat(startViews.getAllValues().get(0)).containsExactly(USER_MESSAGE);
+    assertThat(
+            ((ToolCallResultMessage) startViews.getAllValues().get(1).getFirst())
+                .results()
+                .getFirst()
+                .content())
+        .filteredOn(DocumentContent.class::isInstance)
+        .singleElement()
+        .satisfies(block ->
+            assertThat(AgentDocumentId.of(((DocumentContent) block).document()))
+                .isEqualTo(AgentDocumentId.of(NEW_REPORT)));
   }
 
   @Test
@@ -2167,10 +2297,7 @@ class AgentSubProcessRequestHandlerTest {
                   assertThat(message.results().getFirst().content())
                       .containsExactly(
                           TextContent.textContent("Loaded the document."),
-                          TextContent.textContent(
-                              "The content of known.txt ("
-                                  + AgentDocumentId.of(KNOWN_DOCUMENT).value()
-                                  + ") follows in the next message.")));
+                          TextContent.textContent(TestDocuments.handleText(KNOWN_DOCUMENT))));
       assertContentMessageOf(messages.getLast(), KNOWN_DOCUMENT);
     }
   }
@@ -2197,6 +2324,7 @@ class AgentSubProcessRequestHandlerTest {
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().documents().all()).isEmpty();
     assertThat(chatModelRequestCaptor.getAllValues().get(1).snapshot().messages().getLast())
         .isInstanceOfSatisfying(
@@ -2228,7 +2356,9 @@ class AgentSubProcessRequestHandlerTest {
           .execute(any());
       mockResponseHandler();
 
-      runs.add(requestHandler.handleRequest(agentExecutionContext).responseValue().context());
+      final var responseValue = requestHandler.handleRequest(agentExecutionContext).responseValue();
+      assertThat(responseValue).isNotNull();
+      runs.add(responseValue.context());
     }
 
     assertThat(runs.get(0).documents().all()).hasSize(1);
@@ -2282,10 +2412,6 @@ class AgentSubProcessRequestHandlerTest {
         .containsExactly(TextContent.textContent("documents: 1"));
   }
 
-  private static AgentDocuments trackedDocuments(HistoryDocuments documents) {
-    return ((DocumentHandling.Tracked) documents.handling()).documents();
-  }
-
   private List<ToolDefinition> toolDefinitionsOfTheAgentInstanceHistory() {
     final var configurationCaptor = ArgumentCaptor.forClass(AgentConfiguration.class);
     verify(agentInstanceClient)
@@ -2308,6 +2434,7 @@ class AgentSubProcessRequestHandlerTest {
 
     assertThat(chatModelRequestCaptor.getValue().snapshot().toolDefinitions())
         .containsExactlyElementsOf(TOOL_DEFINITIONS);
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().features()).isEmpty();
   }
 
@@ -2337,6 +2464,7 @@ class AgentSubProcessRequestHandlerTest {
 
     verify(chatModel, times(2)).execute(any());
     verify(runtimeTools, never()).execute(any(), any(), anyList());
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().toolCalls()).isEmpty();
     assertThat(chatModelRequestCaptor.getAllValues().get(1).snapshot().messages().getLast())
         .isInstanceOfSatisfying(
@@ -2377,6 +2505,7 @@ class AgentSubProcessRequestHandlerTest {
     assertThat(turnCaptor.getValue().toolCalls())
         .containsExactly(rejectedAsUnknown(unknownCall), processCall.withKind(ToolKind.PROCESS));
     // only the call of the process goes to the process
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().toolCalls())
         .containsExactly(ToolCallProcessVariable.from(processCall));
     verify(runtimeTools, never()).execute(any(), any(), anyList());
@@ -2599,7 +2728,7 @@ class AgentSubProcessRequestHandlerTest {
         .thenReturn(new ReadyToConverse(CONTEXT_WITH_DOCUMENTS, List.of()));
 
     final var getCall =
-        new ToolCall("call-1", LoadDocumentTool.NAME, Map.of("id", docHandle(documentId)));
+        new ToolCall("call-1", LoadDocumentTool.NAME, Map.of("document", docHandle(documentId)));
     final var firstMessage = AssistantMessage.builder().toolCalls(List.of(getCall)).build();
     final var secondMessage = assistantMessage("done");
     final var metrics = new AgentMetrics(1, new TokenUsage(10, 20), 1);
@@ -2647,37 +2776,47 @@ class AgentSubProcessRequestHandlerTest {
                       assertThat(result.id()).isEqualTo("call-1");
                       assertThat(result.content())
                           .containsExactly(
-                              TextContent.textContent(
-                                  "The content of report.txt (%s) follows in the next message."
-                                      .formatted(documentId.value())));
+                              TextContent.textContent("The content of the document follows."),
+                              TextContent.textContent(TestDocuments.handleText(document)));
                     }));
     assertContentMessageOf(secondRequestMessages.getLast(), document);
 
-    // the stored conversation keeps the follow-up message as the document reference with the
-    // delivery content only
+    // the stored conversation keeps the request for the content as the marker of the document
+    // with the delivery content in the tool result, and no message with the content
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().conversation())
         .isInstanceOfSatisfying(
             InProcessConversationContext.class,
             c -> {
-              assertThat(c.messages()).hasSize(6);
-              assertThat(c.messages().get(3)).isInstanceOf(ToolCallResultMessage.class);
-              assertThat(c.messages().get(4))
+              assertThat(c.messages()).hasSize(5);
+              assertThat(c.messages().get(3))
                   .isInstanceOfSatisfying(
-                      UserMessage.class,
+                      ToolCallResultMessage.class,
                       message ->
-                          assertThat(message.content())
+                          assertThat(message.results().getFirst().content())
                               .containsExactly(
-                                  TextContent.textContent(
-                                      ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE),
-                                  AgentDocumentContent.of(documentId)
-                                      .withDelivery(DocumentDelivery.CONTENT)));
+                                  TextContent.textContent("The content of the document follows."),
+                                  ObjectContent.objectContent(
+                                      new AgentDocumentMarker(documentId, DocumentDelivery.CONTENT)
+                                          .toMap())));
             });
 
-    // the round reports both messages as input of its turn
+    // the round reports the tool result and the derived message with the content as its input
+    @SuppressWarnings("unchecked")
+    final ArgumentCaptor<List<Message>> viewCaptor = ArgumentCaptor.forClass(List.class);
     verify(agentInstanceClient, times(2))
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), any(), turnCaptor.capture(), any(), any());
+            eq(agentExecutionContext),
+            any(),
+            any(),
+            viewCaptor.capture(),
+            turnCaptor.capture(),
+            any(),
+            any());
     assertThat(turnCaptor.getAllValues().get(1).inputMessages())
+        .singleElement()
+        .isInstanceOf(ToolCallResultMessage.class);
+    assertThat(viewCaptor.getAllValues().get(1))
         .hasSize(2)
         .satisfiesExactly(
             first -> assertThat(first).isInstanceOf(ToolCallResultMessage.class),
@@ -2691,11 +2830,18 @@ class AgentSubProcessRequestHandlerTest {
     final var knowing =
         CONTEXT_WITH_DOCUMENTS.withDocuments(
             AgentDocuments.empty()
-                .register(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)));
+                .register(
+                    List.of(
+                        AgentDocument.of(
+                            document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
 
     final var run =
         runMixedBatchInTwoJobs(
-            LoadDocumentTool.NAME, Map.of("id", docHandle(documentId)), knowing, "Sunny", () -> {});
+            LoadDocumentTool.NAME,
+            Map.of("document", docHandle(documentId)),
+            knowing,
+            "Sunny",
+            () -> {});
 
     // the model reads the results of both calls in call order and then the content, exactly as
     // for a message that calls runtime tools only
@@ -2711,7 +2857,7 @@ class AgentSubProcessRequestHandlerTest {
   }
 
   @Test
-  void appliesTheResponseDocumentOfARuntimeToolRoundToTheAgentContextOfTheSameJob() {
+  void addsTheResponseDocumentOfARuntimeToolRoundToTheAgentContextOfTheSameJob() {
     final var selection =
         new ResponseDocumentSelection("report", AgentDocumentId.of(KNOWN_DOCUMENT), "The report");
     mockSystemPrompt();
@@ -2732,6 +2878,7 @@ class AgentSubProcessRequestHandlerTest {
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     verify(chatModel, times(2)).execute(any());
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().responseDocuments()).containsExactly(selection);
     // the result the model reads is the text of the tool, whatever the effect
     assertThat(chatModelRequestCaptor.getAllValues().get(1).snapshot().messages().getLast())
@@ -2743,7 +2890,7 @@ class AgentSubProcessRequestHandlerTest {
   }
 
   @Test
-  void appliesTheResponseDocumentOfAMixedBatchToTheAgentContextOfTheTurnThatFollowsTheProcess() {
+  void addsTheResponseDocumentOfAMixedBatchToTheAgentContextOfTheTurnThatFollowsTheProcess() {
     final var run =
         runMixedBatchInTwoJobs(
             "acme_select_document", CONTEXT_KNOWING_A_DOCUMENT, "Sunny", () -> {});
@@ -2798,6 +2945,7 @@ class AgentSubProcessRequestHandlerTest {
             "acme_select_document",
             ReturnDocumentTool.NAME,
             LoadDocumentTool.NAME);
+    assertThat(response.responseValue()).isNotNull();
     final var context = response.responseValue().context();
     assertThat(context.toolDefinitions())
         .extracting(ToolDefinition::name)
@@ -2839,6 +2987,7 @@ class AgentSubProcessRequestHandlerTest {
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     verify(chatModel, times(2)).execute(any());
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().responseDocuments()).isEmpty();
     assertThat(chatModelRequestCaptor.getAllValues().get(1).snapshot().messages().getLast())
         .isInstanceOfSatisfying(
@@ -2871,6 +3020,7 @@ class AgentSubProcessRequestHandlerTest {
     // no extra model call: only the call of the process is handed out, and the call of the
     // built-in tool runs when the results of the process arrived
     verify(chatModel, times(1)).execute(any());
+    assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().toolCalls())
         .containsExactly(ToolCallProcessVariable.from(processCall));
     assertThat(response.responseValue().context().responseDocuments()).isEmpty();
@@ -2934,17 +3084,12 @@ class AgentSubProcessRequestHandlerTest {
             UserMessage.class,
             userMessage -> {
               assertThat(userMessage.metadata())
-                  .isEqualTo(
-                      Map.of(
-                          "timestamp",
-                          userMessage.metadata().get("timestamp"),
-                          UserMessage.METADATA_TOOL_CALL_DOCUMENTS,
-                          true));
+                  .isEqualTo(Map.of(UserMessage.METADATA_TOOL_CALL_DOCUMENTS, true));
               assertThat(userMessage.content()).hasSize(3);
               assertThat(userMessage.content().get(0))
                   .isEqualTo(
                       TextContent.textContent(
-                          ToolCallResultsInputBuilder.DOCUMENT_CONTENT_PREAMBLE));
+                          "Content of the documents from the tool results above (added by the system):"));
               assertThat(userMessage.content().get(1))
                   .isInstanceOfSatisfying(
                       TextContent.class,
@@ -3038,6 +3183,7 @@ class AgentSubProcessRequestHandlerTest {
                             .id("call-1")
                             .name("upload")
                             .content(List.of(TextContent.textContent(BOGUS_DOCUMENT)))
+                            .error(true)
                             .build(),
                         ToolCallResultContent.builder()
                             .id("call-2")
@@ -3098,12 +3244,16 @@ class AgentSubProcessRequestHandlerTest {
         .thenAnswer(i -> i.getArgument(1));
     final var realComposer =
         new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers, resultsInputBuilder, TestDocuments.objectHandleRenderer());
+            gatewayToolHandlers, new ToolCallResultsInputBuilder());
     lenient()
-        .when(agentInputComposer.resolve(any(), any(), any(), any()))
+        .when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenAnswer(i ->
             realComposer.resolve(
-                i.getArgument(0), i.getArgument(1), i.getArgument(2), i.getArgument(3)));
+                i.getArgument(0),
+                i.getArgument(1),
+                i.getArgument(2),
+                i.getArgument(3),
+                i.getArgument(4)));
     lenient()
         .when(agentInputComposer.assemble(any()))
         .thenAnswer(i -> realComposer.assemble(i.getArgument(0)));
@@ -3183,6 +3333,7 @@ class AgentSubProcessRequestHandlerTest {
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(initialContext, List.of()));
     final var firstJob = requestHandler.handleRequest(agentExecutionContext);
+    assertThat(firstJob.responseValue()).isNotNull();
     assertThat(firstJob.responseValue().toolCalls())
         .extracting(call -> call.metadata().id())
         .containsExactly(processCall.id());
@@ -3200,6 +3351,7 @@ class AgentSubProcessRequestHandlerTest {
         .thenReturn(
             new ReadyToConverse(firstJob.responseValue().context(), List.of(arrivedResult)));
     final var secondJob = requestHandler.handleRequest(agentExecutionContext);
+    assertThat(secondJob.responseValue()).isNotNull();
 
     return new MixedBatchRun(
         chatModelRequestCaptor.getAllValues(), secondJob.responseValue().context());
@@ -3210,7 +3362,7 @@ class AgentSubProcessRequestHandlerTest {
   }
 
   private static Map<String, Object> docHandle(AgentDocumentId documentId) {
-    return Map.of("type", "camunda.agenticai.document", "id", documentId.value());
+    return Map.of("type", "camunda.agenticai.documentHandle", "id", documentId.value());
   }
 
   private void mockProceedWithDocument(Document document) {
@@ -3230,15 +3382,21 @@ class AgentSubProcessRequestHandlerTest {
     // stubbed with doAnswer so that a test can stub the composer more than once
     doAnswer(invocation ->
             CompositionResult.Ready.of(
-                invocation.getArgument(1, AgentContext.class), ToolCallBatch.of(List.of())))
+                invocation.getArgument(1, AgentContext.class),
+                invocation.getArgument(2, DocumentHandling.class),
+                ToolCallBatch.of(List.of())))
         .when(agentInputComposer)
-        .resolve(any(), any(), any(), any());
+        .resolve(any(), any(), any(), any(), any());
     lenient()
         .doAnswer(invocation -> {
           final var ready = invocation.getArgument(0, CompositionResult.Ready.class);
           return ready.toolCallBatch().toolCalls().isEmpty()
               ? firstTurnInput
-              : resultsInputBuilder.build(ready.agentContext(), ready.toolCallBatch());
+              : new ToolCallResultsInputBuilder()
+                  .toolCallResultsInput(
+                      ready.agentContext().documents(),
+                      ready.toolCallBatch(),
+                      ready.documentHandling());
         })
         .when(agentInputComposer)
         .assemble(any());
@@ -3250,6 +3408,7 @@ class AgentSubProcessRequestHandlerTest {
           final var conversation = i.getArgument(0, AgentConversation.class);
           final var lastTurn = conversation.lastTurn().orElseThrow();
           final var assistantMessage = lastTurn.assistantMessage();
+          assertThat(assistantMessage).isNotNull();
           final var toolCalls =
               lastTurn.processToolCalls().stream().map(ToolCallProcessVariable::from).toList();
           return AgentResponse.builder()
@@ -3261,7 +3420,7 @@ class AgentSubProcessRequestHandlerTest {
         });
   }
 
-  private static String textOf(AssistantMessage assistantMessage) {
+  private static @Nullable String textOf(AssistantMessage assistantMessage) {
     if (assistantMessage.content() == null) {
       return null;
     }
@@ -3322,6 +3481,7 @@ class AgentSubProcessRequestHandlerTest {
                     .id(callId)
                     .name(toolName)
                     .content(List.of(TextContent.textContent(text)))
+                    .error(true)
                     .build()))
         .build();
   }
@@ -3363,14 +3523,14 @@ class AgentSubProcessRequestHandlerTest {
   private static final String BOGUS_DOCUMENT = noDocumentsRejection("doc");
 
   private static String noDocumentsRejection(String path) {
-    return ("Parameter '%s' takes a document, but the conversation has no documents. Do not pass a"
-            + " document.")
+    return ("Parameter '%s' takes a document, but no document is known yet. Pass a handle after a"
+            + " tool result or the user message gave you one.")
         .formatted(path);
   }
 
   private static String mustBeHandleRejection(String path) {
     return ("Parameter '%s' must be the handle of a document from the conversation: a JSON object"
-            + " such as {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.")
+            + " such as {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
         .formatted(path);
   }
 

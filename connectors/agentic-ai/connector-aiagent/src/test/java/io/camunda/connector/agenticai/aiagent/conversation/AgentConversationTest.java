@@ -8,9 +8,9 @@ package io.camunda.connector.agenticai.aiagent.conversation;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.*;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.*;
 
-import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -21,6 +21,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentMetrics.TokenUsage;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
@@ -28,8 +29,8 @@ import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSel
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -40,15 +41,14 @@ import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocum
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 
 class AgentConversationTest {
-
-  private static final DocumentExpander DOCUMENT_EXPANDER = TestDocuments.documentExpander();
 
   private static final AgentContext BASE_CONTEXT =
       AgentContext.builder()
@@ -58,7 +58,8 @@ class AgentConversationTest {
           .build();
 
   private static final AgentConfiguration CONFIG =
-      new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null)
+      new AgentConfiguration(
+              TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null)
           .withToolDefinitions(TOOL_DEFINITIONS);
 
   private static final SystemMessage SYSTEM_MESSAGE = systemMessage("sys");
@@ -183,11 +184,9 @@ class AgentConversationTest {
   }
 
   private static List<Message> windowedForTheModel(AgentConversation conv, int size) {
-    return DOCUMENT_EXPANDER
-        .expand(
-            conv.window(size),
-            conv.persistedContext().documentHandling(),
-            TestDocuments.documentFactory())
+    return TestDocuments.documentHandlingResolver()
+        .resolve(conv.persistedContext())
+        .forModel(conv.window(size), conv.persistedContext(), TestDocuments.documentFactory())
         .messages();
   }
 
@@ -300,7 +299,7 @@ class AgentConversationTest {
   }
 
   @Test
-  void window_expandsDocumentBlocksFromTheAgentDocumentsAndLeavesTheStoredMessagesAlone() {
+  void window_expandsDocumentMarkersFromTheAgentDocumentsAndLeavesTheStoredMessagesAlone() {
     var document =
         new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
             .create(
@@ -311,8 +310,9 @@ class AgentConversationTest {
     var entry =
         AgentDocument.of(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
     var reference =
-        AgentDocumentContent.of(AgentDocumentId.of(document))
-            .withDelivery(DocumentDelivery.CONTENT);
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.CONTENT)
+                .toMap());
     var storedMessage =
         UserMessage.builder().content(List.of(textContent("see"), reference)).build();
     var conv =
@@ -336,8 +336,7 @@ class AgentConversationTest {
                   .containsExactly(
                       textContent("see"),
                       textContent(
-                          TestDocuments.handleText(
-                              AgentDocuments.of(List.of(entry)), reference.id())));
+                          TestDocuments.handleText(AgentDocuments.of(List.of(entry)), entry.id())));
               assertThat(expanded.content().get(2))
                   .isInstanceOfSatisfying(
                       DocumentContent.class,
@@ -354,7 +353,7 @@ class AgentConversationTest {
   }
 
   @Test
-  void window_expandsABlockWithReferenceDeliveryToItsHandleWithoutContent() {
+  void window_expandsAMarkerWithReferenceDeliveryToItsHandleWithoutContent() {
     var document =
         new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
             .create(
@@ -364,7 +363,10 @@ class AgentConversationTest {
                     .build());
     var entry =
         AgentDocument.of(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
-    var reference = AgentDocumentContent.of(AgentDocumentId.of(document));
+    var reference =
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.REFERENCE)
+                .toMap());
     var storedMessage =
         UserMessage.builder().content(List.of(textContent("see"), reference)).build();
     var conv =
@@ -387,8 +389,7 @@ class AgentConversationTest {
                   .containsExactly(
                       textContent("see"),
                       textContent(
-                          TestDocuments.handleText(
-                              AgentDocuments.of(List.of(entry)), reference.id())));
+                          TestDocuments.handleText(AgentDocuments.of(List.of(entry)), entry.id())));
             });
     assertThat(storedMessage.content()).containsExactly(textContent("see"), reference);
   }
@@ -409,8 +410,9 @@ class AgentConversationTest {
         withContent.withContent(
             List.of(
                 textContent("see"),
-                AgentDocumentContent.of(AgentDocumentId.of(document))
-                    .withDelivery(DocumentDelivery.CONTENT)));
+                ObjectContent.objectContent(
+                    new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.CONTENT)
+                        .toMap())));
     var conv =
         AgentConversation.rehydrate(
             CONFIG,
@@ -487,6 +489,7 @@ class AgentConversationTest {
             .ingest(assistantMessage("hello"), AgentMetrics.empty());
 
     var ctx = conv.toAgentContext();
+    assertThat(ctx.metadata()).isNotNull();
     assertThat(ctx.metadata().lastIterationKey()).isEqualTo(1);
   }
 
@@ -508,6 +511,7 @@ class AgentConversationTest {
 
     assertThat(conv.currentTurn().assistantMessage()).isNull();
     var ctx = conv.toAgentContext();
+    assertThat(ctx.metadata()).isNotNull();
     assertThat(ctx.metadata().lastIterationKey()).isEqualTo(4);
   }
 
@@ -531,6 +535,7 @@ class AgentConversationTest {
             .ingest(assistantMessage("round two"), AgentMetrics.empty());
 
     var ctx = conv.toAgentContext();
+    assertThat(ctx.metadata()).isNotNull();
     assertThat(ctx.metadata().configurationFingerprintHistory())
         .containsEntry(2, CONFIG.fingerprint());
   }
@@ -629,10 +634,10 @@ class AgentConversationTest {
   void nextRuntimeToolRound_closesTheTurnAndOpensAPendingTurnCarryingTheToolResults() {
     var results = toolCallResultMessage(TOOL_CALL_RESULTS);
     var firstRound = new AgentMetrics(1, new TokenUsage(10, 20), 2);
-    var conv =
+    var ingested =
         rehydrate(List.of(), List.of(userMessage("hi")))
-            .ingest(assistantMessage("calling", TOOL_CALLS), firstRound)
-            .nextRuntimeToolRound(List.of(results), UnaryOperator.identity());
+            .ingest(assistantMessage("calling", TOOL_CALLS), firstRound);
+    var conv = ingested.nextRuntimeToolRound(List.of(results), ingested.persistedContext());
 
     assertThat(conv.currentTurn().iterationKey()).isEqualTo(2);
     assertThat(conv.currentTurn().inputMessages()).containsExactly(results);
@@ -645,10 +650,11 @@ class AgentConversationTest {
   void nextRuntimeToolRound_carriesTheFollowUpMessagesAfterTheToolResults() {
     var results = toolCallResultMessage(TOOL_CALL_RESULTS);
     var followUp = userMessage("loaded");
-    var conv =
+    var ingested =
         rehydrate(List.of(), List.of(userMessage("hi")))
-            .ingest(assistantMessage("calling", TOOL_CALLS), AgentMetrics.empty())
-            .nextRuntimeToolRound(List.of(results, followUp), UnaryOperator.identity());
+            .ingest(assistantMessage("calling", TOOL_CALLS), AgentMetrics.empty());
+    var conv =
+        ingested.nextRuntimeToolRound(List.of(results, followUp), ingested.persistedContext());
 
     assertThat(conv.currentTurn().inputMessages()).containsExactly(results, followUp);
   }
@@ -659,7 +665,7 @@ class AgentConversationTest {
 
     assertThatThrownBy(() ->
             conv.nextRuntimeToolRound(
-                List.of(toolCallResultMessage(TOOL_CALL_RESULTS)), UnaryOperator.identity()))
+                List.of(toolCallResultMessage(TOOL_CALL_RESULTS)), conv.persistedContext()))
         .isInstanceOf(IllegalStateException.class);
   }
 
@@ -667,10 +673,9 @@ class AgentConversationTest {
   void nextRuntimeToolRound_keepsTheAssistantAndItsResultsPairableInTheWindow() {
     var results = toolCallResultMessage(TOOL_CALL_RESULTS);
     var calling = assistantMessage("calling", TOOL_CALLS);
-    var conv =
-        rehydrate(List.of(), List.of(userMessage("hi")))
-            .ingest(calling, AgentMetrics.empty())
-            .nextRuntimeToolRound(List.of(results), UnaryOperator.identity());
+    var ingested =
+        rehydrate(List.of(), List.of(userMessage("hi"))).ingest(calling, AgentMetrics.empty());
+    var conv = ingested.nextRuntimeToolRound(List.of(results), ingested.persistedContext());
 
     assertThat(conv.allMessages()).containsSubsequence(calling, results);
     // system message + user + assistant + results; evicting the assistant evicts its results
@@ -684,16 +689,17 @@ class AgentConversationTest {
         toolCallResultMessage(
             List.of(
                 ToolCallResult.forCancelledToolCall(
-                    "abcdef", "getWeather", java.time.OffsetDateTime.now()),
+                    "abcdef", "getWeather", OffsetDateTime.now(ZoneId.systemDefault())),
                 ToolCallResult.forCancelledToolCall(
-                    "fedcba", "getDateTime", java.time.OffsetDateTime.now())));
-    var conv =
+                    "fedcba", "getDateTime", OffsetDateTime.now(ZoneId.systemDefault()))));
+    var ingested =
         rehydrate(
                 List.of(userMessage("hi"), assistantMessage("calling", TOOL_CALLS)),
                 List.of(interrupted))
-            .ingest(assistantMessage("calling again", TOOL_CALLS), AgentMetrics.empty())
-            .nextRuntimeToolRound(
-                List.of(toolCallResultMessage(TOOL_CALL_RESULTS)), UnaryOperator.identity());
+            .ingest(assistantMessage("calling again", TOOL_CALLS), AgentMetrics.empty());
+    var conv =
+        ingested.nextRuntimeToolRound(
+            List.of(toolCallResultMessage(TOOL_CALL_RESULTS)), ingested.persistedContext());
 
     assertThat(conv.currentTurn().hasInterruptedToolCallResults()).isFalse();
     assertThat(conv.hasInterruptedToolCallResultsInInvocation()).isTrue();
@@ -705,9 +711,9 @@ class AgentConversationTest {
         toolCallResultMessage(
             List.of(
                 ToolCallResult.forCancelledToolCall(
-                    "abcdef", "getWeather", java.time.OffsetDateTime.now()),
+                    "abcdef", "getWeather", OffsetDateTime.now(ZoneId.systemDefault())),
                 ToolCallResult.forCancelledToolCall(
-                    "fedcba", "getDateTime", java.time.OffsetDateTime.now())));
+                    "fedcba", "getDateTime", OffsetDateTime.now(ZoneId.systemDefault()))));
     var conv =
         rehydrate(
             List.of(
@@ -743,12 +749,7 @@ class AgentConversationTest {
             .withProperty("note", "x");
 
     var next =
-        conv.nextRuntimeToolRound(
-            List.of(toolCallResultMessage(TOOL_CALL_RESULTS)),
-            persisted ->
-                persisted
-                    .withDocuments(AgentDocuments.of(List.of(entry)))
-                    .withProperty("note", "x"));
+        conv.nextRuntimeToolRound(List.of(toolCallResultMessage(TOOL_CALL_RESULTS)), context);
 
     assertThat(conv.persistedContext().documents()).isEqualTo(AgentDocuments.empty());
     assertThat(next.persistedContext()).isEqualTo(context);
@@ -768,7 +769,7 @@ class AgentConversationTest {
     var next =
         conv.nextRuntimeToolRound(
             List.of(toolCallResultMessage(TOOL_CALL_RESULTS)),
-            persisted -> persisted.withResponseDocument(selection));
+            conv.persistedContext().withResponseDocument(selection));
 
     assertThat(conv.persistedContext().responseDocuments()).isEmpty();
     assertThat(next.persistedContext().responseDocuments()).containsExactly(selection);
