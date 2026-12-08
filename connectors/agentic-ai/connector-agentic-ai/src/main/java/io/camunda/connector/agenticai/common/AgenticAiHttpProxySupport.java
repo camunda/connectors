@@ -49,8 +49,8 @@ public class AgenticAiHttpProxySupport {
    * a pre-built HTTP client). The checks run in this order:
    *
    * <ol>
-   *   <li>A non-proxy host gets {@link Proxy#NO_PROXY}, a direct connection, whether or not a
-   *       connector proxy is configured.
+   *   <li>A non-proxy host, matched in lower case, gets {@link Proxy#NO_PROXY}, a direct
+   *       connection, whether or not a connector proxy is configured.
    *   <li>Otherwise, the connector proxy of the target scheme. A target without a scheme uses the
    *       https proxy.
    *   <li>Otherwise, empty.
@@ -61,7 +61,7 @@ public class AgenticAiHttpProxySupport {
         Optional.ofNullable(target.getScheme()).orElse(ProxyConfiguration.SCHEME_HTTPS);
     final var host = target.getHost();
 
-    if (host != null && NonProxyHosts.isNonProxyHost(host)) {
+    if (host != null && NonProxyHosts.isNonProxyHost(host.toLowerCase(Locale.ROOT))) {
       LOG.debug("Skipping proxy for non-proxy host [{}]", host);
       return Optional.of(new OkHttpProxy(Proxy.NO_PROXY, null, null));
     }
