@@ -117,8 +117,8 @@ returns no output. The connector still reads the requested outputs after the sto
 `PT4M`. `result.timeout` holds the applied duration in normalized ISO 8601 form. For example, 60 seconds is `PT1M`. If the
 connector cuts an output to 30,000 characters, it sets `truncated: true`.
 
-Sometimes the SDK cannot read the output of a task. The result has the same shape, but the connector does not stop the
-command. The result is a normal `ok` result. It has an empty `output`, `truncated: true`, and `exitCode: null`. The
+Sometimes the SDK cannot read the output of a task. The connector then does not stop the command. The result is a normal
+`ok` result with the same shape. It has an empty `output`, `truncated: true`, and `exitCode: null`. The
 connector still reads the requested outputs (see [Measured AgentCore behavior](#measured-agentcore-behavior)).
 
 The reasons for the 8 MiB bound are in
@@ -273,6 +273,7 @@ The agent changes the call and the result between the model view and the connect
   `requestKey` in the arguments of the model.
 - On the result, the agent removes `status` and `handle`. It keeps the handle in the agent context. It replaces each
   reference in `outputs[].document` with a document handle. An error result keeps only `error`.
+  The agent replaces the message of a `SANDBOX_GONE` error with the replaced-sandbox notice (see below).
 - The agent makes some error results itself. Examples are the rejection of a later command call in a turn and an unknown
   document handle. These results have no connector result shape. No job runs for them.
 
@@ -299,6 +300,9 @@ create it again under its request key. In both cases the call returns `SANDBOX_G
 ```
 
 The connector never creates a sandbox for a handle that is gone.
+
+The model does not get this message. The agent replaces it with the replaced-sandbox notice: "A new, empty sandbox
+replaces the old one. The earlier files are lost. Upload the documents again. The call did not run."
 
 In the measurement, a create with a used request key returned the ended session. This was true after a stop and after an
 expiry. AgentCore documents no window for this (see
@@ -392,9 +396,9 @@ path whose parent folder does not exist (see [Measured AgentCore behavior](#meas
 does not recognize other AgentCore rejections of a path. They raise an incident (see
 [Path rejections by AgentCore](../adr/024-sandbox-protocol-and-lifecycle.md#follow-up)).
 
-The connector MUST learn the size of each output before it reads the output (see
+The connector MUST find the size of each output before it reads the output (see
 [Output size before read](../adr/024-sandbox-protocol-and-lifecycle.md#follow-up)). For a file larger than 8 MiB, it returns
-the per-output `DOCUMENT_TOO_LARGE` and does not read the file. Thus the read does not reach the parser limit of the SDK.
+the per-output `DOCUMENT_TOO_LARGE` and does not read the file. So the read stays below the parser limit of the SDK.
 The check uses the size at the time of the check. A file can grow after the check. If a read still fails on the parser
 limit of the SDK, the connector returns the per-output `DOCUMENT_TOO_LARGE`. The session stays ready (measured).
 

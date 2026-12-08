@@ -115,7 +115,7 @@ file content. 8 MiB is below that value with margin.
 
 ### D2: Fixed lifetime and one sandbox per request key
 
-An AgentCore session ends after its session timeout. The count starts at its creation. AgentCore has no idle timeout.
+An AgentCore session ends after its session timeout. The count starts when the session is created. AgentCore has no idle timeout.
 Thus use of the sandbox does not extend its life. The call after the end returns `SANDBOX_GONE` with the handle.
 
 In the measurement, AgentCore returned the ended session for a client token that an ended session used. This was true
@@ -163,21 +163,21 @@ error code and the message. Thus a change of text shows up as an incident. It do
 ## Follow-up
 
 * **Custom interpreters.** The help text of the template warns about the execution role and the network mode of a custom
-  interpreter. The connector does not enforce either. A check of the network mode and of the role at the start of a
-  session closes this. It needs a decision on which modes and roles the connector accepts.
+  interpreter. The connector does not enforce either. This follow-up closes when the connector checks the network mode and
+  the role at the start of a session. It needs a decision on which modes and roles the connector accepts.
 * **Token lifetime.** AgentCore documents no window for how long an ended session answers to its client token. A create
   under a used key can come after any pause. The gap is the time between turns. The measurement covers a stop and an
-  expiry in one test run. A measurement that creates a session under the token of a session that ended at least 8 hours
-  before closes this. 8 hours is the longest session lifetime. A window that AWS documents also closes this.
+  expiry in one test run. This follow-up closes when a measurement creates a session under the token of a session that
+  ended at least 8 hours before. 8 hours is the longest session lifetime. It also closes when AWS documents a window.
 * **Output size before read.** The AgentCore call that reports the size of an output before the read is not measured yet.
-  A measurement of the size that the listing or a stat in the sandbox reports closes this.
+  This follow-up closes when a measurement shows the size that the listing or a stat in the sandbox reports.
 * **Termination with the final response.** This ADR documents a modeled termination step. A later option is that the agent
-  ends the sandbox with its final response. Usage data that shows the modeled step is not enough closes this.
+  ends the sandbox with its final response. This follow-up closes when usage data shows that the modeled step is not enough.
 * **Path rejections by AgentCore.** A rejection of a path that the own checks of the connector do not cover raises an
   incident. AgentCore accepts a nested path with a missing parent. It rejects an absolute path, which the connector
-  checks first. A measurement of special-character paths and of very long paths, together with a mapping of the rejections
-  to `INVALID_PATH`, closes this.
+  checks first. This follow-up closes when measurements of special-character paths and of very long paths exist, and the
+  rejections map to `INVALID_PATH`.
 * **Single creation parameter change.** Only a change of the session name and the timeout together was measured to give
-  409. A measurement of each change alone, together with a measurement of a change of the interpreter
-  identifier, closes this. For a changed interpreter, the expected outcomes are 404 for a call with a stored handle and 409 for a
+  409. This follow-up closes when a measurement shows each change alone and a measurement shows a change of the interpreter
+  identifier. For a changed interpreter, the expected outcomes are 404 for a call with a stored handle and 409 for a
   create.
