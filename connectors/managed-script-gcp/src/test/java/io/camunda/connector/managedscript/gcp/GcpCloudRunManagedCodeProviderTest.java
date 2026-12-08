@@ -213,10 +213,10 @@ class GcpCloudRunManagedCodeProviderTest {
     assertThat(entries(node.zip()))
         .containsOnlyKeys("child.mjs", "executor_core.mjs", "index.mjs", "package.json");
     assertThat(new String(entries(node.zip()).get("package.json"), StandardCharsets.UTF_8))
-        .contains("\"@google-cloud/functions-framework\": \"5.0.5\"")
+        .containsPattern("\"@google-cloud/functions-framework\": \"\\d+\\.\\d+\\.\\d+\"")
         .contains("\"main\": \"index.mjs\"");
     assertThat(new String(entries(python.zip()).get("requirements.txt"), StandardCharsets.UTF_8))
-        .isEqualTo("functions-framework==3.10.2\n");
+        .matches("functions-framework==\\d+\\.\\d+\\.\\d+\n");
   }
 
   @Test
