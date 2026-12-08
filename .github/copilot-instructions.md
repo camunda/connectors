@@ -55,11 +55,12 @@ mvn verify -pl connectors/kafka      # integration tests (requires Docker)
 
 ## Testing connectors with real secrets
 
-Never ask for, read, or print credentials. A developer starts the runtime in their own terminal with
-`scripts/runtime-with-secrets.sh` (secrets live only in that process's env). Read
-`.available-secrets.md` (names only) and reference them in BPMN as `{{secrets.NAME}}`, then deploy
-and start instances against the local engine. If the file is missing, ask the developer to start the
-script. Do not run the script yourself, and do not inspect the runtime process environment.
+Never ask for, read, or print credentials. Use the `test-connector` skill: if the runtime is not up,
+it starts it with `scripts/runtime-with-secrets.sh` (secrets live only in that process's env) and the
+developer approves the Vault login in the browser. Read `.available-secrets.md` (names only) and
+reference them in BPMN as `{{secrets.NAME}}`, then deploy and start instances against the local
+engine. Never read the script's output beyond its status lines, and do not inspect the runtime
+process environment.
 
 ## Connector implementation patterns
 

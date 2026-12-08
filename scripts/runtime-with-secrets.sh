@@ -38,6 +38,9 @@ echo "Logging in to $VAULT_ADDR (browser opens)..." >&2
 VAULT_TOKEN="$(vault login -method=oidc -no-store -token-only)"
 export VAULT_TOKEN
 
+# A failing list or get must stop the script before the runtime starts with a partial secret set.
+secret_list="$(vault kv list -format=json -mount="$MOUNT" "$VAULT_PATH" | jq -r '.[]')"
+
 seen=" "
 {
   echo "# Available connector secrets"
@@ -51,7 +54,11 @@ seen=" "
 
 count=0
 while IFS= read -r secret; do
+  [ -n "$secret" ] || continue
   case "$secret" in */) continue ;; esac
+  # Fetch into a variable first: a failure inside a process substitution would not stop the script.
+  data="$(vault kv get -format=json -mount="$MOUNT" "$VAULT_PATH/$secret")"
+  jq -e '.data.data' <<<"$data" >/dev/null || { echo "Could not read $VAULT_PATH/$secret from Vault." >&2; exit 1; }
   while IFS= read -r -d '' key && IFS= read -r -d '' value; do
     name="$(norm "$secret")_$(norm "$key")"
     case "$seen" in *" $name "*) echo "Name collision: $name. Rename a secret or key in Vault." >&2; exit 1 ;; esac
@@ -59,9 +66,8 @@ while IFS= read -r secret; do
     export "$PREFIX$name=$value"
     echo "| \`$name\` | $secret |" >> "$MANIFEST"
     count=$((count + 1))
-  done < <(vault kv get -format=json -mount="$MOUNT" "$VAULT_PATH/$secret" \
-             | jq -j '.data.data | to_entries[] | select(.value != "") | "\(.key)\u0000\(.value|tostring)\u0000"')
-done < <(vault kv list -format=json -mount="$MOUNT" "$VAULT_PATH" | jq -r '.[]')
+  done < <(jq -j '.data.data | to_entries[] | select(.value != "") | "\(.key)\u0000\(.value|tostring)\u0000"' <<<"$data")
+done <<<"$secret_list"
 
 [ "$count" -gt 0 ] || { echo "No secrets found in $MOUNT/$VAULT_PATH" >&2; exit 1; }
 echo "Loaded $count secrets, manifest: $MANIFEST" >&2
