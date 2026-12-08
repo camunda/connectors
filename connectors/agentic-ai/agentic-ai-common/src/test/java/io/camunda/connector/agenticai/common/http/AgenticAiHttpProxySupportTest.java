@@ -179,14 +179,19 @@ class AgenticAiHttpProxySupportTest {
 
   @ParameterizedTest
   @EnumSource(NonProxyHostsSource.class)
-  void shouldMatchANonProxyHostIgnoringTheCaseOfTheTargetHost(NonProxyHostsSource source) {
+  void shouldMatchANonProxyHostIgnoringCase(NonProxyHostsSource source) {
     var httpProxySupport =
         new AgenticAiHttpProxySupport(
             testProxyConfiguration("proxy.example.com", 8080, null, null));
-    setNonProxyHosts(source, INTERNAL_PATTERN);
 
+    setNonProxyHosts(source, INTERNAL_PATTERN);
     assertThat(httpProxySupport.okHttpProxy(URI.create("https://LLM.Internal.Example.COM/v1")))
         .contains(DIRECT);
+
+    setNonProxyHosts(source, "*.Internal.Example.COM");
+    assertThat(httpProxySupport.okHttpProxy(URI.create("https://LLM.Internal.Example.COM/v1")))
+        .contains(DIRECT);
+    assertThat(httpProxySupport.okHttpProxy(INTERNAL_TARGET)).contains(DIRECT);
   }
 
   @ParameterizedTest
