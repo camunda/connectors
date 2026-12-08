@@ -1232,7 +1232,9 @@ See: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv
                    reminder to check whether the conscrypt override can be removed (see version.conscrypt). -->
               <requireProperty>
                 <property>version.google-libraries-bom</property>
-                <regex>^26\.94\.0$</regex>
+                <!-- 26.95.0 checked against Maven Central: libraries-bom 26.95.0 still manages conscrypt-openjdk-uber 2.8.0
+                     (&lt; 2.10.0), so the override stays. 26.94.0 stays accepted until the BOM bump merges. -->
+                <regex>^26\.(94|95)\.0$</regex>
                 <regexMessage>
 version.google-libraries-bom was changed! Check if the conscrypt CVE-2026-132784 override can be removed.
 First temporarily remove the conscrypt-openjdk-uber dependencyManagement entry (the override masks the real
