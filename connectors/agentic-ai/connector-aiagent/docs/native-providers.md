@@ -157,7 +157,9 @@ AWS SDK v2 generated types are not Jackson-serializable — they implement `SdkP
 containing a document can ever hit. `BedrockConverseContentConverter` derives it deterministically from the legacy id
 of the document: `doc-` and the first 40 hex characters of the SHA-256 of the Camunda document id verbatim, of `ext-` and
 a SHA-256 prefix of the external URL, or of `inline-` and a SHA-256 prefix of the inline content. The name does not depend
-on the document handling of the agent instance, so it stays the same for every instance.
+on the document handling of the agent instance, so it stays the same for every instance. Bedrock rejects a request in which
+two document blocks share a name, so within one request the first occurrence of a document keeps this name and each later
+occurrence of the same document gets the suffix `-2`, `-3` and so on, in request order.
 
 ### Reasoning
 

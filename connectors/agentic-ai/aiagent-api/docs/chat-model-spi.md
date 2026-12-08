@@ -24,7 +24,10 @@ proxy variables. Use `AgenticAiHttpProxySupport` (module `agentic-ai-common`) fo
 clients, `AwsSdkHttpProxySupport` for AWS SDK clients, `AzureHttpProxySupport` for Azure SDK clients,
 `GoogleAuthHttpProxySupport` for the token requests of Google auth library credentials and
 `ChatModelHttpProxySupport` for LangChain4j. `ProxySupportArchTest` enforces this for the
-providers in this repository.
+providers in this repository. `AgenticAiHttpProxySupport#okHttpProxy` takes the endpoint that the client
+connects to. For a non-proxy host (`http.nonProxyHosts` or `CONNECTOR_HTTP_NON_PROXY_HOSTS`), it returns
+`Proxy.NO_PROXY`, a direct connection, whether or not a connector proxy is configured. For any other host, it
+returns the connector proxy of the scheme, or empty when the scheme has none.
 
 The tool call results in the snapshot can be flagged as tool call errors. A provider that has an error field for tool
 results may map `ToolCallResultContent.error()` to it. A provider without one sends the content.

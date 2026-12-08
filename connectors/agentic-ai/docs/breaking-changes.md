@@ -35,6 +35,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Model classes](#model-classes)                                              | Code that constructs or pattern-matches the model records (`AgentContext`, `ToolCall`), switches over `Content` |
 | [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks, output mappings that set `toolCallError` |
 | [V1 provider configuration](#v1-provider-configuration) | Runtimes that set the switch `rewrite-v1-provider-config-to-v2`, and custom LangChain4j factories |
+| [OkHttp proxy lookup](#okhttp-proxy-lookup) | Custom chat model factories that call `AgenticAiHttpProxySupport.okHttpProxy` |
 
 ### Module split
 
@@ -94,7 +95,7 @@ dependencies. A custom runtime that runs all agentic AI connectors, like the pre
 | `aiagent.systemprompt`: `SystemPromptContributor`                            | `aiagent.api.systemprompt.*`                   |
 | `aiagent.agent`: `ContentTreeDocumentWalker`                                 | `aiagent.api.document.*`                       |
 | `aiagent.chatmodel`: `ChatModelConfiguration`                                | `aiagent.model.chatmodel.*`                    |
-| `aiagent.memory.conversation`: `ConversationContext`, `ConversationContextTypeResolverBuilder` | `aiagent.model.conversation.*` |
+| `aiagent.memory.conversation`: `ConversationContext`                       | `aiagent.model.conversation.*`                 |
 | `adhoctoolsschema.model`: `AdHocToolElement`, `AdHocToolElementParameter`    | `aiagent.model.tool.*`                         |
 | `aiagent.model.request`: `AgentSubProcessRequestData`, `AgentSubProcessResponseConfiguration`, `AgentSubProcessV1Request`, `AgentSubProcessV2Request`, `AgentTaskRequestData`, `AgentTaskResponseConfiguration`, `AgentTaskV1Request`, `AgentTaskV2Request`, `MemoryStorageTemplateConfiguration`, `MemoryTemplateConfiguration`, `ToolsConfiguration`, `V1ToV2ProviderConfigurationMapper(Impl)` | `aiagent.request.*` |
 | `aiagent.model.request.v1.*`                                                 | `aiagent.request.v1.*`                         |
@@ -310,6 +311,10 @@ Migration: none needed, unless an output mapping sets the top-level key `toolCal
 boolean (see [Persisted data](#persisted-data-8-11)). A model may now treat these results as errors more clearly than
 before. The flag is stored as the key `toolCallError` of the tool call result, and an older runtime ignores it.
 
+`ToolCallResult` and `ToolCallResultContent` have the record component `error` before `properties`, `false` by
+default, so a canonical constructor call or a record deconstruction pattern no longer compiles. Migration: use the
+builder.
+
 ### Runtime tools and tool names
 
 - Agent instances created by a v2 connector from 8.11 on have the `runtimeTools` feature. Those with the
@@ -351,6 +356,8 @@ before. The flag is stored as the key `toolCallError` of the tool call result, a
 
 ### Model classes
 
+- `AgentExecutionContext` has the method `newInstanceFeatures()`: the agent instance features that a new agent instance
+  of the execution gets. Migration: a custom implementation returns an empty list for the 8.10 behavior.
 - `AgentExecutionContext` has the method `documentFactory()`: the document factory of the job, which resolves and
   creates documents in the document store of the physical tenant of the job. The constructors of
   `AgentSubProcessExecutionContext` and `AgentTaskExecutionContext` take it after the `JobContext`. Migration: a custom
@@ -413,6 +420,9 @@ before. The flag is stored as the key `toolCallError` of the tool call result, a
 
 ### Persisted data
 
+- The schema version of the agent context is 2 (`AgentContext.CURRENT_SCHEMA_VERSION`). 8.11 upgrades state written by
+  8.10 when it loads it. Rolling back to 8.10 after 8.11 wrote the agent context is not supported: an 8.10 runtime fails
+  on state with a newer schema version, so existing agent jobs can fail.
 - The configuration fingerprint, the id of the `CONFIGURATION` agent instance history item, is computed differently: it is a
   SHA-256 over a JSON serialization of the configuration. Every running agent instance, also one created before 8.11, writes
   one additional `CONFIGURATION` history item on its first job after the upgrade.
@@ -464,6 +474,12 @@ custom factory:
   constructor of `LangChain4JChatModel` with your own mapper.
 - `LangChain4JChatModel` takes the `ChatModelConfiguration` and a `ToolCallMetadataCodec`, and `ChatMessageConverter` takes the provider ID and a `ToolCallMetadataCodec`, instead of the v1 `ProviderConfiguration`.
 - The v1 `ProviderConfiguration` records no longer implement `ChatModelConfiguration`.
+
+### OkHttp proxy lookup
+
+`AgenticAiHttpProxySupport.okHttpProxy(String scheme)` is replaced by `okHttpProxy(URI target)`. The new method takes the
+endpoint the client connects to. For a non-proxy host it returns `Proxy.NO_PROXY`, a direct connection. Migration: pass
+the endpoint URI of your client instead of its scheme, and apply the returned proxy as before.
 
 ## Camunda 8.9 to 8.10
 

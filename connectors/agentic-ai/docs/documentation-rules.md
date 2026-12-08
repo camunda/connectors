@@ -35,6 +35,8 @@ Cross-cutting docs:
 - [`connectors/agentic-ai/docs/breaking-changes.md`](breaking-changes.md): breaking changes for extension developers
   (SPIs, public classes and packages, persisted state, job types, configuration). The public docs link to it.
 - [`connectors/agentic-ai/docs/adr/README.md`](adr/README.md): the ADR authoring rules
+- [`connectors/agentic-ai/review-rubric.md`](../review-rubric.md): the verdict rules of the AI PR review bot. The review
+  rules stay in `code-review.md`.
 
 Every module README has these headings, in this order: `# <module>`, `## Purpose`, `## Key types`,
 `## Docs`. `## Docs` links each file in `<module>/docs/` and each architecture doc that applies.
@@ -53,7 +55,8 @@ configuration property or an error code.
 1. Search the docs in scope and the Javadoc for the name of each changed type and member.
 2. Fix each match that the change makes wrong.
 3. For a breaking change to a public SPI, or to a default, a limit, a configuration property or a public
-   format that existing deployments rely on, add an entry to
+   format that existing deployments rely on, by the baseline of [domain rule 1](implementation-rules.md#domain-rules),
+   add an entry to
    [`connectors/agentic-ai/docs/breaking-changes.md`](breaking-changes.md) under the release in development. Give the old API,
    the new API and a migration hint. A public SPI is an extension point in `aiagent-api`, a model type in
    `aiagent-model` that it references, or the LangChain4j bridge ([ADR 019](adr/019-langchain4j-extension-bridge.md)).

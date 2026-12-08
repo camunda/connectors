@@ -67,7 +67,11 @@ class PlainProxyVariablesRoutingTest {
       withPlainProxy(
           fakeProxy,
           httpProxySupport -> {
-            final var proxy = httpProxySupport.okHttpProxy("http").orElseThrow().proxy();
+            final var proxy =
+                httpProxySupport
+                    .okHttpProxy(URI.create("http://192.0.2.1:1/okhttp"))
+                    .orElseThrow()
+                    .proxy();
             final var client = new OkHttpClient.Builder().proxy(proxy).build();
             fakeProxy.assertRoutes(
                 "GET http://192.0.2.1:1/okhttp",

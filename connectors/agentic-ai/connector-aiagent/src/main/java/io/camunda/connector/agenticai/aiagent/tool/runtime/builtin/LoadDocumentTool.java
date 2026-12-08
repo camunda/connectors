@@ -43,7 +43,7 @@ public final class LoadDocumentTool implements RuntimeTool {
   public static final String NAME = BuiltInToolNames.PREFIX + "load_document";
 
   /** The parameter carrying the document to load. */
-  public static final String PARAMETER_ID = "id";
+  public static final String PARAMETER_DOCUMENT = "document";
 
   private static final String CONTENT_FOLLOWS = "The content of the document follows.";
 
@@ -59,7 +59,7 @@ public final class LoadDocumentTool implements RuntimeTool {
           schema());
 
   /** The arguments of a call: the document to load. */
-  record Arguments(@Nullable AgentDocumentId id) {}
+  record Arguments(@Nullable AgentDocumentId document) {}
 
   private static Map<String, Object> schema() {
     final var schema = new LinkedHashMap<String, Object>();
@@ -67,8 +67,9 @@ public final class LoadDocumentTool implements RuntimeTool {
     schema.put(
         PROPERTY_PROPERTIES,
         Map.of(
-            PARAMETER_ID, DocumentParameter.documentSchema("The handle of the document to load.")));
-    schema.put(PROPERTY_REQUIRED, List.of(PARAMETER_ID));
+            PARAMETER_DOCUMENT,
+            DocumentParameter.documentSchema("The handle of the document to load.")));
+    schema.put(PROPERTY_REQUIRED, List.of(PARAMETER_DOCUMENT));
     return schema;
   }
 
@@ -85,14 +86,14 @@ public final class LoadDocumentTool implements RuntimeTool {
 
   @Override
   public RuntimeToolResult call(RuntimeToolContext context, RuntimeToolCall call) {
-    final var id = call.argumentsAs(Arguments.class).id();
-    if (id == null) {
+    final var document = call.argumentsAs(Arguments.class).document();
+    if (document == null) {
       return RuntimeToolResult.error(
           "Parameter '%s' is required: pass the handle of a document from the conversation."
-              .formatted(PARAMETER_ID));
+              .formatted(PARAMETER_DOCUMENT));
     }
 
     return RuntimeToolResult.success(List.of(textContent(CONTENT_FOLLOWS)))
-        .withEffect(ToolCallEffect.addDocumentContent(id));
+        .withEffect(ToolCallEffect.addDocumentContent(document));
   }
 }

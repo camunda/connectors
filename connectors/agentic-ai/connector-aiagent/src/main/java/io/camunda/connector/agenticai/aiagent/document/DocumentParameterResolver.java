@@ -224,8 +224,8 @@ public class DocumentParameterResolver {
     private @Nullable Object resolveDocument(@Nullable Object value, String path) {
       if (documents.isEmpty()) {
         problems.add(
-            ("Parameter '%s' takes a document, but the conversation has no documents."
-                    + " Do not pass a document.")
+            ("Parameter '%s' takes a document, but no document is known yet."
+                    + " Pass a handle after a tool result or the user message gave you one.")
                 .formatted(path));
         return value;
       }
