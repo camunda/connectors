@@ -26,6 +26,7 @@ import io.camunda.connector.model.embedding.models.EmbeddingModelProvider;
 import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelProvider;
 import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelProvider.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
 import io.camunda.connector.model.embedding.models.OpenAiEmbeddingModelProvider;
+import io.camunda.connector.util.GoogleAuthHttpProxySupport;
 import io.camunda.connector.util.ProxyUtil;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -47,6 +48,7 @@ public class DefaultEmbeddingModelFactory {
   private static final Logger LOGGER = LoggerFactory.getLogger(DefaultEmbeddingModelFactory.class);
   private final ProxyConfiguration proxyConfig;
   private final JdkHttpClientProxyConfigurator proxyConfigurator;
+  private GoogleAuthHttpProxySupport googleAuthProxySupport;
 
   public DefaultEmbeddingModelFactory(ProxyConfiguration proxyConfig) {
     this.proxyConfig = proxyConfig;
@@ -192,11 +194,19 @@ public class DefaultEmbeddingModelFactory {
     return builder.build();
   }
 
-  private ServiceAccountCredentials createGoogleServiceAccountCredentials(
+  private synchronized GoogleAuthHttpProxySupport googleAuthProxySupport() {
+    if (googleAuthProxySupport == null) {
+      googleAuthProxySupport = new GoogleAuthHttpProxySupport(proxyConfig);
+    }
+    return googleAuthProxySupport;
+  }
+
+  ServiceAccountCredentials createGoogleServiceAccountCredentials(
       ServiceAccountCredentialsAuthentication sac) {
     try {
       return ServiceAccountCredentials.fromStream(
-          new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)));
+          new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)),
+          googleAuthProxySupport().httpTransportFactory());
     } catch (IOException e) {
       LOGGER.error("Failed to parse service account credentials", e);
       throw new ConnectorInputException(
