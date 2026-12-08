@@ -13,6 +13,7 @@ import io.camunda.connector.aws.AwsClientSupport;
 import io.camunda.connector.aws.model.impl.AwsAuthentication.AwsDefaultCredentialsChainAuthentication;
 import io.camunda.connector.aws.model.impl.AwsBaseConfiguration;
 import io.camunda.connector.aws.model.impl.AwsBaseRequest;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -203,7 +204,7 @@ class AgentCoreSandboxBehaviorTest {
     var token = token(40);
     var sessionId = startSession(token, "expiry", 60);
 
-    var deadline = System.nanoTime() + Duration.ofSeconds(180).toNanos();
+    var deadline = System.nanoTime() + Duration.ofMinutes(3).toNanos();
     while (sessionStatus(sessionId) != CodeInterpreterSessionStatus.TERMINATED
         && System.nanoTime() < deadline) {
       Thread.sleep(10_000);
@@ -287,7 +288,7 @@ class AgentCoreSandboxBehaviorTest {
     var sessionId = newSession("output-25m");
     var taskId = startTask(sessionId, outputCommand(25 * MIB));
 
-    assertThatThrownBy(() -> awaitFinalTask(sessionId, taskId, Duration.ofSeconds(120)))
+    assertThatThrownBy(() -> awaitFinalTask(sessionId, taskId, Duration.ofMinutes(2)))
         .isInstanceOf(SdkClientException.class)
         .hasMessageContaining("Illegal payload size");
     assertThat(sessionStatus(sessionId)).isEqualTo(CodeInterpreterSessionStatus.READY);
@@ -297,7 +298,7 @@ class AgentCoreSandboxBehaviorTest {
   void writeToNestedPathCreatesTheParents() {
     var sessionId = newSession("nested");
 
-    write(sessionId, "src/nested/main.py", "print('hi')".getBytes());
+    write(sessionId, "src/nested/main.py", "print('hi')".getBytes(StandardCharsets.UTF_8));
 
     var cat = run(sessionId, "cat src/nested/main.py");
     assertThat(structured(cat).stdout()).contains("print('hi')");
@@ -307,7 +308,7 @@ class AgentCoreSandboxBehaviorTest {
   void writeToAbsolutePathIsRejected() {
     var sessionId = newSession("absolute");
 
-    var results = write(sessionId, "/tmp/probe-absolute.txt", "x".getBytes());
+    var results = write(sessionId, "/tmp/probe-absolute.txt", "x".getBytes(StandardCharsets.UTF_8));
 
     assertThat(results).allMatch(r -> Boolean.TRUE.equals(r.isError()));
     assertThat(text(results)).contains("path traversal");
@@ -471,6 +472,7 @@ class AgentCoreSandboxBehaviorTest {
     return invoke(sessionId, ToolName.READ_FILES, ToolArguments.builder().paths(path).build());
   }
 
+  @SuppressWarnings("FutureReturnValueIgnored")
   private List<CodeInterpreterResult> invoke(
       String sessionId, ToolName toolName, ToolArguments arguments) {
     var request =
