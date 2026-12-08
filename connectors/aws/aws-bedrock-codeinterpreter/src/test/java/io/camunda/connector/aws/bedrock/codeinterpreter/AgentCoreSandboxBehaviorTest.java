@@ -67,6 +67,7 @@ import software.amazon.awssdk.services.bedrockagentcore.model.ValidationExceptio
  * </pre>
  */
 @EnabledIfEnvironmentVariable(named = "AGENTCORE_MEASUREMENT_REGION", matches = ".+")
+private static final Random RANDOM = new Random();
 class AgentCoreSandboxBehaviorTest {
 
   static final String REGION_VARIABLE = "AGENTCORE_MEASUREMENT_REGION";
@@ -330,7 +331,7 @@ class AgentCoreSandboxBehaviorTest {
   void writeOf8MibStoresAllBytes() {
     var sessionId = newSession("write-8m");
     var bytes = new byte[(int) (8 * MIB)];
-    new Random().nextBytes(bytes);
+    RANDOM.nextBytes(bytes);
 
     write(sessionId, "w.bin", bytes);
 
