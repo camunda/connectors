@@ -4,7 +4,7 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-package io.camunda.connector.aws.bedrock.codeinterpreter;
+package io.camunda.connector.aws.agentcore.codeinterpreter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,7 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.aws.AwsClientSupport;
-import io.camunda.connector.aws.bedrock.codeinterpreter.model.response.CodeInterpreterResponse;
+import io.camunda.connector.aws.agentcore.codeinterpreter.model.response.CodeInterpreterResponse;
 import io.camunda.connector.aws.model.impl.AwsAuthentication.AwsStaticCredentialsAuthentication;
 import io.camunda.connector.aws.model.impl.AwsBaseRequest;
 import java.nio.charset.StandardCharsets;

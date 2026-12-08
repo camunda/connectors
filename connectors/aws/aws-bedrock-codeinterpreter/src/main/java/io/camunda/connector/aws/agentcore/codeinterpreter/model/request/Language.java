@@ -4,7 +4,7 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-package io.camunda.connector.aws.bedrock.codeinterpreter.model.request;
+package io.camunda.connector.aws.agentcore.codeinterpreter.model.request;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 

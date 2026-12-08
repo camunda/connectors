@@ -39,6 +39,10 @@
     </dependency>
 
     <dependency>
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+    </dependency>
+    <dependency>
       <groupId>software.amazon.awssdk</groupId>
       <artifactId>bedrockagentcore</artifactId>
     </dependency>
@@ -145,7 +149,7 @@
           <connectors>
             <connector>
               <connectorClass>
-                io.camunda.connector.aws.bedrock.codeinterpreter.BedrockCodeInterpreterConnectorFunction
+                io.camunda.connector.aws.agentcore.codeinterpreter.BedrockCodeInterpreterConnectorFunction
               </connectorClass>
               <files>
                 <file>

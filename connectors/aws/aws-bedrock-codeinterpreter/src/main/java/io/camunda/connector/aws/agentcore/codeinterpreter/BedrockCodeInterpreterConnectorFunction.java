@@ -4,14 +4,15 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-package io.camunda.connector.aws.bedrock.codeinterpreter;
+package io.camunda.connector.aws.agentcore.codeinterpreter;
 
 import static io.camunda.connector.aws.AwsClientSupport.createClient;
 
 import io.camunda.connector.api.annotation.OutboundConnector;
 import io.camunda.connector.api.outbound.OutboundConnectorContext;
 import io.camunda.connector.api.outbound.OutboundConnectorFunction;
-import io.camunda.connector.aws.bedrock.codeinterpreter.model.request.CodeInterpreterRequest;
+import io.camunda.connector.aws.agentcore.codeinterpreter.model.request.CodeInterpreterRequest;
+import io.camunda.connector.aws.agentcore.codeinterpreter.oneshot.CodeInterpreterExecutor;
 import io.camunda.connector.aws.model.impl.AwsCredentialConfiguration;
 import io.camunda.connector.generator.java.annotation.ElementTemplate;
 import io.camunda.connector.generator.java.annotation.ElementTemplate.PropertyGroup;
