@@ -15,6 +15,10 @@
   <description>Camunda Connector for AWS Bedrock AgentCore Code Interpreter</description>
   <packaging>jar</packaging>
 
+  <properties>
+    <version.archunit>1.5.1</version.archunit>
+  </properties>
+
   <licenses>
     <license>
       <name>Camunda Self-Managed Free Edition license</name>
@@ -50,6 +54,24 @@
     <dependency>
       <groupId>io.camunda.connector</groupId>
       <artifactId>element-template-generator-annotations</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit</artifactId>
+      <version>${version.archunit}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5-api</artifactId>
+      <version>${version.archunit}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5-engine</artifactId>
+      <version>${version.archunit}</version>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 
@@ -98,6 +120,20 @@
                 <arg>-Xlint:-options</arg>
                 <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:TreatGeneratedAsUnannotated=true -XepOpt:NullAway:HandleTestAssertionLibraries=true -XepDisableWarningsInGeneratedCode</arg>
               </compilerArgs>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>analyze-dependencies</id>
+            <configuration>
+              <ignoredUnusedDeclaredDependencies combine.children="append">
+                <dependency>com.tngtech.archunit:archunit-junit5-engine</dependency>
+              </ignoredUnusedDeclaredDependencies>
             </configuration>
           </execution>
         </executions>
