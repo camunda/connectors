@@ -8,8 +8,8 @@ package io.camunda.connector.embeddingstore;
 
 import com.azure.core.credential.TokenCredential;
 import com.azure.core.credential.TokenRequestContext;
-import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import io.camunda.connector.model.embedding.vector.store.AzureAuthentication;
+import io.camunda.connector.testsupport.FakeProxyServer;
 import org.junit.jupiter.api.Test;
 
 class AzureVectorStoreFactoryProxyTest {

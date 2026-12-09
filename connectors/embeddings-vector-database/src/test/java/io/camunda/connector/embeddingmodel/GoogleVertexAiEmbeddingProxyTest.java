@@ -6,8 +6,8 @@
  */
 package io.camunda.connector.embeddingmodel;
 
-import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelProvider.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
+import io.camunda.connector.testsupport.FakeProxyServer;
 import java.security.KeyPairGenerator;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
