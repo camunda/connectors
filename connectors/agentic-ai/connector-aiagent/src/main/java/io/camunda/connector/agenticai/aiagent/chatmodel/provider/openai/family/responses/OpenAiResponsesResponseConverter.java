@@ -43,6 +43,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -334,10 +335,10 @@ public class OpenAiResponsesResponseConverter {
    * {@code encrypted_content}/{@code id} do), so leaving it un-stripped costs nothing but the
    * deduplication.
    */
-  @SuppressWarnings("deprecation") // _allProperties() also holds the declared fields
   private boolean canReconstructSummaryFromText(ResponseReasoningItem reasoning) {
     final List<ResponseReasoningItem.Summary> summary = reasoning.summaryOrThrow();
-    return summary.size() == 1 && summary.get(0)._additionalProperties().isEmpty();
+    return summary.size() == 1
+        && Set.of("text", "type").containsAll(summary.get(0)._allProperties().keySet());
   }
 
   /**
