@@ -182,9 +182,6 @@ class GeminiChatModelFactoryTest {
 
     final ChatModel model = factory.create(apiConfig(null, Duration.ofSeconds(30)));
 
-    // httpOptions().timeout() is stored for introspection/consistency only - the SDK never reads
-    // it once a customHttpClient is supplied; callTimeoutMillis() on that client is what actually
-    // enforces the overall timeout, see GeminiChatModelFactory#buildClient's javadoc.
     assertThat(httpOptionsOf(model).timeout()).contains(30_000);
     assertThat(callTimeoutMillisOf(model)).isEqualTo(30_000);
 
