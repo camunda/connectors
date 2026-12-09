@@ -39,6 +39,7 @@ import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelCo
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiBackend.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiConnection;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiModel;
+import io.camunda.connector.agenticai.aiagent.proxy.OkHttpProxyAuthenticator;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.ApiProperties;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.AzureProperties;
@@ -243,7 +244,8 @@ class GeminiChatModelFactoryTest {
     final var proxyAddress = (InetSocketAddress) customHttpClient.get().proxy().address();
     assertThat(proxyAddress.getHostString()).isEqualTo("proxy.example.com");
     assertThat(proxyAddress.getPort()).isEqualTo(8080);
-    assertThat(customHttpClient.get().proxyAuthenticator()).isNotEqualTo(Authenticator.NONE);
+    assertThat(customHttpClient.get().proxyAuthenticator())
+        .isInstanceOf(OkHttpProxyAuthenticator.class);
 
     verify(httpProxySupport).okHttpProxy(URI.create("https://generativelanguage.googleapis.com"));
 

@@ -55,6 +55,15 @@ Entra ID variant supplies `Authorization: Bearer <token>` from a `Supplier<Strin
 request. Authentication config and Entra ID token handling are shared with the OpenAI provider — see
 [Microsoft Foundry authentication](#microsoft-foundry-authentication).
 
+### Proxy authentication
+
+The client uses the connector proxy of the scheme of the target (`AgenticAiHttpProxySupport.okHttpProxy`).
+`AnthropicProxyAuthenticator` sends the configured proxy credentials only in answer to a `407` from the proxy
+itself: the `CONNECT` request that opens the tunnel, or a request to a plain http target. It leaves a `407`
+from the target server to the caller and does not retry a request that already carries a
+`Proxy-Authorization` header, so credentials that the proxy rejects are tried once. A proxy needs a username
+and a password to get credentials, as for the other connector proxy consumers.
+
 ### Reasoning
 
 `AnthropicModelParameters.thinking` (`ENABLED`/`ADAPTIVE`/`DISABLED`) maps onto the SDK's
@@ -457,6 +466,13 @@ Retry needs no equivalent fix: the SDK unconditionally wraps every call in a `Re
 (decompiled defaults: 5 attempts, exponential backoff with full jitter, retrying on
 408/429/500/502/503/504) whether or not `HttpOptions.retryOptions()` is configured, matching
 Anthropic/OpenAI's own SDK-default retry behavior (neither configures anything explicitly either).
+
+### Proxy authentication
+
+The model API calls use the connector proxy of the scheme of the target (`AgenticAiHttpProxySupport.okHttpProxy`)
+on the `OkHttpClient` of the `ClientOptions`. `OkHttpProxyAuthenticator` answers `407` challenges the same way as
+the Anthropic authenticator (see [Anthropic proxy authentication](#proxy-authentication)): only for the proxy
+itself, and once per request.
 
 ## Mistral AI
 
