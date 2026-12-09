@@ -111,6 +111,20 @@ class RealProviderSelectionTest {
   }
 
   @Test
+  void shouldFailStrictModeWhenSelectedMistralGroupHasNoDocumentCredentials() {
+    environment
+        .remove("MISTRAL_API_KEY")
+        .set("REAL_LLM_PROVIDER_GROUP", "mistral")
+        .set("REQUIRE_NATIVE_LLM_PROVIDER", "true");
+
+    assertThatThrownBy(() -> DocumentToolCallResultsIT.providers().toList())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining(
+            "No enabled real document providers were selected; check provider credentials and "
+                + "REAL_LLM_PROVIDER_GROUP");
+  }
+
+  @Test
   void shouldFailStrictModeWhenSelectedGroupHasNoDocumentProviders() {
     environment
         .remove("ANTHROPIC_API_KEY")
@@ -179,11 +193,20 @@ class RealProviderSelectionTest {
             "mistral-v2/mistral-large-2512",
             "mistral-v2/mistral-medium-3-5",
             "mistral-v2/ministral-14b-2512");
+    assertThat(DocumentToolCallResultsIT.providers())
+        .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
+        .containsExactly(
+            "mistral-v2/mistral-large-2512",
+            "mistral-v2/mistral-medium-3-5",
+            "mistral-v2/ministral-14b-2512");
 
     environment.set("REAL_LLM_PROVIDER_GROUP", "openai");
 
     assertThat(RealProviderApiSmokeSupport.providers())
         .extracting(RealProviderApiSmokeSupport.ProviderConfig::label)
+        .noneMatch(label -> label.startsWith("mistral-v2/"));
+    assertThat(DocumentToolCallResultsIT.providers())
+        .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
         .noneMatch(label -> label.startsWith("mistral-v2/"));
   }
 
