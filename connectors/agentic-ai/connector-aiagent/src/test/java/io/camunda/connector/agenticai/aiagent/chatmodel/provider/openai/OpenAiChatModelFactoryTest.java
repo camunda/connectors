@@ -55,7 +55,10 @@ import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiCustomEndpointAut
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
+import java.net.Proxy;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -72,11 +75,22 @@ import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
+import uk.org.webcompere.systemstubs.jupiter.SystemStub;
+import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
+import uk.org.webcompere.systemstubs.properties.SystemProperties;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, SystemStubsExtension.class})
 class OpenAiChatModelFactoryTest {
 
   private static final String MODEL_ID = "gpt-5.5";
+
+  private static final ProxyConfiguration PROXY_FOR_EVERY_SCHEME =
+      scheme -> Optional.of(new ProxyDetails(scheme, "proxy.example.com", 3128, null, null));
+
+  @SystemStub private SystemProperties systemProperties;
+
+  @SystemStub private EnvironmentVariables environmentVariables;
 
   @Mock private AgenticAiHttpProxySupport httpProxySupport;
   @Mock private OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver;
@@ -92,30 +106,33 @@ class OpenAiChatModelFactoryTest {
 
   @BeforeEach
   void setUp() {
+    factory = factory(httpProxySupport);
+  }
+
+  private OpenAiChatModelFactory factory(AgenticAiHttpProxySupport proxySupport) {
     final var contentConverter = new OpenAiContentConverter(objectMapper);
-    factory =
-        new OpenAiChatModelFactory(
-            chatModelProperties,
-            httpProxySupport,
-            new OpenAiCompletionsStrategy(
-                new OpenAiCompletionsRequestConverter(
-                    OPENAI_ID,
-                    contentConverter,
-                    OpenAiCompletionsContentChunkStrategy.openAi(objectMapper),
-                    objectMapper,
-                    OpenAiCompletionsContentDialect.none()),
-                new OpenAiCompletionsResponseConverter(
-                    OPENAI_ID, objectMapper, OpenAiCompletionsContentDialect.none()),
-                OpenAiCompletionsStreamAssembler.accumulating()),
-            new OpenAiResponsesStrategy(
-                new OpenAiResponsesRequestConverter(contentConverter, objectMapper),
-                new OpenAiResponsesResponseConverter(objectMapper),
-                OpenAiResponsesStreamAssembler.accumulating()),
-            new FoundryCredentialResolver(
-                new EntraIdTokenCredentialFactory(
-                    new AzureHttpProxySupport(ProxyConfiguration.NONE),
-                    new CredentialCacheProperties(true, 100L, Duration.ofMinutes(10)))),
-            oAuthClientCredentialsTokenResolver);
+    return new OpenAiChatModelFactory(
+        chatModelProperties,
+        proxySupport,
+        new OpenAiCompletionsStrategy(
+            new OpenAiCompletionsRequestConverter(
+                OPENAI_ID,
+                contentConverter,
+                OpenAiCompletionsContentChunkStrategy.openAi(objectMapper),
+                objectMapper,
+                OpenAiCompletionsContentDialect.none()),
+            new OpenAiCompletionsResponseConverter(
+                OPENAI_ID, objectMapper, OpenAiCompletionsContentDialect.none()),
+            OpenAiCompletionsStreamAssembler.accumulating()),
+        new OpenAiResponsesStrategy(
+            new OpenAiResponsesRequestConverter(contentConverter, objectMapper),
+            new OpenAiResponsesResponseConverter(objectMapper),
+            OpenAiResponsesStreamAssembler.accumulating()),
+        new FoundryCredentialResolver(
+            new EntraIdTokenCredentialFactory(
+                new AzureHttpProxySupport(ProxyConfiguration.NONE),
+                new CredentialCacheProperties(true, 100L, Duration.ofMinutes(10)))),
+        oAuthClientCredentialsTokenResolver);
   }
 
   @Test
@@ -162,6 +179,32 @@ class OpenAiChatModelFactoryTest {
       verify(clientBuilder).timeout(expectedTimeout);
       api.close();
     }
+  }
+
+  @ParameterizedTest
+  @MethodSource("targetHosts")
+  void createConnectsDirectlyWhenTheTargetHostIsANonProxyHost(
+      OpenAiChatModelConfiguration config, String targetHost) {
+    systemProperties.set("http.nonProxyHosts", targetHost);
+    environmentVariables.remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
+    final var proxiedFactory = factory(new AgenticAiHttpProxySupport(PROXY_FOR_EVERY_SCHEME));
+
+    final var clientBuilder = spy(OpenAIOkHttpClient.builder());
+    try (MockedStatic<OpenAIOkHttpClient> clientMock =
+        mockStatic(OpenAIOkHttpClient.class, Answers.CALLS_REAL_METHODS)) {
+      clientMock.when(OpenAIOkHttpClient::builder).thenReturn(clientBuilder);
+
+      try (ChatModel api = proxiedFactory.create(config)) {
+        verify(clientBuilder).proxy(Proxy.NO_PROXY);
+      }
+    }
+  }
+
+  static Stream<Arguments> targetHosts() {
+    return Stream.of(
+        Arguments.of(responsesApiConfig(MODEL_ID), "api.openai.com"),
+        Arguments.of(customConfig(MODEL_ID), "custom.example.com"),
+        Arguments.of(foundryApiKeyConfig(MODEL_ID), "foundry-test.openai.azure.com"));
   }
 
   static Stream<Arguments> timeoutConfigurations() {

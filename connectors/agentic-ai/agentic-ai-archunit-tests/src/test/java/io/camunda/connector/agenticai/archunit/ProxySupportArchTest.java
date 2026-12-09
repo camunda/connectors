@@ -13,6 +13,7 @@ import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -29,6 +30,7 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.Cha
 import io.camunda.connector.agenticai.aiagent.memory.conversation.awsagentcore.AwsAgentCoreConversationStore.BedrockAgentCoreClientFactory;
 import io.camunda.connector.agenticai.aiagent.proxy.aws.AwsSdkHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.proxy.azure.AzureHttpProxySupport;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.mcp.client.McpClientFactory;
 import java.net.http.HttpClient;
@@ -39,8 +41,11 @@ import java.net.http.HttpClient;
  * implementations, the Bedrock AgentCore, MCP and A2A SDK client factories, and the Entra ID
  * credential and A2A HTTP client factories. The A2A SDK client factory may use the A2A HTTP client
  * factory instead of a proxy support type. Any other class outside the proxy support classes that
- * calls {@code HttpClient.newBuilder()} or constructs an {@code OkHttpClient.Builder} must use a
- * proxy support type too.
+ * calls {@code HttpClient.newBuilder()}, constructs an {@code OkHttpClient.Builder} or calls {@code
+ * ManagedChannelBuilder.forTarget} or {@code forAddress} must use a proxy support type too. No
+ * class calls a google-auth credentials method that creates credentials with the default HTTP
+ * transport, which ignores the proxy settings: {@code fromStream} without an {@code
+ * HttpTransportFactory} and {@code getApplicationDefault()}.
  */
 @AnalyzeClasses(packages = AgenticAiModules.ROOT, importOptions = DoNotIncludeTestsOrTestJars.class)
 class ProxySupportArchTest {
@@ -53,14 +58,20 @@ class ProxySupportArchTest {
 
   private static final String OKHTTP_CLIENT_BUILDER = "okhttp3.OkHttpClient$Builder";
 
+  private static final String GRPC_CHANNEL_BUILDER = "io.grpc.ManagedChannelBuilder";
+
+  private static final String GOOGLE_AUTH_OAUTH2_PACKAGE = "com.google.auth.oauth2.";
+
   private static final String PROXY_SUPPORT_TYPES =
       "ChatModelHttpProxySupport, AwsSdkHttpProxySupport, AzureHttpProxySupport,"
-          + " AgenticAiHttpProxySupport or JdkHttpClientProxyConfigurator";
+          + " GoogleAuthHttpProxySupport, AgenticAiHttpProxySupport or"
+          + " JdkHttpClientProxyConfigurator";
 
   private static final DescribedPredicate<JavaClass> PROXY_SUPPORT =
       assignableTo(ChatModelHttpProxySupport.class)
           .or(assignableTo(AwsSdkHttpProxySupport.class))
           .or(assignableTo(AzureHttpProxySupport.class))
+          .or(assignableTo(GoogleAuthHttpProxySupport.class))
           .or(assignableTo(AgenticAiHttpProxySupport.class))
           .or(assignableTo(JDK_HTTP_CLIENT_PROXY_CONFIGURATOR));
 
@@ -82,6 +93,32 @@ class ProxySupportArchTest {
           return call.getTargetOwner().getName().equals(OKHTTP_CLIENT_BUILDER);
         }
       };
+
+  private static final DescribedPredicate<JavaClass> CREATES_GRPC_CHANNEL_BUILDER =
+      new DescribedPredicate<>("create a gRPC channel builder") {
+        @Override
+        public boolean test(final JavaClass javaClass) {
+          return javaClass.getMethodCallsFromSelf().stream()
+              .anyMatch(call ->
+                  call.getTargetOwner().getName().equals(GRPC_CHANNEL_BUILDER)
+                      && (call.getName().equals("forTarget")
+                          || call.getName().equals("forAddress")));
+        }
+      };
+
+  private static final DescribedPredicate<JavaMethodCall>
+      CREATES_CREDENTIALS_WITH_DEFAULT_TRANSPORT =
+          new DescribedPredicate<>(
+              "create google-auth credentials with the default HTTP transport") {
+            @Override
+            public boolean test(final JavaMethodCall call) {
+              return call.getTargetOwner().getName().startsWith(GOOGLE_AUTH_OAUTH2_PACKAGE)
+                  && ((call.getName().equals("fromStream")
+                          && call.getTarget().getRawParameterTypes().size() == 1)
+                      || (call.getName().equals("getApplicationDefault")
+                          && call.getTarget().getRawParameterTypes().isEmpty()));
+            }
+          };
 
   @ArchTest
   static final ArchRule PROXY_SUPPORT_DEPENDS_ONLY_ON_COMMON =
@@ -114,6 +151,31 @@ class ProxySupportArchTest {
               "a client builder created outside the proxy support MUST apply it, otherwise its"
                   + " requests ignore the CONNECTOR_HTTP_PROXY_* and CONNECTOR_HTTPS_PROXY_*"
                   + " settings");
+
+  @ArchTest
+  static final ArchRule GRPC_CHANNEL_BUILDERS_ARE_CREATED_WITH_PROXY_SUPPORT =
+      classes()
+          .that(resideOutsideOfPackage(PROXY).and(CREATES_GRPC_CHANNEL_BUILDER))
+          .should()
+          .accessClassesThat(PROXY_SUPPORT)
+          .allowEmptyShould(false)
+          .as(
+              "classes that create a gRPC channel builder should call or access "
+                  + PROXY_SUPPORT_TYPES)
+          .because(
+              "a gRPC channel created outside the proxy support MUST apply it, otherwise its"
+                  + " requests ignore the CONNECTOR_HTTP_PROXY_* and CONNECTOR_HTTPS_PROXY_*"
+                  + " settings");
+
+  @ArchTest
+  static final ArchRule NO_GOOGLE_AUTH_CREDENTIALS_WITHOUT_A_TRANSPORT_FACTORY =
+      noClasses()
+          .should()
+          .callMethodWhere(CREATES_CREDENTIALS_WITH_DEFAULT_TRANSPORT)
+          .because(
+              "credentials created without an HttpTransportFactory fetch their tokens over a"
+                  + " transport that ignores the CONNECTOR_HTTP_PROXY_* and CONNECTOR_HTTPS_PROXY_*"
+                  + " settings, pass GoogleAuthHttpProxySupport#httpTransportFactory instead");
 
   @ArchTest
   static final ArchRule CHAT_MODEL_FACTORIES_USE_PROXY_SUPPORT =

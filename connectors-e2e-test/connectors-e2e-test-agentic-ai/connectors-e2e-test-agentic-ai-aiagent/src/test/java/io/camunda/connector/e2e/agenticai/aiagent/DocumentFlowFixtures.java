@@ -169,7 +169,7 @@ public final class DocumentFlowFixtures {
    * parameter takes the handle of a document.
    */
   public static String handle(String documentId) {
-    return "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\"}".formatted(documentId);
+    return "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\"}".formatted(documentId);
   }
 
   /** Loads the first known document of the request. */
@@ -186,7 +186,8 @@ public final class DocumentFlowFixtures {
         "I will read the document.",
         10,
         20,
-        ToolCall.of(callId, "c8__load_document", "{\"id\": %s}".formatted(handle(documentId))));
+        ToolCall.of(
+            callId, "c8__load_document", "{\"document\": %s}".formatted(handle(documentId))));
   }
 
   /** Uploads the first known document of the request. */

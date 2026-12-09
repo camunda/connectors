@@ -18,6 +18,8 @@ import io.a2a.spec.TransportProtocol;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration.GrpcConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,7 +39,10 @@ class A2aSdkClientFactoryTest {
   void createsClientWithGrpcTransportWithTls() {
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =
-        new A2aSdkClientFactoryImpl(transportConfig, mockHttpClientFactory());
+        new A2aSdkClientFactoryImpl(
+            transportConfig,
+            mockHttpClientFactory(),
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE));
     AgentCard agentCard = mock(AgentCard.class);
 
     when(agentCard.preferredTransport()).thenReturn(TransportProtocol.GRPC.asString());
@@ -54,7 +59,10 @@ class A2aSdkClientFactoryTest {
   void createsClientWithGrpcTransportWithoutTls() {
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(false));
     A2aSdkClientFactory factory =
-        new A2aSdkClientFactoryImpl(transportConfig, mockHttpClientFactory());
+        new A2aSdkClientFactoryImpl(
+            transportConfig,
+            mockHttpClientFactory(),
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE));
     AgentCard agentCard = mock(AgentCard.class);
 
     when(agentCard.preferredTransport()).thenReturn(TransportProtocol.GRPC.asString());
@@ -71,7 +79,10 @@ class A2aSdkClientFactoryTest {
   void createsClientWithRestTransport() {
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =
-        new A2aSdkClientFactoryImpl(transportConfig, mockHttpClientFactory());
+        new A2aSdkClientFactoryImpl(
+            transportConfig,
+            mockHttpClientFactory(),
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE));
     AgentCard agentCard = mock(AgentCard.class);
 
     when(agentCard.preferredTransport()).thenReturn(TransportProtocol.HTTP_JSON.asString());
@@ -88,7 +99,10 @@ class A2aSdkClientFactoryTest {
   void createsClientWithJsonRpcTransport() {
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =
-        new A2aSdkClientFactoryImpl(transportConfig, mockHttpClientFactory());
+        new A2aSdkClientFactoryImpl(
+            transportConfig,
+            mockHttpClientFactory(),
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE));
     AgentCard agentCard = mock(AgentCard.class);
 
     when(agentCard.preferredTransport()).thenReturn(TransportProtocol.JSONRPC.asString());
@@ -105,7 +119,10 @@ class A2aSdkClientFactoryTest {
   void factoryCanCreateMultipleClients() {
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =
-        new A2aSdkClientFactoryImpl(transportConfig, mockHttpClientFactory());
+        new A2aSdkClientFactoryImpl(
+            transportConfig,
+            mockHttpClientFactory(),
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE));
 
     AgentCard agentCard1 = mock(AgentCard.class);
     when(agentCard1.preferredTransport()).thenReturn(TransportProtocol.GRPC.asString());
@@ -130,7 +147,10 @@ class A2aSdkClientFactoryTest {
   void closingClientDoesNotThrowException() {
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =
-        new A2aSdkClientFactoryImpl(transportConfig, mockHttpClientFactory());
+        new A2aSdkClientFactoryImpl(
+            transportConfig,
+            mockHttpClientFactory(),
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE));
     AgentCard agentCard = mock(AgentCard.class);
 
     when(agentCard.preferredTransport()).thenReturn(TransportProtocol.GRPC.asString());
@@ -148,7 +168,10 @@ class A2aSdkClientFactoryTest {
   void throwsRuntimeExceptionWhenClientBuildingFails() {
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =
-        new A2aSdkClientFactoryImpl(transportConfig, mockHttpClientFactory());
+        new A2aSdkClientFactoryImpl(
+            transportConfig,
+            mockHttpClientFactory(),
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE));
     AgentCard agentCard = mock(AgentCard.class);
     // Set up an invalid configuration that will cause A2AClientException
     when(agentCard.preferredTransport()).thenReturn(null);
@@ -163,7 +186,10 @@ class A2aSdkClientFactoryTest {
   void passesCorrectParametersToClientConfigBuilderWithoutPushNotification(Boolean blocking) {
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =
-        new A2aSdkClientFactoryImpl(transportConfig, mockHttpClientFactory());
+        new A2aSdkClientFactoryImpl(
+            transportConfig,
+            mockHttpClientFactory(),
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE));
     AgentCard agentCard = mock(AgentCard.class);
 
     when(agentCard.preferredTransport()).thenReturn(TransportProtocol.GRPC.asString());
@@ -200,7 +226,10 @@ class A2aSdkClientFactoryTest {
     List<String> authSchemes = authScheme != null ? List.of(authScheme) : List.of();
     final var transportConfig = new TransportConfiguration(new GrpcConfiguration(true));
     A2aSdkClientFactory factory =
-        new A2aSdkClientFactoryImpl(transportConfig, mockHttpClientFactory());
+        new A2aSdkClientFactoryImpl(
+            transportConfig,
+            mockHttpClientFactory(),
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE));
     AgentCard agentCard = mock(AgentCard.class);
 
     when(agentCard.preferredTransport()).thenReturn(TransportProtocol.GRPC.asString());

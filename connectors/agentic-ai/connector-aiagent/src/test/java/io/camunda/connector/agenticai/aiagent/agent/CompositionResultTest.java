@@ -14,6 +14,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
+import io.camunda.connector.agenticai.testutil.TestDocuments;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,9 @@ class CompositionResultTest {
 
   private static final AgentContext AGENT_CONTEXT =
       AgentContext.builder().state(AgentState.READY).build();
+  private static final DocumentHandling DOCUMENT_HANDLING =
+      TestDocuments.documentHandlingResolver().resolve(AGENT_CONTEXT);
+
   private static final TurnInput USER_PROMPT =
       new TurnInput(List.of(UserMessage.builder().content(List.of(textContent("Hello"))).build()));
 
@@ -29,7 +33,11 @@ class CompositionResultTest {
   void readyWithAUserPromptHasNoToolCalls() {
     final var ready =
         new CompositionResult.Ready(
-            AGENT_CONTEXT, ToolCallBatch.of(List.of()), USER_PROMPT, TurnInput.empty());
+            AGENT_CONTEXT,
+            DOCUMENT_HANDLING,
+            ToolCallBatch.of(List.of()),
+            USER_PROMPT,
+            TurnInput.empty());
 
     assertThat(ready.userPrompt()).isEqualTo(USER_PROMPT);
     assertThat(ready.unansweredToolCalls()).isEmpty();
@@ -39,8 +47,9 @@ class CompositionResultTest {
   void readyRejectsToolCallsTogetherWithAUserPrompt() {
     final var batch = ToolCallBatch.of(List.of(new ToolCall("call-1", "getWeather", Map.of())));
 
-    assertThatThrownBy(
-            () -> new CompositionResult.Ready(AGENT_CONTEXT, batch, USER_PROMPT, TurnInput.empty()))
+    assertThatThrownBy(() ->
+            new CompositionResult.Ready(
+                AGENT_CONTEXT, DOCUMENT_HANDLING, batch, USER_PROMPT, TurnInput.empty()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("The next turn has either tool call results or a user prompt, not both");
   }

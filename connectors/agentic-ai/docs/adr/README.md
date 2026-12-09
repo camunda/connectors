@@ -8,7 +8,8 @@ review happens on the decision rather than after the code exists.
 
 **An ADR is immutable once merged.** It may still be revised within the scope of the PR that
 introduces it. After it lands on `main`, leave it as-is: supersede or extend it with a new ADR, marking
-the old one's Status as `Superseded` and linking the replacement.
+the old one's Status as `Superseded` and linking the replacement. The Status of an accepted ADR may also link a later
+ADR that extends it; its decision text stays unchanged. `Superseded` stays for a decision that a later ADR replaces.
 
 Follow [ADR 001](001-replace-mcp-client-framework.md): Title, Deciders/Date, Status, Context &
 Problem, Decision Drivers, Considered Options, Decision Outcome.

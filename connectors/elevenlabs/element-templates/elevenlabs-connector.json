@@ -1305,7 +1305,7 @@
         "type" : "simple"
       },
       "tooltip" : "Request body as a FEEL context. Required fields: text. See the <a href='https://elevenlabs.io/docs/api-reference/text-to-speech/convert' target='_blank'>ElevenLabs API reference</a>.",
-      "placeholder" : "={\n  text: \"Your order has shipped.\",\n  model_id: \"eleven_multilingual_v2\"\n}",
+      "placeholder" : "{\n  text: \"Your order has shipped.\",\n  model_id: \"eleven_multilingual_v2\"\n}",
       "type" : "String"
     },
     {
@@ -1326,7 +1326,7 @@
         "type" : "simple"
       },
       "tooltip" : "Request body as a FEEL context. Required fields: model_id, and file (a document) or cloud_storage_url. See the <a href='https://elevenlabs.io/docs/api-reference/speech-to-text/convert' target='_blank'>ElevenLabs API reference</a>.",
-      "placeholder" : "={\n  model_id: \"scribe_v1\",\n  file: audioDocument\n}",
+      "placeholder" : "{\n  model_id: \"scribe_v1\",\n  file: audioDocument\n}",
       "type" : "String"
     },
     {
@@ -1347,7 +1347,7 @@
         "type" : "simple"
       },
       "tooltip" : "Request body as a FEEL context. Required fields: call_name, agent_id, recipients. See the <a href='https://elevenlabs.io/docs/api-reference/batch-calling/create' target='_blank'>ElevenLabs API reference</a>.",
-      "placeholder" : "={\n  call_name: \"Renewal reminders\",\n  agent_id: \"your-agent-id\",\n  agent_phone_number_id: \"your-phone-number-id\",\n  recipients: [{phone_number: \"+15551234567\"}]\n}",
+      "placeholder" : "{\n  call_name: \"Renewal reminders\",\n  agent_id: \"your-agent-id\",\n  agent_phone_number_id: \"your-phone-number-id\",\n  recipients: [{phone_number: \"+15551234567\"}]\n}",
       "type" : "String"
     },
     {

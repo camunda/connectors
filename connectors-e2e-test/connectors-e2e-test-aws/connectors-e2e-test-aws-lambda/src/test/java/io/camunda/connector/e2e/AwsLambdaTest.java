@@ -91,7 +91,6 @@ public class AwsLambdaTest extends BaseAwsTest {
             .property("retryCount", "0")
             .property("awsFunction.payload", "str")
             .property("resultExpression", "={response: payload}")
-            .property("configuration.endpoint", localstack.getEndpoint().toString())
             .writeTo(new File(tempDir, "template.json"));
 
     var updatedModel =

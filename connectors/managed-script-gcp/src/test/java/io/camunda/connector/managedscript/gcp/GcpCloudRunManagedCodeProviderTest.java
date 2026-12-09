@@ -216,7 +216,7 @@ class GcpCloudRunManagedCodeProviderTest {
         .contains("\"@google-cloud/functions-framework\": \"5.0.5\"")
         .contains("\"main\": \"index.mjs\"");
     assertThat(new String(entries(python.zip()).get("requirements.txt"), StandardCharsets.UTF_8))
-        .isEqualTo("functions-framework==3.10.2\n");
+        .isEqualTo("functions-framework==3.10.3\n");
   }
 
   @Test

@@ -82,6 +82,12 @@ so the tool result is never sent together with a second copy. An agent instance 
 expanded: the converter renders the `Document` as its reference JSON in a text block (see
 [ADR 018](../../docs/adr/018-document-flow.md)).
 
+### Tool-result errors
+
+`AnthropicMessageRequestConverter` sends `is_error: true` in the `tool_result` block of a result that is flagged as a tool call
+error (`ToolCallResultContent.error`, see [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md)).
+A result that is not flagged gets no `is_error` key. All Anthropic backends use this converter.
+
 ### Token usage
 
 The provider's input fields are already mutually exclusive, so each bucket is copied from one field.
@@ -109,6 +115,10 @@ One wire format (the Bedrock Runtime Converse API), reaching every model family 
 (Amazon Nova, Anthropic Claude, Llama, Mistral, DeepSeek, Cohere, Gemma, gpt-oss). There is no
 backend axis: `BedrockConverseChatModelConfiguration` carries a region, an `AwsAuthentication`
 (static credentials, API key, or the default credentials chain) and an optional custom endpoint.
+
+### Tool-result errors
+
+A result that is flagged as a tool call error is sent like any other result, with no `status` field.
 
 ### HTTP overrides
 
@@ -147,7 +157,9 @@ AWS SDK v2 generated types are not Jackson-serializable — they implement `SdkP
 containing a document can ever hit. `BedrockConverseContentConverter` derives it deterministically from the legacy id
 of the document: `doc-` and the first 40 hex characters of the SHA-256 of the Camunda document id verbatim, of `ext-` and
 a SHA-256 prefix of the external URL, or of `inline-` and a SHA-256 prefix of the inline content. The name does not depend
-on the document handling of the agent instance, so it stays the same for every instance.
+on the document handling of the agent instance, so it stays the same for every instance. Bedrock rejects a request in which
+two document blocks share a name, so within one request the first occurrence of a document keeps this name and each later
+occurrence of the same document gets the suffix `-2`, `-3` and so on, in request order.
 
 ### Reasoning
 
@@ -448,6 +460,12 @@ Gemini has no context-window-specific error signal, unlike OpenAI's `BadRequestE
 Vertex AI backends) to throw `ContextWindowExceededException` instead of the generic
 `ERROR_CODE_FAILED_MODEL_CALL` — message-matching is inherently brittle against upstream wording
 changes, but the SDK exposes no more reliable signal for this condition.
+
+### Proxy for the Vertex AI token request
+
+The token request of a service account key goes through `GoogleAuthHttpProxySupport`. It uses the connector
+proxy of the scheme, with the configured credentials, and the JVM proxy settings for a scheme without one.
+Application default credentials do not use the connector proxy. They honor only the JVM proxy settings.
 
 ### Timeout and retry
 

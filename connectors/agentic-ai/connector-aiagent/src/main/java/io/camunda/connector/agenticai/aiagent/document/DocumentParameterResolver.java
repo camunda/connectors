@@ -36,7 +36,7 @@ import org.jspecify.annotations.Nullable;
  * document parameter must be the handle of a document the agent knows:
  *
  * <pre>{@code
- * {"type": "camunda.agenticai.document", "id": "doc_0123456789ab"}
+ * {"type": "camunda.agenticai.documentHandle", "id": "doc_0123456789ab"}
  * }</pre>
  *
  * A string that holds such an object as JSON is a handle too. Other fields of the object are
@@ -224,8 +224,8 @@ public class DocumentParameterResolver {
     private @Nullable Object resolveDocument(@Nullable Object value, String path) {
       if (documents.isEmpty()) {
         problems.add(
-            ("Parameter '%s' takes a document, but the conversation has no documents."
-                    + " Do not pass a document.")
+            ("Parameter '%s' takes a document, but no document is known yet."
+                    + " Pass a handle after a tool result or the user message gave you one.")
                 .formatted(path));
         return value;
       }
