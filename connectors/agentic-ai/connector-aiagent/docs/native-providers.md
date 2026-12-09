@@ -537,7 +537,8 @@ and that same structural shape.
   otherwise reuses) can't accumulate array-shaped content deltas, so streamed Mistral responses use a
   separate `ChunkedContentChatCompletionAccumulator` (in the `provider.mistral` package) — a manual
   reimplementation of the same accumulation algorithm that additionally self-detects string-vs-array
-  shape per delta, wired in via `MistralCompletionsStreamAssembler`.
+  shape per delta, wired in via `MistralCompletionsStreamAssembler`. It keeps every field of a
+  content chunk, but drops unknown JSON fields on the completion, the message and the tool calls.
 
 `MistralParameters.effort` maps onto the same `reasoning_effort` field OpenAI Completions uses.
 `MistralEffort` is its own enum, not a reuse of `OpenAiEffort`: Mistral's API-wide `ReasoningEffort`
