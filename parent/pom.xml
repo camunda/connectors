@@ -112,7 +112,7 @@ limitations under the License.</license.inlineheader>
 
     <version.spring-boot>4.2.0</version.spring-boot>
     <version.netty>4.2.22.Final</version.netty>
-    <version.spring-cloud-gcp-starter-logging>8.3.2</version.spring-cloud-gcp-starter-logging>
+    <version.spring-cloud-gcp-starter-logging>8.4.0</version.spring-cloud-gcp-starter-logging>
     <version.logback>1.6.8</version.logback>
     <!-- Spring Boot 4.2 no longer manages org.codehaus.janino:janino (4.1.x managed 3.1.12). It is required at
          runtime by the <if> conditionals in logback-spring.xml, so it is pinned here. -->
