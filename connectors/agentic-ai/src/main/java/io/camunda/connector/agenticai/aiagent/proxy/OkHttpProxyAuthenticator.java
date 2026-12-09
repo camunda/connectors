@@ -29,11 +29,11 @@ public final class OkHttpProxyAuthenticator implements Authenticator {
 
   private final String credential;
 
-  /** Uses the credentials of the proxy, which must have some, with an empty password if unset. */
+  /** Uses the credentials of the proxy, which must have some. */
   public OkHttpProxyAuthenticator(ProxyDetails proxy) {
     this.credential =
         Credentials.basic(
-            Objects.requireNonNull(proxy.user()), Objects.requireNonNullElse(proxy.password(), ""));
+            Objects.requireNonNull(proxy.user()), Objects.requireNonNull(proxy.password()));
   }
 
   /**

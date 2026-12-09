@@ -87,19 +87,6 @@ class OkHttpProxyAuthenticatorTest {
     assertThat(authenticator.authenticate(null, challenge(connect, false, BASIC))).isNull();
   }
 
-  @Test
-  void usesEmptyPasswordWhenTheProxyHasNone() {
-    final var userOnly =
-        new OkHttpProxyAuthenticator(
-            new ProxyDetails("http", "localhost", 3128, "proxyuser", null));
-    final var connect = request("CONNECT", "https://api.example.com:443/");
-
-    final var retry = userOnly.authenticate(null, challenge(connect, false, BASIC));
-
-    assertThat(retry).isNotNull();
-    assertThat(retry.header("Proxy-Authorization")).isEqualTo("Basic cHJveHl1c2VyOg==");
-  }
-
   @ParameterizedTest
   @CsvSource({
     "CONNECT, true,  false, true",
