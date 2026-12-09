@@ -111,6 +111,20 @@ class RealProviderSelectionTest {
   }
 
   @Test
+  void shouldFailStrictModeWhenSelectedMistralGroupHasNoDocumentCredentials() {
+    environment
+        .remove("MISTRAL_API_KEY")
+        .set("REAL_LLM_PROVIDER_GROUP", "mistral")
+        .set("REQUIRE_NATIVE_LLM_PROVIDER", "true");
+
+    assertThatThrownBy(() -> DocumentToolCallResultsIT.providers().toList())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining(
+            "No enabled real document providers were selected; check provider credentials and "
+                + "REAL_LLM_PROVIDER_GROUP");
+  }
+
+  @Test
   void shouldFailStrictModeWhenSelectedGroupHasNoDocumentProviders() {
     environment
         .remove("ANTHROPIC_API_KEY")
