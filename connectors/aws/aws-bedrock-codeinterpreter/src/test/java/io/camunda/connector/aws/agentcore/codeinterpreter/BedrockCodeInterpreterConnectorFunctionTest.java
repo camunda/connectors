@@ -9,6 +9,7 @@ package io.camunda.connector.aws.agentcore.codeinterpreter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,10 +31,12 @@ import software.amazon.awssdk.services.bedrockagentcore.BedrockAgentCoreAsyncCli
 import software.amazon.awssdk.services.bedrockagentcore.BedrockAgentCoreClient;
 import software.amazon.awssdk.services.bedrockagentcore.BedrockAgentCoreClientBuilder;
 import software.amazon.awssdk.services.bedrockagentcore.model.ContentBlock;
+import software.amazon.awssdk.services.bedrockagentcore.model.InvokeCodeInterpreterRequest;
 import software.amazon.awssdk.services.bedrockagentcore.model.StartCodeInterpreterSessionRequest;
 import software.amazon.awssdk.services.bedrockagentcore.model.StartCodeInterpreterSessionResponse;
 import software.amazon.awssdk.services.bedrockagentcore.model.StopCodeInterpreterSessionRequest;
 import software.amazon.awssdk.services.bedrockagentcore.model.StopCodeInterpreterSessionResponse;
+import software.amazon.awssdk.services.bedrockagentcore.model.ToolName;
 
 @ExtendWith(MockitoExtension.class)
 class BedrockCodeInterpreterConnectorFunctionTest extends BaseTest {
@@ -84,16 +87,7 @@ class BedrockCodeInterpreterConnectorFunctionTest extends BaseTest {
         .install();
     var context = getContextBuilderWithSecrets().variables(V3_VARIABLES).build();
 
-    try (MockedStatic<AwsClientSupport> support = mockStatic(AwsClientSupport.class)) {
-      support
-          .when(
-              () -> AwsClientSupport.createClient(any(BedrockAgentCoreClientBuilder.class), any()))
-          .thenReturn(syncClient);
-      support
-          .when(() ->
-              AwsClientSupport.createClient(any(BedrockAgentCoreAsyncClientBuilder.class), any()))
-          .thenReturn(asyncClient);
-
+    try (MockedStatic<AwsClientSupport> support = mockClientCreation()) {
       var result = new BedrockCodeInterpreterConnectorFunction().execute(context);
 
       assertThat(result).isInstanceOf(CodeInterpreterResponse.class);
@@ -126,5 +120,53 @@ class BedrockCodeInterpreterConnectorFunctionTest extends BaseTest {
         .isEqualTo((int) Duration.ofMinutes(10).toSeconds());
     assertThat(startCaptor.getValue().name()).isEqualTo("camunda-0");
     verify(syncClient).stopCodeInterpreterSession(any(StopCodeInterpreterSessionRequest.class));
+  }
+
+  @Test
+  void v3TemplateVariablesReadNoMoreFilesThanMaxFiles() throws Exception {
+    when(syncClient.startCodeInterpreterSession(any(StartCodeInterpreterSessionRequest.class)))
+        .thenReturn(StartCodeInterpreterSessionResponse.builder().sessionId("sess-v3").build());
+    when(syncClient.stopCodeInterpreterSession(any(StopCodeInterpreterSessionRequest.class)))
+        .thenReturn(StopCodeInterpreterSessionResponse.builder().build());
+    new StreamStub()
+        .withExecEvents(resultWithStructured("hello from v3\n", "", 0, 12.5))
+        .withListResponses(List.of(), List.of("out.txt", "extra.txt"))
+        .withReadFile(
+            "out.txt",
+            ContentBlock.builder()
+                .data(SdkBytes.fromUtf8String("file content"))
+                .mimeType("text/plain")
+                .build())
+        .withReadFile(
+            "extra.txt",
+            ContentBlock.builder()
+                .data(SdkBytes.fromUtf8String("x"))
+                .mimeType("text/plain")
+                .build())
+        .install();
+    var context = getContextBuilderWithSecrets().variables(V3_VARIABLES).build();
+
+    try (MockedStatic<AwsClientSupport> ignored = mockClientCreation()) {
+      new BedrockCodeInterpreterConnectorFunction().execute(context);
+    }
+
+    var invokeCaptor = ArgumentCaptor.forClass(InvokeCodeInterpreterRequest.class);
+    verify(asyncClient, times(4)).invokeCodeInterpreter(invokeCaptor.capture(), any());
+    assertThat(invokeCaptor.getAllValues())
+        .filteredOn(request -> request.name() == ToolName.READ_FILES)
+        .extracting(request -> request.arguments().paths())
+        .containsExactly(List.of("out.txt"));
+  }
+
+  private MockedStatic<AwsClientSupport> mockClientCreation() {
+    MockedStatic<AwsClientSupport> support = mockStatic(AwsClientSupport.class);
+    support
+        .when(() -> AwsClientSupport.createClient(any(BedrockAgentCoreClientBuilder.class), any()))
+        .thenReturn(syncClient);
+    support
+        .when(() ->
+            AwsClientSupport.createClient(any(BedrockAgentCoreAsyncClientBuilder.class), any()))
+        .thenReturn(asyncClient);
+    return support;
   }
 }
