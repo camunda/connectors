@@ -27,6 +27,7 @@ import com.azure.identity.ClientSecretCredential;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.genai.Client;
+import com.google.genai.types.ClientOptions;
 import com.google.genai.types.HttpOptions;
 import dev.langchain4j.model.anthropic.AnthropicChatModel;
 import dev.langchain4j.model.anthropic.AnthropicChatModel.AnthropicChatModelBuilder;
@@ -65,10 +66,14 @@ import io.camunda.connector.agenticai.aiagent.model.request.provider.OpenAiCompa
 import io.camunda.connector.agenticai.aiagent.model.request.provider.OpenAiProviderConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.provider.OpenAiProviderConfiguration.OpenAiConnection;
 import io.camunda.connector.agenticai.aiagent.model.request.provider.OpenAiProviderConfiguration.OpenAiModel.OpenAiModelParameters;
+import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
+import okhttp3.OkHttpClient;
 import org.assertj.core.api.ThrowingConsumer;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -98,7 +103,13 @@ class ChatModelFactoryTest {
 
   private static final Duration EXPECTED_DEFAULT_TIMEOUT = Duration.ofMinutes(3);
 
-  private final ChatModelFactory chatModelFactory = new ChatModelFactoryImpl();
+  private final ProxyConfiguration proxyConfiguration = ProxyConfiguration.NONE;
+  private final ChatModelHttpProxySupport proxySupport =
+      spy(
+          new ChatModelHttpProxySupport(
+              proxyConfiguration, new JdkHttpClientProxyConfigurator(proxyConfiguration)));
+
+  private final ChatModelFactory chatModelFactory = new ChatModelFactoryImpl(proxySupport);
 
   @Nested
   class AnthropicChatModelFactoryTest {
@@ -185,6 +196,7 @@ class ChatModelFactoryTest {
         assertThat(chatModel).isNotNull().isInstanceOf(AnthropicChatModel.class);
         assertThat(chatModel).isSameAs(chatModelResultCaptor.getResult());
 
+        verify(proxySupport).createJdkHttpClientBuilder();
         builderAssertions.accept(chatModelBuilder);
       }
     }
@@ -198,7 +210,7 @@ class ChatModelFactoryTest {
   class AzureOpenAiChatModelFactoryTest {
 
     private static final String AZURE_OPENAI_API_KEY = "azureOpenAiApiKey";
-    private static final String AZURE_OPENAI_ENDPOINT = "azure-openai-endpoint.local";
+    private static final String AZURE_OPENAI_ENDPOINT = "https://azure-openai-endpoint.local";
     private static final String AZURE_OPENAI_DEPLOYMENT_NAME = "gpt-4o";
     private static final String CLIENT_ID = "clientId";
     private static final String CLIENT_SECRET = "clientSecret";
@@ -295,6 +307,7 @@ class ChatModelFactoryTest {
         assertThat(chatModel).isNotNull().isInstanceOf(AzureOpenAiChatModel.class);
         assertThat(chatModel).isSameAs(chatModelResultCaptor.getResult());
 
+        verify(proxySupport).createAzureProxyOptions(AZURE_OPENAI_ENDPOINT);
         verify(chatModelBuilder).endpoint(AZURE_OPENAI_ENDPOINT);
         verify(chatModelBuilder).deploymentName(AZURE_OPENAI_DEPLOYMENT_NAME);
         builderAssertions.accept(chatModelBuilder);
@@ -368,6 +381,7 @@ class ChatModelFactoryTest {
         ThrowingConsumer<AwsCredentialsProvider> credentialsProviderAssertions) {
       testBedrockChatModelBuilder(
           providerConfig,
+          null,
           builders -> {
             verify(builders.clientBuilder).region(Region.EU_WEST_1);
             verify(builders.clientBuilder, never()).endpointOverride(any());
@@ -413,6 +427,7 @@ class ChatModelFactoryTest {
 
       testBedrockChatModelBuilder(
           providerConfig,
+          URI.create("https://my-custom-endpoint.local"),
           builders -> {
             verify(builders.clientBuilder)
                 .endpointOverride(URI.create("https://my-custom-endpoint.local"));
@@ -433,6 +448,7 @@ class ChatModelFactoryTest {
 
       testBedrockChatModelBuilder(
           providerConfig,
+          null,
           builders -> {
             if (modelParameters == null) {
               verify(builders.chatModelBuilder, never()).defaultRequestParameters(any());
@@ -451,6 +467,7 @@ class ChatModelFactoryTest {
 
     private void testBedrockChatModelBuilder(
         BedrockProviderConfiguration providerConfig,
+        URI expectedEndpointOverride,
         ThrowingConsumer<BedrockBuilderContext> builderAssertions) {
       final var clientBuilder = spy(BedrockRuntimeClient.builder());
       final var clientResultCaptor = new ResultCaptor<BedrockRuntimeClient>();
@@ -474,6 +491,7 @@ class ChatModelFactoryTest {
         assertThat(chatModel).isNotNull().isInstanceOf(BedrockChatModel.class);
         assertThat(chatModel).isSameAs(chatModelResultCaptor.getResult());
 
+        verify(proxySupport).createAwsHttpClientBuilder(expectedEndpointOverride);
         builderAssertions.accept(builders);
       }
     }
@@ -499,6 +517,8 @@ class ChatModelFactoryTest {
         new GoogleVertexAiModelParameters(10, 1.0F, 0.8F, 100);
 
     @Captor private ArgumentCaptor<HttpOptions> httpOptionsArgumentCaptor;
+
+    @Captor private ArgumentCaptor<ClientOptions> clientOptionsArgumentCaptor;
 
     @Test
     void createsGoogleVertexAiChatModel() {
@@ -642,6 +662,39 @@ class ChatModelFactoryTest {
                   .contains((int) EXPECTED_DEFAULT_TIMEOUT.toMillis()));
     }
 
+    @Test
+    void doesNotApplyClientOptionsWhenProxyNotConfigured() {
+      testGoogleVertexAiChatModelBuilder(
+          defaultProviderConfig(),
+          builders -> verify(builders.clientBuilder, never()).clientOptions(any()));
+    }
+
+    @Test
+    void appliesCustomHttpClientWhenProxyConfigured() {
+      final var httpClient = new OkHttpClient();
+      doReturn(Optional.of(httpClient))
+          .when(proxySupport)
+          .createGoogleGenAiHttpClient(any(), any());
+
+      testGoogleVertexAiChatModelBuilder(
+          defaultProviderConfig(),
+          builders -> {
+            verify(builders.clientBuilder).clientOptions(clientOptionsArgumentCaptor.capture());
+            assertThat(clientOptionsArgumentCaptor.getValue().customHttpClient())
+                .containsSame(httpClient);
+            assertThat(clientOptionsArgumentCaptor.getValue().proxyOptions()).isEmpty();
+          });
+    }
+
+    private GoogleVertexAiProviderConfiguration defaultProviderConfig() {
+      return new GoogleVertexAiProviderConfiguration(
+          new GoogleVertexAiConnection(
+              PROJECT_ID,
+              REGION,
+              new ApplicationDefaultCredentialsAuthentication(),
+              new GoogleVertexAiModel(MODEL, DEFAULT_MODEL_PARAMETERS)));
+    }
+
     private HttpOptions captureHttpOptions(GoogleVertexAiBuilderContext builders) {
       verify(builders.clientBuilder).httpOptions(httpOptionsArgumentCaptor.capture());
       return httpOptionsArgumentCaptor.getValue();
@@ -668,6 +721,9 @@ class ChatModelFactoryTest {
         final var chatModel = chatModelFactory.createChatModel(providerConfig);
         assertThat(chatModel).isNotNull().isInstanceOf(GoogleGenAiChatModel.class);
         assertThat(chatModel).isSameAs(chatModelResultCaptor.getResult());
+
+        verify(proxySupport)
+            .createGoogleGenAiHttpClient(null, providerConfig.googleVertexAi().region());
 
         builderAssertions.accept(
             new GoogleVertexAiBuilderContext(clientBuilder, client, chatModelBuilder));
@@ -786,6 +842,7 @@ class ChatModelFactoryTest {
         assertThat(chatModel).isNotNull().isInstanceOf(OpenAiChatModel.class);
         assertThat(chatModel).isSameAs(chatModelResultCaptor.getResult());
 
+        verify(proxySupport).createJdkHttpClientBuilder();
         builderAssertions.accept(chatModelBuilder);
       }
     }
@@ -942,6 +999,7 @@ class ChatModelFactoryTest {
         assertThat(chatModel).isNotNull().isInstanceOf(OpenAiChatModel.class);
         assertThat(chatModel).isSameAs(chatModelResultCaptor.getResult());
 
+        verify(proxySupport).createJdkHttpClientBuilder();
         builderAssertions.accept(chatModelBuilder);
       }
     }

@@ -17,7 +17,12 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "camunda.connector.agenticai")
 public record AgenticAiConnectorsConfigurationProperties(
-    @Valid @NotNull @DefaultValue ToolsConfiguration tools) {
+    @Valid @NotNull @DefaultValue ToolsConfiguration tools,
+    @Valid @NotNull @DefaultValue HttpProperties http) {
+
+  public record HttpProperties(@Valid @NotNull @DefaultValue ProxySupportProperties proxySupport) {
+    public record ProxySupportProperties(@DefaultValue("true") boolean enabled) {}
+  }
 
   public record ToolsConfiguration(
       @Valid @NotNull @DefaultValue ProcessDefinitionConfiguration processDefinition) {
