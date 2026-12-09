@@ -89,5 +89,5 @@ if [ -n "$DEBUG_PORT" ]; then
 fi
 
 exec mvn -pl apps/bundle/default-bundle test-compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
-  -DskipTests -Dexec.mainClass=io.camunda.connector.runtime.app.ConnectorRuntimeApplication \
+  -DskipTests -Dexec.mainClass=io.camunda.connector.runtime.app.LocalConnectorRuntime \
   -Dexec.classpathScope=test
