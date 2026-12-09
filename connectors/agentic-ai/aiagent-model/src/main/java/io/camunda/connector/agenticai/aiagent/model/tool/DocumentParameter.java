@@ -7,29 +7,28 @@
 package io.camunda.connector.agenticai.aiagent.model.tool;
 
 import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_DESCRIPTION;
-import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_ENUM;
 import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_ITEMS;
 import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_PROPERTIES;
-import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_REQUIRED;
 import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_TYPE;
-import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.TYPE_OBJECT;
-import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.TYPE_STRING;
 
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiFunction;
-import org.apache.commons.lang3.StringUtils;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A parameter of a tool that carries a document, found in the input schema of the {@link
  * ToolDefinition tool definition}. Its schema is the schema of an {@link AgentDocumentHandle} (see
- * {@link #documentSchema}), and the value the model passes is a handle.
+ * {@link AgentDocumentHandle#schema}), and the value the model passes is a handle.
  *
  * <p>A document parameter sits at the top level of the input schema, in the {@code items} of an
  * array or in the {@code properties} of an object, at any depth (see {@link #mapChildren}). The
@@ -104,11 +103,156 @@ public record DocumentParameter(List<Step> path) {
     return List.copyOf(parameters);
   }
 
+  /** Outcome of resolving the document parameters of one tool call. */
+  public sealed interface Resolution {
+
+    /**
+     * All document parameters are valid; {@code arguments} carry what the replacement made of each
+     * document.
+     */
+    record Resolved(Map<String, Object> arguments) implements Resolution {}
+
+    /** At least one document parameter is invalid; one problem per invalid value. */
+    record Invalid(List<String> problems) implements Resolution {
+      public Invalid {
+        problems = List.copyOf(problems);
+      }
+
+      /** The problems as one text, the error the model reads. */
+      public String message() {
+        return String.join(" ", problems);
+      }
+    }
+  }
+
+  /**
+   * Resolves the document parameters of the arguments of a tool call: the value of each parameter
+   * must be the {@link AgentDocumentHandle handle} of a known document, and the {@code replacement}
+   * makes what the tool receives of the document. A missing or {@code null} argument stays as it
+   * is. Any other value is invalid, and the call gets one problem per invalid value, which tells
+   * the model what to pass instead. The arguments are not changed.
+   *
+   * @param parameters the document parameters of the tool
+   * @param arguments the arguments of the call, a JSON object
+   * @param documents the documents the value of a parameter can name
+   * @param replacement what the tool receives for a resolved document, in place of its handle
+   * @return {@link Resolution.Resolved} with the arguments after the replacement when every value
+   *     is valid, else {@link Resolution.Invalid} with one problem per invalid value
+   */
+  public static Resolution resolveAll(
+      List<DocumentParameter> parameters,
+      Map<String, Object> arguments,
+      AgentDocuments documents,
+      Function<AgentDocument, Object> replacement) {
+    return new ArgumentsResolution(documents, replacement).resolve(parameters, arguments);
+  }
+
+  /**
+   * The resolution of the arguments of one call: the documents they can name, what replaces a
+   * document, and the problems found. Every method takes the value and its path in the arguments,
+   * such as {@code message.files[1]}, which the problems name.
+   */
+  private static final class ArgumentsResolution {
+
+    private final AgentDocuments documents;
+    private final Function<AgentDocument, Object> replacement;
+    private final List<String> problems = new ArrayList<>();
+
+    private ArgumentsResolution(
+        AgentDocuments documents, Function<AgentDocument, Object> replacement) {
+      this.documents = documents;
+      this.replacement = replacement;
+    }
+
+    // the arguments are a JSON object, and a resolved object is never null and keeps its keys
+    @SuppressWarnings("unchecked")
+    Resolution resolve(List<DocumentParameter> parameters, Map<String, Object> arguments) {
+      Map<String, Object> resolved = arguments;
+      for (final var parameter : parameters) {
+        resolved =
+            (Map<String, Object>) Objects.requireNonNull(resolve(resolved, "", parameter.path()));
+      }
+      return problems.isEmpty()
+          ? new Resolution.Resolved(resolved)
+          : new Resolution.Invalid(problems);
+    }
+
+    /** Resolves the document at the end of {@code steps}, which lead from {@code value} to it. */
+    private @Nullable Object resolve(@Nullable Object value, String path, List<Step> steps) {
+      if (steps.isEmpty()) {
+        return resolveDocument(value, path);
+      }
+      final var rest = steps.subList(1, steps.size());
+      return switch (steps.getFirst()) {
+        case Step.Property(var name) -> resolveProperty(value, path, name, rest);
+        case Step.Items() -> resolveItems(value, path, rest);
+      };
+    }
+
+    /** A missing or {@code null} property stays as it is. */
+    private @Nullable Object resolveProperty(
+        @Nullable Object value, String path, String name, List<Step> rest) {
+      if (!(value instanceof Map<?, ?> object)) {
+        problems.add("Parameter '%s' must be an object.".formatted(path));
+        return value;
+      }
+      final var property = object.get(name);
+      if (property == null) {
+        return value;
+      }
+      final var copy = new LinkedHashMap<Object, Object>(object);
+      copy.put(name, resolve(property, path.isEmpty() ? name : path + "." + name, rest));
+      return copy;
+    }
+
+    private @Nullable Object resolveItems(@Nullable Object value, String path, List<Step> rest) {
+      if (!(value instanceof List<?> list)) {
+        problems.add("Parameter '%s' must be an array.".formatted(path));
+        return value;
+      }
+      final var copy = new ArrayList<@Nullable Object>(list.size());
+      for (int i = 0; i < list.size(); i++) {
+        copy.add(resolve(list.get(i), path + "[" + i + "]", rest));
+      }
+      return copy;
+    }
+
+    private @Nullable Object resolveDocument(@Nullable Object value, String path) {
+      if (documents.isEmpty()) {
+        problems.add(
+            ("Parameter '%s' takes a document, but no document is known yet."
+                    + " Pass a handle after a tool result or the user message gave you one.")
+                .formatted(path));
+        return value;
+      }
+      final var id = AgentDocumentHandle.idOf(value);
+      if (id.isEmpty()) {
+        problems.add(
+            "Parameter '%s' must be the handle of a document from the conversation: %s"
+                .formatted(path, handleExample()));
+        return value;
+      }
+      final var document = documents.find(id.get());
+      if (document.isEmpty()) {
+        problems.add(
+            ("Parameter '%s' has the id '%s', but the conversation has no document with this id."
+                    + " Pass the handle of a document from the conversation: %s")
+                .formatted(path, id.get(), handleExample()));
+        return value;
+      }
+      return replacement.apply(document.get());
+    }
+
+    private static String handleExample() {
+      return "a JSON object such as " + AgentDocumentHandle.EXAMPLE + ".";
+    }
+  }
+
   /**
    * The input schema of a tool with each authored type {@value #TYPE_DOCUMENT} turned into the
-   * {@link #documentSchema schema of a document parameter}. The description of the authored node
-   * becomes the description of the document schema, and its other entries follow unless the
-   * document schema defines them.
+   * {@link AgentDocumentHandle#schema schema of a document parameter}. The description of the
+   * authored node becomes the description of the document schema, and its other entries follow
+   * unless the document schema defines them.
    *
    * <p>The type is allowed where a document parameter can sit: as the type of a parameter, of the
    * {@code items} of an array or of an object property, at any depth (see {@link #mapChildren}).
@@ -129,49 +273,6 @@ public record DocumentParameter(List<Step> path) {
           }
           return mapped;
         });
-  }
-
-  /**
-   * The schema of a document parameter: the object schema of an {@link AgentDocumentHandle}.
-   *
-   * <pre>{@code
-   * {
-   *   "type": "object",
-   *   "description": "<description>",
-   *   "properties": {
-   *     "type": {"type": "string", "enum": ["camunda.agenticai.documentHandle"]},
-   *     "id": {"type": "string", "description": "The id of the document."}
-   *   },
-   *   "required": ["type", "id"]
-   * }
-   * }</pre>
-   *
-   * @param description what the parameter is for, shown to the model; without a description, the
-   *     schema has no {@code description}
-   * @return an insertion-ordered map
-   */
-  public static Map<String, Object> documentSchema(@Nullable String description) {
-    final var type = new LinkedHashMap<String, Object>();
-    type.put(PROPERTY_TYPE, TYPE_STRING);
-    type.put(PROPERTY_ENUM, List.of(AgentDocumentHandle.TYPE));
-
-    final var id = new LinkedHashMap<String, Object>();
-    id.put(PROPERTY_TYPE, TYPE_STRING);
-    id.put(PROPERTY_DESCRIPTION, "The id of the document.");
-
-    final var properties = new LinkedHashMap<String, Object>();
-    properties.put(AgentDocumentHandle.FIELD_TYPE, type);
-    properties.put(AgentDocumentHandle.FIELD_ID, id);
-
-    final var schema = new LinkedHashMap<String, Object>();
-    schema.put(PROPERTY_TYPE, TYPE_OBJECT);
-    if (StringUtils.isNotBlank(description)) {
-      schema.put(PROPERTY_DESCRIPTION, description);
-    }
-    schema.put(PROPERTY_PROPERTIES, properties);
-    schema.put(
-        PROPERTY_REQUIRED, List.of(AgentDocumentHandle.FIELD_TYPE, AgentDocumentHandle.FIELD_ID));
-    return schema;
   }
 
   /**
@@ -202,7 +303,7 @@ public record DocumentParameter(List<Step> path) {
     if (TYPE_DOCUMENT.equals(node.get(PROPERTY_TYPE))) {
       final var result =
           new LinkedHashMap<>(
-              documentSchema(
+              AgentDocumentHandle.schema(
                   node.get(PROPERTY_DESCRIPTION) instanceof String description
                       ? description
                       : null));
@@ -239,24 +340,12 @@ public record DocumentParameter(List<Step> path) {
   }
 
   /**
-   * Whether the schema node is the schema of a document handle (see {@link #documentSchema}): an
-   * object whose {@code properties.type.enum} is exactly {@code
-   * ["camunda.agenticai.documentHandle"]}.
-   */
-  private static boolean isDocumentSchema(Map<?, ?> schema) {
-    return TYPE_OBJECT.equals(schema.get(PROPERTY_TYPE))
-        && schema.get(PROPERTY_PROPERTIES) instanceof Map<?, ?> properties
-        && properties.get(AgentDocumentHandle.FIELD_TYPE) instanceof Map<?, ?> type
-        && List.of(AgentDocumentHandle.TYPE).equals(type.get(PROPERTY_ENUM));
-  }
-
-  /**
    * Adds the document parameters at or below {@code node} to {@code parameters}, in schema order.
    * The search stops at a document schema, so its {@code type} and {@code id} are no parameters.
    */
   private static void collect(
       Map<String, Object> node, List<Step> path, List<DocumentParameter> parameters) {
-    if (isDocumentSchema(node)) {
+    if (AgentDocumentHandle.isSchema(node)) {
       parameters.add(new DocumentParameter(path));
       return;
     }

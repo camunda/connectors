@@ -14,11 +14,11 @@ import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
@@ -283,21 +283,14 @@ class ToolCallAdmissionTest {
             "type",
             "object",
             "properties",
-            Map.of(
-                "file",
-                DocumentParameter.documentSchema(null),
-                "caption",
-                Map.of("type", "string")));
-    final var files = Map.of("type", "array", "items", DocumentParameter.documentSchema(null));
+            Map.of("file", AgentDocumentHandle.schema(null), "caption", Map.of("type", "string")));
+    final var files = Map.of("type", "array", "items", AgentDocumentHandle.schema(null));
     return Map.of("type", "object", "properties", Map.of("message", message, "files", files));
   }
 
   private static Map<String, Object> documentSchema() {
     return Map.of(
-        "type",
-        "object",
-        "properties",
-        Map.of("doc", DocumentParameter.documentSchema("The file")));
+        "type", "object", "properties", Map.of("doc", AgentDocumentHandle.schema("The file")));
   }
 
   private static AssistantMessage messageWith(ToolCall... calls) {
