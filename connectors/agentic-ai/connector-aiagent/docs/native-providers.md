@@ -56,7 +56,7 @@ Entra ID variant supplies `Authorization: Bearer <token>` from a `Supplier<Strin
 request. Authentication config and Entra ID token handling are shared with the OpenAI provider — see
 [Microsoft Foundry authentication](#microsoft-foundry-authentication).
 
-### Proxy
+### Proxy authentication
 
 The client uses the connector proxy of the scheme of the target (`AgenticAiHttpProxySupport.okHttpProxy`).
 `AnthropicProxyAuthenticator` sends the configured proxy credentials only in answer to a `407` from the proxy
@@ -470,11 +470,12 @@ Vertex AI backends) to throw `ContextWindowExceededException` instead of the gen
 `ERROR_CODE_FAILED_MODEL_CALL` — message-matching is inherently brittle against upstream wording
 changes, but the SDK exposes no more reliable signal for this condition.
 
-### Proxy
+### Proxy authentication
 
 The model API calls use the connector proxy of the scheme of the target (`AgenticAiHttpProxySupport.okHttpProxy`)
 on the `OkHttpClient` of the `ClientOptions`. `OkHttpProxyAuthenticator` answers `407` challenges the same way as
-the Anthropic authenticator (see [Anthropic proxy](#proxy)): only for the proxy itself, and once per request.
+the Anthropic authenticator (see [Anthropic proxy authentication](#proxy-authentication)): only for the proxy
+itself, and once per request.
 
 ### Proxy for the Vertex AI token request
 
