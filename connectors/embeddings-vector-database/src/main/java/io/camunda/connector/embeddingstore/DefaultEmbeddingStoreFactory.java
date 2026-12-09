@@ -19,11 +19,12 @@ import io.camunda.connector.model.operation.VectorDatabaseConnectorOperation;
 
 public class DefaultEmbeddingStoreFactory {
 
-  private final AzureVectorStoreFactory azureVectorStoreFactory = new AzureVectorStoreFactory();
+  private final AzureVectorStoreFactory azureVectorStoreFactory;
   private final ElasticsearchVectorStoreFactory elasticsearchVectorStoreFactory;
   private final OpenSearchVectorStoreFactory openSearchVectorStoreFactory;
 
   public DefaultEmbeddingStoreFactory(ProxyConfiguration proxyConfig) {
+    azureVectorStoreFactory = new AzureVectorStoreFactory(proxyConfig);
     elasticsearchVectorStoreFactory = new ElasticsearchVectorStoreFactory(proxyConfig);
     openSearchVectorStoreFactory = new OpenSearchVectorStoreFactory(proxyConfig);
   }

@@ -482,7 +482,7 @@ class DefaultEmbeddingModelFactoryTest {
         final var mockedSac = mock(ServiceAccountCredentials.class);
         when(mockedSac.createScoped(anyString())).thenReturn(mockedSac);
         staticMockedSac
-            .when(() -> ServiceAccountCredentials.fromStream(any()))
+            .when(() -> ServiceAccountCredentials.fromStream(any(), any()))
             .thenReturn(mockedSac);
 
         testVertexAiEmbeddingModelBuilder(
@@ -494,7 +494,7 @@ class DefaultEmbeddingModelFactoryTest {
               verify(builder).credentials(mockedSac);
             });
 
-        staticMockedSac.verify(() -> ServiceAccountCredentials.fromStream(any()));
+        staticMockedSac.verify(() -> ServiceAccountCredentials.fromStream(any(), any()));
       }
     }
 
