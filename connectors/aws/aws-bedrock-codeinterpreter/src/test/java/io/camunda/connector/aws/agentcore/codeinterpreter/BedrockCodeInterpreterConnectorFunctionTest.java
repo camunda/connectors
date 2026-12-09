@@ -18,7 +18,6 @@ import io.camunda.connector.aws.agentcore.codeinterpreter.model.response.CodeInt
 import io.camunda.connector.aws.model.impl.AwsAuthentication.AwsStaticCredentialsAuthentication;
 import io.camunda.connector.aws.model.impl.AwsBaseRequest;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -116,8 +115,7 @@ class BedrockCodeInterpreterConnectorFunctionTest extends BaseTest {
     verify(syncClient).startCodeInterpreterSession(startCaptor.capture());
     assertThat(startCaptor.getValue().codeInterpreterIdentifier())
         .isEqualTo("my.custom.interpreter");
-    assertThat(startCaptor.getValue().sessionTimeoutSeconds())
-        .isEqualTo((int) Duration.ofMinutes(10).toSeconds());
+    assertThat(startCaptor.getValue().sessionTimeoutSeconds()).isEqualTo(600);
     assertThat(startCaptor.getValue().name()).isEqualTo("camunda-0");
     verify(syncClient).stopCodeInterpreterSession(any(StopCodeInterpreterSessionRequest.class));
   }
