@@ -8,8 +8,8 @@ package io.camunda.connector.embeddingmodel;
 
 import com.azure.core.credential.TokenCredential;
 import com.azure.core.credential.TokenRequestContext;
-import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import io.camunda.connector.model.embedding.models.AzureOpenAiEmbeddingModelProvider.AzureAuthentication;
+import io.camunda.connector.testsupport.FakeProxyServer;
 import org.junit.jupiter.api.Test;
 
 class DefaultEmbeddingModelFactoryProxyTest {
