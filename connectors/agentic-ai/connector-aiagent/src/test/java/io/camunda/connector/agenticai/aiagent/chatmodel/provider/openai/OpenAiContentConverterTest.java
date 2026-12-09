@@ -73,7 +73,7 @@ class OpenAiContentConverterTest {
 
       assertThat(parts).hasSize(1);
       assertThat(parts.get(0).isInputText()).isTrue();
-      assertThat(parts.get(0).asInputText().text()).isEqualTo("hello world");
+      assertThat(parts.get(0).asInputText().textOrThrow()).isEqualTo("hello world");
     }
 
     @Test
@@ -115,7 +115,7 @@ class OpenAiContentConverterTest {
 
       assertThat(parts).hasSize(1);
       assertThat(parts.get(0).isInputText()).isTrue();
-      assertThat(parts.get(0).asInputText().text()).isEqualTo("plain text content");
+      assertThat(parts.get(0).asInputText().textOrThrow()).isEqualTo("plain text content");
     }
 
     @Test
@@ -136,7 +136,7 @@ class OpenAiContentConverterTest {
 
       assertThat(parts).hasSize(1);
       assertThat(parts.get(0).isInputText()).isTrue();
-      assertThat(parts.get(0).asInputText().text()).isEqualTo("{\"key\":\"value\"}");
+      assertThat(parts.get(0).asInputText().textOrThrow()).isEqualTo("{\"key\":\"value\"}");
     }
 
     @Test
@@ -171,7 +171,7 @@ class OpenAiContentConverterTest {
 
       assertThat(items).hasSize(1);
       assertThat(items.get(0).isInputText()).isTrue();
-      assertThat(items.get(0).asInputText().text()).isEqualTo("hello world");
+      assertThat(items.get(0).asInputText().textOrThrow()).isEqualTo("hello world");
     }
 
     @Test
@@ -196,7 +196,7 @@ class OpenAiContentConverterTest {
 
       assertThat(items).hasSize(1);
       assertThat(items.get(0).isInputText()).isTrue();
-      assertThat(items.get(0).asInputText().text()).isEqualTo("{\"key\":\"value\"}");
+      assertThat(items.get(0).asInputText().textOrThrow()).isEqualTo("{\"key\":\"value\"}");
     }
 
     @Test
@@ -205,7 +205,7 @@ class OpenAiContentConverterTest {
           converter.toResponsesToolResultOutputItems(List.of(ObjectContent.objectContent(24)));
 
       assertThat(items).hasSize(1);
-      assertThat(items.get(0).inputText().orElseThrow().text()).isEqualTo("24");
+      assertThat(items.get(0).inputText().orElseThrow().textOrThrow()).isEqualTo("24");
     }
 
     @Test
@@ -218,7 +218,7 @@ class OpenAiContentConverterTest {
 
       assertThat(items).hasSize(2);
       assertThat(items.get(0).isInputText()).isTrue();
-      assertThat(items.get(0).asInputText().text()).isEqualTo("see attached");
+      assertThat(items.get(0).asInputText().textOrThrow()).isEqualTo("see attached");
       assertThat(items.get(1).isInputText()).isTrue();
     }
   }
