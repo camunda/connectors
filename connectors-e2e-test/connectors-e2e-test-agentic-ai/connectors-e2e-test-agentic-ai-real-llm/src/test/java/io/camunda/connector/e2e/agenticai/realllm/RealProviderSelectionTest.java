@@ -179,11 +179,20 @@ class RealProviderSelectionTest {
             "mistral-v2/mistral-large-2512",
             "mistral-v2/mistral-medium-3-5",
             "mistral-v2/ministral-14b-2512");
+    assertThat(DocumentToolCallResultsIT.providers())
+        .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
+        .containsExactly(
+            "mistral-v2/mistral-large-2512",
+            "mistral-v2/mistral-medium-3-5",
+            "mistral-v2/ministral-14b-2512");
 
     environment.set("REAL_LLM_PROVIDER_GROUP", "openai");
 
     assertThat(RealProviderApiSmokeSupport.providers())
         .extracting(RealProviderApiSmokeSupport.ProviderConfig::label)
+        .noneMatch(label -> label.startsWith("mistral-v2/"));
+    assertThat(DocumentToolCallResultsIT.providers())
+        .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
         .noneMatch(label -> label.startsWith("mistral-v2/"));
   }
 

@@ -92,6 +92,7 @@ import org.springframework.core.io.ResourceLoader;
  *   <li>{@code ANTHROPIC_BEDROCK_API_KEY} / {@code ANTHROPIC_BEDROCK_REGION} - Anthropic's native
  *       AWS Bedrock Mantle backend credentials (region defaults to us-east-1)
  *   <li>{@code AWS_BEDROCK_ACCESS_KEY} / {@code AWS_BEDROCK_SECRET_KEY} - AWS Bedrock credentials
+ *   <li>{@code MISTRAL_API_KEY} - Mistral API key
  *   <li>{@code OPENROUTER_API_KEY} - OpenRouter API key
  *   <li>{@code DOCKER_MODEL_RUNNER_URL} - OpenAI-compatible endpoint (default:
  *       http://localhost:12434/engines/llama.cpp/v1)
