@@ -14,6 +14,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport.OkHttpProxy;
+import io.camunda.connector.agenticai.testutil.TunnelingProxy;
+import io.camunda.connector.agenticai.testutil.WireMockTls;
 import java.io.IOException;
 import java.net.Proxy;
 import okhttp3.OkHttpClient;
