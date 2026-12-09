@@ -112,7 +112,7 @@ limitations under the License.</license.inlineheader>
 
     <version.spring-boot>4.1.3</version.spring-boot>
     <version.netty>4.2.22.Final</version.netty>
-    <version.spring-cloud-gcp-starter-logging>8.3.2</version.spring-cloud-gcp-starter-logging>
+    <version.spring-cloud-gcp-starter-logging>8.4.0</version.spring-cloud-gcp-starter-logging>
     <version.logback>1.6.8</version.logback>
 
     <version.aws-sdk2>2.60.2</version.aws-sdk2>
@@ -132,7 +132,7 @@ limitations under the License.</license.inlineheader>
 
     <version.google-http-client>2.2.0</version.google-http-client>
 
-    <version.google-api-services-drive>v3-rev20261106-2.9.2</version.google-api-services-drive>
+    <version.google-api-services-drive>v3-rev20261123-2.9.3</version.google-api-services-drive>
     <version.google-oauth-client-jetty>1.39.0</version.google-oauth-client-jetty>
     <version.google-auth-library-oauth2-http>1.59.0</version.google-auth-library-oauth2-http>
     <version.google-api-services-docs>v1-rev20261006-2.9.3</version.google-api-services-docs>
