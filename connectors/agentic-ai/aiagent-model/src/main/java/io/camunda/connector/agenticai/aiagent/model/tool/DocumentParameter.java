@@ -135,6 +135,9 @@ public record DocumentParameter(List<Step> path) {
    * @param parameters the document parameters of the tool
    * @param arguments the arguments of the call, a JSON object
    * @param documents the documents the value of a parameter can name
+   * @param replacement what the tool receives for a resolved document, in place of its handle
+   * @return {@link Resolution.Resolved} with the arguments after the replacement when every value
+   *     is valid, else {@link Resolution.Invalid} with one problem per invalid value
    */
   public static Resolution resolveAll(
       List<DocumentParameter> parameters,
