@@ -6,9 +6,14 @@
  */
 package io.camunda.connector.util;
 
+import com.azure.core.http.HttpClient;
+import com.azure.core.http.ProxyOptions;
+import com.azure.core.util.HttpClientOptions;
 import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import java.net.InetSocketAddress;
 import java.net.URI;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
@@ -19,6 +24,27 @@ public final class ProxyUtil {
   public static URI toUri(ProxyConfiguration.ProxyDetails proxyDetails) {
     return URI.create(
         proxyDetails.scheme() + "://" + proxyDetails.host() + ":" + proxyDetails.port());
+  }
+
+  public static ProxyOptions toAzureProxyOptions(ProxyConfiguration.ProxyDetails proxyDetails) {
+    ProxyOptions proxyOptions =
+        new ProxyOptions(
+            ProxyOptions.Type.HTTP,
+            new InetSocketAddress(proxyDetails.host(), proxyDetails.port()));
+    // Non-proxy hosts patterns are sanitized inside ProxyOptions
+    proxyOptions.setNonProxyHosts(
+        NonProxyHosts.getNonProxyHostsPatterns().distinct().collect(Collectors.joining("|")));
+    if (proxyDetails.hasCredentials()) {
+      proxyOptions.setCredentials(proxyDetails.user(), proxyDetails.password());
+    }
+    return proxyOptions;
+  }
+
+  public static Optional<HttpClient> createAzureTokenHttpClient(ProxyConfiguration proxyConfig) {
+    return proxyConfig
+        .getProxyDetails(ProxyConfiguration.SCHEME_HTTPS)
+        .map(ProxyUtil::toAzureProxyOptions)
+        .map(options -> HttpClient.createDefault(new HttpClientOptions().setProxyOptions(options)));
   }
 
   public static SdkHttpClient createAwsProxyAwareHttpClient(
