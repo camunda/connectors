@@ -54,7 +54,8 @@ The report order is by risk first, then by how soon a developer acts. It is inde
 3. `## Ponytail review` (`CODE-n`)
 4. `## Error messages` (`ERR-n`)
 5. `## Setup ease` (`SETUP-n`)
-6. `## Docs` (`DOCS-n`; docs currency and docs completeness together)
+6. `## Feature gaps` (`GAP-n`)
+7. `## Docs` (`DOCS-n`; docs currency and docs completeness together)
 
 Every finding has an ID so it can be referenced ("fix ERR-2"). The step skills write findings without an ID, because they run in parallel; you add the IDs when you merge: the prefix of its section, numbered from 1 in the order the findings appear. IDs are fixed once the report is written. A later edit never renumbers; a new finding takes the next number and a removed one leaves a gap. The chat reply uses the same IDs.
 
@@ -66,9 +67,10 @@ Every finding has an ID so it can be referenced ("fix ERR-2"). The step skills w
 4. `connector-quality-check-docs-completeness`
 5. `connector-quality-check-error-messages` — needs the runtime from step 1.
 6. `connector-quality-check-security`
-7. `ponytail:ponytail-review` on the connector module. Invoke the skill directly and copy its findings into the report in the format above.
+7. `connector-quality-check-feature-gaps`
+8. `ponytail:ponytail-review` on the connector module. Invoke the skill directly and copy its findings into the report in the format above.
 
-Steps 2–4, 6 and 7 only read files and are independent: run them as parallel subagents once step 1 is done. Steps 1 and 5 need the single local runtime, so run them one after the other in the main session.
+Steps 2–4 and 6–8 only read files and are independent: run them as parallel subagents once step 1 is done. Steps 1 and 5 need the single local runtime, so run them one after the other in the main session.
 
 ## Finish
 

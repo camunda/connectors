@@ -29,6 +29,7 @@ Then write the prompt file in the scratchpad: the scope and the checklist below,
 
 Checklist for the prompt:
 
+- **runtime interaction through configuration (check this explicitly, per connector):** can any field, option or URL a process modeler can set let the connector touch the connector runtime itself - its filesystem, network, process, environment or secrets - instead of only the intended remote service? Walk every configurable input (connection strings and JDBC URLs/properties, endpoints, hosts, regions, custom endpoint overrides, file paths, proxy settings, redirects, driver or class names, scripts and expressions) and ask what happens with a hostile value. Examples to look for: a JDBC connection URL or property that reads a local file (H2/SQLite/PostgreSQL `file:` or `sslrootcert`, `LOAD_FILE`, `COPY ... FROM`, `allowLoadLocalInfile`), runs init scripts or loads a driver class; an AWS (or other cloud) endpoint override, region or redirect that points at `localhost`, `127.0.0.1`, a link-local metadata address or an internal service; HTTP redirects followed to internal hosts; `file:`, `jar:`, `jndi:` or `ftp:` URLs accepted where only `https` is meant; paths that escape an intended directory; options that spawn processes or evaluate code. For each one, state whether it is reachable with the default runtime configuration, what it reads or reaches, and whether the connector validates or blocks it.
 - user-controlled input in URLs, hosts, paths, SQL/NoSQL/LDAP/shell/expression queries, templates, headers (injection, SSRF to internal addresses and metadata endpoints, path traversal);
 - secrets or tokens in logs, exception messages, incident text, result variables, or echoed request bodies;
 - unsafe deserialization (polymorphic Jackson types, XML external entities, YAML);
@@ -39,7 +40,7 @@ Checklist for the prompt:
 
 ## 3. Verify, then report
 
-The subagent's output is a list of claims, not findings. Check each one yourself by reading the cited code and, where it is safe, reproducing it with the local runtime and a mock endpoint on localhost. Drop what you cannot confirm; keep plausible but unconfirmed ones as `low` marked "unverified".
+The subagent's output is a list of claims, not findings. Check each one yourself by reading the cited code and, where it is safe, reproducing it with the local runtime and a mock endpoint on localhost. For runtime-interaction claims, prove reachability with a harmless probe (a localhost listener you started, or a non-secret temp file you created) and never read real runtime files, environment or secrets. Drop what you cannot confirm; keep plausible but unconfirmed ones as `low` marked "unverified".
 
 Never test against third-party services with payloads meant to exploit them. Never print secret values.
 
