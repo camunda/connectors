@@ -433,6 +433,24 @@ class ChatModelHttpProxySupportTest {
     }
 
     @Test
+    void shouldCreateClientWithoutProxyAuthenticatorWhenThePasswordIsMissing() {
+      // given
+      var proxyDetails = new ProxyDetails(SCHEME_HTTPS, PROXY_HOST, PROXY_PORT, PROXY_USER, null);
+      when(proxyConfiguration.getProxyDetails(SCHEME_HTTPS)).thenReturn(Optional.of(proxyDetails));
+
+      try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
+        nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(any())).thenReturn(false);
+
+        // when
+        var result = proxySupport.createGoogleGenAiHttpClient(HTTPS_ENDPOINT, REGION);
+
+        // then
+        assertThat(result).isPresent();
+        assertThat(result.get().proxyAuthenticator()).isSameAs(Authenticator.NONE);
+      }
+    }
+
+    @Test
     void shouldCreateClientWithoutTimeouts() {
       // given
       var proxyDetails = new ProxyDetails(SCHEME_HTTPS, PROXY_HOST, PROXY_PORT, null, null);

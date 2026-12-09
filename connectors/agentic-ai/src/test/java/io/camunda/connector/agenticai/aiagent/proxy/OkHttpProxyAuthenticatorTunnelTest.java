@@ -13,6 +13,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import io.camunda.connector.agenticai.testutil.TunnelingProxy;
+import io.camunda.connector.agenticai.testutil.WireMockTls;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
 import java.io.IOException;
 import java.net.Proxy;
