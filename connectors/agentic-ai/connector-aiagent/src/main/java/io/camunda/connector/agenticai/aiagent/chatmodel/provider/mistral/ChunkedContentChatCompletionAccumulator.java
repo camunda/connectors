@@ -86,7 +86,7 @@ final class ChunkedContentChatCompletionAccumulator {
     // Set eagerly, unlike the vendor accumulator -- see the class javadoc.
     chunk.usage().ifPresent(builder::usage);
 
-    if (chunk.choices().isEmpty()) {
+    if (chunk.choicesOrThrow().isEmpty()) {
       if (chunk.usage().isPresent() && chatCompletion != null) {
         chatCompletion = builder.build();
       }
@@ -94,21 +94,21 @@ final class ChunkedContentChatCompletionAccumulator {
     }
 
     builder
-        .id(chunk.id())
-        .created(chunk.created())
-        .model(chunk.model())
+        .id(chunk.idOrThrow())
+        .created(chunk.createdOrThrow())
+        .model(chunk.modelOrThrow())
         .systemFingerprint(chunk._systemFingerprint())
         .putAllAdditionalProperties(chunk._additionalProperties());
     chunk
         .serviceTier()
         .ifPresent(tier -> builder.serviceTier(ChatCompletion.ServiceTier.of(tier.asString())));
 
-    for (final ChatCompletionChunk.Choice choice : chunk.choices()) {
-      final long index = choice.index();
+    for (final ChatCompletionChunk.Choice choice : chunk.choicesOrThrow()) {
+      final long index = choice.indexOrThrow();
       final ChatCompletion.Choice.Builder choiceBuilder =
           choiceBuilders.computeIfAbsent(index, i -> ChatCompletion.Choice.builder().index(i));
 
-      accumulateMessage(index, choice.delta());
+      accumulateMessage(index, choice.deltaOrThrow());
       choiceBuilder.additionalProperties(choice._additionalProperties());
 
       if (choice.finishReason().isPresent()) {
@@ -158,7 +158,7 @@ final class ChunkedContentChatCompletionAccumulator {
   @SuppressWarnings("deprecation")
   private void accumulateToolCall(
       long index, ChatCompletionChunk.Choice.Delta.ToolCall deltaToolCall) {
-    final long toolCallIndex = deltaToolCall.index();
+    final long toolCallIndex = deltaToolCall.indexOrThrow();
 
     toolCallBuilders
         .computeIfAbsent(index, i -> new TreeMap<>())
