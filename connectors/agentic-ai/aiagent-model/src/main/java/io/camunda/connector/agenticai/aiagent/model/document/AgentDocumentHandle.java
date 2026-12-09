@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.model.document;
 
+import static io.camunda.connector.agenticai.common.json.ObjectMapperConstants.STRING_OBJECT_MAP_TYPE_REFERENCE;
 import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_DESCRIPTION;
 import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_ENUM;
 import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_PROPERTIES;
@@ -17,7 +18,6 @@ import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstan
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -77,7 +77,8 @@ public record AgentDocumentHandle(
   public static final String EXAMPLE = "{\"type\":\"" + TYPE + "\",\"id\":\"doc_…\"}";
 
   // a mapper without the modules of the runtime: it reads every value as plain data, so a value the
-  // model sent never turns into a document or runs an intrinsic function
+  // model sent never turns into a document or runs an intrinsic function; DocumentParameterResolver
+  // reads a stored reference with a plain mapper of its own for the same reason
   private static final ObjectMapper DATA_MAPPER = new ObjectMapper();
 
   private static final ObjectReader JSON_READER =
@@ -171,7 +172,7 @@ public record AgentDocumentHandle(
     try {
       final JsonNode node = JSON_READER.readTree(text);
       return node != null && node.isObject()
-          ? DATA_MAPPER.convertValue(node, new TypeReference<Map<String, Object>>() {})
+          ? DATA_MAPPER.convertValue(node, STRING_OBJECT_MAP_TYPE_REFERENCE)
           : null;
     } catch (JsonProcessingException | IllegalArgumentException e) {
       return null;

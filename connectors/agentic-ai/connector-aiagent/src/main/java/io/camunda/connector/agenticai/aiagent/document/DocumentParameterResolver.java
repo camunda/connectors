@@ -31,7 +31,8 @@ import java.util.function.Function;
 public class DocumentParameterResolver {
 
   // a mapper without the modules of the runtime: it reads a stored reference as plain data, so it
-  // never turns into a document or runs an intrinsic function
+  // never turns into a document or runs an intrinsic function; AgentDocumentHandle reads a value
+  // the model sent with a plain mapper of its own for the same reason
   private static final ObjectMapper DATA_MAPPER = new ObjectMapper();
 
   private final ObjectMapper referenceMapper;
