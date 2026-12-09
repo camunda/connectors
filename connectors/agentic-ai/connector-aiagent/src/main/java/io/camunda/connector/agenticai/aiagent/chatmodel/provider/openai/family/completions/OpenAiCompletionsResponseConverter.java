@@ -104,7 +104,7 @@ public class OpenAiCompletionsResponseConverter {
    * a non-empty guarantee, so guard explicitly rather than index blindly.
    */
   private ChatCompletion.Choice firstChoice(ChatCompletion completion) {
-    final List<ChatCompletion.Choice> choices = completion.choices();
+    final List<ChatCompletion.Choice> choices = completion.choicesOrThrow();
     if (choices.isEmpty()) {
       throw new ConnectorException(
           ERROR_CODE_FAILED_MODEL_CALL, "%s response contained no choices".formatted(providerId));
@@ -117,12 +117,12 @@ public class OpenAiCompletionsResponseConverter {
    * {@code content_filter} for a uniform "blocked" outcome.
    */
   private boolean hasRefusal(ChatCompletion.Choice choice) {
-    return choice.message().refusal().filter(refusal -> !refusal.isBlank()).isPresent();
+    return choice.messageOrThrow().refusal().filter(refusal -> !refusal.isBlank()).isPresent();
   }
 
   private AssistantMessage toAssistantMessage(
       ChatCompletion completion, ChatCompletion.Choice choice) {
-    final ChatCompletionMessage message = choice.message();
+    final ChatCompletionMessage message = choice.messageOrThrow();
 
     final List<Content> content = new ArrayList<>();
     mapContent(message, content);
@@ -140,14 +140,14 @@ public class OpenAiCompletionsResponseConverter {
         .ifPresent(calls -> calls.forEach(call -> toToolCall(call, toolCalls, content)));
 
     final Map<String, Object> openAiMetadata =
-        Map.of(providerId, Map.of("stopReason", choice.finishReason().asString()));
+        Map.of(providerId, Map.of("stopReason", choice.finishReasonOrThrow().asString()));
 
     return AssistantMessage.builder()
         .content(content)
         .toolCalls(toolCalls)
-        .messageId(completion.id())
-        .modelId(completion.model())
-        .stopReason(mapStopReason(choice.finishReason()))
+        .messageId(completion.idOrThrow())
+        .modelId(completion.modelOrThrow())
+        .stopReason(mapStopReason(choice.finishReasonOrThrow()))
         .metadata(AssistantMessageMetadata.withDefaults(openAiMetadata))
         .build();
   }
@@ -235,10 +235,11 @@ public class OpenAiCompletionsResponseConverter {
     final ChatCompletionMessageFunctionToolCall functionCall = call.function().get();
     toolCalls.add(
         ToolCall.builder()
-            .id(functionCall.id())
-            .name(functionCall.function().name())
+            .id(functionCall.idOrThrow())
+            .name(functionCall.functionOrThrow().nameOrThrow())
             .arguments(
-                OpenAiToolCallArguments.parse(objectMapper, functionCall.function().arguments()))
+                OpenAiToolCallArguments.parse(
+                    objectMapper, functionCall.functionOrThrow().argumentsOrThrow()))
             .build());
   }
 
@@ -283,8 +284,9 @@ public class OpenAiCompletionsResponseConverter {
             .orElse(0L);
 
     return AgentMetrics.TokenUsage.builder()
-        .inputTokenCount((int) Math.max(0, usage.promptTokens() - cachedTokens - cacheWriteTokens))
-        .outputTokenCount((int) usage.completionTokens())
+        .inputTokenCount(
+            (int) Math.max(0, usage.promptTokensOrThrow() - cachedTokens - cacheWriteTokens))
+        .outputTokenCount((int) usage.completionTokensOrThrow())
         .cacheReadTokenCount((int) cachedTokens)
         .cacheCreationTokenCount((int) cacheWriteTokens)
         .reasoningTokenCount((int) reasoningTokens)

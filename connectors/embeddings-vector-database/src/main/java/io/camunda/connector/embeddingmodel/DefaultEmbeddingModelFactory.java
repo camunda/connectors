@@ -6,7 +6,7 @@
  */
 package io.camunda.connector.embeddingmodel;
 
-import com.azure.core.http.ProxyOptions;
+import com.azure.identity.ClientSecretCredential;
 import com.azure.identity.ClientSecretCredentialBuilder;
 import com.google.auth.oauth2.ServiceAccountCredentials;
 import dev.langchain4j.http.client.jdk.JdkHttpClientBuilder;
@@ -17,7 +17,6 @@ import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
 import dev.langchain4j.model.vertexai.VertexAiEmbeddingModel;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
-import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.model.embedding.models.AzureOpenAiEmbeddingModelProvider;
 import io.camunda.connector.model.embedding.models.AzureOpenAiEmbeddingModelProvider.AzureAuthentication;
@@ -27,15 +26,14 @@ import io.camunda.connector.model.embedding.models.EmbeddingModelProvider;
 import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelProvider;
 import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelProvider.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
 import io.camunda.connector.model.embedding.models.OpenAiEmbeddingModelProvider;
+import io.camunda.connector.util.GoogleAuthHttpProxySupport;
 import io.camunda.connector.util.ProxyUtil;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +48,7 @@ public class DefaultEmbeddingModelFactory {
   private static final Logger LOGGER = LoggerFactory.getLogger(DefaultEmbeddingModelFactory.class);
   private final ProxyConfiguration proxyConfig;
   private final JdkHttpClientProxyConfigurator proxyConfigurator;
+  private GoogleAuthHttpProxySupport googleAuthProxySupport;
 
   public DefaultEmbeddingModelFactory(ProxyConfiguration proxyConfig) {
     this.proxyConfig = proxyConfig;
@@ -82,19 +81,25 @@ public class DefaultEmbeddingModelFactory {
 
     switch (azureOpenAi.authentication()) {
       case AzureAuthentication.AzureApiKeyAuthentication apiKey -> builder.apiKey(apiKey.apiKey());
-      case AzureAuthentication.AzureClientCredentialsAuthentication auth -> {
-        ClientSecretCredentialBuilder clientSecretCredentialBuilder =
-            new ClientSecretCredentialBuilder()
-                .clientId(auth.clientId())
-                .clientSecret(auth.clientSecret())
-                .tenantId(auth.tenantId());
-        if (StringUtils.isNotBlank(auth.authorityHost())) {
-          clientSecretCredentialBuilder.authorityHost(auth.authorityHost());
-        }
-        builder.tokenCredential(clientSecretCredentialBuilder.build());
-      }
+      case AzureAuthentication.AzureClientCredentialsAuthentication auth ->
+          builder.tokenCredential(buildClientSecretCredential(auth));
     }
     return builder.build();
+  }
+
+  ClientSecretCredential buildClientSecretCredential(
+      AzureAuthentication.AzureClientCredentialsAuthentication auth) {
+    ClientSecretCredentialBuilder clientSecretCredentialBuilder =
+        new ClientSecretCredentialBuilder()
+            .clientId(auth.clientId())
+            .clientSecret(auth.clientSecret())
+            .tenantId(auth.tenantId());
+    if (StringUtils.isNotBlank(auth.authorityHost())) {
+      clientSecretCredentialBuilder.authorityHost(auth.authorityHost());
+    }
+    ProxyUtil.createAzureTokenHttpClient(proxyConfig)
+        .ifPresent(clientSecretCredentialBuilder::httpClient);
+    return clientSecretCredentialBuilder.build();
   }
 
   private void configureAzureOpenAiProxy(
@@ -107,20 +112,8 @@ public class DefaultEmbeddingModelFactory {
     // properties for proxy configuration.
     proxyConfig
         .getProxyDetails(uri.getScheme())
-        .ifPresent(proxyDetails -> {
-          ProxyOptions proxyOptions =
-              new ProxyOptions(
-                  ProxyOptions.Type.HTTP,
-                  new InetSocketAddress(proxyDetails.host(), proxyDetails.port()));
-          // Non-proxy hosts patterns are sanitized inside ProxyOptions
-          proxyOptions.setNonProxyHosts(
-              NonProxyHosts.getNonProxyHostsPatterns().distinct().collect(Collectors.joining("|")));
-          if (proxyDetails.hasCredentials()) {
-            proxyOptions.setCredentials(proxyDetails.user(), proxyDetails.password());
-          }
-
-          builder.proxyOptions(proxyOptions);
-        });
+        .map(ProxyUtil::toAzureProxyOptions)
+        .ifPresent(builder::proxyOptions);
   }
 
   private EmbeddingModel createBedrockEmbeddingModel(
@@ -201,11 +194,19 @@ public class DefaultEmbeddingModelFactory {
     return builder.build();
   }
 
-  private ServiceAccountCredentials createGoogleServiceAccountCredentials(
+  private synchronized GoogleAuthHttpProxySupport googleAuthProxySupport() {
+    if (googleAuthProxySupport == null) {
+      googleAuthProxySupport = new GoogleAuthHttpProxySupport(proxyConfig);
+    }
+    return googleAuthProxySupport;
+  }
+
+  ServiceAccountCredentials createGoogleServiceAccountCredentials(
       ServiceAccountCredentialsAuthentication sac) {
     try {
       return ServiceAccountCredentials.fromStream(
-          new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)));
+          new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)),
+          googleAuthProxySupport().httpTransportFactory());
     } catch (IOException e) {
       LOGGER.error("Failed to parse service account credentials", e);
       throw new ConnectorInputException(
