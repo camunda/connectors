@@ -37,8 +37,8 @@ import org.jspecify.annotations.Nullable;
  * content-accumulation logic would need to share is private, so there is no extension point to hook
  * into. Everything but {@code content} mirrors the vendor accumulator field-for-field (find it in
  * the {@code openai-java-core} sources jar) so an SDK upgrade can be diffed against it directly;
- * log probabilities and the legacy singular {@code function_call} are dropped rather than ported
- * since neither is ever read by this connector.
+ * log probabilities, the legacy singular {@code function_call} and unknown JSON properties are
+ * dropped rather than ported since none of them is ever read by this connector.
  *
  * <p>One deliberate divergence from the vendor accumulator: {@code usage} is applied to the builder
  * unconditionally, before that chunk's {@code choices} are processed. OpenAI always sends {@code
@@ -76,9 +76,7 @@ final class ChunkedContentChatCompletionAccumulator {
     return chatCompletion;
   }
 
-  // deprecation: the replacement of _additionalProperties() (_allProperties()) also returns the
-  // declared fields, which would then be copied as additional properties. The system fingerprint
-  // has no replacement and is passed through as sent.
+  // deprecation: the system fingerprint has no replacement and is passed through as sent.
   @SuppressWarnings("deprecation")
   ChatCompletionChunk accumulate(ChatCompletionChunk chunk) {
     final ChatCompletion.Builder builder = ensureChatCompletionBuilder();
@@ -97,8 +95,7 @@ final class ChunkedContentChatCompletionAccumulator {
         .id(chunk.idOrThrow())
         .created(chunk.createdOrThrow())
         .model(chunk.modelOrThrow())
-        .systemFingerprint(chunk._systemFingerprint())
-        .putAllAdditionalProperties(chunk._additionalProperties());
+        .systemFingerprint(chunk._systemFingerprint());
     chunk
         .serviceTier()
         .ifPresent(tier -> builder.serviceTier(ChatCompletion.ServiceTier.of(tier.asString())));
@@ -109,7 +106,6 @@ final class ChunkedContentChatCompletionAccumulator {
           choiceBuilders.computeIfAbsent(index, i -> ChatCompletion.Choice.builder().index(i));
 
       accumulateMessage(index, choice.deltaOrThrow());
-      choiceBuilder.additionalProperties(choice._additionalProperties());
 
       if (choice.finishReason().isPresent()) {
         choiceBuilder.finishReason(
@@ -134,8 +130,6 @@ final class ChunkedContentChatCompletionAccumulator {
     return chatCompletionBuilder;
   }
 
-  // deprecation: see accumulate(ChatCompletionChunk)
-  @SuppressWarnings("deprecation")
   private void accumulateMessage(long index, ChatCompletionChunk.Choice.Delta delta) {
     final ChatCompletionMessage.Builder messageBuilder =
         messageBuilders.computeIfAbsent(index, i -> ChatCompletionMessage.builder());
@@ -150,12 +144,8 @@ final class ChunkedContentChatCompletionAccumulator {
         .toolCalls()
         .ifPresent(toolCalls ->
             toolCalls.forEach(deltaToolCall -> accumulateToolCall(index, deltaToolCall)));
-
-    messageBuilder.putAllAdditionalProperties(delta._additionalProperties());
   }
 
-  // deprecation: see accumulate(ChatCompletionChunk)
-  @SuppressWarnings("deprecation")
   private void accumulateToolCall(
       long index, ChatCompletionChunk.Choice.Delta.ToolCall deltaToolCall) {
     final long toolCallIndex = deltaToolCall.indexOrThrow();
@@ -164,10 +154,7 @@ final class ChunkedContentChatCompletionAccumulator {
         .computeIfAbsent(index, i -> new TreeMap<>())
         .computeIfAbsent(
             toolCallIndex,
-            i ->
-                ChatCompletionMessageFunctionToolCall.builder()
-                    .id(deltaToolCall._id())
-                    .additionalProperties(deltaToolCall._additionalProperties()));
+            i -> ChatCompletionMessageFunctionToolCall.builder().id(deltaToolCall._id()));
 
     final var function =
         deltaToolCall
@@ -178,10 +165,7 @@ final class ChunkedContentChatCompletionAccumulator {
         .computeIfAbsent(index, i -> new TreeMap<>())
         .computeIfAbsent(
             toolCallIndex,
-            i ->
-                ChatCompletionMessageFunctionToolCall.Function.builder()
-                    .name(function._name())
-                    .additionalProperties(deltaToolCall._additionalProperties()));
+            i -> ChatCompletionMessageFunctionToolCall.Function.builder().name(function._name()));
 
     toolCallFunctionArgs
         .computeIfAbsent(index, i -> new TreeMap<>())
