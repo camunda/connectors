@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
 import uk.org.webcompere.systemstubs.jupiter.SystemStub;
 import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
@@ -167,6 +168,12 @@ class AgenticAiHttpProxySupportTest {
     assertThat(okHttpProxy.hasCredentials()).isFalse();
     assertThat(okHttpProxy.username()).isNull();
     assertThat(okHttpProxy.password()).isNull();
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  void shouldNotHaveCredentialsWithoutAPassword(@Nullable String password) {
+    assertThat(new OkHttpProxy(Proxy.NO_PROXY, "user", password).hasCredentials()).isFalse();
   }
 
   @Test
