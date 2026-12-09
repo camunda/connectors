@@ -181,7 +181,7 @@ class AgentDocumentHandleTest {
   }
 
   @Test
-  void theIdOfAStringThatHoldsAHandleObjectReadsAnyFieldAsPlainData() {
+  void theIdOfAStringThatHoldsAHandleObjectWithAnIntrinsicFunctionFieldIsTheIdOfTheHandle() {
     final var text =
         "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_0123456789ab\","
             + "\"note\":{\"camunda.function.type\":\"base64\",\"params\":[\"x\"]}}";
