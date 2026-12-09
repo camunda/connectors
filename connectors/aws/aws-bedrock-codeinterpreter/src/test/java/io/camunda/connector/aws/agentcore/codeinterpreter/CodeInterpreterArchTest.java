@@ -26,20 +26,14 @@ import java.util.Set;
 
 /**
  * Checks the architecture of the module. The module never depends on the Agentic AI modules. Inside
- * the module, the packages of the target layout depend on each other in one direction only. Every
- * package under {@code io.camunda.connector.aws.agentcore.codeinterpreter} except {@code oneshot}
- * is null-marked. The classes under {@code io.camunda.connector.aws.bedrock.codeinterpreter} are
- * only checked for the dependency on the Agentic AI modules.
+ * the module, the packages depend on each other in one direction only. Every package under {@code
+ * io.camunda.connector.aws.agentcore.codeinterpreter} except {@code oneshot} is null-marked.
  */
 @AnalyzeClasses(
-    packages = {
-      CodeInterpreterArchTest.LEGACY_ROOT,
-      CodeInterpreterArchTest.ROOT,
-    },
+    packages = CodeInterpreterArchTest.ROOT,
     importOptions = {DoNotIncludeTests.class, DoNotIncludeJars.class})
 class CodeInterpreterArchTest {
 
-  static final String LEGACY_ROOT = "io.camunda.connector.aws.bedrock.codeinterpreter";
   static final String ROOT = "io.camunda.connector.aws.agentcore.codeinterpreter";
 
   private static final String NULL_MARKED = "org.jspecify.annotations.NullMarked";
@@ -73,7 +67,7 @@ class CodeInterpreterArchTest {
           .mayOnlyAccessLayers("Model")
           .whereLayer("Sandbox")
           .mayOnlyAccessLayers("Model")
-          .ensureAllClassesAreContainedInArchitectureIgnoring(LEGACY_ROOT + "..")
+          .ensureAllClassesAreContainedInArchitecture()
           .because("model is the base, and oneshot and sandbox do not know each other");
 
   @ArchTest
@@ -84,7 +78,6 @@ class CodeInterpreterArchTest {
           .and()
           .resideOutsideOfPackage(ROOT + ".oneshot..")
           .should(resideInANullMarkedPackage())
-          .allowEmptyShould(true)
           .because(
               "NullAway checks only null-marked code, and @NullMarked does not apply to subpackages");
 

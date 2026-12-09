@@ -4,14 +4,14 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-package io.camunda.connector.aws.bedrock.codeinterpreter;
+package io.camunda.connector.aws.agentcore.codeinterpreter.oneshot;
 
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.error.ConnectorException;
-import io.camunda.connector.aws.bedrock.codeinterpreter.model.request.CodeInterpreterInput;
-import io.camunda.connector.aws.bedrock.codeinterpreter.model.request.CodeInterpreterRequest;
-import io.camunda.connector.aws.bedrock.codeinterpreter.model.response.CodeInterpreterResponse;
+import io.camunda.connector.aws.agentcore.codeinterpreter.model.request.CodeInterpreterInput;
+import io.camunda.connector.aws.agentcore.codeinterpreter.model.request.CodeInterpreterRequest;
+import io.camunda.connector.aws.agentcore.codeinterpreter.model.response.CodeInterpreterResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
