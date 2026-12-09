@@ -620,8 +620,9 @@ class OpenAiChatModelFactoryClientTest {
                         null,
                         new ApiKeyAuthentication("custom-secret-key")))));
 
-    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
     assertThat(thrown).isNotNull();
+    verify(1, postRequestedFor(urlPathEqualTo("/responses")));
+    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
   }
 
   private void executeAgainst(OpenAiBackend backend) {

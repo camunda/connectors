@@ -476,8 +476,9 @@ class AnthropicChatModelFactoryClientTest {
                     new AnthropicApiBackend.AnthropicApi(
                         "anthropic-api-secret-key", wireMock.getHttpBaseUrl(), null, null, null))));
 
-    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
     assertThat(thrown).isNotNull();
+    verify(1, postRequestedFor(urlPathEqualTo("/v1/messages")));
+    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
   }
 
   private static OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver() {

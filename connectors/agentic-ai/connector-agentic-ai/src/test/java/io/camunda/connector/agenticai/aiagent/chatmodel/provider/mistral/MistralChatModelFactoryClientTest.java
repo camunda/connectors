@@ -355,8 +355,9 @@ class MistralChatModelFactoryClientTest {
 
     final var thrown = catchThrowable(() -> executeAgainst(apiBackend(wireMock)));
 
-    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
     assertThat(thrown).isNotNull();
+    verify(1, postRequestedFor(urlPathEqualTo("/chat/completions")));
+    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
   }
 
   private static MistralApiBackend apiBackend(WireMockRuntimeInfo wireMock) {

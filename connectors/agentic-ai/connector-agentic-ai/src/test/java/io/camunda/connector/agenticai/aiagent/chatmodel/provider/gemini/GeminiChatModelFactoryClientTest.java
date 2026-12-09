@@ -205,8 +205,9 @@ class GeminiChatModelFactoryClientTest {
 
     final var thrown = catchThrowable(() -> executeAgainst(noProxy(), wireMock.getHttpBaseUrl()));
 
-    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
     assertThat(thrown).isNotNull();
+    verify(1, postRequestedFor(urlPathMatching("/v1beta/models/.+:streamGenerateContent")));
+    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
   }
 
   private static void stubStreamGenerateContent() {
