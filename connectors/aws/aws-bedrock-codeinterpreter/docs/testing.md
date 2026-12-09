@@ -13,10 +13,10 @@ Choose the test level before you write code. Prefer a test that fails before the
   a loop or a retry makes it matter. A change that removes or weakens an assertion states the reason in the PR.
 - **A test has a purpose.** Name the plausible regression it detects. Do not assert that an accessor returns its
   constructor argument.
-- **Simple test code.** Arrange, act, assert. No loop, no condition and no computed expected value in a test: write
-  the expected value as a literal and use a parameterized test for variants. A factory call with literal arguments,
-  such as `Duration.ofSeconds(90)`, counts as a literal. Do not convert units or derive the expected value from the
-  input. Keep the data of one test class in that class. Add a shared fixture only when two test classes use it, and
+- **Simple test code.** Arrange, act, assert. No loop, no condition and no computed expected value in a test, such as
+  a unit conversion with `toSeconds()`: write the expected value as a literal and use a parameterized test for
+  variants. A constructor or factory call with literal arguments, such as `Duration.ofSeconds(90)`, counts as a
+  literal. Keep the data of one test class in that class. Add a shared fixture only when two test classes use it, and
   reuse `BaseTest`.
 - **Mock only I/O collaborators.** Build records and domain types for real.
 - **E2E decision.** An e2e test is for behavior that a process developer or operator sees through BPMN, element
