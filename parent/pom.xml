@@ -108,7 +108,7 @@ limitations under the License.</license.inlineheader>
          spring-boot-dependencies ships rabbit-amqp-client >= 5.34.0
          Ref: https://github.com/rabbitmq/rabbitmq-java-client/security/advisories/GHSA-jh4v-gfqj-7rhx -->
     <version.amqp-client>5.38.0</version.amqp-client>
-    <version.spring-cloud-gcp-starter-logging>7.5.3</version.spring-cloud-gcp-starter-logging>
+    <version.spring-cloud-gcp-starter-logging>7.5.4</version.spring-cloud-gcp-starter-logging>
     <version.logback>1.6.8</version.logback>
     <version.log4j>2.26.1</version.log4j>
 
