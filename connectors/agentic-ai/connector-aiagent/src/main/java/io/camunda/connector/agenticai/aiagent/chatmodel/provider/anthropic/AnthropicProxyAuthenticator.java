@@ -31,12 +31,10 @@ final class AnthropicProxyAuthenticator implements ProxyAuthenticator {
 
   private final String headerValue;
 
-  /** Uses the credentials of the proxy, which must have some, with an empty password if unset. */
+  /** Uses the credentials of the proxy, which must have some. */
   AnthropicProxyAuthenticator(AgenticAiHttpProxySupport.OkHttpProxy proxy) {
     final var userPassword =
-        Objects.requireNonNull(proxy.username())
-            + ":"
-            + Objects.requireNonNullElse(proxy.password(), "");
+        Objects.requireNonNull(proxy.username()) + ":" + Objects.requireNonNull(proxy.password());
     this.headerValue =
         "Basic "
             + Base64.getEncoder()

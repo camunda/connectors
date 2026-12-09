@@ -79,21 +79,6 @@ class AnthropicProxyAuthenticatorTest {
         .containsExactly("Basic dXNlcjpw5HNzd/ZyZA==");
   }
 
-  @Test
-  void usesEmptyPasswordWhenTheProxyHasNone() {
-    final var userOnly =
-        new AnthropicProxyAuthenticator(new OkHttpProxy(Proxy.NO_PROXY, "proxyuser", null));
-
-    final var retry =
-        userOnly.authenticate(
-            Proxy.NO_PROXY,
-            request(HttpMethod.CONNECT, "https://api.example.com"),
-            mock(HttpResponse.class));
-
-    assertThat(retry.orElseThrow().headers().values("Proxy-Authorization"))
-        .containsExactly("Basic cHJveHl1c2VyOg==");
-  }
-
   private Optional<HttpRequest> authenticate(HttpRequest request) {
     return authenticator.authenticate(Proxy.NO_PROXY, request, mock(HttpResponse.class));
   }
