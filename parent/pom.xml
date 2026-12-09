@@ -112,7 +112,7 @@ limitations under the License.</license.inlineheader>
 
     <version.spring-boot>4.1.3</version.spring-boot>
     <version.netty>4.2.22.Final</version.netty>
-    <version.spring-cloud-gcp-starter-logging>8.3.2</version.spring-cloud-gcp-starter-logging>
+    <version.spring-cloud-gcp-starter-logging>8.4.0</version.spring-cloud-gcp-starter-logging>
     <version.logback>1.6.8</version.logback>
 
     <version.aws-sdk2>2.60.2</version.aws-sdk2>
