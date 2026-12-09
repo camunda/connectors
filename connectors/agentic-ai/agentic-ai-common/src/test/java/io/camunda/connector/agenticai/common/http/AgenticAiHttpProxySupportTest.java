@@ -157,6 +157,19 @@ class AgenticAiHttpProxySupportTest {
   }
 
   @Test
+  void shouldDeriveOkHttpProxyWithoutCredentialsWhenThePasswordIsMissing() {
+    var httpProxySupport =
+        new AgenticAiHttpProxySupport(
+            testProxyConfiguration("proxy.example.com", 8080, "user", null));
+
+    var okHttpProxy = httpProxySupport.okHttpProxy(HTTPS_TARGET).orElseThrow();
+
+    assertThat(okHttpProxy.hasCredentials()).isFalse();
+    assertThat(okHttpProxy.username()).isNull();
+    assertThat(okHttpProxy.password()).isNull();
+  }
+
+  @Test
   void shouldQueryOkHttpProxyForTheSchemeOfTheTargetOnly() {
     var httpProxySupport = new AgenticAiHttpProxySupport(httpOnlyProxyConfiguration());
 
