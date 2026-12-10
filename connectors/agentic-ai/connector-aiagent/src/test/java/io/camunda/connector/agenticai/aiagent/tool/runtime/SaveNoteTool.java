@@ -28,8 +28,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A runtime tool used to prove the API: it returns each note as a new document, which the agent
  * registers after the calls of the message ran, so the notes of the earlier turns are the documents
- * the agent knows. It is enabled while the agent has a memory configuration, binds its arguments to
- * a record, answers an invalid call with an error result and changes the agent state through the
+ * the agent knows. It is enabled while the agent tracks its documents, binds its arguments to a
+ * record, answers an invalid call with an error result and changes the agent state through the
  * documents of its result.
  */
 public final class SaveNoteTool implements RuntimeTool {
@@ -62,7 +62,7 @@ public final class SaveNoteTool implements RuntimeTool {
 
   @Override
   public boolean isEnabled(RuntimeToolContext context) {
-    return context.executionContext().configuration().memory() != null;
+    return context.tracksDocuments();
   }
 
   @Override
@@ -77,13 +77,9 @@ public final class SaveNoteTool implements RuntimeTool {
     if (note.text().equals("reject")) {
       throw new RuntimeToolException("This note is not allowed.");
     }
+    final var documents = context.documents();
     final var number =
-        notesOf(
-                    context.agentContext().documents().all().stream()
-                        .map(agentDocument ->
-                            agentDocument.toDocument(context.executionContext().documentFactory())))
-                .size()
-            + 1;
+        notesOf(documents.ids().stream().map(id -> documents.get(id).orElseThrow())).size() + 1;
     final var document =
         new InlineDocument(note.text(), FILE_NAME_PREFIX + number + ".txt", "text/plain");
     return RuntimeToolResult.success(
