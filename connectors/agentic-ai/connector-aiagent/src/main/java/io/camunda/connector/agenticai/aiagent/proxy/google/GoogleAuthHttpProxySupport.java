@@ -8,7 +8,6 @@ package io.camunda.connector.agenticai.aiagent.proxy.google;
 
 import com.google.api.client.http.HttpTransport;
 import com.google.api.client.http.apache.ApacheHttpTransport;
-import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.auth.http.HttpTransportFactory;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkProxySelector;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
@@ -21,9 +20,12 @@ import java.net.SocketAddress;
 import java.net.URI;
 import java.util.List;
 import java.util.stream.Stream;
+import org.apache.http.HttpHeaders;
+import org.apache.http.HttpResponse;
 import org.apache.http.auth.AuthScope;
 import org.apache.http.auth.UsernamePasswordCredentials;
 import org.apache.http.impl.client.DefaultHttpClient;
+import org.apache.http.protocol.HttpContext;
 
 /** Provides HTTP proxy support for the token requests of google-auth-library credentials. */
 public class GoogleAuthHttpProxySupport implements AutoCloseable {
@@ -47,10 +49,13 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
   }
 
   /**
-   * Returns a {@code NetHttpTransport} when no connector proxy is configured, else an Apache
-   * transport that answers proxy challenges with the configured credentials. The JDK transport
-   * cannot send Basic proxy credentials on CONNECT tunnels, and the non-deprecated Apache transport
-   * is a separate artifact.
+   * Returns an Apache transport that answers proxy challenges with the configured credentials and
+   * does not follow redirects. The JDK transport cannot send Basic proxy credentials on CONNECT
+   * tunnels, and the non-deprecated Apache transport is a separate artifact.
+   *
+   * <p>google-http-client follows a redirect when a 3xx response has a {@code Location} header, and
+   * google-auth offers no way to turn that off. The transport removes the {@code Location} header
+   * from a 3xx response, so the token request fails with an {@code HttpResponseException}.
    */
   @SuppressWarnings("deprecation")
   private HttpTransport createTransport() {
@@ -58,16 +63,14 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
         Stream.of(ProxyConfiguration.SCHEME_HTTP, ProxyConfiguration.SCHEME_HTTPS)
             .flatMap(scheme -> proxyConfiguration.getProxyDetails(scheme).stream())
             .toList();
-    if (proxies.isEmpty()) {
-      return new NetHttpTransport();
-    }
 
     final var created =
         new ApacheHttpTransport.Builder()
             .setProxySelector(new HostNameProxySelector(proxyConfiguration))
             .build();
-    final var credentialsProvider =
-        ((DefaultHttpClient) created.getHttpClient()).getCredentialsProvider();
+    final var httpClient = (DefaultHttpClient) created.getHttpClient();
+    httpClient.addResponseInterceptor(GoogleAuthHttpProxySupport::removeRedirectLocation);
+    final var credentialsProvider = httpClient.getCredentialsProvider();
     proxies.stream()
         .filter(ProxyDetails::hasCredentials)
         .forEach(proxy ->
@@ -75,6 +78,13 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
                 new AuthScope(proxy.host(), proxy.port()),
                 new UsernamePasswordCredentials(proxy.user(), proxy.password())));
     return created;
+  }
+
+  private static void removeRedirectLocation(HttpResponse response, HttpContext context) {
+    final int statusCode = response.getStatusLine().getStatusCode();
+    if (statusCode >= 300 && statusCode < 400) {
+      response.removeHeaders(HttpHeaders.LOCATION);
+    }
   }
 
   /**
