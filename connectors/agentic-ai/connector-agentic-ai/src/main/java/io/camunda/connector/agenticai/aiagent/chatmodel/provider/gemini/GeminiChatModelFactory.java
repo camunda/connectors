@@ -22,6 +22,7 @@ import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelCo
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiBackend.GeminiApiBackend;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiBackend.GeminiVertexAiBackend;
 import io.camunda.connector.agenticai.aiagent.model.request.v2.GeminiChatModelConfiguration.GeminiBackend.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
+import io.camunda.connector.agenticai.aiagent.proxy.OkHttpProxyAuthenticator;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
@@ -30,7 +31,6 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import okhttp3.Credentials;
 import okhttp3.OkHttpClient;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -219,14 +219,7 @@ public class GeminiChatModelFactory implements ChatModelFactory {
     builder.proxy(proxy.proxy());
 
     if (proxy.hasCredentials()) {
-      final String credential = Credentials.basic(proxy.username(), proxy.password());
-      // Only answers a proxy's 407 challenge once per request: if the prior attempt already
-      // carried this header, OkHttp calls the authenticator again because the proxy rejected it a
-      // second time, and returning the same credential again would retry forever.
-      builder.proxyAuthenticator((route, response) ->
-          response.request().header("Proxy-Authorization") != null
-              ? null
-              : response.request().newBuilder().header("Proxy-Authorization", credential).build());
+      builder.proxyAuthenticator(new OkHttpProxyAuthenticator(proxy));
     }
   }
 
