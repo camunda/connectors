@@ -16,9 +16,11 @@ import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import io.camunda.connector.agenticai.common.annotation.AgenticAiRecord;
 import io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeDeserializer;
 import io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeSerializer;
+import java.math.BigInteger;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,9 +31,11 @@ import org.jspecify.annotations.Nullable;
  * instead.
  *
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
- * toolCallError}, only when it is true. The property {@link #PROPERTY_INTERRUPTED} marks a result
- * as interrupted. A result lifted with {@link ToolCallResultContent#from(ToolCallResult)} keeps
- * both.
+ * toolCallError}, only when it is true. A {@code toolCallError} value that does not read as a flag
+ * (see {@link #asToolCallErrorFlag}) stays in {@code properties} and is written back as it was. A
+ * flagged result has no {@code toolCallError} entry in its {@code properties}. The property {@link
+ * #PROPERTY_INTERRUPTED} marks a result as interrupted. A result lifted with {@link
+ * ToolCallResultContent#from(ToolCallResult)} keeps both.
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCallResult.ToolCallResultJacksonProxyBuilder.class)
@@ -52,7 +56,16 @@ public record ToolCallResult(
         Map<String, Object> properties)
     implements ToolCallResultBuilder.With {
 
+  public ToolCallResult {
+    if (error && properties != null && properties.containsKey(PROPERTY_TOOL_CALL_ERROR)) {
+      final var kept = new HashMap<>(properties);
+      kept.remove(PROPERTY_TOOL_CALL_ERROR);
+      properties = Map.copyOf(kept);
+    }
+  }
+
   public static final String PROPERTY_INTERRUPTED = "interrupted";
+  static final String PROPERTY_TOOL_CALL_ERROR = "toolCallError";
   public static final String CONTENT_NO_RESULT =
       "Tool execution succeeded, but returned no result.";
   public static final String CONTENT_CANCELLED = "Tool execution was canceled.";
@@ -73,12 +86,39 @@ public record ToolCallResult(
   }
 
   /**
+   * Reads a {@code toolCallError} value as a flag. A JSON boolean is the flag, an integer is true
+   * when it is not zero, and a string is true or false when it is {@code true} or {@code false}
+   * (any of {@code true}, {@code True}, {@code TRUE}, and the same for false) after trimming. Any
+   * other value is empty.
+   */
+  static Optional<Boolean> asToolCallErrorFlag(Object value) {
+    if (value instanceof Boolean flag) {
+      return Optional.of(flag);
+    }
+    if (value instanceof Integer || value instanceof Long) {
+      return Optional.of(((Number) value).longValue() != 0);
+    }
+    if (value instanceof BigInteger integer) {
+      return Optional.of(integer.signum() != 0);
+    }
+    if (value instanceof String text) {
+      return switch (text.trim()) {
+        case "true", "True", "TRUE" -> Optional.of(true);
+        case "false", "False", "FALSE" -> Optional.of(false);
+        default -> Optional.empty();
+      };
+    }
+    return Optional.empty();
+  }
+
+  /**
    * Returns this result with the values of {@code input} that this result does not have.
    *
    * <p>The returned result has the {@code completedAt} of {@code input} when this result has none.
    * It is flagged as a tool call error when this result or {@code input} is flagged. Its {@code
    * properties} are the entries of {@code input} and then the entries of this result, which win on
-   * the same key. All other values are the values of this result.
+   * the same key, except that a flagged result has no {@code toolCallError} entry. All other values
+   * are the values of this result.
    */
   public ToolCallResult withMissingValuesFrom(ToolCallResult input) {
     final var mergedProperties = new HashMap<>(input.properties());
@@ -99,7 +139,8 @@ public record ToolCallResult(
    * fields are silently dropped instead of being collected into {@code properties}.
    *
    * <p>This builder provides a proper {@code @JsonAnySetter} method that collects unknown fields
-   * and merges them into {@code properties} at build time.
+   * and merges them into {@code properties} at build time. It reads {@code toolCallError} as a flag
+   * when the value reads as one and keeps any other value in {@code properties}.
    */
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultJacksonProxyBuilder extends ToolCallResultBuilder {
@@ -108,6 +149,16 @@ public record ToolCallResult(
     @JsonAnySetter
     public void set(String key, Object value) {
       unknownProperties.put(key, value);
+    }
+
+    @JsonProperty(PROPERTY_TOOL_CALL_ERROR)
+    private void toolCallError(@Nullable Object value) {
+      if (value == null) {
+        return;
+      }
+      asToolCallErrorFlag(value)
+          .ifPresentOrElse(
+              this::error, () -> unknownProperties.put(PROPERTY_TOOL_CALL_ERROR, value));
     }
 
     @Override

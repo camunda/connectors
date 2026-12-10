@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 
@@ -107,6 +109,72 @@ class ToolCallResultContentTest {
 
       assertThat(result.error()).isFalse();
       assertThat(result.properties()).isEqualTo(Map.of("error", true));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {"\"boom\"", "\"yes\"", "\"1\"", "\"\"", "{\"a\":1}", "1.5", "[true]", "[1,2]"})
+    void aValueThatIsNoFlagStaysInThePropertiesAndRoundTrips(String value) throws Exception {
+      String json = jsonWith(value);
+
+      ToolCallResultContent result = objectMapper.readValue(json, ToolCallResultContent.class);
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).containsOnlyKeys("toolCallError");
+      JSONAssert.assertEquals(
+          json, objectMapper.writeValueAsString(result), JSONCompareMode.STRICT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "\"true\"", "\"TRUE\"", "\" true \"", "1", "2"})
+    void aValueThatReadsAsTrueFlagsTheResult(String value) throws Exception {
+      ToolCallResultContent result =
+          objectMapper.readValue(jsonWith(value), ToolCallResultContent.class);
+
+      assertThat(result.error()).isTrue();
+      assertThat(result.properties()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"false", "\"false\"", "\"False\"", "\" false \"", "0", "null"})
+    void aValueThatReadsAsFalseLeavesTheResultUnflagged(String value) throws Exception {
+      ToolCallResultContent result =
+          objectMapper.readValue(jsonWith(value), ToolCallResultContent.class);
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEmpty();
+    }
+
+    @Test
+    void aFlaggedResultDropsTheToolCallErrorEntryOfItsProperties() {
+      ToolCallResultContent result =
+          unflagged
+              .withError(true)
+              .withProperties(Map.of("toolCallError", "boom", "custom", "value"));
+
+      assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
+    }
+
+    @Test
+    void fromKeepsAValueThatIsNoFlagInTheProperties() {
+      ToolCallResult result =
+          ToolCallResult.builder()
+              .id("call-1")
+              .content("x")
+              .properties(Map.of("toolCallError", "boom"))
+              .build();
+
+      ToolCallResultContent lifted = ToolCallResultContent.from(result);
+
+      assertThat(lifted.error()).isFalse();
+      assertThat(lifted.properties()).isEqualTo(Map.of("toolCallError", "boom"));
+    }
+
+    private static String jsonWith(String value) {
+      return "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}],"
+          + "\"toolCallError\":"
+          + value
+          + "}";
     }
   }
 
