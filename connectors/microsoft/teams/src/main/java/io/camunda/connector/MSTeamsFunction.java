@@ -47,7 +47,7 @@ import io.camunda.connector.operation.OperationFactory;
     },
     inputDataClass = MSTeamsRequest.class,
     configurations = {MicrosoftEntraConfiguration.class},
-    version = 10,
+    version = 11,
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
       @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),
