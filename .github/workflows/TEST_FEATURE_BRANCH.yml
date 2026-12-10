@@ -199,7 +199,7 @@ jobs:
 
       - name: Publish Test Report
         if: always()
-        uses: ScalableCapital/action-surefire-report@v2
+        uses: ScalableCapital/action-surefire-report@4004a71652495d6ed111f5b717c2cf9aa0f37627 # v2.0.5
         with:
           check_name: 'Publish Test Report'
           report_mode: ${{ steps.internal.outputs.internal == 'true' && 'check-run' || 'workflow' }}
