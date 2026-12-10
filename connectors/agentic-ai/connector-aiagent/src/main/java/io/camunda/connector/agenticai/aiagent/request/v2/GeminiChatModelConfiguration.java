@@ -156,9 +156,10 @@ public record GeminiChatModelConfiguration(@Valid @NotNull GeminiConnection goog
                           notEmpty = true,
                           pattern =
                               @TemplateProperty.Pattern(
-                                  value = "^([A-Za-z0-9-]+|\\{\\{secrets\\.[A-Za-z0-9_]+\\}\\})$",
+                                  value =
+                                      "^(=.*|[A-Za-z0-9-]+|(camunda\\.)?secrets\\..+|\\{\\{\\s*secrets\\..+\\}\\})$",
                                   message =
-                                      "Must be a region name (letters, digits and hyphens only)")))
+                                      "Must be a region name (letters, digits and hyphens only), a FEEL expression or a secret")))
               String region,
           // Hidden: never shown in the modeler. Exists solely so e2e tests can point the client
           // at a local WireMock server via HttpOptions.baseUrl(); real deployments never set it.

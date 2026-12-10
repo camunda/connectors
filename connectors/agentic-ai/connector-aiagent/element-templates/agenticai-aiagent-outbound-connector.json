@@ -540,8 +540,8 @@
     "constraints" : {
       "notEmpty" : true,
       "pattern" : {
-        "value" : "^([A-Za-z0-9-]+|\\{\\{secrets\\.[A-Za-z0-9_]+\\}\\})$",
-        "message" : "Must be a region name (letters, digits and hyphens only)"
+        "value" : "^(=.*|[A-Za-z0-9-]+|(camunda\\.)?secrets\\..+|\\{\\{\\s*secrets\\..+\\}\\})$",
+        "message" : "Must be a region name (letters, digits and hyphens only), a FEEL expression or a secret"
       }
     },
     "feel" : "optional",

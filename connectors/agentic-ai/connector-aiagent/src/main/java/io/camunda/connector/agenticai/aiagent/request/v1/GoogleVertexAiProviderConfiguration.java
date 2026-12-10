@@ -57,9 +57,10 @@ public record GoogleVertexAiProviderConfiguration(
                       notEmpty = true,
                       pattern =
                           @TemplateProperty.Pattern(
-                              value = "^([A-Za-z0-9-]+|\\{\\{secrets\\.[A-Za-z0-9_]+\\}\\})$",
+                              value =
+                                  "^(=.*|[A-Za-z0-9-]+|(camunda\\.)?secrets\\..+|\\{\\{\\s*secrets\\..+\\}\\})$",
                               message =
-                                  "Must be a region name (letters, digits and hyphens only)")))
+                                  "Must be a region name (letters, digits and hyphens only), a FEEL expression or a secret")))
           String region,
       @HttpUrl
           @TemplateProperty(
