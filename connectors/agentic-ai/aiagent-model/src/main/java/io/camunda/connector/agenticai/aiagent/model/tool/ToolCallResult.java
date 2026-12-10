@@ -64,8 +64,9 @@ public record ToolCallResult(
   public static final String CONTENT_CANCELLED = "Tool execution was canceled.";
 
   public ToolCallResult {
-    error = readsAsError(error, properties);
-    properties = withoutToolCallErrorEntry(error, properties);
+    final var state = ErrorState.of(error, properties);
+    error = state.error();
+    properties = state.properties();
   }
 
   public static ToolCallResult forCancelledToolCall(
@@ -109,19 +110,24 @@ public record ToolCallResult(
     return Optional.empty();
   }
 
-  static boolean readsAsError(boolean error, Map<String, Object> properties) {
-    return error || asToolCallErrorFlag(properties.get(PROPERTY_TOOL_CALL_ERROR)).orElse(false);
-  }
+  /**
+   * The error flag and properties of a result after the {@code toolCallError} entry is read. An
+   * entry that reads as a flag is removed and flags the result when it reads as true. Any entry is
+   * removed when the result is flagged.
+   */
+  record ErrorState(boolean error, Map<String, Object> properties) {
 
-  static Map<String, Object> withoutToolCallErrorEntry(
-      boolean error, Map<String, Object> properties) {
-    final var entry = properties.get(PROPERTY_TOOL_CALL_ERROR);
-    if (entry == null || !(error || asToolCallErrorFlag(entry).isPresent())) {
-      return properties;
+    static ErrorState of(boolean error, Map<String, Object> properties) {
+      final var entry = properties.get(PROPERTY_TOOL_CALL_ERROR);
+      final var flag = asToolCallErrorFlag(entry);
+      final boolean flagged = error || flag.orElse(false);
+      if (entry == null || !(flagged || flag.isPresent())) {
+        return new ErrorState(flagged, properties);
+      }
+      final var kept = new HashMap<>(properties);
+      kept.remove(PROPERTY_TOOL_CALL_ERROR);
+      return new ErrorState(flagged, Map.copyOf(kept));
     }
-    final var kept = new HashMap<>(properties);
-    kept.remove(PROPERTY_TOOL_CALL_ERROR);
-    return Map.copyOf(kept);
   }
 
   /**

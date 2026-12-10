@@ -66,8 +66,9 @@ public record ToolCallResultContent(
     implements ToolCallResultContentBuilder.With {
 
   public ToolCallResultContent {
-    error = ToolCallResult.readsAsError(error, properties);
-    properties = ToolCallResult.withoutToolCallErrorEntry(error, properties);
+    final var state = ToolCallResult.ErrorState.of(error, properties);
+    error = state.error();
+    properties = state.properties();
   }
 
   public static ToolCallResultContentBuilder builder() {
