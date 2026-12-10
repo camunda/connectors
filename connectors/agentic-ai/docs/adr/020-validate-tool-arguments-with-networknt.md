@@ -48,6 +48,9 @@ One package-private class next to the tool call admission owns the library, its 
 problems. The admission checks the calls of every tool kind with it, so a gateway tool handler cannot skip or replace
 the check, and no networknt type appears in the extension API.
 
+The validator shares one static schema registry across all job threads. The registry does not cache inline schemas, so
+the memory use stays flat and the cost of a compile is paid on every call of `compile`.
+
 ### D2: The configuration closes the defaults that do not fit
 
 The defaults of the library do not suit untrusted schemas, so the validator sets them:

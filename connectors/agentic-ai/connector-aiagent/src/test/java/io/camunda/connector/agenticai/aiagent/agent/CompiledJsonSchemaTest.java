@@ -22,7 +22,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -130,6 +133,37 @@ class CompiledJsonSchemaTest {
     assertJudgesOnlyByB(thenB);
     assertJudgesOnlyByB(firstB);
     assertJudgesOnlyByA(thenA);
+  }
+
+  @Test
+  void threadsThatCompileAndCheckConcurrentlyEachJudgeByTheirOwnSchema() throws Exception {
+    final var threads = 16;
+    final var executor = Executors.newFixedThreadPool(threads);
+    try {
+      final var results =
+          IntStream.range(0, threads)
+              .mapToObj(i ->
+                  executor.submit(() -> {
+                    for (var run = 0; run < 200; run++) {
+                      final var useA = (i + run) % 2 == 0;
+                      final var compiled =
+                          CompiledJsonSchema.compile(json(useA ? SHARED_ID_A : SHARED_ID_B));
+                      if (useA) {
+                        assertJudgesOnlyByA(compiled);
+                      } else {
+                        assertJudgesOnlyByB(compiled);
+                      }
+                    }
+                    return null;
+                  }))
+              .toList();
+
+      for (final var result : results) {
+        result.get(30, TimeUnit.SECONDS);
+      }
+    } finally {
+      executor.shutdownNow();
+    }
   }
 
   @Test

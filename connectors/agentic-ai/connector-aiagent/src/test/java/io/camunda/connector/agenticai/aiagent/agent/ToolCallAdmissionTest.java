@@ -586,10 +586,7 @@ class ToolCallAdmissionTest {
     schema.put(
         "properties",
         Map.of(
-            "doc",
-            AgentDocumentHandle.schema(null),
-            "copy",
-            Map.of("$ref", "#/properties/doc")));
+            "doc", AgentDocumentHandle.schema(null), "copy", Map.of("$ref", "#/properties/doc")));
     final var tool = new ToolDefinition("upload", "Upload", schema);
     final var call = new ToolCall("p1", "upload", Map.of("doc", REPORT_HANDLE, "copy", "bogus"));
 
