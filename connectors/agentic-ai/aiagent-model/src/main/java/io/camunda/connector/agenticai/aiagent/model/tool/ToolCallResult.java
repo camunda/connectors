@@ -33,10 +33,11 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
  * toolCallError}, only when it is true. A {@code toolCallError} value that does not read as a flag
  * (see {@link #asToolCallErrorFlag}) stays in {@code properties} and is written back as it was. A
- * JSON null leaves the result unflagged and stores nothing. A flagged result has no {@code
- * toolCallError} entry in its {@code properties}. The property {@link #PROPERTY_INTERRUPTED} marks
- * a result as interrupted. A result lifted with {@link ToolCallResultContent#from(ToolCallResult)}
- * keeps both.
+ * JSON null leaves the result unflagged and stores nothing. A {@code toolCallError} value that
+ * reads as a flag is removed from {@code properties} and flags the result only when it reads as
+ * true. A flagged result has no {@code toolCallError} entry in its {@code properties}. The property
+ * {@link #PROPERTY_INTERRUPTED} marks a result as interrupted. A result lifted with {@link
+ * ToolCallResultContent#from(ToolCallResult)} keeps both.
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCallResult.ToolCallResultJacksonProxyBuilder.class)

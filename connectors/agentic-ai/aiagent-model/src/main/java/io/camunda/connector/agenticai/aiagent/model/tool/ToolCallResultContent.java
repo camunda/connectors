@@ -33,9 +33,10 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
  * toolCallError}, only when it is true. A {@code toolCallError} value that does not read as a flag
  * (see {@link ToolCallResult#asToolCallErrorFlag}) stays in {@code properties} and is written back
- * as it was. A JSON null leaves the result unflagged and stores nothing. A flagged result has no
- * {@code toolCallError} entry in its {@code properties}. A provider with an error field for tool
- * results may send the flag in it.
+ * as it was. A JSON null leaves the result unflagged and stores nothing. A {@code toolCallError}
+ * value that reads as a flag is removed from {@code properties} and flags the result only when it
+ * reads as true. A flagged result has no {@code toolCallError} entry in its {@code properties}. A
+ * provider with an error field for tool results may send the flag in it.
  *
  * <p><b>Backward compatibility (Camunda 8.9):</b> before this type existed, a persisted tool call
  * result was a flat JSON object matching {@link ToolCallResult} — {@code content} was a raw

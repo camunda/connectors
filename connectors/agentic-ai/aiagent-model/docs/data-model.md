@@ -122,7 +122,7 @@ flag. It is stored as the top-level key `toolCallError` of the result, written o
 in-process, Camunda document and AWS AgentCore stores keep it, and an older result without it reads as not flagged.
 A JSON boolean, an integer (`true` when not zero) and the strings `true` and `false` (in lower, title or upper case,
 after trimming) read as a flag, and `null` reads as not flagged. Any other value, such as an object, a decimal
-number or the string `"boom"`, stays in `properties` under `toolCallError` and is written back as it was. A flagged
+number or the string `"boom"`, stays in `properties` under `toolCallError` and is written back as it was. A `toolCallError` value that reads as a flag is removed from `properties` and flags the result only when it reads as true. A flagged
 result has no `toolCallError` entry in `properties`. A built result applies the same reading to a `toolCallError` entry
 of its `properties`, so it equals the result read back from its own JSON. See
 [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md) and
