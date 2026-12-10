@@ -5,7 +5,7 @@
 
 ## Status
 
-**Accepted**. Extends [ADR 016](016-runtime-tools.md) and closes its follow-up "An error flag on the tool result".
+**Accepted**. Extends [ADR 016](016-runtime-tools.md) and closes its follow-up "An error flag on the tool result". Partly superseded by [ADR 026](026-keep-non-boolean-tool-call-error-values.md) (D1, reading of non-boolean values).
 
 ## Context and Problem Statement
 
