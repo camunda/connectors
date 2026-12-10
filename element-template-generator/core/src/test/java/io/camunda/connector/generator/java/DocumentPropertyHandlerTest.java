@@ -581,65 +581,61 @@ public class DocumentPropertyHandlerTest extends BaseTest {
     }
   }
 
-  // A nested helper is a separate local variable from its bare leaf name; verified on a real
-  // engine.
+  // The engine's default (combined) input mapping mode evaluates all mappings as one FEEL context,
+  // so a nested target only sees its earlier siblings by their bare name; a qualified reference
+  // resolves to null (camunda/camunda#60551).
   @Nested
-  class ComposerQualification {
+  class ComposerHelperReferences {
 
     @Test
-    void nestedField_composerQualifiesHelperReferencesWithTheNestingPath() {
+    void nestedField_composerReadsHelpersByBareName() {
       var template = generator.generate(WithNestedDoc.class).getFirst();
 
       var composer = (HiddenProperty) getPropertyById("nested.doc__composer", template);
-      var value = (String) composer.getValue();
-
-      assertThat(value)
-          .contains("nested.doc_documentSource")
-          .contains("nested.doc_camundaReference")
-          .contains("nested.doc_inline_content")
-          .contains("nested.doc_external_url");
-      assertThat(value).doesNotContain("if doc_documentSource", " doc_camundaReference");
+      assertThat(composer.getBinding()).isEqualTo(new ZeebeInput("nested.doc"));
+      assertThat((String) composer.getValue())
+          .startsWith("=if doc_documentSource = ")
+          .contains(" doc_camundaReference")
+          .contains(" doc_inline_content")
+          .contains(" doc_external_url")
+          .doesNotContain("nested.");
     }
 
-    /** Same requirement when the nesting comes from the annotation's own binding path. */
+    /** Same when the nesting comes from the annotation's own binding path. */
     @Test
-    void bindingPathField_composerQualifiesHelperReferencesWithTheBindingParent() {
+    void bindingPathField_composerReadsHelpersByBareName() {
       var template = generator.generate(WithBoundPathDoc.class).getFirst();
 
       var composer = (HiddenProperty) getPropertyById("boundComposer", template);
       assertThat(composer.getBinding()).isEqualTo(new ZeebeInput("action.document"));
-
-      // Helpers are bound to action.action_document_*, so that is how they must be read.
       assertThat(getPropertyById("action_document_documentSource", template).getBinding())
           .isEqualTo(new ZeebeInput("action.action_document_documentSource"));
       assertThat((String) composer.getValue())
-          .contains("action.action_document_documentSource")
-          .contains("action.action_document_camundaReference");
+          .contains("if action_document_documentSource = ")
+          .contains(" action_document_camundaReference")
+          .doesNotContain("action.");
     }
 
-    /** The list variant's mode and multi-expression helpers need the same qualification. */
     @Test
-    void nestedListField_composerQualifiesModeAndMultipleHelpers() {
+    void nestedListField_composerReadsModeAndMultipleHelpersByBareName() {
       var template = generator.generate(WithNestedListDoc.class).getFirst();
 
       var composer = (HiddenProperty) getPropertyById("nested.docs__composer", template);
       assertThat(composer.getBinding()).isEqualTo(new ZeebeInput("nested.docs"));
       assertThat((String) composer.getValue())
-          .contains("nested.docs_documentMode")
-          .contains("nested.docs_multiple_expression")
-          .contains("nested.docs_single_documentSource")
-          .contains("nested.docs_single_camundaReference");
+          .startsWith("=if docs_documentMode = \"multiple\" then docs_multiple_expression ")
+          .contains("if docs_single_documentSource = ")
+          .contains("[docs_single_camundaReference]")
+          .doesNotContain("nested.");
     }
 
-    /** Root-level list: no nesting exists, so bare names are correct as-is. */
     @Test
-    void rootLevelListField_composerStaysUnqualified() {
+    void rootLevelListField_composerReadsHelpersByBareName() {
       var template = generator.generate(WithListDoc.class).getFirst();
       var composer = (HiddenProperty) getPropertyById("docs__composer", template);
 
       assertThat((String) composer.getValue())
-          .contains("docs_documentMode")
-          .contains("docs_multiple_expression");
+          .startsWith("=if docs_documentMode = \"multiple\" then docs_multiple_expression ");
     }
   }
 

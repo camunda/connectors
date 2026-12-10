@@ -410,11 +410,6 @@ public class TemplatePropertiesUtil {
     } else if (binding instanceof ZeebeProperty) {
       builder.binding(createBinding(path + "." + ((ZeebeProperty) binding).name(), context));
     }
-
-    if (builder instanceof DocumentComposerPropertyBuilder composerBuilder) {
-      // Re-render so the composer's helper references match their just-prefixed bindings.
-      composerBuilder.addHelperPathPrefix(path);
-    }
   }
 
   /**
