@@ -56,19 +56,16 @@ public record ToolCallResult(
         Map<String, Object> properties)
     implements ToolCallResultBuilder.With {
 
-  public ToolCallResult {
-    if (error && properties != null && properties.containsKey(PROPERTY_TOOL_CALL_ERROR)) {
-      final var kept = new HashMap<>(properties);
-      kept.remove(PROPERTY_TOOL_CALL_ERROR);
-      properties = Map.copyOf(kept);
-    }
-  }
-
   public static final String PROPERTY_INTERRUPTED = "interrupted";
   static final String PROPERTY_TOOL_CALL_ERROR = "toolCallError";
   public static final String CONTENT_NO_RESULT =
       "Tool execution succeeded, but returned no result.";
   public static final String CONTENT_CANCELLED = "Tool execution was canceled.";
+
+  public ToolCallResult {
+    error = readsAsError(error, properties);
+    properties = withoutToolCallErrorEntry(error, properties);
+  }
 
   public static ToolCallResult forCancelledToolCall(
       String id, String name, OffsetDateTime completedAt) {
@@ -91,7 +88,7 @@ public record ToolCallResult(
    * (any of {@code true}, {@code True}, {@code TRUE}, and the same for false) after trimming. Any
    * other value is empty.
    */
-  static Optional<Boolean> asToolCallErrorFlag(Object value) {
+  static Optional<Boolean> asToolCallErrorFlag(@Nullable Object value) {
     if (value instanceof Boolean flag) {
       return Optional.of(flag);
     }
@@ -109,6 +106,21 @@ public record ToolCallResult(
       };
     }
     return Optional.empty();
+  }
+
+  static boolean readsAsError(boolean error, Map<String, Object> properties) {
+    return error || asToolCallErrorFlag(properties.get(PROPERTY_TOOL_CALL_ERROR)).orElse(false);
+  }
+
+  static Map<String, Object> withoutToolCallErrorEntry(
+      boolean error, Map<String, Object> properties) {
+    final var entry = properties.get(PROPERTY_TOOL_CALL_ERROR);
+    if (entry == null || !(error || asToolCallErrorFlag(entry).isPresent())) {
+      return properties;
+    }
+    final var kept = new HashMap<>(properties);
+    kept.remove(PROPERTY_TOOL_CALL_ERROR);
+    return Map.copyOf(kept);
   }
 
   /**

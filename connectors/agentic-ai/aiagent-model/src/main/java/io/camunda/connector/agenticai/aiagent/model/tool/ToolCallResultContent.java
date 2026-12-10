@@ -65,13 +65,8 @@ public record ToolCallResultContent(
     implements ToolCallResultContentBuilder.With {
 
   public ToolCallResultContent {
-    if (error
-        && properties != null
-        && properties.containsKey(ToolCallResult.PROPERTY_TOOL_CALL_ERROR)) {
-      final var kept = new HashMap<>(properties);
-      kept.remove(ToolCallResult.PROPERTY_TOOL_CALL_ERROR);
-      properties = Map.copyOf(kept);
-    }
+    error = ToolCallResult.readsAsError(error, properties);
+    properties = ToolCallResult.withoutToolCallErrorEntry(error, properties);
   }
 
   public static ToolCallResultContentBuilder builder() {
