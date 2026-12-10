@@ -177,22 +177,14 @@ public @interface ElementTemplate {
   }
 
   /**
-   * An entry of the template's {@code updatePaths}. Set exactly one of {@link #beforeVersion()} (an
-   * update within this template) or {@link #templateId()} (a migration from another template).
+   * An update entry of the template's {@code updatePaths}: what changed in this template, for
+   * elements on a lower version. Migrations from other templates ({@code templateId}) are not
+   * supported by the annotation.
    */
   @interface UpdatePath {
 
-    /**
-     * Update within this template: applies to elements on a version below this one. Usually the
-     * version that introduced the change. {@code 0} means unset.
-     */
-    long beforeVersion() default 0;
-
-    /** Migration from another template: the ID of the template to migrate from. */
-    String templateId() default "";
-
-    /** Migrations only: text shown where the migration is offered. */
-    String message() default "";
+    /** Applies to elements on a version below this one: usually the version of the change. */
+    long beforeVersion();
 
     /** What changed, and what users need to check or do, as Markdown. */
     String changes() default "";

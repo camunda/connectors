@@ -292,10 +292,8 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
   private static List<UpdatePath> buildUpdatePaths(ElementTemplate template) {
     return Arrays.stream(template.updatePaths())
         .map(path ->
-            new UpdatePath(
-                path.beforeVersion() == 0 ? null : path.beforeVersion(),
-                StringUtils.trimToNull(path.templateId()),
-                StringUtils.trimToNull(path.message()),
+            UpdatePath.update(
+                path.beforeVersion(),
                 StringUtils.trimToNull(path.changes()),
                 Arrays.stream(path.hints())
                     .map(ClassBasedTemplateGenerator::buildUpdateHint)
@@ -322,7 +320,15 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
   private static PropertyBinding buildUpdateBinding(ElementTemplate.UpdatePath.Binding binding) {
     var name = binding.name();
     return switch (binding.type()) {
-      case ZEEBE_INPUT -> new PropertyBinding.ZeebeInput(name);
+      case ZEEBE_INPUT -> {
+        var input = new PropertyBinding.ZeebeInput(name);
+        if (!input.name().equals(name)) {
+          // ZeebeInput sanitizes names; a hint must match the saved binding exactly
+          throw new IllegalArgumentException(
+              "Update path hint binding '" + name + "' is not a valid zeebe:input name");
+        }
+        yield input;
+      }
       case ZEEBE_TASK_HEADER -> new PropertyBinding.ZeebeTaskHeader(name);
       case ZEEBE_TASK_DEFINITION -> new PropertyBinding.ZeebeTaskDefinition(name);
       case ZEEBE_PROPERTY -> new PropertyBinding.ZeebeProperty(name);

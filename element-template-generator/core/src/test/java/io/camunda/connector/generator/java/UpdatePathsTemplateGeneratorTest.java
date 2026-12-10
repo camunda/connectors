@@ -68,10 +68,6 @@ class UpdatePathsTemplateGeneratorTest {
       inputDataClass = Input.class,
       updatePaths = {
         @ElementTemplate.UpdatePath(
-            templateId = "test.legacy",
-            message = "Migration to the new connector is available.",
-            changes = "- URL is now called endpoint."),
-        @ElementTemplate.UpdatePath(
             beforeVersion = 2,
             changes = "- Timeout is now called request timeout.",
             hints = {
@@ -109,11 +105,6 @@ class UpdatePathsTemplateGeneratorTest {
 
     assertThat(template.updatePaths())
         .containsExactly(
-            UpdatePath.migration(
-                "test.legacy",
-                "Migration to the new connector is available.",
-                "- URL is now called endpoint.",
-                List.of()),
             UpdatePath.update(
                 2,
                 "- Timeout is now called request timeout.",
@@ -137,11 +128,6 @@ class UpdatePathsTemplateGeneratorTest {
     JSONAssert.assertEquals(
         """
         [
-          {
-            "templateId": "test.legacy",
-            "message": "Migration to the new connector is available.",
-            "changes": "- URL is now called endpoint."
-          },
           {
             "beforeVersion": 2,
             "changes": "- Timeout is now called request timeout.",
@@ -188,7 +174,7 @@ class UpdatePathsTemplateGeneratorTest {
             .getFirst();
 
     assertThat(template.id()).isNotEqualTo("test.changelog");
-    assertThat(template.updatePaths()).hasSize(3);
+    assertThat(template.updatePaths()).hasSize(2);
   }
 
   @OutboundConnector(name = "Ahead", type = "test:ahead")
@@ -226,18 +212,30 @@ class UpdatePathsTemplateGeneratorTest {
         .hasMessageContaining("oldest first");
   }
 
-  @OutboundConnector(name = "Unidentified", type = "test:unidentified")
+  @OutboundConnector(name = "Sanitized", type = "test:sanitized")
   @ElementTemplate(
-      id = "test.unidentified",
-      name = "Unidentified",
-      version = 3,
+      id = "test.sanitized",
+      name = "Sanitized",
+      version = 2,
       inputDataClass = Input.class,
-      updatePaths = @ElementTemplate.UpdatePath(changes = "Which one?"))
-  static class UnidentifiedUpdatePath extends NoOpFunction {}
+      updatePaths =
+          @ElementTemplate.UpdatePath(
+              beforeVersion = 2,
+              hints =
+                  @Hint(from = @Binding(name = "legacy-url"), to = @Binding(name = "endpoint"))))
+  static class SanitizedHintBinding extends NoOpFunction {}
 
   @Test
-  void updatePaths_requireBeforeVersionOrTemplateId() {
-    assertThatThrownBy(() -> generator.generate(UnidentifiedUpdatePath.class))
+  void updatePaths_rejectHintBindingThatWouldBeRenamed() {
+    assertThatThrownBy(() -> generator.generate(SanitizedHintBinding.class))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("'legacy-url' is not a valid zeebe:input name");
+  }
+
+  @Test
+  void updatePath_treatsBlankTemplateIdAsAbsent() {
+    assertThat(new UpdatePath(2L, " ", null, "Changes", null).templateId()).isNull();
+    assertThatThrownBy(() -> new UpdatePath(null, "", null, "Changes", null))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("exactly one of beforeVersion or templateId");
   }

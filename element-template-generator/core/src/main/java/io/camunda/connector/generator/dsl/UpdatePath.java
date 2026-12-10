@@ -45,8 +45,9 @@ public record UpdatePath(
     @JsonInclude(Include.NON_EMPTY) List<Hint> hints) {
 
   public UpdatePath {
+    templateId = templateId == null || templateId.isBlank() ? null : templateId;
     List<String> errors = new ArrayList<>();
-    if ((beforeVersion == null) == (templateId == null || templateId.isBlank())) {
+    if ((beforeVersion == null) == (templateId == null)) {
       errors.add("exactly one of beforeVersion or templateId is required");
     }
     if (beforeVersion != null && beforeVersion < 1) {

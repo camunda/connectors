@@ -577,9 +577,7 @@ version. Entries are append-only, oldest first; generation fails if they are out
 
 | Attribute       | Description                                                                                                                                      |
 |-----------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| `beforeVersion` | Update within this template: applies to elements on a version below it.                                                                         |
-| `templateId`    | Migration from another template, instead of `beforeVersion`: elements using that template are offered the migration.                            |
-| `message`       | Migrations only: text shown where the migration is offered.                                                                                     |
+| `beforeVersion` | Required. The entry applies to elements on a version below it.                                                                         |
 | `changes`       | What changed, and what users need to check or do, as Markdown.                                                                                  |
 | `hints`         | `@Hint(from, to, values)` entries moving the value of one `@Binding(type, name)` to another. `values` maps source to target values, `*` matches any other value. The binding `name` is the name, key or property, depending on the `BindingType` (default `ZEEBE_INPUT`). |
 
