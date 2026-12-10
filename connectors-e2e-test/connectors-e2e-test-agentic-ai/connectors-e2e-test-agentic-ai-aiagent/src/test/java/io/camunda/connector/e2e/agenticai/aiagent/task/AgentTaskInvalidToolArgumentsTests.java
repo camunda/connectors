@@ -16,16 +16,16 @@
  */
 package io.camunda.connector.e2e.agenticai.aiagent.task;
 
-import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.CORRECTED_CALL_ID;
-import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.CORRECTED_CALL_TEXT;
 import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.INVALID_ARGUMENTS;
 import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.INVALID_CALL_ID;
 import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.INVALID_CALL_TEXT;
-import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.TAG_TOOL;
-import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.TAG_TOOL_RESULT;
-import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.USER_PROMPT;
 import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.stubInvalidThenCorrectedConversation;
-import static io.camunda.connector.e2e.agenticai.aiagent.InvalidToolArgumentsFixtures.withTagTool;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.CORRECTED_CALL_ID;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.CORRECTED_CALL_TEXT;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.TAG_TOOL;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.TAG_TOOL_RESULT;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.USER_PROMPT;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolArgumentValidationFixtures.withTagTool;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsRecordedConversation;

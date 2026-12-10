@@ -19,59 +19,31 @@ package io.camunda.connector.e2e.agenticai.aiagent;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs.ToolCall;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs.Turn;
-import io.camunda.zeebe.model.bpmn.BpmnModelInstance;
-import io.camunda.zeebe.model.bpmn.instance.AdHocSubProcess;
-import io.camunda.zeebe.model.bpmn.instance.ScriptTask;
 
 /**
- * Building blocks shared by the invalid tool arguments e2e tests of both agent flavors: the {@code
- * Tag_Items} tool that is added to the process and the scripted model turns, a call whose arguments
- * break off, the corrected call and the final answer.
+ * Building blocks of the invalid tool arguments e2e tests of both agent flavors: the call whose
+ * arguments break off, followed by the corrected call and the final answer of {@link
+ * ToolArgumentValidationFixtures}, which also adds the {@code Tag_Items} tool to the process.
  */
 public final class InvalidToolArgumentsFixtures {
 
-  public static final String TAG_TOOL = "Tag_Items";
-  public static final String TAG_TOOL_RESULT = "Tagged the items.";
-  public static final String USER_PROMPT = "Tag the items with a and b.";
   public static final String INVALID_ARGUMENTS = "{\"tags\": [\"a\"";
   public static final String INVALID_CALL_ID = "call_tag_invalid";
   public static final String INVALID_CALL_TEXT =
       "I will tag the items, but my arguments break off.";
-  public static final String CORRECTED_CALL_ID = "call_tag_corrected";
-  public static final String CORRECTED_CALL_TEXT = "I will tag the items with a list of tags.";
-  public static final String FINAL_TEXT = "I tagged the items.";
 
   private InvalidToolArgumentsFixtures() {}
-
-  /**
-   * Adds the {@code Tag_Items} tool to the ad-hoc sub-process. The tool takes the array parameter
-   * {@code tags} and answers with {@link #TAG_TOOL_RESULT}.
-   */
-  public static BpmnModelInstance withTagTool(BpmnModelInstance model, String adHocSubProcessId) {
-    final var tool = model.newInstance(ScriptTask.class, TAG_TOOL);
-    tool.setName("Tag items");
-    tool.builder()
-        .zeebeInput(
-            "=fromAi(toolCall.tags, \"The tags to add\", \"array\", {items: {type: \"string\"}})",
-            "tags")
-        .zeebeExpression("=\"%s\"".formatted(TAG_TOOL_RESULT))
-        .zeebeResultVariable("toolCallResult")
-        .documentation("Adds tags to the items");
-    final AdHocSubProcess adHocSubProcess = model.getModelElementById(adHocSubProcessId);
-    adHocSubProcess.addChildElement(tool);
-    return model;
-  }
 
   /** Scripts the model: the call with the broken arguments, the corrected call, the final text. */
   public static void stubInvalidThenCorrectedConversation() {
     OpenAiCompletionsChatModelStubs.stubConversation(
         Turn.toolCalls(
-            INVALID_CALL_TEXT, 10, 20, ToolCall.of(INVALID_CALL_ID, TAG_TOOL, INVALID_ARGUMENTS)),
-        Turn.toolCalls(
-            CORRECTED_CALL_TEXT,
+            INVALID_CALL_TEXT,
             10,
             20,
-            ToolCall.of(CORRECTED_CALL_ID, TAG_TOOL, "{\"tags\": [\"a\", \"b\"]}")),
-        Turn.text(FINAL_TEXT, 10, 20));
+            ToolCall.of(
+                INVALID_CALL_ID, ToolArgumentValidationFixtures.TAG_TOOL, INVALID_ARGUMENTS)),
+        ToolArgumentValidationFixtures.correctedTagCallTurn(),
+        ToolArgumentValidationFixtures.finalTurn());
   }
 }
