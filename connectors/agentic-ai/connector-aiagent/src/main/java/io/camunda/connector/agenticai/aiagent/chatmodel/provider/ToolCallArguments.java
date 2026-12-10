@@ -54,7 +54,7 @@ public final class ToolCallArguments {
    */
   public static ToolCall toolCallWithDecimalNumbers(String id, String name, String argumentsJson) {
     return toolCall(
-        id, name, argumentsJson, DECIMAL_ARGUMENTS_READER, ToolCallArguments::withDecimalNumbers);
+        id, name, argumentsJson, DECIMAL_ARGUMENTS_READER, ToolCallArguments::decimalArguments);
   }
 
   private static ToolCall toolCall(
@@ -72,7 +72,7 @@ public final class ToolCallArguments {
     }
   }
 
-  private static @Nullable Map<String, Object> withDecimalNumbers(
+  private static @Nullable Map<String, Object> decimalArguments(
       @Nullable Map<String, Object> arguments) {
     return arguments == null ? null : withDecimalNumbersIn(arguments);
   }
