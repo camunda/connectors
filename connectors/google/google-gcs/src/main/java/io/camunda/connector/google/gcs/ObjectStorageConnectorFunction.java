@@ -32,7 +32,12 @@ import java.util.function.Function;
     name = "Google Cloud Storage Outbound Connector",
     description = "Upload and download files from Google Cloud Storage.",
     inputDataClass = ObjectStorageRequest.class,
+<<<<<<< HEAD
     version = 5,
+=======
+    version = 7,
+    configurations = {GcsCredentialConfiguration.class},
+>>>>>>> 925203b (fix(element-template-generator): read document composer helpers by bare name (#11362))
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
       @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),

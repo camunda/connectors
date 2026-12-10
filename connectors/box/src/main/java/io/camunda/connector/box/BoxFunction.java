@@ -33,7 +33,12 @@ import io.camunda.connector.generator.java.annotation.ElementTemplate;
       "document management"
     },
     inputDataClass = BoxRequest.class,
+<<<<<<< HEAD
     version = 6,
+=======
+    configurations = {BoxCredentialConfiguration.class},
+    version = 8,
+>>>>>>> 925203b (fix(element-template-generator): read document composer helpers by bare name (#11362))
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
       @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),
