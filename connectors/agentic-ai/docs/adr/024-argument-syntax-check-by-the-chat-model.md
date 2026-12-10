@@ -6,7 +6,8 @@
 ## Status
 
 **Accepted**. Extends [ADR 016](016-runtime-tools.md), which says that a check of the arguments of a call belongs to
-admission.
+admission, and [ADR 020](020-validate-tool-arguments-with-networknt.md), whose schema check of a call this decision skips
+for a call that already has a rejection.
 
 ## Context and Problem Statement
 
@@ -34,10 +35,11 @@ admission, but `ToolCall.arguments` is a map, so a text that is not a JSON objec
 
 Chosen option: **Option 1**, because the converter is the only place that has the text.
 
-Admission owns the checks that need the state of the agent: whether the tool is offered and whether the document
-parameters resolve. The chat model owns the syntax check of the argument text, because `ToolCall` cannot represent a
+Admission owns the checks that need the state of the agent: whether the tool is offered, whether the document
+parameters resolve and whether the arguments match the input schema of the tool. The chat model owns the syntax check of the argument text, because `ToolCall` cannot represent a
 text that is not an object. A chat model that finds such text returns the call with no arguments and a rejection that
-names the problem. Admission keeps that rejection, sets the kind of an offered tool and makes no other check on the call.
+names the problem. Admission keeps that rejection, sets the kind of an offered tool and makes no other check on the call, so the schema
+check of ADR 020 and the document check skip it.
 A call of a tool that is not offered gets the rejection for the missing tool instead.
 
 The rejection quotes at most 200 code points of the sent text, the window around the position of the error, so the model

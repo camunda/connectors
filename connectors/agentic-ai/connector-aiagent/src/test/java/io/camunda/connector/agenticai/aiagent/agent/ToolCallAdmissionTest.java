@@ -148,6 +148,25 @@ class ToolCallAdmissionTest {
   }
 
   @Test
+  void aRejectedCallGetsNoSchemaCheck() {
+    final var call = new ToolCall("r1", "tag", Map.of()).withRejection(INVALID_JSON);
+
+    final var admitted = admission.admit(WITHOUT_DOCUMENTS, List.of(TAG_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  @Test
+  void aRejectedCallOfAToolWithASchemaThatDoesNotCompileIsNotCompiled() {
+    final var call = new ToolCall("r1", "check", Map.of()).withRejection(INVALID_JSON);
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, List.of(BROKEN_SCHEMA_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  @Test
   void aRejectedCallGetsNoDocumentParameterCheck() {
     final var call =
         new ToolCall("p1", "upload", Map.of("doc", "bogus")).withRejection(INVALID_JSON);

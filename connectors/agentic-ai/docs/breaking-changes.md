@@ -373,6 +373,11 @@ migration (process tool); for a gateway tool schema that does not compile, the w
 the check off for a runtime, set `camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false`; the
 runtime then logs a warning at startup.
 
+A call whose arguments the model sent as text that is not one JSON object is also rejected, in every agent instance. This
+includes text that earlier versions accepted: an array with one object, and text after the object. The call does not
+run, and the model reads the rejection as the result of the call. This rejection is not part of the check above, so the
+property does not turn it off.
+
 ### Model classes
 
 - `AgentExecutionContext` has the method `newInstanceFeatures()`: the agent instance features that a new agent instance

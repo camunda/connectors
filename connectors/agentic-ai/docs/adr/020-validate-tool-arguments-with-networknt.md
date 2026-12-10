@@ -5,7 +5,7 @@
 
 ## Status
 
-**Accepted**.
+**Accepted**. Extended by [ADR 024](024-argument-syntax-check-by-the-chat-model.md).
 
 ## Context and Problem Statement
 
