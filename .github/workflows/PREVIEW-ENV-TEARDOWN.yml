@@ -30,7 +30,7 @@ jobs:
     #########################################################################
     # Sanitize the branch name to remove dependabot/,renovate/ and transform the name
     - id: sanitize
-      uses: camunda/infra-global-github-actions/sanitize-branch-name@main
+      uses: camunda/infra-global-github-actions/sanitize-branch-name@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
       with:
         branch: ${{ env.BRANCH_NAME }}
         max_length: '15'
@@ -55,7 +55,7 @@ jobs:
     #########################################################################
     # Tear down preview environment
     - name: Tear down Preview Environment for ${{ matrix.product_context }}
-      uses: camunda/infra-global-github-actions/preview-env/destroy@main
+      uses: camunda/infra-global-github-actions/preview-env/destroy@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
       with:
         revision: ${{ env.BRANCH_NAME }}
         argocd_token: ${{ steps.secrets.outputs.ARGOCD_TOKEN }}
@@ -101,4 +101,4 @@ jobs:
     runs-on: ubuntu-22.04
     needs: [teardown-preview]
     steps:
-      - uses: camunda/infra-global-github-actions/preview-env/comment@main
+      - uses: camunda/infra-global-github-actions/preview-env/comment@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
