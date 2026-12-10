@@ -6,12 +6,20 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk.http;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import io.a2a.client.http.A2AHttpClient;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
@@ -19,6 +27,7 @@ import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.http.HttpClient;
 import org.junit.jupiter.api.Test;
 
+@WireMockTest
 class A2aHttpClientFactoryTest {
 
   @Test
@@ -37,14 +46,17 @@ class A2aHttpClientFactoryTest {
   }
 
   @Test
-  void createdHttpClientDoesNotFollowRedirects() throws Exception {
+  void createdHttpClientDoesNotFollowRedirects(WireMockRuntimeInfo wireMock) throws Exception {
+    stubFor(
+        get(urlPathEqualTo("/start"))
+            .willReturn(aResponse().withStatus(302).withHeader("Location", "/target")));
+    stubFor(get(urlPathEqualTo("/target")).willReturn(aResponse().withStatus(200)));
     var factory = new A2aHttpClientFactory(new AgenticAiHttpProxySupport(ProxyConfiguration.NONE));
 
-    try (var server = new RedirectingHttpServer()) {
-      var response = factory.createHttpClient().createGet().url(server.startUrl()).get();
+    var response =
+        factory.createHttpClient().createGet().url(wireMock.getHttpBaseUrl() + "/start").get();
 
-      assertThat(response.status()).isEqualTo(302);
-      assertThat(server.targetRequests()).isZero();
-    }
+    assertThat(response.status()).isEqualTo(302);
+    WireMock.verify(0, anyRequestedFor(urlPathEqualTo("/target")));
   }
 }
