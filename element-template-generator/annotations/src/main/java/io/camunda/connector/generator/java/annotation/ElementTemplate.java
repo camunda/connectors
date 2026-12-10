@@ -142,6 +142,17 @@ public @interface ElementTemplate {
    */
   String defaultResultExpression() default "";
 
+  /**
+   * The template's changelog, emitted as {@code updatePaths}: what changed in each version and,
+   * optionally, how to move user input to renamed bindings. Camunda Modeler shows {@link
+   * UpdatePath#changes()} when users review an update to the latest version. Older Modelers ignore
+   * it.
+   *
+   * <p>The list is append-only, oldest first. Add an entry when bumping {@link #version()} for a
+   * change users should know about, with {@link UpdatePath#beforeVersion()} set to the new version.
+   */
+  UpdatePath[] updatePaths() default {};
+
   @interface Category {
 
     /** Element template category ID, e.g. {@code connectors}. */
@@ -163,6 +174,75 @@ public @interface ElementTemplate {
     String tooltip() default "";
 
     boolean openByDefault() default true;
+  }
+
+  /**
+   * An entry of the template's {@code updatePaths}. Set exactly one of {@link #beforeVersion()} (an
+   * update within this template) or {@link #templateId()} (a migration from another template).
+   */
+  @interface UpdatePath {
+
+    /**
+     * Update within this template: applies to elements on a version below this one. Usually the
+     * version that introduced the change. {@code 0} means unset.
+     */
+    long beforeVersion() default 0;
+
+    /** Migration from another template: the ID of the template to migrate from. */
+    String templateId() default "";
+
+    /** Migrations only: text shown where the migration is offered. */
+    String message() default "";
+
+    /** What changed, and what users need to check or do, as Markdown. */
+    String changes() default "";
+
+    /** Values to move from one binding to another, e.g. for a renamed property. */
+    Hint[] hints() default {};
+
+    /** Moves the value of the {@link #from()} binding to the {@link #to()} binding. */
+    @interface Hint {
+
+      Binding from();
+
+      Binding to();
+
+      /** Maps source values to target values. Use {@code *} as the source for any other value. */
+      ValueMapping[] values() default {};
+    }
+
+    /**
+     * A property binding. {@link #name()} is the binding's name, key or property, depending on the
+     * {@link #type()}.
+     */
+    @interface Binding {
+
+      BindingType type() default BindingType.ZEEBE_INPUT;
+
+      String name();
+    }
+
+    enum BindingType {
+      /** {@code zeebe:input}, {@code name} */
+      ZEEBE_INPUT,
+      /** {@code zeebe:taskHeader}, {@code key} */
+      ZEEBE_TASK_HEADER,
+      /** {@code zeebe:taskDefinition}, {@code property} */
+      ZEEBE_TASK_DEFINITION,
+      /** {@code zeebe:property}, {@code name} */
+      ZEEBE_PROPERTY,
+      /** {@code bpmn:Message#zeebe:subscription#property}, {@code name} */
+      ZEEBE_SUBSCRIPTION_PROPERTY,
+      /** {@code bpmn:Message#property}, {@code name} */
+      MESSAGE_PROPERTY
+    }
+
+    @interface ValueMapping {
+
+      String from();
+
+      String to();
+    }
   }
 
   @interface ExtensionProperty {

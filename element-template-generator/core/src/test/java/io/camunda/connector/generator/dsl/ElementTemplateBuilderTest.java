@@ -121,7 +121,8 @@ public class ElementTemplateBuilderTest {
         template.icon(),
         template.steps(),
         template.presets(),
-        template.configurationTemplates());
+        template.configurationTemplates(),
+        template.updatePaths());
   }
 
   @Test

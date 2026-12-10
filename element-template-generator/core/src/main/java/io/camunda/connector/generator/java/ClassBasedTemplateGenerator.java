@@ -231,6 +231,7 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
     }
 
     var configurationTemplates = buildConfigurationTemplates(template, context);
+    var updatePaths = buildUpdatePaths(template);
 
     return context.elementTypes().stream()
         .map(elementType -> {
@@ -263,6 +264,7 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
               .steps(stepTree.steps())
               .presets(stepTree.presets())
               .configurationTemplates(configurationTemplates)
+              .updatePaths(updatePaths)
               .build();
         })
         .toList();
@@ -285,6 +287,48 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
       }
     }
     return StepTreeResult.empty();
+  }
+
+  private static List<UpdatePath> buildUpdatePaths(ElementTemplate template) {
+    return Arrays.stream(template.updatePaths())
+        .map(path ->
+            new UpdatePath(
+                path.beforeVersion() == 0 ? null : path.beforeVersion(),
+                StringUtils.trimToNull(path.templateId()),
+                StringUtils.trimToNull(path.message()),
+                StringUtils.trimToNull(path.changes()),
+                Arrays.stream(path.hints())
+                    .map(ClassBasedTemplateGenerator::buildUpdateHint)
+                    .toList()))
+        .toList();
+  }
+
+  private static UpdatePath.Hint buildUpdateHint(ElementTemplate.UpdatePath.Hint hint) {
+    Map<String, Object> values = new LinkedHashMap<>();
+    for (var mapping : hint.values()) {
+      if (values.put(mapping.from(), mapping.to()) != null) {
+        throw new IllegalArgumentException(
+            "Update path hint from "
+                + hint.from().name()
+                + " maps the value '"
+                + mapping.from()
+                + "' more than once");
+      }
+    }
+    return new UpdatePath.Hint(
+        buildUpdateBinding(hint.from()), buildUpdateBinding(hint.to()), values);
+  }
+
+  private static PropertyBinding buildUpdateBinding(ElementTemplate.UpdatePath.Binding binding) {
+    var name = binding.name();
+    return switch (binding.type()) {
+      case ZEEBE_INPUT -> new PropertyBinding.ZeebeInput(name);
+      case ZEEBE_TASK_HEADER -> new PropertyBinding.ZeebeTaskHeader(name);
+      case ZEEBE_TASK_DEFINITION -> new PropertyBinding.ZeebeTaskDefinition(name);
+      case ZEEBE_PROPERTY -> new PropertyBinding.ZeebeProperty(name);
+      case ZEEBE_SUBSCRIPTION_PROPERTY -> new PropertyBinding.ZeebeSubscriptionProperty(name);
+      case MESSAGE_PROPERTY -> new PropertyBinding.MessageProperty(name);
+    };
   }
 
   private List<PropertyGroup> addServiceProperties(
