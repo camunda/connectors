@@ -136,6 +136,29 @@ class CompiledJsonSchemaTest {
   }
 
   @Test
+  void aSchemaThatRefersToItselfWithoutEndCompilesButFailsTheCheckWithoutAStackOverflow() {
+    final var compiled =
+        CompiledJsonSchema.compile(json("{\"type\": \"object\", \"$ref\": \"#\"}"));
+
+    assertThatThrownBy(() -> compiled.problems(Map.of("a", 1)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("the schema refers to itself without end");
+  }
+
+  @Test
+  void aRecursiveSchemaThatDescendsThroughTheArgumentsStillWorks() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                """
+                {"type": "object", "properties": {"child": {"$ref": "#"}, "n": {"type": "integer"}}}
+                """));
+
+    assertThat(compiled.problems(Map.of("child", Map.of("child", Map.of("n", "x")))))
+        .containsExactly("child.child.n: string found, integer expected");
+  }
+
+  @Test
   void threadsThatCompileAndCheckConcurrentlyEachJudgeByTheirOwnSchema() throws Exception {
     final var threads = 16;
     final var executor = Executors.newFixedThreadPool(threads);

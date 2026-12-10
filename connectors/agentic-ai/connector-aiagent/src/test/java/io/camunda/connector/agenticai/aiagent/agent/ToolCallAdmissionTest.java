@@ -427,6 +427,23 @@ class ToolCallAdmissionTest {
   }
 
   @Test
+  void aToolWhoseSchemaRefersToItselfWithoutEndFailsTheAdmissionWithTheSchemaErrorCode() {
+    final var tool = new ToolDefinition("loop", "Loop", Map.of("type", "object", "$ref", "#"));
+    final var call = new ToolCall("p1", "loop", Map.of("a", 1));
+
+    assertThatThrownBy(() -> admission.admit(WITHOUT_DOCUMENTS, List.of(tool), messageWith(call)))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo("TOOL_INPUT_SCHEMA_INVALID");
+              assertThat(e.getMessage())
+                  .startsWith(
+                      "The input schema of the tool 'loop' does not compile: the schema refers to"
+                          + " itself without end.");
+            });
+  }
+
+  @Test
   void aToolWhoseSchemaDoesNotCompileFailsTheAdmissionOnlyWhenItIsCalled() {
     final var otherCall = new ToolCall("p1", "getWeather", Map.of("city", "Berlin"));
     final var brokenCall = new ToolCall("p2", "check", Map.of("code", "x"));

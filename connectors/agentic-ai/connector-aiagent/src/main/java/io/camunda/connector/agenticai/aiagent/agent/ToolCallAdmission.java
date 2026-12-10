@@ -94,10 +94,11 @@ public class ToolCallAdmission {
             .toList());
   }
 
-  private static CompiledJsonSchema compile(ToolDefinition definition) {
+  private static List<String> problems(ToolDefinition definition, Map<String, Object> arguments) {
     try {
       return CompiledJsonSchema.compile(
-          DocumentParameter.replaceDocumentSchemas(definition.inputSchema(), NOT_NULL));
+              DocumentParameter.replaceDocumentSchemas(definition.inputSchema(), NOT_NULL))
+          .problems(arguments);
     } catch (IllegalArgumentException e) {
       throw new ConnectorException(
           AgentErrorCodes.ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID,
@@ -117,7 +118,7 @@ public class ToolCallAdmission {
     final var rejections = new ArrayList<String>();
     documentParameterResolver.rejection(agentContext, definition, call).ifPresent(rejections::add);
     if (argumentValidationEnabled) {
-      final var problems = compile(definition).problems(call.arguments());
+      final var problems = problems(definition, call.arguments());
       if (!problems.isEmpty()) {
         rejections.add(
             ("The arguments do not match the input schema of the tool '%s': %s. Call the tool again"
