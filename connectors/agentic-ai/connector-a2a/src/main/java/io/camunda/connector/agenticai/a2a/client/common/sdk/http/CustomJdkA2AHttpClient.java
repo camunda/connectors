@@ -37,9 +37,9 @@ import org.jspecify.annotations.Nullable;
  * accepting a pre-configured {@link HttpClient} instance. This enables HTTP proxy support for A2A
  * client communications.
  *
- * <p>Unlike the upstream class, it does not follow redirects. It has no constructor that creates a
- * redirect-following {@link HttpClient}, and {@link A2aHttpClientFactory} creates the {@link
- * HttpClient} with {@link HttpClient.Redirect#NEVER}.
+ * <p>The redirect policy comes from the {@link HttpClient} that the caller passes in. This class
+ * does not set or check it. {@link A2aHttpClientFactory} creates the {@link HttpClient} with {@link
+ * HttpClient.Redirect#NEVER}.
  *
  * <p>Original source: <a
  * href="https://github.com/a2aproject/a2a-java/blob/main/http-client/src/main/java/io/a2a/client/http/JdkA2AHttpClient.java">JdkA2AHttpClient.java</a>
