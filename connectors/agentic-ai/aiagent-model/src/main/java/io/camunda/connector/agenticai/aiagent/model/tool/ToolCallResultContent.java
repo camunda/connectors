@@ -33,8 +33,9 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
  * toolCallError}, only when it is true. A {@code toolCallError} value that does not read as a flag
  * (see {@link ToolCallResult#asToolCallErrorFlag}) stays in {@code properties} and is written back
- * as it was. A flagged result has no {@code toolCallError} entry in its {@code properties}. A
- * provider with an error field for tool results may send the flag in it.
+ * as it was. A JSON null leaves the result unflagged and stores nothing. A flagged result has no
+ * {@code toolCallError} entry in its {@code properties}. A provider with an error field for tool
+ * results may send the flag in it.
  *
  * <p><b>Backward compatibility (Camunda 8.9):</b> before this type existed, a persisted tool call
  * result was a flat JSON object matching {@link ToolCallResult} — {@code content} was a raw
@@ -115,7 +116,8 @@ public record ToolCallResultContent(
    * collects unknown top-level fields (the flattened {@code properties} of 8.9 data, e.g. {@code
    * interrupted: true}) via {@code @JsonAnySetter}, since the generated builder's immutable-copy
    * getter can't be mutated by Jackson during deserialization. It reads {@code toolCallError} as a
-   * flag when the value reads as one and keeps any other value in {@code properties}.
+   * flag when the value reads as one and keeps any other value in {@code properties}. A JSON null
+   * leaves the result unflagged and stores nothing.
    */
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultContentJacksonProxyBuilder

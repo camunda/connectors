@@ -33,9 +33,10 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
  * toolCallError}, only when it is true. A {@code toolCallError} value that does not read as a flag
  * (see {@link #asToolCallErrorFlag}) stays in {@code properties} and is written back as it was. A
- * flagged result has no {@code toolCallError} entry in its {@code properties}. The property {@link
- * #PROPERTY_INTERRUPTED} marks a result as interrupted. A result lifted with {@link
- * ToolCallResultContent#from(ToolCallResult)} keeps both.
+ * JSON null leaves the result unflagged and stores nothing. A flagged result has no {@code
+ * toolCallError} entry in its {@code properties}. The property {@link #PROPERTY_INTERRUPTED} marks
+ * a result as interrupted. A result lifted with {@link ToolCallResultContent#from(ToolCallResult)}
+ * keeps both.
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCallResult.ToolCallResultJacksonProxyBuilder.class)
@@ -152,7 +153,8 @@ public record ToolCallResult(
    *
    * <p>This builder provides a proper {@code @JsonAnySetter} method that collects unknown fields
    * and merges them into {@code properties} at build time. It reads {@code toolCallError} as a flag
-   * when the value reads as one and keeps any other value in {@code properties}.
+   * when the value reads as one and keeps any other value in {@code properties}. A JSON null leaves
+   * the result unflagged and stores nothing.
    */
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultJacksonProxyBuilder extends ToolCallResultBuilder {

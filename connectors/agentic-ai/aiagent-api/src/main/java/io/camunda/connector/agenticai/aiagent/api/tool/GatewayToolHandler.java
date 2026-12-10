@@ -51,7 +51,8 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    * copy the {@code completedAt}, the {@code error} flag, the {@code properties} or the {@code
    * elementId} of the input result. The agent keeps the values that the handler sets, with one
    * exception: the returned result is flagged when the handler or the input result flags it, so a
-   * handler cannot clear the flag.
+   * handler cannot clear the flag. A {@code toolCallError} entry in the {@code properties} is
+   * dropped when the returned result is flagged, and an entry that reads as a flag sets the flag.
    */
   @Override
   List<ToolCallResult> transformToolCallResults(
