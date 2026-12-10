@@ -112,26 +112,6 @@ public record ToolCallResult(
   }
 
   /**
-   * The error flag and properties of a result after the {@code toolCallError} entry is read. An
-   * entry that reads as a flag is removed and flags the result when it reads as true. Any entry is
-   * removed when the result is flagged.
-   */
-  record ErrorState(boolean error, Map<String, Object> properties) {
-
-    static ErrorState of(boolean error, Map<String, Object> properties) {
-      final var entry = properties.get(PROPERTY_TOOL_CALL_ERROR);
-      final var flag = asToolCallErrorFlag(entry);
-      final boolean flagged = error || flag.orElse(false);
-      if (entry == null || !(flagged || flag.isPresent())) {
-        return new ErrorState(flagged, properties);
-      }
-      final var kept = new HashMap<>(properties);
-      kept.remove(PROPERTY_TOOL_CALL_ERROR);
-      return new ErrorState(flagged, Map.copyOf(kept));
-    }
-  }
-
-  /**
    * Returns this result with the values of {@code input} that this result does not have.
    *
    * <p>The returned result has the {@code completedAt} of {@code input} when this result has none.
@@ -193,6 +173,26 @@ public record ToolCallResult(
         super.properties(merged);
       }
       return super.build();
+    }
+  }
+
+  /**
+   * The error flag and properties of a result after the {@code toolCallError} entry is read. An
+   * entry that reads as a flag is removed and flags the result when it reads as true. Any entry is
+   * removed when the result is flagged.
+   */
+  record ErrorState(boolean error, Map<String, Object> properties) {
+
+    static ErrorState of(boolean error, Map<String, Object> properties) {
+      final var entry = properties.get(PROPERTY_TOOL_CALL_ERROR);
+      final var flag = asToolCallErrorFlag(entry);
+      final boolean flagged = error || flag.orElse(false);
+      if (entry == null || !(flagged || flag.isPresent())) {
+        return new ErrorState(flagged, properties);
+      }
+      final var kept = new HashMap<>(properties);
+      kept.remove(PROPERTY_TOOL_CALL_ERROR);
+      return new ErrorState(flagged, Map.copyOf(kept));
     }
   }
 }
