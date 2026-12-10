@@ -64,6 +64,7 @@ import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfigura
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.CustomChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.proxy.aws.AwsSdkHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.proxy.azure.AzureHttpProxySupport;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicBackend.AnthropicApiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicConnection;
@@ -110,6 +111,7 @@ class AgenticAiConnectorsAutoConfigurationTest {
           AgenticAiHttpProxySupport.class,
           AwsSdkHttpProxySupport.class,
           AzureHttpProxySupport.class,
+          GoogleAuthHttpProxySupport.class,
           AdHocToolElementParameterExtractor.class,
           AdHocToolSchemaGenerator.class,
           AdHocToolsSchemaResolver.class,

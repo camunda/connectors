@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
+import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentIdCollisionException;
 import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 
@@ -31,5 +32,6 @@ public interface AgentErrorCodes {
   String ERROR_CODE_DOCUMENT_PARAMETER_SCHEMA_INVALID = "DOCUMENT_PARAMETER_SCHEMA_INVALID";
   String ERROR_CODE_DOCUMENT_PARAMETER_NOT_SUPPORTED = "DOCUMENT_PARAMETER_NOT_SUPPORTED";
   String ERROR_CODE_TOOL_INPUT_SCHEMA_INVALID = "TOOL_INPUT_SCHEMA_INVALID";
+  String ERROR_CODE_RESPONSE_SCHEMA_INVALID = AgentConfiguration.ERROR_CODE_RESPONSE_SCHEMA_INVALID;
   String ERROR_CODE_AGENT_INSTANCE_SUPERSEDED = "AGENT_INSTANCE_SUPERSEDED";
 }

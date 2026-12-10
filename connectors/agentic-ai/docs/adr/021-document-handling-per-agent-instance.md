@@ -5,7 +5,8 @@
 
 ## Status
 
-**Accepted**. Extends [ADR 018](018-document-flow.md), which stays as it is.
+**Accepted**. Extends [ADR 018](018-document-flow.md), which stays as it is. Extended by
+[ADR 022](022-stored-form-of-documents.md), which decides the stored form of documents.
 
 ## Context and Problem Statement
 

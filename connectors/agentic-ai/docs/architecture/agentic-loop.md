@@ -301,9 +301,9 @@ assistant message against them (`ProcessToolCallResults(arrivedResults, complete
 - If all present: `complete` is `true`. `resolve` returns `CompositionResult.Ready` with a `ToolCallBatch` of all tool
   calls of the turn that holds the process results and the rejections of the rejected calls (`ToolCallBatch.of`). The
   calls of runtime tools are its unanswered calls; the handler executes them (`LocalToolCallExecutor`), and `assemble` builds the `ToolCallResultMessage` from the batch in
-  call order (`DocumentHandling.toolCallResultsInput`, which calls `ToolCallResultsInputBuilder`) and applies the effects of the runtime tool results ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The builder does not know where a result came from
+  call order (`ToolCallResultsInputBuilder.toolCallResultsInput`, which asks the document handling the `Ready` carries for the document message of the batch) and applies the effects of the runtime tool results ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The builder does not know where a result came from
 - If missing and NOT interrupting: `complete` is `false`; `arrivedResults` holds only the process
-  results that arrived so far → `resolve` returns `CompositionResult.Deferred(arrivedResults)`
+  results that arrived so far → `resolve` returns `CompositionResult.Deferred` with their entries
   (ADR 011) → handler reports them to agent instance history and completes as a no-op. The agent adds the tool call results of
   the local tool calls only when the results of the process are complete, so an incomplete job executes no runtime tool
   and writes nothing about it
@@ -343,11 +343,11 @@ composed.
 `ToolCall.resultSource()` derives who produces the tool call result of a call: `REJECTED` for a call with a rejection,
 whatever its kind, else `RUNTIME` or `PROCESS` after the kind. `ToolCall.isLocal()` is true for the local tool calls,
 `RUNTIME` and `REJECTED`, whose tool call result the agent produces itself. A rejected call gets its rejection as its
-tool call result (`ToolCallResultContent.forRejectedToolCall`) when its `ToolCallBatch` is created, and is never
+tool call result (`ToolCallResultContent.forRejectedToolCall`), flagged as a tool call error, when its `ToolCallBatch` is created, and is never
 executed. `LocalToolCallExecutor` executes the rest, the calls of runtime tools, through `RuntimeTools` and fails for
 any other result source; a call whose tool is no longer enabled when it is executed gets the error result `The tool
 '<name>' is not available.` Neither goes to the process. A runtime tool receives the `AgentDocumentId`s of its document parameters. The error is plain text in the tool call
-result; the tool call result has no error flag.
+result, which the agent flags as a tool call error ([ADR 023](../adr/023-flag-failed-tool-call-results.md)).
 
 Only the process tool calls are activated and handed to the process (`AgentResponse.toolCalls`, built from
 `AgentConversationTurn.processToolCalls()`). What happens to the local tool calls (`localToolCalls()`) depends
@@ -366,11 +366,11 @@ the call, the `RuntimeToolResult` the tool returned (with the effects of a succe
 completed, and derives the tool call result that becomes part of the conversation (`toolCallResult()`). The executor turns an execution into a
 `ToolCallBatch.Entry` (the result, its documents and its effects) with an exhaustive switch over `Success` and `Error`, through
 the document handling of the job (`DocumentHandling.runtimeToolCallEntry`), which checks that the documents of a result are Camunda
-documents for an agent instance that tracks its documents ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The agent applies the
+documents for an agent instance that tracks its documents, and that a result of an agent instance that does not track its
+documents has neither the effect `AddDocumentContent` nor `SelectResponseDocument` ([Add a runtime tool](extension-points.md#add-a-runtime-tool)). The agent applies the
 effects of the results in `ToolCallResultsInputBuilder`, for both paths: the rounds of local tool calls only and the
 job that resolves a mixed batch. The builder is the one place that checks that an effect names a document known at the
-start of the batch or returned by the result, and that a result of an agent instance that does not track its documents has
-neither the effect `AddDocumentContent` nor `SelectResponseDocument`. The input it returns carries the response documents the results selected, and the caller
+start of the batch or returned by the result. The input it returns carries the response documents the results selected, and the caller
 adds its documents to its agent context (`TurnInput.agentContextWithDocuments`); the update is a function of the agent context and the results only.
 No state about the local tool calls is persisted between
 jobs apart from the `kind` and the `rejection` of the calls and the response documents of the agent context. See [ADR 016](../adr/016-runtime-tools.md).
@@ -393,18 +393,21 @@ throws a `ConnectorException` with `ERROR_CODE_NO_USER_MESSAGE_CONTENT`.
 
 ### Streaming Arrived Results to Agent Instance History (ADR 011)
 
-`CompositionResult.Deferred` carries `arrivedResults`: the tool call results correlated and
+`CompositionResult.Deferred` carries `arrivedEntries`: the entries of the tool call results correlated and
 gateway-transformed by `AgentConversationTurnInputComposerImpl.resolveProcessToolCallResults`
-before it determined the batch was still incomplete. `BaseAgentRequestHandler.reportArrivedToolCallResults`
-reports these to agent instance history via `AgentInstanceClient.applyToolCallResults`
+before it determined the batch was still incomplete, in their stored form and with their documents.
+`BaseAgentRequestHandler.reportArrivedToolCallResults` renders their history view
+(`DocumentHandling.historyViewOfArrivedResults`) against the agent documents of the job with the documents of the
+entries registered in memory, and
+reports it to agent instance history via `AgentInstanceClient.applyToolCallResults`
 before completing the job, so history shows progress before the slowest tool call in a turn
 finishes — instead of only once the whole batch completes and `proceed()` runs. See
 [ADR 011](../adr/011-stream-tool-call-results-to-agent-instance-history.md) for the full design.
 
 - **Correlation and gateway (MCP/A2A) transformation happen once**, in the composer, for both the
   `Deferred` and `Ready` paths. A stray or redelivered id that doesn't correlate to a tool call
-  the turn is waiting on never makes it into `arrivedResults`.
-- **Written once per job that still observes it.** `arrivedResults` is the full cumulative
+  the turn is waiting on never makes it into `arrivedEntries`.
+- **Written once per job that still observes it.** `arrivedEntries` is the full cumulative
   correlated set on every call, since Zeebe's `toolCallResults` variable is cumulative across jobs
   ([What Happens When Tools Complete](#what-happens-when-tools-complete)) and there is no state to track what an earlier job already reported. A result that arrives
   while other tool calls in the same turn are still outstanding is reported by every subsequent
@@ -413,7 +416,7 @@ finishes — instead of only once the whole batch completes and `proceed()` runs
   The engine deduplicates the repeats by `historyItemId`, so the history holds each result once.
 - **No new persisted state.** The `Deferred` path touches neither `AgentContext` nor the
   `ConversationStore` — reporting to agent instance history is its only side effect.
-- **The tool call results of the local tool calls are not part of `arrivedResults`.** They are not awaited and not
+- **The tool call results of the local tool calls are not part of `arrivedEntries`.** They are not awaited and not
   written by an incomplete job; they are reported with the turn start that carries them (see [`agent-instance.md`](../../connector-aiagent/docs/agent-instance.md#conversation-history-items)).
 - **Strict failure.** This call runs before job completion, synchronously, like every other
   `AgentInstanceClient` write since [ADR 013](../adr/013-unified-agent-instance-turn-updates.md) — a

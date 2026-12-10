@@ -30,6 +30,7 @@ import io.camunda.connector.runtime.tenant.PhysicalTenantClientSelector;
     version = 1,
     description = "Run a Python or JavaScript script without operating a job worker",
     engineVersion = "^8.11",
+    icon = "icon.svg",
     inputDataClass = ManagedScriptRequest.class,
     propertyGroups = {
       @PropertyGroup(id = "script", label = "Script"),

@@ -43,6 +43,7 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.r
 import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties;
 import io.camunda.connector.agenticai.aiagent.proxy.aws.AwsSdkHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.proxy.azure.AzureHttpProxySupport;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import io.camunda.connector.runtime.annotation.ConnectorsObjectMapper;
@@ -170,11 +171,16 @@ public class AgenticAiNativeProvidersConfiguration {
   public GeminiChatModelFactory aiAgentGeminiChatModelFactory(
       AgenticAiConnectorsConfigurationProperties configuration,
       AgenticAiHttpProxySupport httpProxySupport,
+      GoogleAuthHttpProxySupport googleAuthHttpProxySupport,
       @ConnectorsObjectMapper ObjectMapper objectMapper) {
     final var contentConverter = new GeminiContentConverter(objectMapper);
     final var requestConverter = new GeminiContentRequestConverter(contentConverter);
     final var responseConverter = new GeminiContentResponseConverter();
     return new GeminiChatModelFactory(
-        configuration.aiagent().chatModel(), httpProxySupport, requestConverter, responseConverter);
+        configuration.aiagent().chatModel(),
+        httpProxySupport,
+        googleAuthHttpProxySupport,
+        requestConverter,
+        responseConverter);
   }
 }

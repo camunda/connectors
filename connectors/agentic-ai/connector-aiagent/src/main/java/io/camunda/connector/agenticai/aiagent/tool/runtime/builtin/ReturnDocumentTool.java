@@ -11,9 +11,9 @@ import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolCall;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolContext;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -66,7 +66,7 @@ public final class ReturnDocumentTool implements RuntimeTool {
                 + ResponseDocumentSelection.KEY_PATTERN
                 + "."));
     properties.put(
-        PARAMETER_DOCUMENT, DocumentParameter.documentSchema("Handle of the document to return."));
+        PARAMETER_DOCUMENT, AgentDocumentHandle.schema("Handle of the document to return."));
     properties.put(PARAMETER_DESCRIPTION, text("Optional short description of the document."));
     final var schema = new LinkedHashMap<String, Object>();
     schema.put("type", "object");

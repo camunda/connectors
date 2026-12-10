@@ -26,14 +26,14 @@ The tool schema generation keeps the type `document` as authored (see
 process (`AgentToolsResolverImpl.loadAdHocToolsSchema`):
 
 - **With the `documents` feature**, `DocumentParameter.fromDocumentType` replaces each type `document` with the schema
-  of a document handle (`DocumentParameter.documentSchema`):
+  of a document handle (`AgentDocumentHandle.schema`):
 
   ```json
   {
     "type": "object",
     "description": "The report to upload.",
     "properties": {
-      "type": {"type": "string", "enum": ["camunda.agenticai.document"]},
+      "type": {"type": "string", "enum": ["camunda.agenticai.documentHandle"]},
       "id": {"type": "string", "description": "The id of the document."}
     },
     "required": ["type", "id"]
@@ -54,18 +54,19 @@ process (`AgentToolsResolverImpl.loadAdHocToolsSchema`):
 The model passes the handle it read, also as a string that holds the object as JSON:
 
 ```json
-{"report": {"type": "camunda.agenticai.document", "id": "doc_0123456789ab"}}
+{"report": {"type": "camunda.agenticai.documentHandle", "id": "doc_0123456789ab"}}
 ```
 
-`DocumentParameterResolver.resolve` replaces each handle. A process tool receives the Camunda document reference of the
+`DocumentParameterResolver.resolve` replaces each handle: `DocumentParameter.resolveAll` walks the arguments along the
+`DocumentParameter.path()` and `AgentDocumentHandle.idOf` reads the handle. A process tool receives the Camunda document reference of the
 document, a runtime tool its `AgentDocumentId`. A missing or `null` argument stays as it is. Any other value is invalid: a
 bare id, an unknown id, other text, a number. The agent answers a call with an invalid value itself, with one sentence per
 invalid value, and the tool does not run:
 
 ```text
-Parameter 'docs[1]' takes a document, but the conversation has no documents. Do not pass a document.
-Parameter 'docs[1]' has the id 'doc_000000000000', but the conversation has no document with this id. Pass the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.document","id":"doc_…"}.
-Parameter 'docs[1]' must be the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.document","id":"doc_…"}.
+Parameter 'docs[1]' takes a document, but no document is known yet. Pass a handle after a tool result or the user message gave you one.
+Parameter 'docs[1]' has the id 'doc_000000000000', but the conversation has no document with this id. Pass the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.documentHandle","id":"doc_…"}.
+Parameter 'docs[1]' must be the handle of a document from the conversation: a JSON object such as {"type":"camunda.agenticai.documentHandle","id":"doc_…"}.
 Parameter 'message' must be an object.
 Parameter 'message.attachments' must be an array.
 ```

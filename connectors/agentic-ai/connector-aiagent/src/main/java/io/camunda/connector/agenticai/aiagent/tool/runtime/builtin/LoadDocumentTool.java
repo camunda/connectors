@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.tool.runtime.builtin;
 
+import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_PROPERTIES;
 import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_REQUIRED;
 import static io.camunda.connector.agenticai.common.jsonschema.JsonSchemaConstants.PROPERTY_TYPE;
@@ -18,7 +19,6 @@ import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,9 +30,11 @@ import org.jspecify.annotations.Nullable;
  * document, which it otherwise sees as a handle only. It takes a document, so it is offered to
  * every agent instance with the documents feature.
  *
- * <p>A call for a known document returns no text of its own: it asks the agent to add the content
- * of the document ({@link ToolCallEffect#addDocumentContent}). The agent writes into the tool
- * result that the content follows in the next message, and it adds the content in that message.
+ * <p>A call for a known document returns the text "The content of the document follows." and asks
+ * the agent to add the content of the document ({@link ToolCallEffect#addDocumentContent}). The
+ * agent appends the marker of the document with the delivery {@code content} to the stored result
+ * of the call, which the model reads as the handle; while the result is in the window, the content
+ * follows in a message after the tool call results.
  */
 public final class LoadDocumentTool implements RuntimeTool {
 
@@ -40,7 +42,9 @@ public final class LoadDocumentTool implements RuntimeTool {
   public static final String NAME = BuiltInToolNames.PREFIX + "load_document";
 
   /** The parameter carrying the document to load. */
-  public static final String PARAMETER_ID = "id";
+  public static final String PARAMETER_DOCUMENT = "document";
+
+  private static final String CONTENT_FOLLOWS = "The content of the document follows.";
 
   private static final ToolDefinition DEFINITION =
       ToolDefinition.runtime(
@@ -54,7 +58,7 @@ public final class LoadDocumentTool implements RuntimeTool {
           schema());
 
   /** The arguments of a call: the document to load. */
-  record Arguments(@Nullable AgentDocumentId id) {}
+  record Arguments(@Nullable AgentDocumentId document) {}
 
   private static Map<String, Object> schema() {
     final var schema = new LinkedHashMap<String, Object>();
@@ -62,8 +66,8 @@ public final class LoadDocumentTool implements RuntimeTool {
     schema.put(
         PROPERTY_PROPERTIES,
         Map.of(
-            PARAMETER_ID, DocumentParameter.documentSchema("The handle of the document to load.")));
-    schema.put(PROPERTY_REQUIRED, List.of(PARAMETER_ID));
+            PARAMETER_DOCUMENT, AgentDocumentHandle.schema("The handle of the document to load.")));
+    schema.put(PROPERTY_REQUIRED, List.of(PARAMETER_DOCUMENT));
     return schema;
   }
 
@@ -80,13 +84,14 @@ public final class LoadDocumentTool implements RuntimeTool {
 
   @Override
   public RuntimeToolResult call(RuntimeToolContext context, RuntimeToolCall call) {
-    final var id = call.argumentsAs(Arguments.class).id();
-    if (id == null) {
+    final var document = call.argumentsAs(Arguments.class).document();
+    if (document == null) {
       return RuntimeToolResult.error(
           "Parameter '%s' is required: pass the handle of a document from the conversation."
-              .formatted(PARAMETER_ID));
+              .formatted(PARAMETER_DOCUMENT));
     }
 
-    return RuntimeToolResult.success(List.of()).withEffect(ToolCallEffect.addDocumentContent(id));
+    return RuntimeToolResult.success(List.of(textContent(CONTENT_FOLLOWS)))
+        .withEffect(ToolCallEffect.addDocumentContent(document));
   }
 }

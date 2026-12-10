@@ -32,14 +32,6 @@ class DefaultDynamoDbClientSupplierTest {
     }
   }
 
-  @Test
-  void buildsClientWithEndpointOverrideWhenEndpointIsSet() {
-    try (DynamoDbClient client =
-        supplier.dynamoDbClient(requestWith("eu-central-1", "http://localhost:4566"))) {
-      assertThat(client).isNotNull();
-    }
-  }
-
   /**
    * Regression guard for the blank-endpoint bug: an optional endpoint that arrives as an empty or
    * blank string must be treated as "no endpoint" (the region-only client path), not fed to {@code

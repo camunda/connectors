@@ -15,11 +15,11 @@ import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
@@ -59,10 +59,10 @@ class ToolCallAdmissionTest {
 
   private static final Document REPORT = createDocument("report data", "report.txt");
   private static final Map<String, Object> REPORT_HANDLE =
-      Map.of("type", "camunda.agenticai.document", "id", AgentDocumentId.of(REPORT).value());
+      Map.of("type", "camunda.agenticai.documentHandle", "id", AgentDocumentId.of(REPORT).value());
 
   private static final Map<String, Object> UNKNOWN_HANDLE =
-      Map.of("type", "camunda.agenticai.document", "id", "doc_000000000000");
+      Map.of("type", "camunda.agenticai.documentHandle", "id", "doc_000000000000");
 
   private static final AgentContext KNOWING_REPORT =
       AgentContext.empty()
@@ -149,8 +149,8 @@ class ToolCallAdmissionTest {
     final var processCall = new ToolCall("p1", "upload", Map.of("doc", REPORT_HANDLE));
     final var runtimeCall = new ToolCall("r1", "acme_upload", Map.of("doc", "bogus"));
     final var noDocuments =
-        "Parameter 'doc' takes a document, but the conversation has no documents. Do not pass a"
-            + " document.";
+        "Parameter 'doc' takes a document, but no document is known yet. Pass a handle after a tool"
+            + " result or the user message gave you one.";
 
     final var admitted =
         admission.admit(
@@ -484,7 +484,7 @@ class ToolCallAdmissionTest {
   @Test
   void aCallWithAHandleSentAsAJsonStringIsAdmitted() {
     final var handleAsString =
-        "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\"}"
+        "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\"}"
             .formatted(AgentDocumentId.of(REPORT).value());
     final var call = new ToolCall("p1", "attach", Map.of("files", List.of(handleAsString)));
     final var nested =
@@ -500,7 +500,8 @@ class ToolCallAdmissionTest {
   @Test
   void aCallWithAWrongHandleGetsOnlyTheProblemOfTheDocumentParameter() {
     final var withoutId =
-        new ToolCall("p1", "upload", Map.of("doc", Map.of("type", "camunda.agenticai.document")));
+        new ToolCall(
+            "p1", "upload", Map.of("doc", Map.of("type", "camunda.agenticai.documentHandle")));
     final var number = new ToolCall("p2", "upload", Map.of("doc", 5));
 
     final var admitted =
@@ -586,7 +587,7 @@ class ToolCallAdmissionTest {
         "properties",
         Map.of(
             "doc",
-            DocumentParameter.documentSchema(null),
+            AgentDocumentHandle.schema(null),
             "copy",
             Map.of("$ref", "#/properties/doc")));
     final var tool = new ToolDefinition("upload", "Upload", schema);
@@ -605,14 +606,14 @@ class ToolCallAdmissionTest {
 
   private static String mustBeHandle(String path) {
     return ("Parameter '%s' must be the handle of a document from the conversation: a JSON object"
-            + " such as {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.")
+            + " such as {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
         .formatted(path);
   }
 
   private static String rejection(String path, String id) {
     return ("Parameter '%s' has the id '%s', but the conversation has no document with this id."
             + " Pass the handle of a document from the conversation: a JSON object such as"
-            + " {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.")
+            + " {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
         .formatted(path, id);
   }
 
@@ -623,12 +624,8 @@ class ToolCallAdmissionTest {
             "type",
             "object",
             "properties",
-            Map.of(
-                "file",
-                DocumentParameter.documentSchema(null),
-                "caption",
-                Map.of("type", "string")));
-    final var files = Map.of("type", "array", "items", DocumentParameter.documentSchema(null));
+            Map.of("file", AgentDocumentHandle.schema(null), "caption", Map.of("type", "string")));
+    final var files = Map.of("type", "array", "items", AgentDocumentHandle.schema(null));
     return Map.of("type", "object", "properties", Map.of("message", message, "files", files));
   }
 
@@ -663,7 +660,7 @@ class ToolCallAdmissionTest {
         "type",
         "object",
         "properties",
-        Map.of("doc", DocumentParameter.documentSchema("The file")),
+        Map.of("doc", AgentDocumentHandle.schema("The file")),
         "required",
         List.of("doc"));
   }

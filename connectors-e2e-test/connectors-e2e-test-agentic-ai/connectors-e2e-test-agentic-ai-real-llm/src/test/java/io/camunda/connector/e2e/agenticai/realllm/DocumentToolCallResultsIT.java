@@ -92,6 +92,7 @@ import org.springframework.core.io.ResourceLoader;
  *   <li>{@code ANTHROPIC_BEDROCK_API_KEY} / {@code ANTHROPIC_BEDROCK_REGION} - Anthropic's native
  *       AWS Bedrock Mantle backend credentials (region defaults to us-east-1)
  *   <li>{@code AWS_BEDROCK_ACCESS_KEY} / {@code AWS_BEDROCK_SECRET_KEY} - AWS Bedrock credentials
+ *   <li>{@code MISTRAL_API_KEY} - Mistral API key
  *   <li>{@code OPENROUTER_API_KEY} - OpenRouter API key
  *   <li>{@code DOCKER_MODEL_RUNNER_URL} - OpenAI-compatible endpoint (default:
  *       http://localhost:12434/engines/llama.cpp/v1)
@@ -304,9 +305,11 @@ class DocumentToolCallResultsIT {
         bedrockV2("global.anthropic.claude-sonnet-5-5"),
         bedrockV2("eu.anthropic.claude-haiku-4-5-20251001-v1:0"),
         // AWS Bedrock, v2 (native Converse API); Amazon's own multimodal Converse model.
-        // Disabled for now: it can load a document twice, and Bedrock Converse rejects a request
-        // that holds a document twice (#10620).
-        bedrockV2("eu.amazon.nova-2-lite-v1:0").disabled(),
+        bedrockV2("eu.amazon.nova-2-lite-v1:0"),
+        // Mistral, v2
+        mistralV2("mistral-large-2512"),
+        mistralV2("mistral-medium-3-5"),
+        mistralV2("ministral-14b-2512"),
         // Google Gemini, v2, via Vertex AI
         googleGeminiVertexAiV2("gemini-3.8-flash", "global"),
         // Small open-weight models via OpenRouter, one per model family
@@ -375,6 +378,24 @@ class DocumentToolCallResultsIT {
             "provider.openai.api.type",
             "completions",
             "provider.openai.model.model",
+            model));
+  }
+
+  /** Mistral, v2. */
+  static ProviderConfig mistralV2(String model) {
+    return new ProviderConfig(
+        "mistral-v2/" + model,
+        RealLlmProviderGroup.MISTRAL,
+        List.of("MISTRAL_API_KEY"),
+        AI_AGENT_SUB_PROCESS_V2_ELEMENT_TEMPLATE_PATH,
+        Map.of(
+            "provider.type",
+            "mistral",
+            "provider.mistral.backend.type",
+            "mistral-api",
+            "provider.mistral.backend.mistral.apiKey",
+            envOrPlaceholder("MISTRAL_API_KEY"),
+            "provider.mistral.model.model",
             model));
   }
 

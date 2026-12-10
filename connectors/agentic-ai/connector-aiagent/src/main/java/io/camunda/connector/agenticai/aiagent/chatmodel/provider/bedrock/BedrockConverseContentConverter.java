@@ -12,8 +12,6 @@ import static io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseC
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.DocumentMimeTypes;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.UnexpandedAgentDocumentException;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -100,7 +98,6 @@ public class BedrockConverseContentConverter {
       switch (c) {
         case TextContent text -> blocks.add(ContentBlock.fromText(text.text()));
         case DocumentContent doc -> blocks.add(documentContentBlock(doc));
-        case AgentDocumentContent block -> throw new UnexpandedAgentDocumentException(block);
         case ObjectContent obj -> blocks.add(ContentBlock.fromText(writeAsJson(obj.content())));
         case ReasoningContent rc when BEDROCK_CONVERSE_ID.equals(rc.provider()) ->
             blocks.add(toReasoningContentBlock(rc));
@@ -127,7 +124,6 @@ public class BedrockConverseContentConverter {
       switch (c) {
         case TextContent text -> blocks.add(ToolResultContentBlock.fromText(text.text()));
         case DocumentContent doc -> blocks.add(toolResultContentBlock(doc.document()));
-        case AgentDocumentContent block -> throw new UnexpandedAgentDocumentException(block);
         case ObjectContent obj -> blocks.add(toolResultContentBlock(obj.content()));
         case ReasoningContent rc ->
             throw new ConnectorException(
@@ -279,11 +275,11 @@ public class BedrockConverseContentConverter {
   }
 
   /**
-   * Normalizes an arbitrary Java value (as produced by {@code
-   * ToolCallResultContent.contentFromObject}, i.e. already-deserialized JSON: maps, lists, strings,
-   * numbers, booleans, null, or an arbitrary POJO) into the AWS SDK's generic {@code Document}
-   * value tree, used by {@code ToolResultContentBlock.json}. See {@link BedrockConverseDocuments}
-   * for the conversion policy shared with the other Bedrock Converse converters.
+   * Normalizes an arbitrary Java value (as produced by {@code Content.blocksOf}, i.e.
+   * already-deserialized JSON: maps, lists, strings, numbers, booleans, null, or an arbitrary POJO)
+   * into the AWS SDK's generic {@code Document} value tree, used by {@code
+   * ToolResultContentBlock.json}. See {@link BedrockConverseDocuments} for the conversion policy
+   * shared with the other Bedrock Converse converters.
    */
   private software.amazon.awssdk.core.document.Document toBedrockDocument(@Nullable Object value) {
     return BedrockConverseDocuments.toAwsDocument(value, objectMapper);

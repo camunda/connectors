@@ -13,7 +13,7 @@ The agentic AI connectors are wired by several Spring Boot auto-configurations, 
 | `A2aClientAgenticToolAutoConfiguration`        | `A2aClientAutoConfiguration`                                   | A2A gateway tool beans for the AI Agent                                                   |
 | `McpClientAutoConfiguration`                   | common                                                         | MCP client connector configurations (see [`mcp-client.md`](../../connector-mcp/docs/mcp-client.md#spring-configuration))    |
 | `McpClientAgenticToolAutoConfiguration`        | `McpClientAutoConfiguration`                                   | MCP gateway tool beans for the AI Agent                                                   |
-| `AgenticAiConnectorsAutoConfiguration`         | common, tools schema                                           | AI Agent beans (task and sub-process functions, handlers, conversation stores, registries, AWS SDK and Azure HTTP proxy support) |
+| `AgenticAiConnectorsAutoConfiguration`         | common, tools schema                                           | AI Agent beans (task and sub-process functions, handlers, conversation stores, registries, AWS SDK, Azure and Google auth HTTP proxy support) |
 | `AgenticAiLangChain4JAutoConfiguration`        | common                                                         | LangChain4j bridge: converter chain and proxy support for custom `ChatModelFactory` beans built on LangChain4j. Off by default, `camunda.connector.agenticai.aiagent.langchain4j.enabled=true` loads it |
 
 The AI Agent does not reference the MCP and A2A integrations. It collects every `GatewayToolHandler`

@@ -42,6 +42,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -160,6 +161,57 @@ class ToolCallRequestTest {
             McpClientCallToolResult.class,
             res -> {
               assertThat(res.name()).isEqualTo("test-tool");
+              assertThat(res.isError()).isFalse();
+              assertThat(res.content())
+                  .containsExactly(
+                      textContent("Tool execution succeeded, but returned no result."));
+            });
+  }
+
+  @Test
+  void dropsBlankTextContent_whenOtherContentReturned() {
+    when(mcpClient.callTool(any(McpSchema.CallToolRequest.class)))
+        .thenReturn(
+            new McpSchema.CallToolResult(
+                List.of(
+                    McpSchema.TextContent.builder(" ").build(),
+                    McpSchema.TextContent.builder("Result").build()),
+                false,
+                null,
+                null));
+
+    final var result =
+        testee.execute(
+            mcpClient,
+            EMPTY_FILTER,
+            Map.of("name", "test-tool", "arguments", Map.of("arg1", "value1")),
+            Map.of());
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            McpClientCallToolResult.class,
+            res -> {
+              assertThat(res.isError()).isFalse();
+              assertThat(res.content()).containsExactly(textContent("Result"));
+            });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", " ", "\n"})
+  void returnsDefaultResponseText_whenResponseContentIsBlankText(String text) {
+    when(mcpClient.callTool(any(McpSchema.CallToolRequest.class))).thenReturn(callToolResult(text));
+
+    final var result =
+        testee.execute(
+            mcpClient,
+            EMPTY_FILTER,
+            Map.of("name", "test-tool", "arguments", Map.of("arg1", "value1")),
+            Map.of());
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            McpClientCallToolResult.class,
+            res -> {
               assertThat(res.isError()).isFalse();
               assertThat(res.content())
                   .containsExactly(

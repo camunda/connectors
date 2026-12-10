@@ -453,16 +453,20 @@ class AgentTaskRequestHandlerTest {
     when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenAnswer(invocation ->
             CompositionResult.Ready.of(
-                invocation.getArgument(1, AgentContext.class), ToolCallBatch.of(List.of())));
+                invocation.getArgument(1, AgentContext.class),
+                invocation.getArgument(2, DocumentHandling.class),
+                ToolCallBatch.of(List.of())));
     lenient()
-        .when(agentInputComposer.assemble(any(), any()))
+        .when(agentInputComposer.assemble(any()))
         .thenAnswer(invocation -> {
           final var ready = invocation.getArgument(0, CompositionResult.Ready.class);
           return ready.toolCallBatch().toolCalls().isEmpty()
               ? new TurnInput(List.of(inputMessages))
-              : invocation
-                  .getArgument(1, DocumentHandling.class)
-                  .toolCallResultsInput(ready.agentContext(), ready.toolCallBatch());
+              : new ToolCallResultsInputBuilder()
+                  .toolCallResultsInput(
+                      ready.agentContext().documents(),
+                      ready.toolCallBatch(),
+                      ready.documentHandling());
         });
   }
 

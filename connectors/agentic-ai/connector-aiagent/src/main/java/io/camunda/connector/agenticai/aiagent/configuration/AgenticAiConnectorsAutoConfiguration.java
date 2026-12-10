@@ -43,8 +43,8 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModelRegistry;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModelRegistryImpl;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.configuration.AgenticAiNativeProvidersConfiguration;
 import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
+import io.camunda.connector.agenticai.aiagent.document.DocumentMarkerCodec;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
-import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistry;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistryImpl;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.awsagentcore.AwsAgentCoreConversationStore;
@@ -54,6 +54,7 @@ import io.camunda.connector.agenticai.aiagent.memory.conversation.document.Camun
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationStore;
 import io.camunda.connector.agenticai.aiagent.proxy.aws.AwsSdkHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.proxy.azure.AzureHttpProxySupport;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.request.V1ToV2ProviderConfigurationMapper;
 import io.camunda.connector.agenticai.aiagent.request.V1ToV2ProviderConfigurationMapperImpl;
 import io.camunda.connector.agenticai.aiagent.systemprompt.SystemPromptComposer;
@@ -153,8 +154,8 @@ public class AgenticAiConnectorsAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public AgentInstanceHistoryMapper aiAgentInstanceHistoryMapper(
-      GatewayToolHandlerRegistry gatewayToolHandlers, ObjectHandleRenderer objectHandleRenderer) {
-    return new AgentInstanceHistoryMapper(gatewayToolHandlers, objectHandleRenderer);
+      GatewayToolHandlerRegistry gatewayToolHandlers) {
+    return new AgentInstanceHistoryMapper(gatewayToolHandlers);
   }
 
   @Bean
@@ -204,6 +205,13 @@ public class AgenticAiConnectorsAutoConfiguration {
   public AzureHttpProxySupport aiAgentAzureHttpProxySupport(
       AgenticAiHttpProxySupport httpProxySupport) {
     return new AzureHttpProxySupport(httpProxySupport.getProxyConfiguration());
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public GoogleAuthHttpProxySupport aiAgentGoogleAuthHttpProxySupport(
+      AgenticAiHttpProxySupport httpProxySupport) {
+    return new GoogleAuthHttpProxySupport(httpProxySupport.getProxyConfiguration());
   }
 
   @Bean
@@ -263,22 +271,20 @@ public class AgenticAiConnectorsAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public AgentConversationTurnInputComposer aiAgentConversationTurnInputComposer(
-      GatewayToolHandlerRegistry gatewayToolHandlers) {
-    return new AgentConversationTurnInputComposerImpl(gatewayToolHandlers);
+      GatewayToolHandlerRegistry gatewayToolHandlers,
+      ToolCallResultsInputBuilder toolCallResultsInputBuilder) {
+    return new AgentConversationTurnInputComposerImpl(
+        gatewayToolHandlers, toolCallResultsInputBuilder);
   }
 
   @Bean
   @ConditionalOnMissingBean
   public DocumentHandlingResolver aiAgentDocumentHandlingResolver(
-      ObjectHandleRenderer objectHandleRenderer,
+      DocumentMarkerCodec documentMarkerCodec,
       ToolCallResultDocumentExtractor toolCallResultDocumentExtractor,
-      ToolCallResultsInputBuilder toolCallResultsInputBuilder,
       DocumentExpander documentExpander) {
     return new DocumentHandlingResolver(
-        objectHandleRenderer,
-        toolCallResultDocumentExtractor,
-        toolCallResultsInputBuilder,
-        documentExpander);
+        documentMarkerCodec, toolCallResultDocumentExtractor, documentExpander);
   }
 
   @Bean
@@ -289,9 +295,9 @@ public class AgenticAiConnectorsAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public ObjectHandleRenderer aiAgentObjectHandleRenderer(
+  public DocumentMarkerCodec aiAgentDocumentMarkerCodec(
       @ConnectorsObjectMapper ObjectMapper objectMapper) {
-    return new ObjectHandleRenderer(objectMapper);
+    return new DocumentMarkerCodec(objectMapper);
   }
 
   @Bean
@@ -303,8 +309,8 @@ public class AgenticAiConnectorsAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public DocumentExpander aiAgentDocumentExpander(ObjectHandleRenderer objectHandleRenderer) {
-    return new DocumentExpander(objectHandleRenderer);
+  public DocumentExpander aiAgentDocumentExpander(DocumentMarkerCodec documentMarkerCodec) {
+    return new DocumentExpander(documentMarkerCodec);
   }
 
   @Bean
