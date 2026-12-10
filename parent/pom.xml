@@ -123,6 +123,8 @@ limitations under the License.</license.inlineheader>
     <version.localstack>1.21.4</version.localstack>
 
     <version.google-api-client>2.9.3</version.google-api-client>
+    <!-- Langchain4j requires a version >= 2.9.0 < 3.x. Do not bump to 3.x unless Langchain4j supports it! -->
+    <version.opensearch-client>2.26.0</version.opensearch-client>
 
     <version.google-http-client>2.2.0</version.google-http-client>
 
