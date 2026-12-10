@@ -19,6 +19,7 @@ package io.camunda.connector.generator.dsl;
 import io.camunda.connector.generator.dsl.ElementTemplate.ElementTypeWrapper;
 import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeProperty;
 import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeTaskDefinition;
+import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeUserTask;
 import io.camunda.connector.generator.java.annotation.BpmnType;
 import io.camunda.connector.generator.java.annotation.FeelMode;
 import java.util.ArrayList;
@@ -44,6 +45,7 @@ public class ElementTemplateBuilder {
   protected String id;
   protected String name;
   protected long version;
+  protected Boolean entriesVisible;
   protected ElementTemplateCategory category = ElementTemplateCategory.CONNECTORS;
   protected ElementTemplateIcon icon;
   protected String documentationRef;
@@ -65,6 +67,12 @@ public class ElementTemplateBuilder {
     return new ElementTemplateBuilder(Mode.INBOUND);
   }
 
+  public static ElementTemplateBuilder createUserTask() {
+    return new ElementTemplateBuilder(Mode.USER_TASK)
+        .appliesTo(BpmnType.TASK)
+        .elementType(BpmnType.USER_TASK);
+  }
+
   /**
    * Seeds a new builder from an existing element template, copying its metadata, groups,
    * properties, steps, and presets. Intended for deriving one connector's template from another's
@@ -82,10 +90,13 @@ public class ElementTemplateBuilder {
     boolean outbound =
         base.properties().stream().anyMatch(p -> p.binding instanceof ZeebeTaskDefinition);
     ElementTemplateBuilder builder =
-        new ElementTemplateBuilder(outbound ? Mode.OUTBOUND : Mode.INBOUND);
+        base.isUserTask()
+            ? createUserTask()
+            : new ElementTemplateBuilder(outbound ? Mode.OUTBOUND : Mode.INBOUND);
     builder.id = base.id();
     builder.name = base.name();
     builder.version = base.version();
+    builder.entriesVisible = base.entriesVisible();
     builder.category = base.category();
     builder.documentationRef = base.documentationRef();
     builder.engines = base.engines();
@@ -176,6 +187,7 @@ public class ElementTemplateBuilder {
       case OUTBOUND ->
           properties.stream()
               .anyMatch(property -> property.binding.equals(ZeebeTaskDefinition.TYPE));
+      case USER_TASK -> elementType == BpmnType.USER_TASK;
     };
   }
 
@@ -222,7 +234,7 @@ public class ElementTemplateBuilder {
         }
         break;
       default:
-        throw new IllegalStateException("Unexpected builder mode value: " + mode);
+        throw new IllegalStateException("UserTask templates do not have a connector type");
     }
     properties.add(property);
     return this;
@@ -240,6 +252,11 @@ public class ElementTemplateBuilder {
 
   public ElementTemplateBuilder version(long version) {
     this.version = version;
+    return this;
+  }
+
+  public ElementTemplateBuilder entriesVisible(Boolean entriesVisible) {
+    this.entriesVisible = entriesVisible;
     return this;
   }
 
@@ -285,6 +302,13 @@ public class ElementTemplateBuilder {
 
   public ElementTemplateBuilder elementType(BpmnType elementType) {
     this.elementType = elementType;
+    return this;
+  }
+
+  public ElementTemplateBuilder userTask() {
+    if (properties.stream().noneMatch(p -> p.binding instanceof ZeebeUserTask)) {
+      properties.add(HiddenProperty.builder().binding(new ZeebeUserTask()).build());
+    }
     return this;
   }
 
@@ -368,6 +392,7 @@ public class ElementTemplateBuilder {
         id,
         name,
         version,
+        entriesVisible,
         category,
         documentationRef,
         engines,
@@ -386,6 +411,7 @@ public class ElementTemplateBuilder {
 
   private enum Mode {
     INBOUND,
-    OUTBOUND
+    OUTBOUND,
+    USER_TASK
   }
 }

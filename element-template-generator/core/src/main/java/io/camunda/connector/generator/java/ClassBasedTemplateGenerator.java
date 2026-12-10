@@ -116,7 +116,8 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
 
     List<PropertyBuilder> properties;
     StepTreeResult stepTree;
-    if (OutboundConnectorFunction.class.isAssignableFrom(connectorDefinition)
+    if (context instanceof TemplateGenerationContext.UserTask
+        || OutboundConnectorFunction.class.isAssignableFrom(connectorDefinition)
         || InboundConnectorExecutable.class.isAssignableFrom(connectorDefinition)) {
       // Merge the properties of all input data classes (in declaration order) into one template.
       // Property id collisions are rejected by the ElementTemplate constructor.
@@ -128,7 +129,8 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
         }
       }
       // zeebe:linkedResource is a service-task extension; skip it for inbound connectors
-      if (OutboundConnectorFunction.class.isAssignableFrom(connectorDefinition)) {
+      if (context instanceof Outbound
+          && OutboundConnectorFunction.class.isAssignableFrom(connectorDefinition)) {
         for (Class<?> inputClass : connectorInput) {
           if (inputClass != Void.class) {
             properties.addAll(
@@ -194,7 +196,9 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
               .toList());
     }
 
-    if (groupsDefinedInProperties.isEmpty() && manuallyDefinedGroups.isEmpty()) {
+    if (!(context instanceof TemplateGenerationContext.UserTask)
+        && groupsDefinedInProperties.isEmpty()
+        && manuallyDefinedGroups.isEmpty()) {
       // default group so that user properties are higher up in the UI than the output/error mapping
       mergedGroups.add(
           PropertyGroup.builder()
@@ -236,15 +240,22 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
     return context.elementTypes().stream()
         .map(elementType -> {
           var builder =
-              context instanceof Outbound
-                  ? ElementTemplateBuilder.createOutbound()
-                  : ElementTemplateBuilder.createInbound();
+              switch (context) {
+                case Outbound unused -> ElementTemplateBuilder.createOutbound();
+                case TemplateGenerationContext.Inbound unused ->
+                    ElementTemplateBuilder.createInbound();
+                case TemplateGenerationContext.UserTask unused ->
+                    ElementTemplateBuilder.createUserTask();
+              };
           boolean isHybridMode = ConnectorMode.HYBRID.equals(configuration.connectorMode());
+          if (!(context instanceof TemplateGenerationContext.UserTask)) {
+            builder.type(context.connectorType(), isHybridMode);
+          }
           return builder
               .id(createId(context, template.id(), elementType, isHybridMode))
-              .type(context.connectorType(), isHybridMode)
               .name(createName(context, template.name(), elementType, isHybridMode))
               .version(template.version())
+              .entriesVisible(resolveEntriesVisible(template.entriesVisible()))
               .category(
                   new ElementTemplateCategory(template.category().id(), template.category().name()))
               .appliesTo(elementType.appliesTo())
@@ -268,6 +279,14 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
               .build();
         })
         .toList();
+  }
+
+  private static Boolean resolveEntriesVisible(ElementTemplate.EntriesVisible entriesVisible) {
+    return switch (entriesVisible) {
+      case DEFAULT -> null;
+      case TRUE -> Boolean.TRUE;
+      case FALSE -> Boolean.FALSE;
+    };
   }
 
   /**
@@ -343,6 +362,9 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
       ConnectorElementType elementType,
       GeneratorConfiguration configuration,
       ElementTemplate template) {
+    if (context instanceof TemplateGenerationContext.UserTask) {
+      return groups;
+    }
     var newGroups = new ArrayList<>(groups);
     var resultExpressionExampleTooltip =
         buildResultExpressionExampleTooltip(template.outputDataClass());

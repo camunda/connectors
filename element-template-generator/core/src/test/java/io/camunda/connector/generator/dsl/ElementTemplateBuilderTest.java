@@ -21,12 +21,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.camunda.connector.generator.dsl.ElementTemplate.ElementTypeWrapper;
+import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeTaskDefinition;
+import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeTaskListener;
+import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeUserTask;
 import io.camunda.connector.generator.java.annotation.BpmnType;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class ElementTemplateBuilderTest {
 
@@ -41,6 +47,7 @@ public class ElementTemplateBuilderTest {
         .type("io.camunda:template:1")
         .name("Template: Some Function")
         .version(3)
+        .entriesVisible(false)
         .category(ElementTemplateCategory.CONNECTORS)
         .documentationRef("https://docs.camunda.io/docs/components/connectors/template/")
         .description("Some description")
@@ -109,6 +116,7 @@ public class ElementTemplateBuilderTest {
         template.id(),
         template.name(),
         template.version(),
+        template.entriesVisible(),
         template.category(),
         template.documentationRef(),
         template.engines(),
@@ -397,5 +405,85 @@ public class ElementTemplateBuilderTest {
 
     assertThat(namedPropertyIds(rebuilt)).containsExactly("propB1", "propA1", "propA2");
     assertThat(rebuilt.properties().get(2)).isSameAs(replacement);
+  }
+
+  @Test
+  void fromPreservesUserTaskExecutionBindings() {
+    var builder =
+        ElementTemplateBuilder.createUserTask().id("task").name("Task").entriesVisible(false);
+    var jobWorker = builder.build();
+    assertThat(ElementTemplateBuilder.from(jobWorker).build()).isEqualTo(jobWorker);
+
+    var managed =
+        ElementTemplateBuilder.from(jobWorker)
+            .userTask()
+            .userTask()
+            .properties(
+                HiddenProperty.builder()
+                    .binding(new ZeebeTaskListener("creating"))
+                    .value("on-create")
+                    .build())
+            .build();
+    assertThat(managed.properties()).hasSize(2);
+    assertThat(ElementTemplateBuilder.from(managed).build()).isEqualTo(managed);
+  }
+
+  @Test
+  void rejectsDuplicateUserTaskMarkers() {
+    var marker = HiddenProperty.builder().binding(new ZeebeUserTask()).build();
+    assertThatThrownBy(() ->
+            ElementTemplateBuilder.createUserTask()
+                .id("task")
+                .name("Task")
+                .properties(marker, marker)
+                .build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Only one zeebe:userTask");
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = {" ", "created", "start"})
+  void rejectsInvalidListenerEvents(String event) {
+    assertThatThrownBy(() -> new ZeebeTaskListener(event))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void rejectsIncompatibleExecutionBindings() {
+    var listener =
+        HiddenProperty.builder()
+            .binding(new ZeebeTaskListener("canceling"))
+            .value("on-cancel")
+            .build();
+    var marker = HiddenProperty.builder().binding(new ZeebeUserTask()).build();
+    var taskType = HiddenProperty.builder().binding(ZeebeTaskDefinition.TYPE).value("job").build();
+
+    assertThatThrownBy(() ->
+            ElementTemplateBuilder.createUserTask()
+                .id("test")
+                .name("Test")
+                .properties(listener)
+                .build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("explicit zeebe:userTask");
+    assertThatThrownBy(() ->
+            ElementTemplateBuilder.createUserTask()
+                .id("test")
+                .name("Test")
+                .properties(taskType, marker)
+                .build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("zeebe:taskDefinition");
+    assertThatThrownBy(() ->
+            ElementTemplateBuilder.createOutbound()
+                .id("test")
+                .name("Test")
+                .appliesTo(TASK)
+                .elementType(SERVICE_TASK)
+                .properties(taskType, marker, listener)
+                .build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("require bpmn:UserTask");
   }
 }

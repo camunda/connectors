@@ -17,6 +17,7 @@
 package io.camunda.connector.generator.dsl;
 
 import static io.camunda.connector.generator.java.annotation.BpmnType.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,6 +40,68 @@ public class ElementTemplateSerializationTest {
 
   private final ObjectMapper objectMapper =
       new ObjectMapper().registerModule(new ElementTemplateModule());
+
+  @Test
+  void compatibilityConstructorOmitsEntriesVisible() {
+    var original = ElementTemplateBuilder.createUserTask().id("task").name("Task").build();
+    var compatibility =
+        new ElementTemplate(
+            original.id(),
+            original.name(),
+            original.version(),
+            original.category(),
+            original.documentationRef(),
+            original.engines(),
+            original.description(),
+            original.keywords(),
+            original.appliesTo(),
+            original.elementType(),
+            original.groups(),
+            original.properties(),
+            original.icon(),
+            original.steps(),
+            original.presets(),
+            original.configurationTemplates());
+    var json = objectMapper.valueToTree(compatibility);
+    assertThat(json.has("entriesVisible")).isFalse();
+    assertThat(json.has("updatePaths")).isFalse();
+  }
+
+  @Test
+  void connectorConstructorPreservesUpdatePaths() {
+    var original =
+        ElementTemplate.builderForOutbound()
+            .id("example.connector")
+            .type("example:1")
+            .name("Example")
+            .version(2)
+            .appliesTo(TASK)
+            .elementType(SERVICE_TASK)
+            .updatePaths(List.of(UpdatePath.update(2, "New input", List.of())))
+            .build();
+    var compatibility =
+        new ElementTemplate(
+            original.id(),
+            original.name(),
+            original.version(),
+            original.category(),
+            original.documentationRef(),
+            original.engines(),
+            original.description(),
+            original.keywords(),
+            original.appliesTo(),
+            original.elementType(),
+            original.groups(),
+            original.properties(),
+            original.icon(),
+            original.steps(),
+            original.presets(),
+            original.configurationTemplates(),
+            original.updatePaths());
+    var json = objectMapper.valueToTree(compatibility);
+    assertThat(json.has("entriesVisible")).isFalse();
+    assertThat(json.at("/updatePaths/0/changes").asText()).isEqualTo("New input");
+  }
 
   @Test
   void serializationTest() throws Exception {
