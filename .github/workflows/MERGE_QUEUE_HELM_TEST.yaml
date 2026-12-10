@@ -216,7 +216,7 @@ jobs:
       - name: Post AlwaysGreen failure feedback
         id: feedback
         continue-on-error: true
-        uses: camunda/connectors/.github/actions/post-failure-feedback@main
+        uses: camunda/connectors/.github/actions/post-failure-feedback@82a9cdf82be63d3f059efa434c310ada54a08095 # main
         with:
           failure_category: unknown
           stage: sm-e2e-helm
@@ -656,7 +656,7 @@ jobs:
       - name: Post AlwaysGreen failure feedback
         id: feedback
         continue-on-error: true
-        uses: camunda/connectors/.github/actions/post-failure-feedback@main
+        uses: camunda/connectors/.github/actions/post-failure-feedback@82a9cdf82be63d3f059efa434c310ada54a08095 # main
         with:
           failure_category: unknown
           stage: saas-e2e
