@@ -80,9 +80,9 @@ public interface RuntimeTool {
    * Handles {@code call}, only when the tool is enabled. A {@link RuntimeToolException} becomes an
    * error result; any other exception fails the job.
    *
-   * <p>The agent checks the arguments of a call against the {@link #definition input schema} before
-   * it calls this method. A call that breaks the schema is rejected with an error result for the
-   * model and never reaches the tool.
+   * <p>By default, the agent checks the arguments of a call against the {@link #definition input
+   * schema} before it calls this method. A call that breaks the schema is rejected with an error
+   * result for the model and never reaches the tool.
    *
    * @return the result, never {@code null}
    */

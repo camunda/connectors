@@ -82,9 +82,9 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    *
    * <p>The input schema of each returned definition must be valid.
    *
-   * <p>The agent checks the arguments of each call of a returned tool against its input schema
-   * before the call reaches the handler, and a handler cannot skip the check. A call that breaks
-   * the schema is rejected with an error result for the model.
+   * <p>By default, the agent checks the arguments of each call of a returned tool against its input
+   * schema before the call reaches the handler, and a handler cannot skip the check. A call that
+   * breaks the schema is rejected with an error result for the model.
    */
   List<ToolDefinition> handleToolDiscoveryResults(
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
