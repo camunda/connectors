@@ -31,8 +31,9 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
  * toolCallError}, only when it is true. A {@code toolCallError} value that does not read as a flag
  * (see {@link ToolCallResult#asToolCallErrorFlag}) stays in {@code properties} and is written back
- * as it was. A JSON null leaves the result unflagged and stores nothing. A flagged result has no
- * {@code toolCallError} entry in its {@code properties}.
+ * as it was. A JSON null leaves the result unflagged and stores nothing. A {@code toolCallError}
+ * value that reads as a flag is removed from {@code properties} and flags the result only when it
+ * reads as true. A flagged result has no {@code toolCallError} entry in its {@code properties}.
  *
  * <p>In JSON, {@code content} is a list of {@link Content} blocks, and the entries of {@code
  * properties} are top-level fields.
