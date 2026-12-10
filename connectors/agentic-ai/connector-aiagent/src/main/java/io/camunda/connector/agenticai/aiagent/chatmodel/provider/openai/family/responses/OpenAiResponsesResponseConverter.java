@@ -10,7 +10,6 @@ import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR
 import static io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OPENAI_ID;
 
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openai.core.ObjectMappers;
 import com.openai.models.ResponsesModel;
 import com.openai.models.responses.Response;
@@ -333,11 +332,10 @@ public class OpenAiResponsesResponseConverter {
   }
 
   /**
-   * Uses the SDK's own {@link ObjectMappers#jsonMapper()} rather than the injected app {@link
-   * ObjectMapper}: only it knows how to serialize the raw item's {@code JsonValue}/{@code
-   * JsonField} internals faithfully (e.g. omitting genuinely-absent optional fields instead of
-   * materializing them as explicit {@code null}, and not leaking the Kotlin-generated {@code
-   * isValid()} property as a spurious {@code valid} key).
+   * Uses the SDK's own {@link ObjectMappers#jsonMapper()}: only it knows how to serialize the raw
+   * item's {@code JsonValue}/{@code JsonField} internals faithfully (e.g. omitting genuinely-absent
+   * optional fields instead of materializing them as explicit {@code null}, and not leaking the
+   * Kotlin-generated {@code isValid()} property as a spurious {@code valid} key).
    */
   private Map<String, Object> toRawMap(ResponseOutputItem item) {
     return ObjectMappers.jsonMapper()

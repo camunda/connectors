@@ -48,10 +48,10 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlock;
 
 /**
  * Accumulates the delta-based {@code ConverseStream} event sequence into a {@link ConverseResponse}
- * equivalent to what the non-streaming {@code converse} operation would have returned, so {@link
- * BedrockConverseResponseConverter} can be reused unchanged on the assembled result. The AWS SDK
- * has no built-in equivalent - {@link ConverseStreamResponseHandler.Visitor} only dispatches
- * events, it doesn't accumulate them.
+ * equivalent to what the non-streaming {@code converse} operation would have returned, except for
+ * the {@code input} of a tool use, which holds the raw JSON text that {@link
+ * BedrockConverseResponseConverter} parses. The AWS SDK has no built-in equivalent - {@link
+ * ConverseStreamResponseHandler.Visitor} only dispatches events, it doesn't accumulate them.
  *
  * <p>One instance is created per streamed call and registered as the {@code Visitor}; once the
  * stream completes, {@link #converseResponse()} returns the assembled result. Content blocks are

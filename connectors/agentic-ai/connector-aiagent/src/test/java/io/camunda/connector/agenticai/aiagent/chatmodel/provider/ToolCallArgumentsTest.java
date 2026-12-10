@@ -178,23 +178,71 @@ class ToolCallArgumentsTest {
   }
 
   @Test
-  void theEchoOfTheSentTextHasAtMost200Characters() {
+  void theEchoOfALongTextWithAnEarlyErrorIsItsHead() {
+    final var sent = "{\"a\": oops" + "x".repeat(300);
+
+    final var call = ToolCallArguments.toolCall("c1", "tag", sent);
+
+    assertThat(echoOf(call)).isEqualTo(sent.substring(0, 200) + "...");
+  }
+
+  @Test
+  void theEchoOfALongTextIsTheWindowAroundTheError() {
+    final var sent = "{\"a\": \"" + "x".repeat(300) + "\" \"b\"" + "y".repeat(300);
+
+    final var call = ToolCallArguments.toolCall("c1", "tag", sent);
+
+    final int error = sent.indexOf("\"b\"");
+    assertThat(echoOf(call))
+        .isEqualTo("..." + sent.substring(error - 100, error + 100) + "...")
+        .contains("\"b\"");
+  }
+
+  @Test
+  void theEchoOfALongTextWithAnErrorAtTheEndIsItsTail() {
     final var sent = "{\"text\": \"" + "x".repeat(300);
 
     final var call = ToolCallArguments.toolCall("c1", "tag", sent);
 
-    assertThat(call.rejection())
-        .contains("You sent: " + sent.substring(0, 200) + " (parser: ")
-        .doesNotContain(sent.substring(0, 201));
+    assertThat(echoOf(call)).isEqualTo("..." + sent.substring(sent.length() - 200));
   }
 
   @Test
-  void theEchoKeepsACharacterOutsideTheBasicPlaneWhole() {
-    final var sent = "x".repeat(199) + "😀" + "x";
+  void theEchoOfAShortTextIsTheWholeText() {
+    final var sent = "{\"a\": oops}";
 
     final var call = ToolCallArguments.toolCall("c1", "tag", sent);
 
-    assertThat(call.rejection()).contains("You sent: " + "x".repeat(199) + "😀 (parser: ");
+    assertThat(echoOf(call)).isEqualTo(sent);
+  }
+
+  @Test
+  void theEchoNeverSplitsACharacterOutsideTheBasicPlane() {
+    final var sent = "{\"a\": oops" + "😀".repeat(300);
+
+    final var call = ToolCallArguments.toolCall("c1", "tag", sent);
+
+    assertThat(echoOf(call))
+        .isEqualTo(sent.substring(0, sent.offsetByCodePoints(0, 200)) + "...")
+        .doesNotContain("\uFFFD");
+  }
+
+  @Test
+  void theEchoWindowStartsAtACodePointWhenTheErrorFollowsManyEmoji() {
+    final var sent = "{\"a\": \"" + "😀".repeat(300) + "\" oops" + "😀".repeat(300);
+
+    final var call = ToolCallArguments.toolCall("c1", "tag", sent);
+
+    final var echo = echoOf(call);
+    assertThat(echo).contains("oops").startsWith("...😀").endsWith("😀...");
+    assertThat(echo.codePointCount(0, echo.length())).isEqualTo(206);
+  }
+
+  private static String echoOf(ToolCall call) {
+    final var rejection = call.rejection();
+    assertThat(rejection).isNotNull();
+    final int from = rejection.indexOf("You sent: ") + "You sent: ".length();
+    return rejection.substring(from, rejection.lastIndexOf(" (parser: "));
   }
 
   private static ToolCallBuilder call() {

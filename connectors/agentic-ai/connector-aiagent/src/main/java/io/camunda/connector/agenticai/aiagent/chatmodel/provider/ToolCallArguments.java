@@ -40,9 +40,9 @@ public final class ToolCallArguments {
    * The call with the arguments parsed from {@code argumentsJson}. The text must be one JSON
    * object. The JSON value {@code null} gives no arguments. For any other text, such as blank text,
    * an array, a scalar or text after the object, the call has no arguments and a {@link
-   * ToolCall#rejection()} that tells the model the first 200 characters of the text and the parser
-   * message. Numbers are {@link Integer}, {@link Long}, {@link java.math.BigInteger} or {@link
-   * Double}.
+   * ToolCall#rejection()} that tells the model at most 200 code points of the text, the ones around
+   * the position of the error, and the parser message. Numbers are {@link Integer}, {@link Long},
+   * {@link java.math.BigInteger} or {@link Double}.
    */
   public static ToolCall toolCall(String id, String name, String argumentsJson) {
     return toolCall(id, name, argumentsJson, ARGUMENTS_READER, UnaryOperator.identity());
@@ -62,31 +62,32 @@ public final class ToolCallArguments {
       String name,
       String argumentsJson,
       ObjectReader reader,
-      UnaryOperator<@Nullable Map<String, Object>> numbers) {
+      UnaryOperator<@Nullable Map<String, Object>> argumentsMapper) {
     final var call = ToolCall.builder().id(id).name(name);
     try {
       final @Nullable Map<String, Object> arguments = reader.readValue(argumentsJson);
-      return call.arguments(numbers.apply(arguments)).build();
+      return call.arguments(argumentsMapper.apply(arguments)).build();
     } catch (JsonProcessingException e) {
       return call.rejection(rejection(argumentsJson, e)).build();
     }
   }
 
-  @SuppressWarnings("unchecked")
   private static @Nullable Map<String, Object> withDecimalNumbers(
       @Nullable Map<String, Object> arguments) {
-    return (Map<String, Object>) withDecimalNumbers((Object) arguments);
+    return arguments == null ? null : withDecimalNumbersIn(arguments);
+  }
+
+  private static <K> Map<K, Object> withDecimalNumbersIn(Map<K, ?> map) {
+    final Map<K, Object> result = new LinkedHashMap<>();
+    map.forEach((key, value) -> result.put(key, withDecimalNumbers(value)));
+    return result;
   }
 
   private static @Nullable Object withDecimalNumbers(@Nullable Object value) {
     return switch (value) {
       case BigDecimal decimal -> decimal;
       case Number number -> new BigDecimal(number.toString());
-      case Map<?, ?> map -> {
-        final Map<Object, Object> result = new LinkedHashMap<>();
-        map.forEach((key, nested) -> result.put(key, withDecimalNumbers(nested)));
-        yield result;
-      }
+      case Map<?, ?> map -> withDecimalNumbersIn(map);
       case List<?> list -> list.stream().map(ToolCallArguments::withDecimalNumbers).toList();
       case null, default -> value;
     };
@@ -96,13 +97,28 @@ public final class ToolCallArguments {
     return ("The arguments of this call were not a JSON object and were discarded. The tool did not"
             + " run. You sent: %s (parser: %s). Call the tool again with the complete JSON object"
             + " of its arguments.")
-        .formatted(echo(argumentsJson), humanReadableJsonProcessingExceptionMessage(e));
+        .formatted(echo(argumentsJson, e), humanReadableJsonProcessingExceptionMessage(e));
   }
 
-  private static String echo(String text) {
-    if (text.codePointCount(0, text.length()) <= MAX_ECHO_CODE_POINTS) {
+  /**
+   * At most {@value #MAX_ECHO_CODE_POINTS} code points of the text, the window that holds the
+   * position of the error, with an ellipsis for each cut end.
+   */
+  private static String echo(String text, JsonProcessingException e) {
+    final int total = text.codePointCount(0, text.length());
+    if (total <= MAX_ECHO_CODE_POINTS) {
       return text;
     }
-    return text.substring(0, text.offsetByCodePoints(0, MAX_ECHO_CODE_POINTS));
+    final var location = e.getLocation();
+    final long offset = location == null ? 0 : location.getCharOffset();
+    final int errorChar = (int) Math.max(0, Math.min(offset, text.length()));
+    final int errorCodePoint = text.codePointCount(0, errorChar);
+    final int start =
+        Math.max(
+            0, Math.min(errorCodePoint - MAX_ECHO_CODE_POINTS / 2, total - MAX_ECHO_CODE_POINTS));
+    final int end = start + MAX_ECHO_CODE_POINTS;
+    return (start > 0 ? "..." : "")
+        + text.substring(text.offsetByCodePoints(0, start), text.offsetByCodePoints(0, end))
+        + (end < total ? "..." : "");
   }
 }
