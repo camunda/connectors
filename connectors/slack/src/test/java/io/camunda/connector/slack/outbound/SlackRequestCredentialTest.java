@@ -142,6 +142,6 @@ class SlackRequestCredentialTest {
 
   private static ChatPostMessageData messageData() {
     return new ChatPostMessageData(
-        "#general", null, MessageType.plainText, MESSAGE_TEXT, null, null);
+        "#general", null, MessageType.plainText, MESSAGE_TEXT, null, null, null);
   }
 }
