@@ -29,12 +29,12 @@ jobs:
             secret/data/products/connectors/ci/common GITHUB_APP_PRIVATE_KEY;
       - name: Generate a GitHub token for connectors
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ steps.vault-secrets.outputs.GITHUB_APP_ID }}
           private-key: ${{ steps.vault-secrets.outputs.GITHUB_APP_PRIVATE_KEY }}
       - name: Check PR Title and Specific Dev Approval
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         with:
           script: |
             const prTitle = context.payload.pull_request.title;

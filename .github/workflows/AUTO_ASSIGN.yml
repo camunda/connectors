@@ -40,7 +40,7 @@ jobs:
             secret/data/products/connectors/ci/common GITHUB_APP_PRIVATE_KEY;
       - name: Generate a GitHub token for connectors
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ steps.vault-secrets.outputs.GITHUB_APP_ID }}
           private-key: ${{ steps.vault-secrets.outputs.GITHUB_APP_PRIVATE_KEY }}
@@ -60,7 +60,7 @@ jobs:
             echo "Fetched team members: $TEAM_MEMBERS"
             echo "team_members=$TEAM_MEMBERS" >> "$GITHUB_OUTPUT"
       - name: Assign Reviewer
-        uses: Joxtacy/auto-assign-reviewers@v0.1.2
+        uses: Joxtacy/auto-assign-reviewers@7bca0b56c0ed8e842eebd2bbb28cdc619f2e8b51 # v0.1.2
         with:
           github_token: ${{ steps.app-token.outputs.token }}
           team_members: ${{ steps.get-members.outputs.team_members }}
