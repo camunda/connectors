@@ -147,7 +147,7 @@ public class InboundExecutableQueryService {
         notRegistered.id(),
         null,
         data.connectorElements(),
-        Health.down(new RuntimeException("Connector " + data.type() + " not registered")),
+        ExecutableHealth.notRegistered(data.type()),
         activityLogRegistry.getLogs(notRegistered.id()),
         null);
   }
@@ -159,7 +159,7 @@ public class InboundExecutableQueryService {
         failed.id(),
         null,
         data.connectorElements(),
-        Health.down(new RuntimeException(failed.reason())),
+        ExecutableHealth.activationFailure(failed.reason()),
         activityLogRegistry.getLogs(failed.id()),
         null);
   }
@@ -171,7 +171,7 @@ public class InboundExecutableQueryService {
         invalid.id(),
         null,
         data.connectorElements(),
-        Health.down(new RuntimeException("Invalid connector definition: " + invalid.reason())),
+        ExecutableHealth.invalidDefinition(invalid.reason()),
         activityLogRegistry.getLogs(invalid.id()),
         null);
   }
@@ -213,11 +213,11 @@ public class InboundExecutableQueryService {
       case Cancelled cancelled ->
           enrich(Health.down(cancelled.exceptionThrown()), cancelled.context());
       case ConnectorNotRegistered ignored ->
-          enrich(Health.down(new RuntimeException("Not registered")), ignored.data());
+          enrich(ExecutableHealth.notRegistered(ignored.data().type()), ignored.data());
       case FailedToActivate failed ->
-          enrich(Health.down(new RuntimeException(failed.reason())), failed.data());
+          enrich(ExecutableHealth.activationFailure(failed.reason()), failed.data());
       case InvalidDefinition invalid ->
-          enrich(Health.down(new RuntimeException(invalid.reason())), invalid.data());
+          enrich(ExecutableHealth.invalidDefinition(invalid.reason()), invalid.data());
     };
   }
 
