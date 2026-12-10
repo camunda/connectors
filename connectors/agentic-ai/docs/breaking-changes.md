@@ -119,7 +119,10 @@ dependencies. A custom runtime that runs all agentic AI connectors, like the pre
 | `common.util`: `ObjectMapperConstants`, `FeelOffsetDateTimeParser`, `FeelOffsetDateTimeSerializer`, `FeelOffsetDateTimeDeserializer` | `common.json.*`                                |
 | `common.util.retry.*`                                                        | `common.retry.*`                               |
 | `common.util.BpmnUtils`                                                      | `tools.schema.processdefinition.BpmnUtils`     |
-| `a2a.client.common.convert.A2aPartToContentConverter(Impl)`                  | `a2a.client.common.convert.A2aPartConverter(Impl)` |
+| `a2a.client.common.convert.A2aPartToContentConverter(Impl)`                  | `a2a.client.common.sdk.convert.A2aPartConverter(Impl)` |
+| `a2a.client.common.convert.A2aSdkObjectConverter(Impl)`, `a2a.client.outbound.convert.A2aDocumentToPartConverter(Impl)`, `a2a.client.outbound.convert.DocumentConversionException` | `a2a.client.common.sdk.convert.*` (the exception is now `A2aDocumentConversionException`) |
+| `a2a.client.outbound.A2aSendMessageResponseHandler(Impl)`, `a2a.client.common.A2aAgentCardFetcherImpl` | `a2a.client.common.sdk.*` |
+| `a2a.client.common.CustomJdkA2AHttpClient`                                   | removed, the SDK `JdkA2AHttpClient` replaces it |
 | `common.AgenticAiHttpProxySupport` AWS SDK methods (`createAwsHttpClientBuilder`, `createAwsAsyncHttpClientBuilder`) | `aiagent.proxy.aws.AwsSdkHttpProxySupport` (`httpClientBuilder`, `asyncHttpClientBuilder`), a separate bean |
 | `common.AgenticAiHttpProxySupport.azureProxyOptions`                         | `aiagent.proxy.azure.AzureHttpProxySupport.proxyOptions`, a separate bean |
 | `common.AgenticAiHttpProxySupport.defaultGoogleGenAiBaseUrl`                 | Google GenAI base URL helper of the Gemini provider (`aiagent.chatmodel.provider.gemini`) |
@@ -133,6 +136,18 @@ dependencies. A custom runtime that runs all agentic AI connectors, like the pre
 A2A messages and artifacts (`A2aMessage.contents()`, `A2aArtifact.contents()`) hold `A2aPart`
 records (`A2aTextPart`, `A2aDataPart`, `A2aDocumentPart` in `a2a.client.common.model.part`) instead of the AI Agent message content
 types. The serialized JSON is unchanged.
+
+The A2A client uses A2A Java SDK 1.5.1 and speaks only A2A 1.0. A process instance that waits for a push
+notification or polls an agent that speaks A2A 0.3 does not complete after the upgrade. The webhook cannot read the 0.3
+payload, and polling sends the 1.0 method names. Upgrade the remote agent to A2A 1.0 before you upgrade the runtime.
+The SDK types are confined to the package `a2a.client.common.sdk`. A replacement bean of `A2aPartConverter`,
+`A2aSdkObjectConverter`, `A2aDocumentToPartConverter`, `A2aSendMessageResponseHandler`, `A2aAgentCardFetcher` or
+`A2aSdkClientFactory` depends on the SDK version. The constructors of `A2aSdkClientFactoryImpl`, `A2aMessageSenderImpl` and
+`A2aClientWebhookExecutable` and the return type of `A2aAgentCardFetcher.fetchAgentCardRaw` changed. A replacement of
+`A2aAgentCardFetcher` or `A2aSdkClientFactory` can only delegate to the default bean, because only the adapter package can
+create `A2aSdkAgentCard` and `A2aSdkClient`. The agent card request and the REST `getTask` call no longer follow
+redirects. A push notification configuration with more than one authentication scheme fails with a
+`ConnectorInputException`, because A2A 1.0 supports one scheme.
 
 #### Memory and custom provider configuration
 

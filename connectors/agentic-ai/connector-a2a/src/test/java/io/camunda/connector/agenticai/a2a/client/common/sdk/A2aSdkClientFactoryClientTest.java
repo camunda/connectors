@@ -6,18 +6,21 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
-import io.a2a.spec.AgentCapabilities;
-import io.a2a.spec.AgentCard;
-import io.a2a.spec.AgentSkill;
-import io.a2a.spec.Message;
-import io.a2a.spec.TextPart;
-import io.a2a.spec.TransportProtocol;
+import static org.mockito.Mockito.mock;
+
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration.GrpcConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import java.util.List;
+import org.a2aproject.sdk.spec.AgentCapabilities;
+import org.a2aproject.sdk.spec.AgentCard;
+import org.a2aproject.sdk.spec.AgentInterface;
+import org.a2aproject.sdk.spec.AgentSkill;
+import org.a2aproject.sdk.spec.TransportProtocol;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -40,7 +43,7 @@ class A2aSdkClientFactoryClientTest {
         var client =
             buildClient(
                 fakeProxy, agentCard(TransportProtocol.HTTP_JSON, "http://192.0.2.1:1"), false)) {
-      fakeProxy.assertRoutes("POST http://192.0.2.1:1/v1/message:send", () -> sendMessage(client));
+      fakeProxy.assertRoutes("POST http://192.0.2.1:1/message:send", () -> sendMessage(client));
     }
   }
 
@@ -55,43 +58,44 @@ class A2aSdkClientFactoryClientTest {
   }
 
   private static A2aSdkClient buildClient(
-      FakeProxyServer fakeProxy, AgentCard agentCard, boolean useTls) {
+      FakeProxyServer fakeProxy, A2aSdkAgentCard agentCard, boolean useTls) {
     final var proxySupport = new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration());
     final var factory =
         new A2aSdkClientFactoryImpl(
             new TransportConfiguration(new GrpcConfiguration(useTls)),
             new A2aHttpClientFactory(proxySupport),
-            proxySupport);
+            proxySupport,
+            mock(A2aSendMessageResponseHandler.class),
+            mock(A2aDocumentToPartConverter.class),
+            mock(A2aSdkObjectConverter.class));
     return factory.buildClient(
         agentCard,
-        (event, card) -> {},
+        A2aSdkClientListener.NOOP,
         new A2aSdkClientConfigBuilder().historyLength(3).blocking(true).build());
   }
 
   private static void sendMessage(A2aSdkClient client) {
-    client.sendMessage(
-        new Message.Builder().role(Message.Role.USER).parts(List.of(new TextPart("hi"))).build());
+    client.sendMessage(new A2aOutgoingMessage("hi", null, null, null, null));
   }
 
-  private static AgentCard agentCard(TransportProtocol transport, String url) {
-    return new AgentCard.Builder()
-        .name("Travel agent")
-        .description("Helps with travel bookings")
-        .url(url)
-        .preferredTransport(transport.asString())
-        .version("1.0.0")
-        .capabilities(new AgentCapabilities.Builder().build())
-        .defaultInputModes(List.of("text"))
-        .defaultOutputModes(List.of("text"))
-        .skills(
-            List.of(
-                new AgentSkill.Builder()
-                    .id("hotel-booking")
-                    .name("Hotel Booking")
-                    .description("Book a hotel room")
-                    .tags(List.of("booking"))
-                    .build()))
-        .protocolVersion("0.3.0")
-        .build();
+  private static A2aSdkAgentCard agentCard(TransportProtocol transport, String url) {
+    return new A2aSdkAgentCard(
+        AgentCard.builder()
+            .name("Travel agent")
+            .description("Helps with travel bookings")
+            .supportedInterfaces(List.of(new AgentInterface(transport.asString(), url)))
+            .version("1.0.0")
+            .capabilities(AgentCapabilities.builder().build())
+            .defaultInputModes(List.of("text"))
+            .defaultOutputModes(List.of("text"))
+            .skills(
+                List.of(
+                    AgentSkill.builder()
+                        .id("hotel-booking")
+                        .name("Hotel Booking")
+                        .description("Book a hotel room")
+                        .tags(List.of("booking"))
+                        .build()))
+            .build());
   }
 }
