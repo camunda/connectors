@@ -227,7 +227,7 @@ public class OpenAiResponsesResponseConverter {
 
   private ToolCall toToolCall(ResponseFunctionToolCall functionCall) {
     return ToolCallArguments.toolCall(
-        functionCall.callId(), functionCall.name(), functionCall.arguments());
+        functionCall.callIdOrThrow(), functionCall.nameOrThrow(), functionCall.argumentsOrThrow());
   }
 
   /**

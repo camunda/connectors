@@ -231,9 +231,9 @@ public class OpenAiCompletionsResponseConverter {
     final ChatCompletionMessageFunctionToolCall functionCall = call.function().get();
     toolCalls.add(
         ToolCallArguments.toolCall(
-            functionCall.id(),
-            functionCall.function().name(),
-            functionCall.function().arguments()));
+            functionCall.idOrThrow(),
+            functionCall.functionOrThrow().nameOrThrow(),
+            functionCall.functionOrThrow().argumentsOrThrow()));
   }
 
   /**

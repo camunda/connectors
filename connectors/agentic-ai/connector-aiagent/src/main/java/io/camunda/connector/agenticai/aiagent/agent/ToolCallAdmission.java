@@ -27,10 +27,11 @@ import org.slf4j.LoggerFactory;
 /**
  * Admits the tool calls of an assistant message from the model, before the message enters the
  * conversation: each call gets the kind of the offered tool of its name, and a rejection when no
- * tool has the name or, for an agent instance that tracks its documents, a document parameter does
- * not name a known document. A call of an offered tool that has a rejection already, because its
- * arguments were not a JSON object, keeps it and gets no other check. The decision is persisted
- * with the call and never made again.
+ * tool has the name, when its arguments do not match the input schema of the tool (unless the check
+ * of the arguments is switched off), or, for an agent instance that tracks its documents, when a
+ * document parameter does not name a known document. A call of an offered tool that has a rejection
+ * already, because its arguments were not a JSON object, keeps it and gets no other check. The
+ * decision is persisted with the call and never made again.
  */
 public class ToolCallAdmission {
 
@@ -121,6 +122,9 @@ public class ToolCallAdmission {
     if (definition == null) {
       return call.withRejection("The tool '%s' does not exist.".formatted(call.name()));
     }
+    if (call.rejection() != null) {
+      return call.withKind(definition.kind());
+    }
     final var rejections = new ArrayList<String>();
     documentParameterResolver.rejection(agentContext, definition, call).ifPresent(rejections::add);
     if (argumentValidationEnabled) {
@@ -133,13 +137,6 @@ public class ToolCallAdmission {
       }
     }
     final var admitted = call.withKind(definition.kind());
-    if (call.rejection() != null) {
-      return admitted;
-    }
-    return switch (documentParameterResolver.resolve(agentContext, definition, call)) {
-      case DocumentParameterResolver.Resolution.Resolved ignored -> admitted;
-      case DocumentParameterResolver.Resolution.Invalid invalid ->
-          admitted.withRejection(invalid.message());
-    };
+    return rejections.isEmpty() ? admitted : admitted.withRejection(String.join(" ", rejections));
   }
 }

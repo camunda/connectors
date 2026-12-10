@@ -93,20 +93,18 @@ class MistralChatModelFactoryTest {
 
   private MistralChatModelFactory factory(AgenticAiHttpProxySupport proxySupport) {
     final var contentConverter = new OpenAiContentConverter(objectMapper);
-    factory =
-        new MistralChatModelFactory(
-            chatModelProperties,
-            httpProxySupport,
-            new OpenAiCompletionsRequestConverter(
-                MISTRAL_ID,
-                contentConverter,
-                new MistralDocumentUrlContentChunkStrategy(objectMapper),
-                objectMapper,
-                new MistralReasoningContentDialect()),
-            new OpenAiCompletionsResponseConverter(
-                MISTRAL_ID, new MistralReasoningContentDialect()),
-            new MistralCompletionsStreamAssembler(),
-            oAuthClientCredentialsTokenResolver);
+    return new MistralChatModelFactory(
+        chatModelProperties,
+        proxySupport,
+        new OpenAiCompletionsRequestConverter(
+            MISTRAL_ID,
+            contentConverter,
+            new MistralDocumentUrlContentChunkStrategy(objectMapper),
+            objectMapper,
+            new MistralReasoningContentDialect()),
+        new OpenAiCompletionsResponseConverter(MISTRAL_ID, new MistralReasoningContentDialect()),
+        new MistralCompletionsStreamAssembler(),
+        oAuthClientCredentialsTokenResolver);
   }
 
   private static MistralChatModelConfiguration config(
