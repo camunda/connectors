@@ -76,7 +76,9 @@ public class ToolCallAdmission {
    * @param offeredTools the tools offered to the model in this job
    * @return the message with every call admitted or rejected; a message without calls as it is
    * @throws ConnectorException with the code {@code TOOL_INPUT_SCHEMA_INVALID} when the input
-   *     schema of a called tool does not compile. The message names the tool and the schema error.
+   *     schema of a called tool does not compile, or compiles but its check does not finish, such
+   *     as for a schema that refers to itself without descending into the arguments. The message
+   *     names the tool and the schema error.
    */
   public AssistantMessage admit(
       AgentContext agentContext, List<ToolDefinition> offeredTools, AssistantMessage message) {

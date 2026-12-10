@@ -150,8 +150,8 @@ parameters: the remote side defines their schemas.
 The agent checks the arguments of every call of a gateway tool against the input schema of its definition, before
 `transformToolCalls()`. A call that breaks the schema gets an error result and never reaches the handler, and a handler
 cannot skip the check. The input schemas in the definitions that `handleToolDiscoveryResults` returns must compile: no
-`$ref` to a resource outside the schema, a known `$schema`, and a `pattern` that the Java regular expression engine
-accepts. Otherwise the job fails with `TOOL_INPUT_SCHEMA_INVALID` when the model calls the tool.
+`$ref` to a resource outside the schema, a known `$schema`, a `pattern` that the Java regular expression engine
+accepts, and no `$ref` that refers to the schema itself without descending into the arguments. Otherwise the job fails with `TOOL_INPUT_SCHEMA_INVALID` when the model calls the tool.
 
 ### Document Extraction from Tool Call Results
 
@@ -448,8 +448,8 @@ module of the AI Agent is a small example.
   enabled when it is executed ("is not available"), a `RuntimeToolException` and `RuntimeToolResult.error` give an error
   result the model reads. A call whose arguments break the input schema of the tool is rejected the same way and never
   reaches the tool, so `call` can rely on the schema (`format` is not checked). The input schema must compile: no `$ref`
-  to a resource outside the schema, a known `$schema`, and a `pattern` that the Java regular expression engine accepts.
-  Otherwise the job fails with `TOOL_INPUT_SCHEMA_INVALID` when the model calls the tool. The agent flags the result of a rejected call and each of these error results as a tool call
+  to a resource outside the schema, a known `$schema`, a `pattern` that the Java regular expression engine accepts,
+  and no `$ref` that refers to the schema itself without descending into the arguments. Otherwise the job fails with `TOOL_INPUT_SCHEMA_INVALID` when the model calls the tool. The agent flags the result of a rejected call and each of these error results as a tool call
   error ([ADR 023](../adr/023-flag-failed-tool-call-results.md)).
 
 **Document parameters.** A parameter that carries a document is declared with `AgentDocumentHandle.schema(...)`. The agent

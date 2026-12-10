@@ -438,8 +438,8 @@ class ToolCallAdmissionTest {
               assertThat(e.getErrorCode()).isEqualTo("TOOL_INPUT_SCHEMA_INVALID");
               assertThat(e.getMessage())
                   .startsWith(
-                      "The input schema of the tool 'loop' does not compile: the schema refers to"
-                          + " itself without end.");
+                      "The input schema of the tool 'loop' does not compile: the check does not finish,"
+                          + " such as for a schema that refers to itself without end.");
             });
   }
 

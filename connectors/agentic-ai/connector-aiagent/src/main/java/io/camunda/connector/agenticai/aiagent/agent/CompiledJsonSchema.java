@@ -78,8 +78,9 @@ final class CompiledJsonSchema {
    * {@code null} that another alternative allows for a required parameter is a missing required
    * property. The arguments do not change.
    *
-   * @throws IllegalArgumentException when the schema refers to itself without descending into the
-   *     arguments, such as {@code {"$ref": "#"}}: it compiles, but the check does not end
+   * @throws IllegalArgumentException when the check does not finish, such as for a schema that
+   *     refers to itself without descending into the arguments, like {@code {"$ref": "#"}}: it
+   *     compiles, but the check recurses without end
    * @return the problems as texts, one per path in the order that the validator finds them, such as
    *     {@code report.files[1]: integer found, string expected}, or an empty list when the
    *     arguments are valid. The text of a problem of the arguments object has no path. A missing
@@ -95,7 +96,8 @@ final class CompiledJsonSchema {
         errors = schema.validate(tree);
       }
     } catch (StackOverflowError e) {
-      throw new IllegalArgumentException("the schema refers to itself without end", e);
+      throw new IllegalArgumentException(
+          "the check does not finish, such as for a schema that refers to itself without end", e);
     }
     return errors.stream()
         .collect(

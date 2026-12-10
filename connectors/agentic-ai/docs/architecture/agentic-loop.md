@@ -321,8 +321,8 @@ tools; for an instance without the feature, the tools of the process). A call wh
 the parameter, and keeps its kind. A call of a tool of any kind, also of a gateway tool, whose arguments do not match the
 input schema of the tool is rejected with a text that names the tool, each path and the failed rule, never a value
 (`The arguments do not match the input schema of the tool 'search': tags: string found, array expected. Call the tool again
-with arguments that match its schema.`). Only the schemas of the called tools compile; a schema that does not compile
-fails the job with `TOOL_INPUT_SCHEMA_INVALID`. A call that fails the check is checked again without the `null` object
+with arguments that match its schema.`). Only the schemas of the called tools compile; a schema that does not compile, or that refers to
+itself without descending into the arguments, fails the job with `TOOL_INPUT_SCHEMA_INVALID`. A call that fails the check is checked again without the `null` object
 entries that the first check reported, and the result of this second check counts, so a `null` for an optional parameter
 passes and a valid `null` adds no problem. Leaving out these entries does not look into the alternatives of `anyOf`, `oneOf` or
 `allOf`, so a `null` that a failing alternative reports is left out even when another alternative allows it. A number with a

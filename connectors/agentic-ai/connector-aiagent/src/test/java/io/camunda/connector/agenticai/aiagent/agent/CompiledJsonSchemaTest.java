@@ -142,7 +142,8 @@ class CompiledJsonSchemaTest {
 
     assertThatThrownBy(() -> compiled.problems(Map.of("a", 1)))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessage("the schema refers to itself without end");
+        .hasMessage(
+            "the check does not finish, such as for a schema that refers to itself without end");
   }
 
   @Test
