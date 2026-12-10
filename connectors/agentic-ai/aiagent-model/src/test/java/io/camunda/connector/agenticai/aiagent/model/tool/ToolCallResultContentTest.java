@@ -170,6 +170,61 @@ class ToolCallResultContentTest {
       assertThat(lifted.properties()).isEqualTo(Map.of("toolCallError", "boom"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "\"true\"", "1"})
+    void aBuiltEntryThatReadsAsTrueFlagsTheResultAndEqualsItsRoundTrip(String value)
+        throws Exception {
+      Object entry = objectMapper.readValue(value, Object.class);
+
+      ToolCallResultContent result =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(List.of())
+              .properties(Map.of("toolCallError", entry))
+              .build();
+
+      assertThat(result.error()).isTrue();
+      assertThat(result.properties()).isEmpty();
+      assertThat(
+              objectMapper.readValue(
+                  objectMapper.writeValueAsString(result), ToolCallResultContent.class))
+          .isEqualTo(result);
+    }
+
+    @Test
+    void aBuiltEntryThatReadsAsFalseIsDroppedAndEqualsItsRoundTrip() throws Exception {
+      ToolCallResultContent result =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(List.of())
+              .properties(Map.of("toolCallError", "false"))
+              .build();
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEmpty();
+      assertThat(
+              objectMapper.readValue(
+                  objectMapper.writeValueAsString(result), ToolCallResultContent.class))
+          .isEqualTo(result);
+    }
+
+    @Test
+    void aBuiltEntryThatIsNoFlagStaysAndEqualsItsRoundTrip() throws Exception {
+      ToolCallResultContent result =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(List.of())
+              .properties(Map.of("toolCallError", "boom"))
+              .build();
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEqualTo(Map.of("toolCallError", "boom"));
+      assertThat(
+              objectMapper.readValue(
+                  objectMapper.writeValueAsString(result), ToolCallResultContent.class))
+          .isEqualTo(result);
+    }
+
     private static String jsonWith(String value) {
       return "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}],"
           + "\"toolCallError\":"

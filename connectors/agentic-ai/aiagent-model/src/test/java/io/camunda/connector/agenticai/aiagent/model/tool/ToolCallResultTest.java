@@ -340,4 +340,44 @@ class ToolCallResultTest {
     assertThat(deserialized.completedAt())
         .isEqualTo(OffsetDateTime.parse("2026-07-02T11:55:00.522622+02:00"));
   }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"true", "\"true\"", "1"})
+  void aBuiltToolCallErrorEntryThatReadsAsTrueFlagsTheResultAndEqualsItsRoundTrip(String value)
+      throws Exception {
+    Object entry = objectMapper.readValue(value, Object.class);
+
+    ToolCallResult result =
+        ToolCallResult.builder().id("call-1").properties(Map.of("toolCallError", entry)).build();
+
+    assertThat(result.error()).isTrue();
+    assertThat(result.properties()).isEmpty();
+    assertThat(
+            objectMapper.readValue(objectMapper.writeValueAsString(result), ToolCallResult.class))
+        .isEqualTo(result);
+  }
+
+  @Test
+  void aBuiltToolCallErrorEntryThatReadsAsFalseIsDroppedAndEqualsItsRoundTrip() throws Exception {
+    ToolCallResult result =
+        ToolCallResult.builder().id("call-1").properties(Map.of("toolCallError", "false")).build();
+
+    assertThat(result.error()).isFalse();
+    assertThat(result.properties()).isEmpty();
+    assertThat(
+            objectMapper.readValue(objectMapper.writeValueAsString(result), ToolCallResult.class))
+        .isEqualTo(result);
+  }
+
+  @Test
+  void aBuiltToolCallErrorEntryThatIsNoFlagStaysAndEqualsItsRoundTrip() throws Exception {
+    ToolCallResult result =
+        ToolCallResult.builder().id("call-1").properties(Map.of("toolCallError", "boom")).build();
+
+    assertThat(result.error()).isFalse();
+    assertThat(result.properties()).isEqualTo(Map.of("toolCallError", "boom"));
+    assertThat(
+            objectMapper.readValue(objectMapper.writeValueAsString(result), ToolCallResult.class))
+        .isEqualTo(result);
+  }
 }
