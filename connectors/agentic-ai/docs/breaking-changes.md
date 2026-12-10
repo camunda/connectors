@@ -402,7 +402,8 @@ runtime then logs a warning at startup.
   by default, and `rejection`, an optional error text, none by default; the canonical constructor has the six components
   `id`, `name`, `arguments`, `metadata`, `kind` and `rejection`) and `ToolDefinition` (`kind`, `PROCESS` by default; a
   runtime tool declares `RUNTIME`, for example with `ToolDefinition.runtime(...)`). The agent sets the kind and the
-  rejection of the tool calls of an assistant message once, when it receives the message. `ToolCall.resultSource()`
+  rejection of the tool calls of an assistant message once, when it receives the message. A chat model can set the
+  rejection of a call before, for arguments that are not a JSON object, and the agent keeps it for an offered tool. `ToolCall.resultSource()`
   (`PROCESS`, `RUNTIME` or `REJECTED`) and `ToolCall.isLocal()` derive who produces the tool call result; neither is
   written to JSON.
 - For an agent instance with the `documents` feature, documents reach a chat model provider differently. A user prompt

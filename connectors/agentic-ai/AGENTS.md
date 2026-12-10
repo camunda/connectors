@@ -214,7 +214,8 @@ High-frequency traps (detail behind each link):
   executed. A `ChatModel` can set `ToolCall.rejection` for argument text that is not a JSON object, and the admission
   keeps it for an offered tool. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
   [`chat-model-spi.md`](aiagent-api/docs/chat-model-spi.md#tool-call-arguments),
-  [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [ADR 016](docs/adr/016-runtime-tools.md).
+  [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [ADR 016](docs/adr/016-runtime-tools.md),
+  [ADR 024](docs/adr/024-argument-syntax-check-by-the-chat-model.md).
 - **Documents are persisted as markers and expanded for the model**: an instance that tracks its documents stores each
   document as an `AgentDocumentMarker` inside object content, written once when the item arrives
   (`DocumentMarkerCodec.mark`), and accepts only Camunda documents, checked in one step (`AgentDocument.ingest`).

@@ -9,6 +9,14 @@ and how to add a provider at all live in
 [`extension-points.md`](../../docs/architecture/extension-points.md#add-an-llm-provider); read that first. This file only holds the
 per-provider "here's what's special" detail that would otherwise bloat that section.
 
+## Tool call arguments
+
+A provider that receives the arguments of a tool call as JSON text builds the `ToolCall` with
+`ToolCallArguments.toolCall`. It accepts one JSON object and nothing else, so a lenient reading such as an array with one
+object does not run the tool. For any other text the call has no arguments and a rejection, which quotes at most 200
+code points of the text around the error and the parser message. `toolCallWithDecimalNumbers` reads every number as a
+`BigDecimal`; Bedrock Converse uses it, so streaming and non-streaming calls give the same numbers.
+
 ## Token usage
 
 Every provider maps its usage report onto the same disjoint buckets of `AgentMetrics.TokenUsage`, so

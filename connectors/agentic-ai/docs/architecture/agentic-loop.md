@@ -319,7 +319,7 @@ tools; for an instance without the feature, the tools of the process). A call wh
 `PROCESS`. For an agent instance with the `documents` feature, a call of a tool of either kind with a document parameter
 ([Document parameters](../../connector-aiagent/docs/document-parameters.md)) whose value is not the handle of a known document is rejected the same way, with an error message that names
 the parameter, and keeps its kind. A call whose arguments the model sent as text that is not one JSON object comes from the
-`ChatModel` with the arguments `{}` and a rejection that quotes the first 200 characters of the text and the parser message
+`ChatModel` with the arguments `{}` and a rejection that quotes at most 200 code points of the text, the window around the error, and the parser message
 (`ToolCallArguments.toolCall`, used by the response converters of the providers that receive the arguments as text). The
 admission keeps that rejection, sets the kind of an offered tool and makes no other check; a call of a tool that is not
 offered gets the rejection for the missing tool instead. The stored and replayed arguments of such a call are `{}`. A call of a tool of any kind, also of a gateway tool, whose arguments do not match the
