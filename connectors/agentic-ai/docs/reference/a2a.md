@@ -271,6 +271,10 @@ When a connector proxy is configured for the scheme that `grpc.useTls` selects (
 the channel connects through it with the configured credentials. Without one, the channel uses gRPC's default
 proxy detection (the JVM proxy settings).
 
+### Redirects
+
+The HTTP client of `A2aHttpClientFactory` does not follow redirects.
+
 ---
 
 <a id="11-converter-chain"></a>

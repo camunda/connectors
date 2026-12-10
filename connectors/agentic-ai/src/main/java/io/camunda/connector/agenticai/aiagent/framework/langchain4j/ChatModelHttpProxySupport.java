@@ -280,7 +280,8 @@ public class ChatModelHttpProxySupport {
                           new InetSocketAddress(proxyDetails.host(), proxyDetails.port())))
                   .connectTimeout(Duration.ZERO)
                   .readTimeout(Duration.ZERO)
-                  .writeTimeout(Duration.ZERO);
+                  .writeTimeout(Duration.ZERO)
+                  .followRedirects(false);
 
           if (proxyDetails.hasCredentials()) {
             clientBuilder.proxyAuthenticator(new OkHttpProxyAuthenticator(proxyDetails));

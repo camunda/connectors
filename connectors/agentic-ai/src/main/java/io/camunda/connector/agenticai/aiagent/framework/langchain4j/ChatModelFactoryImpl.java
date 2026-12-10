@@ -47,6 +47,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Optional;
+import okhttp3.OkHttpClient;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -267,11 +268,19 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
             .location(connection.region())
             .httpOptions(httpOptions.build());
 
-    proxySupport
-        .createGoogleGenAiHttpClient(connection.endpoint(), connection.region())
-        .ifPresent(httpClient ->
-            clientBuilder.clientOptions(
-                ClientOptions.builder().customHttpClient(httpClient).build()));
+    // Without a proxy, the SDK would build its own client, and that client follows redirects. This
+    // client has the same timeouts as the SDK's own client.
+    final var httpClient =
+        proxySupport
+            .createGoogleGenAiHttpClient(connection.endpoint(), connection.region())
+            .orElseGet(() ->
+                new OkHttpClient.Builder()
+                    .connectTimeout(Duration.ZERO)
+                    .readTimeout(Duration.ZERO)
+                    .writeTimeout(Duration.ZERO)
+                    .followRedirects(false)
+                    .build());
+    clientBuilder.clientOptions(ClientOptions.builder().customHttpClient(httpClient).build());
 
     if (connection.authentication() instanceof ServiceAccountCredentialsAuthentication sac) {
       clientBuilder.credentials(createGoogleServiceAccountCredentials(sac));

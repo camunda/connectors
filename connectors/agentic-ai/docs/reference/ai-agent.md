@@ -760,6 +760,16 @@ The current (and only) implementation uses LangChain4J:
 - Supports multiple providers: Anthropic, OpenAI, AWS Bedrock, Google Vertex AI, Azure OpenAI, OpenAI Compatible
 - **Does NOT use LangChain4J's built-in tool execution** — tool calls are returned as data, execution happens via BPMN
 
+### Redirects
+
+The HTTP clients of the Anthropic, OpenAI, OpenAI Compatible and Google Vertex AI chat models do not follow
+redirects. Anthropic, OpenAI and OpenAI Compatible use the JDK HTTP client, which does not follow redirects by
+default. For Google Vertex AI, `ChatModelFactoryImpl` always passes its own OkHttp client to the Google GenAI SDK, with
+redirects turned off.
+
+The token request of a Vertex AI service account key does not follow redirects either. The transport of
+`GoogleAuthHttpProxySupport` removes the `Location` header from a redirect response.
+
 ### Converter Chain Architecture
 
 The module maintains its own domain model (framework-agnostic `Message`, `ToolCall`, `Content` types) separate from LangChain4J types. The converter chain translates between them:
