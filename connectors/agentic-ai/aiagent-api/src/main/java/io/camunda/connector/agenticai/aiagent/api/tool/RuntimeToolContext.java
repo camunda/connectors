@@ -14,8 +14,9 @@ import io.camunda.connector.api.outbound.JobContext;
 import java.util.Optional;
 
 /**
- * What a runtime tool knows about the agent it runs for, as of a call. It holds no conversation.
- * The context is read-only and safe to read from several threads. The framework implements this
+ * What a runtime tool knows about the agent it runs for, as of a call. It has no member for the
+ * conversation; the raw job variables of {@link #jobContext()} are outside this contract. The
+ * context is read-only and safe to read from several threads. The framework implements this
  * interface and may add methods in a later release. {@link Experimental}, see {@link RuntimeTool}.
  */
 @Experimental

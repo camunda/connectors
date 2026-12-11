@@ -27,7 +27,7 @@ invocation and transformed through copy-on-write methods.
   (`AgentExecutionContext.documentFactory()`): it restores the documents from the document store of the physical tenant
   of the job.
 - `persistedContext()`: the base `AgentContext` without the metrics and iteration bookkeeping that `toAgentContext()`
-  adds; it is what a runtime tool reads. `nextRuntimeToolRound(inputMessages, agentContext)` opens the next round of
+  adds; the `RuntimeToolContext` of a runtime tool call is built from it. `nextRuntimeToolRound(inputMessages, agentContext)` opens the next round of
   the job with the tool call results of the local tool calls, and the messages that follow them, as its input, and
   continues with `agentContext`: the persisted context with the documents of the input added. The request handler takes
   the messages from `TurnInput.messages()` and the context from `TurnInput.agentContextWithDocuments(persistedContext)`, which
