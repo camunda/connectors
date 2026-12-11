@@ -437,14 +437,16 @@ builder.
   state written by 8.10 loads unchanged. The agent never computes them again, so a custom `ConversationStore` must keep
   them: a store that drops them turns a runtime tool call or a rejected call into a process tool call that never gets a
   result. Serializing the `ToolCall` record with Jackson keeps them.
-- A tool call result reads its top-level key `toolCallError` as a flag when the value reads as one, for a new process
-  tool result and for a result that 8.10 stored. A JSON boolean, an integer (`true` when not zero) and the strings
-  `true` and `false` (in lower, title or upper case, after trimming) read as a flag, and
-  `null` reads as not flagged. Any other value, such as an object, a decimal number or the string `"boom"`, stays in
-  `properties` as in 8.10. Only a custom `outputElement` of the ad-hoc sub-process that holds the tools can set the key,
-  for example with an AI Agent Task. Migration: none needed for a value that is no flag. A process that set the key to a
-  string such as `"true"` or to an integer now gets a flagged result, so rename the key in the `outputElement` to avoid
-  it. See [ADR 026](adr/026-keep-non-boolean-tool-call-error-values.md).
+- A new process tool result reads its top-level key `toolCallError` as a flag when the value reads as one. A JSON
+  boolean, an integer (`true` when not zero) and the strings `true` and `false` (in lower, title or upper case, after
+  trimming) read as a flag, and `null` reads as not flagged. Any other value, such as an object, a decimal number or the
+  string `"boom"`, is dropped with a warning. 8.10 kept any value of this key in `properties`. A tool call result that
+  8.10 stored is never flagged: its `toolCallError` is dropped on read, in the in-process, Camunda document and AWS
+  AgentCore stores. Only a custom `outputElement` of the ad-hoc sub-process that holds the tools can set the key, for
+  example with an AI Agent Task. Migration: none needed for a value that is no flag. A process that sets the key to a string such as `"true"` or to an integer now gets a flagged
+  result, also in an instance that started on 8.10, so rename the key to avoid it. A custom `ConversationStore` that
+  stored such a value with 8.10 now reads it as a flag. See
+  [ADR 026](adr/026-drop-tool-call-error-values-that-are-no-flag.md).
 - The conversation of an agent instance with the `documents` feature stores each document as a document marker, a plain
   JSON object `{"type":"camunda.agenticai.documentMarker","id":"doc_…"}` (with `"delivery":"content"` for a document
   whose content goes to the model) inside the object content of a message, at the place of the document, and an
