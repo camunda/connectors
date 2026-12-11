@@ -84,9 +84,8 @@ public record ToolCallResultContent(
   }
 
   /**
-   * Forward normalization: lifts a live {@link ToolCallResult}'s untyped {@code content} into the
-   * structured {@link Content} list ({@link Content#blocksOf}), preserving every other field
-   * verbatim.
+   * Lifts the untyped {@code content} of a {@link ToolCallResult} into the structured {@link
+   * Content} list ({@link Content#blocksOf}) and keeps every other value unchanged.
    */
   public static ToolCallResultContent from(ToolCallResult result) {
     return builder()
