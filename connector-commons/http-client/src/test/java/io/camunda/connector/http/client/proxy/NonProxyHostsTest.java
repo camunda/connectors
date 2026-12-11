@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
 import uk.org.webcompere.systemstubs.jupiter.SystemStub;
@@ -107,7 +108,17 @@ public class NonProxyHostsTest {
   void shouldReturnRegexPatternsFromSystemProperty() {
     System.setProperty("http.nonProxyHosts", "localhost|*.example.com");
     assertThat(NonProxyHosts.getNonProxyHostRegexPatterns())
+<<<<<<< HEAD
         .containsExactly("localhost|.*.example.com");
+=======
+        .containsExactly(
+            "(?i)"
+                + Pattern.quote("localhost")
+                + "|"
+                + Pattern.quote("")
+                + ".*"
+                + Pattern.quote(".example.com"));
+>>>>>>> 95e533f (fix(http-client): match non-proxy host regex patterns ignoring case (#11383))
   }
 
   @Test
@@ -115,7 +126,28 @@ public class NonProxyHostsTest {
     System.setProperty("http.nonProxyHosts", "localhost");
     environmentVariables.set("CONNECTOR_HTTP_NON_PROXY_HOSTS", "*.example.com");
     assertThat(NonProxyHosts.getNonProxyHostRegexPatterns())
+<<<<<<< HEAD
         .containsExactlyInAnyOrder("localhost", ".*.example.com");
+=======
+        .containsExactlyInAnyOrder(
+            "(?i)" + Pattern.quote("localhost"),
+            "(?i)" + Pattern.quote("") + ".*" + Pattern.quote(".example.com"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "Mock-LLM, mock-llm, true",
+    "mock-llm, MOCK-llm, true",
+    "*.Example.com, api.example.COM, true",
+    "Mock-LLM, other-llm, false"
+  })
+  void shouldMatchRegexPatternsIgnoringCase(
+      String nonProxyHosts, String hostname, boolean expectedMatch) {
+    System.setProperty("http.nonProxyHosts", nonProxyHosts);
+    assertThat(NonProxyHosts.getNonProxyHostRegexPatterns())
+        .singleElement()
+        .satisfies(regex -> assertThat(hostname.matches(regex)).isEqualTo(expectedMatch));
+>>>>>>> 95e533f (fix(http-client): match non-proxy host regex patterns ignoring case (#11383))
   }
 
   @Test

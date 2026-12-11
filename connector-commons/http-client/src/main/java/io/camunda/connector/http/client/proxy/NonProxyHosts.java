@@ -62,10 +62,10 @@ public class NonProxyHosts {
    * property {@code http.nonProxyHosts} and the environment variable {@code
    * CONNECTOR_HTTP_NON_PROXY_HOSTS}.
    *
-   * @return a stream of regex patterns matching non-proxy hosts
+   * @return a stream of case-insensitive regex patterns matching non-proxy hosts
    */
   public static Stream<String> getNonProxyHostRegexPatterns() {
-    return getNonProxyHostsPatterns().map(NonProxyHosts::toRegex);
+    return getNonProxyHostsPatterns().map(pattern -> "(?i)" + toRegex(pattern));
   }
 
   /**
