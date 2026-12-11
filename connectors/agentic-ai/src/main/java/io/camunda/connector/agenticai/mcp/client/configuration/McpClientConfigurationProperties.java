@@ -36,9 +36,9 @@ public record McpClientConfigurationProperties(
   public record McpClientConfiguration(
       @DefaultValue("true") boolean enabled,
       @NotNull(message = "MCP client type must not be null") McpClientType type,
-      @Nullable StdioMcpClientTransportConfiguration stdio,
-      @Nullable StreamableHttpMcpClientTransportConfiguration http,
-      @Nullable SseHttpMcpClientTransportConfiguration sse,
+      @Valid @Nullable StdioMcpClientTransportConfiguration stdio,
+      @Valid @Nullable StreamableHttpMcpClientTransportConfiguration http,
+      @Valid @Nullable SseHttpMcpClientTransportConfiguration sse,
       @Nullable Duration initializationTimeout,
       @Nullable Duration toolExecutionTimeout,
       @Nullable Duration reconnectInterval)
