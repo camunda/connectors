@@ -20,7 +20,7 @@ import com.openai.models.completions.CompletionUsage;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException.PartialResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.OpenAiToolCallArguments;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.ToolCallArguments;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
@@ -67,15 +67,11 @@ import java.util.Optional;
 public class OpenAiCompletionsResponseConverter {
 
   private final String providerId;
-  private final ObjectMapper objectMapper;
   private final OpenAiCompletionsContentDialect contentDialect;
 
   public OpenAiCompletionsResponseConverter(
-      String providerId,
-      ObjectMapper objectMapper,
-      OpenAiCompletionsContentDialect contentDialect) {
+      String providerId, OpenAiCompletionsContentDialect contentDialect) {
     this.providerId = providerId;
-    this.objectMapper = objectMapper;
     this.contentDialect = contentDialect;
   }
 
@@ -234,13 +230,10 @@ public class OpenAiCompletionsResponseConverter {
 
     final ChatCompletionMessageFunctionToolCall functionCall = call.function().get();
     toolCalls.add(
-        ToolCall.builder()
-            .id(functionCall.idOrThrow())
-            .name(functionCall.functionOrThrow().nameOrThrow())
-            .arguments(
-                OpenAiToolCallArguments.parse(
-                    objectMapper, functionCall.functionOrThrow().argumentsOrThrow()))
-            .build());
+        ToolCallArguments.toolCall(
+            functionCall.idOrThrow(),
+            functionCall.functionOrThrow().nameOrThrow(),
+            functionCall.functionOrThrow().argumentsOrThrow()));
   }
 
   /**

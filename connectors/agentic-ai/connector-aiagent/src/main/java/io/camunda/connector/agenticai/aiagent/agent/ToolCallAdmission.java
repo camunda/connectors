@@ -29,8 +29,9 @@ import org.slf4j.LoggerFactory;
  * conversation: each call gets the kind of the offered tool of its name, and a rejection when no
  * tool has the name, when its arguments do not match the input schema of the tool (unless the check
  * of the arguments is switched off), or, for an agent instance that tracks its documents, when a
- * document parameter does not name a known document. The decision is persisted with the call and
- * never made again.
+ * document parameter does not name a known document. A call of an offered tool that has a rejection
+ * already, because its arguments were not a JSON object, keeps it and gets no other check. The
+ * decision is persisted with the call and never made again.
  */
 public class ToolCallAdmission {
 
@@ -48,8 +49,9 @@ public class ToolCallAdmission {
    * @param argumentValidationEnabled whether the arguments of a call are checked against the input
    *     schema of its tool. When it is {@code false}, no schema is compiled, no call is rejected
    *     because its arguments do not match the input schema of its tool, and the constructor logs a
-   *     warning. A call of a tool that is not offered, and a call with an invalid document
-   *     parameter, are still rejected.
+   *     warning. A call of a tool that is not offered, a call with an invalid document parameter
+   *     and a call that a chat model already rejected, because its arguments were not a JSON
+   *     object, are still rejected.
    */
   public ToolCallAdmission(
       DocumentParameterResolver documentParameterResolver, boolean argumentValidationEnabled) {
@@ -66,21 +68,22 @@ public class ToolCallAdmission {
   /**
    * Admits the calls of the message.
    *
-   * <p>The arguments of a call are checked against the input schema of its tool, for every kind of
-   * tool, with each document parameter schema left out: the document resolution checks these
-   * values. When the check finds problems, it runs again without the {@code null} object entries
-   * that it reported, and the problems of this second run reject the call. A {@code null} that the
-   * check also reports as a forbidden additional property, or as a property name that {@code
-   * propertyNames} does not allow, stays. The arguments of the call do not change. Only the schemas
-   * of the called tools are compiled.
+   * <p>A call that already has a rejection, because its arguments were not a JSON object, keeps it
+   * and gets the kind of its tool, but no other check. The arguments of any other call are checked
+   * against the input schema of its tool, for every kind of tool, with each document parameter
+   * schema left out: the document resolution checks these values. When the check finds problems, it
+   * runs again without the {@code null} object entries that it reported, and the problems of this
+   * second run reject the call. A {@code null} that the check also reports as a forbidden
+   * additional property, or as a property name that {@code propertyNames} does not allow, stays.
+   * The arguments of the call do not change. Only the schemas of the called tools are compiled.
    *
    * @param agentContext the agent context the message is answered with
    * @param offeredTools the tools offered to the model in this job
    * @return the message with every call admitted or rejected; a message without calls as it is
    * @throws ConnectorException with the code {@code TOOL_INPUT_SCHEMA_INVALID} when the input
-   *     schema of a called tool does not compile, or compiles but its check does not finish, such
-   *     as for a schema that refers to itself without descending into the arguments. The message
-   *     names the tool and the schema error.
+   *     schema of a tool that a call without a rejection calls does not compile, or compiles but
+   *     its check does not finish, such as for a schema that refers to itself without descending
+   *     into the arguments. The message names the tool and the schema error.
    */
   public AssistantMessage admit(
       AgentContext agentContext, List<ToolDefinition> offeredTools, AssistantMessage message) {
@@ -120,6 +123,9 @@ public class ToolCallAdmission {
       AgentContext agentContext, @Nullable ToolDefinition definition, ToolCall call) {
     if (definition == null) {
       return call.withRejection("The tool '%s' does not exist.".formatted(call.name()));
+    }
+    if (call.rejection() != null) {
+      return call.withKind(definition.kind());
     }
     final var rejections = new ArrayList<String>();
     documentParameterResolver.rejection(agentContext, definition, call).ifPresent(rejections::add);
