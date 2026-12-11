@@ -378,6 +378,58 @@ class AgentContextSchemaMigrationTest {
       assertThat(agentContext.schemaVersion()).isEqualTo(2);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"\"schemaVersion\": 1,", ""})
+    void stateBeforeVersion2DropsTheToolCallErrorOfAStoredResult(String schemaVersion)
+        throws Exception {
+      ToolCallResultContent result = storedResultWithToolCallError(schemaVersion, "true");
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEmpty();
+    }
+
+    @Test
+    void version2StateReadsTheToolCallErrorOfAStoredResultAsTheFlag() throws Exception {
+      assertThat(storedResultWithToolCallError("\"schemaVersion\": 2,", "true").error()).isTrue();
+    }
+
+    private ToolCallResultContent storedResultWithToolCallError(
+        String schemaVersion, String toolCallError) throws Exception {
+      JsonNode tree =
+          objectMapper.readTree(
+              """
+              {
+                %s
+                "state": "READY",
+                "metrics": {"modelCalls": 1, "tokenUsage": {"inputTokenCount": 1, "outputTokenCount": 1}},
+                "toolDefinitions": [],
+                "conversation": {
+                  "type": "in-process",
+                  "conversationId": "test",
+                  "messages": [
+                    {
+                      "role": "tool_call_result",
+                      "results": [
+                        {"id": "call-1", "name": "search", "content": [{"type": "text", "text": "hi"}], "toolCallError": %s}
+                      ]
+                    }
+                  ]
+                },
+                "properties": {}
+              }
+              """
+                  .formatted(schemaVersion, toolCallError));
+
+      AgentContext agentContext =
+          AgentContextSchemaMigration.migrateAndBindAgentContext(tree, objectMapper);
+
+      assertThat(agentContext).isNotNull();
+      var conversation = (InProcessConversationContext) agentContext.conversation();
+      assertThat(conversation).isNotNull();
+      var message = (ToolCallResultMessage) conversation.messages().getFirst();
+      return message.results().getFirst();
+    }
+
     @Test
     void explicitLowerSchemaVersionIsStampedToCurrent() throws Exception {
       JsonNode tree =
