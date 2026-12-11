@@ -17,6 +17,11 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.camunda.connector.agenticai.aiagent.model.request.v1.shared.HttpUrl;
 import io.camunda.connector.agenticai.aiagent.model.request.v1.shared.TimeoutConfiguration;
 import io.camunda.connector.agenticai.aiagent.util.ConnectorUtils;
+<<<<<<< HEAD:connectors/agentic-ai/connector-agentic-ai/src/main/java/io/camunda/connector/agenticai/aiagent/model/request/v2/GeminiChatModelConfiguration.java
+=======
+import io.camunda.connector.agenticai.common.validation.GoogleCloudRegion;
+import io.camunda.connector.agenticai.common.validation.HttpUrl;
+>>>>>>> e3cdd2be (fix: constrain the Vertex AI region to a host label (#11376)):connectors/agentic-ai/connector-aiagent/src/main/java/io/camunda/connector/agenticai/aiagent/request/v2/GeminiChatModelConfiguration.java
 import io.camunda.connector.generator.java.annotation.FeelMode;
 import io.camunda.connector.generator.java.annotation.TemplateDiscriminatorProperty;
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
@@ -141,13 +146,20 @@ public record GeminiChatModelConfiguration(@Valid @NotNull GeminiConnection goog
                   constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
               String projectId,
           @NotBlank
+              @GoogleCloudRegion
               @TemplateProperty(
                   group = "provider",
                   label = "Region",
                   description = "Specify the region where AI inference should take place",
                   type = TemplateProperty.PropertyType.String,
                   feel = FeelMode.optional,
-                  constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
+                  constraints =
+                      @TemplateProperty.PropertyConstraints(
+                          notEmpty = true,
+                          pattern =
+                              @TemplateProperty.Pattern(
+                                  value = GoogleCloudRegion.TEMPLATE_PATTERN,
+                                  message = GoogleCloudRegion.TEMPLATE_MESSAGE)))
               String region,
           // Hidden: never shown in the modeler. Exists solely so e2e tests can point the client
           // at a local WireMock server via HttpOptions.baseUrl(); real deployments never set it.

@@ -41,6 +41,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Import;
@@ -321,6 +322,20 @@ class ProviderConfigurationTest {
           .contains(HTTP_URL_VALIDATION_MESSAGE);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"us-central1", "europe-west4", "global", "Global", "US", "EU", "UPPER"})
+    void shouldAcceptHostLabelRegion(String region) {
+      assertThat(validator.validate(createConnectionWithRegion(region))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"10.0.0.5:8443/x#", "x@10.0.0.5", "a.b", ""})
+    void shouldRejectRegionThatIsNotHostLabel(String region) {
+      assertThat(validator.validate(createConnectionWithRegion(region)))
+          .extracting(v -> v.getPropertyPath().toString())
+          .contains("region");
+    }
+
     @Test
     void shouldAcceptNullTimeouts() {
       assertThat(validator.validate(createConnection(null, null))).isEmpty();
@@ -357,6 +372,17 @@ class ProviderConfigurationTest {
           endpoint,
           new ServiceAccountCredentialsAuthentication("{}"),
           timeouts,
+          new GoogleVertexAiModel(
+              "gemini-1.5-flash", new GoogleVertexAiModelParameters(null, null, null, null)));
+    }
+
+    private static GoogleVertexAiConnection createConnectionWithRegion(String region) {
+      return new GoogleVertexAiConnection(
+          "my-project-id",
+          region,
+          null,
+          new ServiceAccountCredentialsAuthentication("{}"),
+          null,
           new GoogleVertexAiModel(
               "gemini-1.5-flash", new GoogleVertexAiModelParameters(null, null, null, null)));
     }
