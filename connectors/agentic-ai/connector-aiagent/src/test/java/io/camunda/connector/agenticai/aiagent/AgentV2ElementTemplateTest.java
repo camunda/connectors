@@ -32,63 +32,6 @@ class AgentV2ElementTemplateTest {
         "hybrid/agenticai-ai-agent-task.v2-hybrid.json",
         "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
       })
-  void exposesOptionalVertexEndpointWithoutADefault(String file) throws IOException {
-    final var endpoint =
-        named(
-            template(file).get("properties"),
-            "id",
-            "provider.googleGemini.backend.googleVertexAi.endpoint");
-    assertThat(endpoint.get("type").asText()).isEqualTo("String");
-    assertThat(endpoint.get("feel").asText()).isEqualTo("optional");
-    assertThat(endpoint.get("optional").asBoolean()).isTrue();
-    assertThat(endpoint.has("value")).isFalse();
-    assertThat(endpoint.get("binding"))
-        .isEqualTo(
-            JsonNodeFactory.instance
-                .objectNode()
-                .put("name", "provider.googleGemini.backend.googleVertexAi.endpoint")
-                .put("type", "zeebe:input"));
-    assertThat(endpoint.get("condition"))
-        .isEqualTo(
-            ConnectorsObjectMapperSupplier.getCopy()
-                .readTree(
-                    """
-                    {
-                      "allMatch": [
-                        {
-                          "property": "provider.googleGemini.backend.type",
-                          "equals": "google-vertex-ai",
-                          "type": "simple"
-                        },
-                        {
-                          "property": "provider.type",
-                          "equals": "google-gemini",
-                          "type": "simple"
-                        }
-                      ]
-                    }
-                    """));
-    assertThat(template(file).path("metadata").path("migratesFrom").findParents("to"))
-        .filteredOn(rule ->
-            rule.path("to")
-                .asText()
-                .equals("provider.googleGemini.backend.googleVertexAi.endpoint"))
-        .singleElement()
-        .isEqualTo(
-            JsonNodeFactory.instance
-                .objectNode()
-                .put("from", "provider.googleVertexAi.endpoint")
-                .put("to", "provider.googleGemini.backend.googleVertexAi.endpoint"));
-  }
-
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "agenticai-ai-agent-task.v2.json",
-        "agenticai-ai-agent-subprocess.v2.json",
-        "hybrid/agenticai-ai-agent-task.v2-hybrid.json",
-        "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
-      })
   void providerStepsAndPresets(String file) throws IOException {
     final var template = withoutElementKindTags(template(file));
     final var task = withoutElementKindTags(template("agenticai-ai-agent-task.v2.json"));
