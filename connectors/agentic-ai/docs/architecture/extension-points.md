@@ -403,7 +403,7 @@ the connector ships. The built-in tools `LoadDocumentTool` (`c8__load_document`)
 `aiAgentLoadDocumentRuntimeTool` and `aiAgentReturnDocumentRuntimeTool`. A bean with the bean name of a built-in tool
 replaces it. A bean with another bean name and the name of a built-in tool fails the startup, because tool names are
 unique. The rationale is in [ADR 016](../adr/016-runtime-tools.md) and [ADR 018](../adr/018-document-flow.md), and for the
-context of a tool in [ADR 024](../adr/024-runtime-tool-context.md). The contract of every type is in its javadoc; `RuntimeTool` is the entry point, and `RuntimeToolTestConfiguration` in the e2e
+context of a tool in [ADR 026](../adr/026-runtime-tool-context.md). The contract of every type is in its javadoc; `RuntimeTool` is the entry point, and `RuntimeToolTestConfiguration` in the e2e
 module of the AI Agent is a small example.
 
 **To add a tool**
@@ -455,7 +455,7 @@ conversation, no configuration, no properties and no other persisted state of th
 `JobContext` are the job input, which includes the persisted state of the agent, and are not part of the contract. The
 context of the offer is built from the agent state at the start of the job and the context of each round of calls from
 the agent state of that round, so a document that an earlier round registered is known. A new member is added to the
-context when a tool needs it; see [ADR 024](../adr/024-runtime-tool-context.md).
+context when a tool needs it; see [ADR 026](../adr/026-runtime-tool-context.md).
 
 **Documents.** `RuntimeToolContext#documents` returns the `RuntimeToolDocuments` of the agent: `get(AgentDocumentId)`
 returns the `Document` of the connector SDK for a known document, restored with the document factory of the job, and
