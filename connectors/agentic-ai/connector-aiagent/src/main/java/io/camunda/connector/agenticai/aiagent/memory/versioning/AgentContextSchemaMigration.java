@@ -28,9 +28,8 @@ import org.slf4j.LoggerFactory;
  * Migrates a persisted {@code agentContext} JSON tree to {@link
  * AgentContext#CURRENT_SCHEMA_VERSION} before it is bound, dispatching by schema version to a named
  * migration step per version gap: unversioned to 1 lifts the flat tool call result content, 1 to 2
- * drops the {@code toolCallError} key of the stored tool call results. Also exposes {@link
- * ToolCallResultUpcaster}, the raw-JSON helpers of both steps, reused by the Camunda document store
- * payload (self-describing with its own {@code schemaVersion}, migrated step by step the same way).
+ * drops the {@code toolCallError} key of the tool call results. Also exposes {@link
+ * ToolCallResultUpcaster}, the raw-JSON helpers of both steps.
  *
  * <p>Operates on raw {@link JsonNode} trees so the transform runs before object binding.
  */
@@ -89,8 +88,8 @@ public final class AgentContextSchemaMigration {
       case AgentContext.UNVERSIONED_SCHEMA_VERSION ->
           migrateUnversionedToV1(agentContextObject, mapper);
       // 1 to 2 adds AgentContext.features and the kind and rejection of a tool call. Each binds to
-      // its empty value when it is missing. The step drops the toolCallError key of the stored
-      // tool call results.
+      // its empty value when it is missing. The step drops the toolCallError key of the tool call
+      // results.
       case 1 -> migrateV1ToV2(agentContextObject);
       default ->
           throw new IllegalStateException(
@@ -109,10 +108,7 @@ public final class AgentContextSchemaMigration {
     return 1;
   }
 
-  /**
-   * Drops the {@code toolCallError} key of the stored tool call results. Version 1 state was
-   * written by a runtime without the tool call error flag, so the key holds process data there.
-   */
+  /** Drops the {@code toolCallError} key of each tool call result of the conversation messages. */
   private static int migrateV1ToV2(ObjectNode agentContextObject) {
     JsonNode conversation = agentContextObject.get(FIELD_CONVERSATION);
     if (conversation != null && conversation.isObject()) {
@@ -144,8 +140,6 @@ public final class AgentContextSchemaMigration {
   /**
    * Lifts the old flat tool-call-result {@code content} value into the current structured {@link
    * Content} list shape, and drops the {@code toolCallError} key of version 1 tool call results.
-   * Shared by every persisted root that carries tool call results: the in-process {@code
-   * agentContext} conversation, the Camunda document store payload and the AWS AgentCore blob.
    */
   public static final class ToolCallResultUpcaster {
 
@@ -181,9 +175,7 @@ public final class AgentContextSchemaMigration {
 
     /**
      * Drops the {@code toolCallError} key of each result of each {@code tool_call_result} message,
-     * in place, and logs each drop with the id and the name of the result but not the value. A
-     * runtime without the tool call error flag stored the key as process data, so it must not flag
-     * the result.
+     * in place, and logs each drop with the id and the name of the result but not the value.
      */
     public static void dropToolCallErrors(@Nullable JsonNode messagesNode) {
       if (messagesNode == null || !messagesNode.isArray()) {
@@ -197,7 +189,10 @@ public final class AgentContextSchemaMigration {
       }
     }
 
-    /** Drops the {@code toolCallError} key of each result of a persisted results array in place. */
+    /**
+     * Drops the {@code toolCallError} key of each result of a results array, in place, and logs
+     * each drop with the id and the name of the result but not the value.
+     */
     public static void dropToolCallErrorsOfResults(@Nullable JsonNode resultsNode) {
       if (resultsNode == null || !resultsNode.isArray()) {
         return;

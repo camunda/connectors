@@ -33,11 +33,10 @@ import org.slf4j.LoggerFactory;
  * instead.
  *
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
- * toolCallError}, only when it is true. A {@code toolCallError} value, read from JSON or set as an
- * entry of {@code properties}, flags the result when it reads as true (see {@link
- * #asToolCallErrorFlag}). The result never keeps it in {@code properties}: a value that does not
- * read as a flag is dropped and logged at debug level. The property {@link #PROPERTY_INTERRUPTED}
- * marks a result as interrupted. A result lifted with {@link
+ * toolCallError}, only when it is true. A {@code toolCallError} entry of {@code properties} flags
+ * the result when it reads as true (see {@link #asToolCallErrorFlag}). The result never keeps the
+ * entry: an entry that does not read as a flag is dropped and logged at debug level. The property
+ * {@link #PROPERTY_INTERRUPTED} marks a result as interrupted. A result lifted with {@link
  * ToolCallResultContent#from(ToolCallResult)} keeps both.
  */
 @AgenticAiRecord
@@ -89,10 +88,10 @@ public record ToolCallResult(
   }
 
   /**
-   * Reads a {@code toolCallError} value as a flag. A JSON boolean is the flag, an integer is true
-   * when it is not zero, and a string is true or false when it is {@code true} or {@code false}
-   * (any of {@code true}, {@code True}, {@code TRUE}, and the same for false) after trimming. Any
-   * other value is empty.
+   * Reads a {@code toolCallError} value as a flag. A {@link Boolean} is the flag. A {@link Byte},
+   * {@link Short}, {@link Integer}, {@link Long} or {@link BigInteger} is true when it is not zero.
+   * A string is true or false when it is {@code true} or {@code false} (any of {@code true}, {@code
+   * True}, {@code TRUE}, and the same for false) after trimming. Any other value is empty.
    */
   static Optional<Boolean> asToolCallErrorFlag(@Nullable Object value) {
     if (value instanceof Boolean flag) {
@@ -144,9 +143,8 @@ public record ToolCallResult(
    * fields are silently dropped instead of being collected into {@code properties}.
    *
    * <p>This builder provides a proper {@code @JsonAnySetter} method that collects unknown fields
-   * and merges them into {@code properties} at build time. It passes a {@code toolCallError} value
-   * on as an entry of {@code properties}, which the result reads as a flag or drops. A JSON null
-   * leaves the result unflagged.
+   * and merges them into {@code properties} at build time. It passes a non-null {@code
+   * toolCallError} value on as an entry of {@code properties}.
    */
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultJacksonProxyBuilder extends ToolCallResultBuilder {

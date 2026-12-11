@@ -40,8 +40,8 @@ import software.amazon.awssdk.core.document.Document;
 public record BlobEnvelope(String blobType, int version, JsonNode data) {
 
   /**
-   * Version 2 marks the tool call results written by a runtime with the tool call error flag. A
-   * version 1 tool call result has the {@code toolCallError} key of process data.
+   * The version of each envelope that this class writes. The tool call results of a version 1
+   * envelope are read without their {@code toolCallError} key.
    */
   public static final int CURRENT_VERSION = 2;
 
