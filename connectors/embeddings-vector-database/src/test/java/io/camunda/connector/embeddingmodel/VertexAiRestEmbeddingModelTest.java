@@ -26,10 +26,12 @@ import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class VertexAiRestEmbeddingModelTest {
 
@@ -46,9 +48,9 @@ class VertexAiRestEmbeddingModelTest {
     IntStream.range(1, 251).forEach(i -> segments.add(TextSegment.from("segment " + i)));
     final var model =
         model(
-            request ->
+            () ->
                 jsonResponse(
-                    200, predictResponse(instanceCount(request), requests.size() == 1 ? 0 : 250)),
+                    200, requests.size() == 1 ? predictions(0, 250) : predictions(250, 251)),
             1);
 
     final var embeddings = model.embedAll(segments).content();
@@ -65,30 +67,25 @@ class VertexAiRestEmbeddingModelTest {
                 {"instances":[{"content":"segment 250","task_type":"RETRIEVAL_DOCUMENT"}],
                  "parameters":{"outputDimensionality":3,"autoTruncate":false}}
                 """));
-    final var firstBatch = OBJECT_MAPPER.readTree(requests.get(0).getContentAsString());
-    assertThat(firstBatch.get("instances")).hasSize(250);
-    assertThat(firstBatch.get("instances").get(0))
-        .isEqualTo(
+    final var firstInstances =
+        OBJECT_MAPPER.readTree(requests.get(0).getContentAsString()).get("instances");
+    assertThat(firstInstances).hasSize(250);
+    assertThat(List.of(firstInstances.get(0), firstInstances.get(1)))
+        .containsExactlyElementsOf(
             OBJECT_MAPPER.readTree(
                 """
-                {"content":"first","title":"Title","task_type":"RETRIEVAL_DOCUMENT"}
-                """));
-    assertThat(firstBatch.get("instances").get(1))
-        .isEqualTo(
-            OBJECT_MAPPER.readTree(
-                """
-                {"content":"segment 1","task_type":"RETRIEVAL_DOCUMENT"}
+                [{"content":"first","title":"Title","task_type":"RETRIEVAL_DOCUMENT"},
+                 {"content":"segment 1","task_type":"RETRIEVAL_DOCUMENT"}]
                 """));
     assertThat(embeddings)
         .containsExactlyElementsOf(
-            IntStream.range(0, 251)
-                .mapToObj(i -> Embedding.from(new float[] {i, 0.1f, (float) 0.30000000000000004}))
-                .toList());
+            IntStream.range(0, 251).mapToObj(i -> Embedding.from(new float[] {i, 0.1f})).toList());
   }
 
-  @Test
-  void retriesAServerErrorUpToMaxRetriesAndThenThrowsWithTheStatus() {
-    final var model = model(request -> jsonResponse(503, "{\"error\":\"unavailable\"}"), 2);
+  @ParameterizedTest
+  @CsvSource({"503, 3", "429, 3", "400, 1"})
+  void retriesOnlyRateLimitAndServerErrorsAndThenThrowsWithTheStatus(int status, int attempts) {
+    final var model = model(() -> jsonResponse(status, "{\"error\":\"failed\"}"), 2);
 
     assertThatThrownBy(() -> model.embed("text"))
         .isInstanceOf(UncheckedIOException.class)
@@ -96,25 +93,14 @@ class VertexAiRestEmbeddingModelTest {
         .isInstanceOfSatisfying(
             HttpResponseException.class,
             e -> {
-              assertThat(e.getStatusCode()).isEqualTo(503);
-              assertThat(e.getContent()).isEqualTo("{\"error\":\"unavailable\"}");
+              assertThat(e.getStatusCode()).isEqualTo(status);
+              assertThat(e.getContent()).isEqualTo("{\"error\":\"failed\"}");
             });
-    assertThat(requests).hasSize(3);
-  }
-
-  @Test
-  void doesNotRetryAClientError() {
-    final var model = model(request -> jsonResponse(400, "{\"error\":\"invalid\"}"), 2);
-
-    assertThatThrownBy(() -> model.embed("text"))
-        .cause()
-        .isInstanceOfSatisfying(
-            HttpResponseException.class, e -> assertThat(e.getStatusCode()).isEqualTo(400));
-    assertThat(requests).hasSize(1);
+    assertThat(requests).hasSize(attempts);
   }
 
   private VertexAiRestEmbeddingModel model(
-      Function<MockLowLevelHttpRequest, MockLowLevelHttpResponse> responder, int maxRetries) {
+      Supplier<MockLowLevelHttpResponse> responder, int maxRetries) {
     final var transport =
         new MockHttpTransport() {
           @Override
@@ -123,7 +109,7 @@ class VertexAiRestEmbeddingModelTest {
               @Override
               public LowLevelHttpResponse execute() {
                 requests.add(this);
-                return responder.apply(this);
+                return responder.get();
               }
             };
           }
@@ -136,20 +122,10 @@ class VertexAiRestEmbeddingModelTest {
         maxRetries);
   }
 
-  private static int instanceCount(MockLowLevelHttpRequest request) {
-    try {
-      return OBJECT_MAPPER.readTree(request.getContentAsString()).get("instances").size();
-    } catch (Exception e) {
-      throw new IllegalStateException(e);
-    }
-  }
-
-  /** Returns predictions whose first value is the index of the segment in the request. */
-  private static String predictResponse(int count, int offset) {
-    return IntStream.range(offset, offset + count)
-        .mapToObj(i ->
-            "{\"embeddings\":{\"values\":[%d,0.1,0.30000000000000004],\"statistics\":{\"token_count\":1}}}"
-                .formatted(i))
+  /** Returns one prediction per index, with the index as its first value. */
+  private static String predictions(int from, int to) {
+    return IntStream.range(from, to)
+        .mapToObj(i -> "{\"embeddings\":{\"values\":[%d,0.1]}}".formatted(i))
         .collect(Collectors.joining(",", "{\"predictions\":[", "]}"));
   }
 

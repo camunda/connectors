@@ -38,11 +38,9 @@ import java.util.List;
  * request. For an unsuccessful response, its cause is the {@link HttpResponseException} with the
  * status and the response body.
  */
-public class VertexAiRestEmbeddingModel implements EmbeddingModel {
+class VertexAiRestEmbeddingModel implements EmbeddingModel {
 
   private static final int MAX_SEGMENTS_PER_BATCH = 250;
-  private static final String TITLE_METADATA_KEY = "title";
-  private static final String TASK_TYPE = "RETRIEVAL_DOCUMENT";
   private static final ObjectMapper OBJECT_MAPPER = ConnectorsObjectMapperSupplier.getCopy();
 
   private final HttpRequestFactory requestFactory;
@@ -50,7 +48,7 @@ public class VertexAiRestEmbeddingModel implements EmbeddingModel {
   private final int outputDimensionality;
   private final int maxRetries;
 
-  public VertexAiRestEmbeddingModel(
+  VertexAiRestEmbeddingModel(
       HttpTransport transport,
       GoogleCredentials credentials,
       GenericUrl predictUrl,
@@ -85,8 +83,8 @@ public class VertexAiRestEmbeddingModel implements EmbeddingModel {
                 .map(segment ->
                     new Instance(
                         segment.text(),
-                        segment.metadata().getString(TITLE_METADATA_KEY),
-                        TASK_TYPE))
+                        segment.metadata().getString("title"),
+                        "RETRIEVAL_DOCUMENT"))
                 .toList(),
             new Parameters(outputDimensionality, false));
     try {
@@ -98,22 +96,17 @@ public class VertexAiRestEmbeddingModel implements EmbeddingModel {
               .setFollowRedirects(false)
               .setNumberOfRetries(maxRetries)
               .setIOExceptionHandler(new HttpBackOffIOExceptionHandler(new ExponentialBackOff()))
-              // Replaces the 401 handler of the credentials adapter, so a 401 response is not
-              // retried.
+              // Replaces the 401 handler of the credentials adapter, so a 401 is not retried.
               .setUnsuccessfulResponseHandler(
                   new HttpBackOffUnsuccessfulResponseHandler(new ExponentialBackOff())
                       .setBackOffRequired(VertexAiRestEmbeddingModel::isRetryable))
               .execute();
-      try {
-        return OBJECT_MAPPER
-            .readValue(response.getContent(), PredictResponse.class)
-            .predictions()
-            .stream()
-            .map(prediction -> toEmbedding(prediction.embeddings().values()))
-            .toList();
-      } finally {
-        response.disconnect();
-      }
+      return OBJECT_MAPPER
+          .readValue(response.parseAsString(), PredictResponse.class)
+          .predictions()
+          .stream()
+          .map(prediction -> toEmbedding(prediction.embeddings().values()))
+          .toList();
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
