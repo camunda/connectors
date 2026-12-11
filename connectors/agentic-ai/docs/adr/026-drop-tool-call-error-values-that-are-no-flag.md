@@ -88,6 +88,8 @@ says that a runtime without the flag wrote it, and logs it at debug level with t
 
 ## Follow-up
 
+Both are tracked in [#11392](https://github.com/camunda/connectors/issues/11392).
+
 * **Results that a running 8.10 instance sends.** A process tool result from a running instance whose `outputElement` sets
   the key to a value that reads as a flag is flagged after the upgrade, as ADR 023 D2 decides for any process tool result.
   No version marks the origin of a new result. Closing this needs a per-instance feature that fixes the reading of the key
