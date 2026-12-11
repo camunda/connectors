@@ -111,9 +111,9 @@ UserMessage { content: [TextContent("Hello"), DocumentContent(...), TextContent(
 
 → Event with payloads (in order):
     Conversational { role: USER, content: { text: "Hello" } }
-    Blob { "blobType": "camunda.messageContent", "version": 1, "content": {"type": "document", ...} }
+    Blob { "blobType": "camunda.messageContent", "version": 2, "content": {"type": "document", ...} }
     Conversational { role: USER, content: { text: "more" } }
-    Blob { "blobType": "camunda.messageMetadata", "version": 1, "metadata": {"userId": "u1"} }
+    Blob { "blobType": "camunda.messageMetadata", "version": 2, "metadata": {"userId": "u1"} }
 ```
 Content items are emitted in their original order — `TextContent` becomes conversational, non-text becomes blob, interleaved as they appear. Metadata is appended as a separate blob envelope. `UserMessage.name` is preserved in the metadata blob envelope's `properties` section.
 
@@ -123,8 +123,8 @@ AssistantMessage { content: [TextContent("Here's the result")], toolCalls: [Tool
 
 → Event with payloads:
     Conversational { role: ASSISTANT, content: { text: "Here's the result" } }
-    Blob { "blobType": "camunda.toolCalls", "version": 1, "toolCalls": [{...}] }
-    Blob { "blobType": "camunda.messageMetadata", "version": 1, "metadata": {...} }
+    Blob { "blobType": "camunda.toolCalls", "version": 2, "toolCalls": [{...}] }
+    Blob { "blobType": "camunda.messageMetadata", "version": 2, "metadata": {...} }
 ```
 Edge case: if AssistantMessage has only toolCalls and no text content, only the toolCalls blob is created (no conversational payload). The deserializer detects this by the `camunda.toolCalls` blob type.
 
@@ -134,8 +134,8 @@ ToolCallResultMessage { results: [ToolCallResult(id="1", content="Found 3 items"
 
 → Event with payloads:
     Conversational { role: TOOL, content: { text: "Found 3 items\nData retrieved" } }
-    Blob { "blobType": "camunda.toolCallResults", "version": 1, "results": [{...}, {...}] }
-    Blob { "blobType": "camunda.messageMetadata", "version": 1, "metadata": {...} }
+    Blob { "blobType": "camunda.toolCallResults", "version": 2, "results": [{...}, {...}] }
+    Blob { "blobType": "camunda.messageMetadata", "version": 2, "metadata": {...} }
 ```
 The conversational TOOL payload contains concatenated text for AWS long-term memory extraction. The blob preserves the full structured result array for exact reconstruction. On read, the blob is authoritative; the conversational text is ignored.
 
@@ -146,7 +146,7 @@ All structured data uses a versioned envelope with `blobType` as discriminator:
 ```json
 {
   "blobType": "camunda.<typeIdentifier>",
-  "version": 1,
+  "version": 2,
   "<dataKey>": { ... }
 }
 ```
@@ -156,6 +156,10 @@ Supported types:
 - `camunda.toolCallResults` (data key: `results`) — `ToolCallResult[]` from ToolCallResultMessage
 - `camunda.messageContent` (data key: `content`) — Non-text `Content` objects (preserves native `type` discriminator)
 - `camunda.messageMetadata` (data key: `metadata`) — Message metadata map (timestamps, framework info, custom properties)
+
+Version 2 marks blobs written by a runtime with the tool call error flag. A `camunda.toolCallResults` blob of version 1
+drops the `toolCallError` key of its results on each load (see
+[ADR 026](../../docs/adr/026-drop-tool-call-error-values-that-are-no-flag.md)).
 
 The envelope design provides: unified approach for all non-text data, type discrimination via `blobType` checked first during deserialization, independent version evolution per blob type, and support for nested discriminators (e.g., Content's `@JsonTypeInfo(property="type")` is preserved inside the envelope).
 

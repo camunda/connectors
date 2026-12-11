@@ -21,14 +21,15 @@ import io.camunda.connector.document.jackson.deserializer.DeserializationUtil;
 import java.io.UncheckedIOException;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Migrates a persisted {@code agentContext} JSON tree to {@link
- * AgentContext#CURRENT_SCHEMA_VERSION} before it is bound, dispatching by schema version to a named
- * migration step per version gap: unversioned to 1 lifts the flat tool call result content, 1 to 2
- * leaves the tree unchanged. Also exposes {@link ToolCallResultUpcaster}, the raw-JSON upcast
- * helper of the unversioned-to-1 step, reused by the Camunda document store payload
- * (self-describing with its own {@code schemaVersion}, migrated step by step the same way).
+ * Migrates an {@code agentContext} JSON tree to {@link AgentContext#CURRENT_SCHEMA_VERSION} before
+ * it is bound, dispatching by schema version to a named migration step per version gap: unversioned
+ * to 1 lifts the flat tool call result content, 1 to 2 drops the {@code toolCallError} key of the
+ * tool call results. Also exposes {@link ToolCallResultUpcaster}, the raw-JSON helpers of both
+ * steps.
  *
  * <p>Operates on raw {@link JsonNode} trees so the transform runs before object binding.
  */
@@ -41,16 +42,13 @@ public final class AgentContextSchemaMigration {
   private AgentContextSchemaMigration() {}
 
   /**
-   * Reads an {@code agentContext} JSON tree, migrates it step by step if it was persisted before
-   * {@link AgentContext#CURRENT_SCHEMA_VERSION}, stamps the tree's {@code schemaVersion} to current
-   * so the migration is idempotent-safe on every later read/write cycle, then binds the (possibly
-   * migrated) tree via {@code AgentContext}'s builder deserializer.
+   * Reads an {@code agentContext} JSON tree, migrates it step by step if its schema version is
+   * lower than {@link AgentContext#CURRENT_SCHEMA_VERSION}, stamps the tree's {@code schemaVersion}
+   * to current so the migration is idempotent-safe on every later read/write cycle, then binds the
+   * (possibly migrated) tree via {@code AgentContext}'s builder deserializer.
    *
-   * <p>Shared by the request-field deserializer ({@code VersionedAgentContextDeserializer}) and the
-   * backward-compatibility tests, so both exercise the same migration path. Binding via {@code
-   * mapper.treeToValue(..., AgentContext.class)} goes through {@code AgentContext}'s own
-   * {@code @JsonDeserialize} builder, not back through a field-level deserializer, so this does not
-   * recurse.
+   * <p>It binds with {@code mapper.treeToValue(..., AgentContext.class)}, which uses the
+   * {@code @JsonDeserialize} builder of {@code AgentContext} and does not call this method again.
    */
   public static @Nullable AgentContext migrateAndBindAgentContext(
       @Nullable JsonNode agentContextTree, ObjectMapper mapper) throws JsonProcessingException {
@@ -80,15 +78,16 @@ public final class AgentContextSchemaMigration {
    * Dispatches to the migration step for {@code fromVersion}, returning the resulting version. The
    * first step is named after "unversioned" rather than "v0" because {@link
    * AgentContext#UNVERSIONED_SCHEMA_VERSION} means no {@code schemaVersion} field was present at
-   * all (pre-8.9 legacy state), not a deliberate schema version.
+   * all, not a deliberate schema version.
    */
   private static int migrate(int fromVersion, ObjectNode agentContextObject, ObjectMapper mapper) {
     return switch (fromVersion) {
       case AgentContext.UNVERSIONED_SCHEMA_VERSION ->
           migrateUnversionedToV1(agentContextObject, mapper);
       // 1 to 2 adds AgentContext.features and the kind and rejection of a tool call. Each binds to
-      // its empty value when it is missing, so the tree is unchanged.
-      case 1 -> 2;
+      // its empty value when it is missing. The step drops the toolCallError key of the tool call
+      // results.
+      case 1 -> migrateV1ToV2(agentContextObject);
       default ->
           throw new IllegalStateException(
               "No migration registered from schema version %d".formatted(fromVersion));
@@ -106,11 +105,21 @@ public final class AgentContextSchemaMigration {
     return 1;
   }
 
+  /** Drops the {@code toolCallError} key of each tool call result of the conversation messages. */
+  private static int migrateV1ToV2(ObjectNode agentContextObject) {
+    if (agentContextObject.get(FIELD_CONVERSATION) instanceof ObjectNode conversation
+        && conversation.hasNonNull(FIELD_MESSAGES)) {
+      conversation.set(
+          FIELD_MESSAGES,
+          ToolCallResultUpcaster.withoutToolCallErrors(conversation.get(FIELD_MESSAGES)));
+    }
+    return 2;
+  }
+
   /**
-   * Rejects a persisted {@code agentContext} schema version newer than {@link
-   * AgentContext#CURRENT_SCHEMA_VERSION}. A rolled-back or older connector runtime reading state
-   * written by a newer one must fail loud rather than silently binding a shape it doesn't fully
-   * understand and rewriting it under a lower version.
+   * Rejects an {@code agentContext} schema version newer than {@link
+   * AgentContext#CURRENT_SCHEMA_VERSION}, so a tree of a newer shape is never bound and written
+   * again under a lower version.
    */
   private static void rejectIfNewerThanSupported(int schemaVersion) {
     if (schemaVersion > AgentContext.CURRENT_SCHEMA_VERSION) {
@@ -128,12 +137,16 @@ public final class AgentContextSchemaMigration {
 
   /**
    * Lifts the old flat tool-call-result {@code content} value into the current structured {@link
-   * Content} list shape, shared by every persisted root that carries a {@code messages} array: the
-   * in-process {@code agentContext} conversation and the Camunda document store payload.
+   * Content} list shape, and drops the {@code toolCallError} key of version 1 tool call results.
    */
   public static final class ToolCallResultUpcaster {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(ToolCallResultUpcaster.class);
+
     private static final String FIELD_RESULTS = "results";
+    private static final String FIELD_ID = "id";
+    private static final String FIELD_NAME = "name";
+    private static final String FIELD_TOOL_CALL_ERROR = "toolCallError";
     private static final String FIELD_CONTENT = "content";
     private static final String FIELD_ROLE = "role";
     private static final String ROLE_TOOL_CALL_RESULT = "tool_call_result";
@@ -141,10 +154,9 @@ public final class AgentContextSchemaMigration {
     private ToolCallResultUpcaster() {}
 
     /**
-     * Upcasts a persisted messages array in place: for each {@code tool_call_result} message, lifts
-     * every {@code results[*].content} legacy node into the current {@code List<Content>} shape.
-     * Guards defensively against non-array/non-object shapes; a pointer-style conversation
-     * (document) has no {@code messages} node and is left untouched by the caller.
+     * Upcasts a messages array in place: for each {@code tool_call_result} message, lifts every
+     * {@code results[*].content} legacy node into the current {@code List<Content>} shape. A
+     * missing node, or a node that is not an array, is left unchanged.
      */
     public static void upcastMessages(@Nullable JsonNode messagesNode, ObjectMapper mapper) {
       if (messagesNode == null || !messagesNode.isArray()) {
@@ -158,7 +170,57 @@ public final class AgentContextSchemaMigration {
       }
     }
 
-    /** Upcasts a persisted tool-call-results array in place. */
+    /**
+     * Returns a copy of a messages array without the {@code toolCallError} key of each result of
+     * each {@code tool_call_result} message, and logs each drop with the id and the name of the
+     * result but not the value. A node that is not an array is returned unchanged.
+     */
+    public static JsonNode withoutToolCallErrors(JsonNode messagesNode) {
+      if (!messagesNode.isArray()) {
+        return messagesNode;
+      }
+
+      final JsonNode copy = messagesNode.deepCopy();
+      for (JsonNode message : copy) {
+        if (message.isObject() && ROLE_TOOL_CALL_RESULT.equals(message.path(FIELD_ROLE).asText())) {
+          removeToolCallErrorsOfResults(message.get(FIELD_RESULTS));
+        }
+      }
+      return copy;
+    }
+
+    /**
+     * Returns a copy of a results array without the {@code toolCallError} key of each result, and
+     * logs each drop with the id and the name of the result but not the value. A node that is not
+     * an array is returned unchanged.
+     */
+    public static JsonNode withoutToolCallErrorsOfResults(JsonNode resultsNode) {
+      if (!resultsNode.isArray()) {
+        return resultsNode;
+      }
+
+      final JsonNode copy = resultsNode.deepCopy();
+      removeToolCallErrorsOfResults(copy);
+      return copy;
+    }
+
+    private static void removeToolCallErrorsOfResults(@Nullable JsonNode resultsNode) {
+      if (resultsNode == null || !resultsNode.isArray()) {
+        return;
+      }
+
+      for (JsonNode result : resultsNode) {
+        if (result instanceof ObjectNode resultObject
+            && resultObject.remove(FIELD_TOOL_CALL_ERROR) != null) {
+          LOGGER.debug(
+              "Dropped the toolCallError value of the stored tool call result '{}' of tool '{}' because a connector version without the tool call error flag stored it",
+              resultObject.path(FIELD_ID).asText(),
+              resultObject.path(FIELD_NAME).asText());
+        }
+      }
+    }
+
+    /** Upcasts a tool-call-results array in place. */
     private static void upcastToolCallResults(@Nullable JsonNode resultsNode, ObjectMapper mapper) {
       if (resultsNode == null || !resultsNode.isArray()) {
         return;
@@ -199,10 +261,9 @@ public final class AgentContextSchemaMigration {
      *   <li>blank textual -&gt; {@code []}
      *   <li>non-blank textual -&gt; a single {@link TextContent}
      *   <li>a document reference -&gt; a single {@link DocumentContent}
-     *   <li>anything else (object, array — including a legacy gateway {@code List<McpContent>}
-     *       whose elements happen to share {@code text}/{@code object}/{@code document} type
-     *       discriminators with domain {@link Content} — number, or boolean) -&gt; a single {@link
-     *       ObjectContent} wrapping the whole node, opaque and unsplit
+     *   <li>anything else (object, array, number or boolean) -&gt; a single {@link ObjectContent}
+     *       wrapping the whole node, opaque and unsplit, also when the elements of an array have
+     *       the type discriminators of {@link Content}
      * </ul>
      */
     private static List<Content> liftLegacyContent(@Nullable JsonNode node, ObjectMapper mapper) {

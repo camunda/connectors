@@ -7,14 +7,17 @@
 package io.camunda.connector.agenticai.aiagent.model.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.exc.MismatchedInputException;
+import java.math.BigInteger;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 
@@ -131,13 +134,56 @@ class ToolCallResultTest {
     assertThat(result.properties()).isEqualTo(Map.of("error", true));
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"\"boom\"", "\"yes\"", "\"1\"", "\"\"", "{\"a\":1}", "1.5", "[true]", "[1,2]"})
+  void aToolCallErrorValueThatIsNoFlagIsDropped(String value) throws Exception {
+    String json = "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":" + value + "}";
+
+    ToolCallResult result = objectMapper.readValue(json, ToolCallResult.class);
+
+    assertThat(result.error()).isFalse();
+    assertThat(result.properties()).isEmpty();
+    JSONAssert.assertEquals(
+        "{\"id\":\"call-1\",\"content\":\"x\"}",
+        objectMapper.writeValueAsString(result),
+        JSONCompareMode.STRICT);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"true", "\"true\"", "\"TRUE\"", "\" true \"", "1", "2"})
+  void aToolCallErrorValueThatReadsAsTrueFlagsTheResult(String value) throws Exception {
+    ToolCallResult result =
+        objectMapper.readValue(
+            "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":" + value + "}",
+            ToolCallResult.class);
+
+    assertThat(result.error()).isTrue();
+    assertThat(result.properties()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"false", "\"false\"", "\"False\"", "\" false \"", "0", "null"})
+  void aToolCallErrorValueThatReadsAsFalseLeavesTheResultUnflagged(String value) throws Exception {
+    ToolCallResult result =
+        objectMapper.readValue(
+            "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":" + value + "}",
+            ToolCallResult.class);
+
+    assertThat(result.error()).isFalse();
+    assertThat(result.properties()).isEmpty();
+  }
+
   @Test
-  void aToolCallErrorValueThatIsNoBooleanFailsTheLoad() {
-    assertThatThrownBy(() ->
-            objectMapper.readValue(
-                "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":\"boom\"}",
-                ToolCallResult.class))
-        .isInstanceOf(MismatchedInputException.class);
+  void aFlaggedResultDropsTheToolCallErrorEntryOfItsProperties() {
+    ToolCallResult result =
+        ToolCallResult.builder()
+            .id("call-1")
+            .error(true)
+            .properties(Map.of("toolCallError", "boom", "custom", "value"))
+            .build();
+
+    assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
   }
 
   @Test
@@ -264,5 +310,59 @@ class ToolCallResultTest {
     // then
     assertThat(deserialized.completedAt())
         .isEqualTo(OffsetDateTime.parse("2026-07-02T11:55:00.522622+02:00"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"true", "\"true\"", "1"})
+  void aBuiltToolCallErrorEntryThatReadsAsTrueFlagsTheResultAndEqualsItsRoundTrip(String value)
+      throws Exception {
+    Object entry = objectMapper.readValue(value, Object.class);
+
+    ToolCallResult result =
+        ToolCallResult.builder().id("call-1").properties(Map.of("toolCallError", entry)).build();
+
+    assertThat(result.error()).isTrue();
+    assertThat(result.properties()).isEmpty();
+    assertThat(
+            objectMapper.readValue(objectMapper.writeValueAsString(result), ToolCallResult.class))
+        .isEqualTo(result);
+  }
+
+  @Test
+  void aBuiltToolCallErrorEntryThatReadsAsFalseIsDroppedAndEqualsItsRoundTrip() throws Exception {
+    ToolCallResult result =
+        ToolCallResult.builder().id("call-1").properties(Map.of("toolCallError", "false")).build();
+
+    assertThat(result.error()).isFalse();
+    assertThat(result.properties()).isEmpty();
+    assertThat(
+            objectMapper.readValue(objectMapper.writeValueAsString(result), ToolCallResult.class))
+        .isEqualTo(result);
+  }
+
+  @Test
+  void aBuiltToolCallErrorEntryThatIsNoFlagIsDroppedAndEqualsItsRoundTrip() throws Exception {
+    ToolCallResult result =
+        ToolCallResult.builder().id("call-1").properties(Map.of("toolCallError", "boom")).build();
+
+    assertThat(result.error()).isFalse();
+    assertThat(result.properties()).isEmpty();
+    assertThat(
+            objectMapper.readValue(objectMapper.writeValueAsString(result), ToolCallResult.class))
+        .isEqualTo(result);
+  }
+
+  @ParameterizedTest
+  @MethodSource("integersOfEachType")
+  void aBuiltIntegerToolCallErrorEntryOfEachTypeFlagsTheResult(Object entry) {
+    ToolCallResult result =
+        ToolCallResult.builder().id("call-1").properties(Map.of("toolCallError", entry)).build();
+
+    assertThat(result.error()).isTrue();
+    assertThat(result.properties()).isEmpty();
+  }
+
+  static Stream<Object> integersOfEachType() {
+    return Stream.of((byte) 1, (short) 1, 1, 1L, BigInteger.ONE);
   }
 }

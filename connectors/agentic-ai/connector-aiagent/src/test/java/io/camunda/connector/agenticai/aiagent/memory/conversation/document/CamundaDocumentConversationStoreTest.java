@@ -349,6 +349,49 @@ class CamundaDocumentConversationStoreTest {
   }
 
   @Test
+  void dropsTheToolCallErrorOfAResultInAVersion1DocumentPayload() throws Exception {
+    final String version1DocumentJson =
+        """
+        {
+          "schemaVersion": 1,
+          "messages": [
+            {
+              "role": "tool_call_result",
+              "id": "00000000-0000-7000-8000-000000000002",
+              "results": [
+                {
+                  "id": "1",
+                  "name": "t",
+                  "content": [{"type": "text", "text": "hello"}],
+                  "toolCallError": true
+                }
+              ]
+            }
+          ]
+        }
+        """;
+
+    final var document = mock(Document.class);
+    when(document.asInputStream())
+        .thenReturn(
+            new ByteArrayInputStream(version1DocumentJson.getBytes(StandardCharsets.UTF_8)));
+    final var agentContext =
+        AgentContext.empty()
+            .withConversation(
+                CamundaDocumentConversationContext.builder("test-conversation")
+                    .document(document)
+                    .build());
+
+    try (var session = store.createSession(executionContext, agentContext)) {
+      var loadResult = session.loadMessages(agentContext);
+
+      var result = ((ToolCallResultMessage) loadResult.messages().getFirst()).results().getFirst();
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEmpty();
+    }
+  }
+
+  @Test
   void loadsAVersion2DocumentPayload() throws Exception {
     final String version2DocumentJson =
         """
