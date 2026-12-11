@@ -27,14 +27,12 @@ public class McpClientOperationDefinitions {
    * Creates an instance of McpClientOperation to call a specific tool
    *
    * @param toolName the tool to be called
-   * @param toolArguments the arguments for the tool call
+   * @param toolArguments the arguments for the tool call, treated as empty when null
    * @return McpClientOperation instance for calling the specified tool with the provided arguments
    */
   public static McpClientOperation callTool(String toolName, Map<String, Object> toolArguments) {
     return McpClientOperation.of(
         McpClientOperation.McpMethod.CALL_TOOL.methodName(),
-        Map.of(
-            "name", toolName,
-            "arguments", toolArguments));
+        Map.of("name", toolName, "arguments", toolArguments != null ? toolArguments : Map.of()));
   }
 }
