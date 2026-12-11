@@ -9,6 +9,7 @@ package io.camunda.connector.embeddingstore;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
@@ -20,6 +21,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+import com.azure.core.client.traits.KeyCredentialTrait;
+import com.azure.core.client.traits.TokenCredentialTrait;
+import com.azure.core.credential.AzureKeyCredential;
+import com.azure.core.credential.KeyCredential;
 import com.azure.core.credential.TokenCredential;
 import com.azure.cosmos.models.CosmosVectorDataType;
 import com.azure.cosmos.models.CosmosVectorDistanceFunction;
@@ -28,6 +33,8 @@ import com.azure.cosmos.models.CosmosVectorIndexType;
 import com.azure.cosmos.models.IncludedPath;
 import com.azure.cosmos.models.IndexingMode;
 import com.azure.cosmos.models.IndexingPolicy;
+import com.azure.identity.ClientSecretCredential;
+import com.azure.search.documents.SearchClientBuilder;
 import com.azure.search.documents.indexes.SearchIndexClient;
 import com.azure.search.documents.indexes.SearchIndexClientBuilder;
 import com.azure.search.documents.indexes.models.SearchIndex;
@@ -42,6 +49,7 @@ import io.camunda.connector.model.embedding.vector.store.AzureAuthentication;
 import io.camunda.connector.model.embedding.vector.store.AzureCosmosDbNoSqlVectorStore;
 import io.camunda.connector.model.operation.EmbedDocumentOperation;
 import io.camunda.connector.model.operation.RetrieveDocumentOperation;
+import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -232,6 +240,46 @@ class AzureVectorStoreFactoryTest {
       verify(indexClient, times(2)).createOrUpdateIndex(indexes.capture());
       assertThat(indexes.getAllValues().get(1).toJsonString())
           .isEqualTo(indexes.getAllValues().get(0).toJsonString());
+    }
+
+    @Test
+    void passesTheApiKeyToTheSearchAndIndexClients() {
+      for (var builder :
+          retrieveStoreClientBuilders(
+              new AzureAuthentication.AzureApiKeyAuthentication("api-key"))) {
+        verify((KeyCredentialTrait<?>) builder)
+            .credential(
+                argThat((KeyCredential key) ->
+                    key instanceof AzureKeyCredential azureKey
+                        && azureKey.getKey().equals("api-key")));
+        verify((TokenCredentialTrait<?>) builder, never()).credential(any(TokenCredential.class));
+      }
+    }
+
+    @Test
+    void passesTheTokenCredentialToTheSearchAndIndexClients() {
+      for (var builder :
+          retrieveStoreClientBuilders(
+              new AzureAuthentication.AzureClientCredentialsAuthentication(
+                  "client-id", "client-secret", "tenant-id", null))) {
+        verify((TokenCredentialTrait<?>) builder).credential(any(ClientSecretCredential.class));
+        verify((KeyCredentialTrait<?>) builder, never()).credential(any(KeyCredential.class));
+      }
+    }
+
+    private List<Object> retrieveStoreClientBuilders(AzureAuthentication authentication) {
+      try (var searchBuilders =
+              mockConstruction(
+                  SearchClientBuilder.class, withSettings().defaultAnswer(Answers.RETURNS_SELF));
+          var indexBuilders =
+              mockConstruction(
+                  SearchIndexClientBuilder.class,
+                  withSettings().defaultAnswer(Answers.RETURNS_SELF))) {
+        factory.createAiSearchVectorStore(
+            aiSearchVectorStore(authentication), model, mock(RetrieveDocumentOperation.class));
+        return List.of(
+            searchBuilders.constructed().getLast(), indexBuilders.constructed().getLast());
+      }
     }
 
     private static AzureAiSearchVectorStore aiSearchVectorStore(
