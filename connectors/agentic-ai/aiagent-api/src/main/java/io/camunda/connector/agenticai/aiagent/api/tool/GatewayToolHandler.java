@@ -84,8 +84,8 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
 
   /**
    * Extracts {@link Document} instances from a tool call result managed by this handler. The {@code
-   * toolCallResult.content()} has the shape that {@link #transformToolCallResults} returns
-   * (typically a typed domain object).
+   * toolCallResult.content()} is typically the shape that {@link #transformToolCallResults} returns
+   * (a typed domain object), but can be any other value, such as the text of a cancelled call.
    *
    * <p>Applies only to agent instances without the {@code documents} feature.
    *
