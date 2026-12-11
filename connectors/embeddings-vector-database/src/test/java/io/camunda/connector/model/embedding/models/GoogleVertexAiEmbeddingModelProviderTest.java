@@ -14,6 +14,8 @@ import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Import;
@@ -66,6 +68,34 @@ class GoogleVertexAiEmbeddingModelProviderTest {
     final var provider = createProviderWithServiceAccountCredentials();
     final var violations = validator.validate(provider);
     assertThat(violations).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"us-central1", "europe-west4", "global", "Global", "US", "EU", "UPPER"})
+  void validationShouldSucceed_WhenRegionIsHostLabel(String region) {
+    final var provider = createProviderWithRegion(region);
+    assertThat(validator.validate(provider)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"10.0.0.5:8443/x#", "x@10.0.0.5", "a.b", ""})
+  void validationShouldFail_WhenRegionIsNotHostLabel(String region) {
+    final var provider = createProviderWithRegion(region);
+    assertThat(validator.validate(provider))
+        .extracting(v -> v.getPropertyPath().toString())
+        .contains("googleVertexAi.region");
+  }
+
+  private GoogleVertexAiEmbeddingModelProvider createProviderWithRegion(String region) {
+    return new GoogleVertexAiEmbeddingModelProvider(
+        new GoogleVertexAiEmbeddingModelProvider.Configuration(
+            "my-project-id",
+            region,
+            new GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication("{}"),
+            "embedding-model",
+            768,
+            "google",
+            3));
   }
 
   private GoogleVertexAiEmbeddingModelProvider createProviderWithDefaultCredentials() {
