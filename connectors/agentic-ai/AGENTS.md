@@ -99,7 +99,6 @@ conversation and turn types (everything else below).
 
 High-frequency traps (detail behind each link):
 
-<<<<<<< HEAD
 - **Job supersession / `NOT_FOUND`**: a completing tool creates a new job; the stale in-flight job may be rejected.
   The AI Agent connectors (v1 and v2, both flavors) opt into job leasing (`@OutboundConnector(withLease = true)`), so
   completion is fenced against a superseded activation; `CamundaAgentInstanceClient` forwards the lease token via
@@ -122,9 +121,6 @@ High-frequency traps (detail behind each link):
   bubble up to the AHSP scope. `ai-agent.md` §8.
 - **Events have `id = null`**: tool-call results without an id are event results, partitioned from real tool results.
   `ai-agent.md` §11.
-- **Gateway `transformToolCallResults` must carry `completedAt` forward**: MCP/A2A handlers rebuild a
-  new `ToolCallResult` when unwrapping the gateway envelope; unlike `elementId`, `completedAt` has no
-  fallback resolution and is silently dropped if not copied explicitly. `ai-agent.md` §19, §23.
 - **`Message.id()` is randomly generated per construction, not deterministic**: two freshly built
   messages with identical content have *different* ids. Stability only holds once a message has
   been persisted and reloaded (or the exact same instance is reused) — tests that independently
@@ -150,51 +146,6 @@ suite will enforce (epic #7537):
 - **SPIs are plug-in points.** Add an LLM provider, system-prompt contributor, conversation store, or
   gateway tool by implementing the SPI and registering a bean. See
   [§25](docs/reference/ai-agent.md#25-extension-playbooks).
-=======
-- **Job supersession / `NOT_FOUND`**: a completing tool creates a new job, so a stale in-flight job may be rejected.
-  An agent instance update for an inactive job fails with the non-retryable `AGENT_INSTANCE_SUPERSEDED`.
-  [`agentic-loop.md`](docs/architecture/agentic-loop.md#concurrency-challenges--race-conditions),
-  [`agent-instance.md`](connector-aiagent/docs/agent-instance.md).
-- **Deferred completion reports the arrived results**: with incomplete results the worker completes without an LLM call,
-  after it reports the arrived results to agent instance history (ADR 011).
-  [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete).
-- **Write-ahead, pointer-based store contract**: never overwrite what the current `AgentContext` pointer references.
-  [`conversation-store-spi.md`](aiagent-api/docs/conversation-store-spi.md#storage-contract).
-- **Sub-process config frozen at AHSP entry**: config and migration changes don't reach a running instance (the Task
-  flavor re-evaluates per iteration). [`process-instance-migration.md`](connector-aiagent/docs/process-instance-migration.md).
-- **Migration blocked cases**: removing or renaming tools and adding or removing gateway tools fails.
-  [`process-instance-migration.md`](connector-aiagent/docs/process-instance-migration.md).
-- **`toolCallResult = ""` scoping trick**: the empty default keeps the variable local to the tool element.
-  [`agentic-loop.md`](docs/architecture/agentic-loop.md#job-completion--the-heart-of-the-distributed-loop).
-- **Events have `id = null`**: tool-call results without an id are event results.
-  [`agentic-loop.md`](docs/architecture/agentic-loop.md#event-handling).
-- **Agent instance features gate behavior per instance**: never add one to an existing context. Resolve
-  `AgentContext.documentHandling()` (`Untracked` or `Tracked`) as
-  [Decide a mode once per step](docs/implementation-rules.md#code-design) says. Gate a new public format or persisted
-  state on an agent instance feature and keep the legacy path covered by `LegacyDocumentConversationTest`; tool call admission is the
-  one exception. [`data-model.md`](aiagent-model/docs/data-model.md), [ADR 016](docs/adr/016-runtime-tools.md),
-  [ADR 018](docs/adr/018-document-flow.md).
-- **Tool calls are admitted once, for every agent instance**: `ToolCallAdmission` sets `ToolCall.kind` and
-  `ToolCall.rejection`; nothing computes them again, every conversation store keeps both, and a rejected call is never
-  executed. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
-  [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [ADR 016](docs/adr/016-runtime-tools.md).
-- **Documents are persisted as references and expanded for the model**: a `Tracked` instance stores document blocks
-  that `DocumentExpander` expands after the window, and accepts only Camunda documents. A provider never receives an
-  `AgentDocumentContent`: every provider content converter fails with `UnexpandedAgentDocumentException` on one. Name
-  new document types per [document type naming](aiagent-model/docs/data-model.md#document-type-naming). Details:
-  [`data-model.md`](aiagent-model/docs/data-model.md),
-  [`extension-points.md`](docs/architecture/extension-points.md#document-extraction-from-tool-call-results),
-  [`conversation-memory.md`](connector-aiagent/docs/conversation-memory.md#agentconversation-conversationsnapshot--messagewindowfilter),
-  [`agent-instance.md`](connector-aiagent/docs/agent-instance.md#conversation-history-items),
-  [ADR 018](docs/adr/018-document-flow.md).
-- **`Message.id()` is random per construction**: two freshly built messages with equal content always have different
-  ids, so a test that compares an independently built expected message fails on `id`. A persisted and reloaded message
-  keeps its own id.
-  [`data-model.md`](aiagent-model/docs/data-model.md#message-identity), [ADR 012](docs/adr/012-stable-self-generated-message-ids.md).
-- **Map and set order of `@AgenticAiRecord` builders differs between JVMs**: no hash, id or value compared across
-  runs may depend on it; its Javadoc has the rules. `AgentConfiguration.fingerprint()` sorts the keys of every map
-  at any depth with `SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS` ([`agent-instance.md`](connector-aiagent/docs/agent-instance.md#conversation-history-items)).
->>>>>>> 9a8436b (refactor(agentic-ai): keep completedAt and properties of gateway tool call results without handler code (#10827))
 
 ## Working in this module
 
