@@ -11,6 +11,8 @@ import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SchemaRegistryConfig;
 import com.networknt.schema.SpecificationVersion;
+import com.networknt.schema.keyword.KeywordType;
+import com.networknt.schema.path.NodePath;
 import com.networknt.schema.path.PathType;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -79,7 +81,9 @@ final class CompiledJsonSchema {
    * the {@code null} object entries that it reported, and the problems of this second run count. So
    * a {@code null} for an optional parameter is no problem, a {@code null} that the schema allows
    * stays, and a {@code null} for a required parameter that does not allow it is a missing required
-   * property. The omission does not look into the alternatives of {@code anyOf}, {@code oneOf} or
+   * property. A {@code null} that the check also reports as a forbidden additional property of its
+   * object, or as a property name that {@code propertyNames} does not allow, stays, so it remains a
+   * problem. The omission does not look into the alternatives of {@code anyOf}, {@code oneOf} or
    * {@code allOf}: it also removes a {@code null} that only a failing alternative reports, so a
    * {@code null} that another alternative allows for a required parameter is a missing required
    * property. The arguments do not change.
@@ -123,11 +127,22 @@ final class CompiledJsonSchema {
     for (final var error : errors) {
       final var location = error.getInstanceLocation();
       if (error.getInstanceNode().isNull()
-          && arguments.at(location.getParent().toString()) instanceof ObjectNode object) {
+          && arguments.at(location.getParent().toString()) instanceof ObjectNode object
+          && !isForbiddenProperty(location, errors)) {
         removed |= object.remove(location.getName(location.getNameCount() - 1)) != null;
       }
     }
     return removed;
+  }
+
+  private static boolean isForbiddenProperty(NodePath location, List<Error> errors) {
+    final var name = location.getName(location.getNameCount() - 1);
+    return errors.stream()
+        .anyMatch(error ->
+            (KeywordType.ADDITIONAL_PROPERTIES.getValue().equals(error.getKeyword())
+                    || KeywordType.PROPERTY_NAMES.getValue().equals(error.getKeyword()))
+                && location.getParent().equals(error.getInstanceLocation())
+                && name.equals(error.getProperty()));
   }
 
   /** The path of the problem, such as {@code report.files[1]}, empty for the arguments object. */
