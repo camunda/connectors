@@ -14,14 +14,10 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import io.camunda.connector.agenticai.aiagent.model.request.v1.shared.GoogleCloudRegion;
 import io.camunda.connector.agenticai.aiagent.model.request.v1.shared.HttpUrl;
 import io.camunda.connector.agenticai.aiagent.model.request.v1.shared.TimeoutConfiguration;
 import io.camunda.connector.agenticai.aiagent.util.ConnectorUtils;
-<<<<<<< HEAD:connectors/agentic-ai/connector-agentic-ai/src/main/java/io/camunda/connector/agenticai/aiagent/model/request/v2/GeminiChatModelConfiguration.java
-=======
-import io.camunda.connector.agenticai.common.validation.GoogleCloudRegion;
-import io.camunda.connector.agenticai.common.validation.HttpUrl;
->>>>>>> e3cdd2be (fix: constrain the Vertex AI region to a host label (#11376)):connectors/agentic-ai/connector-aiagent/src/main/java/io/camunda/connector/agenticai/aiagent/request/v2/GeminiChatModelConfiguration.java
 import io.camunda.connector.generator.java.annotation.FeelMode;
 import io.camunda.connector.generator.java.annotation.TemplateDiscriminatorProperty;
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
