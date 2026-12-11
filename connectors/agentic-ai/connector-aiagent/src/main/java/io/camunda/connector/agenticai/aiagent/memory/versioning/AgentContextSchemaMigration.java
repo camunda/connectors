@@ -89,7 +89,8 @@ public final class AgentContextSchemaMigration {
       case AgentContext.UNVERSIONED_SCHEMA_VERSION ->
           migrateUnversionedToV1(agentContextObject, mapper);
       // 1 to 2 adds AgentContext.features and the kind and rejection of a tool call. Each binds to
-      // its empty value when it is missing.
+      // its empty value when it is missing. The step drops the toolCallError key of the stored
+      // tool call results.
       case 1 -> migrateV1ToV2(agentContextObject);
       default ->
           throw new IllegalStateException(
@@ -142,8 +143,9 @@ public final class AgentContextSchemaMigration {
 
   /**
    * Lifts the old flat tool-call-result {@code content} value into the current structured {@link
-   * Content} list shape, shared by every persisted root that carries a {@code messages} array: the
-   * in-process {@code agentContext} conversation and the Camunda document store payload.
+   * Content} list shape, and drops the {@code toolCallError} key of version 1 tool call results.
+   * Shared by every persisted root that carries tool call results: the in-process {@code
+   * agentContext} conversation, the Camunda document store payload and the AWS AgentCore blob.
    */
   public static final class ToolCallResultUpcaster {
 
