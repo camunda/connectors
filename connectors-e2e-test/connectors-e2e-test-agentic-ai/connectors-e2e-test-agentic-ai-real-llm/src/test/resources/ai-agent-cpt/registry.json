@@ -82,6 +82,17 @@
       "ci": true
     },
     {
+      "id": "bedrock-document-tools",
+      "name": "Bedrock document tool-result CPT",
+      "providerGroup": "bedrock",
+      "groups": ["document-tool-results"],
+      "testClasses": "",
+      "buildBundle": false,
+      "mavenProjects": "connectors-e2e-test/connectors-e2e-test-agentic-ai/connectors-e2e-test-agentic-ai-real-llm",
+      "credentialProfiles": ["bedrock-provider", "bedrock-documents"],
+      "ci": true
+    },
+    {
       "id": "openai-documents",
       "name": "OpenAI document capability CPT",
       "providerGroup": "openai",
