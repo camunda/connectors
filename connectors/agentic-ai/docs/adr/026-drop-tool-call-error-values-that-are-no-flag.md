@@ -36,7 +36,7 @@ that does not turn data stored by 8.10 into a flag.
 
 1. Keep failing the load of a non-boolean value, with a clear message.
 2. Keep a non-boolean value in `properties` under the key `toolCallError`, as 8.10 did.
-3. Drop a value that is no flag, with a warning, and drop the key of a result that 8.10 stored.
+3. Drop a value that is no flag, with a debug log, and drop the key of a result that 8.10 stored.
 
 ## Decision Outcome
 
@@ -60,7 +60,7 @@ follows:
 * An integer is `true` when it is not zero.
 * A string is `true` for `true`, `True` or `TRUE` and `false` for `false`, `False` or `FALSE`, after trimming.
 * `null` reads as not flagged.
-* Any other value is dropped and the result is not flagged. The agent logs a warning with the id and name of the result,
+* Any other value is dropped and the result is not flagged. The agent logs it at debug level with the id and name of the result,
   not the value. This includes the empty string, `"null"`, `"1"`, `"yes"`, a decimal number, an object and a list.
 
 No result keeps the key in `properties`, so a result writes the key only as `toolCallError: true`.
@@ -68,7 +68,7 @@ No result keeps the key in `properties`, so a result writes the key only as `too
 ### D2: State that 8.10 stored
 
 Each persisted root drops the key `toolCallError` of each stored tool call result, whatever its value, when its version
-says that a runtime without the flag wrote it, and logs a warning with the id and name of the result:
+says that a runtime without the flag wrote it, and logs it at debug level with the id and name of the result:
 
 * The agent context of the in-process store and the Camunda document payload drop it when they migrate from schema
   version 1 to 2. A version 2 root without the flag comes only from an 8.11 alpha, and an upgrade from an alpha is not
@@ -81,9 +81,9 @@ says that a runtime without the flag wrote it, and logs a warning with the id an
 * A `toolCallError` value that is no flag loads, in a new process tool result and in state that 8.10 or 8.11 stored. The
   result is unflagged and has no `toolCallError` entry in `properties`.
 * A result that 8.10 stored is unflagged, also when its value reads as a flag.
-* The load no longer fails on a value that is no flag, so a misspelled flag is reported only by a warning.
+* The load no longer fails on a value that is no flag, so a misspelled flag is reported only by a debug log.
 * An 8.10 runtime rejects an AgentCore blob of version 2, as it rejects the agent context of schema version 2.
-* The warning for an AgentCore conversation that 8.10 stored repeats on each load, because the store reads the old blob
+* The debug log for an AgentCore conversation that 8.10 stored repeats on each load, because the store reads the old blob
   again.
 
 ## Follow-up

@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  * toolCallError}, only when it is true. A {@code toolCallError} value, read from JSON or set as an
  * entry of {@code properties}, flags the result when it reads as true (see {@link
  * ToolCallResult#asToolCallErrorFlag}). The result never keeps it in {@code properties}: a value
- * that does not read as a flag is dropped with a warning.
+ * that does not read as a flag is dropped and logged at debug level.
  *
  * <p>In JSON, {@code content} is a list of {@link Content} blocks, and the entries of {@code
  * properties} are top-level fields.
