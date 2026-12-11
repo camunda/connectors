@@ -107,11 +107,20 @@ The existing owner is the class that already holds the responsibility.
 
 ## Surgical changes
 
-Change only what the issue or the request needs. Clean up only your own changes.
+Change only what the issue or the request needs. Clean up only your own changes and the classes that
+the change already edits.
 
-- Do not improve adjacent code, comments or formatting. A small correction (a typo, a stale name, a
-  wrong sentence) in a file that the change already edits is allowed.
-- Do not refactor code that works. Ask the user before each refactor, also a small one.
+- In a class that the change already edits, you can also fix its Javadoc, its comments, and code that
+  breaks the rules in this document. A code fix needs tests that cover the changed lines and pass before
+  and after the fix. It keeps the behavior and the public signatures. Put the cleanup in a separate
+  commit.
+- When the PR has a label that starts with `backport`, for example `backport stable/8.10`, clean up
+  only Javadoc and comments. A backport applies the
+  whole PR to each release branch.
+- Do not improve code, comments or formatting in other classes. A small correction (a typo, a stale
+  name, a wrong sentence) in a file that the change already edits is allowed.
+- Do not refactor code that works. Ask the user before each refactor, also a small one. Only a cleanup
+  that adds a type, moves a method to another class or changes a public signature is a refactor.
 - Tell about dead code that is not related to your change. Do not remove it unless you get a request.
 - Remove the variables and functions that your change made unused.
 - When the change leaves related code redundant or inconsistent, name it in the plan or the PR description
@@ -145,6 +154,17 @@ effects. A good name does not replace a Javadoc that the rules below require.
 - Do not use the internals or the decision history of a different package or module to justify a
   precondition. When a reader must read a caller across that boundary to understand a precondition,
   document the coupling in an ADR or a reference doc, not in the Javadoc.
+- A Javadoc does not name the callers or the consumers of its code, or where other code stores or
+  uses the result. Examples: "used by", "shared by", "called after", "mirrors", "the AWS AgentCore
+  blob". Callers change without a change to the contract. A class of one provider can name its own
+  provider.
+- As an exception to the rule above, the Javadoc of an extension point (an SPI in `aiagent-api` or a
+  bean that extension developers can replace) can state when the agent calls a method, for which
+  agent instances, and in which order relative to the other methods of the same extension point. An
+  implementation must follow these triggers, so they are part of the contract.
+- When a claim holds only on some paths, state the contract that holds on all paths, for example
+  "any value", instead of a list of the paths. This does not remove the exceptions: name each
+  exception and the input that causes it.
 - A Javadoc describes the code as it is. It does not tell about a change or an intent. Do not write
   a sentence that tells about a change, for example with "now", "no longer", "the new behavior",
   "previously", "replaces", "after this change", "for the time being" or "until". Judge the sentence,
@@ -159,8 +179,9 @@ effects. A good name does not replace a Javadoc that the rules below require.
   affected Javadoc (including the method and its class) and current-state reference documentation that
   names the method. This also applies to a later commit in the same PR. Merged ADRs and historical
   migration entries retain their historical descriptions.
-- In a review, flag a Javadoc or comment that tells about a change, that claims behavior that the code
-  does not have, or that does not agree with the code or the docs.
+- In a review, flag a Javadoc or comment that tells about a change, that names its callers outside
+  the triggers of an extension point, that claims behavior that the code does not have, or that does
+  not agree with the code or the docs.
 
 ## Domain rules
 
@@ -256,8 +277,9 @@ that caused it.
 ## Code design
 
 Make new code agree with the [target architecture](target-architecture.md). These rules are not from
-past findings. They and the target apply to new code. Existing code moves to them only in dedicated issues,
-never as a side effect of a different change.
+past findings. They and the target apply to new code. Existing code moves to them in dedicated issues,
+or as cleanup in a class that a change already edits, by the rules of
+[Surgical changes](#surgical-changes).
 
 Write code in a functional style. A function gets its inputs as arguments and gives its result as the
 return value. Values are immutable. A sealed type shows each possible outcome, so the caller must
