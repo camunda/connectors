@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.camunda.connector.agenticai.mcp.client.model.McpClientOperation.McpMethod;
+import io.camunda.connector.agenticai.mcp.client.model.McpConnectorModeConfiguration.StandaloneModeConfiguration;
 import io.camunda.connector.agenticai.mcp.client.model.McpConnectorModeConfiguration.ToolModeConfiguration;
 import io.camunda.connector.agenticai.mcp.client.model.McpRemoteClientTransportConfiguration.SseHttpMcpRemoteClientTransportConfiguration;
 import io.camunda.connector.agenticai.mcp.client.model.McpRemoteClientTransportConfiguration.StreamableHttpMcpRemoteClientTransportConfiguration;
@@ -160,6 +161,57 @@ class McpRemoteClientRequestV0CompatTest {
     assertThat(request.data().transport())
         .isInstanceOf(StreamableHttpMcpRemoteClientTransportConfiguration.class);
     assertThat(request.data().options().clientCache()).isFalse();
+  }
+
+  @Test
+  void keepsStandaloneModeFiltersWhenV0ToolsAreAlsoSet() {
+    final var request =
+        bind(
+            """
+            {
+              "data": {
+                "transport": { "type": "http", "http": { "url": "http://localhost:1234/mcp" } },
+                "connectorMode": {
+                  "type": "standalone",
+                  "operation": { "type": "tools/list" },
+                  "standaloneModeFilters": { "tools": { "included": ["fromMode"] } }
+                },
+                "tools": { "included": ["legacy"] }
+              }
+            }
+            """);
+
+    assertThat(request.data().connectorMode())
+        .isInstanceOfSatisfying(
+            StandaloneModeConfiguration.class,
+            standalone ->
+                assertThat(standalone.standaloneModeFilters().tools().included())
+                    .containsExactly("fromMode"));
+  }
+
+  @Test
+  void appliesV0ToolsToStandaloneModeWithoutFilters() {
+    final var request =
+        bind(
+            """
+            {
+              "data": {
+                "transport": { "type": "http", "http": { "url": "http://localhost:1234/mcp" } },
+                "connectorMode": {
+                  "type": "standalone",
+                  "operation": { "type": "tools/list" }
+                },
+                "tools": { "included": ["legacy"] }
+              }
+            }
+            """);
+
+    assertThat(request.data().connectorMode())
+        .isInstanceOfSatisfying(
+            StandaloneModeConfiguration.class,
+            standalone ->
+                assertThat(standalone.standaloneModeFilters().tools().included())
+                    .containsExactly("legacy"));
   }
 
   @Test

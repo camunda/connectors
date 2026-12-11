@@ -140,6 +140,57 @@ class McpClientRequestV0CompatTest {
   }
 
   @Test
+  void keepsStandaloneModeFiltersWhenV0ToolsAreAlsoSet() {
+    final var request =
+        bind(
+            """
+            {
+              "data": {
+                "client": { "clientId": "a-mcp-client" },
+                "connectorMode": {
+                  "type": "standalone",
+                  "operation": { "type": "tools/list" },
+                  "standaloneModeFilters": { "tools": { "included": ["fromMode"] } }
+                },
+                "tools": { "included": ["legacy"] }
+              }
+            }
+            """);
+
+    assertThat(request.data().connectorMode())
+        .isInstanceOfSatisfying(
+            StandaloneModeConfiguration.class,
+            standalone ->
+                assertThat(standalone.standaloneModeFilters().tools().included())
+                    .containsExactly("fromMode"));
+  }
+
+  @Test
+  void appliesV0ToolsToStandaloneModeWithoutFilters() {
+    final var request =
+        bind(
+            """
+            {
+              "data": {
+                "client": { "clientId": "a-mcp-client" },
+                "connectorMode": {
+                  "type": "standalone",
+                  "operation": { "type": "tools/list" }
+                },
+                "tools": { "included": ["legacy"] }
+              }
+            }
+            """);
+
+    assertThat(request.data().connectorMode())
+        .isInstanceOfSatisfying(
+            StandaloneModeConfiguration.class,
+            standalone ->
+                assertThat(standalone.standaloneModeFilters().tools().included())
+                    .containsExactly("legacy"));
+  }
+
+  @Test
   void failsValidationWhenV0ToolFiltersHaveNoOperation() {
     assertThatThrownBy(() ->
             bind(

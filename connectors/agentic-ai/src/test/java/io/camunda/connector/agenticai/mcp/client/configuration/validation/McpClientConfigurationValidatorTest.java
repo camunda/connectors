@@ -16,6 +16,8 @@ import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigur
 import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.StdioMcpClientTransportConfiguration;
 import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.StreamableHttpMcpClientTransportConfiguration;
 import io.camunda.connector.agenticai.mcp.client.model.auth.BasicAuthentication;
+import io.camunda.connector.agenticai.mcp.client.model.auth.BearerAuthentication;
+import io.camunda.connector.agenticai.mcp.client.model.auth.OAuthAuthentication;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.time.Duration;
@@ -107,6 +109,42 @@ class McpClientConfigurationValidatorTest {
         .containsExactly(
             "MCP client authentication type '%s' requires the matching '%s' configuration"
                 .formatted(type, type.name().toLowerCase()));
+  }
+
+  @ParameterizedTest
+  @MethodSource("matchingAuthentications")
+  void validationSucceedsWhenAuthenticationTypeHasMatchingConfiguration(
+      AuthenticationConfiguration authentication) {
+    final var configuration =
+        createConfiguration(
+            McpClientType.HTTP,
+            null,
+            new StreamableHttpMcpClientTransportConfiguration(
+                "http://localhost:1234/mcp",
+                Collections.emptyMap(),
+                authentication,
+                Duration.ofSeconds(5)),
+            null);
+
+    assertThat(validator.validate(configuration)).isEmpty();
+  }
+
+  static Stream<AuthenticationConfiguration> matchingAuthentications() {
+    return Stream.of(
+        AuthenticationConfiguration.builder()
+            .type(AuthenticationType.BASIC)
+            .basic(new BasicAuthentication("user", "secret"))
+            .build(),
+        AuthenticationConfiguration.builder()
+            .type(AuthenticationType.BEARER)
+            .bearer(new BearerAuthentication("token"))
+            .build(),
+        AuthenticationConfiguration.builder()
+            .type(AuthenticationType.OAUTH)
+            .oauth(
+                new OAuthAuthentication(
+                    "https://auth.example.com/token", "id", "secret", null, null, null))
+            .build());
   }
 
   @Test
