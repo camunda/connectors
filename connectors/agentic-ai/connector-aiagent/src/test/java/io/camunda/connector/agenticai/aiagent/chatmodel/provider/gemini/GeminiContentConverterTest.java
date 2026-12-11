@@ -352,8 +352,9 @@ class GeminiContentConverterTest {
 
       assertThat(parts).hasSize(1);
       final var response = parts.get(0).functionResponse().orElseThrow();
-      assertThat(response.response().orElseThrow().get("output").toString())
-          .contains("some reasoning");
+      final var output = response.response().orElseThrow().get("output");
+      assertThat(output).isNotNull();
+      assertThat(output.toString()).contains("some reasoning");
     }
 
     @Test
@@ -364,7 +365,9 @@ class GeminiContentConverterTest {
 
       assertThat(parts).hasSize(1);
       final var response = parts.get(0).functionResponse().orElseThrow();
-      assertThat(response.response().orElseThrow().get("output").toString()).contains("bar");
+      final var output = response.response().orElseThrow().get("output");
+      assertThat(output).isNotNull();
+      assertThat(output.toString()).contains("bar");
     }
   }
 }

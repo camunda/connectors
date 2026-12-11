@@ -280,7 +280,7 @@ jobs:
           node-version: "24"
       - name: Generate GitHub App Token
         id: app-token
-        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@05b24636f1b4f0692f77467f15822df920783e59 # main
         with:
           github-app-id-vault-key: GITHUB_APP_ID
           github-app-id-vault-path: secret/data/products/qa/ci/github.com/apps/camunda/quality-assurance-ci
@@ -329,7 +329,7 @@ jobs:
 
       - name: Generate GitHub App Token (for dispatch)
         id: github-token
-        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@05b24636f1b4f0692f77467f15822df920783e59 # main
         with:
           github-app-id-vault-key: GITHUB_APP_ID
           github-app-id-vault-path: secret/data/products/qa/ci/github.com/apps/camunda/quality-assurance-ci
@@ -450,7 +450,9 @@ jobs:
       contents: read
       id-token: write
     needs: [ build-image ]
-    if: needs.build-image.outputs.connectors-version != ''
+    # Remove false after the bundle's Vertex credentials are verified:
+    # https://github.com/camunda/c8-cross-component-e2e-tests/issues/4770
+    if: false && needs.build-image.outputs.connectors-version != ''
     timeout-minutes: 20
     steps:
       - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1

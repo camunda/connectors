@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import static org.mockito.ArgumentMatchers.any;
@@ -172,7 +173,7 @@ class McpClientResultDocumentHandlerTest {
                     new McpEmbeddedResourceContent(
                         new McpEmbeddedResourceContent.TextResource(
                             "uri://resource", "text/plain", "text content"),
-                        null)),
+                        castToNonNull(null))),
                 false),
             new McpClientCallToolResult(
                 "get-resource",
@@ -180,7 +181,7 @@ class McpClientResultDocumentHandlerTest {
                     new McpEmbeddedResourceContent(
                         new McpEmbeddedResourceContent.TextResource(
                             "uri://resource", "text/plain", "text content"),
-                        null)),
+                        castToNonNull(null))),
                 false)),
         argumentSet(
             "Call tool - with resource link",
@@ -298,7 +299,7 @@ class McpClientResultDocumentHandlerTest {
                 new McpClientGetPromptResult.PromptMessage(
                     "assistant",
                     new McpClientGetPromptResult.BlobMessage(
-                        "application/pdf", "byte data".getBytes())),
+                        "application/pdf", "byte data".getBytes(StandardCharsets.UTF_8))),
                 new McpClientGetPromptResult.PromptMessage(
                     "user",
                     new McpClientGetPromptResult.EmbeddedResourceContent(
@@ -309,7 +310,9 @@ class McpClientResultDocumentHandlerTest {
                     new McpClientGetPromptResult.EmbeddedResourceContent(
                         new McpClientGetPromptResult.EmbeddedResourceContent.EmbeddedResource
                             .BlobResource(
-                            "uri", "application/octet-stream", "blob data".getBytes())))));
+                            "uri",
+                            "application/octet-stream",
+                            "blob data".getBytes(StandardCharsets.UTF_8))))));
 
     var expected =
         new McpClientGetPromptResult(
@@ -322,7 +325,7 @@ class McpClientResultDocumentHandlerTest {
                     "assistant",
                     new McpClientGetPromptResult.CamundaDocumentReference(
                         new TestDocument(
-                            "byte data".getBytes(),
+                            "byte data".getBytes(StandardCharsets.UTF_8),
                             createDocumentMetadata("application/pdf"),
                             null,
                             "doc-id-0"))),
@@ -338,7 +341,7 @@ class McpClientResultDocumentHandlerTest {
                             .CamundaDocumentReference(
                             "uri",
                             new TestDocument(
-                                "blob data".getBytes(),
+                                "blob data".getBytes(StandardCharsets.UTF_8),
                                 createDocumentMetadata("application/octet-stream"),
                                 null,
                                 "doc-id-1"))))));

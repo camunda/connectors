@@ -36,7 +36,7 @@ jobs:
 
     - name: Generate a GitHub token
       id: github-token
-      uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+      uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@05b24636f1b4f0692f77467f15822df920783e59 # main
       with:
         github-app-id-vault-key: GITHUB_PREVIEW_ENVIRONMENTS_APP_ID
         github-app-id-vault-path: secret/data/products/connectors/ci/common
@@ -48,7 +48,7 @@ jobs:
         vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
         vault-url: ${{ secrets.VAULT_ADDR }}
 
-    - uses: camunda/infra-global-github-actions/preview-env/clean@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+    - uses: camunda/infra-global-github-actions/preview-env/clean@05b24636f1b4f0692f77467f15822df920783e59 # main
       with:
         labels: deploy-preview
         pull-request: ${{ inputs.pull-request }}

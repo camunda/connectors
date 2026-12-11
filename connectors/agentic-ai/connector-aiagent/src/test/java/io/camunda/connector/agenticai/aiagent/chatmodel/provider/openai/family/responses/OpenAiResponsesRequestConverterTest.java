@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -134,11 +135,11 @@ class OpenAiResponsesRequestConverterTest {
     assertThat(items).hasSize(1);
 
     final var easy = items.get(0).easyInputMessage().orElseThrow();
-    assertThat(easy.role()).isEqualTo(EasyInputMessage.Role.USER);
+    assertThat(easy.roleOrThrow()).isEqualTo(EasyInputMessage.Role.USER);
 
-    final var parts = easy.content().asResponseInputMessageContentList();
+    final var parts = easy.contentOrThrow().asResponseInputMessageContentList();
     assertThat(parts).hasSize(1);
-    assertThat(parts.get(0).inputText().orElseThrow().text()).isEqualTo("hi");
+    assertThat(parts.get(0).inputText().orElseThrow().textOrThrow()).isEqualTo("hi");
   }
 
   @Test
@@ -172,17 +173,18 @@ class OpenAiResponsesRequestConverterTest {
     assertThat(items).hasSize(2);
 
     final var functionCall = items.get(0).functionCall().orElseThrow();
-    assertThat(functionCall.callId()).isEqualTo("call_1");
-    assertThat(functionCall.name()).isEqualTo("get_weather");
+    assertThat(functionCall.callIdOrThrow()).isEqualTo("call_1");
+    assertThat(functionCall.nameOrThrow()).isEqualTo("get_weather");
     assertThat(functionCall.arguments(Map.class)).containsEntry("city", "Berlin");
 
     final var functionCallOutput = items.get(1).functionCallOutput().orElseThrow();
     assertThat(functionCallOutput.callId()).isEqualTo(Optional.of("call_1"));
     // Always the item-list shape, never a flattened string - see
     // OpenAiResponsesRequestConverter#toolResultInputItems.
-    final var outputItems = functionCallOutput.output().asResponseFunctionCallOutputItemList();
+    final var outputItems =
+        functionCallOutput.outputOrThrow().asResponseFunctionCallOutputItemList();
     assertThat(outputItems).hasSize(1);
-    assertThat(outputItems.get(0).asInputText().text()).isEqualTo("sunny");
+    assertThat(outputItems.get(0).asInputText().textOrThrow()).isEqualTo("sunny");
   }
 
   @Test
@@ -217,9 +219,10 @@ class OpenAiResponsesRequestConverterTest {
     // Must be the raw unwrapped value ("24"), not the polymorphic Content envelope
     // ("{"type":"object","content":24}") - see
     // OpenAiContentConverter#toResponsesToolResultOutputItems.
-    final var outputItems = functionCallOutput.output().asResponseFunctionCallOutputItemList();
+    final var outputItems =
+        functionCallOutput.outputOrThrow().asResponseFunctionCallOutputItemList();
     assertThat(outputItems).hasSize(1);
-    assertThat(outputItems.get(0).asInputText().text()).isEqualTo("24");
+    assertThat(outputItems.get(0).asInputText().textOrThrow()).isEqualTo("24");
   }
 
   @Test
@@ -260,11 +263,11 @@ class OpenAiResponsesRequestConverterTest {
     final var items = params.input().orElseThrow().asResponse();
     assertThat(items).hasSize(1);
 
-    final var output = items.get(0).functionCallOutput().orElseThrow().output();
+    final var output = items.get(0).functionCallOutput().orElseThrow().outputOrThrow();
     final var outputItems = output.asResponseFunctionCallOutputItemList();
     assertThat(outputItems).hasSize(2);
     assertThat(outputItems.get(0).isInputText()).isTrue();
-    assertThat(outputItems.get(0).asInputText().text()).isEqualTo("here is the report");
+    assertThat(outputItems.get(0).asInputText().textOrThrow()).isEqualTo("here is the report");
     assertThat(outputItems.get(1).isInputText()).isTrue();
   }
 
@@ -290,10 +293,11 @@ class OpenAiResponsesRequestConverterTest {
     assertThat(items).hasSize(1);
 
     final var message = items.get(0).responseOutputMessage().orElseThrow();
-    assertThat(message.id()).isEqualTo("msg_1");
-    assertThat(message.status()).isEqualTo(ResponseOutputMessage.Status.COMPLETED);
-    assertThat(message.content()).hasSize(1);
-    assertThat(message.content().get(0).asOutputText().text()).isEqualTo("here's the answer");
+    assertThat(message.idOrThrow()).isEqualTo("msg_1");
+    assertThat(message.statusOrThrow()).isEqualTo(ResponseOutputMessage.Status.COMPLETED);
+    assertThat(message.contentOrThrow()).hasSize(1);
+    assertThat(message.contentOrThrow().get(0).asOutputText().textOrThrow())
+        .isEqualTo("here's the answer");
   }
 
   @Test
@@ -366,11 +370,11 @@ class OpenAiResponsesRequestConverterTest {
     final var items = params.input().orElseThrow().asResponse();
     assertThat(items).hasSize(2);
     final var first = items.get(0).responseOutputMessage().orElseThrow();
-    assertThat(first.id()).isEqualTo("msg_commentary");
+    assertThat(first.idOrThrow()).isEqualTo("msg_commentary");
     assertThat(first.phase()).contains(ResponseOutputMessage.Phase.COMMENTARY);
-    assertThat(first.content().get(0).asOutputText().text()).isEqualTo("Checking");
+    assertThat(first.contentOrThrow().get(0).asOutputText().textOrThrow()).isEqualTo("Checking");
     final var second = items.get(1).responseOutputMessage().orElseThrow();
-    assertThat(second.id()).isEqualTo("msg_final");
+    assertThat(second.idOrThrow()).isEqualTo("msg_final");
     assertThat(second.phase()).contains(ResponseOutputMessage.Phase.FINAL_ANSWER);
   }
 
@@ -394,9 +398,11 @@ class OpenAiResponsesRequestConverterTest {
 
     final var items = params.input().orElseThrow().asResponse();
     final var message = items.get(0).responseOutputMessage().orElseThrow();
-    assertThat(message.content()).hasSize(2);
-    assertThat(message.content().get(0).asOutputText().text()).isEqualTo("first block");
-    assertThat(message.content().get(1).asOutputText().text()).isEqualTo("second block");
+    assertThat(message.contentOrThrow()).hasSize(2);
+    assertThat(message.contentOrThrow().get(0).asOutputText().textOrThrow())
+        .isEqualTo("first block");
+    assertThat(message.contentOrThrow().get(1).asOutputText().textOrThrow())
+        .isEqualTo("second block");
   }
 
   @Test
@@ -443,7 +449,7 @@ class OpenAiResponsesRequestConverterTest {
 
     final var items = params.input().orElseThrow().asResponse();
     final var message = items.get(0).responseOutputMessage().orElseThrow();
-    assertThat(message.id()).isEqualTo("msg_abc123");
+    assertThat(message.idOrThrow()).isEqualTo("msg_abc123");
   }
 
   @Test
@@ -468,7 +474,7 @@ class OpenAiResponsesRequestConverterTest {
       final var items = params.input().orElseThrow().asResponse();
       assertThat(items).hasSize(1);
       final var message = items.get(0).responseOutputMessage().orElseThrow();
-      assertThat(message.id()).startsWith("msg_").isNotEqualTo(messageId);
+      assertThat(message.idOrThrow()).startsWith("msg_").isNotEqualTo(messageId);
     }
   }
 
@@ -498,7 +504,7 @@ class OpenAiResponsesRequestConverterTest {
     assertThat(items.get(0).responseOutputMessage()).isPresent();
 
     final var functionCall = items.get(1).functionCall().orElseThrow();
-    assertThat(functionCall.callId()).isEqualTo("call_1");
+    assertThat(functionCall.callIdOrThrow()).isEqualTo("call_1");
   }
 
   @Test
@@ -558,7 +564,7 @@ class OpenAiResponsesRequestConverterTest {
 
     assertThat(params.tools()).isPresent();
     final var tool = params.tools().orElseThrow().get(0).function().orElseThrow();
-    assertThat(tool.name()).isEqualTo("SuperfluxProduct");
+    assertThat(tool.nameOrThrow()).isEqualTo("SuperfluxProduct");
     assertThat(tool.description()).contains("desc");
 
     final var toolNode = requestBodyAsJson(params).path("tools").get(0);
@@ -633,7 +639,8 @@ class OpenAiResponsesRequestConverterTest {
   @Test
   void configuresJsonObjectResponseFormatWhenNoSchema() {
     final var response =
-        new AgentTaskResponseConfiguration(new JsonResponseFormatConfiguration(null, null), null);
+        new AgentTaskResponseConfiguration(
+            new JsonResponseFormatConfiguration(null, castToNonNull(null)), null);
     final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
     final var params = converter.toRequest(model(null), response, snapshot);
@@ -648,7 +655,7 @@ class OpenAiResponsesRequestConverterTest {
   void configuresJsonObjectResponseFormatWhenEmptySchema() {
     final var response =
         new AgentTaskResponseConfiguration(
-            new JsonResponseFormatConfiguration(Map.of(), null), null);
+            new JsonResponseFormatConfiguration(Map.of(), castToNonNull(null)), null);
     final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
     final var params = converter.toRequest(model(null), response, snapshot);
@@ -782,7 +789,7 @@ class OpenAiResponsesRequestConverterTest {
 
     final var items = params.input().orElseThrow().asResponse();
     assertThat(items).hasSize(1);
-    assertThat(items.get(0).itemReference().orElseThrow().id()).isEqualTo("ref_1");
+    assertThat(items.get(0).itemReference().orElseThrow().idOrThrow()).isEqualTo("ref_1");
   }
 
   @Test

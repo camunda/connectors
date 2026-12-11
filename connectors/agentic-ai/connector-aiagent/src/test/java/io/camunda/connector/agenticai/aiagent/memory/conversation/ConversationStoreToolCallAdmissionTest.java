@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.memory.conversation;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent.forRejectedToolCall;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -16,7 +17,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import io.camunda.connector.agenticai.aiagent.agent.AgentConversationTurnInputComposerImpl;
 import io.camunda.connector.agenticai.aiagent.agent.CompositionResult;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
-import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationStore;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationStoreRequest;
@@ -35,7 +35,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -46,6 +45,7 @@ import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -128,21 +128,42 @@ public abstract class ConversationStoreToolCallAdmissionTest {
     final var scenario = admitStoreAndLoad();
     final var previous =
         TurnReconstructor.reconstruct(scenario.loaded(), scenario.context().metadata());
+    final var documentHandling =
+        TestDocuments.documentHandlingResolver().resolve(scenario.context());
     final var composer =
         new AgentConversationTurnInputComposerImpl(
-            new GatewayToolHandlerRegistryImpl(),
-            new ToolCallResultsInputBuilder(),
-            TestDocuments.objectHandleRenderer());
+            new GatewayToolHandlerRegistryImpl(), new ToolCallResultsInputBuilder());
     final var weatherResult =
-        new ToolCallResult(VALID.id(), VALID.name(), null, "Sunny", OffsetDateTime.now(), Map.of());
+        new ToolCallResult(
+            VALID.id(),
+            VALID.name(),
+            null,
+            "Sunny",
+            OffsetDateTime.now(ZoneId.systemDefault()),
+            false,
+            Map.of());
     final var lookupResult =
         new ToolCallResult(
-            RUNTIME.id(), RUNTIME.name(), null, "Customer 42", OffsetDateTime.now(), Map.of());
+            RUNTIME.id(),
+            RUNTIME.name(),
+            null,
+            "Customer 42",
+            OffsetDateTime.now(ZoneId.systemDefault()),
+            false,
+            Map.of());
 
     final var composition =
         composer.resolve(
-            new AgentConfiguration(null, null, null, null, null, null, null),
+            new AgentConfiguration(
+                castToNonNull(null),
+                castToNonNull(null),
+                castToNonNull(null),
+                null,
+                null,
+                null,
+                null),
             scenario.context(),
+            documentHandling,
             previous,
             AgentInput.from(
                 new UserPromptConfiguration("", List.of()),
@@ -158,7 +179,9 @@ public abstract class ConversationStoreToolCallAdmissionTest {
 
     final var answered =
         ready.withResults(
-            List.of(ToolCallBatch.Entry.from(ToolCallResultContent.from(lookupResult))));
+            List.of(
+                documentHandling.runtimeToolCallEntry(
+                    ToolCallResultContent.from(lookupResult), List.of())));
     final var results =
         ((ToolCallResultMessage) composer.assemble(answered).messages().getFirst()).results();
     assertThat(results)
@@ -170,12 +193,15 @@ public abstract class ConversationStoreToolCallAdmissionTest {
         .containsExactly(
             tuple(
                 UNKNOWN_TOOL.id(),
-                forRejectedToolCall(scenario.admittedCall(UNKNOWN_TOOL.id()), OffsetDateTime.now())
+                forRejectedToolCall(
+                        scenario.admittedCall(UNKNOWN_TOOL.id()),
+                        OffsetDateTime.now(ZoneId.systemDefault()))
                     .content()),
             tuple(
                 UNKNOWN_DOCUMENT.id(),
                 forRejectedToolCall(
-                        scenario.admittedCall(UNKNOWN_DOCUMENT.id()), OffsetDateTime.now())
+                        scenario.admittedCall(UNKNOWN_DOCUMENT.id()),
+                        OffsetDateTime.now(ZoneId.systemDefault()))
                     .content()));
   }
 
@@ -201,7 +227,7 @@ public abstract class ConversationStoreToolCallAdmissionTest {
                     "type",
                     "object",
                     "properties",
-                    Map.of("doc", DocumentParameter.documentSchema("The file")))));
+                    Map.of("doc", AgentDocumentHandle.schema("The file")))));
     final var admitted =
         new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE))
             .admit(

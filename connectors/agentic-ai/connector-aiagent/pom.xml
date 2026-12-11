@@ -19,7 +19,7 @@
 
   <properties>
     <version.anthropic-java>2.75.0</version.anthropic-java>
-    <version.openai-java>4.116.0</version.openai-java>
+    <version.openai-java>5.0.0</version.openai-java>
     <!-- Per-template-id default system prompt deviations, one "templateId=file" tuple per line.
          A template whose id has no entry here keeps the generator's own default
          (PromptConfiguration.DEFAULT_SYSTEM_PROMPT). Today this holds only the v1 deviation: the
@@ -173,6 +173,11 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=data.documents.userP
     </dependency>
     <dependency>
       <groupId>com.openai</groupId>
+      <artifactId>openai-java-runtime</artifactId>
+      <version>${version.openai-java}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.openai</groupId>
       <artifactId>openai-java-client-okhttp</artifactId>
       <version>${version.openai-java}</version>
     </dependency>
@@ -258,6 +263,21 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=data.documents.userP
     <dependency>
       <groupId>com.google.auth</groupId>
       <artifactId>google-auth-library-oauth2-http</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>com.google.http-client</groupId>
+      <artifactId>google-http-client</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.apache.httpcomponents</groupId>
+      <artifactId>httpclient</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.apache.httpcomponents</groupId>
+      <artifactId>httpcore</artifactId>
     </dependency>
 
     <dependency>
@@ -355,6 +375,12 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=data.documents.userP
     <dependency>
       <groupId>org.skyscreamer</groupId>
       <artifactId>jsonassert</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.camunda.connector.agenticai</groupId>
+      <artifactId>agentic-ai-test-support</artifactId>
+      <version>${project.version}</version>
       <scope>test</scope>
     </dependency>
   </dependencies>

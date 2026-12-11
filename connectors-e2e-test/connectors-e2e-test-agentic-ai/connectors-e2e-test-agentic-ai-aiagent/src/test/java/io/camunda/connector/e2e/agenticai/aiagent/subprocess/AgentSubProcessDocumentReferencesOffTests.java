@@ -173,7 +173,7 @@ public class AgentSubProcessDocumentReferencesOffTests extends BaseAgentSubProce
   void raisesAnIncidentForAToolWithADocumentParameter() throws Exception {
     withUploadTool = true;
     final var message =
-        "Invalid tool 'Upload_A_File'. Parameter 'document': The type 'document' requires an agent instance with document reference support.";
+        "Invalid tool 'Upload_A_File'. Parameter 'document' takes a document, which requires an agent instance with document reference support.";
 
     final var zeebeTest =
         awaitActiveIncidents(
@@ -186,7 +186,7 @@ public class AgentSubProcessDocumentReferencesOffTests extends BaseAgentSubProce
           assertThat(incident.getElementId()).isEqualTo(AI_AGENT_ELEMENT_ID);
           assertThat(incident.getErrorMessage())
               .startsWith(message)
-              .contains("code=DOCUMENT_PARAMETER_SCHEMA_INVALID");
+              .contains("code=DOCUMENT_PARAMETER_NOT_SUPPORTED");
         });
     assertThat(OpenAiCompletionsRecordedConversation.recorded().modelCallCount()).isZero();
   }

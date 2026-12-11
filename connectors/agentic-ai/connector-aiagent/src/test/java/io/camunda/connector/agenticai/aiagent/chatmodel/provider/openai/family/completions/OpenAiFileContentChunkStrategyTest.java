@@ -56,7 +56,7 @@ class OpenAiFileContentChunkStrategyTest {
 
     assertThat(parts).hasSize(1);
     assertThat(parts.get(0).isText()).isTrue();
-    assertThat(parts.get(0).asText().text()).isEqualTo("hello world");
+    assertThat(parts.get(0).asText().textOrThrow()).isEqualTo("hello world");
   }
 
   @Test
@@ -67,7 +67,8 @@ class OpenAiFileContentChunkStrategyTest {
 
     assertThat(parts).hasSize(1);
     assertThat(parts.get(0).isImageUrl()).isTrue();
-    assertThat(parts.get(0).asImageUrl().imageUrl().url()).isEqualTo("data:image/png;base64,QUJD");
+    assertThat(parts.get(0).asImageUrl().imageUrlOrThrow().urlOrThrow())
+        .isEqualTo("data:image/png;base64,QUJD");
   }
 
   @Test
@@ -79,7 +80,7 @@ class OpenAiFileContentChunkStrategyTest {
 
     assertThat(parts).hasSize(1);
     assertThat(parts.get(0).isFile()).isTrue();
-    final var file = parts.get(0).asFile().file();
+    final var file = parts.get(0).asFile().fileOrThrow();
     assertThat(file.filename()).hasValue("report.pdf");
     assertThat(file.fileData()).hasValue("data:application/pdf;base64,UERGQ09OVEVOVA==");
   }
@@ -97,7 +98,7 @@ class OpenAiFileContentChunkStrategyTest {
 
     assertThat(parts).hasSize(1);
     assertThat(parts.get(0).isText()).isTrue();
-    assertThat(parts.get(0).asText().text()).isEqualTo("plain text content");
+    assertThat(parts.get(0).asText().textOrThrow()).isEqualTo("plain text content");
   }
 
   @Test
@@ -117,7 +118,7 @@ class OpenAiFileContentChunkStrategyTest {
 
     assertThat(parts).hasSize(1);
     assertThat(parts.get(0).isText()).isTrue();
-    assertThat(parts.get(0).asText().text()).isEqualTo("{\"key\":\"value\"}");
+    assertThat(parts.get(0).asText().textOrThrow()).isEqualTo("{\"key\":\"value\"}");
   }
 
   @Test

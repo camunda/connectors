@@ -288,12 +288,20 @@ class GatewayToolHandlerRegistryTest {
         toolCallResults.addAll(handlerBToolCallResults);
 
         when(handlerA.handlesToolDiscoveryResult(any(ToolCallResult.class)))
-            .thenAnswer(i -> i.getArgument(0, ToolCallResult.class).id().startsWith("handlerA_"));
+            .thenAnswer(i -> {
+              final var id = i.getArgument(0, ToolCallResult.class).id();
+              assertThat(id).isNotNull();
+              return id.startsWith("handlerA_");
+            });
         when(handlerA.handleToolDiscoveryResults(AGENT_CONTEXT, handlerAToolCallResults))
             .thenReturn(GATEWAY_A_TOOL_DEFINITIONS);
 
         when(handlerB.handlesToolDiscoveryResult(any(ToolCallResult.class)))
-            .thenAnswer(i -> i.getArgument(0, ToolCallResult.class).id().startsWith("handlerB_"));
+            .thenAnswer(i -> {
+              final var id = i.getArgument(0, ToolCallResult.class).id();
+              assertThat(id).isNotNull();
+              return id.startsWith("handlerB_");
+            });
         when(handlerB.handleToolDiscoveryResults(AGENT_CONTEXT, handlerBToolCallResults))
             .thenReturn(GATEWAY_B_TOOL_DEFINITIONS);
 
@@ -385,10 +393,10 @@ class GatewayToolHandlerRegistryTest {
                     if (toolCall.id().startsWith("GatewayA")) {
                       return ToolCall.builder()
                           .id(toolCall.id())
-                          .name(toolCall.name().split("_")[0]) // extract gateway name
+                          .name(toolCall.name().split("_", 2)[0]) // extract gateway name
                           .arguments(
                               Map.ofEntries(
-                                  Map.entry("toolName", toolCall.name().split("_")[1]),
+                                  Map.entry("toolName", toolCall.name().split("_", 2)[1]),
                                   Map.entry("arguments", toolCall.arguments())))
                           .build();
                     } else {
@@ -406,10 +414,10 @@ class GatewayToolHandlerRegistryTest {
                     if (toolCall.id().startsWith("GatewayB")) {
                       return ToolCall.builder()
                           .id(toolCall.id())
-                          .name(toolCall.name().split("_")[0]) // extract gateway name
+                          .name(toolCall.name().split("_", 2)[0]) // extract gateway name
                           .arguments(
                               Map.ofEntries(
-                                  Map.entry("operation", toolCall.name().split("_")[1]),
+                                  Map.entry("operation", toolCall.name().split("_", 2)[1]),
                                   Map.entry("params", toolCall.arguments())))
                           .build();
                     } else {
@@ -485,7 +493,7 @@ class GatewayToolHandlerRegistryTest {
       }
 
       @Test
-      void keepsCompletedAtAndPropertiesOfEachInputResult_whenHandlerRebuildsTheResult() {
+      void keepsCompletedAtErrorFlagAndPropertiesOfEachInputResult_whenHandlerRebuildsTheResult() {
         final var completedAt = OffsetDateTime.parse("2026-11-24T10:15:30+01:00");
         final var eventCompletedAt = OffsetDateTime.parse("2026-11-24T10:16:00+01:00");
         final var gatewayResult =
@@ -494,6 +502,7 @@ class GatewayToolHandlerRegistryTest {
                 .name("GatewayA")
                 .content("gateway content")
                 .completedAt(completedAt)
+                .error(true)
                 .properties(Map.of("custom", "value"))
                 .build();
         final var firstEvent =
@@ -539,6 +548,7 @@ class GatewayToolHandlerRegistryTest {
                         .elementId("GatewayA_AFirstTool")
                         .content("gateway content")
                         .completedAt(completedAt)
+                        .error(true)
                         .properties(Map.of("custom", "value"))
                         .build(),
                     firstEvent,
@@ -667,6 +677,7 @@ class GatewayToolHandlerRegistryTest {
               List<ToolCallResult> tc = i.getArgument(1);
               return tc.stream()
                   .map(toolCallResult -> {
+                    assertThat(toolCallResult.id()).isNotNull();
                     if (toolCallResult.id().startsWith("GatewayA")) {
                       return ToolCallResult.builder()
                           .id(toolCallResult.id())
@@ -685,6 +696,7 @@ class GatewayToolHandlerRegistryTest {
               List<ToolCallResult> tc = i.getArgument(1);
               return tc.stream()
                   .map(toolCallResult -> {
+                    assertThat(toolCallResult.id()).isNotNull();
                     if (toolCallResult.id().startsWith("GatewayB")) {
                       return ToolCallResult.builder()
                           .id(toolCallResult.id())

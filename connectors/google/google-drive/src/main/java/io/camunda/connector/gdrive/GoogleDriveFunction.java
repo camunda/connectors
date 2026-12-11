@@ -34,7 +34,14 @@ import org.slf4j.LoggerFactory;
       "document management"
     },
     inputDataClass = GoogleDriveRequest.class,
-    version = 10,
+    version = 11,
+    updatePaths =
+        @ElementTemplate.UpdatePath(
+            beforeVersion = 11,
+            changes =
+                "Fixes documents not reaching the connector with versions 9 and 10 of this"
+                    + " template (https://github.com/camunda/connectors/issues/10618)."
+                    + " If your process uses one of these versions, update it and redeploy."),
     configurations = {GoogleCredentialConfiguration.class},
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "operation", label = "Select operation"),

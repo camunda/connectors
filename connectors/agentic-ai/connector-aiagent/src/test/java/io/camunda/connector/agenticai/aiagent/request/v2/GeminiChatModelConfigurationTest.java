@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.request.v2;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -398,7 +399,7 @@ class GeminiChatModelConfigurationTest {
         new GeminiChatModelConfiguration(
             new GeminiConnection(
                 new GeminiVertexAiBackend(
-                    new GoogleVertexAi("my-project", "us-central1", null, null)),
+                    new GoogleVertexAi("my-project", "us-central1", null, castToNonNull(null))),
                 new GeminiModel("gemini-3-pro-preview", null),
                 null));
 

@@ -9,22 +9,14 @@ package io.camunda.connector.agenticai.aiagent.model.tool;
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
-import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
-import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
-import io.camunda.connector.agenticai.aiagent.model.message.content.ProviderContent;
-import io.camunda.connector.agenticai.aiagent.model.message.content.ReasoningContent;
-import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.common.annotation.AgenticAiRecord;
 import io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeDeserializer;
 import io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeSerializer;
-import io.camunda.connector.api.document.Document;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -37,6 +29,10 @@ import org.jspecify.annotations.Nullable;
  * this type carries a structured {@link Content} list so later stages (capability-aware routing,
  * provider-specific chat model implementations) can inspect the shape of a tool result without
  * stringifying it.
+ *
+ * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
+ * toolCallError}, only when it is true. A provider with an error field for tool results may send
+ * the flag in it.
  *
  * <p><b>Backward compatibility (Camunda 8.9):</b> before this type existed, a persisted tool call
  * result was a flat JSON object matching {@link ToolCallResult} — {@code content} was a raw
@@ -61,6 +57,7 @@ public record ToolCallResultContent(
         @JsonSerialize(using = FeelOffsetDateTimeSerializer.class)
         @JsonDeserialize(using = FeelOffsetDateTimeDeserializer.class)
         OffsetDateTime completedAt,
+    @JsonProperty("toolCallError") @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean error,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter @JsonAnyGetter
         Map<String, Object> properties)
     implements ToolCallResultContentBuilder.With {
@@ -70,7 +67,7 @@ public record ToolCallResultContent(
   }
 
   /**
-   * The tool call result of a rejected call: its rejection as text.
+   * The tool call result of a rejected call: its rejection as text, flagged as a tool call error.
    *
    * @throws IllegalArgumentException if the call is not rejected
    */
@@ -83,14 +80,16 @@ public record ToolCallResultContent(
     return builder()
         .id(toolCall.id())
         .name(toolCall.name())
-        .content(contentFromObject(toolCall.rejection()))
+        .content(Content.blocksOf(toolCall.rejection()))
         .completedAt(completedAt)
+        .error(true)
         .build();
   }
 
   /**
    * Forward normalization: lifts a live {@link ToolCallResult}'s untyped {@code content} into the
-   * structured {@link Content} list, preserving every other field verbatim.
+   * structured {@link Content} list ({@link Content#blocksOf}), preserving every other field
+   * verbatim.
    */
   public static ToolCallResultContent from(ToolCallResult result) {
     return builder()
@@ -98,59 +97,10 @@ public record ToolCallResultContent(
         .name(result.name())
         .elementId(result.elementId())
         .completedAt(result.completedAt())
+        .error(result.error())
         .properties(result.properties())
-        .content(contentFromObject(result.content()))
+        .content(Content.blocksOf(result.content()))
         .build();
-  }
-
-  /**
-   * Lifts the value of a tool result, an already-deserialized Java object, into content blocks:
-   * null and blank text give no block, text gives a {@link TextContent}, a document a {@link
-   * DocumentContent}, anything else an {@link ObjectContent}. The results of process tools ({@link
-   * #from(ToolCallResult)}) and of runtime tools take this path. The mirror-image lift for raw JSON
-   * nodes read from legacy (Camunda 8.9) data lives in {@code
-   * AgentContextSchemaMigration#liftLegacyContent}.
-   */
-  public static List<Content> contentFromObject(@Nullable Object content) {
-    return switch (content) {
-      case null -> List.of();
-      case String s -> s.isBlank() ? List.of() : List.of(TextContent.textContent(s));
-      case Document document -> List.of(DocumentContent.documentContent(document));
-      default -> List.of(ObjectContent.objectContent(content));
-    };
-  }
-
-  /**
-   * The result with every document that is the whole content of the result (a top-level {@link
-   * DocumentContent}) as an {@link AgentDocumentContent}, which the model sees as its handle.
-   * Documents nested in an {@link ObjectContent} stay documents. A result that holds no top-level
-   * document is returned as it is, so applying this twice gives the same result.
-   *
-   * @throws
-   *     io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException
-   *     if the reference type of a document is not supported
-   */
-  public ToolCallResultContent withDocumentsAsReferences() {
-    if (content.stream().noneMatch(DocumentContent.class::isInstance)) {
-      return this;
-    }
-    return withContent(
-        content.stream()
-            .map(block ->
-                switch (block) {
-                  case DocumentContent documentContent ->
-                      (Content)
-                          new AgentDocumentContent(
-                              AgentDocumentId.of(documentContent.document()),
-                              DocumentDelivery.REFERENCE,
-                              documentContent.metadata());
-                  case TextContent ignored -> block;
-                  case AgentDocumentContent ignored -> block;
-                  case ObjectContent ignored -> block;
-                  case ReasoningContent ignored -> block;
-                  case ProviderContent ignored -> block;
-                })
-            .toList());
   }
 
   /**

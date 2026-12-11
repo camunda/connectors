@@ -29,8 +29,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.camunda.connector.agenticai.aiagent.agent.ReturnedDocument;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs.ToolCall;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs.Turn;
@@ -98,7 +98,7 @@ public final class DocumentFlowFixtures {
         "type",
         "object",
         "properties",
-        Map.of("document", DocumentParameter.documentSchema("The document to upload.")),
+        Map.of("document", AgentDocumentHandle.schema("The document to upload.")),
         "required",
         List.of("document"));
   }
@@ -169,7 +169,7 @@ public final class DocumentFlowFixtures {
    * parameter takes the handle of a document.
    */
   public static String handle(String documentId) {
-    return "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\"}".formatted(documentId);
+    return "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\"}".formatted(documentId);
   }
 
   /** Loads the first known document of the request. */
@@ -186,7 +186,8 @@ public final class DocumentFlowFixtures {
         "I will read the document.",
         10,
         20,
-        ToolCall.of(callId, "c8__load_document", "{\"id\": %s}".formatted(handle(documentId))));
+        ToolCall.of(
+            callId, "c8__load_document", "{\"document\": %s}".formatted(handle(documentId))));
   }
 
   /** Uploads the first known document of the request. */

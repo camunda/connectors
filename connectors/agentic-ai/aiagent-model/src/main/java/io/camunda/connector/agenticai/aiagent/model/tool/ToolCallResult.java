@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.model.tool;
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
@@ -26,6 +27,11 @@ import org.jspecify.annotations.Nullable;
  * ToolCallResultContent}, the persisted element type this is lifted into via {@link
  * ToolCallResultContent#from(ToolCallResult)}, which carries a structured {@code List<Content>}
  * instead.
+ *
+ * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
+ * toolCallError}, only when it is true. The property {@link #PROPERTY_INTERRUPTED} marks a result
+ * as interrupted. A result lifted with {@link ToolCallResultContent#from(ToolCallResult)} keeps
+ * both.
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCallResult.ToolCallResultJacksonProxyBuilder.class)
@@ -41,6 +47,7 @@ public record ToolCallResult(
         @JsonSerialize(using = FeelOffsetDateTimeSerializer.class)
         @JsonDeserialize(using = FeelOffsetDateTimeDeserializer.class)
         OffsetDateTime completedAt,
+    @JsonProperty("toolCallError") @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean error,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter @JsonAnyGetter
         Map<String, Object> properties)
     implements ToolCallResultBuilder.With {
@@ -69,13 +76,15 @@ public record ToolCallResult(
    * Returns this result with the values of {@code input} that this result does not have.
    *
    * <p>The returned result has the {@code completedAt} of {@code input} when this result has none.
-   * Its {@code properties} are the entries of {@code input} and then the entries of this result,
-   * which win on the same key. All other values are the values of this result.
+   * It is flagged as a tool call error when this result or {@code input} is flagged. Its {@code
+   * properties} are the entries of {@code input} and then the entries of this result, which win on
+   * the same key. All other values are the values of this result.
    */
   public ToolCallResult withMissingValuesFrom(ToolCallResult input) {
     final var mergedProperties = new HashMap<>(input.properties());
     mergedProperties.putAll(properties());
     return withCompletedAt(completedAt() != null ? completedAt() : input.completedAt())
+        .withError(error() || input.error())
         .withProperties(mergedProperties);
   }
 

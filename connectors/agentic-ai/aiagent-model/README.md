@@ -12,13 +12,17 @@ does not depend on Spring.
   variable.
 - `AgentExecutionContext`: the request context of one job activation. It is not persisted.
 - `AgentConfiguration`: the configuration of one handler invocation (chat model, prompts, memory,
-  limits, events, response and tools).
+  limits, events, response and tools). `AgentConfiguration.fromContextData` builds it from the data of a job and
+  checks the response JSON schema against the schema limits.
 - `Message` with `SystemMessage`, `UserMessage`, `AssistantMessage` and `ToolCallResultMessage`, and
-  `Content` with `TextContent`, `DocumentContent`, `ObjectContent`, `ReasoningContent` and
-  `ProviderContent`.
+  `Content` with `TextContent`, `DocumentContent`, `ObjectContent`, `ReasoningContent` and `ProviderContent`.
+  A tracked conversation stores a document as an `AgentDocumentMarker` inside an `ObjectContent`, and wraps incoming
+  data with a reserved `type` in a `ReservedTypeLiteral`. The agent turns a marker into a handle before the model call.
 - `ToolDefinition`, `GatewayToolDefinition`, `ToolCall`, `ToolCallResult` and `ToolCallResultContent`.
   `ToolKind` tells whether a tool is a BPMN element of the process or a runtime tool. `DocumentParameter` is a
-  parameter of a tool input schema that carries a document (`ToolDefinition.documentParameters()`).
+  parameter of a tool input schema that carries a document (`ToolDefinition.documentParameters()`); it resolves the
+  handles in the arguments of a call. `AgentDocumentHandle` owns the JSON of a handle: its schema and the reading of a value
+  the model passes.
 - `ConversationContext`: the pointer to the stored conversation. `ConversationContextSubtypes` registers
   custom subtypes.
 - `ChatModelConfiguration`: the provider and model that a chat model factory selects on.

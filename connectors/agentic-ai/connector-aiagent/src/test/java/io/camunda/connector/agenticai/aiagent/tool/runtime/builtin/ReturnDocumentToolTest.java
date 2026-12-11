@@ -9,9 +9,11 @@ package io.camunda.connector.agenticai.aiagent.tool.runtime.builtin;
 import static io.camunda.connector.agenticai.aiagent.TestAgentExecutionContext.withConfiguration;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallBatch;
@@ -31,7 +33,6 @@ import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSel
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
@@ -57,7 +58,8 @@ class ReturnDocumentToolTest {
       "Parameter 'document' is required: pass the handle of a document from the conversation.";
 
   private static final AgentConfiguration CONFIGURATION =
-      new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null);
+      new AgentConfiguration(
+          TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
 
   private static final AgentContext WITH_DOCUMENTS =
       AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
@@ -67,9 +69,9 @@ class ReturnDocumentToolTest {
       new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE);
   private final RuntimeTools runtimeTools =
       new RuntimeTools(List.of(tool), TestObjectMapperSupplier.INSTANCE, resolver);
-  private final LocalToolCallExecutor executor =
-      new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer());
-  private final ToolCallResultsInputBuilder inputBuilder = new ToolCallResultsInputBuilder();
+  private final LocalToolCallExecutor executor = new LocalToolCallExecutor(runtimeTools);
+  private final DocumentHandlingResolver documentHandlingResolver =
+      TestDocuments.documentHandlingResolver();
 
   private final Document report = createDocument("report", "report.txt");
   private final Document summary = createDocument("summary", "summary.txt");
@@ -97,7 +99,7 @@ class ReturnDocumentToolTest {
       return ((ToolCallResultMessage) input.messages().getFirst()).results();
     }
 
-    /** The response documents of the agent context after the input is applied. */
+    /** The response documents of the agent context with the documents of the input added. */
     List<ResponseDocumentSelection> responseDocuments() {
       return agentContext.responseDocuments();
     }
@@ -131,7 +133,7 @@ class ReturnDocumentToolTest {
                         "description",
                         "Key of the document in the response. Pattern: [A-Za-z_][A-Za-z0-9_-]*."),
                     "document",
-                    DocumentParameter.documentSchema("Handle of the document to return."),
+                    AgentDocumentHandle.schema("Handle of the document to return."),
                     "description",
                     Map.of(
                         "type",
@@ -149,11 +151,16 @@ class ReturnDocumentToolTest {
     assertThat(schema.keySet()).containsExactly("type", "properties", "required");
     @SuppressWarnings("unchecked")
     final var properties = (Map<String, Object>) schema.get("properties");
+    assertThat(properties).isNotNull();
     assertThat(properties.keySet()).containsExactly("key", "document", "description");
-    assertThat(((Map<String, Object>) properties.get("key")).keySet())
-        .containsExactly("type", "description");
-    assertThat(((Map<String, Object>) properties.get("document")).keySet())
-        .containsExactly("type", "description", "properties", "required");
+    @SuppressWarnings("unchecked")
+    final var key = (Map<String, Object>) properties.get("key");
+    assertThat(key).isNotNull();
+    assertThat(key.keySet()).containsExactly("type", "description");
+    @SuppressWarnings("unchecked")
+    final var document = (Map<String, Object>) properties.get("document");
+    assertThat(document).isNotNull();
+    assertThat(document.keySet()).containsExactly("type", "description", "properties", "required");
   }
 
   @Test
@@ -265,14 +272,23 @@ class ReturnDocumentToolTest {
     // the batch answers a rejected call with its rejection, so nothing is left to execute
     final var batch = ToolCallBatch.of(admitted);
     final var entries =
-        executor.execute(withConfiguration(CONFIGURATION), agentContext, batch.unanswered());
-    final var input = inputBuilder.build(agentContext, batch.withEntries(entries));
+        executor.execute(
+            withConfiguration(CONFIGURATION),
+            agentContext,
+            documentHandlingResolver.resolve(agentContext),
+            batch.unanswered());
+    final var input =
+        new ToolCallResultsInputBuilder()
+            .toolCallResultsInput(
+                agentContext.documents(),
+                batch.withEntries(entries),
+                documentHandlingResolver.resolve(agentContext));
 
     assertThat(admitted.getFirst().rejection())
         .isEqualTo(
             "Parameter 'document' has the id 'unknown', but the conversation has no document"
                 + " with this id. Pass the handle of a document from the conversation: a JSON"
-                + " object such as {\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.");
+                + " object such as {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.");
     assertThat(entries).isEmpty();
     assertThat(batch.entriesInCallOrder())
         .singleElement()
@@ -281,7 +297,7 @@ class ReturnDocumentToolTest {
           assertThat(entry.effects()).isEmpty();
         });
     assertThat(input.responseDocuments()).isEmpty();
-    assertThat(input.applyTo(agentContext).responseDocuments()).isEmpty();
+    assertThat(input.agentContextWithDocuments(agentContext).responseDocuments()).isEmpty();
   }
 
   @Test
@@ -329,9 +345,16 @@ class ReturnDocumentToolTest {
 
   private Run run(AgentContext agentContext, ToolCall... calls) {
     final var entries =
-        executor.execute(withConfiguration(CONFIGURATION), agentContext, List.of(calls));
+        executor.execute(
+            withConfiguration(CONFIGURATION),
+            agentContext,
+            documentHandlingResolver.resolve(agentContext),
+            List.of(calls));
     final var batch = ToolCallBatch.of(List.of(calls)).withEntries(entries);
-    final var input = inputBuilder.build(agentContext, batch);
-    return new Run(entries, input, input.applyTo(agentContext));
+    final var input =
+        new ToolCallResultsInputBuilder()
+            .toolCallResultsInput(
+                agentContext.documents(), batch, documentHandlingResolver.resolve(agentContext));
+    return new Run(entries, input, input.agentContextWithDocuments(agentContext));
   }
 }

@@ -102,21 +102,21 @@ limitations under the License.</license.inlineheader>
     <version.jackson3-bom>3.3.0</version.jackson3-bom>
     <version.hibernate-validator>9.2.0.Final</version.hibernate-validator>
     <version.jsonassert>1.5.3</version.jsonassert>
-    <version.greenmail>2.1.16</version.greenmail>
+    <version.greenmail>2.1.17</version.greenmail>
     <version.xmlunit>2.14.0</version.xmlunit>
     <version.json>20260814</version.json>
     <version.failsafe>3.3.2</version.failsafe>
     <version.hamcrest>3.0</version.hamcrest>
 
     <version.spring-boot>4.2.0</version.spring-boot>
-    <version.netty>4.2.21.Final</version.netty>
-    <version.spring-cloud-gcp-starter-logging>8.3.1</version.spring-cloud-gcp-starter-logging>
+    <version.netty>4.2.22.Final</version.netty>
+    <version.spring-cloud-gcp-starter-logging>8.4.0</version.spring-cloud-gcp-starter-logging>
     <version.logback>1.6.8</version.logback>
     <!-- Spring Boot 4.2 no longer manages org.codehaus.janino:janino (4.1.x managed 3.1.12). It is required at
          runtime by the <if> conditionals in logback-spring.xml, so it is pinned here. -->
     <version.janino>3.1.12</version.janino>
 
-    <version.aws-sdk2>2.59.15</version.aws-sdk2>
+    <version.aws-sdk2>2.60.2</version.aws-sdk2>
     <version.aws-lambda-java-events>3.16.1</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
 
@@ -128,18 +128,18 @@ limitations under the License.</license.inlineheader>
          Ref: https://nvd.nist.gov/vuln/detail/CVE-2026-9563 -->
     <version.parsson>1.1.9</version.parsson>
 
-    <version.google-api-client>2.9.2</version.google-api-client>
+    <version.google-api-client>2.9.3</version.google-api-client>
 
     <version.google-http-client>2.2.0</version.google-http-client>
 
-    <version.google-api-services-drive>v3-rev20261106-2.9.2</version.google-api-services-drive>
+    <version.google-api-services-drive>v3-rev20261123-2.9.3</version.google-api-services-drive>
     <version.google-oauth-client-jetty>1.39.0</version.google-oauth-client-jetty>
-    <version.google-auth-library-oauth2-http>1.58.0</version.google-auth-library-oauth2-http>
-    <version.google-api-services-docs>v1-rev20261006-2.0.0</version.google-api-services-docs>
-    <version.google-libraries-bom>26.94.0</version.google-libraries-bom>
-    <version.google-api-services-sheets>v4-rev20261109-2.9.2</version.google-api-services-sheets>
+    <version.google-auth-library-oauth2-http>1.59.0</version.google-auth-library-oauth2-http>
+    <version.google-api-services-docs>v1-rev20261006-2.9.3</version.google-api-services-docs>
+    <version.google-libraries-bom>26.95.0</version.google-libraries-bom>
+    <version.google-api-services-sheets>v4-rev20261202-2.9.3</version.google-api-services-sheets>
     <!-- keep in sync with langchain4j-google-genai -->
-    <version.google-genai>2.6.0</version.google-genai>
+    <version.google-genai>2.8.0</version.google-genai>
     <!-- overrides the Google libraries BOM for the whole Vertex AI family -->
     <version.google-cloud-vertexai>1.52.0</version.google-cloud-vertexai>
     <version.jsr305>3.0.2</version.jsr305>
@@ -170,11 +170,11 @@ limitations under the License.</license.inlineheader>
          Ref: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf -->
     <version.dd-plist>1.31</version.dd-plist>
 
-    <version.microsoft-graph>6.74.0</version.microsoft-graph>
-    <version.microsoft-kiota-abstraction>1.11.0</version.microsoft-kiota-abstraction>
+    <version.microsoft-graph>6.75.0</version.microsoft-graph>
+    <version.microsoft-kiota-abstraction>1.11.1</version.microsoft-kiota-abstraction>
     <version.microsoft-graph-core>3.6.6</version.microsoft-graph-core>
     <version.azure-identity>1.19.0</version.azure-identity>
-    <version.azure-core>1.61.0</version.azure-core>
+    <version.azure-core>1.62.0</version.azure-core>
     <version.msal4j>1.26.1</version.msal4j>
     <version.azure-cosmos>4.83.0</version.azure-cosmos>
 
@@ -184,7 +184,7 @@ limitations under the License.</license.inlineheader>
          version the other doesn't have, breaking dependency resolution. -->
     <version.bouncycastle-pkix>1.87</version.bouncycastle-pkix>
     <version.bouncycastle-prov>1.87</version.bouncycastle-prov>
-    <version.box-sdk>10.21.0</version.box-sdk>
+    <version.box-sdk>10.22.0</version.box-sdk>
 
     <version.sendGrid>4.10.3</version.sendGrid>
     <version.sendGrid-http-client>4.5.1</version.sendGrid-http-client>
@@ -192,7 +192,7 @@ limitations under the License.</license.inlineheader>
     <version.wss4j>4.0.3</version.wss4j>
     <version.xmlsec>4.0.4</version.xmlsec>
 
-    <version.slack>1.56.0</version.slack>
+    <version.slack>1.57.0</version.slack>
 
     <version.testcontainers>2.0.5</version.testcontainers>
     <version.awaitility>4.4.0</version.awaitility>
@@ -209,9 +209,9 @@ limitations under the License.</license.inlineheader>
     <version.auth0.jwt>4.6.2</version.auth0.jwt>
     <version.auth0.jwks>0.24.2</version.auth0.jwks>
 
-    <version.langchain4j>1.24.0</version.langchain4j>
+    <version.langchain4j>1.24.1</version.langchain4j>
     <!-- community releases are built against one core release: keep the prefix equal to version.langchain4j -->
-    <version.langchain4j-community>1.24.0-beta34</version.langchain4j-community>
+    <version.langchain4j-community>1.24.1-beta34</version.langchain4j-community>
     <version.mcp-sdk>2.2.0</version.mcp-sdk>
     <version.elasticsearch-java>8.19.26</version.elasticsearch-java>
     <version.elasticsearch-rest-client>8.19.26</version.elasticsearch-rest-client>
@@ -223,7 +223,7 @@ limitations under the License.</license.inlineheader>
     <plugin.version.maven-exec-plugin>3.8.0</plugin.version.maven-exec-plugin>
     <plugin.version.maven-install-plugin>3.2.0</plugin.version.maven-install-plugin>
     <plugin.version.license>5.1.2</plugin.version.license>
-    <plugin.version.license.codehaus>2.10.0</plugin.version.license.codehaus>
+    <plugin.version.license.codehaus>2.10.1</plugin.version.license.codehaus>
     <plugin.version.maven-resources-plugin>3.5.0</plugin.version.maven-resources-plugin>
     <plugin.version.maven-surefire-plugin>3.5.6</plugin.version.maven-surefire-plugin>
     <plugin.version.spotless-maven-plugin>3.12.0</plugin.version.spotless-maven-plugin>
@@ -802,17 +802,17 @@ limitations under the License.</license.inlineheader>
       <dependency>
         <groupId>org.apache.james</groupId>
         <artifactId>apache-mime4j-core</artifactId>
-        <version>0.8.15</version>
+        <version>0.8.16</version>
       </dependency>
       <dependency>
         <groupId>org.apache.james</groupId>
         <artifactId>apache-mime4j-dom</artifactId>
-        <version>0.8.15</version>
+        <version>0.8.16</version>
       </dependency>
       <dependency>
         <groupId>org.apache.james</groupId>
         <artifactId>apache-mime4j-storage</artifactId>
-        <version>0.8.15</version>
+        <version>0.8.16</version>
       </dependency>
       <dependency>
         <groupId>net.java.dev.jna</groupId>
@@ -1413,7 +1413,9 @@ See: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv
                    reminder to check whether the conscrypt override can be removed (see version.conscrypt). -->
               <requireProperty>
                 <property>version.google-libraries-bom</property>
-                <regex>^26\.94\.0$</regex>
+                <!-- 26.95.0 checked against Maven Central: libraries-bom 26.95.0 still manages conscrypt-openjdk-uber 2.8.0
+                     (&lt; 2.10.0), so the override stays. 26.94.0 stays accepted until the BOM bump merges. -->
+                <regex>^26\.(94|95)\.0$</regex>
                 <regexMessage>
 version.google-libraries-bom was changed! Check if the conscrypt CVE-2026-132784 override can be removed.
 First temporarily remove the conscrypt-openjdk-uber dependencyManagement entry (the override masks the real
@@ -1724,7 +1726,7 @@ release: bump both properties together in parent/pom.xml.
                 </execution>
               </executions>
               <configuration>
-                <excludeArtifacts>connector-runtime-bundle-saas,connector-runtime-bundle,connector-runtime-application,element-template-validator,agentic-ai-archunit-tests,agentic-ai-docs-lint</excludeArtifacts>
+                <excludeArtifacts>connector-runtime-bundle-saas,connector-runtime-bundle,connector-runtime-application,element-template-validator,agentic-ai-archunit-tests,agentic-ai-docs-lint,agentic-ai-test-support</excludeArtifacts>
               </configuration>
             </plugin>
           </plugins>

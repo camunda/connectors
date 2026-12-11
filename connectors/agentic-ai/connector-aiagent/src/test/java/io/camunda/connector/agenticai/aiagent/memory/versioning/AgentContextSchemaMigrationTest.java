@@ -17,13 +17,14 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -31,6 +32,7 @@ import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -520,7 +522,7 @@ class AgentContextSchemaMigrationTest {
           .isEqualTo(expectedAgentContext());
     }
 
-    private static String stateJson(Integer schemaVersion, String toolCallResultContent) {
+    private static String stateJson(@Nullable Integer schemaVersion, String toolCallResultContent) {
       final var versionField =
           schemaVersion == null ? "" : "\"schemaVersion\": %d,".formatted(schemaVersion);
       return """
@@ -658,9 +660,10 @@ class AgentContextSchemaMigrationTest {
       final var blocks =
           List.<Content>of(
               TextContent.textContent("Loaded the document."),
-              new AgentDocumentContent(
-                  AgentDocumentId.of("doc-1"), DocumentDelivery.REFERENCE, null),
-              TextContent.textContent("Its content follows in the next message."));
+              ObjectContent.objectContent(
+                  new AgentDocumentMarker(AgentDocumentId.of("doc-1"), DocumentDelivery.REFERENCE)
+                      .toMap()),
+              TextContent.textContent("Read it next."));
       final var result =
           ToolCallResultContent.builder()
               .id("call-1")

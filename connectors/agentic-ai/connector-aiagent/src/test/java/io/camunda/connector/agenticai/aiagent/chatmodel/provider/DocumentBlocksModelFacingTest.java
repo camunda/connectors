@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -33,12 +34,14 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiRequestCustomizations;
@@ -87,7 +90,7 @@ class DocumentBlocksModelFacingTest {
                 "document",
                 Map.of(
                     "type",
-                    "camunda.agenticai.document",
+                    "camunda.agenticai.documentHandle",
                     "id",
                     AgentDocumentId.of(report).value())));
     final var previous =
@@ -103,15 +106,18 @@ class DocumentBlocksModelFacingTest {
                         .content(
                             List.<Content>of(
                                 textContent("Loaded the document."),
-                                AgentDocumentContent.of(AgentDocumentId.of(report)),
-                                textContent("Its content follows in the next message.")))
+                                ObjectContent.objectContent(
+                                    new AgentDocumentMarker(
+                                            AgentDocumentId.of(report), DocumentDelivery.REFERENCE)
+                                        .toMap()),
+                                textContent("Read it next.")))
                         .build()))
             .build();
     final var configuration =
         new AgentConfiguration(
             TestMessagesFixture.TEST_CHAT_MODEL,
             TestMessagesFixture.TEST_SYSTEM_PROMPT,
-            null,
+            castToNonNull(null),
             null,
             null,
             null,
@@ -125,10 +131,11 @@ class DocumentBlocksModelFacingTest {
             .withDocuments(agentDocuments);
     final var conversation =
         AgentConversation.rehydrate(configuration, context, previous, null, List.of(answer));
-    return TestDocuments.documentExpander()
-        .expand(
+    return TestDocuments.documentHandlingResolver()
+        .resolve(conversation.persistedContext())
+        .forModel(
             conversation.window(100),
-            conversation.persistedContext().documentHandling(),
+            conversation.persistedContext(),
             TestDocuments.documentFactory())
         .messages();
   }
@@ -149,7 +156,7 @@ class DocumentBlocksModelFacingTest {
   }
 
   private String loadedHandle() {
-    return "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\",\"fileName\":\"report.txt\",\"contentType\":\"text/plain\"}"
+    return "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\",\"fileName\":\"report.txt\",\"contentType\":\"text/plain\"}"
         .formatted(AgentDocumentId.of(report));
   }
 
@@ -176,8 +183,7 @@ class DocumentBlocksModelFacingTest {
                     List.of(
                         Map.of("type", "text", "text", "Loaded the document."),
                         Map.of("type", "text", "text", loadedHandle()),
-                        Map.of(
-                            "type", "text", "text", "Its content follows in the next message.")))));
+                        Map.of("type", "text", "text", "Read it next.")))));
   }
 
   @Test
@@ -187,8 +193,7 @@ class DocumentBlocksModelFacingTest {
 
     assertThat(converter.toToolResultBlocks(toolResultContent(messages)))
         .extracting(block -> block.text())
-        .containsExactly(
-            "Loaded the document.", loadedHandle(), "Its content follows in the next message.");
+        .containsExactly("Loaded the document.", loadedHandle(), "Read it next.");
   }
 
   @Test
@@ -222,7 +227,7 @@ class DocumentBlocksModelFacingTest {
                                         List.of(
                                             "Loaded the document.",
                                             loadedHandle(),
-                                            "Its content follows in the next message.")))))))));
+                                            "Read it next.")))))))));
   }
 
   @Test
@@ -239,11 +244,7 @@ class DocumentBlocksModelFacingTest {
                     List.of(
                         Map.of("type", "input_text", "text", "Loaded the document."),
                         Map.of("type", "input_text", "text", loadedHandle()),
-                        Map.of(
-                            "type",
-                            "input_text",
-                            "text",
-                            "Its content follows in the next message.")))));
+                        Map.of("type", "input_text", "text", "Read it next.")))));
   }
 
   @Test
@@ -275,10 +276,7 @@ class DocumentBlocksModelFacingTest {
     assertThat(messages).hasSize(3);
     assertThat(messages.get(2).path("role").asText()).isEqualTo("tool");
     assertThat(messages.get(2).path("content").asText())
-        .isEqualTo(
-            "Loaded the document.\n"
-                + loadedHandle()
-                + "\nIts content follows in the next message.");
+        .isEqualTo("Loaded the document.\n" + loadedHandle() + "\nRead it next.");
   }
 
   @Test
@@ -293,9 +291,6 @@ class DocumentBlocksModelFacingTest {
             .getFirst();
 
     assertThat(new ToolCallConverterImpl(OBJECT_MAPPER).asToolExecutionResultMessage(result).text())
-        .isEqualTo(
-            "Loaded the document.\n"
-                + loadedHandle()
-                + "\nIts content follows in the next message.");
+        .isEqualTo("Loaded the document.\n" + loadedHandle() + "\nRead it next.");
   }
 }

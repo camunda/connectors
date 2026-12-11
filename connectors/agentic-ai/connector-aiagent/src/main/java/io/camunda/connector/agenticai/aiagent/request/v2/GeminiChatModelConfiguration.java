@@ -157,15 +157,15 @@ public record GeminiChatModelConfiguration(@Valid @NotNull GeminiConnection goog
                                   value = RegionName.TEMPLATE_PATTERN,
                                   message = RegionName.TEMPLATE_MESSAGE)))
               String region,
-          // Hidden: never shown in the modeler. Exists solely so e2e tests can point the client
-          // at a local WireMock server via HttpOptions.baseUrl(); real deployments never set it.
-          // Mirrors GoogleGeminiApi's own hidden endpoint field 1:1 (same rationale).
           @HttpUrl
               @TemplateProperty(
                   group = "provider",
-                  label = "API endpoint",
-                  type = TemplateProperty.PropertyType.Hidden,
-                  feel = FeelMode.disabled,
+                  label = "Custom endpoint",
+                  tooltip =
+                      "Custom API endpoint for non-standard deployments. Overrides the default "
+                          + "Vertex AI endpoint for the specified region.",
+                  type = TemplateProperty.PropertyType.String,
+                  feel = FeelMode.optional,
                   optional = true)
               @Nullable String endpoint,
           @Valid @NotNull GoogleVertexAiAuthentication authentication) {

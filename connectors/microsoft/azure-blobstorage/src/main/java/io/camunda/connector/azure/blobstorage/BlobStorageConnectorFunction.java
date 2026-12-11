@@ -35,7 +35,14 @@ import java.util.function.Function;
     description = "Upload and download files from Azure Blob Storage.",
     inputDataClass = BlobStorageRequest.class,
     configurations = {AzureBlobStorageConfiguration.class},
-    version = 7,
+    version = 8,
+    updatePaths =
+        @ElementTemplate.UpdatePath(
+            beforeVersion = 8,
+            changes =
+                "Fixes documents not reaching the connector with versions 6 and 7 of this"
+                    + " template (https://github.com/camunda/connectors/issues/10618)."
+                    + " If your process uses one of these versions, update it and redeploy."),
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
       @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),

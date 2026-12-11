@@ -11,10 +11,9 @@ import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolCall;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolContext;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,8 +22,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The built-in {@code c8__return_document} tool. The model calls it once per document to select a
- * document for the final response of the agent under a key the process can find it by. It is
- * offered to every agent instance with the documents feature.
+ * document for the final response of the agent under a key the process can find it by. It takes a
+ * document, so it is offered to every agent instance with the documents feature.
  *
  * <p>A valid call answers with the text {@code Returned the document under the key 'k'.} and asks
  * the agent to select the document for the response documents under its key ({@link
@@ -67,7 +66,7 @@ public final class ReturnDocumentTool implements RuntimeTool {
                 + ResponseDocumentSelection.KEY_PATTERN
                 + "."));
     properties.put(
-        PARAMETER_DOCUMENT, DocumentParameter.documentSchema("Handle of the document to return."));
+        PARAMETER_DOCUMENT, AgentDocumentHandle.schema("Handle of the document to return."));
     properties.put(PARAMETER_DESCRIPTION, text("Optional short description of the document."));
     final var schema = new LinkedHashMap<String, Object>();
     schema.put("type", "object");
@@ -88,13 +87,10 @@ public final class ReturnDocumentTool implements RuntimeTool {
     return DEFINITION;
   }
 
-  /** The tool works with the agent documents: only an agent that tracks its documents has it. */
+  /** The tool takes a document: only an agent instance that tracks its documents is offered it. */
   @Override
   public boolean isEnabled(RuntimeToolContext context) {
-    return switch (context.agentContext().documentHandling()) {
-      case DocumentHandling.Tracked ignored -> true;
-      case DocumentHandling.Untracked ignored -> false;
-    };
+    return context.agentContext().tracksDocuments();
   }
 
   @Override
