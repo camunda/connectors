@@ -467,7 +467,8 @@ class ToolCallAdmissionTest {
               assertThat(e.getErrorCode()).isEqualTo("TOOL_INPUT_SCHEMA_INVALID");
               assertThat(e.getMessage())
                   .startsWith("The input schema of the tool 'check' does not compile: ")
-                  .contains("([")
+                  .contains("the pattern '([' is not valid: Unclosed character class")
+                  .doesNotContain("PatternSyntaxException", "\n")
                   .doesNotContain("..")
                   .endsWith(
                       ". To turn the check of tool call arguments off, set"

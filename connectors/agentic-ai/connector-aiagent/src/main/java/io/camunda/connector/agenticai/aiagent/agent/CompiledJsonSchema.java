@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -64,7 +65,12 @@ final class CompiledJsonSchema {
       compiled.initializeValidators();
       return new CompiledJsonSchema(compiled);
     } catch (RuntimeException e) {
-      throw new IllegalArgumentException(e.getMessage(), e);
+      final var message =
+          e.getCause() instanceof PatternSyntaxException pattern
+              ? "the pattern '%s' is not valid: %s"
+                  .formatted(pattern.getPattern(), pattern.getDescription())
+              : e.getMessage();
+      throw new IllegalArgumentException(message, e);
     }
   }
 
