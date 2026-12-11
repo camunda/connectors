@@ -110,7 +110,7 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
               .withTransport(GrpcTransport.class, grpcTransportConfig)
               .build();
       return new A2aSdkClient(
-          client, managedChannelFactory, documentToPartConverter, sdkObjectConverter);
+          client, agentCard, managedChannelFactory, documentToPartConverter, sdkObjectConverter);
     } catch (A2AClientException e) {
       // Ensure cleanup on early failures
       managedChannelFactory.close();

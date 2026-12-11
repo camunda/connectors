@@ -134,6 +134,35 @@ class A2aGrpcAuthMetadataTest {
   }
 
   @Test
+  void namesTheSecuritySchemesWhenTheAgentRejectsTheCall() {
+    status = Status.UNAUTHENTICATED.withDescription("invalid token");
+
+    try (var client = newClient(new BearerAuthentication("wrong-token"))) {
+      assertThatThrownBy(
+              () -> client.sendMessage(new A2aOutgoingMessage("Hello", null, null, null, null)))
+          .isInstanceOf(ConnectorException.class)
+          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
+          .hasMessage(
+              "The remote agent rejected the request (gRPC UNAUTHENTICATED). The Agent Card"
+                  + " declares these security schemes: bearerAuth. Check the field 'Authentication'.");
+    }
+  }
+
+  @Test
+  void reportsAPermissionDeniedRejection() {
+    status = Status.PERMISSION_DENIED;
+
+    try (var client = newClient(new BearerAuthentication("token"))) {
+      assertThatThrownBy(
+              () -> client.sendMessage(new A2aOutgoingMessage("Hello", null, null, null, null)))
+          .isInstanceOf(ConnectorException.class)
+          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
+          .hasMessageStartingWith(
+              "The remote agent rejected the request (gRPC PERMISSION_DENIED).");
+    }
+  }
+
+  @Test
   void failsWithAnAuthenticationErrorWhenTheOAuthTokenRequestFails() {
     when(tokenResolver.resolveAccessToken(
             anyString(), anyString(), anyString(), any(), anyString(), any()))
