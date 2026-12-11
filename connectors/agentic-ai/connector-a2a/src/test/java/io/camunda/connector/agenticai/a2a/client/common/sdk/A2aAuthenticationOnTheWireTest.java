@@ -23,7 +23,6 @@ import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientC
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.A2aAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BearerAuthentication;
-import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.OAuthAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationHeadersResolver;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
@@ -153,40 +152,6 @@ class A2aAuthenticationOnTheWireTest {
     assertThat(requests)
         .extracting(headers -> headers.get("authorization"))
         .containsExactly("Bearer token-1", "Bearer token-2");
-  }
-
-  @ParameterizedTest
-  @EnumSource(
-      value = TransportProtocol.class,
-      names = {"JSONRPC", "HTTP_JSON"})
-  void namesTheSecuritySchemesWhenTheAgentRejectsTheCall(TransportProtocol transport) {
-    status = 401;
-
-    try (var client = newClient(transport, new BearerAuthentication("wrong-token"))) {
-      assertThatThrownBy(
-              () -> client.sendMessage(new A2aOutgoingMessage("Hello", null, null, null, null)))
-          .isInstanceOf(ConnectorException.class)
-          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
-          .hasMessage(
-              "The remote agent rejected the request (HTTP 401). The Agent Card declares these"
-                  + " security schemes: bearerAuth. Check the field 'Authentication'.")
-          .message()
-          .doesNotContain("wrong-token");
-    }
-  }
-
-  @ParameterizedTest
-  @EnumSource(
-      value = TransportProtocol.class,
-      names = {"JSONRPC", "HTTP_JSON"})
-  void reportsUnauthenticatedPollingAsATaskRetrievalFailure(TransportProtocol transport) {
-    status = 401;
-
-    try (var client = newClient(transport, new NoAuthentication())) {
-      assertThatThrownBy(() -> client.getTask("task-1", 1))
-          .isInstanceOf(ConnectorException.class)
-          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_TASK_RETRIEVAL_FAILED");
-    }
   }
 
   @ParameterizedTest

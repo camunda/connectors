@@ -28,19 +28,16 @@ import org.apache.commons.lang3.StringUtils;
 
 public class A2aSdkClient implements AutoCloseable {
   private final Client sdkClient;
-  private final A2aSdkAgentCard agentCard;
   private final ManagedChannelFactory channelFactory;
   private final A2aDocumentToPartConverter documentToPartConverter;
   private final A2aSdkObjectConverter sdkObjectConverter;
 
   A2aSdkClient(
       Client sdkClient,
-      A2aSdkAgentCard agentCard,
       ManagedChannelFactory channelFactory,
       A2aDocumentToPartConverter documentToPartConverter,
       A2aSdkObjectConverter sdkObjectConverter) {
     this.sdkClient = sdkClient;
-    this.agentCard = agentCard;
     this.channelFactory = channelFactory;
     this.documentToPartConverter = documentToPartConverter;
     this.sdkObjectConverter = sdkObjectConverter;
@@ -51,9 +48,7 @@ public class A2aSdkClient implements AutoCloseable {
     try {
       sdkClient.sendMessage(message);
     } catch (A2AClientException e) {
-      throw A2aAuthenticationRejection.find(e)
-          .map(rejection -> rejection.toCallException(agentCard, e))
-          .orElseGet(() -> new ConnectorException(ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED, e));
+      throw new ConnectorException(ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED, e);
     }
   }
 
