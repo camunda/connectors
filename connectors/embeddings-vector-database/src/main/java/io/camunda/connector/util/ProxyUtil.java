@@ -40,9 +40,10 @@ public final class ProxyUtil {
     return proxyOptions;
   }
 
-  public static Optional<HttpClient> createAzureTokenHttpClient(ProxyConfiguration proxyConfig) {
+  public static Optional<HttpClient> createAzureHttpClient(
+      ProxyConfiguration proxyConfig, String targetScheme) {
     return proxyConfig
-        .getProxyDetails(ProxyConfiguration.SCHEME_HTTPS)
+        .getProxyDetails(targetScheme)
         .map(ProxyUtil::toAzureProxyOptions)
         .map(options -> HttpClient.createDefault(new HttpClientOptions().setProxyOptions(options)));
   }
