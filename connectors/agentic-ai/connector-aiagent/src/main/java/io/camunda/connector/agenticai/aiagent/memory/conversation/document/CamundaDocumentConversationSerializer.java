@@ -29,8 +29,7 @@ public class CamundaDocumentConversationSerializer {
    * Reads the conversation document content and migrates it step by step when its own {@code
    * schemaVersion} is lower than {@link AgentContext#CURRENT_SCHEMA_VERSION}: an unversioned
    * payload has the flat {@code content} of its tool call results lifted, and a version 1 payload
-   * has the {@code toolCallError} key of its tool call results dropped. The version is read from
-   * the payload, never from the {@code AgentContext}.
+   * has the {@code toolCallError} key of its tool call results dropped.
    */
   public DocumentContent readDocumentContent(Document document) throws IOException {
     final JsonNode tree = objectMapper.readTree(document.asInputStream());
