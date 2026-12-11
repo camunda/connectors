@@ -162,6 +162,15 @@ class BlobEnvelopeTest {
   }
 
   @Test
+  void shouldKeepTheDataOfAVersion1EnvelopeWhenParsingItsToolCallResults() throws Exception {
+    BlobEnvelope parsed = BlobEnvelope.fromDocument(toolCallResultsBlob(1), objectMapper);
+
+    parsed.parseToolCallResults(objectMapper);
+
+    assertThat(parsed.data().at("/results/0/toolCallError").asBoolean()).isTrue();
+  }
+
+  @Test
   void shouldReadTheToolCallErrorOfVersion2ToolCallResultsAsTheFlag() throws Exception {
     BlobEnvelope parsed = BlobEnvelope.fromDocument(toolCallResultsBlob(2), objectMapper);
 

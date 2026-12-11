@@ -202,8 +202,8 @@ public record BlobEnvelope(String blobType, int version, JsonNode data) {
 
   /**
    * Parse this envelope's {@code results} field as a {@code List<ToolCallResultContent>} in its
-   * current structured shape. A version 1 envelope has the {@code toolCallError} key of its results
-   * dropped first.
+   * current structured shape. The results of a version 1 envelope are read without their {@code
+   * toolCallError} key.
    *
    * @param objectMapper the ObjectMapper to use
    * @return the deserialized tool call results
@@ -213,7 +213,9 @@ public record BlobEnvelope(String blobType, int version, JsonNode data) {
       throws IOException {
     JsonNode resultsNode = extractDataNode();
     if (version < 2) {
-      AgentContextSchemaMigration.ToolCallResultUpcaster.dropToolCallErrorsOfResults(resultsNode);
+      resultsNode =
+          AgentContextSchemaMigration.ToolCallResultUpcaster.withoutToolCallErrorsOfResults(
+              resultsNode);
     }
     return objectMapper.readerFor(TOOL_CALL_RESULTS_TYPE).readValue(resultsNode);
   }

@@ -107,9 +107,11 @@ public final class AgentContextSchemaMigration {
 
   /** Drops the {@code toolCallError} key of each tool call result of the conversation messages. */
   private static int migrateV1ToV2(ObjectNode agentContextObject) {
-    JsonNode conversation = agentContextObject.get(FIELD_CONVERSATION);
-    if (conversation != null && conversation.isObject()) {
-      ToolCallResultUpcaster.dropToolCallErrors(conversation.get(FIELD_MESSAGES));
+    if (agentContextObject.get(FIELD_CONVERSATION) instanceof ObjectNode conversation
+        && conversation.hasNonNull(FIELD_MESSAGES)) {
+      conversation.set(
+          FIELD_MESSAGES,
+          ToolCallResultUpcaster.withoutToolCallErrors(conversation.get(FIELD_MESSAGES)));
     }
     return 2;
   }
@@ -169,26 +171,40 @@ public final class AgentContextSchemaMigration {
     }
 
     /**
-     * Drops the {@code toolCallError} key of each result of each {@code tool_call_result} message,
-     * in place, and logs each drop with the id and the name of the result but not the value.
+     * Returns a copy of a messages array without the {@code toolCallError} key of each result of
+     * each {@code tool_call_result} message, and logs each drop with the id and the name of the
+     * result but not the value. A node that is not an array is returned unchanged.
      */
-    public static void dropToolCallErrors(@Nullable JsonNode messagesNode) {
-      if (messagesNode == null || !messagesNode.isArray()) {
-        return;
+    public static JsonNode withoutToolCallErrors(JsonNode messagesNode) {
+      if (!messagesNode.isArray()) {
+        return messagesNode;
       }
 
-      for (JsonNode message : messagesNode) {
+      final JsonNode copy = messagesNode.deepCopy();
+      for (JsonNode message : copy) {
         if (message.isObject() && ROLE_TOOL_CALL_RESULT.equals(message.path(FIELD_ROLE).asText())) {
-          dropToolCallErrorsOfResults(message.get(FIELD_RESULTS));
+          removeToolCallErrorsOfResults(message.get(FIELD_RESULTS));
         }
       }
+      return copy;
     }
 
     /**
-     * Drops the {@code toolCallError} key of each result of a results array, in place, and logs
-     * each drop with the id and the name of the result but not the value.
+     * Returns a copy of a results array without the {@code toolCallError} key of each result, and
+     * logs each drop with the id and the name of the result but not the value. A node that is not
+     * an array is returned unchanged.
      */
-    public static void dropToolCallErrorsOfResults(@Nullable JsonNode resultsNode) {
+    public static JsonNode withoutToolCallErrorsOfResults(JsonNode resultsNode) {
+      if (!resultsNode.isArray()) {
+        return resultsNode;
+      }
+
+      final JsonNode copy = resultsNode.deepCopy();
+      removeToolCallErrorsOfResults(copy);
+      return copy;
+    }
+
+    private static void removeToolCallErrorsOfResults(@Nullable JsonNode resultsNode) {
       if (resultsNode == null || !resultsNode.isArray()) {
         return;
       }

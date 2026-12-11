@@ -10,6 +10,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.document.CamundaDocumentConversationContext.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.memory.versioning.AgentContextSchemaMigration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -56,7 +57,12 @@ public class CamundaDocumentConversationSerializer {
         yield 1;
       }
       case 1 -> {
-        AgentContextSchemaMigration.ToolCallResultUpcaster.dropToolCallErrors(tree.get("messages"));
+        if (tree instanceof ObjectNode treeObject && treeObject.hasNonNull("messages")) {
+          treeObject.set(
+              "messages",
+              AgentContextSchemaMigration.ToolCallResultUpcaster.withoutToolCallErrors(
+                  treeObject.get("messages")));
+        }
         yield 2;
       }
       default ->
