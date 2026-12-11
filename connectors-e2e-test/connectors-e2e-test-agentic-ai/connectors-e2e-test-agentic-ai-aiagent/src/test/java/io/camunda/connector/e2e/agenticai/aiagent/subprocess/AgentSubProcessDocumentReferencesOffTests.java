@@ -39,10 +39,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * An AI Agent Sub-process with "Use document references" cleared keeps the document handling of
- * Camunda 8.10: a document of a tool result is its reference followed by a tag in the older
- * attribute format and the content, external documents are accepted, there are no agent documents
- * and no built-in tools, and a tool cannot take a document as a parameter.
+ * An AI Agent Sub-process with document references off keeps the document handling of Camunda 8.10:
+ * a document of a tool result is its reference followed by a tag in the older attribute format and
+ * the content, external documents are accepted, there are no agent documents and no built-in tools,
+ * and a tool cannot take a document as a parameter.
  */
 @SlowTest
 public class AgentSubProcessDocumentReferencesOffTests extends BaseAgentSubProcessTest {
@@ -59,8 +59,8 @@ public class AgentSubProcessDocumentReferencesOffTests extends BaseAgentSubProce
   @Override
   protected BpmnModelInstance customizeModel(BpmnModelInstance model) {
     if (withUserPromptDeliveryReference) {
-      // the template hides the delivery while document references are off, so only an edited
-      // process has both
+      // DocumentSetup.REFERENCES_OFF sets the delivery "Content", so only an edited process has
+      // document references off with the delivery "Reference"
       updateInputMappings(
           model, AI_AGENT_ELEMENT_ID, Map.of("data.documents.userPromptDelivery", "reference"));
     }
