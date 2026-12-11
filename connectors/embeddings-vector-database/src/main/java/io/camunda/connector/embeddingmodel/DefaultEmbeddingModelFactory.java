@@ -8,13 +8,14 @@ package io.camunda.connector.embeddingmodel;
 
 import com.azure.identity.ClientSecretCredential;
 import com.azure.identity.ClientSecretCredentialBuilder;
+import com.google.api.client.http.GenericUrl;
+import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.ServiceAccountCredentials;
 import dev.langchain4j.http.client.jdk.JdkHttpClientBuilder;
 import dev.langchain4j.model.azure.AzureOpenAiEmbeddingModel;
 import dev.langchain4j.model.bedrock.BedrockTitanEmbeddingModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
-import dev.langchain4j.model.vertexai.VertexAiEmbeddingModel;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
@@ -24,15 +25,18 @@ import io.camunda.connector.model.embedding.models.BedrockEmbeddingModelProvider
 import io.camunda.connector.model.embedding.models.BedrockModels;
 import io.camunda.connector.model.embedding.models.EmbeddingModelProvider;
 import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelProvider;
+import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelProvider.GoogleVertexAiAuthentication.ApplicationDefaultCredentialsAuthentication;
 import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelProvider.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
 import io.camunda.connector.model.embedding.models.OpenAiEmbeddingModelProvider;
 import io.camunda.connector.util.GoogleAuthHttpProxySupport;
 import io.camunda.connector.util.ProxyUtil;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -46,6 +50,8 @@ import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeClient;
 public class DefaultEmbeddingModelFactory {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(DefaultEmbeddingModelFactory.class);
+  private static final String VERTEX_AI_SCOPE = "https://www.googleapis.com/auth/cloud-platform";
+  private static final int VERTEX_AI_DEFAULT_MAX_RETRIES = 2;
   private final ProxyConfiguration proxyConfig;
   private final JdkHttpClientProxyConfigurator proxyConfigurator;
   private GoogleAuthHttpProxySupport googleAuthProxySupport;
@@ -176,22 +182,48 @@ public class DefaultEmbeddingModelFactory {
         StringUtils.isNotBlank(googleVertexAi.publisher())
             ? googleVertexAi.publisher()
             : GoogleVertexAiEmbeddingModelProvider.VERTEX_AI_DEFAULT_PUBLISHER;
-    VertexAiEmbeddingModel.Builder builder =
-        VertexAiEmbeddingModel.builder()
-            .project(googleVertexAi.projectId())
-            .location(googleVertexAi.region())
-            .publisher(publisher)
-            .modelName(googleVertexAi.modelName())
-            .outputDimensionality(googleVertexAi.dimensions())
-            .taskType(VertexAiEmbeddingModel.TaskType.RETRIEVAL_DOCUMENT);
+    final GoogleCredentials credentials =
+        switch (googleVertexAi.authentication()) {
+          case ServiceAccountCredentialsAuthentication sac ->
+              createGoogleServiceAccountCredentials(sac);
+          case ApplicationDefaultCredentialsAuthentication ignored ->
+              applicationDefaultCredentials();
+        };
 
-    if (googleVertexAi.authentication() instanceof ServiceAccountCredentialsAuthentication sac) {
-      builder.credentials(createGoogleServiceAccountCredentials(sac));
+    return new VertexAiRestEmbeddingModel(
+        googleAuthProxySupport().httpTransportFactory().create(),
+        credentials.createScoped(VERTEX_AI_SCOPE),
+        vertexAiPredictUrl(googleVertexAi, publisher),
+        googleVertexAi.dimensions(),
+        Optional.ofNullable(googleVertexAi.maxRetries()).orElse(VERTEX_AI_DEFAULT_MAX_RETRIES));
+  }
+
+  private static GenericUrl vertexAiPredictUrl(
+      GoogleVertexAiEmbeddingModelProvider.Configuration googleVertexAi, String publisher) {
+    final var predictUrl = new GenericUrl();
+    predictUrl.setScheme(ProxyConfiguration.SCHEME_HTTPS);
+    predictUrl.setHost(googleVertexAi.region() + "-aiplatform.googleapis.com");
+    predictUrl.setPathParts(
+        List.of(
+            "",
+            "v1",
+            "projects",
+            googleVertexAi.projectId(),
+            "locations",
+            googleVertexAi.region(),
+            "publishers",
+            publisher,
+            "models",
+            googleVertexAi.modelName() + ":predict"));
+    return predictUrl;
+  }
+
+  private static GoogleCredentials applicationDefaultCredentials() {
+    try {
+      return GoogleCredentials.getApplicationDefault();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
-
-    Optional.ofNullable(googleVertexAi.maxRetries()).ifPresent(builder::maxRetries);
-
-    return builder.build();
   }
 
   private synchronized GoogleAuthHttpProxySupport googleAuthProxySupport() {

@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -22,12 +23,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.azure.core.credential.TokenCredential;
+import com.google.api.client.http.GenericUrl;
+import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.ServiceAccountCredentials;
 import dev.langchain4j.model.azure.AzureOpenAiEmbeddingModel;
 import dev.langchain4j.model.bedrock.BedrockTitanEmbeddingModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
-import dev.langchain4j.model.vertexai.VertexAiEmbeddingModel;
 import io.camunda.connector.fixture.EmbeddingModelProviderFixture;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.model.embedding.models.AzureOpenAiEmbeddingModelProvider;
@@ -38,6 +40,8 @@ import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelP
 import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelProvider.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
 import io.camunda.connector.model.embedding.models.OpenAiEmbeddingModelProvider;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.assertj.core.api.ThrowingConsumer;
@@ -443,9 +447,10 @@ class DefaultEmbeddingModelFactoryTest {
     private static final Integer DIMENSIONS = 768;
     private static final String PUBLISHER = "publisher-name";
     private static final Integer MAX_RETRIES = 5;
+    private static final String SCOPE = "https://www.googleapis.com/auth/cloud-platform";
 
     @Test
-    void createVertexAiEmbeddingModel() {
+    void createVertexAiEmbeddingModelWithApplicationDefaultCredentials() {
       var provider =
           new GoogleVertexAiEmbeddingModelProvider(
               new GoogleVertexAiEmbeddingModelProvider.Configuration(
@@ -456,14 +461,22 @@ class DefaultEmbeddingModelFactoryTest {
                   DIMENSIONS,
                   PUBLISHER,
                   MAX_RETRIES));
-      testVertexAiEmbeddingModelBuilder(
-          provider,
-          builder -> {
-            verify(builder).publisher(PUBLISHER);
-            verify(builder).outputDimensionality(DIMENSIONS);
-            verify(builder).maxRetries(MAX_RETRIES);
-            verify(builder, never()).credentials(any());
-          });
+      try (var staticMockedCredentials = mockStatic(GoogleCredentials.class)) {
+        var credentials = mock(GoogleCredentials.class);
+        var scopedCredentials = mock(GoogleCredentials.class);
+        when(credentials.createScoped(SCOPE)).thenReturn(scopedCredentials);
+        staticMockedCredentials
+            .when(GoogleCredentials::getApplicationDefault)
+            .thenReturn(credentials);
+
+        assertThat(vertexAiModelArguments(provider))
+            .containsExactly(
+                scopedCredentials,
+                new GenericUrl(
+                    "https://us-central1-aiplatform.googleapis.com/v1/projects/test-project-id/locations/us-central1/publishers/publisher-name/models/test-model:predict"),
+                DIMENSIONS,
+                MAX_RETRIES);
+      }
     }
 
     @Test
@@ -480,21 +493,13 @@ class DefaultEmbeddingModelFactoryTest {
                   MAX_RETRIES));
       try (final var staticMockedSac = mockStatic(ServiceAccountCredentials.class)) {
         final var mockedSac = mock(ServiceAccountCredentials.class);
-        when(mockedSac.createScoped(anyString())).thenReturn(mockedSac);
+        final var scopedCredentials = mock(GoogleCredentials.class);
+        when(mockedSac.createScoped(SCOPE)).thenReturn(scopedCredentials);
         staticMockedSac
             .when(() -> ServiceAccountCredentials.fromStream(any(), any()))
             .thenReturn(mockedSac);
 
-        testVertexAiEmbeddingModelBuilder(
-            provider,
-            builder -> {
-              verify(builder).publisher(PUBLISHER);
-              verify(builder).outputDimensionality(DIMENSIONS);
-              verify(builder).maxRetries(MAX_RETRIES);
-              verify(builder).credentials(mockedSac);
-            });
-
-        staticMockedSac.verify(() -> ServiceAccountCredentials.fromStream(any(), any()));
+        assertThat(vertexAiModelArguments(provider).getFirst()).isSameAs(scopedCredentials);
       }
     }
 
@@ -510,30 +515,34 @@ class DefaultEmbeddingModelFactoryTest {
                   DIMENSIONS,
                   null,
                   null));
+      try (var staticMockedCredentials = mockStatic(GoogleCredentials.class)) {
+        var credentials = mock(GoogleCredentials.class);
+        staticMockedCredentials
+            .when(GoogleCredentials::getApplicationDefault)
+            .thenReturn(credentials);
 
-      testVertexAiEmbeddingModelBuilder(
-          provider,
-          builder -> {
-            verify(builder).publisher(VERTEX_AI_DEFAULT_PUBLISHER);
-            verify(builder, never()).maxRetries(anyInt());
-          });
+        assertThat(vertexAiModelArguments(provider).subList(1, 4))
+            .containsExactly(
+                new GenericUrl(
+                    "https://us-central1-aiplatform.googleapis.com/v1/projects/test-project-id/locations/us-central1/publishers/"
+                        + VERTEX_AI_DEFAULT_PUBLISHER
+                        + "/models/test-model:predict"),
+                DIMENSIONS,
+                2);
+      }
     }
 
-    private void testVertexAiEmbeddingModelBuilder(
-        GoogleVertexAiEmbeddingModelProvider provider,
-        ThrowingConsumer<VertexAiEmbeddingModel.Builder> builderAssertions) {
-      var builder = spy(VertexAiEmbeddingModel.builder());
-      try (var modelMock = mockStatic(VertexAiEmbeddingModel.class, Answers.CALLS_REAL_METHODS)) {
-        modelMock.when(VertexAiEmbeddingModel::builder).thenReturn(builder);
-        EmbeddingModel embeddingModel = factory.createEmbeddingModel(provider);
-        assertThat(embeddingModel).isInstanceOf(VertexAiEmbeddingModel.class);
+    /** Returns the constructor arguments of the created model after the transport. */
+    private List<Object> vertexAiModelArguments(GoogleVertexAiEmbeddingModelProvider provider) {
+      var arguments = new ArrayList<Object>();
+      try (var construction =
+          mockConstruction(
+              VertexAiRestEmbeddingModel.class,
+              (mock, context) -> arguments.addAll(context.arguments()))) {
+        var model = factory.createEmbeddingModel(provider);
 
-        verify(builder).project(PROJECT_ID);
-        verify(builder).location(REGION);
-        verify(builder).modelName(MODEL_NAME);
-        verify(builder).outputDimensionality(DIMENSIONS);
-
-        builderAssertions.accept(builder);
+        assertThat(construction.constructed()).containsExactly((VertexAiRestEmbeddingModel) model);
+        return arguments.subList(1, arguments.size());
       }
     }
   }
