@@ -9,11 +9,14 @@ package io.camunda.connector.agenticai.aiagent.model.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigInteger;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
@@ -134,15 +137,17 @@ class ToolCallResultTest {
   @ParameterizedTest
   @ValueSource(
       strings = {"\"boom\"", "\"yes\"", "\"1\"", "\"\"", "{\"a\":1}", "1.5", "[true]", "[1,2]"})
-  void aToolCallErrorValueThatIsNoFlagStaysInThePropertiesAndRoundTrips(String value)
-      throws Exception {
+  void aToolCallErrorValueThatIsNoFlagIsDropped(String value) throws Exception {
     String json = "{\"id\":\"call-1\",\"content\":\"x\",\"toolCallError\":" + value + "}";
 
     ToolCallResult result = objectMapper.readValue(json, ToolCallResult.class);
 
     assertThat(result.error()).isFalse();
-    assertThat(result.properties()).containsOnlyKeys("toolCallError");
-    JSONAssert.assertEquals(json, objectMapper.writeValueAsString(result), JSONCompareMode.STRICT);
+    assertThat(result.properties()).isEmpty();
+    JSONAssert.assertEquals(
+        "{\"id\":\"call-1\",\"content\":\"x\"}",
+        objectMapper.writeValueAsString(result),
+        JSONCompareMode.STRICT);
   }
 
   @ParameterizedTest
@@ -179,40 +184,6 @@ class ToolCallResultTest {
             .build();
 
     assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
-  }
-
-  @Test
-  void withMissingValuesFromWritesOneToolCallErrorKeyWhenThisResultIsFlaggedAndTheInputHoldsAValue()
-      throws Exception {
-    ToolCallResult input =
-        ToolCallResult.builder().id("call-1").properties(Map.of("toolCallError", "boom")).build();
-    ToolCallResult result = ToolCallResult.builder().id("call-1").error(true).build();
-
-    ToolCallResult merged = result.withMissingValuesFrom(input);
-
-    assertThat(merged.error()).isTrue();
-    assertThat(merged.properties()).isEmpty();
-    JSONAssert.assertEquals(
-        "{\"id\":\"call-1\",\"toolCallError\":true}",
-        objectMapper.writeValueAsString(merged),
-        JSONCompareMode.STRICT);
-  }
-
-  @Test
-  void withMissingValuesFromWritesOneToolCallErrorKeyWhenTheInputIsFlaggedAndThisResultHoldsAValue()
-      throws Exception {
-    ToolCallResult input = ToolCallResult.builder().id("call-1").error(true).build();
-    ToolCallResult result =
-        ToolCallResult.builder().id("call-1").properties(Map.of("toolCallError", "boom")).build();
-
-    ToolCallResult merged = result.withMissingValuesFrom(input);
-
-    assertThat(merged.error()).isTrue();
-    assertThat(merged.properties()).isEmpty();
-    JSONAssert.assertEquals(
-        "{\"id\":\"call-1\",\"toolCallError\":true}",
-        objectMapper.writeValueAsString(merged),
-        JSONCompareMode.STRICT);
   }
 
   @Test
@@ -370,14 +341,28 @@ class ToolCallResultTest {
   }
 
   @Test
-  void aBuiltToolCallErrorEntryThatIsNoFlagStaysAndEqualsItsRoundTrip() throws Exception {
+  void aBuiltToolCallErrorEntryThatIsNoFlagIsDroppedAndEqualsItsRoundTrip() throws Exception {
     ToolCallResult result =
         ToolCallResult.builder().id("call-1").properties(Map.of("toolCallError", "boom")).build();
 
     assertThat(result.error()).isFalse();
-    assertThat(result.properties()).isEqualTo(Map.of("toolCallError", "boom"));
+    assertThat(result.properties()).isEmpty();
     assertThat(
             objectMapper.readValue(objectMapper.writeValueAsString(result), ToolCallResult.class))
         .isEqualTo(result);
+  }
+
+  @ParameterizedTest
+  @MethodSource("integersOfEachType")
+  void aBuiltIntegerToolCallErrorEntryOfEachTypeFlagsTheResult(Object entry) {
+    ToolCallResult result =
+        ToolCallResult.builder().id("call-1").properties(Map.of("toolCallError", entry)).build();
+
+    assertThat(result.error()).isTrue();
+    assertThat(result.properties()).isEmpty();
+  }
+
+  static Stream<Object> integersOfEachType() {
+    return Stream.of((byte) 1, (short) 1, 1, 1L, BigInteger.ONE);
   }
 }

@@ -114,15 +114,16 @@ class ToolCallResultContentTest {
     @ParameterizedTest
     @ValueSource(
         strings = {"\"boom\"", "\"yes\"", "\"1\"", "\"\"", "{\"a\":1}", "1.5", "[true]", "[1,2]"})
-    void aValueThatIsNoFlagStaysInThePropertiesAndRoundTrips(String value) throws Exception {
-      String json = jsonWith(value);
-
-      ToolCallResultContent result = objectMapper.readValue(json, ToolCallResultContent.class);
+    void aValueThatIsNoFlagIsDropped(String value) throws Exception {
+      ToolCallResultContent result =
+          objectMapper.readValue(jsonWith(value), ToolCallResultContent.class);
 
       assertThat(result.error()).isFalse();
-      assertThat(result.properties()).containsOnlyKeys("toolCallError");
+      assertThat(result.properties()).isEmpty();
       JSONAssert.assertEquals(
-          json, objectMapper.writeValueAsString(result), JSONCompareMode.STRICT);
+          "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}]}",
+          objectMapper.writeValueAsString(result),
+          JSONCompareMode.STRICT);
     }
 
     @ParameterizedTest
@@ -156,18 +157,18 @@ class ToolCallResultContentTest {
     }
 
     @Test
-    void fromKeepsAValueThatIsNoFlagInTheProperties() {
+    void fromCarriesTheFlagOfTheResult() {
       ToolCallResult result =
           ToolCallResult.builder()
               .id("call-1")
               .content("x")
-              .properties(Map.of("toolCallError", "boom"))
+              .properties(Map.of("toolCallError", "true"))
               .build();
 
       ToolCallResultContent lifted = ToolCallResultContent.from(result);
 
-      assertThat(lifted.error()).isFalse();
-      assertThat(lifted.properties()).isEqualTo(Map.of("toolCallError", "boom"));
+      assertThat(lifted.error()).isTrue();
+      assertThat(lifted.properties()).isEmpty();
     }
 
     @ParameterizedTest
@@ -209,7 +210,7 @@ class ToolCallResultContentTest {
     }
 
     @Test
-    void aBuiltEntryThatIsNoFlagStaysAndEqualsItsRoundTrip() throws Exception {
+    void aBuiltEntryThatIsNoFlagIsDroppedAndEqualsItsRoundTrip() throws Exception {
       ToolCallResultContent result =
           ToolCallResultContent.builder()
               .id("call-1")
@@ -218,7 +219,7 @@ class ToolCallResultContentTest {
               .build();
 
       assertThat(result.error()).isFalse();
-      assertThat(result.properties()).isEqualTo(Map.of("toolCallError", "boom"));
+      assertThat(result.properties()).isEmpty();
       assertThat(
               objectMapper.readValue(
                   objectMapper.writeValueAsString(result), ToolCallResultContent.class))
