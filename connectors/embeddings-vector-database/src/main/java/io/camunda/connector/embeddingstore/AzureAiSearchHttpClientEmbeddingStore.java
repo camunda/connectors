@@ -35,7 +35,6 @@ import java.util.List;
 class AzureAiSearchHttpClientEmbeddingStore extends AbstractAzureAiSearchEmbeddingStore {
 
   private final SearchIndexClient indexClient;
-  private final String indexName;
 
   AzureAiSearchHttpClientEmbeddingStore(
       String endpoint,
@@ -57,7 +56,6 @@ class AzureAiSearchHttpClientEmbeddingStore extends AbstractAzureAiSearchEmbeddi
     }
     this.searchClient = searchClientBuilder.buildClient();
     this.indexClient = indexClientBuilder.buildClient();
-    this.indexName = indexName;
   }
 
   /** Creates or updates the index with the default LangChain4j vector index definition. */
@@ -116,7 +114,7 @@ class AzureAiSearchHttpClientEmbeddingStore extends AbstractAzureAiSearchEmbeddi
                         .setContentFields(new SemanticField(DEFAULT_FIELD_CONTENT))
                         .setKeywordsFields(new SemanticField(DEFAULT_FIELD_CONTENT))));
 
-    return new SearchIndex(indexName, fields)
+    return new SearchIndex(searchClient.getIndexName(), fields)
         .setVectorSearch(vectorSearch)
         .setSemanticSearch(semanticSearch);
   }
