@@ -59,6 +59,11 @@
       "name" : "io.camunda.agenticai.gateway.type",
       "type" : "zeebe:property"
     },
+    "condition" : {
+      "property" : "data.connectorMode.type",
+      "equals" : "aiAgentTool",
+      "type" : "simple"
+    },
     "type" : "Hidden"
   }, {
     "id" : "data.client.clientId",
