@@ -32,6 +32,7 @@
 
   <properties>
     <version.record-builder>53</version.record-builder>
+    <version.networknt-json-schema-validator>3.0.8</version.networknt-json-schema-validator>
     <version.java-uuid-generator>5.2.0</version.java-uuid-generator>
     <version.groovy>6.0.1</version.groovy>
     <version.gmavenplus-plugin>5.1.0</version.gmavenplus-plugin>
@@ -67,6 +68,11 @@
         <groupId>io.soabase.record-builder</groupId>
         <artifactId>record-builder-core</artifactId>
         <version>${version.record-builder}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.networknt</groupId>
+        <artifactId>json-schema-validator</artifactId>
+        <version>${version.networknt-json-schema-validator}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

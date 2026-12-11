@@ -302,7 +302,8 @@ class AgentSubProcessRequestHandlerTest {
             responseHandler,
             agentInstanceClient,
             runtimeTools,
-            new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE)),
+            new ToolCallAdmission(
+                new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE), true),
             new LocalToolCallExecutor(runtimeTools),
             documentHandlingResolver);
     TOGGLE_ENABLED.set(true);

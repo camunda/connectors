@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -26,6 +27,10 @@ import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.error.ConnectorException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -69,8 +74,20 @@ class ToolCallAdmissionTest {
                           AgentDocument.of(
                               REPORT, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
 
+  private static final ToolDefinition TAG_TOOL = new ToolDefinition("tag", "Tag", tagSchema());
+
+  private static final ToolDefinition BROKEN_SCHEMA_TOOL =
+      new ToolDefinition(
+          "check",
+          "Check",
+          Map.of(
+              "type",
+              "object",
+              "properties",
+              Map.of("code", Map.of("type", "string", "pattern", "(["))));
+
   private final ToolCallAdmission admission =
-      new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
+      new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE), true);
 
   @Test
   void eachCallGetsTheKindOfTheOfferedToolOfItsName() {
@@ -263,6 +280,348 @@ class ToolCallAdmissionTest {
             list.withRejection(rejection("files[1]", "doc_000000000000")));
   }
 
+  @Test
+  void aCallWithAStringForAnArrayParameterIsRejectedWithThePathAndTheExpectedType() {
+    final var call = new ToolCall("p1", "tag", Map.of("tags", "a, b", "level", 1));
+
+    final var admitted = admission.admit(WITHOUT_DOCUMENTS, List.of(TAG_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(schemaRejection("tag", "tags: string found, array expected")));
+  }
+
+  @Test
+  void aCallIsRejectedForEachRuleOfTheSchemaThatItBreaks() {
+    final var call =
+        new ToolCall(
+            "p1", "tag", Map.of("tags", List.of("a"), "level", 0, "color", "pink", "code", "abc"));
+
+    final var admitted = admission.admit(WITHOUT_DOCUMENTS, List.of(TAG_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(
+                schemaRejection(
+                    "tag",
+                    "level: must have a minimum value of 1; color: does not have a value in the"
+                        + " enumeration [\"red\", \"green\"]; code: does not match the regex pattern"
+                        + " ^[A-Z]{3}$")));
+  }
+
+  @Test
+  void aCallWithAnIntegerAsAWholeDecimalNumberIsAdmitted() {
+    final var whole = new ToolCall("p1", "tag", Map.of("tags", List.of("a"), "level", 5.0d));
+    final var fraction = new ToolCall("p2", "tag", Map.of("tags", List.of("a"), "level", 5.5d));
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, List.of(TAG_TOOL), messageWith(whole, fraction));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            whole,
+            fraction.withRejection(
+                schemaRejection("tag", "level: number found, [integer, null] expected")));
+  }
+
+  @Test
+  void aCallWithNullForOptionalParametersIsAdmittedWithItsArgumentsUnchanged() {
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("tags", List.of("a"));
+    arguments.put("level", 1);
+    arguments.put("color", null);
+    final var item = new HashMap<String, Object>();
+    item.put("name", "x");
+    item.put("weight", null);
+    arguments.put("items", List.of(item));
+    final var call = new ToolCall("p1", "tag", arguments);
+
+    final var admitted = admission.admit(WITHOUT_DOCUMENTS, List.of(TAG_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  @Test
+  void aCallWithNullForARequiredNullableParameterIsAdmitted() {
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("tags", List.of("a"));
+    arguments.put("level", null);
+    final var call = new ToolCall("p1", "tag", arguments);
+
+    final var admitted = admission.admit(WITHOUT_DOCUMENTS, List.of(TAG_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  @Test
+  void aValidNullForARequiredNullableParameterAddsNoProblemToAnotherProblemOfTheCall() {
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("tags", "a, b");
+    arguments.put("level", null);
+    final var call = new ToolCall("p1", "tag", arguments);
+
+    final var admitted = admission.admit(WITHOUT_DOCUMENTS, List.of(TAG_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(schemaRejection("tag", "tags: string found, array expected")));
+  }
+
+  @Test
+  void aNullForAnOptionalParameterAddsNoProblemToAnotherProblemOfTheCall() {
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("tags", "a, b");
+    arguments.put("level", 1);
+    arguments.put("color", null);
+    final var call = new ToolCall("p1", "tag", arguments);
+
+    final var admitted = admission.admit(WITHOUT_DOCUMENTS, List.of(TAG_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(schemaRejection("tag", "tags: string found, array expected")));
+  }
+
+  @Test
+  void aCallWithNullForARequiredParameterThatIsNotNullableIsRejected() {
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("tags", null);
+    arguments.put("level", 1);
+    final var call = new ToolCall("p1", "tag", arguments);
+
+    final var admitted = admission.admit(WITHOUT_DOCUMENTS, List.of(TAG_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(schemaRejection("tag", "required property 'tags' not found")));
+  }
+
+  @Test
+  void aCallOfAGatewayToolIsCheckedAgainstItsInputSchema() {
+    final var gatewayTool = new ToolDefinition("MCP_mcpClient___search", "Search", tagSchema());
+    final var call = new ToolCall("g1", "MCP_mcpClient___search", Map.of("tags", "a, b"));
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, List.of(gatewayTool), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(
+                schemaRejection(
+                    "MCP_mcpClient___search",
+                    "tags: string found, array expected; required property 'level' not found")));
+  }
+
+  @Test
+  void aCallOfARuntimeToolIsCheckedAgainstItsInputSchemaAndKeepsItsKind() {
+    final var runtimeTool = ToolDefinition.runtime("acme_tag", "Tag", tagSchema());
+    final var call = new ToolCall("r1", "acme_tag", Map.of("tags", "a", "level", 1));
+
+    final var admitted =
+        admission.admit(WITHOUT_DOCUMENTS, List.of(runtimeTool), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withKind(ToolKind.RUNTIME)
+                .withRejection(schemaRejection("acme_tag", "tags: string found, array expected")));
+  }
+
+  @Test
+  void aToolWhoseSchemaRefersToItselfWithoutEndFailsTheAdmissionWithTheSchemaErrorCode() {
+    final var tool = new ToolDefinition("loop", "Loop", Map.of("type", "object", "$ref", "#"));
+    final var call = new ToolCall("p1", "loop", Map.of("a", 1));
+
+    assertThatThrownBy(() -> admission.admit(WITHOUT_DOCUMENTS, List.of(tool), messageWith(call)))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo("TOOL_INPUT_SCHEMA_INVALID");
+              assertThat(e.getMessage())
+                  .startsWith(
+                      "The input schema of the tool 'loop' does not compile: the check does not finish,"
+                          + " such as for a schema that refers to itself without end. To turn the check"
+                          + " of tool call arguments off, set"
+                          + " camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false.");
+            });
+  }
+
+  @Test
+  void aToolWhoseSchemaDoesNotCompileFailsTheAdmissionOnlyWhenItIsCalled() {
+    final var otherCall = new ToolCall("p1", "getWeather", Map.of("city", "Berlin"));
+    final var brokenCall = new ToolCall("p2", "check", Map.of("code", "x"));
+
+    assertThat(
+            admission
+                .admit(
+                    WITHOUT_DOCUMENTS,
+                    List.of(PROCESS_TOOL, BROKEN_SCHEMA_TOOL),
+                    messageWith(otherCall))
+                .toolCalls())
+        .containsExactly(otherCall);
+    assertThatThrownBy(() ->
+            admission.admit(
+                WITHOUT_DOCUMENTS,
+                List.of(PROCESS_TOOL, BROKEN_SCHEMA_TOOL),
+                messageWith(otherCall, brokenCall)))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo("TOOL_INPUT_SCHEMA_INVALID");
+              assertThat(e.getMessage())
+                  .startsWith("The input schema of the tool 'check' does not compile: ")
+                  .contains("the pattern '([' is not valid: Unclosed character class")
+                  .doesNotContain("PatternSyntaxException", "\n")
+                  .doesNotContain("..")
+                  .endsWith(
+                      ". To turn the check of tool call arguments off, set"
+                          + " camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false.");
+            });
+  }
+
+  @Test
+  void withoutTheArgumentCheckNoSchemaIsCompiledOrChecked() {
+    final var unchecked =
+        new ToolCallAdmission(
+            new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE), false);
+    final var wrongCall = new ToolCall("p1", "tag", Map.of("tags", "a, b"));
+    final var brokenCall = new ToolCall("p2", "check", Map.of("code", 5));
+    final var unknownCall = new ToolCall("x1", "acme_unknown", Map.of());
+    final var invalidDocumentCall = new ToolCall("p3", "upload", Map.of("doc", "bogus"));
+
+    final var admitted =
+        unchecked.admit(
+            KNOWING_REPORT,
+            List.of(TAG_TOOL, BROKEN_SCHEMA_TOOL, PROCESS_UPLOAD_TOOL),
+            messageWith(wrongCall, brokenCall, unknownCall, invalidDocumentCall));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            wrongCall,
+            brokenCall,
+            unknownCall.withRejection("The tool 'acme_unknown' does not exist."),
+            invalidDocumentCall.withRejection(BOGUS_DOC));
+  }
+
+  @Test
+  void aCallWithAHandleSentAsAJsonStringIsAdmitted() {
+    final var handleAsString =
+        "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\"}"
+            .formatted(AgentDocumentId.of(REPORT).value());
+    final var call = new ToolCall("p1", "attach", Map.of("files", List.of(handleAsString)));
+    final var nested =
+        new ToolCall(
+            "p2", "attach", Map.of("message", Map.of("file", handleAsString, "caption", "c")));
+
+    final var admitted =
+        admission.admit(KNOWING_REPORT, List.of(PROCESS_ATTACH_TOOL), messageWith(call, nested));
+
+    assertThat(admitted.toolCalls()).containsExactly(call, nested);
+  }
+
+  @Test
+  void aCallWithAWrongHandleGetsOnlyTheProblemOfTheDocumentParameter() {
+    final var withoutId =
+        new ToolCall(
+            "p1", "upload", Map.of("doc", Map.of("type", "camunda.agenticai.documentHandle")));
+    final var number = new ToolCall("p2", "upload", Map.of("doc", 5));
+
+    final var admitted =
+        admission.admit(
+            KNOWING_REPORT, List.of(PROCESS_UPLOAD_TOOL), messageWith(withoutId, number));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(withoutId.withRejection(BOGUS_DOC), number.withRejection(BOGUS_DOC));
+  }
+
+  @Test
+  void aCallWithoutARequiredDocumentParameterIsRejected() {
+    final var missing = new ToolCall("p1", "upload", Map.of());
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("doc", null);
+    final var nullDocument = new ToolCall("p2", "upload", arguments);
+
+    final var admitted =
+        admission.admit(
+            KNOWING_REPORT, List.of(PROCESS_UPLOAD_TOOL), messageWith(missing, nullDocument));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            missing.withRejection(schemaRejection("upload", "required property 'doc' not found")),
+            nullDocument.withRejection(
+                schemaRejection("upload", "required property 'doc' not found")));
+  }
+
+  @Test
+  void aCallWithAWrongHandleAndAnotherSchemaProblemGetsBothProblems() {
+    final var call =
+        new ToolCall("p1", "attach", Map.of("message", Map.of("file", "bogus", "caption", 5)));
+
+    final var admitted =
+        admission.admit(KNOWING_REPORT, List.of(PROCESS_ATTACH_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(
+                mustBeHandle("message.file")
+                    + " "
+                    + schemaRejection(
+                        "attach", "message.caption: integer found, string expected")));
+  }
+
+  @Test
+  void aNullForARequiredDocumentParameterIsRejected() {
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("doc", null);
+    final var call = new ToolCall("p1", "upload", arguments);
+
+    final var admitted =
+        admission.admit(KNOWING_REPORT, List.of(PROCESS_UPLOAD_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(schemaRejection("upload", "required property 'doc' not found")));
+  }
+
+  @Test
+  void aNullInAnArrayOfDocumentsIsRejected() {
+    final var files = new ArrayList<Object>();
+    files.add(null);
+    final var call = new ToolCall("p1", "attach", Map.of("files", files));
+
+    final var admitted =
+        admission.admit(KNOWING_REPORT, List.of(PROCESS_ATTACH_TOOL), messageWith(call));
+
+    assertThat(admitted.toolCalls())
+        .containsExactly(
+            call.withRejection(
+                mustBeHandle("files[0]")
+                    + " "
+                    + schemaRejection(
+                        "attach",
+                        "files[0]: must not be valid to the schema {\"type\":\"null\"}")));
+  }
+
+  @Test
+  void aRefToTheSchemaOfADocumentParameterAcceptsAnyValueThatIsNotNull() {
+    final var schema = new LinkedHashMap<String, Object>(documentSchema());
+    schema.put(
+        "properties",
+        Map.of(
+            "doc", AgentDocumentHandle.schema(null), "copy", Map.of("$ref", "#/properties/doc")));
+    final var tool = new ToolDefinition("upload", "Upload", schema);
+    final var call = new ToolCall("p1", "upload", Map.of("doc", REPORT_HANDLE, "copy", "bogus"));
+
+    final var admitted = admission.admit(KNOWING_REPORT, List.of(tool), messageWith(call));
+
+    assertThat(admitted.toolCalls()).containsExactly(call);
+  }
+
+  private static String schemaRejection(String tool, String problems) {
+    return ("The arguments do not match the input schema of the tool '%s': %s. Call the tool again"
+            + " with arguments that match its schema.")
+        .formatted(tool, problems);
+  }
+
   private static String mustBeHandle(String path) {
     return ("Parameter '%s' must be the handle of a document from the conversation: a JSON object"
             + " such as {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
@@ -288,9 +647,40 @@ class ToolCallAdmissionTest {
     return Map.of("type", "object", "properties", Map.of("message", message, "files", files));
   }
 
+  /**
+   * The required array {@code tags}, the required nullable integer {@code level} with a minimum,
+   * and optional parameters with an enum, a pattern and an array of objects.
+   */
+  private static Map<String, Object> tagSchema() {
+    final var properties = new LinkedHashMap<String, Object>();
+    properties.put("tags", Map.of("type", "array", "items", Map.of("type", "string")));
+    properties.put("level", Map.of("type", List.of("integer", "null"), "minimum", 1));
+    properties.put("color", Map.of("type", "string", "enum", List.of("red", "green")));
+    properties.put("code", Map.of("type", "string", "pattern", "^[A-Z]{3}$"));
+    properties.put(
+        "items",
+        Map.of(
+            "type",
+            "array",
+            "items",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of("name", Map.of("type", "string"), "weight", Map.of("type", "number")),
+                "required",
+                List.of("name"))));
+    return Map.of("type", "object", "properties", properties, "required", List.of("tags", "level"));
+  }
+
   private static Map<String, Object> documentSchema() {
     return Map.of(
-        "type", "object", "properties", Map.of("doc", AgentDocumentHandle.schema("The file")));
+        "type",
+        "object",
+        "properties",
+        Map.of("doc", AgentDocumentHandle.schema("The file")),
+        "required",
+        List.of("doc"));
   }
 
   private static AssistantMessage messageWith(ToolCall... calls) {
