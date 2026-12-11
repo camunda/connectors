@@ -205,7 +205,7 @@ public class AgentSubProcessDocumentReferencesOffTests extends BaseAgentSubProce
           assertThat(incident.getElementId()).isEqualTo(AI_AGENT_ELEMENT_ID);
           assertThat(incident.getErrorMessage())
               .contains(
-                  "Property: data.documents.userPromptDelivery: Validation failed. Original message: The user prompt delivery \"Reference\" requires the option \"Use document references\". Select this option, or select the user prompt delivery \"Content\".");
+                  "Property: data.documents.userPromptDelivery: Validation failed. Original message: The document delivery \"Reference\" requires document references. Select the document delivery \"Content\", or turn on document references in the element template.");
         });
     assertThat(OpenAiCompletionsRecordedConversation.recorded().modelCallCount()).isZero();
   }
