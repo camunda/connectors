@@ -157,10 +157,6 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
   private List<ToolDefinition> toolDefinitionsFromDiscoveryResult(ToolCallResult toolCallResult) {
     final var listToolsResult =
         objectMapper.convertValue(toolCallResult.content(), McpClientListToolsResult.class);
-    if (listToolsResult == null || listToolsResult.toolDefinitions() == null) {
-      throw notInToolModeException(toolCallResult, "tool definitions");
-    }
-
     return listToolsResult.toolDefinitions().stream()
         .map(toolDefinition ->
             ToolDefinition.builder()
@@ -226,10 +222,6 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
   private ToolCallResult toolCallResultFromMcpToolCall(ToolCallResult toolCallResult) {
     final var callToolResult =
         objectMapper.convertValue(toolCallResult.content(), McpClientCallToolResult.class);
-    if (callToolResult == null || callToolResult.content() == null) {
-      throw notInToolModeException(toolCallResult, "tool call result content");
-    }
-
     final var identifier = new McpToolCallIdentifier(toolCallResult.name(), callToolResult.name());
 
     final var toolCallResultBuilder =
@@ -244,14 +236,6 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
     }
 
     return toolCallResultBuilder.build();
-  }
-
-  private ConnectorException notInToolModeException(
-      ToolCallResult toolCallResult, String missingData) {
-    return new ConnectorException(
-        ERROR_CODE_MCP_GATEWAY_INVALID_TOOL_DEFINITIONS,
-        "MCP client '%s' returned no %s. Configure the MCP client in AI Agent tool mode to use it as a tool of an AI Agent."
-            .formatted(toolCallResult.name(), missingData));
   }
 
   private Map<String, Object> mcpClientOperationAsMap(McpClientOperation mcpClientOperation) {
