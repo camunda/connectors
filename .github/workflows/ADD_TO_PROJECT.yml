@@ -11,18 +11,17 @@ on:
       - opened
       - labeled
 
-# One routing job per issue/PR, serialized per item. An item opened with labels
-# fires `opened` plus one `labeled` event per label at the same moment; the
-# `opened` payload carries no labels yet. Reading the live labels and running
-# one item at a time keeps those runs from racing each other.
-concurrency:
-  group: add-to-project-${{ github.event.issue.number || github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
+  # An item opened with labels fires `opened` plus one `labeled` event per label
+  # at the same moment, and the `opened` payload carries no labels yet. Reading
+  # the live labels and routing one run per item at a time keeps those runs from
+  # racing each other.
   add-to-project:
     name: Add issue to project
     runs-on: ubuntu-latest
+    concurrency:
+      group: add-to-project-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       id-token: write  # Vault JWT login
     steps:
@@ -87,11 +86,13 @@ jobs:
           ITEM_KIND: ${{ github.event_name == 'pull_request' && 'pr' || 'issue' }}
           REPO: ${{ github.repository }}
         run: |
+          set -o pipefail
           PROJECT_TITLE=$(gh project view 23 --owner camunda --format json | jq -r '.title')
           # gh fails with "Could not resolve to a node with the global id of ''"
           # when asked to remove an item that is not on the project.
-          if ! gh "$ITEM_KIND" view "$ITEM_NUMBER" --repo "$REPO" --json projectItems \
-              --jq '.projectItems[].title' | grep -Fxq "$PROJECT_TITLE"; then
+          projects=$(gh "$ITEM_KIND" view "$ITEM_NUMBER" --repo "$REPO" --json projectItems \
+            --jq '.projectItems[].title')
+          if ! grep -Fxq "$PROJECT_TITLE" <<<"$projects"; then
             echo "#$ITEM_NUMBER is not on $PROJECT_TITLE, nothing to remove"
             exit 0
           fi
