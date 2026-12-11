@@ -49,10 +49,10 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    * input result and sets the {@code name} and the {@code content}. The simplest way is to derive
    * it from the input result with {@code withName} and {@code withContent}. It does not need to
    * copy the {@code completedAt}, the {@code error} flag, the {@code properties} or the {@code
-   * elementId} of the input result. The agent keeps the values that the handler sets, with one
-   * exception: the returned result is flagged when the handler or the input result flags it, so a
-   * handler cannot clear the flag. A {@code toolCallError} entry in the {@code properties} is
-   * dropped, and flags the result when it reads as true.
+   * elementId} of the input result. The values that the handler sets win over the values of the
+   * input result, with one exception: the returned result is flagged when the handler or the input
+   * result flags it, so a handler cannot clear the flag. A {@code toolCallError} entry in the
+   * {@code properties} is dropped, and flags the result when it reads as true.
    */
   @Override
   List<ToolCallResult> transformToolCallResults(
@@ -62,8 +62,8 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions);
 
   /**
-   * Resolves updated gateway tool definitions compared to what is stored on the agent context. Used
-   * for tool reconciliation.
+   * Resolves the gateway tool definitions that changed compared to the tool definitions of the
+   * agent context.
    */
   GatewayToolDefinitionUpdates resolveUpdatedGatewayToolDefinitions(
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions);
@@ -83,13 +83,11 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
 
   /**
-   * Extracts {@link Document} instances from a tool call result managed by this handler. Called
-   * after {@link #transformToolCallResults} so the {@code toolCallResult.content()} carries this
-   * handler's transformed shape (typically a typed domain object).
+   * Extracts {@link Document} instances from a tool call result managed by this handler. The {@code
+   * toolCallResult.content()} has the shape that {@link #transformToolCallResults} returns
+   * (typically a typed domain object).
    *
-   * <p>The agent calls this method only for agent instances without the {@code documents} feature.
-   * An instance with the feature finds the documents of a result the way it renders them as handles
-   * for the model, at any depth and also inside typed records, and does not call it.
+   * <p>Applies only to agent instances without the {@code documents} feature.
    *
    * <p>The default implementation delegates to {@link ContentTreeDocumentWalker}, which walks
    * {@link java.util.Map}, {@link java.util.Collection}, {@code Object[]} and {@link Document}

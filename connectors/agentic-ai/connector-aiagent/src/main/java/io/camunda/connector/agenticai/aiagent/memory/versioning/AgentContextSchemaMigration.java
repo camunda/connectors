@@ -25,11 +25,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Migrates a persisted {@code agentContext} JSON tree to {@link
- * AgentContext#CURRENT_SCHEMA_VERSION} before it is bound, dispatching by schema version to a named
- * migration step per version gap: unversioned to 1 lifts the flat tool call result content, 1 to 2
- * drops the {@code toolCallError} key of the tool call results. Also exposes {@link
- * ToolCallResultUpcaster}, the raw-JSON helpers of both steps.
+ * Migrates an {@code agentContext} JSON tree to {@link AgentContext#CURRENT_SCHEMA_VERSION} before
+ * it is bound, dispatching by schema version to a named migration step per version gap: unversioned
+ * to 1 lifts the flat tool call result content, 1 to 2 drops the {@code toolCallError} key of the
+ * tool call results. Also exposes {@link ToolCallResultUpcaster}, the raw-JSON helpers of both
+ * steps.
  *
  * <p>Operates on raw {@link JsonNode} trees so the transform runs before object binding.
  */
@@ -42,16 +42,13 @@ public final class AgentContextSchemaMigration {
   private AgentContextSchemaMigration() {}
 
   /**
-   * Reads an {@code agentContext} JSON tree, migrates it step by step if it was persisted before
-   * {@link AgentContext#CURRENT_SCHEMA_VERSION}, stamps the tree's {@code schemaVersion} to current
-   * so the migration is idempotent-safe on every later read/write cycle, then binds the (possibly
-   * migrated) tree via {@code AgentContext}'s builder deserializer.
+   * Reads an {@code agentContext} JSON tree, migrates it step by step if its schema version is
+   * lower than {@link AgentContext#CURRENT_SCHEMA_VERSION}, stamps the tree's {@code schemaVersion}
+   * to current so the migration is idempotent-safe on every later read/write cycle, then binds the
+   * (possibly migrated) tree via {@code AgentContext}'s builder deserializer.
    *
-   * <p>Shared by the request-field deserializer ({@code VersionedAgentContextDeserializer}) and the
-   * backward-compatibility tests, so both exercise the same migration path. Binding via {@code
-   * mapper.treeToValue(..., AgentContext.class)} goes through {@code AgentContext}'s own
-   * {@code @JsonDeserialize} builder, not back through a field-level deserializer, so this does not
-   * recurse.
+   * <p>It binds with {@code mapper.treeToValue(..., AgentContext.class)}, which uses the
+   * {@code @JsonDeserialize} builder of {@code AgentContext} and does not call this method again.
    */
   public static @Nullable AgentContext migrateAndBindAgentContext(
       @Nullable JsonNode agentContextTree, ObjectMapper mapper) throws JsonProcessingException {
@@ -81,7 +78,7 @@ public final class AgentContextSchemaMigration {
    * Dispatches to the migration step for {@code fromVersion}, returning the resulting version. The
    * first step is named after "unversioned" rather than "v0" because {@link
    * AgentContext#UNVERSIONED_SCHEMA_VERSION} means no {@code schemaVersion} field was present at
-   * all (pre-8.9 legacy state), not a deliberate schema version.
+   * all, not a deliberate schema version.
    */
   private static int migrate(int fromVersion, ObjectNode agentContextObject, ObjectMapper mapper) {
     return switch (fromVersion) {
@@ -118,10 +115,9 @@ public final class AgentContextSchemaMigration {
   }
 
   /**
-   * Rejects a persisted {@code agentContext} schema version newer than {@link
-   * AgentContext#CURRENT_SCHEMA_VERSION}. A rolled-back or older connector runtime reading state
-   * written by a newer one must fail loud rather than silently binding a shape it doesn't fully
-   * understand and rewriting it under a lower version.
+   * Rejects an {@code agentContext} schema version newer than {@link
+   * AgentContext#CURRENT_SCHEMA_VERSION}, so a tree of a newer shape is never bound and written
+   * again under a lower version.
    */
   private static void rejectIfNewerThanSupported(int schemaVersion) {
     if (schemaVersion > AgentContext.CURRENT_SCHEMA_VERSION) {
@@ -156,10 +152,9 @@ public final class AgentContextSchemaMigration {
     private ToolCallResultUpcaster() {}
 
     /**
-     * Upcasts a persisted messages array in place: for each {@code tool_call_result} message, lifts
-     * every {@code results[*].content} legacy node into the current {@code List<Content>} shape.
-     * Guards defensively against non-array/non-object shapes; a pointer-style conversation
-     * (document) has no {@code messages} node and is left untouched by the caller.
+     * Upcasts a messages array in place: for each {@code tool_call_result} message, lifts every
+     * {@code results[*].content} legacy node into the current {@code List<Content>} shape. A
+     * missing node, or a node that is not an array, is left unchanged.
      */
     public static void upcastMessages(@Nullable JsonNode messagesNode, ObjectMapper mapper) {
       if (messagesNode == null || !messagesNode.isArray()) {
@@ -209,7 +204,7 @@ public final class AgentContextSchemaMigration {
       }
     }
 
-    /** Upcasts a persisted tool-call-results array in place. */
+    /** Upcasts a tool-call-results array in place. */
     private static void upcastToolCallResults(@Nullable JsonNode resultsNode, ObjectMapper mapper) {
       if (resultsNode == null || !resultsNode.isArray()) {
         return;
@@ -250,10 +245,9 @@ public final class AgentContextSchemaMigration {
      *   <li>blank textual -&gt; {@code []}
      *   <li>non-blank textual -&gt; a single {@link TextContent}
      *   <li>a document reference -&gt; a single {@link DocumentContent}
-     *   <li>anything else (object, array — including a legacy gateway {@code List<McpContent>}
-     *       whose elements happen to share {@code text}/{@code object}/{@code document} type
-     *       discriminators with domain {@link Content} — number, or boolean) -&gt; a single {@link
-     *       ObjectContent} wrapping the whole node, opaque and unsplit
+     *   <li>anything else (object, array, number or boolean) -&gt; a single {@link ObjectContent}
+     *       wrapping the whole node, opaque and unsplit, also when the elements of an array have
+     *       the type discriminators of {@link Content}
      * </ul>
      */
     private static List<Content> liftLegacyContent(@Nullable JsonNode node, ObjectMapper mapper) {

@@ -26,11 +26,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The transient tool-return DTO: the shape a completed BPMN element hands back to the agent, with
- * an untyped {@code content} (whatever object the tool produced). Contrast with {@link
- * ToolCallResultContent}, the persisted element type this is lifted into via {@link
- * ToolCallResultContent#from(ToolCallResult)}, which carries a structured {@code List<Content>}
- * instead.
+ * The result of a tool call, with an untyped {@code content} (whatever object the tool produced).
+ * {@link ToolCallResultContent#from(ToolCallResult)} lifts it into a {@link ToolCallResultContent},
+ * which carries a structured {@code List<Content>} instead.
  *
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
  * toolCallError}, only when it is true. A {@code toolCallError} entry of {@code properties} flags

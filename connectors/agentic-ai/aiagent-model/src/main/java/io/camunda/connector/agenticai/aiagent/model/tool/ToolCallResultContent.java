@@ -24,29 +24,17 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The persisted tool-call-result element type (as opposed to {@link ToolCallResult}, the transient
- * tool-return DTO which keeps its untyped {@code Object content}). Unlike {@link ToolCallResult},
- * this type carries a structured {@link Content} list so later stages (capability-aware routing,
- * provider-specific chat model implementations) can inspect the shape of a tool result without
- * stringifying it.
+ * The result of a tool call with a structured {@link Content} list, so the shape of the result can
+ * be inspected without stringifying it. {@link ToolCallResult} carries an untyped {@code Object
+ * content} instead.
  *
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
  * toolCallError}, only when it is true. A {@code toolCallError} entry of {@code properties} flags
  * the result when it reads as true (see {@link ToolCallResult#asToolCallErrorFlag}). The result
  * never keeps the entry: an entry that does not read as a flag is dropped and logged at debug
- * level. A provider with an error field for tool results may send the flag in it.
+ * level.
  *
- * <p><b>Backward compatibility (Camunda 8.9):</b> before this type existed, a persisted tool call
- * result was a flat JSON object matching {@link ToolCallResult} — {@code content} was a raw
- * scalar/object/array and any additional (framework-internal) properties were flattened as
- * top-level fields. This type's {@code content} field only deserializes the current structured
- * shape; legacy state is migrated on read by an explicit persisted schema version at each
- * conversation root plus a shared upcaster (see {@code AgentContextSchemaMigration}), not by
- * inspecting the shape of {@code content} — that heuristic was ambiguous with gateway tool results
- * persisted as a list of provider content blocks sharing the same type discriminators. The write
- * path always re-persists this type in its structured shape — a conversation touched again after
- * upgrading is rewritten into the new format on its next write, even if it was originally read from
- * 8.9 data.
+ * <p>{@code content} reads only the structured shape, a list of {@link Content} blocks.
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCallResultContent.ToolCallResultContentJacksonProxyBuilder.class)
@@ -95,9 +83,8 @@ public record ToolCallResultContent(
   }
 
   /**
-   * Forward normalization: lifts a live {@link ToolCallResult}'s untyped {@code content} into the
-   * structured {@link Content} list ({@link Content#blocksOf}), preserving every other field
-   * verbatim.
+   * Lifts the untyped {@code content} of a {@link ToolCallResult} into the structured {@link
+   * Content} list ({@link Content#blocksOf}) and keeps every other value unchanged.
    */
   public static ToolCallResultContent from(ToolCallResult result) {
     return builder()
@@ -113,10 +100,10 @@ public record ToolCallResultContent(
 
   /**
    * Custom proxy builder mirroring {@link ToolCallResult.ToolCallResultJacksonProxyBuilder}: it
-   * collects unknown top-level fields (the flattened {@code properties} of 8.9 data, e.g. {@code
-   * interrupted: true}) via {@code @JsonAnySetter}, since the generated builder's immutable-copy
-   * getter can't be mutated by Jackson during deserialization. It passes a non-null {@code
-   * toolCallError} value on as an entry of {@code properties}.
+   * collects unknown top-level fields (the flattened {@code properties}, e.g. {@code interrupted:
+   * true}) via {@code @JsonAnySetter}, since the generated builder's immutable-copy getter can't be
+   * mutated by Jackson during deserialization. It passes a non-null {@code toolCallError} value on
+   * as an entry of {@code properties}.
    */
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultContentJacksonProxyBuilder
