@@ -26,12 +26,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * How the steps of a job treat the documents of the agent instance: the content that documents
- * become in the input of a turn, the documents that enter the agent context with it, and the
- * messages the model gets. The steps build the input of a turn and ask the handling for its
- * document parts only. The {@link DocumentHandlingResolver} resolves it once per job from whether
- * the instance {@link AgentContext#tracksDocuments() tracks its documents}; the steps call it and
- * never decide on the handling themselves.
+ * How the documents of the agent instance are treated: the content that documents become in the
+ * input of a turn, the documents that enter the agent context with it, and the messages the model
+ * gets. The {@link DocumentHandlingResolver} resolves it from whether the instance {@link
+ * AgentContext#tracksDocuments() tracks its documents}.
  *
  * <p>The handling holds no documents of the agent.
  */

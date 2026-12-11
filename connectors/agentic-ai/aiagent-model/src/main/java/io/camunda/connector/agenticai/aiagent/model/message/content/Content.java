@@ -28,8 +28,7 @@ public sealed interface Content
    * The content blocks of a value, an already-deserialized Java object such as the content of a
    * tool call result or an event: null and blank text give no block, text gives a {@link
    * TextContent}, a document a {@link DocumentContent}, anything else an {@link ObjectContent} that
-   * holds the value as it is. The mirror-image lift for raw JSON nodes read from legacy (Camunda
-   * 8.9) data lives in {@code AgentContextSchemaMigration#liftLegacyContent}.
+   * holds the value as it is.
    */
   static List<Content> blocksOf(@Nullable Object value) {
     return switch (value) {

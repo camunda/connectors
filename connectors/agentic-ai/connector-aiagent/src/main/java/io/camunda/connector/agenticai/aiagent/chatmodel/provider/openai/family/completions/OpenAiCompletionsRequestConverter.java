@@ -60,18 +60,14 @@ import org.jspecify.annotations.Nullable;
  * the domain {@link Message} / {@link ToolCall} / {@link ToolCallResultContent} model into the wire
  * shape via {@link OpenAiContentConverter} for generic JSON serialization and the injected {@link
  * OpenAiCompletionsContentChunkStrategy} for user-message content parts. This converter has no
- * dependency on any specific {@code ProviderConfiguration} subtype -- the OpenAI provider and any
- * other caller of the Chat Completions wire format (e.g. the Mistral provider) each build their own
- * {@link CompletionsRequestSpec} plus their own {@link OpenAiCompletionsContentChunkStrategy}.
+ * dependency on any specific {@code ProviderConfiguration} subtype.
  *
  * <p>Reasoning is mapped via the input-only {@code reasoning_effort} dial plus, where applicable,
  * replay of a prior turn's reasoning content as part of a chunked {@code content} array (see {@link
  * #assistantMessage}): whether a given {@link ReasoningContent} or {@link ProviderContent} is
  * replayable this way, and how to build the chunk, is entirely up to the injected {@link
  * OpenAiCompletionsContentDialect} -- plain OpenAI never replays anything this way ({@link
- * OpenAiCompletionsContentDialect#none()}), while Mistral's dialect ({@code
- * MistralReasoningContentDialect}) is what actually requires this for its reasoning-capable models
- * to keep reasoning quality across turns. Any content the dialect doesn't recognize (e.g. carried
+ * OpenAiCompletionsContentDialect#none()}). Any content the dialect doesn't recognize (e.g. carried
  * over from a different provider after a mid-conversation provider switch) has no representation on
  * this family and is dropped. Tool results are always flattened to plain text.
  */
@@ -240,8 +236,8 @@ public class OpenAiCompletionsRequestConverter {
    * Rebuilds the assistant message's {@code content} as a chunked array, preserving the original
    * order of its {@link Content} entries: an entry the dialect recognizes as replayable is replayed
    * as the chunk it supplies, and every other plain content entry becomes a {@code text} chunk.
-   * Only called once {@link #assistantMessage} has established at least one dialect- replayable
-   * entry is present, so the result is never empty.
+   * Requires at least one dialect-replayable entry in {@code content}, so the result is never
+   * empty.
    */
   private List<Map<String, Object>> toChunkedContent(List<Content> content) {
     final List<Map<String, Object>> chunks = new ArrayList<>();
@@ -276,10 +272,9 @@ public class OpenAiCompletionsRequestConverter {
    * {@link DocumentContent} is unwrapped to its raw {@code document()} reference -- in both cases
    * so the polymorphic {@link Content} envelope itself, including its {@code type} discriminator,
    * never leaks onto the wire. A document's bytes are already delivered to the model elsewhere, so
-   * this reference is never accompanied by a native embed, matching the tool-result document
-   * handling on the Responses and Anthropic siblings. Anything else falls back to serializing the
-   * whole content value: a {@link ReasoningContent} or a {@link ProviderContent}. Tool results are
-   * always text-only on this family.
+   * this reference is never accompanied by a native embed. Anything else falls back to serializing
+   * the whole content value: a {@link ReasoningContent} or a {@link ProviderContent}. Tool results
+   * are always text-only on this family.
    */
   private String toTextOutput(List<Content> content) {
     return content.stream()

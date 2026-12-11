@@ -35,18 +35,13 @@ import org.jspecify.annotations.Nullable;
 /**
  * Converts the domain {@link Content} model to Gemini SDK {@link Part}s: {@link #toParts(List)} for
  * user/assistant message bodies, {@link #toFunctionResponseParts(List)} for tool-result bodies.
- *
- * <p>Request direction only. The reverse direction ({@link Part} to domain {@link Content}) is
- * handled inline by the response converter, not delegated to this class.
  */
 public class GeminiContentConverter {
 
   /**
    * Metadata key under which the Gemini {@code thoughtSignature} is stored on {@link Content}
-   * metadata, base64-encoded as a {@link String}. This metadata is a transient in-memory replay
-   * source: the response converter writes this key and {@link #toParts(List)} reads it back to
-   * restore the signature on replay. The raw signature remains in the provider payload for durable
-   * history.
+   * metadata, base64-encoded as a {@link String}. {@link #toParts(List)} restores the signature
+   * from this key.
    */
   public static final String THOUGHT_SIGNATURE_METADATA_KEY = "thoughtSignature";
 
@@ -98,22 +93,19 @@ public class GeminiContentConverter {
    *
    * <p>The {@code functionResponse} parts built here deliberately omit {@code name}/{@code id}:
    * that correlating identity lives on the wrapping {@code ToolCallResultContent}, one level above
-   * the individual {@link Content} items this method receives. The caller is expected to rebuild
-   * each returned {@link FunctionResponse} via {@code toBuilder()} to add {@code name}/{@code id}
-   * before sending the request. This assumes one {@link Part} per tool call (the current shape of
-   * {@code ToolCallResultContent.content()}); if that list ever becomes multi-element for a single
-   * tool call, the caller must merge the results into a single {@code functionResponse} rather than
-   * emit sibling parts sharing one name/id.
+   * the individual {@link Content} items this method receives. Returns one {@link Part} per {@link
+   * Content} item. The caller must rebuild each returned {@link FunctionResponse} via {@code
+   * toBuilder()} to add {@code name}/{@code id} before sending the request, and must merge the
+   * parts of one tool call into a single {@code functionResponse} rather than emit sibling parts
+   * sharing one name/id.
    *
    * <p>Unlike {@link #toParts(List)}, a document here is flattened to a JSON reference rather than
    * embedded natively as {@code inlineData}: the document's actual bytes are already delivered to
-   * the model elsewhere for tool results, so embedding it here as well would send it twice. Matches
-   * {@code AnthropicContentConverter#toToolResultBlocks} and {@code
-   * OpenAiContentConverter#toResponsesToolResultOutputItems}. Every branch still wraps its payload
-   * in a {@code functionResponse}, the reference-only document included: a plain text {@link Part}
-   * would carry no {@code name}/{@code id} to correlate with the preceding {@code functionCall}, so
-   * a tool result whose only content is a document (or reasoning/provider content) would never
-   * close out that call.
+   * the model elsewhere for tool results, so embedding it here as well would send it twice. Every
+   * branch still wraps its payload in a {@code functionResponse}, the reference-only document
+   * included: a plain text {@link Part} would carry no {@code name}/{@code id} to correlate with
+   * the preceding {@code functionCall}, so a tool result whose only content is a document (or
+   * reasoning/provider content) would never close out that call.
    */
   public List<Part> toFunctionResponseParts(List<Content> content) {
     final List<Part> parts = new ArrayList<>();
@@ -136,10 +128,9 @@ public class GeminiContentConverter {
 
   /**
    * A {@code thoughtSignature} is not exclusive to thinking parts: Gemini attaches it to whichever
-   * part the reasoning continuity belongs to, a plain answer text part included. The response
-   * converter therefore records it on {@link TextContent#metadata()} under the same {@link
-   * #THOUGHT_SIGNATURE_METADATA_KEY}, and it must be restored here verbatim or Gemini 3 rejects the
-   * follow-up request that replays this message.
+   * part the reasoning continuity belongs to, a plain answer text part included. A signature on
+   * {@link TextContent#metadata()} under {@link #THOUGHT_SIGNATURE_METADATA_KEY} is therefore
+   * restored here verbatim, or Gemini 3 rejects the follow-up request that replays this message.
    */
   private Part toTextPart(TextContent text) {
     final Part part = Part.fromText(text.text());
@@ -186,9 +177,7 @@ public class GeminiContentConverter {
    * Converts a {@link ProviderContent} payload straight to a {@link Part} using the Gemini SDK's
    * own {@link JsonSerializable#objectMapper()} rather than the injected {@link #objectMapper} --
    * {@link Part} is built via an AutoValue builder whose fields are {@code Optional<...>}, which
-   * requires the SDK's {@code Jdk8Module} registration to deserialize correctly (mirrors {@code
-   * AnthropicContentConverter} using {@code com.anthropic.core.ObjectMappers.jsonMapper()} for the
-   * equivalent lossless round-trip).
+   * requires the SDK's {@code Jdk8Module} registration to deserialize correctly.
    */
   private Part toProviderPart(ProviderContent pc) {
     return JsonSerializable.objectMapper().convertValue(pc.payload(), Part.class);

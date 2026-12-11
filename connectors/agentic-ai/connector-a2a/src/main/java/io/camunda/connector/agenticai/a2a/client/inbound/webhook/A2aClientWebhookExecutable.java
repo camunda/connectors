@@ -138,20 +138,19 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
   }
 
   /**
-   * Fails webhook deployment (activation) when the {@code timestamp} scope is selected and {@code
-   * hmacTolerance} is not a positive ISO-8601 duration. Gated on the {@code timestamp} scope,
-   * matching {@link #rejectInvalidHmacTimestampHeader}: the property is hidden and irrelevant
-   * otherwise, so a leftover invalid value from a previous configuration (e.g. after switching
-   * scopes back to {@code body}) must not block activation.
+   * Fails webhook deployment (activation) when HMAC is enabled with the {@code timestamp} scope and
+   * {@code hmacTolerance} is set but is not a positive, whole-second ISO-8601 duration. Otherwise
+   * it accepts any value, also a leftover invalid value of the hidden property (e.g. after
+   * switching scopes back to {@code body}).
    *
    * <p>The {@code @Pattern} constraint on the property is never evaluated at runtime — {@code
    * bindProperties} validates {@link A2aWebhookPropertiesWrapper}, whose {@code inbound} component
    * isn't annotated {@code @Valid}, so Jakarta Validation doesn't cascade into the nested {@link
-   * A2aWebhookProperties} record. Enforced here explicitly instead of adding that cascade, to avoid
-   * retroactively activating validation for the record's other, pre-existing constraints as an
-   * unrelated side effect.
+   * A2aWebhookProperties} record.
    */
   private static void rejectInvalidHmacTolerance(A2aWebhookProperties props) {
+    // Validated here instead of cascading @Valid into the record, which would also activate its
+    // other constraints.
     boolean timestampScopeSelected =
         Arrays.asList(props.hmacScopes()).contains(HMACScope.TIMESTAMP);
     if (!enabled.equals(props.shouldValidateHmac()) || !timestampScopeSelected) {
@@ -182,10 +181,7 @@ public class A2aClientWebhookExecutable implements WebhookConnectorExecutable {
    * Fails webhook deployment (activation) when HMAC is enabled and the configured {@code
    * hmacScopes} — after stripping {@code timestamp}, which isn't itself signable — reduce to a
    * combination {@link HMACVerifier} doesn't support (e.g. {@code [timestamp, url]} strips down to
-   * {@code [url]} alone). Gated on HMAC being enabled: {@link HMACVerifier} is constructed
-   * unconditionally below regardless of {@code shouldValidateHmac}, so this check must be too, or a
-   * deployment with HMAC disabled could fail activation over a scope combination that will never
-   * actually be evaluated.
+   * {@code [url]} alone). With HMAC disabled, it accepts any scope combination.
    */
   private static void rejectUnsupportedHmacScopeCombination(A2aWebhookProperties props) {
     if (enabled.equals(props.shouldValidateHmac())) {

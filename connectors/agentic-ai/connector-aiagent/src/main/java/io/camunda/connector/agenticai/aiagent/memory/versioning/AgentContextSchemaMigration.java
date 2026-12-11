@@ -27,8 +27,7 @@ import org.jspecify.annotations.Nullable;
  * AgentContext#CURRENT_SCHEMA_VERSION} before it is bound, dispatching by schema version to a named
  * migration step per version gap: unversioned to 1 lifts the flat tool call result content, 1 to 2
  * leaves the tree unchanged. Also exposes {@link ToolCallResultUpcaster}, the raw-JSON upcast
- * helper of the unversioned-to-1 step, reused by the Camunda document store payload
- * (self-describing with its own {@code schemaVersion}, migrated step by step the same way).
+ * helper of the unversioned-to-1 step.
  *
  * <p>Operates on raw {@link JsonNode} trees so the transform runs before object binding.
  */
@@ -41,16 +40,17 @@ public final class AgentContextSchemaMigration {
   private AgentContextSchemaMigration() {}
 
   /**
-   * Reads an {@code agentContext} JSON tree, migrates it step by step if it was persisted before
-   * {@link AgentContext#CURRENT_SCHEMA_VERSION}, stamps the tree's {@code schemaVersion} to current
-   * so the migration is idempotent-safe on every later read/write cycle, then binds the (possibly
-   * migrated) tree via {@code AgentContext}'s builder deserializer.
+   * Reads an {@code agentContext} JSON tree, migrates it step by step in place if it was persisted
+   * before {@link AgentContext#CURRENT_SCHEMA_VERSION}, sets the tree's {@code schemaVersion} to
+   * current, then binds the (possibly migrated) tree via {@code AgentContext}'s builder
+   * deserializer. Returns {@code null} for a {@code null}, JSON null or missing tree.
    *
-   * <p>Shared by the request-field deserializer ({@code VersionedAgentContextDeserializer}) and the
-   * backward-compatibility tests, so both exercise the same migration path. Binding via {@code
-   * mapper.treeToValue(..., AgentContext.class)} goes through {@code AgentContext}'s own
-   * {@code @JsonDeserialize} builder, not back through a field-level deserializer, so this does not
-   * recurse.
+   * <p>Binding via {@code mapper.treeToValue(..., AgentContext.class)} goes through {@code
+   * AgentContext}'s own {@code @JsonDeserialize} builder, not back through a field-level
+   * deserializer, so this does not recurse.
+   *
+   * @throws IllegalStateException if the tree's {@code schemaVersion} is newer than {@link
+   *     AgentContext#CURRENT_SCHEMA_VERSION}
    */
   public static @Nullable AgentContext migrateAndBindAgentContext(
       @Nullable JsonNode agentContextTree, ObjectMapper mapper) throws JsonProcessingException {
@@ -80,7 +80,7 @@ public final class AgentContextSchemaMigration {
    * Dispatches to the migration step for {@code fromVersion}, returning the resulting version. The
    * first step is named after "unversioned" rather than "v0" because {@link
    * AgentContext#UNVERSIONED_SCHEMA_VERSION} means no {@code schemaVersion} field was present at
-   * all (pre-8.9 legacy state), not a deliberate schema version.
+   * all, not a deliberate schema version.
    */
   private static int migrate(int fromVersion, ObjectNode agentContextObject, ObjectMapper mapper) {
     return switch (fromVersion) {
@@ -127,9 +127,8 @@ public final class AgentContextSchemaMigration {
   }
 
   /**
-   * Lifts the old flat tool-call-result {@code content} value into the current structured {@link
-   * Content} list shape, shared by every persisted root that carries a {@code messages} array: the
-   * in-process {@code agentContext} conversation and the Camunda document store payload.
+   * Lifts the old flat tool-call-result {@code content} value in a persisted {@code messages} array
+   * into the current structured {@link Content} list shape.
    */
   public static final class ToolCallResultUpcaster {
 
@@ -143,8 +142,7 @@ public final class AgentContextSchemaMigration {
     /**
      * Upcasts a persisted messages array in place: for each {@code tool_call_result} message, lifts
      * every {@code results[*].content} legacy node into the current {@code List<Content>} shape.
-     * Guards defensively against non-array/non-object shapes; a pointer-style conversation
-     * (document) has no {@code messages} node and is left untouched by the caller.
+     * Leaves a {@code null} or non-array {@code messagesNode} and non-object elements unchanged.
      */
     public static void upcastMessages(@Nullable JsonNode messagesNode, ObjectMapper mapper) {
       if (messagesNode == null || !messagesNode.isArray()) {

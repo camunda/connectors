@@ -15,11 +15,8 @@ import org.jspecify.annotations.Nullable;
  * configuration type. {@code maxCompletionTokens} and {@code maxTokens} are kept as two distinct
  * fields rather than unified, because they are two different wire parameters -- OpenAI's current
  * name and the older, still-widely-implemented {@code max_tokens} name several OpenAI-compatible
- * APIs (e.g. Mistral) require instead -- and at most one is ever set by a given caller.
- *
- * <p>Callers build this from their own configuration type (see {@code OpenAiCompletionsStrategy}
- * for the OpenAI provider's mapping); the converter itself has no dependency on any {@code
- * ProviderConfiguration} subtype.
+ * APIs require instead. Set at most one of them: the converter throws an {@link
+ * IllegalArgumentException} when both are set.
  */
 public record CompletionsRequestSpec(
     String model,

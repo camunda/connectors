@@ -61,8 +61,8 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions);
 
   /**
-   * Resolves updated gateway tool definitions compared to what is stored on the agent context. Used
-   * for tool reconciliation.
+   * Resolves the names of the gateway tool definitions that were added or removed compared to what
+   * is stored on the agent context.
    */
   GatewayToolDefinitionUpdates resolveUpdatedGatewayToolDefinitions(
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions);
