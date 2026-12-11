@@ -6,19 +6,66 @@
  */
 package io.camunda.connector.agenticai.mcp.client.configuration.validation;
 
+import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.AuthenticationConfiguration;
+import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.AuthenticationConfiguration.AuthenticationType;
 import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.McpClientConfiguration;
+import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.McpClientHttpTransportConfiguration;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
+import java.util.ArrayList;
 
 public class McpClientConfigurationValidator
     implements ConstraintValidator<ValidMcpClientConfiguration, McpClientConfiguration> {
 
   @Override
   public boolean isValid(McpClientConfiguration config, ConstraintValidatorContext cxt) {
-    var stdioConfigured = config.stdio() != null;
-    var sseConfigured = config.sse() != null;
+    // only validate transport if type is set - otherwise rely on type not null validation
+    if (config.type() != null) {
+      if (config.transport() == null) {
+        cxt.disableDefaultConstraintViolation();
+        cxt.buildConstraintViolationWithTemplate(
+                "MCP client transport configuration is missing for the configured type '%s'"
+                    .formatted(config.type()))
+            .addConstraintViolation();
+        return false;
+      }
 
-    // make sure exactly one of the 2 transports is configured
-    return stdioConfigured ^ sseConfigured;
+      if (config.transport() instanceof McpClientHttpTransportConfiguration http
+          && http.authentication() != null) {
+        final var authentication = http.authentication();
+        final var message = authenticationMismatch(authentication);
+        if (message != null) {
+          cxt.disableDefaultConstraintViolation();
+          cxt.buildConstraintViolationWithTemplate(message).addConstraintViolation();
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  private static String authenticationMismatch(AuthenticationConfiguration authentication) {
+    if (authentication.type() != null && authentication.authentication() == null) {
+      return "MCP client authentication type '%s' requires the matching '%s' configuration"
+          .formatted(authentication.type(), authentication.type().name().toLowerCase());
+    }
+
+    final var configured = new ArrayList<String>();
+    if (authentication.basic() != null) {
+      configured.add("basic");
+    }
+    if (authentication.bearer() != null) {
+      configured.add("bearer");
+    }
+    if (authentication.oauth() != null) {
+      configured.add("oauth");
+    }
+    if (authentication.type() == AuthenticationType.NONE && !configured.isEmpty()) {
+      return "MCP client authentication type is NONE but %s configuration is set. Set the type."
+          .formatted(configured);
+    }
+
+    return null;
   }
 }

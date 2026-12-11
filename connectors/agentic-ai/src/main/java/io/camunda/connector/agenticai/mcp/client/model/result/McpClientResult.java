@@ -6,4 +6,9 @@
  */
 package io.camunda.connector.agenticai.mcp.client.model.result;
 
-public interface McpClientResult {}
+public sealed interface McpClientResult
+    permits McpClientListPromptsResult,
+        McpClientListResourceTemplatesResult,
+        McpClientListResourcesResult,
+        McpClientListToolsResult,
+        McpClientResultWithStorableData {}
