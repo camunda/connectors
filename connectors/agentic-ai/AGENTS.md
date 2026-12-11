@@ -8,8 +8,8 @@ for tool calling, conversation memory, gateway tools (MCP, A2A), and event handl
 Build the [smallest complete change](docs/implementation-rules.md#simplicity-first). Start with the
 class that already holds the responsibility. Follow the
 [architectural invariants](docs/design-guidelines.md#architectural-invariants). Add the tests that the
-[testing rules](docs/acceptance-testing.md) require, and keep them simple. Leave optional variants and
-unrelated cleanup out.
+[testing rules](docs/acceptance-testing.md) require, and keep them simple. Leave optional variants out.
+Clean up only what [surgical changes](docs/implementation-rules.md#surgical-changes) allows.
 
 ## Documentation
 

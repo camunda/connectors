@@ -6,7 +6,7 @@ Read this document before you plan a structural change. A structural change adds
 
 ## How the code gets to the target
 
-- New code follows the target from the start, and existing code moves only in dedicated issues, as the [code design rules](implementation-rules.md#code-design) say.
+- New code follows the target from the start. Existing code moves in dedicated issues, or as cleanup in a class that a change already edits, as the [code design rules](implementation-rules.md#code-design) say.
 - When a trait is stable, the team adds an architecture test for it and removes the prose rule.
 
 ## Traits
