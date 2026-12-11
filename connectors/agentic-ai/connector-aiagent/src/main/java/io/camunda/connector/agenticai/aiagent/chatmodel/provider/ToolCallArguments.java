@@ -41,8 +41,8 @@ public final class ToolCallArguments {
    * object. The JSON value {@code null} gives no arguments. For any other text, such as blank text,
    * an array, a scalar or text after the object, the call has no arguments and a {@link
    * ToolCall#rejection()} that tells the model at most 200 code points of the text, the ones around
-   * the position of the error, and the parser message. Numbers are {@link Integer}, {@link Long},
-   * {@link java.math.BigInteger} or {@link Double}.
+   * the position of the error, and the parser message, cut to 200 code points. Numbers are {@link
+   * Integer}, {@link Long}, {@link java.math.BigInteger} or {@link Double}.
    */
   public static ToolCall toolCall(String id, String name, String argumentsJson) {
     return toolCall(id, name, argumentsJson, ARGUMENTS_READER, UnaryOperator.identity());
@@ -97,7 +97,15 @@ public final class ToolCallArguments {
     return ("The arguments of this call were not a JSON object and were discarded. The tool did not"
             + " run. You sent: %s (parser: %s). Call the tool again with the complete JSON object"
             + " of its arguments.")
-        .formatted(echo(argumentsJson, e), humanReadableJsonProcessingExceptionMessage(e));
+        .formatted(echo(argumentsJson, e), parserMessage(e));
+  }
+
+  /** The parser message, cut to {@value #MAX_ECHO_CODE_POINTS} code points. */
+  private static String parserMessage(JsonProcessingException e) {
+    final var message = humanReadableJsonProcessingExceptionMessage(e);
+    return message.codePointCount(0, message.length()) <= MAX_ECHO_CODE_POINTS
+        ? message
+        : message.substring(0, message.offsetByCodePoints(0, MAX_ECHO_CODE_POINTS)) + "...";
   }
 
   /**

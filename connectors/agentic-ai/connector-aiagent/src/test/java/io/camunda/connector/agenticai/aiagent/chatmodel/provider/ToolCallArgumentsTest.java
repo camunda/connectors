@@ -178,6 +178,16 @@ class ToolCallArgumentsTest {
   }
 
   @Test
+  void theRejectionOfALongJsonStringIsBounded() {
+    final var sent = "\"" + "x".repeat(5000) + "\"";
+
+    final var call = ToolCallArguments.toolCall("c1", "tag", sent);
+
+    assertThat(call.arguments()).isEmpty();
+    assertThat(call.rejection()).hasSizeLessThan(1000).contains("You sent: \"xxx");
+  }
+
+  @Test
   void theEchoOfALongTextWithAnEarlyErrorIsItsHead() {
     final var sent = "{\"a\": oops" + "x".repeat(300);
 
