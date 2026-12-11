@@ -11,11 +11,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import com.azure.core.credential.TokenCredential;
 import com.azure.cosmos.models.CosmosVectorDataType;
@@ -25,14 +28,19 @@ import com.azure.cosmos.models.CosmosVectorIndexType;
 import com.azure.cosmos.models.IncludedPath;
 import com.azure.cosmos.models.IndexingMode;
 import com.azure.cosmos.models.IndexingPolicy;
+import com.azure.search.documents.indexes.SearchIndexClient;
+import com.azure.search.documents.indexes.SearchIndexClientBuilder;
+import com.azure.search.documents.indexes.models.SearchIndex;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.azure.cosmos.nosql.AzureCosmosDbNoSqlEmbeddingStore;
+import dev.langchain4j.store.embedding.azure.search.AzureAiSearchEmbeddingStore;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.model.embedding.vector.store.AzureAiSearchVectorStore;
 import io.camunda.connector.model.embedding.vector.store.AzureAuthentication;
 import io.camunda.connector.model.embedding.vector.store.AzureCosmosDbNoSqlVectorStore;
+import io.camunda.connector.model.operation.EmbedDocumentOperation;
 import io.camunda.connector.model.operation.RetrieveDocumentOperation;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -178,6 +186,53 @@ class AzureVectorStoreFactoryTest {
       assertRetrieveStoreCreatedWithoutRequest(
           new AzureAuthentication.AzureClientCredentialsAuthentication(
               "client-id", "client-secret", "tenant-id", authorityHost));
+    }
+
+    @Test
+    void createsAzureAiSearchVectorStoreWithoutConnectorProxy() {
+      final var store =
+          factory.createAiSearchVectorStore(
+              new AzureAiSearchVectorStore(
+                  new AzureAiSearchVectorStore.Configuration(
+                      "https://your-search-service.search.windows.net",
+                      new AzureAuthentication.AzureApiKeyAuthentication("api-key"),
+                      "searchindex")),
+              model,
+              mock(RetrieveDocumentOperation.class));
+
+      assertThat(store.getEmbeddingStore())
+          .isInstanceOf(AzureAiSearchHttpClientEmbeddingStore.class);
+    }
+
+    @Test
+    void embedCreatesTheLangChain4jIndexDefinition() throws Exception {
+      when(model.dimension()).thenReturn(512);
+      final var indexClient = mock(SearchIndexClient.class);
+      try (var ignored =
+          mockConstruction(
+              SearchIndexClientBuilder.class,
+              withSettings().defaultAnswer(Answers.RETURNS_SELF),
+              (builder, context) -> when(builder.buildClient()).thenReturn(indexClient))) {
+        AzureAiSearchEmbeddingStore.builder()
+            .endpoint("https://your-search-service.search.windows.net")
+            .apiKey("api-key")
+            .indexName("searchindex")
+            .dimensions(512)
+            .build();
+        factory.createAiSearchVectorStore(
+            new AzureAiSearchVectorStore(
+                new AzureAiSearchVectorStore.Configuration(
+                    "https://your-search-service.search.windows.net",
+                    new AzureAuthentication.AzureApiKeyAuthentication("api-key"),
+                    "searchindex")),
+            model,
+            mock(EmbedDocumentOperation.class));
+      }
+
+      final var indexes = ArgumentCaptor.forClass(SearchIndex.class);
+      verify(indexClient, times(2)).createOrUpdateIndex(indexes.capture());
+      assertThat(indexes.getAllValues().get(1).toJsonString())
+          .isEqualTo(indexes.getAllValues().get(0).toJsonString());
     }
 
     private void assertRetrieveStoreCreatedWithoutRequest(AzureAuthentication authentication)
