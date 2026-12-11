@@ -336,9 +336,12 @@ builder.
   This is a deliberate exception to gating a change of the persisted shape on the feature.
 - To add a tool of your own, implement `RuntimeTool` (`definition`, `isEnabled(RuntimeToolContext)`,
   `call(RuntimeToolContext, RuntimeToolCall)`) and expose it as a Spring bean (see
-  [Add a runtime tool](architecture/extension-points.md#add-a-runtime-tool)). `RuntimeToolContext.document(AgentDocumentId)` gives the `Document` of the connector SDK for a
-  document the agent knows when the batch of calls starts; a tool can return documents in its result, which the agent registers after all calls of the
-  message ran. Use a vendor-specific name prefix. `RuntimeToolResult` is sealed (`Success` and `Error`); a `Success` can
+  [Add a runtime tool](architecture/extension-points.md#add-a-runtime-tool)). The `RuntimeToolContext` holds the job
+  (`jobContext()`), the document factory of the job (`documentFactory()`), the agent instance key (`agentInstanceKey()`),
+  the features of the instance (`supports(String)`, `tracksDocuments()`) and the documents the agent knows when the batch
+  of calls starts (`documents()`, a `RuntimeToolDocuments` with `get(AgentDocumentId)` and `ids()`); it holds no
+  conversation ([ADR 024](adr/024-runtime-tool-context.md)). A tool can return documents in its result, which the agent
+  registers after all calls of the message ran. Use a vendor-specific name prefix. `RuntimeToolResult` is sealed (`Success` and `Error`); a `Success` can
   ask the agent to add the content of a known document to the request that follows the tool results
   (`ToolCallEffect.addDocumentContent(AgentDocumentId)`) or to select a known document for the final
   response (`ToolCallEffect.selectResponseDocument(key, AgentDocumentId, description)`); `withEffect` adds such a variant of the sealed
@@ -412,7 +415,7 @@ builder.
   persisted with the discriminator `type`: `user_message`, `event` or `tool_call`, and `ResponseDocumentSelection`, a
   document selected for the final response) is in `aiagent.model.document` of `aiagent-model`, which depends on the
   `jackson-datatype-document` library of the connector SDK for the document reference, and the runtime tool SPI (`RuntimeTool`, `RuntimeToolCall`,
-  `RuntimeToolContext`, `RuntimeToolResult`, `ToolCallEffect`, `RuntimeToolException`) are in `aiagent.api.tool` of `aiagent-api`. A
+  `RuntimeToolContext`, `RuntimeToolDocuments`, `RuntimeToolResult`, `ToolCallEffect`, `RuntimeToolException`) are in `aiagent.api.tool` of `aiagent-api`. A
   `RuntimeToolExecution` carries the `RuntimeToolResult` the tool returned (`result()`); the
   tool call result that becomes part of the conversation is `toolCallResult()`.
 
