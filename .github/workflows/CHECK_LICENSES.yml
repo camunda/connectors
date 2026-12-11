@@ -104,7 +104,7 @@ jobs:
         uses: camunda/infra-global-github-actions/fossa/setup@b20a0e8f64ea6554900bab2d3fb3906be613aa19
       - name: Get context info
         id: info
-        uses: camunda/infra-global-github-actions/fossa/info@b20a0e8f64ea6554900bab2d3fb3906be613aa19
+        uses: camunda/infra-global-github-actions/fossa/info@9547751e1748d096c559639f012fd6c20315e8ab # fossa-1.1.5
       - name: Adjust pom.xml files for FOSSA
         run: |
           # The parent/pom.xml must be the actual root, otherwise, FOSSA won't detect the hierarchy correctly
