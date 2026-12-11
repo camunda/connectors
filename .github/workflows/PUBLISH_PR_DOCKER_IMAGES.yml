@@ -24,8 +24,8 @@ jobs:
     # runs here. It never checks out or executes PR-controlled build logic - it only
     # takes the jars built by the untrusted job, builds the (fixed-shape) Dockerfiles
     # from the PR's protected base branch (main or an allowed stable/*) around them,
-    # and pushes. Stable branches have no workflow_run of their own, so this job serves
-    # their PR builds too.
+    # and pushes. For a stacked PR, that is the stack's base branch. Stable branches
+    # have no workflow_run of their own, so this job serves their PR builds too.
     runs-on: gcp-core-2-default
     # Only handle runs that actually built (skipped/failed builds mean the label/fork/
     # alwaysgreen guard in BUILD_PR_DOCKER_IMAGES.yml didn't match, or the build itself
@@ -139,10 +139,36 @@ jobs:
               'stable/8.8': legacyLayout,
               'stable/8.7': legacyLayout,
             };
-            const baseRef = pr.base.ref;
+            // A stacked PR targets another PR's branch. Its root is the allowlisted
+            // branch that head_sha is closest to: fewest commits ahead, then fewest
+            // behind. This reads only git history and never PR metadata, because any
+            // contributor can edit that. The result is always an allowlist key.
+            let baseRef = pr.base.ref;
             if (!Object.hasOwn(contextsByBaseRef, baseRef)) {
-              core.setFailed(`PR #${prNumber} targets ${baseRef}, which is not an allowed base branch; refusing to publish`);
-              return;
+              const candidates = [];
+              for (const ref of Object.keys(contextsByBaseRef)) {
+                const { data: comparison } = await github.rest.repos.compareCommitsWithBasehead({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  basehead: `${ref}...${headSha}`,
+                  per_page: 1,
+                });
+                candidates.push({ ref, ahead: comparison.ahead_by, behind: comparison.behind_by });
+              }
+              candidates.sort((a, b) => a.ahead - b.ahead || a.behind - b.behind);
+              const [closest, runnerUp] = candidates;
+              if (closest.ahead === runnerUp.ahead && closest.behind === runnerUp.behind) {
+                core.setFailed(
+                  `PR #${prNumber} targets ${pr.base.ref}, and its head is equally close to ` +
+                  `${closest.ref} and ${runnerUp.ref}; refusing to publish`
+                );
+                return;
+              }
+              core.info(
+                `PR #${prNumber} targets ${pr.base.ref}; using ${closest.ref} ` +
+                `(${closest.ahead} ahead, ${closest.behind} behind) as the stack's base branch`
+              );
+              baseRef = closest.ref;
             }
             const contexts = contextsByBaseRef[baseRef];
 
@@ -157,9 +183,9 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The PR's base branch (allowlisted above), never the PR head, so the
-          # Dockerfiles/start.sh built here are never PR-controlled and match the
-          # images that branch ships.
+          # The PR's (or its stack's) base branch, allowlisted above, never the PR
+          # head, so the Dockerfiles/start.sh built here are never PR-controlled and
+          # match the images that branch ships.
           ref: ${{ steps.pr.outputs.base_ref }}
           persist-credentials: false
 
