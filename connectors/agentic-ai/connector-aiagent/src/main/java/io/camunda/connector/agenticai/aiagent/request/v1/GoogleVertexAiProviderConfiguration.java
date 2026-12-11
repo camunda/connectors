@@ -13,6 +13,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.camunda.connector.agenticai.aiagent.request.shared.TimeoutConfiguration;
 import io.camunda.connector.agenticai.aiagent.util.ConnectorUtils;
 import io.camunda.connector.agenticai.common.validation.HttpUrl;
+import io.camunda.connector.agenticai.common.validation.RegionName;
 import io.camunda.connector.generator.java.annotation.FeelMode;
 import io.camunda.connector.generator.java.annotation.TemplateDiscriminatorProperty;
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
@@ -22,7 +23,6 @@ import jakarta.validation.constraints.AssertFalse;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import org.jspecify.annotations.Nullable;
 
 @TemplateSubType(id = GOOGLE_VERTEX_AI_ID, label = "Enterprise Agent Platform (Vertex AI)")
@@ -43,9 +43,7 @@ public record GoogleVertexAiProviderConfiguration(
               constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
           String projectId,
       @NotBlank
-          @Pattern(
-              regexp = "^[A-Za-z0-9-]+$",
-              message = "Must be a region name (letters, digits and hyphens only)")
+          @RegionName
           @TemplateProperty(
               group = "provider",
               label = "Region",
@@ -57,10 +55,8 @@ public record GoogleVertexAiProviderConfiguration(
                       notEmpty = true,
                       pattern =
                           @TemplateProperty.Pattern(
-                              value =
-                                  "^(=.*|[A-Za-z0-9-]+|(camunda\\.)?secrets\\..+|\\{\\{\\s*secrets\\..+\\}\\})$",
-                              message =
-                                  "Must be a region name (letters, digits and hyphens only), a FEEL expression or a secret")))
+                              value = RegionName.TEMPLATE_PATTERN,
+                              message = RegionName.TEMPLATE_MESSAGE)))
           String region,
       @HttpUrl
           @TemplateProperty(

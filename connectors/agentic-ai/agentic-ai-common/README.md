@@ -16,6 +16,8 @@ other agentic AI module.
 - `Experimental`: marks an API that may change in an incompatible way in a minor release.
 - `GatewayToolConstants`: the name of the BPMN extension property that marks a gateway tool element.
 - `HttpUrl`: validation annotation for an absolute HTTP or HTTPS URL.
+- `RegionName`: validation annotation for a region name that is part of a host name, with the matching
+  element template pattern.
 
 ## Docs
 
