@@ -36,9 +36,9 @@ import org.slf4j.LoggerFactory;
  * toolCallError}, only when it is true. A {@code toolCallError} value, read from JSON or set as an
  * entry of {@code properties}, flags the result when it reads as true (see {@link
  * #asToolCallErrorFlag}). The result never keeps it in {@code properties}: a value that does not
- * read as a flag is dropped with a warning. The property {@link #PROPERTY_INTERRUPTED} marks a
- * result as interrupted. A result lifted with {@link ToolCallResultContent#from(ToolCallResult)}
- * keeps both.
+ * read as a flag is dropped and logged at debug level. The property {@link #PROPERTY_INTERRUPTED}
+ * marks a result as interrupted. A result lifted with {@link
+ * ToolCallResultContent#from(ToolCallResult)} keeps both.
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCallResult.ToolCallResultJacksonProxyBuilder.class)
@@ -192,7 +192,7 @@ public record ToolCallResult(
       }
       final var flag = asToolCallErrorFlag(properties.get(PROPERTY_TOOL_CALL_ERROR));
       if (flag.isEmpty()) {
-        LOGGER.warn(
+        LOGGER.debug(
             "Dropped the toolCallError value of the tool call result '{}' of tool '{}' because it does not read as a flag",
             id,
             name);

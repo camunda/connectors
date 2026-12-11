@@ -34,8 +34,8 @@ import org.jspecify.annotations.Nullable;
  * toolCallError}, only when it is true. A {@code toolCallError} value, read from JSON or set as an
  * entry of {@code properties}, flags the result when it reads as true (see {@link
  * ToolCallResult#asToolCallErrorFlag}). The result never keeps it in {@code properties}: a value
- * that does not read as a flag is dropped with a warning. A provider with an error field for tool
- * results may send the flag in it.
+ * that does not read as a flag is dropped and logged at debug level. A provider with an error field
+ * for tool results may send the flag in it.
  *
  * <p><b>Backward compatibility (Camunda 8.9):</b> before this type existed, a persisted tool call
  * result was a flat JSON object matching {@link ToolCallResult} — {@code content} was a raw

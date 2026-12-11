@@ -440,7 +440,7 @@ builder.
 - A new process tool result reads its top-level key `toolCallError` as a flag when the value reads as one. A JSON
   boolean, an integer (`true` when not zero) and the strings `true` and `false` (in lower, title or upper case, after
   trimming) read as a flag, and `null` reads as not flagged. Any other value, such as an object, a decimal number or the
-  string `"boom"`, is dropped with a warning. 8.10 kept any value of this key in `properties`. A tool call result that
+  string `"boom"`, is dropped and logged at debug level. 8.10 kept any value of this key in `properties`. A tool call result that
   8.10 stored is never flagged: its `toolCallError` is dropped on read, in the in-process, Camunda document and AWS
   AgentCore stores. Only a custom `outputElement` of the ad-hoc sub-process that holds the tools can set the key, for
   example with an AI Agent Task. Migration: none needed for a value that is no flag. A process that sets the key to a string such as `"true"` or to an integer now gets a flagged

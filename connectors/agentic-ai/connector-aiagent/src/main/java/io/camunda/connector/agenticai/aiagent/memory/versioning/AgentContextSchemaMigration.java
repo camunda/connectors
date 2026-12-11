@@ -206,7 +206,7 @@ public final class AgentContextSchemaMigration {
       for (JsonNode result : resultsNode) {
         if (result instanceof ObjectNode resultObject
             && resultObject.remove(FIELD_TOOL_CALL_ERROR) != null) {
-          LOGGER.warn(
+          LOGGER.debug(
               "Dropped the toolCallError value of the stored tool call result '{}' of tool '{}' because a connector version without the tool call error flag stored it",
               resultObject.path(FIELD_ID).asText(),
               resultObject.path(FIELD_NAME).asText());
