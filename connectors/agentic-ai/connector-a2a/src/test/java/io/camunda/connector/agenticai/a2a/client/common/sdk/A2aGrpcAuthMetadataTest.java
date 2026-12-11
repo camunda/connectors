@@ -12,6 +12,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
@@ -45,6 +47,7 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.a2aproject.sdk.client.http.JdkA2AHttpClient;
 import org.a2aproject.sdk.spec.AgentCapabilities;
 import org.a2aproject.sdk.spec.AgentCard;
@@ -61,6 +64,7 @@ import org.junit.jupiter.api.Test;
 class A2aGrpcAuthMetadataTest {
 
   private final Map<String, String> captured = new ConcurrentHashMap<>();
+  private final List<String> authorizations = new CopyOnWriteArrayList<>();
   private final OAuthClientCredentialsTokenResolver tokenResolver =
       mock(OAuthClientCredentialsTokenResolver.class);
   private Status status = Status.UNIMPLEMENTED;
@@ -106,6 +110,30 @@ class A2aGrpcAuthMetadataTest {
   }
 
   @Test
+  void resolvesTheOAuthTokenForEachCall() {
+    when(tokenResolver.resolveAccessToken(
+            anyString(), anyString(), anyString(), any(), anyString(), any()))
+        .thenReturn("token-1", "token-2");
+
+    try (var client =
+        newClient(
+            new OAuthAuthentication(
+                "https://idp.example.com/token",
+                "client",
+                "secret",
+                null,
+                castToNonNull(null),
+                null))) {
+      getTaskIgnoringTheResponse(client);
+      getTaskIgnoringTheResponse(client);
+    }
+
+    assertThat(authorizations).containsExactly("Bearer token-1", "Bearer token-2");
+    verify(tokenResolver, times(2))
+        .resolveAccessToken(anyString(), anyString(), anyString(), any(), anyString(), any());
+  }
+
+  @Test
   void failsWithAnAuthenticationErrorWhenTheOAuthTokenRequestFails() {
     when(tokenResolver.resolveAccessToken(
             anyString(), anyString(), anyString(), any(), anyString(), any()))
@@ -130,11 +158,15 @@ class A2aGrpcAuthMetadataTest {
 
   private void callWith(A2aAuthentication authentication) {
     try (var client = newClient(authentication)) {
-      try {
-        client.getTask("task-1", 1);
-      } catch (RuntimeException expected) {
-        // the stub server answers UNIMPLEMENTED, the metadata is what counts
-      }
+      getTaskIgnoringTheResponse(client);
+    }
+  }
+
+  private static void getTaskIgnoringTheResponse(A2aSdkClient client) {
+    try {
+      client.getTask("task-1", 1);
+    } catch (RuntimeException expected) {
+      // the stub server answers UNIMPLEMENTED, the metadata is what counts
     }
   }
 
@@ -201,6 +233,11 @@ class A2aGrpcAuthMetadataTest {
                   captured.put(key, value);
                 }
               }
+            }
+            final var authorization =
+                headers.get(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER));
+            if (authorization != null) {
+              authorizations.add(authorization);
             }
             call.close(status, new Metadata());
             return new ServerCall.Listener<>() {};
