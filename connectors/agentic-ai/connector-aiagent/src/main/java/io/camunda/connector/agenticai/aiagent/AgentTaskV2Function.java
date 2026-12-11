@@ -32,6 +32,15 @@ import io.camunda.connector.generator.java.annotation.ElementTemplate.PropertyGr
         "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-task/",
     engineVersion = "^8.11",
     version = 5,
+    updatePaths = {
+      @ElementTemplate.UpdatePath(
+          beforeVersion = 5,
+          changes =
+              "Documents now reach the model as references. The model loads the content of a document when it needs it. "
+                  + "To send the documents of the user prompt with the prompt, set Document delivery to Content in the User prompt group. "
+                  + "Only Camunda documents are supported. "
+                  + "See https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-documents/")
+    },
     category = @ElementTemplate.Category(id = "aiTools", name = "AI Tools"),
     inputDataClass = AgentTaskV2Request.class,
     outputDataClass = AgentResponse.class,
@@ -67,12 +76,6 @@ import io.camunda.connector.generator.java.annotation.ElementTemplate.PropertyGr
           label = "Tools",
           tooltip =
               "Tools are optional features the AI Agent can use to perform specific tasks. Configure this if the agent should participate in a tools feedback loop.",
-          openByDefault = false),
-      @PropertyGroup(
-          id = "documents",
-          label = "Documents",
-          tooltip =
-              "Configure how the AI Agent gives the documents of the conversation to the model.",
           openByDefault = false),
       @PropertyGroup(
           id = "memory",

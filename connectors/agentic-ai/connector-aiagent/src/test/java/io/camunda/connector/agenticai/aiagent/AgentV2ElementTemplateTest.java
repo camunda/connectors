@@ -186,10 +186,8 @@ class AgentV2ElementTemplateTest {
     assertThat(migratesFrom).isEqualTo(recipe);
     assertThat(migratesFrom.has("$schema")).isFalse();
     final var sources = migratesFrom.get("sources");
-    assertThat(sources).hasSize(2);
+    assertThat(sources).hasSize(1);
     assertThat(sources.get(0).get("sourceTemplateId").asText()).isEqualTo(sourceTemplateId);
-    assertThat(sources.get(1).get("sourceTemplateId").asText())
-        .isEqualTo(template(file).get("id").asText());
   }
 
   @ParameterizedTest
@@ -200,21 +198,10 @@ class AgentV2ElementTemplateTest {
         "agenticai-ai-agent-subprocess.v2.json",
         "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
       })
-  void turnsDocumentReferencesOffForEveryUpdatedElement(String file) throws IOException {
+  void leavesTheDocumentSettingsOutOfTheMigrationRecipe(String file) throws IOException {
     for (JsonNode source : template(file).path("metadata").path("migratesFrom").get("sources")) {
-      final var entries = source.get("paths").findParents("to");
-      assertThat(entries)
-          .filteredOn(entry -> entry.get("to").asText().equals("data.documents.references"))
-          .singleElement()
-          .satisfies(entry -> {
-            assertThat(entry.get("set").isBoolean()).isTrue();
-            assertThat(entry.get("set").asBoolean()).isFalse();
-            // no guard: an element of the source template never has the property
-            assertThat(entry.has("when")).isFalse();
-          });
-      assertThat(entries)
-          .extracting(entry -> entry.get("to").asText())
-          .doesNotContain("data.documents.userPromptDelivery");
+      assertThat(source.get("paths").findValuesAsText("to"))
+          .doesNotContain("data.documents.references", "data.documents.userPromptDelivery");
     }
   }
 
@@ -251,36 +238,14 @@ class AgentV2ElementTemplateTest {
         "agenticai-ai-agent-subprocess.v2.json",
         "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
       })
-  void addsTheUserPromptDeliveryAfterTheDocumentReferencesToTheV2Templates(String file)
-      throws IOException {
-    final var properties = template(file).get("properties");
-    final var ids = properties.findValuesAsText("id");
-    // a condition must not reference a property that comes later
-    assertThat(ids.indexOf("data.documents.userPromptDelivery"))
-        .isGreaterThan(ids.indexOf("data.documents.references"));
-    assertThat(named(properties, "id", "data.documents.userPromptDelivery").get("group").asText())
-        .isEqualTo("documents");
-  }
-
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "agenticai-ai-agent-task.v2.json",
-        "hybrid/agenticai-ai-agent-task.v2-hybrid.json",
-        "agenticai-ai-agent-subprocess.v2.json",
-        "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
-      })
-  void turnsDocumentReferencesOnByDefaultInTheV2Templates(String file) throws IOException {
+  void turnsDocumentReferencesOnWithAHiddenValueInTheV2Templates(String file) throws IOException {
     final var template = template(file);
-    final var groups = template.get("groups").findValuesAsText("id");
-    assertThat(groups).contains("tools", "documents", "memory");
-    assertThat(groups.indexOf("documents")).isEqualTo(groups.indexOf("tools") + 1);
+    assertThat(template.get("groups").findValuesAsText("id")).doesNotContain("documents");
 
     final var references = named(template.get("properties"), "id", "data.documents.references");
-    assertThat(references.get("type").asText()).isEqualTo("Boolean");
-    assertThat(references.get("group").asText()).isEqualTo("documents");
-    assertThat(references.get("value").asBoolean()).isTrue();
-    assertThat(references.get("feel").asText()).isEqualTo("static");
+    assertThat(references.get("type").asText()).isEqualTo("Hidden");
+    assertThat(references.get("value").asText()).isEqualTo("=true");
+    assertThat(references.has("group")).isFalse();
   }
 
   @ParameterizedTest
@@ -291,13 +256,37 @@ class AgentV2ElementTemplateTest {
         "agenticai-ai-agent-subprocess.v2.json",
         "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
       })
-  void showsTheUserPromptDeliveryOnlyWithDocumentReferences(String file) throws IOException {
-    final var condition =
-        named(template(file).get("properties"), "id", "data.documents.userPromptDelivery")
-            .get("condition");
-    assertThat(condition.get("property").asText()).isEqualTo("data.documents.references");
-    assertThat(condition.get("equals").isBoolean()).isTrue();
-    assertThat(condition.get("equals").asBoolean()).isTrue();
+  void showsTheDocumentDeliveryInTheUserPromptGroupAfterTheDocuments(String file)
+      throws IOException {
+    final var properties = template(file).get("properties");
+    final var delivery = named(properties, "id", "data.documents.userPromptDelivery");
+    assertThat(delivery.get("group").asText()).isEqualTo("userPrompt");
+    assertThat(delivery.get("label").asText()).isEqualTo("Document delivery");
+    assertThat(delivery.has("condition")).isFalse();
+
+    final var ids = properties.findValuesAsText("id");
+    assertThat(ids.indexOf("data.documents.userPromptDelivery"))
+        .isEqualTo(ids.indexOf("data.userPrompt.documents") + 1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "agenticai-ai-agent-task.v2.json",
+        "hybrid/agenticai-ai-agent-task.v2-hybrid.json",
+        "agenticai-ai-agent-subprocess.v2.json",
+        "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
+      })
+  void announcesTheDocumentReferencesInTheUpdatePathOfVersion5(String file) throws IOException {
+    final var updatePaths = template(file).get("updatePaths");
+    assertThat(updatePaths).hasSize(1);
+    final var entry = updatePaths.get(0);
+    assertThat(entry.get("beforeVersion").asInt()).isEqualTo(5);
+    assertThat(entry.get("changes").asText())
+        .contains("references", "Document delivery", "Content")
+        .contains(
+            "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-documents/");
+    assertThat(entry.has("hints")).isFalse();
   }
 
   private static JsonNode preset(JsonNode template, String id) {
