@@ -33,6 +33,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
@@ -42,7 +43,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.MemoryConfiguration;
@@ -599,8 +599,9 @@ class CamundaDocumentConversationStoreTest {
     final var document = createDocument("report", "report.txt");
     final var entry = AgentDocument.of(document, AgentDocumentOrigin.toolCall("fetch", "call-1"));
     final var reference =
-        AgentDocumentContent.of(AgentDocumentId.of(document))
-            .withDelivery(DocumentDelivery.CONTENT);
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.CONTENT)
+                .toMap());
     final var message =
         UserMessage.builder().content(List.of(TextContent.textContent("see"), reference)).build();
 

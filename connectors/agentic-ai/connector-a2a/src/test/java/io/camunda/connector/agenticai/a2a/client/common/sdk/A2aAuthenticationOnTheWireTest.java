@@ -28,8 +28,14 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticati
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.authentication.OAuthService;
+import io.camunda.connector.http.client.authentication.cacheimpl.CaffeineOAuthTokenCache;
+import io.camunda.connector.http.client.client.apache.CustomApacheHttpClient;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.test.utils.annotation.SlowTest;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -49,6 +55,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /** Checks the credentials and the rejection handling of the HTTP transports on the wire. */
+@SlowTest
 class A2aAuthenticationOnTheWireTest {
 
   private static final Map<String, SecurityScheme> SECURITY_SCHEMES =
@@ -112,6 +119,18 @@ class A2aAuthenticationOnTheWireTest {
   @EnumSource(
       value = TransportProtocol.class,
       names = {"JSONRPC", "HTTP_JSON"})
+  void sendsTheApiKeyInTheAuthorizationHeader(TransportProtocol transport) {
+    callTwice(transport, new ApiKeyAuthentication("Authorization", "ApiKey key-1"));
+
+    assertThat(requests)
+        .hasSize(2)
+        .allSatisfy(headers -> assertThat(headers).containsEntry("authorization", "ApiKey key-1"));
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = TransportProtocol.class,
+      names = {"JSONRPC", "HTTP_JSON"})
   void resolvesTheOAuthTokenForEachCall(TransportProtocol transport) {
     when(tokenResolver.resolveAccessToken(
             anyString(), anyString(), anyString(), any(), anyString(), any()))
@@ -139,44 +158,35 @@ class A2aAuthenticationOnTheWireTest {
   @EnumSource(
       value = TransportProtocol.class,
       names = {"JSONRPC", "HTTP_JSON"})
-  void namesTheSecuritySchemesWhenTheAgentRejectsTheCall(TransportProtocol transport) {
-    status = 401;
-
-    try (var client = newClient(transport, new BearerAuthentication("wrong-token"))) {
-      assertThatThrownBy(() -> client.getTask("task-1", 1))
-          .isInstanceOf(ConnectorException.class)
-          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
-          .hasMessage(
-              "The remote agent rejected the request (HTTP 401). The Agent Card declares these"
-                  + " security schemes: bearerAuth (HTTP Bearer). Check the field"
-                  + " 'Authentication'.")
-          .message()
-          .doesNotContain("wrong-token");
-    }
-  }
-
-  @ParameterizedTest
-  @EnumSource(
-      value = TransportProtocol.class,
-      names = {"JSONRPC", "HTTP_JSON"})
-  void failsWithAnAuthenticationErrorWhenTheOAuthTokenRequestFails(TransportProtocol transport) {
-    when(tokenResolver.resolveAccessToken(
-            anyString(), anyString(), anyString(), any(), anyString(), any()))
-        .thenThrow(new ConnectorException("OAUTH_TOKEN_ERROR", "token endpoint unavailable"));
+  void rejectsAnOAuthRedirectWithoutSendingAnAgentRequest(TransportProtocol transport) {
+    server.createContext(
+        "/oauth/token",
+        exchange -> {
+          exchange.getResponseHeaders().add("Location", "/");
+          exchange.sendResponseHeaders(302, -1);
+          exchange.close();
+        });
+    final var realTokenResolver =
+        new OAuthClientCredentialsTokenResolver(
+            new OAuthService(), new CaffeineOAuthTokenCache(), new CustomApacheHttpClient());
 
     try (var client =
         newClient(
             transport,
             new OAuthAuthentication(
-                "https://idp.example.com/token",
+                "http://localhost:" + server.getAddress().getPort() + "/oauth/token",
                 "client",
                 "secret",
                 null,
                 castToNonNull(null),
-                null))) {
-      assertThatThrownBy(() -> client.getTask("task-1", 1))
+                null),
+            realTokenResolver)) {
+      assertThatThrownBy(
+              () -> client.sendMessage(new A2aOutgoingMessage("Hello", null, null, null, null)))
           .isInstanceOf(ConnectorException.class)
-          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED");
+          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
+          .hasMessageContaining("(302)")
+          .hasNoCause();
     }
     assertThat(requests).isEmpty();
   }
@@ -197,16 +207,24 @@ class A2aAuthenticationOnTheWireTest {
   }
 
   private A2aSdkClient newClient(TransportProtocol transport, A2aAuthentication authentication) {
+    return newClient(transport, authentication, tokenResolver);
+  }
+
+  private A2aSdkClient newClient(
+      TransportProtocol transport,
+      A2aAuthentication authentication,
+      OAuthClientCredentialsTokenResolver resolver) {
     final var httpClientFactory = mock(A2aHttpClientFactory.class);
     when(httpClientFactory.createHttpClient()).thenReturn(new JdkA2AHttpClient());
     final var factory =
         new A2aSdkClientFactoryImpl(
             new TransportConfiguration(new GrpcConfiguration(false)),
             httpClientFactory,
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE),
             mock(A2aSendMessageResponseHandler.class),
             mock(A2aDocumentToPartConverter.class),
             mock(A2aSdkObjectConverter.class),
-            new A2aAuthenticationHeadersResolver(tokenResolver));
+            new A2aAuthenticationHeadersResolver(resolver));
     final var card =
         new A2aSdkAgentCard(
             AgentCard.builder()

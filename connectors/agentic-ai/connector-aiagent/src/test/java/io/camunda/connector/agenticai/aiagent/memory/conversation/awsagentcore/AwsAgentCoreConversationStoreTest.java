@@ -30,7 +30,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
@@ -40,8 +40,8 @@ import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.MemoryConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
@@ -896,7 +896,7 @@ class AwsAgentCoreConversationStoreTest {
 
   @Test
   void
-      aDocumentBlockWithTheDeliveryContentSurvivesStoreAndLoadAndIsExpandedFromTheAgentDocuments() {
+      aDocumentMarkerWithTheDeliveryContentSurvivesStoreAndLoadAndIsExpandedFromTheAgentDocuments() {
     final var document =
         new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
             .create(
@@ -906,9 +906,8 @@ class AwsAgentCoreConversationStoreTest {
                     .build());
     final var entry =
         AgentDocument.of(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
-    final var tag =
-        AgentDocumentContent.of(AgentDocumentId.of(document))
-            .withDelivery(DocumentDelivery.CONTENT);
+    final var marker = new AgentDocumentMarker(entry.id(), DocumentDelivery.CONTENT);
+    final var tag = ObjectContent.objectContent(marker.toMap());
     final var tagOnlyMessage =
         UserMessage.builder().content(List.of(TextContent.textContent("see"), tag)).build();
 
@@ -968,11 +967,9 @@ class AwsAgentCoreConversationStoreTest {
               assertThat(user.content()).containsExactly(TextContent.textContent("see"), tag);
               assertThat(user.content().get(1))
                   .isInstanceOfSatisfying(
-                      AgentDocumentContent.class,
-                      reference -> {
-                        assertThat(reference.id()).isEqualTo(entry.id());
-                        assertThat(reference.delivery()).isEqualTo(DocumentDelivery.CONTENT);
-                      });
+                      ObjectContent.class,
+                      stored ->
+                          assertThat(AgentDocumentMarker.from(stored.content())).contains(marker));
             });
 
     final var conversation =
@@ -1001,7 +998,7 @@ class AwsAgentCoreConversationStoreTest {
                   .containsExactly(
                       TextContent.textContent("see"),
                       TextContent.textContent(
-                          TestDocuments.handleText(AgentDocuments.of(List.of(entry)), tag.id())));
+                          TestDocuments.handleText(AgentDocuments.of(List.of(entry)), entry.id())));
               // the document block holds the document restored from the stored reference
               assertThat(expanded.content().get(2))
                   .isInstanceOfSatisfying(

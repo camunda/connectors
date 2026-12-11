@@ -6,9 +6,14 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
@@ -18,12 +23,16 @@ import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthent
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BasicAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BearerAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.OAuthAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationHeadersResolver;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.test.utils.annotation.SlowTest;
 import io.grpc.HandlerRegistry;
 import io.grpc.Metadata;
 import io.grpc.MethodDescriptor;
@@ -38,6 +47,7 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.a2aproject.sdk.client.http.JdkA2AHttpClient;
 import org.a2aproject.sdk.spec.AgentCapabilities;
 import org.a2aproject.sdk.spec.AgentCard;
@@ -50,9 +60,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** Checks that the gRPC transport sends the credentials as call metadata. */
+@SlowTest
 class A2aGrpcAuthMetadataTest {
 
   private final Map<String, String> captured = new ConcurrentHashMap<>();
+  private final List<String> authorizations = new CopyOnWriteArrayList<>();
+  private final OAuthClientCredentialsTokenResolver tokenResolver =
+      mock(OAuthClientCredentialsTokenResolver.class);
   private Status status = Status.UNIMPLEMENTED;
   private Server server;
 
@@ -96,39 +110,63 @@ class A2aGrpcAuthMetadataTest {
   }
 
   @Test
-  void namesTheSecuritySchemesWhenTheAgentRejectsTheCall() {
-    status = Status.UNAUTHENTICATED.withDescription("invalid token");
+  void resolvesTheOAuthTokenForEachCall() {
+    when(tokenResolver.resolveAccessToken(
+            anyString(), anyString(), anyString(), any(), anyString(), any()))
+        .thenReturn("token-1", "token-2");
 
-    try (var client = newClient(new BearerAuthentication("wrong-token"))) {
-      assertThatThrownBy(() -> client.getTask("task-1", 1))
-          .isInstanceOf(ConnectorException.class)
-          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
-          .hasMessage(
-              "The remote agent rejected the request (gRPC UNAUTHENTICATED). The Agent Card"
-                  + " declares these security schemes: bearerAuth (HTTP Bearer). Check the field"
-                  + " 'Authentication'.");
+    try (var client =
+        newClient(
+            new OAuthAuthentication(
+                "https://idp.example.com/token",
+                "client",
+                "secret",
+                null,
+                castToNonNull(null),
+                null))) {
+      getTaskIgnoringTheResponse(client);
+      getTaskIgnoringTheResponse(client);
     }
+
+    assertThat(authorizations).containsExactly("Bearer token-1", "Bearer token-2");
+    verify(tokenResolver, times(2))
+        .resolveAccessToken(anyString(), anyString(), anyString(), any(), anyString(), any());
   }
 
   @Test
-  void reportsAPermissionDeniedRejection() {
-    status = Status.PERMISSION_DENIED;
+  void failsWithAnAuthenticationErrorWhenTheOAuthTokenRequestFails() {
+    when(tokenResolver.resolveAccessToken(
+            anyString(), anyString(), anyString(), any(), anyString(), any()))
+        .thenThrow(new ConnectorException("OAUTH_TOKEN_ERROR", "token endpoint unavailable"));
 
-    try (var client = newClient(new BearerAuthentication("token"))) {
-      assertThatThrownBy(() -> client.getTask("task-1", 1))
+    try (var client =
+        newClient(
+            new OAuthAuthentication(
+                "https://idp.example.com/token",
+                "client",
+                "secret",
+                null,
+                castToNonNull(null),
+                null))) {
+      assertThatThrownBy(
+              () -> client.sendMessage(new A2aOutgoingMessage("Hello", null, null, null, null)))
           .isInstanceOf(ConnectorException.class)
-          .hasMessageStartingWith(
-              "The remote agent rejected the request (gRPC PERMISSION_DENIED).");
+          .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED");
     }
+    assertThat(captured).isEmpty();
   }
 
   private void callWith(A2aAuthentication authentication) {
     try (var client = newClient(authentication)) {
-      try {
-        client.getTask("task-1", 1);
-      } catch (RuntimeException expected) {
-        // the stub server answers UNIMPLEMENTED, the metadata is what counts
-      }
+      getTaskIgnoringTheResponse(client);
+    }
+  }
+
+  private static void getTaskIgnoringTheResponse(A2aSdkClient client) {
+    try {
+      client.getTask("task-1", 1);
+    } catch (RuntimeException expected) {
+      // the stub server answers UNIMPLEMENTED, the metadata is what counts
     }
   }
 
@@ -139,10 +177,11 @@ class A2aGrpcAuthMetadataTest {
         new A2aSdkClientFactoryImpl(
             new TransportConfiguration(new GrpcConfiguration(false)),
             httpClientFactory,
+            new AgenticAiHttpProxySupport(ProxyConfiguration.NONE),
             mock(A2aSendMessageResponseHandler.class),
             mock(A2aDocumentToPartConverter.class),
             mock(A2aSdkObjectConverter.class),
-            new A2aAuthenticationHeadersResolver(mock(OAuthClientCredentialsTokenResolver.class)));
+            new A2aAuthenticationHeadersResolver(tokenResolver));
     final var card =
         new A2aSdkAgentCard(
             AgentCard.builder()
@@ -194,6 +233,11 @@ class A2aGrpcAuthMetadataTest {
                   captured.put(key, value);
                 }
               }
+            }
+            final var authorization =
+                headers.get(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER));
+            if (authorization != null) {
+              authorizations.add(authorization);
             }
             call.close(status, new Metadata());
             return new ServerCall.Listener<>() {};

@@ -40,11 +40,9 @@ class A2ASdkClientTest {
 
   @Mock private A2aDocumentToPartConverter documentToPartConverter;
   @Mock private A2aSdkObjectConverter sdkObjectConverter;
-  @Mock private A2aSdkAgentCard agentCard;
 
   private A2aSdkClient newClient(Client sdkClient, ManagedChannelFactory channelFactory) {
-    return new A2aSdkClient(
-        sdkClient, agentCard, channelFactory, documentToPartConverter, sdkObjectConverter);
+    return new A2aSdkClient(sdkClient, channelFactory, documentToPartConverter, sdkObjectConverter);
   }
 
   @Test

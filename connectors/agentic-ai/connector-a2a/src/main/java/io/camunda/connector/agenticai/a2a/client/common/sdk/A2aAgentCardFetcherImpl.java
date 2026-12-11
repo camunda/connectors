@@ -11,15 +11,12 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
-import io.camunda.connector.agenticai.a2a.client.common.model.auth.A2aAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
-import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationHeadersResolver;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aCardHostGuard;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.api.error.ConnectorException;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.util.HashMap;
 import java.util.Map;
 import org.a2aproject.sdk.A2A;
 import org.a2aproject.sdk.client.http.A2AHttpClient;
@@ -42,42 +39,35 @@ public class A2aAgentCardFetcherImpl implements A2aAgentCardFetcher {
   static final String A2A_VERSION = "1.0";
 
   private final A2AHttpClient httpClient;
-  private final A2aAuthenticationHeadersResolver authenticationHeadersResolver;
 
-  public A2aAgentCardFetcherImpl(
-      A2aHttpClientFactory httpClientFactory,
-      A2aAuthenticationHeadersResolver authenticationHeadersResolver) {
+  public A2aAgentCardFetcherImpl(A2aHttpClientFactory httpClientFactory) {
     this.httpClient = httpClientFactory.createHttpClient();
-    this.authenticationHeadersResolver = authenticationHeadersResolver;
   }
 
   @Override
-  public A2aAgentCard fetchAgentCard(
-      A2aConnectionConfiguration connection, A2aAuthentication authentication) {
+  public A2aAgentCard fetchAgentCard(A2aConnectionConfiguration connection) {
     LOGGER.debug("Fetching agent-card from URL: {}", connection.url());
-    AgentCard agentCard = fetchSdkAgentCard(connection, authentication);
+    AgentCard agentCard = fetchSdkAgentCard(connection);
     return convertAgentCard(agentCard);
   }
 
   @Override
-  public A2aSdkAgentCard fetchAgentCardRaw(
-      A2aConnectionConfiguration connection, A2aAuthentication authentication) {
-    return new A2aSdkAgentCard(fetchSdkAgentCard(connection, authentication));
+  public A2aSdkAgentCard fetchAgentCardRaw(A2aConnectionConfiguration connection) {
+    return new A2aSdkAgentCard(fetchSdkAgentCard(connection));
   }
 
-  private AgentCard fetchSdkAgentCard(
-      A2aConnectionConfiguration connection, A2aAuthentication authentication) {
+  private AgentCard fetchSdkAgentCard(A2aConnectionConfiguration connection) {
     final var relativeCardPath = relativeCardPath(connection.agentCardLocation());
-    final Map<String, String> headers =
-        new HashMap<>(authenticationHeadersResolver.resolveHeaders(authentication));
-    headers.put(A2A_VERSION_HEADER, A2A_VERSION);
     final AgentCard card;
     try {
-      card = A2A.getAgentCard(httpClient, connection.url(), relativeCardPath, headers);
+      card =
+          A2A.getAgentCard(
+              httpClient,
+              connection.url(),
+              relativeCardPath,
+              Map.of(A2A_VERSION_HEADER, A2A_VERSION));
     } catch (A2AClientError e) {
-      throw A2aAuthenticationRejection.find(e)
-          .map(rejection -> rejection.toAgentCardException(e))
-          .orElseGet(() -> agentCardRetrievalFailed(relativeCardPath, e));
+      throw agentCardRetrievalFailed(relativeCardPath, e);
     }
     // No request goes to an interface of the card before this check passes.
     A2aCardHostGuard.verify(card, connection.url(), connection.additionalTrustedHosts());

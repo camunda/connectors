@@ -95,7 +95,7 @@ Discriminated by `type`:
 ## SDK Adapter Package
 
 All code that uses the A2A Java SDK (`org.a2aproject.sdk`) lives in the package
-`io.camunda.connector.agenticai.a2a.client.common.sdk` and its `convert` subpackage. The ArchUnit rule
+`io.camunda.connector.agenticai.a2a.client.common.sdk` and its subpackages. The ArchUnit rule
 `VendorSdkArchTest` fails the build when any other package imports an SDK type. Code outside the adapter uses
 only these neutral types:
 
@@ -115,16 +115,13 @@ Transport selection is based on what the remote agent card advertises:
 
 The SDK sends the header `A2A-Version: 1.0` on every request on all three transports. The SDK does not add it to the
 agent card request, so `A2aAgentCardFetcherImpl` adds it. JSON-RPC and REST use the HTTP client from
-`A2aHttpClientFactory`, which applies the proxy configuration. gRPC does not support a proxy.
+`A2aHttpClientFactory`, which applies the proxy configuration. gRPC gets the proxy from `ManagedChannelFactory`.
 
 ### A2aSdkClient (AutoCloseable)
 
 Thin wrapper around the A2A SDK `Client`:
 - `sendMessage(A2aOutgoingMessage)`: builds the SDK message and wraps `A2AClientException` in `ConnectorException`
 - `getTask(String taskId, int historyLength)`: returns an `A2aTask` and wraps `A2AClientException` in `ConnectorException`
-- An HTTP 401 or 403, or a gRPC `UNAUTHENTICATED` or `PERMISSION_DENIED`, becomes a `ConnectorException` with the code
-  `A2A_CLIENT_AUTHENTICATION_FAILED`. Its message names the security schemes of the agent card and the field
-  'Authentication'.
 - `close()`: shuts down the SDK client and the gRPC channels
 
 ### A2aSdkClientConfig
@@ -132,38 +129,42 @@ Thin wrapper around the A2A SDK `Client`:
 - `historyLength: int`: number of history messages to request
 - `blocking: boolean`: the SDK polls internally and blocks
 - `pushNotificationConfig`: webhook configuration (mutually exclusive with blocking). The SDK supports one
-  authentication scheme. If the configuration has more than one, the factory uses the first and logs a warning.
+  authentication scheme. If the configuration has more than one, the factory throws a `ConnectorInputException`.
 - `authentication: A2aAuthentication`: the credentials for the remote agent.
 
 ### A2aHttpClientFactory
 
 Builds a `JdkA2AHttpClient` from the SDK on a JDK `HttpClient` that has the proxy configuration applied. The client does not follow
-redirects. The transports follow them through the SDK. A redirect to another origin drops the proxy credentials.
+redirects. JSON-RPC and REST POST calls follow one redirect through the SDK. GET calls, including the agent card request and
+the REST `getTask`, do not follow redirects. A redirect to another origin drops the proxy credentials.
 
 ### ManagedChannelFactory
 
 Creates and tracks `io.grpc.ManagedChannel` instances with coordinated shutdown: 5-second graceful window, 2-second
 forced shutdown.
 
+When a connector proxy is configured for the scheme that `grpc.useTls` selects (https when true, http when false),
+the channel connects through it with the configured credentials. Without one, the channel uses gRPC's default
+proxy detection (the JVM proxy settings).
+
 ## Outbound Authentication
 
 `A2aAuthentication` (package `a2a.client.common.model.auth`) is a sealed interface with one record per scheme:
 `NoAuthentication`, `BasicAuthentication`, `BearerAuthentication`, `ApiKeyAuthentication` and `OAuthAuthentication`
-(OAuth 2.0 client credentials). The API key goes in a request header with a configurable name. `toString()` of each
-record redacts the secrets.
+(OAuth 2.0 client credentials). The API key goes in a request header with a configurable name. The names
+A2A-Version and Content-Type are reserved, regardless of case. Each record's `toString()` redacts the secrets.
 
 `A2aAuthenticationHeadersResolver#resolveHeaders` turns an `A2aAuthentication` into request headers. It resolves an
 OAuth token through `OAuthClientCredentialsTokenResolver` for each request; the token resolver caches the token. A
-failed token request becomes a `ConnectorException` with the code `A2A_CLIENT_AUTHENTICATION_FAILED`, and its message
-carries no secret.
+failed token request becomes a `ConnectorException` with the code `A2A_CLIENT_AUTHENTICATION_FAILED`. The connector
+reports the token request's error code without attaching the underlying exception.
 
 `A2aSdkClientFactoryImpl` registers one `A2aAuthenticationInterceptor` on all three transports. It adds the resolved
 headers to each JSON-RPC and REST request, and to the metadata of each gRPC call.
 
 The outbound connector reads the credentials from `A2aRequestData#authentication` and passes them to the message
-sender. `A2aAgentCardFetcherImpl` sends the same headers with the agent card request only when
-`A2aRequestData#authenticateAgentCardRequest` is true, see `A2aRequestData#agentCardAuthentication`. The polling
-connector uses `NoAuthentication`.
+sender. `A2aAgentCardFetcherImpl` fetches the Agent Card without credentials. The polling connector sends no
+credentials.
 
 ## Converter Chain
 
@@ -196,7 +197,7 @@ All converters are in the adapter package `common.sdk.convert`.
 
 ### Push Notification Parsing
 
-**`A2aTaskNotificationParser` / `A2aTaskNotificationParserImpl`**: Parses the webhook payload with the SDK JSON
+**`A2aTaskNotificationParser`**: Parses the webhook payload with the SDK JSON
 utility as a streaming event. It accepts a `Task` only and throws `IllegalArgumentException` for any other event.
 
 ## Async Patterns
@@ -278,13 +279,13 @@ Registers: `A2aClientWebhookExecutable` (prototype scope)
 
 From `A2aErrorCodes`:
 
-| Constant                                              | Value                                               | Context                                       |
-| ----------------------------------------------------- | --------------------------------------------------- | --------------------------------------------- |
-| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT` | `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`          | Blocking mode timeout waiting for response    |
-| `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED`   | `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED` | Failed to fetch agent card from remote server |
-| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED`           | `A2A_CLIENT_SEND_MESSAGE_FAILED`                    | Error sending message to remote agent         |
-| `ERROR_CODE_A2A_CLIENT_TASK_RETRIEVAL_FAILED`         | `A2A_CLIENT_TASK_RETRIEVAL_FAILED`                  | Error polling task status                     |
-| `ERROR_CODE_A2A_CLIENT_AUTHENTICATION_FAILED`         | `A2A_CLIENT_AUTHENTICATION_FAILED`                  | The remote agent rejected the credentials, or the OAuth token request failed |
+| Constant                                              | Value                                               | Context                                                        |
+| ----------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------- |
+| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT` | `A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT`          | Blocking mode timeout waiting for response                     |
+| `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED`   | `ERROR_CODE_A2A_CLIENT_AGENT_CARD_RETRIEVAL_FAILED` | Failed to fetch agent card from remote server                  |
+| `ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_FAILED`           | `A2A_CLIENT_SEND_MESSAGE_FAILED`                    | Error sending message to remote agent                          |
+| `ERROR_CODE_A2A_CLIENT_TASK_RETRIEVAL_FAILED`         | `A2A_CLIENT_TASK_RETRIEVAL_FAILED`                  | Error polling task status                                      |
+| `ERROR_CODE_A2A_CLIENT_AUTHENTICATION_FAILED`         | `A2A_CLIENT_AUTHENTICATION_FAILED`                  | OAuth token request failed, or API key header name is reserved |
 
 ## Key Source Files
 

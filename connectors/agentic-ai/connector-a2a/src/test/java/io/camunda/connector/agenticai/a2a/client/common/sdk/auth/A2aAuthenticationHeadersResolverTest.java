@@ -13,7 +13,6 @@ import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.ApiKeyAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.BasicAuthentication;
-import io.camunda.connector.agenticai.a2a.client.common.model.auth.BearerAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.OAuthAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.auth.OAuthAuthentication.ClientAuthenticationMethod;
@@ -22,6 +21,8 @@ import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTok
 import io.camunda.connector.http.client.authentication.OAuthConstants;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class A2aAuthenticationHeadersResolverTest {
 
@@ -50,31 +51,14 @@ class A2aAuthenticationHeadersResolverTest {
         .isEqualTo(Map.of("Authorization", "Basic dXNlcjpzZWNyZXQ="));
   }
 
-  @Test
-  void sendsTheBearerToken() {
-    assertThat(resolver.resolveHeaders(new BearerAuthentication("token")))
-        .isEqualTo(Map.of("Authorization", "Bearer token"));
-  }
-
-  @Test
-  void sendsTheApiKeyInTheConfiguredHeader() {
-    assertThat(resolver.resolveHeaders(new ApiKeyAuthentication("X-Custom-Key", "key")))
-        .isEqualTo(Map.of("X-Custom-Key", "key"));
-  }
-
-  @Test
-  void resolvesTheOAuthTokenOnEachCall() {
-    when(tokenResolver.resolveAccessToken(
-            "https://idp.example.com/token",
-            "client-id",
-            "client-secret",
-            "audience",
-            OAuthConstants.CREDENTIALS_BODY,
-            "read write"))
-        .thenReturn("token-1", "token-2");
-
-    assertThat(resolver.resolveHeaders(OAUTH)).isEqualTo(Map.of("Authorization", "Bearer token-1"));
-    assertThat(resolver.resolveHeaders(OAUTH)).isEqualTo(Map.of("Authorization", "Bearer token-2"));
+  @ParameterizedTest
+  @ValueSource(strings = {"a2A-vErSiOn", "CONTENT-TYPE"})
+  void rejectsReservedApiKeyHeaderNamesWithoutDisclosingTheKey(String headerName) {
+    assertThatThrownBy(() -> resolver.resolveHeaders(new ApiKeyAuthentication(headerName, "key-1")))
+        .isInstanceOf(ConnectorException.class)
+        .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_AUTHENTICATION_FAILED")
+        .hasMessage(
+            "The API key header name is reserved. Use a name other than A2A-Version or Content-Type.");
   }
 
   @Test
@@ -97,6 +81,6 @@ class A2aAuthenticationHeadersResolverTest {
         .hasMessage(
             "Failed to get an OAuth 2.0 access token from the token endpoint"
                 + " (OAUTH_TOKEN_ERROR). Check the field 'Authentication'.")
-        .hasCause(cause);
+        .hasNoCause();
   }
 }

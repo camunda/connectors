@@ -670,9 +670,9 @@ class GeminiContentRequestConverterTest {
     final var parts = contents.get(0).parts().orElseThrow();
     assertThat(parts).hasSize(1);
 
-    // a null/blank tool result normalizes to an empty content list (ToolCallResultContent
-    // #contentFromObject); without a fallback, that produces no parts at all here, leaving the
-    // preceding functionCall without a correlated response
+    // a null/blank tool result normalizes to an empty content list (Content#blocksOf); without a
+    // fallback, that produces no parts at all here, leaving the preceding functionCall without a
+    // correlated response
     final var functionResponse = parts.get(0).functionResponse().orElseThrow();
     assertThat(functionResponse.id()).contains("call-1");
     assertThat(functionResponse.name()).contains("noOpTool");

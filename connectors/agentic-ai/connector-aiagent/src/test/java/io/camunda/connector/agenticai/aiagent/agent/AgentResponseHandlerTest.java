@@ -480,7 +480,7 @@ class AgentResponseHandlerTest {
                         report, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
 
     private static Map<String, Object> handle(String id) {
-      return Map.of("type", "camunda.agenticai.document", "id", id);
+      return Map.of("type", "camunda.agenticai.documentHandle", "id", id);
     }
 
     private Object reportReference() {
@@ -560,7 +560,7 @@ class AgentResponseHandlerTest {
               "The call 'u1' of the tool 'upload' was admitted, but its document parameters are invalid: "
                   + "Parameter 'doc' has the id 'doc_000000000000', but the conversation has no document with this id."
                   + " Pass the handle of a document from the conversation: a JSON object such as "
-                  + "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.");
+                  + "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.");
       verify(gatewayToolHandlers, never()).transformToolCalls(any(), any());
     }
 
@@ -629,7 +629,7 @@ class AgentResponseHandlerTest {
           .hasMessage(
               "The call 'u1' of the tool 'upload' was admitted, but its document parameters are invalid: "
                   + "Parameter 'doc' must be the handle of a document from the conversation: a JSON object such as "
-                  + "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.");
+                  + "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.");
       verify(gatewayToolHandlers, never()).transformToolCalls(any(), any());
     }
 

@@ -5,7 +5,7 @@
     "id": "task-001",
     "contextId": "ctx-001",
     "status": {
-      "state": "completed",
+      "state": "TASK_STATE_COMPLETED",
       "timestamp": "2024-03-15T10:12:00Z"
     },
     "artifacts": [
@@ -14,7 +14,6 @@
         "name": "HotelBooking",
         "parts": [
           {
-            "kind": "text",
             "text": "Hotel room booked successfully!"
           }
         ]
@@ -22,45 +21,38 @@
     ],
     "history": [
       {
-        "role": "user",
+        "role": "ROLE_USER",
         "parts": [
           {
-            "kind": "text",
             "text": "Book a single hotel room"
           }
         ],
         "messageId": "msg-001",
         "taskId": "task-001",
-        "contextId": "ctx-001",
-        "kind": "message"
+        "contextId": "ctx-001"
       },
       {
-        "role": "agent",
+        "role": "ROLE_AGENT",
         "parts": [
           {
-            "kind": "text",
             "text": "Task received. I will start searching for rooms."
           }
         ],
         "messageId": "msg-002",
         "taskId": "task-001",
-        "contextId": "ctx-001",
-        "kind": "message"
+        "contextId": "ctx-001"
       },
       {
-        "role": "agent",
+        "role": "ROLE_AGENT",
         "parts": [
           {
-            "kind": "text",
             "text": "Still looking for a room."
           }
         ],
         "messageId": "msg-003",
         "taskId": "task-001",
-        "contextId": "ctx-001",
-        "kind": "message"
+        "contextId": "ctx-001"
       }
-    ],
-    "kind": "task"
+    ]
   }
 }
