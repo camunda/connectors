@@ -41,13 +41,11 @@ import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aToolOperation
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EmptySource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.mockito.ArgumentCaptor;
@@ -74,33 +72,16 @@ class A2aClientRequestHandlerTest {
   @Nested
   class AuthenticationTests {
 
-    @ParameterizedTest
-    @CsvSource(
-        nullValues = "null",
-        value = {"null", "false"})
-    void sendsTheCredentialsOnlyWithTheProtocolCallsByDefault(
-        @Nullable Boolean authenticateAgentCardRequest) {
-      var operation = sendMessageOperation();
-      var agentCard = mock(A2aSdkAgentCard.class);
-      when(agentCardFetcher.fetchAgentCardRaw(CONNECTION, NO_AUTH)).thenReturn(agentCard);
-      when(messageSender.sendMessage(agentCard, operation, BEARER)).thenReturn(agentMessage());
-
-      handler.handle(request(operation, authenticateAgentCardRequest));
-
-      verify(agentCardFetcher).fetchAgentCardRaw(CONNECTION, NO_AUTH);
-      verify(messageSender).sendMessage(agentCard, operation, BEARER);
-    }
-
     @Test
-    void sendsTheCredentialsWithTheAgentCardRequestWhenEnabled() {
+    void sendsTheCredentialsOnlyWithTheProtocolCalls() {
       var operation = sendMessageOperation();
       var agentCard = mock(A2aSdkAgentCard.class);
-      when(agentCardFetcher.fetchAgentCardRaw(CONNECTION, BEARER)).thenReturn(agentCard);
+      when(agentCardFetcher.fetchAgentCardRaw(CONNECTION)).thenReturn(agentCard);
       when(messageSender.sendMessage(agentCard, operation, BEARER)).thenReturn(agentMessage());
 
-      handler.handle(request(operation, true));
+      handler.handle(request(operation));
 
-      verify(agentCardFetcher).fetchAgentCardRaw(CONNECTION, BEARER);
+      verify(agentCardFetcher).fetchAgentCardRaw(CONNECTION);
       verify(messageSender).sendMessage(agentCard, operation, BEARER);
     }
 
@@ -110,12 +91,10 @@ class A2aClientRequestHandlerTest {
           new A2aRequestData(
               CONNECTION,
               null,
-              true,
               new A2aConnectorModeConfiguration.StandaloneModeConfiguration(
                   new FetchAgentCardOperationConfiguration()));
 
       assertThat(data.authentication()).isEqualTo(NO_AUTH);
-      assertThat(data.agentCardAuthentication()).isEqualTo(NO_AUTH);
     }
 
     private SendMessageOperationConfiguration sendMessageOperation() {
@@ -125,14 +104,11 @@ class A2aClientRequestHandlerTest {
               new A2aResponseRetrievalMode.Blocking(), 1, Duration.ofSeconds(1)));
     }
 
-    private A2aClientRequest request(
-        SendMessageOperationConfiguration operation,
-        @Nullable Boolean authenticateAgentCardRequest) {
+    private A2aClientRequest request(SendMessageOperationConfiguration operation) {
       return new A2aClientRequest(
           new A2aRequestData(
               CONNECTION,
               BEARER,
-              authenticateAgentCardRequest,
               new A2aConnectorModeConfiguration.StandaloneModeConfiguration(operation)));
     }
   }
@@ -147,11 +123,10 @@ class A2aClientRequestHandlerTest {
               new A2aRequestData(
                   CONNECTION,
                   NO_AUTH,
-                  null,
                   new A2aConnectorModeConfiguration.StandaloneModeConfiguration(operation)));
 
       var expectedResult = new A2aAgentCard("name", "desc", List.of());
-      when(agentCardFetcher.fetchAgentCard(CONNECTION, NO_AUTH)).thenReturn(expectedResult);
+      when(agentCardFetcher.fetchAgentCard(CONNECTION)).thenReturn(expectedResult);
 
       var response = handler.handle(request);
 
@@ -159,8 +134,8 @@ class A2aClientRequestHandlerTest {
       assertThat(response.pollingData()).isNotNull();
       assertThat(response.pollingData().id()).isNotNull();
       assertThat(response.pushNotificationData()).isNull();
-      verify(agentCardFetcher).fetchAgentCard(CONNECTION, NO_AUTH);
-      verify(agentCardFetcher, never()).fetchAgentCardRaw(any(), any());
+      verify(agentCardFetcher).fetchAgentCard(CONNECTION);
+      verify(agentCardFetcher, never()).fetchAgentCardRaw(any());
       verify(messageSender, never()).sendMessage(any(), any(), any());
     }
 
@@ -179,10 +154,9 @@ class A2aClientRequestHandlerTest {
               new A2aRequestData(
                   CONNECTION,
                   NO_AUTH,
-                  null,
                   new A2aConnectorModeConfiguration.StandaloneModeConfiguration(operation)));
 
-      when(agentCardFetcher.fetchAgentCardRaw(CONNECTION, NO_AUTH)).thenReturn(agentCard);
+      when(agentCardFetcher.fetchAgentCardRaw(CONNECTION)).thenReturn(agentCard);
       var expectedSendResult =
           A2aTask.builder()
               .id("task-1")
@@ -203,9 +177,9 @@ class A2aClientRequestHandlerTest {
       assertThat(response.result()).isSameAs(expectedSendResult);
       assertThat(response.pollingData()).isNull();
       assertThat(response.pushNotificationData()).isNull();
-      verify(agentCardFetcher).fetchAgentCardRaw(CONNECTION, NO_AUTH);
+      verify(agentCardFetcher).fetchAgentCardRaw(CONNECTION);
       verify(messageSender).sendMessage(agentCard, operation, NO_AUTH);
-      verify(agentCardFetcher, never()).fetchAgentCard(CONNECTION, NO_AUTH);
+      verify(agentCardFetcher, never()).fetchAgentCard(CONNECTION);
     }
   }
 
@@ -221,11 +195,10 @@ class A2aClientRequestHandlerTest {
               new A2aRequestData(
                   CONNECTION,
                   NO_AUTH,
-                  null,
                   new A2aConnectorModeConfiguration.ToolModeConfiguration(operation)));
 
       var expectedResult = new A2aAgentCard("name", "desc", List.of());
-      when(agentCardFetcher.fetchAgentCard(CONNECTION, NO_AUTH)).thenReturn(expectedResult);
+      when(agentCardFetcher.fetchAgentCard(CONNECTION)).thenReturn(expectedResult);
 
       var response = handler.handle(request);
 
@@ -233,8 +206,8 @@ class A2aClientRequestHandlerTest {
       assertThat(response.pollingData()).isNotNull();
       assertThat(response.pollingData().id()).isNotNull();
       assertThat(response.pushNotificationData()).isNull();
-      verify(agentCardFetcher).fetchAgentCard(CONNECTION, NO_AUTH);
-      verify(agentCardFetcher, never()).fetchAgentCardRaw(any(), any());
+      verify(agentCardFetcher).fetchAgentCard(CONNECTION);
+      verify(agentCardFetcher, never()).fetchAgentCardRaw(any());
       verify(messageSender, never()).sendMessage(any(), any(), any());
     }
 
@@ -253,11 +226,10 @@ class A2aClientRequestHandlerTest {
               new A2aRequestData(
                   CONNECTION,
                   NO_AUTH,
-                  null,
                   new A2aConnectorModeConfiguration.ToolModeConfiguration(operation)));
 
       var agentCard = mock(A2aSdkAgentCard.class);
-      when(agentCardFetcher.fetchAgentCardRaw(CONNECTION, NO_AUTH)).thenReturn(agentCard);
+      when(agentCardFetcher.fetchAgentCardRaw(CONNECTION)).thenReturn(agentCard);
 
       var expectedSendResult =
           A2aMessage.builder()
@@ -288,8 +260,8 @@ class A2aClientRequestHandlerTest {
       assertThat(convertedOperation.params().documents()).isEmpty();
       assertThat(convertedOperation.settings()).isEqualTo(commonConfiguration);
 
-      verify(agentCardFetcher).fetchAgentCardRaw(CONNECTION, NO_AUTH);
-      verify(agentCardFetcher, never()).fetchAgentCard(CONNECTION, NO_AUTH);
+      verify(agentCardFetcher).fetchAgentCardRaw(CONNECTION);
+      verify(agentCardFetcher, never()).fetchAgentCard(CONNECTION);
     }
 
     @Test
@@ -312,11 +284,10 @@ class A2aClientRequestHandlerTest {
               new A2aRequestData(
                   CONNECTION,
                   NO_AUTH,
-                  null,
                   new A2aConnectorModeConfiguration.ToolModeConfiguration(operation)));
 
       var agentCard = mock(A2aSdkAgentCard.class);
-      when(agentCardFetcher.fetchAgentCardRaw(CONNECTION, NO_AUTH)).thenReturn(agentCard);
+      when(agentCardFetcher.fetchAgentCardRaw(CONNECTION)).thenReturn(agentCard);
 
       var expectedSendResult =
           A2aMessage.builder()
@@ -357,7 +328,6 @@ class A2aClientRequestHandlerTest {
               new A2aRequestData(
                   CONNECTION,
                   NO_AUTH,
-                  null,
                   new A2aConnectorModeConfiguration.ToolModeConfiguration(operation)));
 
       assertThatThrownBy(() -> handler.handle(request))
@@ -374,7 +344,6 @@ class A2aClientRequestHandlerTest {
               new A2aRequestData(
                   CONNECTION,
                   NO_AUTH,
-                  null,
                   new A2aConnectorModeConfiguration.ToolModeConfiguration(operation)));
 
       assertThatThrownBy(() -> handler.handle(request))

@@ -61,15 +61,4 @@ record A2aAuthenticationRejection(String status) {
             .formatted(status, agentCard.describeSecuritySchemes()),
         cause);
   }
-
-  /** The error for a rejected Agent Card request, when the security schemes are unknown. */
-  ConnectorException toAgentCardException(Throwable cause) {
-    return new ConnectorException(
-        ERROR_CODE_A2A_CLIENT_AUTHENTICATION_FAILED,
-        ("The remote agent rejected the Agent Card request (%s). The security schemes of the agent"
-                + " are unknown. Check the fields 'Authentication' and 'Authenticate Agent Card"
-                + " request'.")
-            .formatted(status),
-        cause);
-  }
 }

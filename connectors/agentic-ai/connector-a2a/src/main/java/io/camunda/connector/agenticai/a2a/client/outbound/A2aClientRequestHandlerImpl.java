@@ -64,9 +64,7 @@ public class A2aClientRequestHandlerImpl implements A2aClientRequestHandler {
   }
 
   private A2aClientResponse handleFetchAgentCard(A2aClientRequest request) {
-    A2aAgentCard a2aAgentCard =
-        agentCardFetcher.fetchAgentCard(
-            request.data().connection(), request.data().agentCardAuthentication());
+    A2aAgentCard a2aAgentCard = agentCardFetcher.fetchAgentCard(request.data().connection());
     return A2aClientResponse.builder()
         .result(a2aAgentCard)
         .pollingData(new A2aClientResponse.PollingData(UUID.randomUUID().toString()))
@@ -75,9 +73,7 @@ public class A2aClientRequestHandlerImpl implements A2aClientRequestHandler {
 
   private A2aClientResponse handleSendMessage(
       A2aClientRequest request, SendMessageOperationConfiguration sendMessageOperation) {
-    A2aSdkAgentCard agentCard =
-        agentCardFetcher.fetchAgentCardRaw(
-            request.data().connection(), request.data().agentCardAuthentication());
+    A2aSdkAgentCard agentCard = agentCardFetcher.fetchAgentCardRaw(request.data().connection());
     A2aSendMessageResult a2aSendMessageResult =
         a2aMessageSender.sendMessage(
             agentCard, sendMessageOperation, request.data().authentication());

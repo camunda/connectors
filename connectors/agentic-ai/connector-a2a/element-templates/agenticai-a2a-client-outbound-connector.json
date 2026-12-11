@@ -339,23 +339,6 @@
     "tooltip" : "Enter the scopes to request authorization for, for example <code>read:contacts</code>.",
     "type" : "String"
   }, {
-    "id" : "data.authenticateAgentCardRequest",
-    "label" : "Authenticate Agent Card request",
-    "optional" : true,
-    "feel" : "static",
-    "group" : "authentication",
-    "binding" : {
-      "name" : "data.authenticateAgentCardRequest",
-      "type" : "zeebe:input"
-    },
-    "condition" : {
-      "property" : "data.authentication.type",
-      "oneOf" : [ "basic", "bearer", "apiKey", "oauth-client-credentials-flow" ],
-      "type" : "simple"
-    },
-    "tooltip" : "Send the credentials also with the Agent Card request. Enable this when the remote agent does not publish its Agent Card publicly.",
-    "type" : "Boolean"
-  }, {
     "id" : "data.connectorMode.type",
     "label" : "Connector mode",
     "description" : "Select how this connector is used.",
