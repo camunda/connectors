@@ -79,7 +79,7 @@ public final class LoadDocumentTool implements RuntimeTool {
   /** The tool takes a document: only an agent instance that tracks its documents is offered it. */
   @Override
   public boolean isEnabled(RuntimeToolContext context) {
-    return context.agentContext().tracksDocuments();
+    return context.tracksDocuments();
   }
 
   @Override

@@ -39,8 +39,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectConten
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
-import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeToolCallImpl;
-import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeToolContextImpl;
+import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeToolExecution;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeTools;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
@@ -216,14 +215,14 @@ class LoadDocumentToolTest {
 
   @Test
   void answersAMissingDocumentWithAnErrorWithoutEffects() {
-    final var context =
-        new RuntimeToolContextImpl(withConfiguration(CONFIGURATION), WITH_DOCUMENTS);
-    final var arguments =
-        new RuntimeToolCallImpl("1", LoadDocumentTool.NAME, Map.of(), objectMapper);
+    final var call = new ToolCall("1", LoadDocumentTool.NAME, Map.of()).withKind(ToolKind.RUNTIME);
 
-    final var result = tool.call(context, arguments);
+    final var executions =
+        runtimeTools.execute(withConfiguration(CONFIGURATION), WITH_DOCUMENTS, List.of(call));
 
-    assertThat(result)
+    assertThat(executions)
+        .singleElement()
+        .extracting(RuntimeToolExecution::result)
         .isEqualTo(
             RuntimeToolResult.error(
                 "Parameter 'document' is required: pass the handle of a document from the conversation."));

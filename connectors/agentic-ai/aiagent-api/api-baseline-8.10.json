@@ -114,6 +114,10 @@
           },
           {
             "matcher": "regex",
+            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.api\\.tool\\.RuntimeToolDocuments(\\..*)?"
+          },
+          {
+            "matcher": "regex",
             "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.api\\.tool\\.RuntimeToolException(\\..*)?"
           },
           {

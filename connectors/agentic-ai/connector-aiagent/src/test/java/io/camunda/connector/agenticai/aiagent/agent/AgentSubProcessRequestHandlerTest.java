@@ -106,10 +106,12 @@ import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.document.DocumentReference;
 import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.runtime.core.document.ExternalDocument;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -182,8 +184,22 @@ class AgentSubProcessRequestHandlerTest {
   private final DocumentHandlingResolver documentHandlingResolver =
       TestDocuments.documentHandlingResolver();
 
+  /**
+   * The creation request of the document that a runtime tool of the test creates with the document
+   * factory of the job. The document has a fixed id, so the tool and the test get the same
+   * document.
+   */
+  private static DocumentCreationRequest newReportRequest() {
+    return DocumentCreationRequest.from("new report".getBytes(StandardCharsets.UTF_8))
+        .contentType("text/plain")
+        .fileName("new-report.txt")
+        .documentId("new-report")
+        .build();
+  }
+
   /** The document a runtime tool of the test returns without the agent knowing it before. */
-  private static final Document NEW_REPORT = createDocument("new report", "new-report.txt");
+  private static final Document NEW_REPORT =
+      TestDocuments.documentFactory().create(newReportRequest());
 
   private static final RuntimeTool CREATE_REPORT_TOOL =
       StubRuntimeTool.of(
@@ -194,15 +210,15 @@ class AgentSubProcessRequestHandlerTest {
                   : RuntimeToolResult.success(
                       List.of(
                           TextContent.textContent("Created the report."),
-                          DocumentContent.documentContent(NEW_REPORT))));
+                          DocumentContent.documentContent(
+                              context.documentFactory().create(newReportRequest())))));
 
   /** A tool that tells how many documents the agent knows when the call starts. */
   private static final RuntimeTool COUNT_DOCUMENTS_TOOL =
       StubRuntimeTool.of(
           "acme_count_documents",
           (context, call) ->
-              RuntimeToolResult.success(
-                  "documents: " + context.agentContext().documents().all().size()));
+              RuntimeToolResult.success("documents: " + context.documents().ids().size()));
 
   /** A document the agent knows before the job starts, whose content a tool can load. */
   private static final Document KNOWN_DOCUMENT = createDocument("known content", "known.txt");

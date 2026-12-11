@@ -392,8 +392,8 @@ tool call survive store and load.
 ### Add a runtime tool
 
 > **Experimental.** The runtime tool SPI (`RuntimeTool`, `RuntimeToolCall`, `RuntimeToolContext`,
-> `RuntimeToolResult`, `ToolCallEffect` and `RuntimeToolException`, package `aiagent.api.tool` of
-> `aiagent-api`) is experimental since 8.11 and may change in an incompatible way in a minor release.
+> `RuntimeToolDocuments`, `RuntimeToolResult`, `ToolCallEffect` and `RuntimeToolException`, package
+> `aiagent.api.tool` of `aiagent-api`) is experimental since 8.11 and may change in an incompatible way in a minor release.
 
 A runtime tool is a tool the connector runtime executes itself, without activating a BPMN element: the model sees its
 definition next to the tools of the process and the agent executes the call, in process. A built-in tool is a runtime tool
@@ -402,8 +402,8 @@ the connector ships. The built-in tools `LoadDocumentTool` (`c8__load_document`)
 `BuiltInRuntimeToolsArchTest` limits their dependencies. `AgenticAiConnectorsAutoConfiguration` wires them as the beans
 `aiAgentLoadDocumentRuntimeTool` and `aiAgentReturnDocumentRuntimeTool`. A bean with the bean name of a built-in tool
 replaces it. A bean with another bean name and the name of a built-in tool fails the startup, because tool names are
-unique. The rationale is in [ADR 016](../adr/016-runtime-tools.md) and [ADR 018](../adr/018-document-flow.md). The
-contract of every type is in its javadoc; `RuntimeTool` is the entry point, and `RuntimeToolTestConfiguration` in the e2e
+unique. The rationale is in [ADR 016](../adr/016-runtime-tools.md) and [ADR 018](../adr/018-document-flow.md), and for the
+context of a tool in [ADR 026](../adr/026-runtime-tool-context.md). The contract of every type is in its javadoc; `RuntimeTool` is the entry point, and `RuntimeToolTestConfiguration` in the e2e
 module of the AI Agent is a small example.
 
 **To add a tool**
@@ -416,13 +416,13 @@ module of the AI Agent is a small example.
 3. Implement `call`. Return `RuntimeToolResult.error(...)` or throw a `RuntimeToolException` for a failure the model can
    act on; any other exception fails the job. Keep no state in the tool: an agent runs one job after the other, possibly
    on different workers.
-4. Override `isEnabled` if the tool is offered only to some agents. It reads the invocation and the agent context from the
-   `RuntimeToolContext`, and is called when the tools of a job are assembled and again when a call is executed.
+4. Override `isEnabled` if the tool is offered only to some agents. It reads the `RuntimeToolContext` (see **The context**
+   below), and is called when the tools of a job are assembled and again when a call is executed.
    Keep its answer stable while an agent instance runs: the tools are part of every model request, so a change
    invalidates the prompt cache of the provider and shows the model a different set of tools.
    A tool with a document parameter, or one that returns the effect `AddDocumentContent` or `SelectResponseDocument`,
    must not be enabled for an agent instance without the `documents` feature: the job fails, for a tool with a document
-   parameter with `DOCUMENT_PARAMETER_NOT_SUPPORTED`. Read `context.agentContext().tracksDocuments()` in `isEnabled`.
+   parameter with `DOCUMENT_PARAMETER_NOT_SUPPORTED`. Read `context.tracksDocuments()` in `isEnabled`.
    A document in the content of a result works for every agent instance.
 5. Register the tool as a Spring bean of type `RuntimeTool`. `RuntimeTools` rejects blank and duplicate names and
    definitions that do not declare the kind `RUNTIME` at startup. The `runtimeTools` feature only decides whether the tools are
@@ -448,9 +448,21 @@ resolves it before the call: `RuntimeToolCall` holds the `AgentDocumentId` of th
 property typed `AgentDocumentId`. A call with a value that is not the handle of a known document is rejected at admission,
 and the tool is not called. The tool gets the id of a known document and need not check it.
 
-**Documents.** `RuntimeToolContext#document(AgentDocumentId)` returns the `Document` of the connector SDK for a known
-document. A result holds a document as the `Document` of the connector SDK, and the model reads its handle; the Javadoc of
-`RuntimeToolResult` has the rules.
+**The context.** The `RuntimeToolContext` holds the `JobContext` of the connector SDK (the process, element and tenant of
+the job), the `DocumentFactory` of the job, the key of the agent instance (empty before the engine created it), the
+features of the instance (`supports` and `tracksDocuments`) and the documents the agent knows (`documents`). It holds no
+conversation, no configuration, no properties and no other persisted state of the agent. The raw variables of the
+`JobContext` are the job input, which includes the persisted state of the agent, and are not part of the contract. The
+context of the offer is built from the agent state at the start of the job and the context of each round of calls from
+the agent state of that round, so a document that an earlier round registered is known. A new member is added to the
+context when a tool needs it; see [ADR 026](../adr/026-runtime-tool-context.md).
+
+**Documents.** `RuntimeToolContext#documents` returns the `RuntimeToolDocuments` of the agent: `get(AgentDocumentId)`
+returns the `Document` of the connector SDK for a known document, restored with the document factory of the job, and
+`ids` lists the ids of the known documents in registration order. A result holds a document as the `Document` of the
+connector SDK, and the model reads its handle; the Javadoc of `RuntimeToolResult` has the rules. To create a document, for
+example a file that the tool generates, use `RuntimeToolContext#documentFactory`: it creates the document in the document
+store of the physical tenant of the job, and the agent registers it when the tool returns it in its result.
 
 **Effects.** `Success.withEffect(ToolCallEffect)` adds an effect, such as `ToolCallEffect.addDocumentContent(id)`, which
 adds the content of a document to the next request (`LoadDocumentTool`), or `ToolCallEffect.selectResponseDocument(key,
