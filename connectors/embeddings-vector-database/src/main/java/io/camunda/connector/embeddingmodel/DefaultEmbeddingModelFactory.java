@@ -200,9 +200,8 @@ public class DefaultEmbeddingModelFactory {
 
   private static GenericUrl vertexAiPredictUrl(
       GoogleVertexAiEmbeddingModelProvider.Configuration googleVertexAi, String publisher) {
-    final var predictUrl = new GenericUrl();
-    predictUrl.setScheme(ProxyConfiguration.SCHEME_HTTPS);
-    predictUrl.setHost(googleVertexAi.region() + "-aiplatform.googleapis.com");
+    final var predictUrl =
+        new GenericUrl("https://" + googleVertexAi.region() + "-aiplatform.googleapis.com");
     predictUrl.setPathParts(
         List.of(
             "",
