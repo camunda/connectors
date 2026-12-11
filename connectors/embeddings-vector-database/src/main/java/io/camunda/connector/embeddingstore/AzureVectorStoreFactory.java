@@ -7,8 +7,6 @@
 package io.camunda.connector.embeddingstore;
 
 import com.azure.core.credential.AzureKeyCredential;
-import com.azure.core.http.HttpClient;
-import com.azure.core.util.HttpClientOptions;
 import com.azure.cosmos.models.CosmosVectorDataType;
 import com.azure.cosmos.models.CosmosVectorDistanceFunction;
 import com.azure.cosmos.models.CosmosVectorEmbedding;
@@ -52,11 +50,7 @@ public class AzureVectorStoreFactory {
       VectorDatabaseConnectorOperation operation) {
     final var aiSearch = azureAiSearchVectorStore.aiSearch();
     final var httpClient =
-        proxyConfig
-            .getProxyDetails(URI.create(aiSearch.endpoint()).getScheme())
-            .map(ProxyUtil::toAzureProxyOptions)
-            .map(options ->
-                HttpClient.createDefault(new HttpClientOptions().setProxyOptions(options)))
+        ProxyUtil.createAzureHttpClient(proxyConfig, URI.create(aiSearch.endpoint()).getScheme())
             .orElse(null);
     final var embeddingStore =
         switch (aiSearch.authentication()) {
@@ -134,7 +128,7 @@ public class AzureVectorStoreFactory {
     if (StringUtils.isNotBlank(auth.authorityHost())) {
       clientSecretCredentialBuilder.authorityHost(auth.authorityHost());
     }
-    ProxyUtil.createAzureTokenHttpClient(proxyConfig)
+    ProxyUtil.createAzureHttpClient(proxyConfig, ProxyConfiguration.SCHEME_HTTPS)
         .ifPresent(clientSecretCredentialBuilder::httpClient);
     return clientSecretCredentialBuilder.build();
   }
