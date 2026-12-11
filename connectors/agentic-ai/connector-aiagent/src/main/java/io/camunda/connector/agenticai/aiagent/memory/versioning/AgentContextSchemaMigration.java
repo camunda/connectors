@@ -21,14 +21,16 @@ import io.camunda.connector.document.jackson.deserializer.DeserializationUtil;
 import java.io.UncheckedIOException;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Migrates a persisted {@code agentContext} JSON tree to {@link
  * AgentContext#CURRENT_SCHEMA_VERSION} before it is bound, dispatching by schema version to a named
  * migration step per version gap: unversioned to 1 lifts the flat tool call result content, 1 to 2
- * leaves the tree unchanged. Also exposes {@link ToolCallResultUpcaster}, the raw-JSON upcast
- * helper of the unversioned-to-1 step, reused by the Camunda document store payload
- * (self-describing with its own {@code schemaVersion}, migrated step by step the same way).
+ * drops the {@code toolCallError} key of the stored tool call results. Also exposes {@link
+ * ToolCallResultUpcaster}, the raw-JSON helpers of both steps, reused by the Camunda document store
+ * payload (self-describing with its own {@code schemaVersion}, migrated step by step the same way).
  *
  * <p>Operates on raw {@link JsonNode} trees so the transform runs before object binding.
  */
@@ -87,8 +89,8 @@ public final class AgentContextSchemaMigration {
       case AgentContext.UNVERSIONED_SCHEMA_VERSION ->
           migrateUnversionedToV1(agentContextObject, mapper);
       // 1 to 2 adds AgentContext.features and the kind and rejection of a tool call. Each binds to
-      // its empty value when it is missing, so the tree is unchanged.
-      case 1 -> 2;
+      // its empty value when it is missing.
+      case 1 -> migrateV1ToV2(agentContextObject);
       default ->
           throw new IllegalStateException(
               "No migration registered from schema version %d".formatted(fromVersion));
@@ -104,6 +106,18 @@ public final class AgentContextSchemaMigration {
       ToolCallResultUpcaster.upcastMessages(conversation.get(FIELD_MESSAGES), mapper);
     }
     return 1;
+  }
+
+  /**
+   * Drops the {@code toolCallError} key of the stored tool call results. Version 1 state was
+   * written by a runtime without the tool call error flag, so the key holds process data there.
+   */
+  private static int migrateV1ToV2(ObjectNode agentContextObject) {
+    JsonNode conversation = agentContextObject.get(FIELD_CONVERSATION);
+    if (conversation != null && conversation.isObject()) {
+      ToolCallResultUpcaster.dropToolCallErrors(conversation.get(FIELD_MESSAGES));
+    }
+    return 2;
   }
 
   /**
@@ -133,7 +147,12 @@ public final class AgentContextSchemaMigration {
    */
   public static final class ToolCallResultUpcaster {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(ToolCallResultUpcaster.class);
+
     private static final String FIELD_RESULTS = "results";
+    private static final String FIELD_ID = "id";
+    private static final String FIELD_NAME = "name";
+    private static final String FIELD_TOOL_CALL_ERROR = "toolCallError";
     private static final String FIELD_CONTENT = "content";
     private static final String FIELD_ROLE = "role";
     private static final String ROLE_TOOL_CALL_RESULT = "tool_call_result";
@@ -154,6 +173,41 @@ public final class AgentContextSchemaMigration {
       for (JsonNode message : messagesNode) {
         if (message.isObject() && ROLE_TOOL_CALL_RESULT.equals(message.path(FIELD_ROLE).asText())) {
           upcastToolCallResults(message.get(FIELD_RESULTS), mapper);
+        }
+      }
+    }
+
+    /**
+     * Drops the {@code toolCallError} key of each result of each {@code tool_call_result} message,
+     * in place, and logs each drop with the id and the name of the result but not the value. A
+     * runtime without the tool call error flag stored the key as process data, so it must not flag
+     * the result.
+     */
+    public static void dropToolCallErrors(@Nullable JsonNode messagesNode) {
+      if (messagesNode == null || !messagesNode.isArray()) {
+        return;
+      }
+
+      for (JsonNode message : messagesNode) {
+        if (message.isObject() && ROLE_TOOL_CALL_RESULT.equals(message.path(FIELD_ROLE).asText())) {
+          dropToolCallErrorsOfResults(message.get(FIELD_RESULTS));
+        }
+      }
+    }
+
+    /** Drops the {@code toolCallError} key of each result of a persisted results array in place. */
+    public static void dropToolCallErrorsOfResults(@Nullable JsonNode resultsNode) {
+      if (resultsNode == null || !resultsNode.isArray()) {
+        return;
+      }
+
+      for (JsonNode result : resultsNode) {
+        if (result instanceof ObjectNode resultObject
+            && resultObject.remove(FIELD_TOOL_CALL_ERROR) != null) {
+          LOGGER.warn(
+              "Dropped the toolCallError value of the stored tool call result '{}' of tool '{}' because a connector version without the tool call error flag stored it",
+              resultObject.path(FIELD_ID).asText(),
+              resultObject.path(FIELD_NAME).asText());
         }
       }
     }
