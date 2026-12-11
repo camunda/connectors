@@ -32,12 +32,7 @@ import java.util.function.Function;
     name = "Azure Blob Storage Outbound Connector",
     description = "Upload and download files from Azure Blob Storage.",
     inputDataClass = BlobStorageRequest.class,
-<<<<<<< HEAD
-    version = 6,
-=======
-    configurations = {AzureBlobStorageConfiguration.class},
     version = 8,
->>>>>>> 925203b (fix(element-template-generator): read document composer helpers by bare name (#11362))
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
       @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),

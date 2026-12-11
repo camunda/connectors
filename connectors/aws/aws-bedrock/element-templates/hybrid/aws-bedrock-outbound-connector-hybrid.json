@@ -4,13 +4,8 @@
   "id" : "io.camunda.connectors.aws.bedrock.v1-hybrid",
   "description" : "Invoke models and converse using AWS Bedrock.",
   "keywords" : [ "invoke model", "run inference", "invokemodel API", "converse API", "converse", "AI", "LLM", "machine learning", "language model", "generative AI" ],
-<<<<<<< HEAD
   "documentationRef" : "https://docs.camunda.io/docs/components/connectors/out-of-the-box-connectors/amazon-bedrock/",
-  "version" : 8,
-=======
-  "documentationRef" : "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/amazon-bedrock/",
   "version" : 9,
->>>>>>> 925203b (fix(element-template-generator): read document composer helpers by bare name (#11362))
   "category" : {
     "id" : "connectors",
     "name" : "Connectors"

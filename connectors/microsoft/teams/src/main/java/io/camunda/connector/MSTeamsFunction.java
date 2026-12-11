@@ -45,12 +45,7 @@ import io.camunda.connector.operation.OperationFactory;
       "notification"
     },
     inputDataClass = MSTeamsRequest.class,
-<<<<<<< HEAD
-    version = 9,
-=======
-    configurations = {MicrosoftEntraConfiguration.class},
     version = 11,
->>>>>>> 925203b (fix(element-template-generator): read document composer helpers by bare name (#11362))
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
       @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),
