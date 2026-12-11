@@ -28,7 +28,8 @@ public final class CamundaApiRetry {
    * immediately.
    *
    * <p>On final failure (retries exhausted, permanent error, or sleep interrupted), the exception
-   * is mapped to a {@link ConnectorException} by {@code failureMapper}.
+   * is mapped to a {@link ConnectorException} by {@code failureMapper}. An {@link Error} thrown by
+   * {@code operation} propagates unchanged: it is neither classified nor retried.
    *
    * @param operation the operation to execute and retry
    * @param classifier decides whether a given exception is retryable

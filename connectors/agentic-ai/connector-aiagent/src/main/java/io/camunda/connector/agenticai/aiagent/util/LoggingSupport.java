@@ -19,9 +19,7 @@ public final class LoggingSupport {
   /**
    * Serializes {@code payload} with {@code mapper} for logging purposes. Never throws: a
    * serialization failure yields a safe fallback string describing the failure instead of
-   * propagating, so logging can never break the underlying model call. Callers supply the {@link
-   * ObjectMapper} to use, e.g. a vendor SDK's own mapper when that is the only mapper that renders
-   * the SDK's internal wrapper types faithfully.
+   * propagating.
    */
   public static String toJson(ObjectMapper mapper, Object payload) {
     try {

@@ -30,11 +30,9 @@ import org.jspecify.annotations.Nullable;
  * document, which it otherwise sees as a handle only. It takes a document, so it is offered to
  * every agent instance with the documents feature.
  *
- * <p>A call for a known document returns the text "The content of the document follows." and asks
- * the agent to add the content of the document ({@link ToolCallEffect#addDocumentContent}). The
- * agent appends the marker of the document with the delivery {@code content} to the stored result
- * of the call, which the model reads as the handle; while the result is in the window, the content
- * follows in a message after the tool call results.
+ * <p>A call with a document returns the text "The content of the document follows." with the effect
+ * {@link ToolCallEffect#addDocumentContent} for the document. A call without a document returns an
+ * error result without an effect.
  */
 public final class LoadDocumentTool implements RuntimeTool {
 

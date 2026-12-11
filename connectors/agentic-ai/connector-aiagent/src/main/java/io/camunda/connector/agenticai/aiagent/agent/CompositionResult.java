@@ -10,7 +10,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import java.util.List;
 
-/** Whether the next turn can be composed, as resolved by AgentConversationTurnInputComposer. */
+/** Whether the next turn can be composed, and the input to compose it from. */
 public sealed interface CompositionResult {
 
   /**
@@ -29,7 +29,7 @@ public sealed interface CompositionResult {
 
   /**
    * No input could be composed for this turn (no user prompt, documents or events to add). Carries
-   * no error semantics — each handler decides whether this is a hard error or a benign wait.
+   * no error semantics.
    */
   record NoInput() implements CompositionResult {}
 

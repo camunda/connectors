@@ -19,10 +19,8 @@ import com.fasterxml.jackson.annotation.JsonValue;
  * expected and non-breaking. It is part of the persisted message contract, so serialization (a bare
  * JSON string, see {@link #value()}) must remain backward compatible.
  *
- * <p>Continuation states are NOT represented here — see the {@code ChatResult.Continuation} chat
- * result. Terminal failure conditions a provider recognizes are NOT represented here either: since
- * how a provider signals one varies (an HTTP-level error vs. a normal stop/finish reason value), it
- * throws {@code ChatModelRejectedException} directly rather than returning it as a finish reason.
+ * <p>Continuation states (see {@code ChatResult.Continuation}) and terminal failure conditions (see
+ * {@code ChatModelRejectedException}) are not stop reasons.
  */
 public sealed interface StopReason
     permits StopReason.KnownStopReason, StopReason.UnknownStopReason {

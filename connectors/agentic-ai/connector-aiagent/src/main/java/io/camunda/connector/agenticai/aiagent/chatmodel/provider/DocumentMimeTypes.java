@@ -15,12 +15,7 @@ import java.util.Locale;
 import org.apache.hc.core5.http.ContentType;
 import org.jspecify.annotations.Nullable;
 
-/**
- * MIME-type primitives shared by every provider's document content-type classification: the parts
- * that are byte-identical everywhere. How a provider buckets a document from there - which native
- * block/part shape a MIME type maps to - differs per provider and stays in that provider's own
- * classifier.
- */
+/** Provider-neutral MIME-type primitives for classifying the content type of a document. */
 public final class DocumentMimeTypes {
 
   private static final List<ContentType> IMAGE_CONTENT_TYPES =
@@ -39,10 +34,7 @@ public final class DocumentMimeTypes {
 
   private DocumentMimeTypes() {}
 
-  /**
-   * A document's content type. Throws a {@link ConnectorException} if it's unset or blank, naming
-   * the actual problem instead of failing classification on a made-up value later.
-   */
+  /** A document's content type. Throws a {@link ConnectorException} if it's unset or blank. */
   public static String requireContentType(Document document) {
     final var metadata = document.metadata();
     final var type = metadata != null ? metadata.getContentType() : null;

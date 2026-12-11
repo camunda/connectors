@@ -60,13 +60,10 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
    * Matches the {@code detail} message of a {@code 409 ALREADY_EXISTS} response from {@code POST
    * /agent-instances}, capturing the existing agent instance key.
    *
-   * <p>The engine's {@code AgentInstanceCreateProcessor} documents this message as a stable
-   * contract: callers may parse it to extract the existing agent instance key, and wording changes
-   * that alter the position of the embedded keys are a breaking contract change that must be kept
-   * in sync with this pattern. The whole message is matched (not just a fragment), so an
-   * unparseable or unexpectedly worded detail fails to match rather than risking extraction of the
-   * wrong number.
+   * <p>The whole message is matched (not just a fragment), so an unparseable or unexpectedly worded
+   * detail fails to match rather than risking extraction of the wrong number.
    */
+  // Coupled to the wording of the engine's ALREADY_EXISTS detail message. Keep it in sync.
   private static final Pattern ALREADY_EXISTS_DETAIL_PATTERN =
       Pattern.compile(
           "Command 'CREATE' rejected with code 'ALREADY_EXISTS': Expected to associate element "
@@ -178,10 +175,10 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
   }
 
   /**
-   * Returns the job lease token for the active job, failing if it is absent. The batched
-   * create/update agent-instance API requires a lease token to fence writes against a superseded
-   * activation; the AI Agent connectors always activate jobs with leasing enabled, so a missing
-   * token is a misconfiguration rather than a recoverable condition.
+   * Returns the job lease token for the active job. The batched create/update agent-instance API
+   * requires a lease token to fence writes against a superseded activation.
+   *
+   * @throws IllegalStateException if the job has no lease token or a blank one
    */
   private static String ensureJobLeaseToken(JobContext jobContext) {
     final String leaseToken = jobContext.getLeaseToken();
@@ -429,10 +426,8 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
   }
 
   /**
-   * An update (used by {@link #applyTurnStart}, {@link #applyTurnCompletion}, {@link
-   * #applyToolCallResults} and {@link #applyToolDiscoveryStart}) rejected with 404 means the job
-   * activation that issued it has been superseded by a later one, so it must fail without provoking
-   * any retry.
+   * A batched update rejected with 404 means the job activation that issued it has been superseded
+   * by a later one, so it must fail without provoking any retry.
    */
   private ConnectorException buildBatchedUpdateException(
       Throwable cause, int attempt, FailureReason reason) {

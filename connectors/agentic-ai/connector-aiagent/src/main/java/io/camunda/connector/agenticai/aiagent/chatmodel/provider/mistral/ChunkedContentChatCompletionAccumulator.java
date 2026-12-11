@@ -37,8 +37,8 @@ import org.jspecify.annotations.Nullable;
  * content-accumulation logic would need to share is private, so there is no extension point to hook
  * into. Everything but {@code content} mirrors the vendor accumulator field-for-field (find it in
  * the {@code openai-java-core} sources jar) so an SDK upgrade can be diffed against it directly;
- * log probabilities, the legacy singular {@code function_call} and unknown JSON properties are
- * dropped rather than ported since none of them is ever read by this connector.
+ * log probabilities, the legacy singular {@code function_call} and unknown JSON properties are not
+ * accumulated.
  *
  * <p>One deliberate divergence from the vendor accumulator: {@code usage} is applied to the builder
  * unconditionally, before that chunk's {@code choices} are processed. OpenAI always sends {@code

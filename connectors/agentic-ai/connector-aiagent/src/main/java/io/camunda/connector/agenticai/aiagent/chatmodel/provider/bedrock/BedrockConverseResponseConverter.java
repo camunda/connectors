@@ -42,11 +42,11 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlock;
 
 /**
  * {@code text} blocks become {@link TextContent}, {@code toolUse} blocks become {@link ToolCall}s,
- * {@code reasoningContent} blocks become {@link ReasoningContent} carrying the full raw block as
- * payload so it round-trips losslessly (see {@link BedrockConverseContentConverter}), and every
- * other block type is captured as {@link ProviderContent} via {@link BedrockConverseSdkPojoCodec}
- * rather than dropped. Only {@link ContentBlock.Type#UNKNOWN_TO_SDK_VERSION} cannot be captured
- * (the SDK surfaces no field data for it), so it fails the call instead.
+ * {@code reasoningContent} blocks become {@link ReasoningContent} carrying the raw block as payload
+ * so it round-trips losslessly, and every other block type is captured as {@link ProviderContent}
+ * via {@link BedrockConverseSdkPojoCodec} rather than dropped. Only {@link
+ * ContentBlock.Type#UNKNOWN_TO_SDK_VERSION} cannot be captured (the SDK surfaces no field data for
+ * it), so it fails the call instead.
  *
  * <p>Some stop reasons reject the turn instead of completing it, throwing a matching {@link
  * ChatModelRejectedException} subtype with the assistant message and metrics already built for the
@@ -202,10 +202,10 @@ public class BedrockConverseResponseConverter {
 
   /**
    * Maps a {@code reasoningContent} block to {@link ReasoningContent}. {@code reasoningText.text}
-   * is lifted out into {@link ReasoningContent#text()} so it isn't persisted twice, while the full
-   * raw block -- including {@code signature} (on a {@code reasoningText} member) and {@code
-   * redactedContent} -- is preserved verbatim in the payload for {@link
-   * BedrockConverseContentConverter} to replay byte-identically.
+   * is moved out of the payload into {@link ReasoningContent#text()}, while the rest of the raw
+   * block -- including {@code signature} (on a {@code reasoningText} member) and {@code
+   * redactedContent} -- is preserved verbatim in the payload, so the block can be replayed
+   * byte-identically.
    *
    * <p>This round-trip is <strong>mandatory, not optional</strong>: reasoning arrives unbidden
    * (DeepSeek R1 always reasons; Claude Opus 4.6+ defaults to adaptive thinking), and AWS is
@@ -239,10 +239,8 @@ public class BedrockConverseResponseConverter {
   }
 
   /**
-   * Same as {@link #residualMetadata(SdkPojo, String...)}, but starting from an already-{@link
-   * BedrockConverseSdkPojoCodec#capture(SdkPojo) captured} map, so a caller that also needs the
-   * capture for another purpose (e.g. {@link #toToolCall(ToolUseBlock)} extracting {@code input})
-   * doesn't walk the same pojo's {@code sdkFields()} twice.
+   * Same as {@link #residualMetadata(SdkPojo, String...)}, but takes an already-{@link
+   * BedrockConverseSdkPojoCodec#capture(SdkPojo) captured} map instead of the pojo.
    */
   private @Nullable Map<String, Object> residualMetadataFromCapture(
       Map<String, Object> captured, String... mappedKeys) {

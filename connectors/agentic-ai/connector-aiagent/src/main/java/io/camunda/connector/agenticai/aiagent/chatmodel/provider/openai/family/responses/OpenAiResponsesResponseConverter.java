@@ -298,14 +298,14 @@ public class OpenAiResponsesResponseConverter {
   }
 
   /**
-   * Builds the {@link ReasoningContent} for a reasoning output item. The human-readable summary
-   * text is always lifted out of {@code summary} into {@link ReasoningContent#text()}. Whether
+   * Builds the {@link ReasoningContent} for a reasoning output item. Non-blank human-readable
+   * summary text is lifted out of {@code summary} into {@link ReasoningContent#text()}. Whether
    * {@code summary} is also stripped from {@code payload} depends on {@link
-   * #canReconstructSummaryFromText}: when it holds, {@code text()} is the sole copy and {@link
-   * OpenAiResponsesRequestConverter#mergeReasoningText} rebuilds {@code summary} from it before
-   * replay; otherwise {@code summary} is left untouched in {@code payload} -- deliberately
-   * duplicated with {@code text()} -- since reconstructing it from a single joined string would be
-   * lossy (multiple entries, or an entry carrying fields this domain model doesn't model).
+   * #canReconstructSummaryFromText}: when it holds, {@code text()} is the sole copy and {@code
+   * summary} can be rebuilt from it byte-identically; otherwise {@code summary} is left untouched
+   * in {@code payload} -- deliberately duplicated with {@code text()} -- since reconstructing it
+   * from a single joined string would be lossy (multiple entries, or an entry carrying fields this
+   * domain model doesn't model).
    */
   private ReasoningContent toReasoningContent(ResponseOutputItem item) {
     final Map<String, Object> raw = new LinkedHashMap<>(toRawMap(item));

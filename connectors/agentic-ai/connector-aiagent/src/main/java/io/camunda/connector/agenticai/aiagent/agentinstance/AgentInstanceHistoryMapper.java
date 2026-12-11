@@ -48,8 +48,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Maps agentic-ai conversation messages ({@link Message}/{@link AssistantMessage}) into the Camunda
  * client agent-instance history item components ({@code AgentInstanceHistory*}). Pure
- * transformation logic: no API calls, retries or logging — those remain the responsibility of
- * {@link CamundaAgentInstanceClient}.
+ * transformation logic: no API calls, retries or logging.
  */
 public class AgentInstanceHistoryMapper {
 
@@ -76,11 +75,14 @@ public class AgentInstanceHistoryMapper {
    * produces, block by block.
    *
    * @param turnIngestionTimestamp the timestamp for non-tool-result items (e.g. a {@link
-   *     UserMessage}), passed in by the caller so this mapper stays clock-free. Tool-call results
-   *     use their own resolved {@link ToolCallResult#completedAt()} instead (see ADR 008).
+   *     UserMessage}). Tool-call results use their own resolved {@link
+   *     ToolCallResult#completedAt()} instead (see ADR 008).
    * @param historyView the history view of the message, with the content the history shows
    * @param toolCallsById the tool calls of the previous turn by id; a result of a local tool call
    *     is reported without a BPMN element
+   * @throws IllegalArgumentException for a {@code historyView} or a tool call result that this
+   *     mapper cannot map, for example a {@code historyView} that is neither a {@link UserMessage}
+   *     nor a {@link ToolCallResultMessage}, or a tool call result without {@code completedAt}
    */
   public List<InputHistoryItem> inputHistoryItems(
       Message historyView,
@@ -128,9 +130,8 @@ public class AgentInstanceHistoryMapper {
   }
 
   /**
-   * Ingestion normalization (ADR 008) must resolve {@code completedAt} on every tool call result
-   * before it reaches this mapper (engine timestamp, worker-observed time, or {@code now()} as last
-   * resort) — a missing value here is an invariant violation, not a case to silently default.
+   * Every tool call result MUST have a resolved {@code completedAt} (ADR 008): a missing value is
+   * an invariant violation, not a case to silently default.
    */
   private OffsetDateTime requireCompletedAt(ToolCallResultContent result) {
     final var completedAt = result.completedAt();

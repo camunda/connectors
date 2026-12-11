@@ -310,10 +310,7 @@ public abstract class BaseAgentRequestHandler<
   private enum NextStep {
     /** The turn is complete: the response is handed out. */
     STOP,
-    /**
-     * The provider paused the turn (for example Anthropic's {@code pause_turn}): the model is
-     * called again to continue it.
-     */
+    /** The provider paused the turn: the model is called again to continue it. */
     CONTINUE,
     /**
      * Every call of the message is a local tool call: the agent adds the results and calls the
@@ -536,8 +533,7 @@ public abstract class BaseAgentRequestHandler<
 
   /**
    * Surfaces the stop reason and any text the provider had already produced before the rejection as
-   * a nested {@code rejection} error variable, so a BPMN error boundary event can inspect what the
-   * model was doing when it was cut off. Empty when the provider rejected the request before
+   * a nested {@code rejection} error variable. Empty when the provider rejected the request before
    * producing any partial result at all.
    */
   private static Map<String, Object> rejectionErrorVariables(ChatModelRejectedException e) {
