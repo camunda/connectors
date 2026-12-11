@@ -53,6 +53,8 @@ import org.mockito.Mockito;
 
 class AzureVectorStoreFactoryTest {
 
+  private static final String AI_SEARCH_ENDPOINT = "https://your-search-service.search.windows.net";
+
   AzureVectorStoreFactory factory = new AzureVectorStoreFactory(ProxyConfiguration.NONE);
 
   @Nested
@@ -173,9 +175,15 @@ class AzureVectorStoreFactoryTest {
     private final EmbeddingModel model = mock(EmbeddingModel.class);
 
     @Test
-    void createsAzureAiSearchVectorStoreForRetrieveWithoutIndexRequest() throws Exception {
-      assertRetrieveStoreCreatedWithoutRequest(
-          new AzureAuthentication.AzureApiKeyAuthentication("api-key"));
+    void createsAzureAiSearchVectorStoreWithoutConnectorProxy() {
+      final var store =
+          factory.createAiSearchVectorStore(
+              aiSearchVectorStore(new AzureAuthentication.AzureApiKeyAuthentication("api-key")),
+              model,
+              mock(RetrieveDocumentOperation.class));
+
+      assertThat(store.getEmbeddingStore())
+          .isInstanceOf(AzureAiSearchHttpClientEmbeddingStore.class);
     }
 
     @ParameterizedTest
@@ -183,25 +191,20 @@ class AzureVectorStoreFactoryTest {
     @ValueSource(strings = {"https://login.microsoft.com/"})
     void createsAzureAiSearchVectorStoreWithClientCredentialsWithoutIndexRequest(
         String authorityHost) throws Exception {
-      assertRetrieveStoreCreatedWithoutRequest(
-          new AzureAuthentication.AzureClientCredentialsAuthentication(
-              "client-id", "client-secret", "tenant-id", authorityHost));
-    }
+      try (var proxy = new FakeProxyServer(null, null, "")) {
+        final var store =
+            new AzureVectorStoreFactory(proxy.toProxyConfiguration())
+                .createAiSearchVectorStore(
+                    aiSearchVectorStore(
+                        new AzureAuthentication.AzureClientCredentialsAuthentication(
+                            "client-id", "client-secret", "tenant-id", authorityHost)),
+                    model,
+                    mock(RetrieveDocumentOperation.class));
 
-    @Test
-    void createsAzureAiSearchVectorStoreWithoutConnectorProxy() {
-      final var store =
-          factory.createAiSearchVectorStore(
-              new AzureAiSearchVectorStore(
-                  new AzureAiSearchVectorStore.Configuration(
-                      "https://your-search-service.search.windows.net",
-                      new AzureAuthentication.AzureApiKeyAuthentication("api-key"),
-                      "searchindex")),
-              model,
-              mock(RetrieveDocumentOperation.class));
-
-      assertThat(store.getEmbeddingStore())
-          .isInstanceOf(AzureAiSearchHttpClientEmbeddingStore.class);
+        assertThat(store.getEmbeddingStore())
+            .isInstanceOf(AzureAiSearchHttpClientEmbeddingStore.class);
+        assertThat(proxy.lastRequestLine()).isNull();
+      }
     }
 
     @Test
@@ -214,17 +217,13 @@ class AzureVectorStoreFactoryTest {
               withSettings().defaultAnswer(Answers.RETURNS_SELF),
               (builder, context) -> when(builder.buildClient()).thenReturn(indexClient))) {
         AzureAiSearchEmbeddingStore.builder()
-            .endpoint("https://your-search-service.search.windows.net")
+            .endpoint(AI_SEARCH_ENDPOINT)
             .apiKey("api-key")
             .indexName("searchindex")
             .dimensions(512)
             .build();
         factory.createAiSearchVectorStore(
-            new AzureAiSearchVectorStore(
-                new AzureAiSearchVectorStore.Configuration(
-                    "https://your-search-service.search.windows.net",
-                    new AzureAuthentication.AzureApiKeyAuthentication("api-key"),
-                    "searchindex")),
+            aiSearchVectorStore(new AzureAuthentication.AzureApiKeyAuthentication("api-key")),
             model,
             mock(EmbedDocumentOperation.class));
       }
@@ -235,24 +234,11 @@ class AzureVectorStoreFactoryTest {
           .isEqualTo(indexes.getAllValues().get(0).toJsonString());
     }
 
-    private void assertRetrieveStoreCreatedWithoutRequest(AzureAuthentication authentication)
-        throws Exception {
-      try (var proxy = new FakeProxyServer(null, null, "")) {
-        final var store =
-            new AzureVectorStoreFactory(proxy.toProxyConfiguration())
-                .createAiSearchVectorStore(
-                    new AzureAiSearchVectorStore(
-                        new AzureAiSearchVectorStore.Configuration(
-                            "https://your-search-service.search.windows.net",
-                            authentication,
-                            "searchindex")),
-                    model,
-                    mock(RetrieveDocumentOperation.class));
-
-        assertThat(store.getEmbeddingStore())
-            .isInstanceOf(AzureAiSearchHttpClientEmbeddingStore.class);
-        assertThat(proxy.lastRequestLine()).isNull();
-      }
+    private static AzureAiSearchVectorStore aiSearchVectorStore(
+        AzureAuthentication authentication) {
+      return new AzureAiSearchVectorStore(
+          new AzureAiSearchVectorStore.Configuration(
+              AI_SEARCH_ENDPOINT, authentication, "searchindex"));
     }
   }
 }
