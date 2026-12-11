@@ -289,6 +289,15 @@ See: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf
         </executions>
       </plugin>
       <plugin>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <configuration>
+          <!-- version comes from langchain4j-azure-ai-search -->
+          <ignoredUsedUndeclaredDependencies combine.children="append">
+            <dependency>com.azure:azure-search-documents</dependency>
+          </ignoredUsedUndeclaredDependencies>
+        </configuration>
+      </plugin>
+      <plugin>
         <groupId>io.camunda.connector</groupId>
         <artifactId>element-template-generator-maven-plugin</artifactId>
         <version>${project.version}</version>
