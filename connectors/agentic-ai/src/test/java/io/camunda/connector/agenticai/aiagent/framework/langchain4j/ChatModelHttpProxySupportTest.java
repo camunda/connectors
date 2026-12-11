@@ -17,14 +17,22 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.azure.core.http.ProxyOptions;
+import io.camunda.connector.agenticai.aiagent.proxy.OkHttpProxyAuthenticator;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
 import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.Optional;
 import java.util.stream.Stream;
+import okhttp3.Authenticator;
+import okhttp3.Credentials;
+import okhttp3.Protocol;
+import okhttp3.Request;
+import okhttp3.Response;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -379,7 +387,7 @@ class ChatModelHttpProxySupportTest {
   }
 
   @Nested
-  class CreateGoogleGenAiProxyOptions {
+  class CreateGoogleGenAiHttpClient {
 
     private static final String REGION = "us-central1";
     private static final String GLOBAL_REGION = "global";
@@ -393,7 +401,7 @@ class ChatModelHttpProxySupportTest {
         nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(any())).thenReturn(false);
 
         // when
-        var result = proxySupport.createGoogleGenAiProxyOptions(HTTPS_ENDPOINT, REGION);
+        var result = proxySupport.createGoogleGenAiHttpClient(HTTPS_ENDPOINT, REGION);
 
         // then
         assertThat(result).isEmpty();
@@ -401,7 +409,7 @@ class ChatModelHttpProxySupportTest {
     }
 
     @Test
-    void shouldCreateProxyOptionsForCustomEndpoint() {
+    void shouldCreateClientForCustomEndpoint() {
       // given
       var proxyDetails = new ProxyDetails(SCHEME_HTTPS, PROXY_HOST, PROXY_PORT, null, null);
       when(proxyConfiguration.getProxyDetails(SCHEME_HTTPS)).thenReturn(Optional.of(proxyDetails));
@@ -410,25 +418,63 @@ class ChatModelHttpProxySupportTest {
         nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(any())).thenReturn(false);
 
         // when
-        var result = proxySupport.createGoogleGenAiProxyOptions(HTTPS_ENDPOINT, REGION);
+        var result = proxySupport.createGoogleGenAiHttpClient(HTTPS_ENDPOINT, REGION);
 
         // then
         assertThat(result).isPresent();
-        var proxyOptions = result.get();
-        assertThat(proxyOptions.type())
-            .isPresent()
-            .get()
-            .extracting(com.google.genai.types.ProxyType::knownEnum)
-            .isEqualTo(com.google.genai.types.ProxyType.Known.HTTP);
-        assertThat(proxyOptions.host()).contains(PROXY_HOST);
-        assertThat(proxyOptions.port()).contains(PROXY_PORT);
-        assertThat(proxyOptions.username()).isEmpty();
+        var client = result.get();
+        assertThat(client.proxy()).isNotNull();
+        assertThat(client.proxy().type()).isEqualTo(Proxy.Type.HTTP);
+        assertThat(client.proxy().address())
+            .isEqualTo(new InetSocketAddress(PROXY_HOST, PROXY_PORT));
+        assertThat(client.proxyAuthenticator()).isSameAs(Authenticator.NONE);
         nonProxyHostsMock.verify(() -> NonProxyHosts.isNonProxyHost("example.com"));
       }
     }
 
     @Test
-    void shouldCreateProxyOptionsWithCredentials() {
+    void shouldCreateClientWithoutProxyAuthenticatorWhenThePasswordIsMissing() {
+      // given
+      var proxyDetails = new ProxyDetails(SCHEME_HTTPS, PROXY_HOST, PROXY_PORT, PROXY_USER, null);
+      when(proxyConfiguration.getProxyDetails(SCHEME_HTTPS)).thenReturn(Optional.of(proxyDetails));
+
+      try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
+        nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(any())).thenReturn(false);
+
+        // when
+        var result = proxySupport.createGoogleGenAiHttpClient(HTTPS_ENDPOINT, REGION);
+
+        // then
+        assertThat(result).isPresent();
+        assertThat(result.get().proxyAuthenticator()).isSameAs(Authenticator.NONE);
+      }
+    }
+
+    @Test
+    void shouldCreateClientWithoutTimeouts() {
+      // given
+      var proxyDetails = new ProxyDetails(SCHEME_HTTPS, PROXY_HOST, PROXY_PORT, null, null);
+      when(proxyConfiguration.getProxyDetails(SCHEME_HTTPS)).thenReturn(Optional.of(proxyDetails));
+
+      try (MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
+        nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(any())).thenReturn(false);
+
+        // when
+        var result = proxySupport.createGoogleGenAiHttpClient(HTTPS_ENDPOINT, REGION);
+
+        // then
+        assertThat(result).isPresent();
+        var client = result.get();
+        assertThat(client.connectTimeoutMillis()).isZero();
+        assertThat(client.readTimeoutMillis()).isZero();
+        assertThat(client.writeTimeoutMillis()).isZero();
+        assertThat(client.callTimeoutMillis()).isZero();
+      }
+    }
+
+    @Test
+    void shouldCreateClientWithOkHttpProxyAuthenticatorWhenCredentialsConfigured()
+        throws Exception {
       // given
       var proxyDetails =
           new ProxyDetails(SCHEME_HTTPS, PROXY_HOST, PROXY_PORT, PROXY_USER, PROXY_PASSWORD);
@@ -438,13 +484,26 @@ class ChatModelHttpProxySupportTest {
         nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(any())).thenReturn(false);
 
         // when
-        var result = proxySupport.createGoogleGenAiProxyOptions(HTTPS_ENDPOINT, REGION);
+        var result = proxySupport.createGoogleGenAiHttpClient(HTTPS_ENDPOINT, REGION);
 
         // then
         assertThat(result).isPresent();
-        var proxyOptions = result.get();
-        assertThat(proxyOptions.username()).contains(PROXY_USER);
-        assertThat(proxyOptions.password()).contains(PROXY_PASSWORD);
+        var client = result.get();
+        assertThat(client.proxyAuthenticator()).isInstanceOf(OkHttpProxyAuthenticator.class);
+
+        var connect =
+            new Request.Builder().url("https://example.com:443/").method("CONNECT", null).build();
+        var challenge =
+            new Response.Builder()
+                .request(connect)
+                .protocol(Protocol.HTTP_1_1)
+                .code(407)
+                .message("Proxy Authentication Required")
+                .build();
+        var retry = client.proxyAuthenticator().authenticate(null, challenge);
+        assertThat(retry).isNotNull();
+        assertThat(retry.header("Proxy-Authorization"))
+            .isEqualTo(Credentials.basic(PROXY_USER, PROXY_PASSWORD));
       }
     }
 
@@ -457,7 +516,7 @@ class ChatModelHttpProxySupportTest {
         nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(any())).thenReturn(false);
 
         // when
-        proxySupport.createGoogleGenAiProxyOptions(null, REGION);
+        proxySupport.createGoogleGenAiHttpClient(null, REGION);
 
         // then
         nonProxyHostsMock.verify(
@@ -474,7 +533,7 @@ class ChatModelHttpProxySupportTest {
         nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(any())).thenReturn(false);
 
         // when
-        proxySupport.createGoogleGenAiProxyOptions(null, GLOBAL_REGION);
+        proxySupport.createGoogleGenAiHttpClient(null, GLOBAL_REGION);
 
         // then
         nonProxyHostsMock.verify(() -> NonProxyHosts.isNonProxyHost("aiplatform.googleapis.com"));
@@ -487,7 +546,7 @@ class ChatModelHttpProxySupportTest {
         nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost("example.com")).thenReturn(true);
 
         // when
-        var result = proxySupport.createGoogleGenAiProxyOptions(HTTPS_ENDPOINT, REGION);
+        var result = proxySupport.createGoogleGenAiHttpClient(HTTPS_ENDPOINT, REGION);
 
         // then
         assertThat(result).isEmpty();
@@ -503,7 +562,7 @@ class ChatModelHttpProxySupportTest {
             .thenReturn(true);
 
         // when
-        var result = proxySupport.createGoogleGenAiProxyOptions(null, REGION);
+        var result = proxySupport.createGoogleGenAiHttpClient(null, REGION);
 
         // then
         assertThat(result).isEmpty();
