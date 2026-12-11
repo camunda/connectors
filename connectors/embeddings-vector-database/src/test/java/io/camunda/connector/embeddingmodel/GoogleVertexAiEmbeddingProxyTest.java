@@ -7,12 +7,23 @@
 package io.camunda.connector.embeddingmodel;
 
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
+import io.camunda.connector.http.client.proxy.EnvironmentProxyConfiguration;
+import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelProvider;
 import io.camunda.connector.model.embedding.models.GoogleVertexAiEmbeddingModelProvider.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
 import java.security.KeyPairGenerator;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
+import uk.org.webcompere.systemstubs.jupiter.SystemStub;
+import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
 
+@ExtendWith(SystemStubsExtension.class)
 class GoogleVertexAiEmbeddingProxyTest {
+
+  @SystemStub private EnvironmentVariables environment;
 
   @Test
   void routesServiceAccountTokenRequestThroughConnectorProxy() throws Exception {
@@ -20,13 +31,49 @@ class GoogleVertexAiEmbeddingProxyTest {
       var credentials =
           new DefaultEmbeddingModelFactory(proxy.toProxyConfiguration())
               .createGoogleServiceAccountCredentials(
-                  new ServiceAccountCredentialsAuthentication(serviceAccountKeyJson()));
+                  new ServiceAccountCredentialsAuthentication(
+                      serviceAccountKeyJson("https://oauth2.example.test/token")));
 
       proxy.assertRoutes("CONNECT oauth2.example.test:443", credentials::refresh);
     }
   }
 
-  private static String serviceAccountKeyJson() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"PROXY", "PLAIN_PROXY"})
+  void routesEmbeddingRequestThroughConnectorProxy(String variablePrefix) throws Exception {
+    // The fake proxy answers the plain HTTP token request itself, so the embedding call follows.
+    try (var proxy =
+        new FakeProxyServer(
+            null,
+            null,
+            "{\"access_token\":\"token\",\"expires_in\":3600,\"token_type\":\"Bearer\"}")) {
+      final var port =
+          String.valueOf(
+              proxy.toProxyConfiguration().getProxyDetails("https").orElseThrow().port());
+      for (var scheme : new String[] {"HTTP", "HTTPS"}) {
+        environment.set("CONNECTOR_%s_%s_HOST".formatted(scheme, variablePrefix), "127.0.0.1");
+        environment.set("CONNECTOR_%s_%s_PORT".formatted(scheme, variablePrefix), port);
+      }
+      var model =
+          new DefaultEmbeddingModelFactory(EnvironmentProxyConfiguration.withPlainProxySupport())
+              .createEmbeddingModel(
+                  new GoogleVertexAiEmbeddingModelProvider(
+                      new GoogleVertexAiEmbeddingModelProvider.Configuration(
+                          "project-id",
+                          "us-central1",
+                          new ServiceAccountCredentialsAuthentication(
+                              serviceAccountKeyJson("http://oauth2.example.test/token")),
+                          "text-embedding-005",
+                          768,
+                          null,
+                          0)));
+
+      proxy.assertRoutes(
+          "CONNECT us-central1-aiplatform.googleapis.com:443", () -> model.embed("text"));
+    }
+  }
+
+  private static String serviceAccountKeyJson(String tokenUri) throws Exception {
     var generator = KeyPairGenerator.getInstance("RSA");
     generator.initialize(2048);
     var pem =
@@ -37,8 +84,8 @@ class GoogleVertexAiEmbeddingProxyTest {
     return """
     {"type":"service_account","project_id":"p","private_key_id":"k",
      "private_key":"%s","client_email":"sa@p.iam.gserviceaccount.com","client_id":"1",
-     "token_uri":"https://oauth2.example.test/token"}
+     "token_uri":"%s"}
     """
-        .formatted(pem);
+        .formatted(pem, tokenUri);
   }
 }
