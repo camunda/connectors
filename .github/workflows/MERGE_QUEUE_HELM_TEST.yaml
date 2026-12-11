@@ -549,7 +549,7 @@ jobs:
       - name: Install reactor dependencies (skip tests and checks)
         if: steps.changes.outputs.ai == 'true'
         run: |
-          ./mvnw --batch-mode install -DskipTests -DskipChecks \
+          ./mvnw --batch-mode install -DskipTests -DskipChecks -Drevapi.skip=true \
             --projects connectors-e2e-test/connectors-e2e-test-agentic-ai/connectors-e2e-test-agentic-ai-real-llm \
             --also-make
 
