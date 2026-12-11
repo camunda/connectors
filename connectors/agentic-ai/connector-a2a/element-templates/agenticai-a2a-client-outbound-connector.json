@@ -90,6 +90,19 @@
     },
     "type" : "String"
   }, {
+    "id" : "data.connection.additionalTrustedHosts",
+    "label" : "Additional trusted hosts",
+    "description" : "Warning: These hosts may receive your credentials.",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "connection",
+    "binding" : {
+      "name" : "data.connection.additionalTrustedHosts",
+      "type" : "zeebe:input"
+    },
+    "tooltip" : "The client sends requests and credentials only to the host of the server URL. Use this when the Agent Card declares an interface on another host, for example <code>[\"grpc.example.com\"]</code>.",
+    "type" : "String"
+  }, {
     "id" : "data.authentication.type",
     "label" : "Type",
     "description" : "Choose the authentication type. Select 'None' if no authentication is necessary.",
@@ -338,6 +351,23 @@
     },
     "tooltip" : "Enter the scopes to request authorization for, for example <code>read:contacts</code>.",
     "type" : "String"
+  }, {
+    "id" : "data.authenticateAgentCardRequest",
+    "label" : "Authenticate Agent Card request",
+    "optional" : true,
+    "feel" : "static",
+    "group" : "authentication",
+    "binding" : {
+      "name" : "data.authenticateAgentCardRequest",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "data.authentication.type",
+      "oneOf" : [ "basic", "bearer", "apiKey", "oauth-client-credentials-flow" ],
+      "type" : "simple"
+    },
+    "tooltip" : "Send the credentials also with the Agent Card request. Enable this when the remote agent does not publish its Agent Card publicly.",
+    "type" : "Boolean"
   }, {
     "id" : "data.connectorMode.type",
     "label" : "Connector mode",

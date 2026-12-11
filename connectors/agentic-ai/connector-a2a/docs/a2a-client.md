@@ -163,8 +163,9 @@ reports the token request's error code without attaching the underlying exceptio
 headers to each JSON-RPC and REST request, and to the metadata of each gRPC call.
 
 The outbound connector reads the credentials from `A2aRequestData#authentication` and passes them to the message
-sender. `A2aAgentCardFetcherImpl` fetches the Agent Card without credentials. The polling connector sends no
-credentials.
+sender. `A2aAgentCardFetcherImpl` sends the same headers with the agent card request only when
+`A2aRequestData#authenticateAgentCardRequest` is true, see `A2aRequestData#agentCardAuthentication`. The polling
+connector fetches a public Agent Card without credentials.
 
 ## Converter Chain
 

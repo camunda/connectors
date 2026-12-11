@@ -181,7 +181,8 @@ public class A2aPollingTask implements Runnable, AutoCloseable {
     if (this.client == null) {
       try {
         final var agentCard =
-            agentCardFetcher.fetchAgentCardRaw(runtimeProperties.data().connection());
+            agentCardFetcher.fetchAgentCardRaw(
+                runtimeProperties.data().connection(), new NoAuthentication());
         final var a2aClientConfig =
             A2aSdkClientConfigBuilder.builder()
                 .historyLength(runtimeProperties.data().historyLength())
