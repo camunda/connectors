@@ -431,11 +431,19 @@ Jackson polymorphic on `type` property:
 `McpClientHeadersSupplierFactory` builds a composite `Supplier<Map<String, String>>` merging static headers with auth
 headers (uses `OAuthService` + `CustomApacheHttpClient` for OAuth).
 
+<<<<<<< HEAD:connectors/agentic-ai/docs/reference/mcp.md
 ---
 
 <a id="12-filtering"></a>
 
 ## 12. Filtering
+=======
+When the OAuth token endpoint rejects the request, `OAuthHeadersSupplier` throws a `ConnectorException` that reports
+only the HTTP status. It omits the response body and headers, because a token endpoint can echo credentials. Find the
+reason for the rejection in the identity provider's logs.
+
+## Filtering
+>>>>>>> 8175ea6 (fix(http-client): keep OAuth token endpoint responses out of errors and logs (#11389)):connectors/agentic-ai/connector-mcp/docs/mcp-client.md
 
 ### AllowDenyList
 
