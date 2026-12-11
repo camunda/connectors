@@ -15,7 +15,7 @@ A provider that receives the arguments of a tool call as JSON text builds the `T
 `ToolCallArguments.toolCall`. It accepts one JSON object and nothing else, so a lenient reading such as an array with one
 object does not run the tool. The JSON value `null` is the one exception: it gives a call with no arguments and no
 rejection. For any other text the call has no arguments and a rejection, which quotes at most 200
-code points of the text around the error and the parser message. `toolCallWithDecimalNumbers` reads every number as a
+code points of the text around the error and at most 200 code points of the parser message. `toolCallWithDecimalNumbers` reads every number as a
 `BigDecimal`; Bedrock Converse uses it, so streaming and non-streaming calls give the same numbers.
 
 ## Token usage
