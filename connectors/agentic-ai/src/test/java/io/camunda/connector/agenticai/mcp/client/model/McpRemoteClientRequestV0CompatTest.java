@@ -24,6 +24,33 @@ import org.junit.jupiter.api.Test;
 class McpRemoteClientRequestV0CompatTest {
 
   @Test
+  void keepsConnectorModeFiltersWhenV0ToolsAreAlsoSet() {
+    final var request =
+        bind(
+            """
+            {
+              "data": {
+                "transport": { "type": "http", "http": { "url": "http://localhost:1234/mcp" } },
+                "connectorMode": {
+                  "type": "aiAgentTool",
+                  "toolOperation": { "method": "tools/list" },
+                  "toolModeFilters": { "tools": { "included": ["fromMode"] } }
+                },
+                "tools": { "included": ["legacy"] }
+              }
+            }
+            """);
+
+    assertThat(request.data().connectorMode())
+        .isInstanceOfSatisfying(
+            io.camunda.connector.agenticai.mcp.client.model.McpConnectorModeConfiguration
+                .ToolModeConfiguration.class,
+            toolMode ->
+                assertThat(toolMode.toolModeFilters().tools().included())
+                    .containsExactly("fromMode"));
+  }
+
+  @Test
   void mapsV0ConnectionToCachedSseTransport() {
     final var request =
         bind(

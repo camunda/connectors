@@ -64,16 +64,19 @@ public record McpRemoteClientRequest(@Valid @NotNull McpRemoteClientRequestData 
               ? connectorMode
               : switch (connectorMode) {
                 case McpConnectorModeConfiguration.StandaloneModeConfiguration
-                        standaloneModeConfiguration ->
+                        standaloneModeConfiguration
+                    when standaloneModeConfiguration.standaloneModeFilters() == null ->
                     new McpConnectorModeConfiguration.StandaloneModeConfiguration(
                         standaloneModeConfiguration.operation(),
                         standaloneModeConfiguration.meta(),
                         new McpClientStandaloneFiltersConfiguration(tools, null, null));
-                case McpConnectorModeConfiguration.ToolModeConfiguration toolModeConfiguration ->
+                case McpConnectorModeConfiguration.ToolModeConfiguration toolModeConfiguration
+                    when toolModeConfiguration.toolModeFilters() == null ->
                     new McpConnectorModeConfiguration.ToolModeConfiguration(
                         toolModeConfiguration.toolOperation(),
                         toolModeConfiguration.meta(),
                         new McpClientToolModeFiltersConfiguration(tools));
+                default -> connectorMode;
               };
 
       return new McpRemoteClientRequestData(transport, options, targetConnectorMode);

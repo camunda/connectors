@@ -114,6 +114,32 @@ class McpClientRequestV0CompatTest {
   }
 
   @Test
+  void keepsConnectorModeFiltersWhenV0ToolsAreAlsoSet() {
+    final var request =
+        bind(
+            """
+            {
+              "data": {
+                "client": { "clientId": "a-mcp-client" },
+                "connectorMode": {
+                  "type": "aiAgentTool",
+                  "toolOperation": { "method": "tools/list" },
+                  "toolModeFilters": { "tools": { "included": ["fromMode"] } }
+                },
+                "tools": { "included": ["legacy"] }
+              }
+            }
+            """);
+
+    assertThat(request.data().connectorMode())
+        .isInstanceOfSatisfying(
+            ToolModeConfiguration.class,
+            toolMode ->
+                assertThat(toolMode.toolModeFilters().tools().included())
+                    .containsExactly("fromMode"));
+  }
+
+  @Test
   void failsValidationWhenV0ToolFiltersHaveNoOperation() {
     assertThatThrownBy(() ->
             bind(
