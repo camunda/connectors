@@ -181,8 +181,7 @@ it, since those blocks share the same `type` discriminators. The write path alwa
 current shape, so a conversation touched again after upgrading is migrated forward on its next write.
 
 Version 2 adds `AgentContext.features`, `AgentContext.documents` and `AgentContext.responseDocuments`, and the `kind`
-and `rejection` of a `ToolCall`. A version 1 root loads
-unchanged, because each of them binds to its empty value when it is missing. Every root migrates step by step: unversioned
+and `rejection` of a `ToolCall`. A version 1 root binds each of them to its empty value when it is missing. Every root migrates step by step: unversioned
 to 1 lifts the tool call result content, 1 to 2 drops the `toolCallError` key of each stored tool call result, because a
 runtime without the tool call error flag wrote it. An AWS AgentCore blob of tool call results has version 2, and a blob of
 version 1 drops the same key on each load, because the store reads its events again and never rewrites them. A runtime that supports a lower version rejects a root

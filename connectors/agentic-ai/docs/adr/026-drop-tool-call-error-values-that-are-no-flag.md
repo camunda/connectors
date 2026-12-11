@@ -49,7 +49,7 @@ not load the state. Option 2 keeps the value under the key that the flag uses. A
 both be stored under one key.
 
 The dropped value loses no data that the agent uses. No step of the agent reads the `properties` of a stored result other
-than `interrupted`, no provider sends them, and the `toolCallResults` process variable keeps the value that the process set.
+than `interrupted`, and neither a provider nor the agent instance history gets them.
 
 ### D1: The reading rule
 
