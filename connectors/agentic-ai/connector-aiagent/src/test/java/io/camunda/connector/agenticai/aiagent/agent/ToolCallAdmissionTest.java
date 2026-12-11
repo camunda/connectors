@@ -468,6 +468,7 @@ class ToolCallAdmissionTest {
               assertThat(e.getMessage())
                   .startsWith("The input schema of the tool 'check' does not compile: ")
                   .contains("([")
+                  .doesNotContain("..")
                   .endsWith(
                       ". To turn the check of tool call arguments off, set"
                           + " camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false.");

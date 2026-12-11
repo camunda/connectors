@@ -107,7 +107,9 @@ public class ToolCallAdmission {
           ("The input schema of the tool '%s' does not compile: %s. To turn the check of tool call"
                   + " arguments off, set %s=false.")
               .formatted(
-                  definition.name(), e.getMessage(), TOOL_ARGUMENT_VALIDATION_ENABLED_PROPERTY),
+                  definition.name(),
+                  String.valueOf(e.getMessage()).replaceAll("\\.+$", ""),
+                  TOOL_ARGUMENT_VALIDATION_ENABLED_PROPERTY),
           e);
     }
   }
