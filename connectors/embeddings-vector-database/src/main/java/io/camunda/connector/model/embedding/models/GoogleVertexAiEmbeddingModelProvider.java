@@ -53,7 +53,7 @@ public record GoogleVertexAiEmbeddingModelProvider(@Valid @NotNull Configuration
                       pattern =
                           @TemplateProperty.Pattern(
                               value =
-                                  "^(=.*|[A-Za-z0-9-]+|(camunda\\.)?secrets\\..+|\\{\\{\\s*secrets\\..+\\}\\})$",
+                                  "^(=(?![\\s\\S]*camunda\\.secrets\\.)|([A-Za-z0-9-]+|secrets\\..+|\\{\\{\\s*secrets\\..+\\}\\})$)",
                               message =
                                   "Must be a region name (letters, digits and hyphens only), a FEEL expression or a secret")))
           String region,
