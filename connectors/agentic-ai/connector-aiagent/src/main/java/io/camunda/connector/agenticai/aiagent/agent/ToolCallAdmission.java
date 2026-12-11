@@ -70,8 +70,9 @@ public class ToolCallAdmission {
    * tool, with each document parameter schema left out: the document resolution checks these
    * values. When the check finds problems, it runs again without the {@code null} object entries
    * that it reported, and the problems of this second run reject the call. A {@code null} that the
-   * check also reports as a forbidden additional property stays. The arguments of the call do not
-   * change. Only the schemas of the called tools are compiled.
+   * check also reports as a forbidden additional property, or as a property name that {@code
+   * propertyNames} does not allow, stays. The arguments of the call do not change. Only the schemas
+   * of the called tools are compiled.
    *
    * @param agentContext the agent context the message is answered with
    * @param offeredTools the tools offered to the model in this job

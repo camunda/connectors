@@ -324,8 +324,8 @@ input schema of the tool is rejected with a text that names the tool, each path 
 with arguments that match its schema.`). Only the schemas of the called tools compile; a schema that does not compile, or that refers to
 itself without descending into the arguments, fails the job with `TOOL_INPUT_SCHEMA_INVALID`. A call that fails the check is checked again without the `null` object
 entries that the first check reported, and the result of this second check counts, so a `null` for an optional parameter
-passes and a valid `null` adds no problem. A `null` that the first check also reports as a forbidden additional property
-stays, so the call is rejected. Leaving out these entries does not look into the alternatives of `anyOf`, `oneOf` or
+passes and a valid `null` adds no problem. A `null` that the first check also reports as a forbidden additional property,
+or as a property name that `propertyNames` does not allow, stays, so the call is rejected. Leaving out these entries does not look into the alternatives of `anyOf`, `oneOf` or
 `allOf`, so a `null` that a failing alternative reports is left out even when another alternative allows it. A number with a
 zero fraction counts as an integer, and `format` is not checked. The check leaves out the schema of each document
 parameter, which accepts any value but `null`, and the document check rejects a wrong value. The stored arguments do not

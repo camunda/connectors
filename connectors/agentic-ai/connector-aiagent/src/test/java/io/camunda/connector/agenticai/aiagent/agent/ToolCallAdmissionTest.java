@@ -439,7 +439,9 @@ class ToolCallAdmissionTest {
               assertThat(e.getMessage())
                   .startsWith(
                       "The input schema of the tool 'loop' does not compile: the check does not finish,"
-                          + " such as for a schema that refers to itself without end.");
+                          + " such as for a schema that refers to itself without end. To turn the check"
+                          + " of tool call arguments off, set"
+                          + " camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false.");
             });
   }
 

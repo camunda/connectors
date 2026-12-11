@@ -529,11 +529,15 @@ class CompiledJsonSchemaTest {
     final var compiled =
         CompiledJsonSchema.compile(
             json(
-                "{\"properties\": {\"bad-key\": {\"type\": \"string\"}}, \"propertyNames\": {\"pattern\": \"^[a-z]+$\"}}"));
+                "{\"properties\": {\"bad-key\": {\"type\": \"string\"}, \"good\": {\"type\": \"string\"}}, \"propertyNames\": {\"pattern\": \"^[a-z]+$\"}}"));
     final var arguments = new HashMap<String, Object>();
     arguments.put("bad-key", null);
+    arguments.put("good", null);
 
-    assertThat(compiled.problems(arguments)).isNotEmpty();
+    assertThat(compiled.problems(arguments))
+        .containsExactlyInAnyOrder(
+            "bad-key: null found, string expected",
+            "property 'bad-key' name is not valid: does not match the regex pattern ^[a-z]+$");
   }
 
   @Test
