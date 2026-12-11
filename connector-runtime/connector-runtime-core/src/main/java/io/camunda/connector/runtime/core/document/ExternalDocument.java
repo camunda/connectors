@@ -83,15 +83,23 @@ public class ExternalDocument implements Document {
           @Override
           public Long getSize() {
             try {
-              return CustomApacheHttpClient.getHeaderIgnoreCase(
-                          getResult().headers(), HttpHeaders.CONTENT_LENGTH)
-                      instanceof String sizeStr
-                  ? Long.parseLong(sizeStr)
-                  : -1L;
+              if (CustomApacheHttpClient.getHeaderIgnoreCase(
+                      getResult().headers(), HttpHeaders.CONTENT_LENGTH)
+                  instanceof String sizeStr) {
+                return Long.parseLong(sizeStr);
+              }
             } catch (NumberFormatException e) {
-              LOGGER.debug("Could not parse content-length header, falling back to -1L");
-              return -1L;
+              LOGGER.debug("Could not parse content-length header, using the body length");
             }
+            // The body is already downloaded, so its length is known even without the header.
+            Object body = getResult().body();
+            if (body instanceof byte[] bytes) {
+              return (long) bytes.length;
+            }
+            if (body instanceof String str) {
+              return (long) str.getBytes().length;
+            }
+            return -1L;
           }
 
           @Override
