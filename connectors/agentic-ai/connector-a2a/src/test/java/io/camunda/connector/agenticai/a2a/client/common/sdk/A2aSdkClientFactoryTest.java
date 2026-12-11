@@ -13,11 +13,14 @@ import static org.mockito.Mockito.*;
 
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration.GrpcConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationHeadersResolver;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
+import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.util.List;
 import org.a2aproject.sdk.client.Client;
@@ -53,7 +56,8 @@ class A2aSdkClientFactoryTest {
         new AgenticAiHttpProxySupport(ProxyConfiguration.NONE),
         mock(A2aSendMessageResponseHandler.class),
         mock(A2aDocumentToPartConverter.class),
-        mock(A2aSdkObjectConverter.class));
+        mock(A2aSdkObjectConverter.class),
+        new A2aAuthenticationHeadersResolver(mock(OAuthClientCredentialsTokenResolver.class)));
   }
 
   private static A2aSdkAgentCard agentCard(String transport, String url) {
@@ -181,7 +185,8 @@ class A2aSdkClientFactoryTest {
       mockClient.when(() -> Client.builder(agentCard.sdkAgentCard())).thenReturn(clientBuilder);
 
       boolean isBlocking = blocking != null && blocking;
-      A2aSdkClientConfig config = new A2aSdkClientConfig(5, isBlocking, null);
+      A2aSdkClientConfig config =
+          new A2aSdkClientConfig(5, isBlocking, null, new NoAuthentication());
       A2aSdkClient client = factory.buildClient(agentCard, A2aSdkClientListener.NOOP, config);
 
       verify(clientBuilder)
@@ -215,7 +220,8 @@ class A2aSdkClientFactoryTest {
       var pushNotificationConfig =
           new A2aSdkClientConfig.PushNotificationConfig(
               "https://example.com/webhook", "my-token", authSchemes, castToNonNull(credentials));
-      A2aSdkClientConfig config = new A2aSdkClientConfig(5, false, pushNotificationConfig);
+      A2aSdkClientConfig config =
+          new A2aSdkClientConfig(5, false, pushNotificationConfig, new NoAuthentication());
       A2aSdkClient client = factory.buildClient(agentCard, A2aSdkClientListener.NOOP, config);
 
       verify(clientBuilder)
@@ -260,7 +266,7 @@ class A2aSdkClientFactoryTest {
             factory.buildClient(
                 agentCard(TransportProtocol.GRPC.asString(), "localhost:50051"),
                 A2aSdkClientListener.NOOP,
-                new A2aSdkClientConfig(5, false, pushNotificationConfig)))
+                new A2aSdkClientConfig(5, false, pushNotificationConfig, new NoAuthentication())))
         .isInstanceOf(ConnectorInputException.class)
         .hasMessageContaining("2 are set")
         .hasMessageContaining("'Authentication schemes'");
@@ -278,7 +284,8 @@ class A2aSdkClientFactoryTest {
             new AgenticAiHttpProxySupport(ProxyConfiguration.NONE),
             mock(A2aSendMessageResponseHandler.class),
             mock(A2aDocumentToPartConverter.class),
-            mock(A2aSdkObjectConverter.class));
+            mock(A2aSdkObjectConverter.class),
+            new A2aAuthenticationHeadersResolver(mock(OAuthClientCredentialsTokenResolver.class)));
     A2aSdkAgentCard agentCard = agentCard(TransportProtocol.GRPC.asString(), "localhost:50051");
 
     try (var mockClient = mockStatic(Client.class, Answers.CALLS_REAL_METHODS)) {
@@ -307,6 +314,10 @@ class A2aSdkClientFactoryTest {
     return factory.buildClient(
         agentCard,
         A2aSdkClientListener.NOOP,
-        new A2aSdkClientConfigBuilder().historyLength(3).blocking(true).build());
+        new A2aSdkClientConfigBuilder()
+            .historyLength(3)
+            .blocking(true)
+            .authentication(new NoAuthentication())
+            .build());
   }
 }

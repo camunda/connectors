@@ -14,6 +14,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkClientFactoryI
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSendMessageResponseHandler;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSendMessageResponseHandlerImpl;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aTaskNotificationParser;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationHeadersResolver;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverterImpl;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aPartConverter;
@@ -22,6 +23,7 @@ import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObject
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverterImpl;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import io.camunda.connector.runtime.annotation.ConnectorsObjectMapper;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -73,6 +75,13 @@ public class A2aClientCommonConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
+  public A2aAuthenticationHeadersResolver a2aAuthenticationHeadersResolver(
+      OAuthClientCredentialsTokenResolver tokenResolver) {
+    return new A2aAuthenticationHeadersResolver(tokenResolver);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
   public A2aAgentCardFetcher a2aAgentCardFetcher(A2aHttpClientFactory httpClientFactory) {
     return new A2aAgentCardFetcherImpl(httpClientFactory);
   }
@@ -85,13 +94,15 @@ public class A2aClientCommonConfiguration {
       AgenticAiHttpProxySupport proxySupport,
       A2aSendMessageResponseHandler responseHandler,
       A2aDocumentToPartConverter documentToPartConverter,
-      A2aSdkObjectConverter sdkObjectConverter) {
+      A2aSdkObjectConverter sdkObjectConverter,
+      A2aAuthenticationHeadersResolver authenticationHeadersResolver) {
     return new A2aSdkClientFactoryImpl(
         properties.transport(),
         httpClientFactory,
         proxySupport,
         responseHandler,
         documentToPartConverter,
-        sdkObjectConverter);
+        sdkObjectConverter,
+        authenticationHeadersResolver);
   }
 }

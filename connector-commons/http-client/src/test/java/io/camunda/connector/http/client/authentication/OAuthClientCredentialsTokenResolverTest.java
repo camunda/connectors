@@ -37,6 +37,8 @@ import io.camunda.connector.http.client.model.auth.OAuthAuthentication;
 import io.camunda.connector.test.utils.annotation.SlowTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @SlowTest
 @WireMockTest
@@ -199,21 +201,19 @@ class OAuthClientCredentialsTokenResolverTest {
     verify(2, postRequestedFor(urlEqualTo("/oauth/token")));
   }
 
-  @Test
-  void shouldThrowConnectorExceptionOnHttpFailure() {
+  @ParameterizedTest
+  @CsvSource({"302, 302", "401, 401", "204, OAUTH_TOKEN_ERROR", "200, OAUTH_TOKEN_ERROR"})
+  void rejectsUnsuccessfulAndInvalidTokenResponsesWithoutResponseDetails(
+      int status, String errorCode) {
+    final var response = aResponse().withStatus(status).withHeader("X-Diagnostic", "header-marker");
+    if (status == 401) {
+      response.withBody("response-marker");
+    } else if (status == 200) {
+      response.withBody("{\"access_token\":null,\"error\":\"response-marker\"}");
+    }
     stubFor(
         post(urlEqualTo("/oauth/token"))
-            .willReturn(
-                aResponse()
-                    .withStatus(401)
-                    .withHeader("Content-Type", "application/json")
-                    .withBody(
-                        """
-                        {
-                          "error": "invalid_client",
-                          "error_description": "Invalid client credentials"
-                        }
-                        """)));
+            .willReturn(response.withHeader("Content-Type", "application/json")));
 
     final var auth =
         new OAuthAuthentication(
@@ -225,16 +225,13 @@ class OAuthClientCredentialsTokenResolverTest {
             null);
 
     assertThatThrownBy(() -> resolver.resolveAccessToken(auth))
-        .isInstanceOf(ConnectorException.class)
-        .satisfies(e -> {
-          @SuppressWarnings("unchecked")
-          final var response =
-              (java.util.Map<String, Object>)
-                  ((ConnectorException) e).getErrorVariables().get("response");
-          @SuppressWarnings("unchecked")
-          final var body = (java.util.Map<String, Object>) response.get("body");
-          assertThat(body).containsEntry("error", "invalid_client");
-        });
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            error -> {
+              assertThat(error.getErrorCode()).isEqualTo(errorCode);
+              assertThat(error.getErrorVariables()).isNull();
+              assertThat(error).hasNoCause().hasMessageNotContaining("marker");
+            });
   }
 
   @Test

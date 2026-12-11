@@ -75,7 +75,8 @@ public class A2aClientRequestHandlerImpl implements A2aClientRequestHandler {
       A2aClientRequest request, SendMessageOperationConfiguration sendMessageOperation) {
     A2aSdkAgentCard agentCard = agentCardFetcher.fetchAgentCardRaw(request.data().connection());
     A2aSendMessageResult a2aSendMessageResult =
-        a2aMessageSender.sendMessage(agentCard, sendMessageOperation);
+        a2aMessageSender.sendMessage(
+            agentCard, sendMessageOperation, request.data().authentication());
 
     A2aClientResponseBuilder responseBuilder =
         A2aClientResponse.builder().result(a2aSendMessageResult);

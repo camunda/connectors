@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.a2a.client.outbound;
 
 import static io.camunda.connector.agenticai.a2a.client.common.A2aErrorCodes.ERROR_CODE_A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT;
 
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.A2aAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSendMessageResult;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aOutgoingMessage;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aSdkAgentCard;
@@ -38,7 +39,9 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
 
   @Override
   public A2aSendMessageResult sendMessage(
-      A2aSdkAgentCard agentCard, SendMessageOperationConfiguration sendMessageOperation) {
+      A2aSdkAgentCard agentCard,
+      SendMessageOperationConfiguration sendMessageOperation,
+      A2aAuthentication authentication) {
     A2aOutgoingMessage message = createMessage(sendMessageOperation);
     CompletableFuture<A2aSendMessageResult> response = new CompletableFuture<>();
     A2aSdkClientListener listener =
@@ -55,7 +58,7 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
         };
 
     final var settings = sendMessageOperation.settings();
-    A2aSdkClientConfig a2ASdkClientConfig = createA2aSdkClientConfig(settings);
+    A2aSdkClientConfig a2ASdkClientConfig = createA2aSdkClientConfig(settings, authentication);
 
     try (var a2aClient = clientFactory.buildClient(agentCard, listener, a2ASdkClientConfig)) {
       LOGGER.debug("Sending a message to the remote agent: [{}]", agentCard.name());
@@ -79,7 +82,7 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
   }
 
   private static A2aSdkClientConfig createA2aSdkClientConfig(
-      A2aCommonSendMessageConfiguration settings) {
+      A2aCommonSendMessageConfiguration settings, A2aAuthentication authentication) {
     final var retrievalMode = settings.responseRetrievalMode();
 
     A2aSdkClientConfig.PushNotificationConfig pushNotificationConfig = null;
@@ -92,7 +95,8 @@ public class A2aMessageSenderImpl implements A2aMessageSender {
               notification.credentials());
     }
     final var blocking = retrievalMode instanceof A2aResponseRetrievalMode.Blocking;
-    return new A2aSdkClientConfig(settings.historyLength(), blocking, pushNotificationConfig);
+    return new A2aSdkClientConfig(
+        settings.historyLength(), blocking, pushNotificationConfig, authentication);
   }
 
   private A2aOutgoingMessage createMessage(SendMessageOperationConfiguration sendMessageOperation) {

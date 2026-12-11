@@ -10,11 +10,14 @@ import static org.mockito.Mockito.mock;
 
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration.GrpcConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
+import io.camunda.connector.agenticai.a2a.client.common.sdk.auth.A2aAuthenticationHeadersResolver;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aDocumentToPartConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.convert.A2aSdkObjectConverter;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
+import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import java.util.List;
 import org.a2aproject.sdk.spec.AgentCapabilities;
 import org.a2aproject.sdk.spec.AgentCard;
@@ -67,11 +70,16 @@ class A2aSdkClientFactoryClientTest {
             proxySupport,
             mock(A2aSendMessageResponseHandler.class),
             mock(A2aDocumentToPartConverter.class),
-            mock(A2aSdkObjectConverter.class));
+            mock(A2aSdkObjectConverter.class),
+            new A2aAuthenticationHeadersResolver(mock(OAuthClientCredentialsTokenResolver.class)));
     return factory.buildClient(
         agentCard,
         A2aSdkClientListener.NOOP,
-        new A2aSdkClientConfigBuilder().historyLength(3).blocking(true).build());
+        new A2aSdkClientConfigBuilder()
+            .historyLength(3)
+            .blocking(true)
+            .authentication(new NoAuthentication())
+            .build());
   }
 
   private static void sendMessage(A2aSdkClient client) {

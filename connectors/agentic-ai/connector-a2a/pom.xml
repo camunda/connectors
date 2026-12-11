@@ -75,6 +75,10 @@
       <groupId>io.camunda.connector</groupId>
       <artifactId>http-client</artifactId>
     </dependency>
+    <dependency>
+      <groupId>io.camunda.connector</groupId>
+      <artifactId>host-ip-validator-annotation</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>io.soabase.record-builder</groupId>

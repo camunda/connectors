@@ -28,6 +28,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.a2a.client.common.A2aAgentCardFetcher;
 import io.camunda.connector.agenticai.a2a.client.common.model.A2aConnectionConfiguration;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aAgentCard;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aArtifact;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aClientResponse;
@@ -365,7 +366,11 @@ class A2aPollingTaskTest {
   }
 
   private static A2aSdkClientConfig a2aClientConfig() {
-    return new A2aSdkClientConfigBuilder().historyLength(3).blocking(false).build();
+    return new A2aSdkClientConfigBuilder()
+        .historyLength(3)
+        .blocking(false)
+        .authentication(new NoAuthentication())
+        .build();
   }
 
   private A2aClientResponse a2aClientResponse(A2aResult result) {

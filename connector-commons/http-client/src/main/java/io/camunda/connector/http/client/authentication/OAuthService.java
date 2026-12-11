@@ -73,12 +73,13 @@ public class OAuthService {
     return Optional.ofNullable(jsonNode)
         .filter(JsonNode::isObject)
         .map(node -> node.findValue(OAuthConstants.ACCESS_TOKEN))
-        .map(JsonNode::asText)
+        .filter(JsonNode::isTextual)
+        .map(JsonNode::textValue)
         .map(accessToken -> toTokenResponse(accessToken, jsonNode))
         .orElseThrow(() ->
             new ConnectorException(
                 "OAUTH_TOKEN_ERROR",
-                "OAuth token response does not contain an access_token field"));
+                "OAuth token response does not contain a string access_token field"));
   }
 
   /**

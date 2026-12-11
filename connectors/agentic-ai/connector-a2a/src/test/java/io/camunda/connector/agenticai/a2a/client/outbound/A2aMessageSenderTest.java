@@ -17,6 +17,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.A2aAuthentication;
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.BearerAuthentication;
 import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.A2aOutgoingMessage;
@@ -49,6 +51,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class A2aMessageSenderTest {
+
+  private static final A2aAuthentication AUTHENTICATION = new BearerAuthentication("token");
   private static final String MESSAGE_ID = "message-1";
   @Mock private A2aSdkClientFactory clientFactory;
   @Mock private A2aSdkClient client;
@@ -71,7 +75,7 @@ class A2aMessageSenderTest {
     var expectedResult = messageResult(MESSAGE_ID);
     mockClientSendMessage(listener -> listener.onResult(expectedResult));
 
-    var actualResult = messageSender.sendMessage(agentCard, operation);
+    var actualResult = messageSender.sendMessage(agentCard, operation, AUTHENTICATION);
     assertThat(actualResult).isSameAs(expectedResult);
     verify(client).close();
   }
@@ -85,7 +89,7 @@ class A2aMessageSenderTest {
             new A2aCommonSendMessageConfiguration(retrievalMode, 0, Duration.ofSeconds(1)));
     mockClientSendMessage(listener -> listener.onResult(messageResult(MESSAGE_ID)));
 
-    messageSender.sendMessage(agentCard, operation);
+    messageSender.sendMessage(agentCard, operation, AUTHENTICATION);
 
     //noinspection resource
     verify(clientFactory)
@@ -96,6 +100,7 @@ class A2aMessageSenderTest {
               assertThat(config.blocking())
                   .isEqualTo(retrievalMode instanceof A2aResponseRetrievalMode.Blocking);
               assertThat(config.pushNotificationConfig()).isNull();
+              assertThat(config.authentication()).isEqualTo(AUTHENTICATION);
             }));
     verify(client).close();
   }
@@ -122,7 +127,7 @@ class A2aMessageSenderTest {
             new A2aCommonSendMessageConfiguration(notification, 0, Duration.ofSeconds(1)));
     mockClientSendMessage(listener -> listener.onResult(messageResult(MESSAGE_ID)));
 
-    messageSender.sendMessage(agentCard, operation);
+    messageSender.sendMessage(agentCard, operation, AUTHENTICATION);
 
     //noinspection resource
     verify(clientFactory)
@@ -155,7 +160,7 @@ class A2aMessageSenderTest {
     var operation = newSendMessageOperation(Duration.ofMillis(10));
     // Do not trigger the listener -> future never completes
     doAnswer(inv -> null).when(client).sendMessage(any());
-    assertThatThrownBy(() -> messageSender.sendMessage(agentCard, operation))
+    assertThatThrownBy(() -> messageSender.sendMessage(agentCard, operation, AUTHENTICATION))
         .isInstanceOf(ConnectorException.class)
         .hasFieldOrPropertyWithValue("errorCode", "A2A_CLIENT_SEND_MESSAGE_RESPONSE_TIMEOUT")
         .hasMessageContaining("Timed out waiting for response from agent");
@@ -166,7 +171,7 @@ class A2aMessageSenderTest {
   void shouldWrapErrorFromListener() {
     var operation = newSendMessageOperation(Duration.ofSeconds(1));
     mockClientSendMessage(listener -> listener.onError(new IllegalStateException("boom")));
-    assertThatThrownBy(() -> messageSender.sendMessage(agentCard, operation))
+    assertThatThrownBy(() -> messageSender.sendMessage(agentCard, operation, AUTHENTICATION))
         .isInstanceOf(RuntimeException.class)
         .hasCauseInstanceOf(IllegalStateException.class)
         .hasRootCauseMessage("boom");
@@ -197,7 +202,7 @@ class A2aMessageSenderTest {
         .when(client)
         .sendMessage(sentMessageCaptor.capture());
 
-    var actualResult = messageSender.sendMessage(agentCard, operation);
+    var actualResult = messageSender.sendMessage(agentCard, operation, AUTHENTICATION);
 
     assertThat(actualResult).isSameAs(expectedResult);
     assertThat(sentMessageCaptor.getValue())

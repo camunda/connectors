@@ -1,8 +1,15 @@
+/*
+ * Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH
+ * under one or more contributor license agreements. Licensed under a proprietary license.
+ * See the License.txt file for more information. You may not use this file
+ * except in compliance with the proprietary license.
+ */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.junit.jupiter.api.Assertions.*;
 
+import io.camunda.connector.agenticai.a2a.client.common.model.auth.NoAuthentication;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +35,8 @@ class A2aSdkClientConfigTest {
                         "http://example.com",
                         castToNonNull(null),
                         List.of("Bearer"),
-                        castToNonNull(null))));
+                        castToNonNull(null)),
+                    new NoAuthentication()));
     assertEquals("Cannot enable both blocking and push notifications.", exception.getMessage());
   }
 }
