@@ -78,9 +78,9 @@ import org.springframework.core.io.ResourceLoader;
  * and the content of the documents follows the tool results in a message of the agent. The
  * assertions are the same for both, because they check what the model reports about the documents.
  *
- * <p>A v2 row also runs the nested documents with "Use document references" cleared, which sends
- * the content of the documents after the tool results as a v1 row does. With document references, a
- * v2 row passes a document to a tool with a document parameter and returns a document with {@code
+ * <p>A v2 row also runs the nested documents with document references off, which sends the content
+ * of the documents after the tool results as a v1 row does. With document references, a v2 row
+ * passes a document to a tool with a document parameter and returns a document with {@code
  * c8__return_document}.
  *
  * <p>Local-only: runs only when {@code RUN_NATIVE_LLM_E2E=true} and the row's API key is present.
@@ -274,7 +274,7 @@ class DocumentToolCallResultsIT {
     return providers().filter(ProviderConfig::isV2);
   }
 
-  /** The selected v2 rows with "Use document references" cleared. */
+  /** The selected v2 rows with document references off. */
   static Stream<ProviderConfig> v2ProvidersWithoutDocumentReferences() {
     return v2Providers().map(ProviderConfig::withoutDocumentReferences);
   }
@@ -767,7 +767,7 @@ class DocumentToolCallResultsIT {
       return AI_AGENT_SUB_PROCESS_V2_ELEMENT_TEMPLATE_PATH.equals(elementTemplatePath);
     }
 
-    /** The row with "Use document references" cleared. */
+    /** The row with document references off. */
     ProviderConfig withoutDocumentReferences() {
       var withoutReferences = new HashMap<>(properties);
       withoutReferences.putAll(DocumentSetup.REFERENCES_OFF.properties());
