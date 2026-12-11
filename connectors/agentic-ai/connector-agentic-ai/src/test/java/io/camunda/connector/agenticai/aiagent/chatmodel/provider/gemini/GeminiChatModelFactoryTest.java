@@ -182,9 +182,6 @@ class GeminiChatModelFactoryTest {
 
     final ChatModel model = factory.create(apiConfig(null, Duration.ofSeconds(30)));
 
-    // httpOptions().timeout() is stored for introspection/consistency only - the SDK never reads
-    // it once a customHttpClient is supplied; callTimeoutMillis() on that client is what actually
-    // enforces the overall timeout, see GeminiChatModelFactory#buildClient's javadoc.
     assertThat(httpOptionsOf(model).timeout()).contains(30_000);
     assertThat(callTimeoutMillisOf(model)).isEqualTo(30_000);
 
@@ -336,7 +333,11 @@ class GeminiChatModelFactoryTest {
       final var scopedSac = mock(GoogleCredentials.class);
       when(mockedSac.createScoped("https://www.googleapis.com/auth/cloud-platform"))
           .thenReturn(scopedSac);
-      sacMock.when(() -> ServiceAccountCredentials.fromStream(any())).thenReturn(mockedSac);
+      sacMock
+          .when(() ->
+              ServiceAccountCredentials.fromStream(
+                  any(), any(NoRedirectHttpTransportFactory.class)))
+          .thenReturn(mockedSac);
 
       final var clientBuilder =
           createVertexAiChatModel(
@@ -429,7 +430,7 @@ class GeminiChatModelFactoryTest {
     try (MockedStatic<ServiceAccountCredentials> sacMock =
         mockStatic(ServiceAccountCredentials.class)) {
       sacMock
-          .when(() -> ServiceAccountCredentials.fromStream(any()))
+          .when(() -> ServiceAccountCredentials.fromStream(any(), any()))
           .thenThrow(new IOException("bad key"));
 
       assertThatThrownBy(() ->

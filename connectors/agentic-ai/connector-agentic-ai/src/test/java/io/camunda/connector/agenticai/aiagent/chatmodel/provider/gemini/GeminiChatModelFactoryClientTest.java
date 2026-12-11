@@ -7,13 +7,17 @@
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -184,6 +188,26 @@ class GeminiChatModelFactoryClientTest {
                   + Base64.getEncoder()
                       .encodeToString("proxyuser:proxypass".getBytes(StandardCharsets.UTF_8)));
     }
+  }
+
+  @Test
+  void doesNotFollowRedirects(WireMockRuntimeInfo wireMock) {
+    stubFor(
+        post(urlPathMatching("/v1beta/models/.+:streamGenerateContent"))
+            .willReturn(aResponse().withStatus(302).withHeader("Location", "/redirect-target")));
+    stubFor(
+        get(urlPathEqualTo("/redirect-target"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "text/event-stream")
+                    .withBody(SSE_RESPONSE_BODY)));
+
+    final var thrown = catchThrowable(() -> executeAgainst(noProxy(), wireMock.getHttpBaseUrl()));
+
+    assertThat(thrown).isNotNull();
+    verify(1, postRequestedFor(urlPathMatching("/v1beta/models/.+:streamGenerateContent")));
+    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
   }
 
   private static void stubStreamGenerateContent() {

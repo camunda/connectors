@@ -1053,6 +1053,9 @@ factories:
   into `AgentMetrics.executionTime`), and converts the response back. LangChain4j has no
   pause/continuation semantics, so it always returns `ChatResult.Completed`.
 - **Does NOT use LangChain4j's built-in tool execution** — tool calls are returned as data, execution happens via BPMN.
+- `GoogleVertexAiChatModelFactory` does not follow redirects: neither in the model call nor in the
+  access token request of a service account key. The native providers do not follow redirects
+  either, see [`native-providers.md`](native-providers.md#redirects).
 
 ### Converter Chain Architecture
 

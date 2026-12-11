@@ -15,6 +15,7 @@ import com.google.genai.errors.GenAiIOException;
 import com.google.genai.types.ClientOptions;
 import com.google.genai.types.HttpOptions;
 import com.google.genai.types.HttpRetryOptions;
+import com.google.genai.types.ProxyOptions;
 import dev.langchain4j.model.google.genai.GoogleGenAiChatModel;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ChatMessageConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ChatModelHttpProxySupport;
@@ -29,9 +30,13 @@ import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigura
 import io.camunda.connector.api.error.ConnectorInputException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Optional;
+import okhttp3.Credentials;
+import okhttp3.OkHttpClient;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -117,11 +122,17 @@ public class GoogleVertexAiChatModelFactory
             .location(connection.region())
             .httpOptions(httpOptions.build());
 
+    final var httpClientBuilder =
+        new OkHttpClient.Builder()
+            .connectTimeout(Duration.ZERO)
+            .readTimeout(Duration.ZERO)
+            .writeTimeout(Duration.ZERO)
+            .followRedirects(false);
     proxySupport
         .createGoogleGenAiProxyOptions(connection.endpoint(), connection.region())
-        .ifPresent(proxyOptions ->
-            clientBuilder.clientOptions(
-                ClientOptions.builder().proxyOptions(proxyOptions).build()));
+        .ifPresent(proxyOptions -> applyProxy(httpClientBuilder, proxyOptions));
+    clientBuilder.clientOptions(
+        ClientOptions.builder().customHttpClient(httpClientBuilder.build()).build());
 
     if (connection.authentication() instanceof ServiceAccountCredentialsAuthentication sac) {
       clientBuilder.credentials(createGoogleServiceAccountCredentials(sac));
@@ -134,6 +145,27 @@ public class GoogleVertexAiChatModelFactory
       LOGGER.error("Failed to create Enterprise Agent Platform (Vertex AI) client", e);
       throw new ConnectorInputException(
           "Failed to create Enterprise Agent Platform (Vertex AI) client", e);
+    }
+  }
+
+  /**
+   * The SDK ignores {@code ClientOptions.proxyOptions} when a custom HTTP client is set, so the
+   * proxy is applied to the custom client here.
+   */
+  private static void applyProxy(
+      OkHttpClient.Builder httpClientBuilder, ProxyOptions proxyOptions) {
+    httpClientBuilder.proxy(
+        new Proxy(
+            Proxy.Type.HTTP,
+            new InetSocketAddress(
+                proxyOptions.host().orElseThrow(), proxyOptions.port().orElseThrow())));
+    if (proxyOptions.username().isPresent() && proxyOptions.password().isPresent()) {
+      final var credential =
+          Credentials.basic(proxyOptions.username().get(), proxyOptions.password().get());
+      httpClientBuilder.proxyAuthenticator((route, response) ->
+          response.request().header("Proxy-Authorization") != null
+              ? null
+              : response.request().newBuilder().header("Proxy-Authorization", credential).build());
     }
   }
 
@@ -162,7 +194,8 @@ public class GoogleVertexAiChatModelFactory
       // application default credentials it resolves itself and passes these through verbatim,
       // so without this the token request fails with invalid_scope.
       return ServiceAccountCredentials.fromStream(
-              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)))
+              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)),
+              new NoRedirectHttpTransportFactory())
           .createScoped(GOOGLE_CLOUD_PLATFORM_SCOPE);
     } catch (IOException e) {
       LOGGER.error("Failed to parse service account credentials", e);

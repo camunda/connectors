@@ -54,11 +54,11 @@ public class GeminiChatModelFactory implements ChatModelFactory {
    * failing. Bounding connect separately, at OkHttp's own upstream default, lets a genuinely
    * unreachable host fail fast regardless of how generous the configured overall timeout is.
    *
-   * <p>Supplying a {@code customHttpClient} at all changes {@code ApiClient#createHttpClient}'s
-   * behavior beyond just the timeouts: on that branch, the SDK skips applying {@code
-   * HttpOptions#timeout} and {@code ClientOptions#proxyOptions} entirely and trusts the supplied
-   * client as-is. {@link #buildClient} therefore applies the overall timeout and proxy directly on
-   * this custom client instead of through those SDK options.
+   * <p>Supplying a {@code customHttpClient} changes {@code ApiClient#createHttpClient}'s behavior:
+   * on that branch, the SDK skips {@code ClientOptions#proxyOptions} and keeps the connect, read
+   * and write timeouts of the supplied client. It still applies {@link HttpOptions#timeout} as the
+   * {@code callTimeout}. {@link #buildClient} therefore applies the proxy directly on this custom
+   * client instead of through the SDK option.
    *
    * <p>A bare {@code new OkHttpClient.Builder()}, unlike the SDK's own default client, does not
    * default {@code readTimeout}/{@code writeTimeout} to zero -- it defaults them to OkHttp's own
@@ -130,7 +130,8 @@ public class GeminiChatModelFactory implements ChatModelFactory {
         new OkHttpClient.Builder()
             .connectTimeout(CONNECT_TIMEOUT)
             .readTimeout(Duration.ZERO)
-            .writeTimeout(Duration.ZERO);
+            .writeTimeout(Duration.ZERO)
+            .followRedirects(false);
     okHttpClientBuilder.callTimeout(Duration.ofMillis(toGeminiTimeoutMillis(timeout)));
 
     httpProxySupport
@@ -200,7 +201,8 @@ public class GeminiChatModelFactory implements ChatModelFactory {
       // application default credentials it resolves itself and passes these through verbatim,
       // so without this the token request fails with invalid_scope.
       return ServiceAccountCredentials.fromStream(
-              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)))
+              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)),
+              new NoRedirectHttpTransportFactory())
           .createScoped(GOOGLE_CLOUD_PLATFORM_SCOPE);
     } catch (IOException e) {
       throw new ConnectorInputException(
