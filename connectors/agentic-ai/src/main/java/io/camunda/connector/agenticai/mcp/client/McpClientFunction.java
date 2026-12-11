@@ -30,7 +30,7 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
         "MCP (Model Context Protocol) client using MCP connections configured on the connector runtime.",
     documentationRef =
         "https://docs.camunda.io/docs/8.9/components/connectors/out-of-the-box-connectors/agentic-ai-mcp-client-connector/",
-    engineVersion = "^8.9",
+    engineVersion = "^8.8",
     version = 3,
     inputDataClass = McpClientRequest.class,
     defaultResultVariable = "toolCallResult",
