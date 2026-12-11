@@ -339,8 +339,8 @@ builder.
   [Add a runtime tool](architecture/extension-points.md#add-a-runtime-tool)). The `RuntimeToolContext` holds the job
   (`jobContext()`), the document factory of the job (`documentFactory()`), the agent instance key (`agentInstanceKey()`),
   the features of the instance (`supports(String)`, `tracksDocuments()`) and the documents the agent knows when the batch
-  of calls starts (`documents()`, a `RuntimeToolDocuments` with `get(AgentDocumentId)` and `ids()`); it holds no
-  conversation ([ADR 024](adr/024-runtime-tool-context.md)). A tool can return documents in its result, which the agent
+  of calls starts (`documents()`, a `RuntimeToolDocuments` with `get(AgentDocumentId)` and `ids()`); it has no member
+  for the conversation, and the raw job variables are outside the contract ([ADR 026](adr/026-runtime-tool-context.md)). A tool can return documents in its result, which the agent
   registers after all calls of the message ran. Use a vendor-specific name prefix. `RuntimeToolResult` is sealed (`Success` and `Error`); a `Success` can
   ask the agent to add the content of a known document to the request that follows the tool results
   (`ToolCallEffect.addDocumentContent(AgentDocumentId)`) or to select a known document for the final

@@ -77,7 +77,7 @@ class RuntimeToolsTest {
   private static final AgentContext WITHOUT_FEATURES = AgentContext.empty();
 
   private static final String ALWAYS = "acme_always";
-  private static final String WITH_INSTANCE_KEY_ONLY = "acme_memory";
+  private static final String WITH_INSTANCE_KEY_ONLY = "acme_instance_key";
 
   private static final RuntimeTool NOTE_TOOL =
       StubRuntimeTool.of(
