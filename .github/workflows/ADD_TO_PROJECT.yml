@@ -11,9 +11,17 @@ on:
       - opened
       - labeled
 
+# One routing job per issue/PR, serialized per item. An item opened with labels
+# fires `opened` plus one `labeled` event per label at the same moment; the
+# `opened` payload carries no labels yet. Reading the live labels and running
+# one item at a time keeps those runs from racing each other.
+concurrency:
+  group: add-to-project-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
-  add-by-label:
-    name: Add issue to project if label
+  add-to-project:
+    name: Add issue to project
     runs-on: ubuntu-latest
     permissions:
       id-token: write  # Vault JWT login
@@ -38,79 +46,56 @@ jobs:
           private-key: ${{ steps.vault-secrets.outputs.GITHUB_APP_PRIVATE_KEY }}
       - name: Get labels
         id: get-labels
-        run: |
-          {
-            echo "labels<<EOF"
-            jq -r '.issue? // .pull_request? | .labels[].name' <"$GITHUB_EVENT_PATH"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
         env:
-          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ITEM_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          labels=$(gh api "repos/$REPO/issues/$ITEM_NUMBER" --jq '.labels[].name')
+          has_label() { grep -Fxq "$1" <<<"$labels" && echo true || echo false; }
+          {
+            echo "idp=$(has_label idp)"
+            echo "agentic_ai=$(has_label agentic-ai)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Add to idp project
-        if: contains(steps.get-labels.outputs.labels, 'idp')
+        if: steps.get-labels.outputs.idp == 'true'
         uses: actions/add-to-project@f2c1f1fa649a891be84948ea89b5dfba1526ef05 # v2.0.1
         with:
           project-url: https://github.com/orgs/camunda/projects/133/views/1
           github-token: ${{ steps.app-token.outputs.token }}
 
       - name: Add to agentic-ai project
-        if: contains(steps.get-labels.outputs.labels, 'agentic-ai')
+        if: steps.get-labels.outputs.agentic_ai == 'true'
         uses: actions/add-to-project@f2c1f1fa649a891be84948ea89b5dfba1526ef05 # v2.0.1
         with:
           project-url: https://github.com/orgs/camunda/projects/155/views/1
           github-token: ${{ steps.app-token.outputs.token }}
 
-      - name: Remove from connectors project
-        if: contains(steps.get-labels.outputs.labels, 'idp') || contains(steps.get-labels.outputs.labels, 'agentic-ai')
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          GITHUB_EVENT_PATH: ${{ github.event_path }}
-        run: |
-          PROJECT_TITLE=$(gh project view 23 --owner camunda --format json | jq -r '.title')
-          ITEM_NUMBER=$(jq -r '.issue.number // .pull_request.number' < "$GITHUB_EVENT_PATH")
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            gh pr edit "$ITEM_NUMBER" --remove-project "$PROJECT_TITLE" --repo "${{ github.repository }}"
-          else
-            gh issue edit "$ITEM_NUMBER" --remove-project "$PROJECT_TITLE" --repo "${{ github.repository }}"
-          fi
-
-  add-default:
-    name: Add issue to project if no label
-    runs-on: ubuntu-latest
-    needs: [add-by-label]
-    if: |
-      (github.event_name == 'issues' &&
-       !contains(github.event.issue.labels.*.name, 'idp') &&
-       !contains(github.event.issue.labels.*.name, 'agentic-ai')) ||
-      (github.event_name == 'pull_request' &&
-       !contains(github.event.pull_request.labels.*.name, 'idp') &&
-       !contains(github.event.pull_request.labels.*.name, 'agentic-ai'))
-    permissions:
-      id-token: write  # Vault JWT login
-    steps:
-      - name: Import Secrets
-        id: vault-secrets
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc  # v4.0.0
-        with:
-          url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
-          role: ${{ secrets.VAULT_JWT_ROLE }}
-          path: ${{ secrets.VAULT_JWT_PATH }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-          secrets: |
-            secret/data/products/connectors/ci/common GITHUB_APP_ID;
-            secret/data/products/connectors/ci/common GITHUB_APP_PRIVATE_KEY;
-      - name: Generate a GitHub token for connectors
-        id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
-        with:
-          app-id: ${{ steps.vault-secrets.outputs.GITHUB_APP_ID }}
-          private-key: ${{ steps.vault-secrets.outputs.GITHUB_APP_PRIVATE_KEY }}
-      - uses: actions/add-to-project@f2c1f1fa649a891be84948ea89b5dfba1526ef05 # v2.0.1
+      - name: Add to connectors project
+        if: steps.get-labels.outputs.idp != 'true' && steps.get-labels.outputs.agentic_ai != 'true'
+        uses: actions/add-to-project@f2c1f1fa649a891be84948ea89b5dfba1526ef05 # v2.0.1
         with:
           project-url: https://github.com/orgs/camunda/projects/23/views/1
           github-token: ${{ steps.app-token.outputs.token }}
+
+      - name: Remove from connectors project
+        if: steps.get-labels.outputs.idp == 'true' || steps.get-labels.outputs.agentic_ai == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ITEM_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          ITEM_KIND: ${{ github.event_name == 'pull_request' && 'pr' || 'issue' }}
+          REPO: ${{ github.repository }}
+        run: |
+          PROJECT_TITLE=$(gh project view 23 --owner camunda --format json | jq -r '.title')
+          # gh fails with "Could not resolve to a node with the global id of ''"
+          # when asked to remove an item that is not on the project.
+          if ! gh "$ITEM_KIND" view "$ITEM_NUMBER" --repo "$REPO" --json projectItems \
+              --jq '.projectItems[].title' | grep -Fxq "$PROJECT_TITLE"; then
+            echo "#$ITEM_NUMBER is not on $PROJECT_TITLE, nothing to remove"
+            exit 0
+          fi
+          gh "$ITEM_KIND" edit "$ITEM_NUMBER" --remove-project "$PROJECT_TITLE" --repo "$REPO"
 
   add-quality-board:
     name: Add issue to quality board project if its a bug
