@@ -57,9 +57,9 @@ and a view of the documents the agent knows. The check for tracked documents sta
 because a tool with a document parameter or a document effect must gate on it. The key of the agent instance is not read
 by a tool yet. With the job context it tells a tool where it runs, which is the reason for the context.
 
-### D2: The raw variables of the job stay reachable
+### D2: The raw variables of the job stay reachable (accepted escape hatch)
 
-The job context is complete. It is a type of the connector SDK and it is how a tool knows the process it runs in, so a
+This is an accepted escape hatch, not an oversight. The job context is complete. It is a type of the connector SDK and it is how a tool knows the process it runs in, so a
 restricted copy would remove the awareness of the process. Its raw variables are the job input, which includes the
 persisted state of the agent and therefore the in-process conversation. The Javadoc says that they are not part of the
 contract. The boundary of this decision is therefore a contract and not an enforcement: a tool that reads the raw
@@ -110,7 +110,8 @@ context.
 
 ## Consequences
 
-* A tool cannot read the stored messages through the context. The raw variables of the job remain open (D2).
+* A tool cannot read the stored messages through the members of the context. The raw variables of the job remain an
+  accepted escape hatch (D2).
 * A tool that read the agent context or the execution context has no replacement for the members it used until a narrow
   member is added. The SPI is new in 8.11 and experimental, so no released version has the old context.
 * A new member is a change of the context, its implementation and the tests of the context. It does not break tools.
