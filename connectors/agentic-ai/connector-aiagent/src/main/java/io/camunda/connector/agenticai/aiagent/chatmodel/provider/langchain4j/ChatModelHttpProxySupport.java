@@ -27,10 +27,8 @@ public class ChatModelHttpProxySupport {
 
   /**
    * Configures an {@link HttpClient.Builder} with proxy settings, then wraps it in a {@link
-   * CloseableJdkHttpClientBuilder}. Callers set timeouts on the returned builder directly (e.g.
-   * {@code .connectTimeout(...).readTimeout(...)}), pass it to a langchain4j model builder as the
-   * {@code httpClientBuilder}, then pass it to {@link CloseableChatModelDelegate} as the resource
-   * to close.
+   * CloseableJdkHttpClientBuilder}. The caller must close the returned builder, which closes the
+   * {@link HttpClient} built from it.
    */
   public CloseableJdkHttpClientBuilder createJdkHttpClientBuilder() {
     final var httpClientBuilder = HttpClient.newBuilder();
@@ -40,15 +38,12 @@ public class ChatModelHttpProxySupport {
 
   /**
    * A {@link JdkHttpClientBuilder} that wraps a configured {@link HttpClient.Builder} and captures
-   * the {@link HttpClient} produced when langchain4j calls {@link HttpClient.Builder#build()}.
-   * Extends {@link JdkHttpClientBuilder} so it can be passed directly to langchain4j model
-   * builders. Implements {@link AutoCloseable} so it can be passed directly to {@link
-   * CloseableChatModelDelegate}.
+   * the {@link HttpClient} that {@link HttpClient.Builder#build()} produces. {@link #close()}
+   * closes that client, if one was built.
    *
    * <p>All {@link HttpClient.Builder} method calls are forwarded to the real builder so any
-   * configuration langchain4j applies (SSL context, version, executor, etc.) takes effect on the
-   * actual client. {@link CapturingBridge#build()} captures the resulting instance for {@link
-   * #close()}.
+   * configuration applied through this builder (SSL context, version, executor, etc.) takes effect
+   * on the actual client.
    */
   // @NullUnmarked: builtClient is set via the CapturingBridge callback during build(), not in the
   // constructor.

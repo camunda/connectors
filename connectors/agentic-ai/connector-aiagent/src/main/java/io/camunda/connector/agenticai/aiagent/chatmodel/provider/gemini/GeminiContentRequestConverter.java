@@ -50,11 +50,6 @@ import org.jspecify.annotations.Nullable;
  * tools, structured output) and {@link Content} history (message-by-message), translating the
  * domain {@link Message} / {@link ToolCall} / {@link ToolCallResultContent} model into the wire
  * shape via the {@link GeminiContentConverter} built for parts.
- *
- * <p>Two methods rather than one combined request object: {@code
- * GeminiChatModel#generateContentStream(model, contents, config)} (Task 6) takes contents and
- * config as separate arguments, so returning them separately avoids an intermediate wrapper type
- * with no other consumer.
  */
 public class GeminiContentRequestConverter {
 
@@ -62,10 +57,10 @@ public class GeminiContentRequestConverter {
   private static final String ROLE_MODEL = "model";
 
   /**
-   * Namespace under which conversations persisted by earlier connector versions (the v1 Google
-   * Vertex AI provider on LangChain4j) keep the thought signature of a tool call. Key and encoding
-   * equal those of {@link GeminiChatModelConfiguration#GOOGLE_GEMINI_ID}.
+   * Fallback {@link ToolCall#metadata()} namespace for the thought signature of a tool call. Key
+   * and encoding equal those of {@link GeminiChatModelConfiguration#GOOGLE_GEMINI_ID}.
    */
+  // Keeps conversations readable that were stored by the v1 Google Vertex AI provider.
   private static final String LEGACY_VERTEX_AI_NAMESPACE = "google-vertex-ai";
 
   private final GeminiContentConverter contentConverter;
@@ -116,8 +111,7 @@ public class GeminiContentRequestConverter {
   /**
    * Skips emitting a {@link Content} for a message that would otherwise carry an empty {@code
    * parts} list (e.g. a {@link UserMessage} or {@link AssistantMessage} with no content and, for
-   * the latter, no tool calls) -- Gemini's own examples never send an empty parts array, and this
-   * mirrors the Anthropic converter's care to never emit an empty content array.
+   * the latter, no tool calls) -- Gemini's own examples never send an empty parts array.
    */
   private void addContent(List<Content> contents, String role, List<Part> parts) {
     if (parts.isEmpty()) {
@@ -149,10 +143,9 @@ public class GeminiContentRequestConverter {
    * Maps {@code thinking} onto the SDK's {@link ThinkingConfig}. A {@code thinkingBudget} or an
    * explicit (non-default) {@code thinkingLevel} is the signal to configure thinking at all;
    * leaving both unset (the "default" thinking level with no budget) sets no {@link
-   * ThinkingConfig}, letting the model apply its own default behavior. {@code thinkingBudget} xor
-   * an explicit {@code thinkingLevel}, never both; {@link
-   * GeminiThinking#isBothThinkingBudgetAndLevelSet()}'s {@code @AssertFalse} bean validation should
-   * already prevent both being set, but this is defended here too rather than silently picking one.
+   * ThinkingConfig}, letting the model apply its own default behavior. Throws a {@link
+   * ConnectorException} when both a {@code thinkingBudget} and an explicit {@code thinkingLevel}
+   * are set.
    */
   private void applyThinking(
       GenerateContentConfig.Builder builder, @Nullable GeminiModelParameters params) {
@@ -238,10 +231,9 @@ public class GeminiContentRequestConverter {
   /**
    * Maps the structured-output JSON schema via {@code responseJsonSchema}, the SDK's raw
    * JSON-Schema passthrough (as opposed to {@code responseSchema}, which requires translating into
-   * the SDK's own restricted {@code Schema} type). This preserves the domain schema byte-for-byte,
-   * mirroring the {@code additionalProperties} passthrough {@code
-   * AnthropicMessageRequestConverter#applyOutputConfig} uses for the same field. Per the SDK's own
-   * {@code responseJsonSchema} javadoc, {@code responseMimeType} must accompany it.
+   * the SDK's own restricted {@code Schema} type). This preserves the domain schema byte-for-byte.
+   * Per the SDK's own {@code responseJsonSchema} javadoc, {@code responseMimeType} must accompany
+   * it.
    */
   private void applyStructuredOutput(
       GenerateContentConfig.Builder builder, @Nullable ResponseConfiguration response) {
@@ -265,13 +257,10 @@ public class GeminiContentRequestConverter {
   /**
    * Rebuilds a {@code functionCall} {@link Part} for replay, restoring the {@code thoughtSignature}
    * Gemini 3 stamps on the original call -- Gemini 3 rejects a follow-up tool-calling request whose
-   * replayed {@code functionCall} dropped it. {@code
-   * GeminiContentResponseConverter#toolCallMetadata} captures that signature onto {@link
-   * ToolCall#metadata()}, namespaced under {@link GeminiChatModelConfiguration#GOOGLE_GEMINI_ID};
-   * this reads it back from that same key, and falls back to {@link #LEGACY_VERTEX_AI_NAMESPACE}
-   * for a conversation persisted by an earlier connector version. Absent for a Gemini 2.5 response
-   * (no signature to begin with) or a conversation persisted before this was captured -- the field
-   * is omitted rather than failing in that case.
+   * replayed {@code functionCall} dropped it. Reads the signature from {@link ToolCall#metadata()}
+   * under {@link GeminiChatModelConfiguration#GOOGLE_GEMINI_ID}, falling back to {@link
+   * #LEGACY_VERTEX_AI_NAMESPACE}. When neither namespace carries a signature, the part has no
+   * {@code thoughtSignature}.
    */
   private Part toFunctionCallPart(ToolCall toolCall) {
     final Part part =
@@ -338,14 +327,12 @@ public class GeminiContentRequestConverter {
    * functionResponse} parts. Per that method's javadoc, these must be merged into a single {@code
    * functionResponse} rather than sent as siblings sharing one name/id -- {@link
    * #mergeFunctionResponseParts(List, String, String)} does that, combining their {@code response}
-   * payloads. Non-{@code functionResponse} parts (e.g. a document's {@code inlineData}) pass
-   * through unchanged; they carry no name/id to begin with.
+   * payloads. Any non-{@code functionResponse} part passes through unchanged; it carries no name/id
+   * to begin with.
    *
-   * <p>A tool returning null/blank content normalizes to an empty {@code List<Content>} ({@link
-   * io.camunda.connector.agenticai.aiagent.model.message.content.Content#blocksOf}), which would
-   * otherwise produce no parts at all here, leaving the preceding {@code functionCall} without a
-   * correlated response. Fall back to a single {@link ToolCallResult#CONTENT_NO_RESULT}
-   * functionResponse in that case, same convention already used for a canceled tool call.
+   * <p>An empty result content would otherwise produce no parts at all here, leaving the preceding
+   * {@code functionCall} without a correlated response. It falls back to a single {@link
+   * ToolCallResult#CONTENT_NO_RESULT} functionResponse in that case.
    */
   private List<Part> toolResultParts(ToolCallResultContent result) {
     final List<Part> parts = contentConverter.toFunctionResponseParts(result.content());

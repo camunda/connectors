@@ -16,12 +16,7 @@ import java.nio.charset.StandardCharsets;
 import org.apache.hc.core5.http.ContentType;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Low-level document-part building blocks shared by both OpenAI SDK families: {@link
- * OpenAiContentConverter} (Responses) and the Chat Completions family's content-chunk strategies
- * (see {@code io.camunda....openai.family.completions.OpenAiCompletionsContentChunkStrategy}).
- * Public so the latter, in a different package, can reuse it.
- */
+/** Low-level document-part building blocks for both OpenAI SDK families. */
 public final class OpenAiDocumentParts {
 
   private static final String DEFAULT_FILE_NAME = "document";

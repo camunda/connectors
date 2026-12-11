@@ -47,17 +47,15 @@ import java.util.Optional;
  * completion_tokens_details.reasoning_tokens} is still surfaced via {@link
  * AgentMetrics.TokenUsage}.
  *
- * <p>Some OpenAI-compatible endpoints (e.g. Mistral's reasoning-capable models) send {@code
- * content} as an array of typed chunks instead of a plain string. Whether {@code content} is a
- * plain string or a chunked array is detected from the raw JSON shape of the field itself -- not
- * from a caller-supplied flag -- so it works uniformly regardless of provider; what to do with a
- * given chunk's own {@code type} is delegated to the injected {@link
- * OpenAiCompletionsContentDialect} (see {@link #mapChunkedContent}): a chunk type the dialect
- * recognizes (e.g. Mistral's {@code thinking} chunk, tagged with this converter's configured {@code
- * providerId} for byte-faithful replay -- see {@link
- * OpenAiCompletionsRequestConverter#assistantMessage}) becomes whatever domain {@link Content} the
- * dialect produces; a plain {@code text} chunk becomes a {@link TextContent}; any other chunk type
- * becomes a {@link ProviderContent}, all in their original order.
+ * <p>Some OpenAI-compatible endpoints send {@code content} as an array of typed chunks instead of a
+ * plain string. Whether {@code content} is a plain string or a chunked array is detected from the
+ * raw JSON shape of the field itself -- not from a caller-supplied flag -- so it works uniformly
+ * regardless of provider; what to do with a given chunk's own {@code type} is delegated to the
+ * injected {@link OpenAiCompletionsContentDialect} (see {@link #mapChunkedContent}): a chunk type
+ * the dialect recognizes becomes whatever domain {@link Content} the dialect produces for this
+ * converter's configured {@code providerId}; a plain {@code text} chunk becomes a {@link
+ * TextContent}; any other chunk type becomes a {@link ProviderContent}, all in their original
+ * order.
  *
  * <p>A refusal (see {@link #hasRefusal}) or a {@code content_filter} finish reason throws {@link
  * ContentFilteredException} instead of returning a result, carrying the assistant message and
@@ -188,16 +186,14 @@ public class OpenAiCompletionsResponseConverter {
   }
 
   /**
-   * Unpacks a chunked {@code content} array into domain {@link Content}, one entry per chunk, in
-   * original order: a chunk the injected {@link OpenAiCompletionsContentDialect} recognizes (e.g.
-   * Mistral's {@code thinking} chunk) becomes whatever domain {@link Content} it produces; a plain
-   * {@code text} chunk becomes a {@link TextContent}; any other chunk type (this endpoint's own
-   * {@code ContentChunk} union additionally allows {@code reference}/{@code image_url}/{@code
-   * document_url}/{@code file}/{@code input_audio}, e.g. a citation from a
-   * web-search-tool-augmented answer) has no provider-neutral representation and is preserved
-   * losslessly as {@link ProviderContent} instead -- mirrors the custom-tool-call handling in
-   * {@link #toToolCall} -- so nothing is silently dropped from conversation history even if this
-   * connector can't otherwise act on it.
+   * Unpacks a chunked {@code content} array into domain {@link Content}, at most one entry per
+   * chunk, in original order: a chunk the injected {@link OpenAiCompletionsContentDialect}
+   * recognizes becomes whatever domain {@link Content} it produces; a plain {@code text} chunk with
+   * non-blank text becomes a {@link TextContent}; any other chunk type (e.g. {@code
+   * reference}/{@code image_url}/{@code document_url}/{@code file}/{@code input_audio}, such as a
+   * citation from a web-search-tool-augmented answer) has no provider-neutral representation and is
+   * preserved losslessly as {@link ProviderContent} instead, so nothing is silently dropped from
+   * conversation history even if this connector can't otherwise act on it.
    */
   private void mapChunkedContent(List<JsonValue> chunks, List<Content> content) {
     for (final JsonValue chunkValue : chunks) {

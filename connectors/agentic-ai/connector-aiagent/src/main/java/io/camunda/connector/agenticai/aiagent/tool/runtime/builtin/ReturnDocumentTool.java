@@ -25,12 +25,10 @@ import org.jspecify.annotations.Nullable;
  * document for the final response of the agent under a key the process can find it by. It takes a
  * document, so it is offered to every agent instance with the documents feature.
  *
- * <p>A valid call answers with the text {@code Returned the document under the key 'k'.} and asks
- * the agent to select the document for the response documents under its key ({@link
- * ToolCallEffect#selectResponseDocument}); a call with a key that is already used replaces that
- * selection in place. The selections stay in the agent context for the lifetime of the agent
- * instance, and every response without tool calls returns all of them. An invalid key or a document
- * the agent does not know is answered with an error result, which selects nothing.
+ * <p>A call with a valid key and a document returns the text {@code Returned the document under the
+ * key 'k'.} with the effect {@link ToolCallEffect#selectResponseDocument} for the key, the document
+ * and the description. A call with an invalid key or without a document returns an error result
+ * without an effect.
  */
 public final class ReturnDocumentTool implements RuntimeTool {
 

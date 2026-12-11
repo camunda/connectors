@@ -17,8 +17,8 @@ import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
 
 /**
- * Provides HTTP clients for AWS SDK based clients (e.g. Bedrock, Bedrock AgentCore) that route
- * their requests through the configured HTTP proxy.
+ * Provides HTTP clients for AWS SDK based clients that route their requests through the configured
+ * HTTP proxy.
  */
 public class AwsSdkHttpProxySupport {
   private static final Logger LOG = LoggerFactory.getLogger(AwsSdkHttpProxySupport.class);
@@ -72,7 +72,7 @@ public class AwsSdkHttpProxySupport {
   /**
    * Async equivalent of {@link #httpClientBuilder(URI)} for AWS SDK clients backed by the Netty
    * HTTP transport (required for streaming operations, which the synchronous Apache-based client
-   * above cannot serve — e.g. {@code BedrockRuntimeAsyncClient.converseStream}).
+   * cannot serve).
    */
   public NettyNioAsyncHttpClient.Builder asyncHttpClientBuilder(@Nullable URI endpointOverride) {
     String schemeName =
@@ -82,12 +82,8 @@ public class AwsSdkHttpProxySupport {
   }
 
   /**
-   * Mechanical port of {@link #awsProxyConfiguration(String)}: {@link
-   * software.amazon.awssdk.http.nio.netty.ProxyConfiguration.Builder} is field-for-field identical
-   * to the Apache {@code ProxyConfiguration.Builder} above ({@code host}, {@code port}, {@code
-   * scheme}, {@code nonProxyHosts}, {@code username}, {@code password}, {@code
-   * useSystemPropertyValues}), except that host and port are set independently rather than via a
-   * single proxy endpoint URI.
+   * Returns the same proxy settings as {@link #awsProxyConfiguration(String)} for the Netty-based
+   * async AWS SDK HTTP client: host, port, scheme, non-proxy hosts and credentials.
    */
   software.amazon.awssdk.http.nio.netty.ProxyConfiguration awsAsyncProxyConfiguration(
       String schemeName) {

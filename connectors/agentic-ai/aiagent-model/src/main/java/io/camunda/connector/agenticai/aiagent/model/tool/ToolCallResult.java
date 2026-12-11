@@ -22,11 +22,9 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The transient tool-return DTO: the shape a completed BPMN element hands back to the agent, with
- * an untyped {@code content} (whatever object the tool produced). Contrast with {@link
- * ToolCallResultContent}, the persisted element type this is lifted into via {@link
- * ToolCallResultContent#from(ToolCallResult)}, which carries a structured {@code List<Content>}
- * instead.
+ * A tool call result with an untyped {@code content}: any object that the tool produced. {@link
+ * ToolCallResultContent#from(ToolCallResult)} converts it into a result with a structured {@code
+ * List<Content>}.
  *
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
  * toolCallError}, only when it is true. The property {@link #PROPERTY_INTERRUPTED} marks a result

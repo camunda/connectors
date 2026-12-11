@@ -105,8 +105,8 @@ public class OpenAiResponsesRequestConverter {
   }
 
   /**
-   * This converter only handles the {@code responses} API family; routing a {@code completions}
-   * family configuration here is a caller/family-dispatch bug, not a user-facing configuration
+   * Throws an {@link IllegalArgumentException} when the connection is configured for another API
+   * family than {@code responses}. That is a programming error, not a user-facing configuration
    * error, hence the unchecked exception rather than a {@code ConnectorException}. {@code
    * responses} itself is optional -- every one of its own fields is optional, so a modeler leaving
    * all of them unset means the object is absent entirely, not present-with-nulls.
@@ -248,8 +248,7 @@ public class OpenAiResponsesRequestConverter {
    * Builds the assistant-role input item: a {@link ResponseOutputMessage} with one {@code
    * output_text} part per {@link Content} block. {@link DocumentContent}/{@link ObjectContent}
    * become an {@code output_text} part carrying their JSON serialization, since that part type
-   * carries text only. Refusals never reach here -- the response converter turns them into a thrown
-   * exception, not assistant content.
+   * carries text only.
    */
   private ResponseInputItem assistantContentInputItem(
       AssistantMessage assistant, List<Content> plainContent) {
@@ -265,8 +264,8 @@ public class OpenAiResponsesRequestConverter {
   }
 
   /**
-   * The {@code phase} the response converter recorded for the answer text; empty for unphased and
-   * foreign-provider history so no phase is sent for it.
+   * The {@code phase} in the {@code openai} metadata of the message; empty when there is none, so
+   * no phase is sent.
    */
   private Optional<ResponseOutputMessage.Phase> assistantPhase(AssistantMessage assistant) {
     final Map<String, Object> metadata = assistant.metadata();
@@ -295,14 +294,10 @@ public class OpenAiResponsesRequestConverter {
   }
 
   /**
-   * The {@code id} to replay an assistant message under. A genuine Responses-origin turn's {@link
-   * AssistantMessage#messageId()} is the {@code msg_*} output-item id {@code
-   * OpenAiResponsesResponseConverter} captured from the real response, so it is passed through
-   * verbatim. Any other value -- absent (e.g. v1 LangChain4j-sourced history, a legacy record) or
-   * foreign-namespaced (e.g. Completions' {@code chatcmpl_*}, or another provider's own id scheme
-   * after a family/provider switch) -- is rejected by the API ({@code "Expected an ID that begins
-   * with msg"}), so a fresh {@code msg_}-namespaced id is synthesized instead; {@code id} is
-   * required to build a {@link ResponseOutputMessage} at all, so replay can't simply omit it here.
+   * The {@code id} to replay an assistant message under: {@link AssistantMessage#messageId()} when
+   * it starts with {@code msg_}, otherwise a fresh {@code msg_}-namespaced id. The API rejects any
+   * other value ({@code "Expected an ID that begins with msg"}), and {@code id} is required to
+   * build a {@link ResponseOutputMessage} at all, so replay can't simply omit it here.
    */
   private String assistantMessageId(AssistantMessage assistant) {
     final String messageId = assistant.messageId();
@@ -313,9 +308,10 @@ public class OpenAiResponsesRequestConverter {
 
   /**
    * Reconstructs the reasoning item's {@code summary} field from {@link ReasoningContent#text()}
-   * when the response side stripped it during extraction. If {@code payload} already carries a
-   * {@code summary}, it is replayed verbatim instead. Returns the payload unchanged when {@code
-   * text()} is absent.
+   * when {@code payload} carries no {@code summary}. If {@code payload} already carries a {@code
+   * summary}, it is replayed verbatim instead. Returns the payload unchanged when {@code text()} is
+   * absent. Throws an {@link IllegalStateException} when {@code text()} is present and {@code
+   * payload} is not a map.
    */
   private Object mergeReasoningText(ReasoningContent reasoning) {
     if (reasoning.text() == null) {

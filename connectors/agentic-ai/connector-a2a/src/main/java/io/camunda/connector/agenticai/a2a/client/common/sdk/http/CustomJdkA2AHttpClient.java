@@ -38,8 +38,7 @@ import org.jspecify.annotations.Nullable;
  * client communications.
  *
  * <p>The redirect policy comes from the {@link HttpClient} that the caller passes in. This class
- * does not set or check it. {@link A2aHttpClientFactory} creates the {@link HttpClient} with {@link
- * HttpClient.Redirect#NEVER}.
+ * does not set or check it.
  *
  * <p>Original source: <a
  * href="https://github.com/a2aproject/a2a-java/blob/main/http-client/src/main/java/io/a2a/client/http/JdkA2AHttpClient.java">JdkA2AHttpClient.java</a>
