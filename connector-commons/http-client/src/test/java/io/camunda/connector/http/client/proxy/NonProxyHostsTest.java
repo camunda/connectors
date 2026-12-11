@@ -108,17 +108,7 @@ public class NonProxyHostsTest {
   void shouldReturnRegexPatternsFromSystemProperty() {
     System.setProperty("http.nonProxyHosts", "localhost|*.example.com");
     assertThat(NonProxyHosts.getNonProxyHostRegexPatterns())
-<<<<<<< HEAD
-        .containsExactly("localhost|.*.example.com");
-=======
-        .containsExactly(
-            "(?i)"
-                + Pattern.quote("localhost")
-                + "|"
-                + Pattern.quote("")
-                + ".*"
-                + Pattern.quote(".example.com"));
->>>>>>> 95e533f (fix(http-client): match non-proxy host regex patterns ignoring case (#11383))
+        .containsExactly("(?i)localhost|.*.example.com");
   }
 
   @Test
@@ -126,12 +116,7 @@ public class NonProxyHostsTest {
     System.setProperty("http.nonProxyHosts", "localhost");
     environmentVariables.set("CONNECTOR_HTTP_NON_PROXY_HOSTS", "*.example.com");
     assertThat(NonProxyHosts.getNonProxyHostRegexPatterns())
-<<<<<<< HEAD
-        .containsExactlyInAnyOrder("localhost", ".*.example.com");
-=======
-        .containsExactlyInAnyOrder(
-            "(?i)" + Pattern.quote("localhost"),
-            "(?i)" + Pattern.quote("") + ".*" + Pattern.quote(".example.com"));
+        .containsExactlyInAnyOrder("(?i)localhost", "(?i).*.example.com");
   }
 
   @ParameterizedTest
@@ -147,7 +132,6 @@ public class NonProxyHostsTest {
     assertThat(NonProxyHosts.getNonProxyHostRegexPatterns())
         .singleElement()
         .satisfies(regex -> assertThat(hostname.matches(regex)).isEqualTo(expectedMatch));
->>>>>>> 95e533f (fix(http-client): match non-proxy host regex patterns ignoring case (#11383))
   }
 
   @Test
