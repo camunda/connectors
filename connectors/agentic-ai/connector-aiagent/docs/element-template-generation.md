@@ -15,8 +15,7 @@ the generated JSON.
 
 [`../bin/inject-update-paths.groovy`](../bin/inject-update-paths.groovy) adds the shared v1-to-v2
 `updatePaths` declaration to all four v2 templates, using each variant's matching v1 template ID.
-It also keeps document references off when upgrading v2 templates from before version 5. The existing
-`metadata.migratesFrom` recipes remain for c8ctl until
+The existing `metadata.migratesFrom` recipes remain for c8ctl until
 [camunda/c8ctl#775](https://github.com/camunda/c8ctl/issues/775) provides a released shared-engine
 integration and a migration plan for their additional rules. During this transition the two engines
 can produce different results; in particular, the legacy recipes enable prompt caching.

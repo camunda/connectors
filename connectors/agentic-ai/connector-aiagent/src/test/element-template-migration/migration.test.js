@@ -203,7 +203,7 @@ for (const [variant, sourceFile, targetFile, oldJob, newJob, subprocess] of vari
       assert.equal(result.update, 'migration');
       assert.equal(result.jobType, newJob);
       assert.equal(result.templateId, target.id);
-      for (const [key, value] of Object.entries({ ...expected, ...shared, 'data.documents.references': '=false' })) {
+      for (const [key, value] of Object.entries({ ...expected, ...shared, 'data.documents.references': '=true' })) {
         assert.equal(result.inputs[key], value, key);
       }
       if (provider === 'Vertex AI') {
@@ -390,7 +390,7 @@ test('requires a FEEL string correction for the literal prompt in the 8.9 Task f
   assert.match(result.changes.join(' '), /older Task prompt.*FEEL string/);
 });
 
-test('keeps document references off when updating v2 before version 5', async () => {
+test('turns document references on when updating v2 before version 5', async () => {
   const source = await readTemplate('versioned/agenticai-ai-agent-task.v2-1.json');
   const target = await readTemplate('agenticai-ai-agent-task.v2.json');
   const result = await page.evaluate(
@@ -401,11 +401,11 @@ test('keeps document references off when updating v2 before version 5', async ()
     }
   );
   assert.equal(result.update, 'update');
-  assert.equal(result.inputs['data.documents.references'], '=false');
+  assert.equal(result.inputs['data.documents.references'], '=true');
 });
 
 for (const value of ['=true', '=false']) {
-  test(`preserves the version 5 document reference choice ${value}`, async () => {
+  test(`sets document references to true when updating from version 5 with ${value}`, async () => {
     const source = await readTemplate('versioned/agenticai-ai-agent-task.v2-5.json');
     const target = await readTemplate('agenticai-ai-agent-task.v2.json');
     const result = await page.evaluate(
@@ -418,7 +418,7 @@ for (const value of ['=true', '=false']) {
         templates: [source, target]
       }
     );
-    assert.equal(result.inputs['data.documents.references'], value);
+    assert.equal(result.inputs['data.documents.references'], '=true');
   });
 }
 

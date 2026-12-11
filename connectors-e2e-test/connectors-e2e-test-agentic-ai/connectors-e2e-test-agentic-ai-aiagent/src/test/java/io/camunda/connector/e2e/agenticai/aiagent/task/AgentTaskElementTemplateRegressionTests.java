@@ -55,7 +55,7 @@ public class AgentTaskElementTemplateRegressionTests extends BaseAgentTaskTest {
 
   @ParameterizedTest
   @CsvSource({
-    "ai-agent-task-migrated-v1-to-v2.bpmn, false",
+    "ai-agent-task-migrated-v1-to-v2.bpmn, true",
     "ai-agent-task-8.11.0.bpmn, true",
     "ai-agent-task-8.10.0.bpmn, false",
     "ai-agent-task-8.9.0.bpmn, false",

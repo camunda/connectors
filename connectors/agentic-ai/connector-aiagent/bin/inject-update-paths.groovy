@@ -20,7 +20,6 @@ map('provider.type', 'provider.openai.backend.type', [
 map('provider.type', 'provider.googleGemini.backend.type', ['*': 'google-vertex-ai'])
 map('provider.type', 'provider.anthropic.model.parameters.promptCaching.enabled', ['*': '=false'])
 map('provider.type', 'provider.bedrock.model.parameters.promptCaching.enabled', ['*': '=false'])
-map('provider.type', 'data.documents.references', ['*': '=false'])
 map('provider.anthropic.endpoint', 'provider.anthropic.backend.type', ['*': 'custom'])
 move('provider.anthropic.endpoint', 'provider.anthropic.backend.custom.endpoint')
 move('provider.anthropic.authentication.apiKey', 'provider.anthropic.backend.anthropic.apiKey')
@@ -91,10 +90,6 @@ templates.each { path, sourceId, oldJobType, newJobType ->
             message: 'Migration to the AI Agent v2 template is available.',
             changes: changes,
             hints: pathHints
-        ],
-        [
-            beforeVersion: 5,
-            hints: [[from: input('provider.type'), to: input('data.documents.references'), values: ['*': '=false']]]
         ]
     ])
     T.writeJson(file, template)

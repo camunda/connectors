@@ -2325,7 +2325,7 @@
         "type" : "simple"
       } ]
     },
-    "tooltip" : "Custom API endpoint for non-standard deployments. Leave empty to use the default Vertex AI endpoint for the specified region.",
+    "tooltip" : "Custom API endpoint for non-standard deployments. Overrides the default Vertex AI endpoint for the specified region.",
     "type" : "String"
   }, {
     "id" : "provider.googleGemini.backend.googleVertexAi.authentication.type",

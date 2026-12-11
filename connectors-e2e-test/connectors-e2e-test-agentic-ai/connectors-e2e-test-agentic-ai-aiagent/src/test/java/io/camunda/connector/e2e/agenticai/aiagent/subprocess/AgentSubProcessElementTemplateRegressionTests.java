@@ -54,7 +54,7 @@ public class AgentSubProcessElementTemplateRegressionTests extends BaseAgentSubP
 
   @ParameterizedTest
   @CsvSource({
-    "ai-agent-process-migrated-v1-to-v2.bpmn, false",
+    "ai-agent-process-migrated-v1-to-v2.bpmn, true",
     "ai-agent-process-8.11.0.bpmn, true",
     "ai-agent-process-8.10.0.bpmn, false",
     "ai-agent-process-8.9.0.bpmn, false",
