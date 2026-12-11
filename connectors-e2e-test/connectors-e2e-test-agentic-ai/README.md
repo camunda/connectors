@@ -70,9 +70,9 @@ workflow for new credential wiring.
 
 **Temporary pause:** The Vertex native, full Bedrock document, and mixed-provider bundle rows remain
 omitted from the pull request matrix while credentials and model access are restored. A separate
-Bedrock IAM document-tool-result row runs only the `document-tool-results` tests with the AWS IAM
-access and secret keys. It does not run the Bedrock API-key or Mantle rows, multimodal user-document
-tests, or bundle tests. OpenAI native, OpenAI documents, and Bedrock native remain enabled under the
+Bedrock document-tool-result row runs the `document-tool-results` tests with AWS IAM credentials
+and Bedrock Mantle API-key credentials. It does not run multimodal user-document tests or bundle
+tests. OpenAI native, OpenAI documents, and Bedrock native remain enabled under the
 existing authorization checks. The bundle job in
 [`MERGE_QUEUE_HELM_TEST.yaml`](../../.github/workflows/MERGE_QUEUE_HELM_TEST.yaml) is also skipped.
 Credential restoration and model access are tracked in

@@ -184,6 +184,27 @@ class RealProviderSelectionTest {
   }
 
   @Test
+  void shouldSelectIamAndMantleBedrockDocumentProvidersWhenCredentialsAreAvailable() {
+    environment
+        .set("AWS_BEDROCK_ACCESS_KEY", "key")
+        .set("AWS_BEDROCK_SECRET_KEY", "secret")
+        .set("ANTHROPIC_BEDROCK_API_KEY", "key")
+        .set("REAL_LLM_PROVIDER_GROUP", "bedrock")
+        .set("REQUIRE_NATIVE_LLM_PROVIDER", "true");
+
+    assertThat(DocumentToolCallResultsIT.providers())
+        .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
+        .containsExactly(
+            "anthropic-bedrock-mantle-v2/claude-sonnet-5",
+            "anthropic-bedrock-mantle-v2/claude-haiku-4-5",
+            "bedrock-v1/global.anthropic.claude-sonnet-5-5",
+            "bedrock-v1/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+            "bedrock-converse-v2/global.anthropic.claude-sonnet-5-5",
+            "bedrock-converse-v2/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+            "bedrock-converse-v2/eu.amazon.nova-2-lite-v1:0");
+  }
+
+  @Test
   void shouldSelectOpenRouterDocumentProvidersOnlyWhenGroupIsOpenRouter() {
     environment.set("OPENROUTER_API_KEY", "key").set("REAL_LLM_PROVIDER_GROUP", "openrouter");
 

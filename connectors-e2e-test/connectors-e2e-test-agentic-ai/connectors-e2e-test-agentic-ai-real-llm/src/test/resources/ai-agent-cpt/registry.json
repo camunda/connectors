@@ -82,14 +82,14 @@
       "ci": true
     },
     {
-      "id": "bedrock-iam-documents",
-      "name": "Bedrock IAM document tool-result CPT",
+      "id": "bedrock-document-tools",
+      "name": "Bedrock document tool-result CPT",
       "providerGroup": "bedrock",
       "groups": ["document-tool-results"],
       "testClasses": "",
       "buildBundle": false,
       "mavenProjects": "connectors-e2e-test/connectors-e2e-test-agentic-ai/connectors-e2e-test-agentic-ai-real-llm",
-      "credentialProfiles": ["bedrock-documents"],
+      "credentialProfiles": ["bedrock-provider", "bedrock-documents"],
       "ci": true
     },
     {

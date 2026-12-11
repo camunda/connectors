@@ -41,13 +41,15 @@ class ValidateRegistryTest(unittest.TestCase):
             row["groups"],
         )
 
-    def test_bedrock_iam_document_row_selects_only_tool_result_tests(self):
+    def test_bedrock_document_row_selects_only_tool_result_tests(self):
         matrix = validate_registry.render_ci_matrix(self.registry["rows"])
-        row = next(row for row in matrix if row["id"] == "bedrock-iam-documents")
+        row = next(row for row in matrix if row["id"] == "bedrock-document-tools")
 
         self.assertEqual("bedrock", row["provider-group"])
         self.assertEqual("document-tool-results", row["groups"])
-        self.assertEqual(["bedrock-documents"], row["credential-profiles"])
+        self.assertEqual(
+            ["bedrock-provider", "bedrock-documents"], row["credential-profiles"]
+        )
 
     def test_rejects_empty_ci_matrix(self):
         for row in self.registry["rows"]:
@@ -68,7 +70,7 @@ class ValidateRegistryTest(unittest.TestCase):
             [
                 "openai-native",
                 "bedrock-native",
-                "bedrock-iam-documents",
+                "bedrock-document-tools",
                 "openai-documents",
             ],
             [row["id"] for row in matrix],
@@ -84,7 +86,7 @@ class ValidateRegistryTest(unittest.TestCase):
                 "openai-native",
                 "vertex-native",
                 "bedrock-native",
-                "bedrock-iam-documents",
+                "bedrock-document-tools",
                 "openai-documents",
                 "bedrock-documents",
             ],
