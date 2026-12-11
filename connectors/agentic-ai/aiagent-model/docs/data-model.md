@@ -122,11 +122,11 @@ flag. It is stored as the top-level key `toolCallError` of the result, written o
 in-process, Camunda document and AWS AgentCore stores keep it, and an older result without it reads as not flagged.
 A JSON boolean, an integer (`true` when not zero) and the strings `true` and `false` (in lower, title or upper case,
 after trimming) read as a flag, and `null` reads as not flagged. Any other value, such as an object, a decimal
-number or the string `"boom"`, stays in `properties` under `toolCallError` and is written back as it was. A `toolCallError` value that reads as a flag is removed from `properties` and flags the result only when it reads as true. A flagged
-result has no `toolCallError` entry in `properties`. A built result applies the same reading to a `toolCallError` entry
-of its `properties`, so it equals the result read back from its own JSON. See
-[ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md) and
-[ADR 026](../../docs/adr/026-keep-non-boolean-tool-call-error-values.md).
+number or the string `"boom"`, is dropped with a warning that names the id and name of the result. A built result
+reads a `toolCallError` entry of its `properties` the same way, so no result has a `toolCallError` entry in
+`properties`. A tool call result that 8.10 stored is never flagged: its `toolCallError` is dropped on read (see the
+schema versions below). See [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md) and
+[ADR 026](../../docs/adr/026-drop-tool-call-error-values-that-are-no-flag.md).
 
 The sealed `Content` model gained two additive members alongside the existing `TextContent` /
 `DocumentContent` / `ObjectContent`:
@@ -183,7 +183,9 @@ current shape, so a conversation touched again after upgrading is migrated forwa
 Version 2 adds `AgentContext.features`, `AgentContext.documents` and `AgentContext.responseDocuments`, and the `kind`
 and `rejection` of a `ToolCall`. A version 1 root loads
 unchanged, because each of them binds to its empty value when it is missing. Every root migrates step by step: unversioned
-to 1 lifts the tool call result content, 1 to 2 changes nothing. A runtime that supports a lower version rejects a root
+to 1 lifts the tool call result content, 1 to 2 drops the `toolCallError` key of each stored tool call result, because a
+runtime without the tool call error flag wrote it. An AWS AgentCore blob of tool call results has version 2, and a blob of
+version 1 drops the same key on each load, because the store reads its events again and never rewrites them. A runtime that supports a lower version rejects a root
 with a higher one, so it fails on state that a newer connector wrote and never rewrites it.
 
 ## Message Identity
