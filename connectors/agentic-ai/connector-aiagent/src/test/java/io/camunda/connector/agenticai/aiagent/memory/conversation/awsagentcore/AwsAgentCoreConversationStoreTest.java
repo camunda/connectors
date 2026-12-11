@@ -14,6 +14,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMes
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -564,6 +565,37 @@ class AwsAgentCoreConversationStoreTest {
       assertThat(msg.results().get(0).content())
           .containsExactly(TextContent.textContent("tool output"));
     }
+  }
+
+  @Test
+  void loadsASessionWithToolCallResultsOfVersion1AndVersion2() {
+    final var agentContext = AgentContext.empty();
+    mockListEventsResponse(
+        List.of(
+            toolCallResultsEvent(1, "call_1", Instant.now().minusSeconds(20)),
+            toolCallResultsEvent(2, "call_2", Instant.now().minusSeconds(10))));
+
+    try (var session = store.createSession(executionContext, agentContext)) {
+      var loadResult = session.loadMessages(agentContext);
+
+      assertThat(loadResult.messages())
+          .map(message -> ((ToolCallResultMessage) message).results().getFirst())
+          .extracting(ToolCallResultContent::id, ToolCallResultContent::error)
+          .containsExactly(tuple("call_1", false), tuple("call_2", true));
+    }
+  }
+
+  private static Event toolCallResultsEvent(int version, String id, Instant timestamp) {
+    final String blobJson =
+        "{\"blobType\":\"camunda.toolCallResults\",\"version\":%d,\"results\":[{\"id\":\"%s\",\"name\":\"myTool\",\"content\":[{\"type\":\"text\",\"text\":\"tool output\"}],\"toolCallError\":true}]}"
+            .formatted(version, id);
+    return Event.builder()
+        .eventTimestamp(timestamp)
+        .payload(
+            List.of(
+                PayloadType.builder().blob(Document.fromString(blobJson)).build(),
+                metadataBlobPayload(Role.TOOL)))
+        .build();
   }
 
   @Test
