@@ -29,7 +29,7 @@
     "marketing"
   ],
   "id": "io.camunda.connectors.HubSpot.v1",
-  "version": 5,
+  "version": 6,
   "documentationRef": "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/hubspot/",
   "category": {
     "id": "connectors",
@@ -95,7 +95,6 @@
       "id": "serviceAuthenticationConfiguration",
       "label": "Authentication credential",
       "tooltip": "Choose a reusable HubSpot credential, or configure the one-time token below.",
-      "optional": true,
       "group": "authentication",
       "binding": {
         "name": "serviceAuthenticationConfiguration",
@@ -103,6 +102,16 @@
       },
       "type": "Configuration",
       "configurationTemplate": "io.camunda.connectors:hubspot-authentication:1"
+    },
+    {
+      "id": "authenticationConfiguration",
+      "value": "=null",
+      "group": "authentication",
+      "binding": {
+        "name": "authenticationConfiguration",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden"
     },
     {
       "id": "authentication.type",

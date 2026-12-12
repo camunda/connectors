@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name": "UiPath Outbound Connector",
   "id": "io.camunda.connectors.UIPath.v1",
-  "version": 8,
+  "version": 9,
   "engines": {
     "camunda": "^8.11"
   },
@@ -98,7 +98,6 @@
       "id": "serviceAuthenticationConfiguration",
       "label": "Authentication credential",
       "tooltip": "Choose a reusable UiPath credential, or configure the one-time authentication below.",
-      "optional": true,
       "group": "authentication",
       "binding": {
         "name": "serviceAuthenticationConfiguration",
@@ -106,6 +105,31 @@
       },
       "type": "Configuration",
       "configurationTemplate": "io.camunda.connectors:uipath-authentication:1"
+    },
+    {
+      "id": "authenticationConfiguration",
+      "value": "=null",
+      "group": "authentication",
+      "binding": {
+        "name": "authenticationConfiguration",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden"
+    },
+    {
+      "id": "urlWhenCredentialBound",
+      "value": "=null",
+      "group": "authentication",
+      "binding": {
+        "name": "url",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden",
+      "condition": {
+        "property": "serviceAuthenticationConfiguration",
+        "isEmpty": false,
+        "type": "simple"
+      }
     },
     {
       "label": "UiPath instance URL",
@@ -610,6 +634,21 @@
       }
     },
     {
+      "value": "=null",
+      "group": "input",
+      "binding": {
+        "name": "queryParameters",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden",
+      "condition": {
+        "property": "operationType",
+        "oneOf": [
+          "addQueueItem"
+        ]
+      }
+    },
+    {
       "label": "Connection timeout",
       "tooltip": "Sets the timeout in seconds to establish a connection or 0 for an infinite timeout.",
       "group": "errors",
@@ -738,7 +777,7 @@
       "id": "version",
       "label": "Version",
       "description": "Version of the element template",
-      "value": "8",
+      "value": "9",
       "group": "connector",
       "binding": {
         "key": "elementTemplateVersion",
