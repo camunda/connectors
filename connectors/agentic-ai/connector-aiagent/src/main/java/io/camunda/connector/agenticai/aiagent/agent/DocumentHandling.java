@@ -11,6 +11,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
@@ -117,14 +118,18 @@ public sealed interface DocumentHandling
 
   /**
    * The snapshot the model is called with: the messages of the window with their documents as the
-   * model reads them.
+   * model reads them, checked against {@code capabilities}.
    *
    * @param agentContext the agent context with the documents of the window registered
    * @param documentFactory the document factory of the job, which restores the documents in the
    *     document store of the physical tenant of the job
+   * @param capabilities the document content capabilities declared by the chat model provider
    */
   ConversationSnapshot forModel(
-      ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory);
+      ConversationSnapshot window,
+      AgentContext agentContext,
+      DocumentFactory documentFactory,
+      DocumentContentCapabilities capabilities);
 
   /**
    * The history view of the results that arrived in a job that ends in a deferred completion: the

@@ -19,11 +19,13 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException.PartialResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.document.DocumentToContentConverterImpl;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.jsonschema.JsonSchemaConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.tool.ToolSpecificationConverter;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetricsTokenUsageBuilder;
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason.UnknownStopReason;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
@@ -126,6 +128,11 @@ public class LangChain4JChatModel implements ChatModel {
     return AgentMetrics.TokenUsage.builder()
         .inputTokenCount(usage.inputTokenCount() != null ? usage.inputTokenCount() : 0)
         .outputTokenCount(usage.outputTokenCount() != null ? usage.outputTokenCount() : 0);
+  }
+
+  @Override
+  public DocumentContentCapabilities documentContentCapabilities() {
+    return DocumentToContentConverterImpl.DOCUMENT_CONTENT_CAPABILITIES;
   }
 
   @Override

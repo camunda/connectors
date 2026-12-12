@@ -58,7 +58,7 @@ public final class DocumentFlowAssertions {
   private static final int UPLOAD = 3;
 
   /** The text of the result of {@code c8__load_document}, before the handle of the document. */
-  private static final String LOAD_RESULT_TEXT = "The content of the document follows.";
+  private static final String LOAD_RESULT_TEXT = "Requested the content of the document.";
 
   private DocumentFlowAssertions() {}
 

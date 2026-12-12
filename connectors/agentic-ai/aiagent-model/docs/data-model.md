@@ -77,7 +77,8 @@ A type of the agent document registry carries the `AgentDocument` prefix: the en
 entries, and a failure about an entry (`AgentDocument`, `AgentDocumentId`, `AgentDocumentOrigin`, `AgentDocumentHandle`,
 `AgentDocumentMarker`, `AgentDocuments`, `AgentDocumentIdCollisionException`). A
 type for any document of the SDK or for a setting of the instance and its behavior keeps the `Document` prefix
-(`DocumentContent`, `DocumentHandling`, `DocumentDelivery`). A class that does work is named by its task (`DocumentExpander`,
+(`DocumentContent`, `DocumentContentCapabilities`, `DocumentContentDecision`, `DocumentContentKind`, `DocumentHandling`,
+`DocumentDelivery`). A class that does work is named by its task (`DocumentExpander`,
 `DocumentRestorer`, `DocumentMarkerCodec`). The literal that escapes an object with a reserved `type`
 (`ReservedTypeLiteral`) is named by what it holds, not by the registry. The word "handle" is the JSON
 object the model reads (`AgentDocumentHandle`), never the SDK `DocumentReference`.

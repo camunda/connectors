@@ -26,6 +26,9 @@ does not depend on Spring.
 - `ConversationContext`: the pointer to the stored conversation. `ConversationContextSubtypes` registers
   custom subtypes.
 - `ChatModelConfiguration`: the provider and model that a chat model factory selects on.
+- `DocumentContentCapabilities`, `DocumentContentKind` and `DocumentContentDecision`: the content types and per-kind
+  byte size limits a chat model reads, and the pure metadata-based admission decision run before expanding document
+  content for the model.
 
 ## Docs
 

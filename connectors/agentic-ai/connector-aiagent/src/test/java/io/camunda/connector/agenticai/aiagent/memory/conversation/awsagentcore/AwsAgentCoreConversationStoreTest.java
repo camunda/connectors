@@ -33,6 +33,7 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
@@ -986,7 +987,8 @@ class AwsAgentCoreConversationStoreTest {
             .forModel(
                 conversation.window(20),
                 conversation.persistedContext(),
-                TestDocuments.documentFactory())
+                TestDocuments.documentFactory(),
+                DocumentContentCapabilities.defaults())
             .messages();
 
     assertThat(windowed.get(0))

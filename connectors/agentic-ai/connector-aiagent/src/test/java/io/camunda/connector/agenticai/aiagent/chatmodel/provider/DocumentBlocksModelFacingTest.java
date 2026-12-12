@@ -37,6 +37,7 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -136,7 +137,8 @@ class DocumentBlocksModelFacingTest {
         .forModel(
             conversation.window(100),
             conversation.persistedContext(),
-            TestDocuments.documentFactory())
+            TestDocuments.documentFactory(),
+            DocumentContentCapabilities.defaults())
         .messages();
   }
 

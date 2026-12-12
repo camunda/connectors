@@ -8,34 +8,20 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
 
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentKind;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.error.ConnectorException;
-import java.util.List;
 import java.util.Locale;
 import org.apache.hc.core5.http.ContentType;
 import org.jspecify.annotations.Nullable;
 
 /**
- * MIME-type primitives shared by every provider's document content-type classification: the parts
- * that are byte-identical everywhere. How a provider buckets a document from there - which native
- * block/part shape a MIME type maps to - differs per provider and stays in that provider's own
- * classifier.
+ * MIME-type primitives shared by native providers' document content-type handling. Classification
+ * delegates to {@link DocumentContentCapabilities} so the standard MIME-type rules have a single
+ * source of truth.
  */
 public final class DocumentMimeTypes {
-
-  private static final List<ContentType> IMAGE_CONTENT_TYPES =
-      List.of(
-          ContentType.IMAGE_JPEG,
-          ContentType.IMAGE_PNG,
-          ContentType.IMAGE_GIF,
-          ContentType.IMAGE_WEBP);
-
-  private static final List<ContentType> TEXT_CONTENT_TYPES =
-      List.of(
-          ContentType.APPLICATION_JSON,
-          ContentType.APPLICATION_XML,
-          ContentType.create("application/yaml"),
-          ContentType.create("application/x-yaml"));
 
   private DocumentMimeTypes() {}
 
@@ -66,34 +52,30 @@ public final class DocumentMimeTypes {
     }
   }
 
-  /**
-   * Whether {@code contentType} is one of the natively supported image formats. Matches via {@link
-   * ContentType#isSameMimeType}, so this is safe to call with a {@link ContentType} obtained any
-   * way, not just via {@link #parse}.
-   */
+  /** Whether {@code contentType} is one of the natively supported image formats. */
   public static boolean isImage(ContentType contentType) {
-    return IMAGE_CONTENT_TYPES.stream().anyMatch(contentType::isSameMimeType);
+    return DocumentContentCapabilities.defaults()
+        .classify(contentType.getMimeType())
+        .filter(DocumentContentKind.IMAGE::equals)
+        .isPresent();
   }
 
-  /**
-   * Whether {@code contentType} is PDF. Same {@link ContentType#isSameMimeType} matching as {@link
-   * #isImage}.
-   */
+  /** Whether {@code contentType} is PDF. */
   public static boolean isPdf(ContentType contentType) {
-    return contentType.isSameMimeType(ContentType.APPLICATION_PDF);
+    return DocumentContentCapabilities.defaults()
+        .classify(contentType.getMimeType())
+        .filter(DocumentContentKind.PDF::equals)
+        .isPresent();
   }
 
   /**
    * Whether {@code contentType} should be treated as text: {@code text/*}, JSON/XML/YAML, or a
-   * structured syntax suffix ({@code +json}/{@code +xml}/{@code +yaml}) that {@link
-   * ContentType#isSameMimeType} can't catch on its own.
+   * structured syntax suffix ({@code +json}/{@code +xml}/{@code +yaml}).
    */
   public static boolean isTextIsh(ContentType contentType) {
-    final var mime = contentType.getMimeType().toLowerCase(Locale.ROOT);
-    return mime.startsWith("text/")
-        || TEXT_CONTENT_TYPES.stream().anyMatch(contentType::isSameMimeType)
-        || mime.endsWith("+json")
-        || mime.endsWith("+xml")
-        || mime.endsWith("+yaml");
+    return DocumentContentCapabilities.defaults()
+        .classify(contentType.getMimeType())
+        .filter(DocumentContentKind.TEXT::equals)
+        .isPresent();
   }
 }

@@ -12,6 +12,9 @@ import static io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseC
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.DocumentMimeTypes;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities.MediaTypePattern;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentKind;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -32,7 +35,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.apache.hc.core5.http.ContentType;
 import org.jspecify.annotations.Nullable;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlock;
@@ -55,34 +57,77 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolResultContentBlo
  */
 public class BedrockConverseContentConverter {
 
-  private static final Map<ContentType, ImageFormat> IMAGE_FORMATS =
+  /** Bedrock Converse maximum image size in bytes (3.75 MiB). */
+  private static final long MAX_IMAGE_SIZE_BYTES = 3_932_160L;
+
+  /** Bedrock Converse maximum document size in bytes (4.5 MiB). */
+  private static final long MAX_DOCUMENT_SIZE_BYTES = 4_718_592L;
+
+  private static final Map<String, ImageFormat> IMAGE_FORMATS =
       Map.of(
-          ContentType.IMAGE_PNG, ImageFormat.PNG,
-          ContentType.IMAGE_JPEG, ImageFormat.JPEG,
-          ContentType.IMAGE_GIF, ImageFormat.GIF,
-          ContentType.IMAGE_WEBP, ImageFormat.WEBP);
+          "image/png", ImageFormat.PNG,
+          "image/jpeg", ImageFormat.JPEG,
+          "image/gif", ImageFormat.GIF,
+          "image/webp", ImageFormat.WEBP);
+
+  private static final Map<String, DocumentFormat> OFFICE_DOCUMENT_FORMATS =
+      Map.of(
+          "application/msword",
+          DocumentFormat.DOC,
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          DocumentFormat.DOCX,
+          "application/vnd.ms-excel",
+          DocumentFormat.XLS,
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          DocumentFormat.XLSX);
 
   /**
    * Content types with a native Bedrock {@link DocumentFormat}. These are sent as-is ({@code
    * source.bytes}) rather than downgraded to a text fallback.
    */
-  private static final Map<ContentType, DocumentFormat> NATIVE_DOCUMENT_FORMATS =
+  private static final Map<String, DocumentFormat> NATIVE_DOCUMENT_FORMATS =
       Map.ofEntries(
-          Map.entry(ContentType.APPLICATION_PDF, DocumentFormat.PDF),
-          Map.entry(ContentType.create("text/csv"), DocumentFormat.CSV),
-          Map.entry(ContentType.create("application/msword"), DocumentFormat.DOC),
+          Map.entry("application/pdf", DocumentFormat.PDF),
+          Map.entry("text/csv", DocumentFormat.CSV),
+          Map.entry("application/msword", DocumentFormat.DOC),
           Map.entry(
-              ContentType.create(
-                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
               DocumentFormat.DOCX),
-          Map.entry(ContentType.create("application/vnd.ms-excel"), DocumentFormat.XLS),
+          Map.entry("application/vnd.ms-excel", DocumentFormat.XLS),
           Map.entry(
-              ContentType.create(
-                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
               DocumentFormat.XLSX),
-          Map.entry(ContentType.TEXT_HTML, DocumentFormat.HTML),
-          Map.entry(ContentType.TEXT_PLAIN, DocumentFormat.TXT),
-          Map.entry(ContentType.create("text/markdown"), DocumentFormat.MD));
+          Map.entry("text/html", DocumentFormat.HTML),
+          Map.entry("text/plain", DocumentFormat.TXT),
+          Map.entry("text/markdown", DocumentFormat.MD));
+
+  /**
+   * Document content capabilities for Bedrock Converse: 3.75 MiB for images and 4.5 MiB for PDF,
+   * Office, and text documents. Both {@link BedrockConverseChatModel#documentContentCapabilities()}
+   * and this converter's document classification read from this single declaration.
+   */
+  public static final DocumentContentCapabilities DOCUMENT_CONTENT_CAPABILITIES =
+      DocumentContentCapabilities.builder()
+          .allow(
+              DocumentContentKind.IMAGE,
+              MAX_IMAGE_SIZE_BYTES,
+              IMAGE_FORMATS.keySet().stream().sorted().map(MediaTypePattern::exact).toList())
+          .allow(
+              DocumentContentKind.PDF,
+              MAX_DOCUMENT_SIZE_BYTES,
+              DocumentContentCapabilities.STANDARD_PDF_MEDIA_TYPES)
+          .allow(
+              DocumentContentKind.OFFICE,
+              MAX_DOCUMENT_SIZE_BYTES,
+              OFFICE_DOCUMENT_FORMATS.keySet().stream()
+                  .sorted()
+                  .map(MediaTypePattern::exact)
+                  .toList())
+          .allow(
+              DocumentContentKind.TEXT,
+              MAX_DOCUMENT_SIZE_BYTES,
+              DocumentContentCapabilities.STANDARD_TEXT_MEDIA_TYPES)
+          .build();
 
   private static final HexFormat HEX_FORMAT = HexFormat.of();
 
@@ -150,36 +195,37 @@ public class BedrockConverseContentConverter {
   private ContentBlock documentContentBlock(DocumentContent doc) {
     final Document document = doc.document();
     final String rawContentType = DocumentMimeTypes.requireContentType(document);
-    final ContentType contentType = DocumentMimeTypes.parse(rawContentType);
-    return switch (classify(contentType)) {
-      case IMAGE ->
-          ContentBlock.fromImage(
-              ImageBlock.builder()
-                  .format(lookupContentType(IMAGE_FORMATS, Objects.requireNonNull(contentType)))
-                  .source(s -> s.bytes(SdkBytes.fromByteArray(document.asByteArray())))
-                  .build());
-      case DOCUMENT_NATIVE ->
-          ContentBlock.fromDocument(
-              DocumentBlock.builder()
-                  .format(
-                      lookupContentType(
-                          NATIVE_DOCUMENT_FORMATS, Objects.requireNonNull(contentType)))
-                  .name(bedrockDocumentName(document))
-                  .source(s -> s.bytes(SdkBytes.fromByteArray(document.asByteArray())))
-                  .build());
-      case TEXT_FALLBACK ->
-          ContentBlock.fromDocument(
-              DocumentBlock.builder()
-                  .format(DocumentFormat.TXT)
-                  .name(bedrockDocumentName(document))
-                  .source(s -> s.text(decodeUtf8(document)))
-                  .build());
-      case UNSUPPORTED ->
-          throw new ConnectorException(
-              ERROR_CODE_FAILED_MODEL_CALL,
-              "Unsupported content type '%s' for document with reference '%s'"
-                  .formatted(rawContentType, document.reference()));
-    };
+    final var kind = DOCUMENT_CONTENT_CAPABILITIES.classify(rawContentType).orElse(null);
+    if (kind == null) {
+      throw new ConnectorException(
+          ERROR_CODE_FAILED_MODEL_CALL,
+          "Unsupported content type '%s' for document with reference '%s'"
+              .formatted(rawContentType, document.reference()));
+    }
+    final String normalized =
+        Objects.requireNonNull(DocumentContentCapabilities.normalizeMimeType(rawContentType));
+    if (DocumentContentKind.IMAGE.equals(kind)) {
+      return ContentBlock.fromImage(
+          ImageBlock.builder()
+              .format(Objects.requireNonNull(IMAGE_FORMATS.get(normalized)))
+              .source(s -> s.bytes(SdkBytes.fromByteArray(document.asByteArray())))
+              .build());
+    }
+    final DocumentFormat nativeFormat = NATIVE_DOCUMENT_FORMATS.get(normalized);
+    if (nativeFormat != null) {
+      return ContentBlock.fromDocument(
+          DocumentBlock.builder()
+              .format(nativeFormat)
+              .name(bedrockDocumentName(document))
+              .source(s -> s.bytes(SdkBytes.fromByteArray(document.asByteArray())))
+              .build());
+    }
+    return ContentBlock.fromDocument(
+        DocumentBlock.builder()
+            .format(DocumentFormat.TXT)
+            .name(bedrockDocumentName(document))
+            .source(s -> s.text(decodeUtf8(document)))
+            .build());
   }
 
   /**
@@ -312,46 +358,5 @@ public class BedrockConverseContentConverter {
     } catch (JsonProcessingException e) {
       throw new IllegalStateException("Failed to serialize content to JSON", e);
     }
-  }
-
-  /**
-   * Coarse content-type buckets driving {@link #documentContentBlock(DocumentContent)}'s choice of
-   * Bedrock block shape. Unknown/blank/unparseable types map conservatively to {@link
-   * #UNSUPPORTED}, which fails the request.
-   */
-  private enum DocumentBlockKind {
-    IMAGE,
-    DOCUMENT_NATIVE,
-    TEXT_FALLBACK,
-    UNSUPPORTED
-  }
-
-  private static DocumentBlockKind classify(@Nullable ContentType contentType) {
-    if (contentType == null) {
-      return DocumentBlockKind.UNSUPPORTED;
-    }
-    if (DocumentMimeTypes.isImage(contentType)) {
-      return DocumentBlockKind.IMAGE;
-    }
-    if (lookupContentType(NATIVE_DOCUMENT_FORMATS, contentType) != null) {
-      return DocumentBlockKind.DOCUMENT_NATIVE;
-    }
-    if (DocumentMimeTypes.isTextIsh(contentType)) {
-      return DocumentBlockKind.TEXT_FALLBACK;
-    }
-    return DocumentBlockKind.UNSUPPORTED;
-  }
-
-  /**
-   * Looks a content type up in one of the format tables via {@link ContentType#isSameMimeType}
-   * rather than map equality, so parameters and casing on the incoming type don't cause a miss.
-   */
-  private static <T> @Nullable T lookupContentType(
-      Map<ContentType, T> formats, ContentType contentType) {
-    return formats.entrySet().stream()
-        .filter(entry -> contentType.isSameMimeType(entry.getKey()))
-        .map(Map.Entry::getValue)
-        .findFirst()
-        .orElse(null);
   }
 }

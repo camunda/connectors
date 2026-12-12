@@ -10,15 +10,21 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assista
 import static io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent.objectContent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicContentConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseContentConverter;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentKind;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -31,9 +37,17 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentCreationRequest;
+import io.camunda.connector.api.document.DocumentFactory;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentMetadataModel;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentReferenceModel;
+import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
+import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class DocumentExpanderTest {
@@ -70,7 +84,31 @@ class DocumentExpanderTest {
   }
 
   private List<Message> expand(AgentDocuments documents, Message... messages) {
-    return expander.expandMessages(List.of(messages), documents, TestDocuments.documentFactory());
+    return expander.expandMessages(
+        List.of(messages),
+        documents,
+        TestDocuments.documentFactory(),
+        DocumentContentCapabilities.defaults());
+  }
+
+  private static AgentDocument metadataOnlyDocument(
+      String id, String fileName, @Nullable String contentType, @Nullable Long size) {
+    final var reference =
+        new CamundaDocumentReferenceModel(
+            "in-memory",
+            id,
+            "hash",
+            new CamundaDocumentMetadataModel(contentType, null, size, fileName, null, null, null));
+    return new AgentDocument(AgentDocumentId.of(id), ORIGIN, reference);
+  }
+
+  private static Document createDocument(String content, String fileName, String contentType) {
+    return new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
+        .create(
+            DocumentCreationRequest.from(content.getBytes(StandardCharsets.UTF_8))
+                .contentType(contentType)
+                .fileName(fileName)
+                .build());
   }
 
   private static String json(Object value) {
@@ -326,7 +364,8 @@ class DocumentExpanderTest {
         expander.expand(
             snapshot,
             AgentContext.empty().withDocuments(documentsOf(document)),
-            TestDocuments.documentFactory());
+            TestDocuments.documentFactory(),
+            DocumentContentCapabilities.defaults());
 
     assertThat(((UserMessage) expanded.messages().getFirst()).content())
         .containsExactly(textContent(TestDocuments.handleText(document)));
@@ -343,5 +382,179 @@ class DocumentExpanderTest {
             AgentDocuments.empty(), UserMessage.builder().content(List.<Content>of(text)).build());
 
     assertThat(((UserMessage) expanded.getFirst()).content()).containsExactly((TextContent) text);
+  }
+
+  @Test
+  void rejectsUnsupportedContentTypeInUserPromptWithoutDownloadingDocument() {
+    final var zipDoc =
+        metadataOnlyDocument("doc_zip123456789", "archive.zip", "application/zip", 512L);
+    final var documents = AgentDocuments.of(List.of(zipDoc));
+    final var factory = mock(DocumentFactory.class);
+    final var prompt =
+        UserMessage.builder()
+            .content(
+                List.of(
+                    objectContent(
+                        new AgentDocumentMarker(zipDoc.id(), DocumentDelivery.CONTENT).toMap())))
+            .build();
+
+    final var expanded =
+        expander.expandMessages(
+            List.of(prompt), documents, factory, DocumentContentCapabilities.defaults());
+
+    verifyNoInteractions(factory);
+    assertThat(((UserMessage) expanded.getFirst()).content())
+        .containsExactly(
+            textContent(TestDocuments.handleText(documents, zipDoc.id())),
+            textContent(
+                "The content of this document was not included because the content type"
+                    + " 'application/zip' is not supported by the model provider. You can still"
+                    + " pass its handle to a tool."));
+  }
+
+  @Test
+  void rejectsUnsetContentTypeWithoutDownloadingDocument() {
+    final var untypedDoc = metadataOnlyDocument("doc_untyped12345", "unknown.bin", null, 128L);
+    final var documents = AgentDocuments.of(List.of(untypedDoc));
+    final var factory = mock(DocumentFactory.class);
+    final var prompt =
+        UserMessage.builder()
+            .content(
+                List.of(
+                    objectContent(
+                        new AgentDocumentMarker(untypedDoc.id(), DocumentDelivery.CONTENT)
+                            .toMap())))
+            .build();
+
+    final var expanded =
+        expander.expandMessages(
+            List.of(prompt), documents, factory, DocumentContentCapabilities.defaults());
+
+    verifyNoInteractions(factory);
+    assertThat(((UserMessage) expanded.getFirst()).content())
+        .containsExactly(
+            textContent(TestDocuments.handleText(documents, untypedDoc.id())),
+            textContent(
+                "The content of this document was not included because its content type is not set"
+                    + " and cannot be read by the model provider. You can still pass its handle to"
+                    + " a tool."));
+  }
+
+  @Test
+  void rejectsOversizedDocumentInDerivedToolResultMessageWithoutDownloading() {
+    final long oversized = DocumentContentCapabilities.DEFAULT_IMAGE_MAX_SIZE_BYTES + 1;
+    final var largeImage =
+        metadataOnlyDocument("doc_bigimg123456", "photo.png", "image/png", oversized);
+    final var documents = AgentDocuments.of(List.of(largeImage));
+    final var factory = mock(DocumentFactory.class);
+    final var toolResult =
+        resultMessage(
+            result(
+                "call-1",
+                textContent("Requested the content of the document."),
+                objectContent(
+                    new AgentDocumentMarker(largeImage.id(), DocumentDelivery.CONTENT).toMap())));
+
+    final var expanded =
+        expander.expandMessages(
+            List.of(toolResult), documents, factory, DocumentContentCapabilities.defaults());
+
+    verifyNoInteractions(factory);
+    assertThat(expanded).hasSize(2);
+    final var derived = (UserMessage) expanded.get(1);
+    assertThat(derived.content())
+        .containsExactly(
+            textContent(DERIVED_CONTENT_PREAMBLE),
+            textContent(TestDocuments.handleText(documents, largeImage.id())),
+            textContent(
+                ("The content of this document was not included because its size (%d bytes)"
+                        + " exceeds the limit (%d bytes) for image documents. You can still pass"
+                        + " its handle to a tool.")
+                    .formatted(
+                        oversized, DocumentContentCapabilities.DEFAULT_IMAGE_MAX_SIZE_BYTES)));
+  }
+
+  @Test
+  void operatorLimitsCanLowerProviderLimitsWithoutRaisingThem() {
+    final var customExpander =
+        new DocumentExpander(
+            codec, Map.of(DocumentContentKind.TEXT, 100L, DocumentContentKind.IMAGE, 100_000_000L));
+    final var tooLargeText =
+        metadataOnlyDocument("doc_text12345678", "notes.txt", "text/plain", 101L);
+    final var tooLargeImage =
+        metadataOnlyDocument(
+            "doc_img123456789",
+            "photo.png",
+            "image/png",
+            DocumentContentCapabilities.DEFAULT_IMAGE_MAX_SIZE_BYTES + 1);
+    final var documents = AgentDocuments.of(List.of(tooLargeText, tooLargeImage));
+    final var factory = mock(DocumentFactory.class);
+    final var prompt =
+        UserMessage.builder()
+            .content(
+                List.of(
+                    objectContent(
+                        new AgentDocumentMarker(tooLargeText.id(), DocumentDelivery.CONTENT)
+                            .toMap()),
+                    objectContent(
+                        new AgentDocumentMarker(tooLargeImage.id(), DocumentDelivery.CONTENT)
+                            .toMap())))
+            .build();
+
+    final var expanded =
+        customExpander.expandMessages(
+            List.of(prompt), documents, factory, DocumentContentCapabilities.defaults());
+
+    verifyNoInteractions(factory);
+    assertThat(((UserMessage) expanded.getFirst()).content())
+        .containsExactly(
+            textContent(TestDocuments.handleText(documents, tooLargeText.id())),
+            textContent(
+                "The content of this document was not included because its size (101 bytes) exceeds"
+                    + " the limit (100 bytes) for text documents. You can still pass its handle to"
+                    + " a tool."),
+            textContent(TestDocuments.handleText(documents, tooLargeImage.id())),
+            textContent(
+                ("The content of this document was not included because its size (%d bytes)"
+                        + " exceeds the limit (%d bytes) for image documents. You can still pass"
+                        + " its handle to a tool.")
+                    .formatted(
+                        DocumentContentCapabilities.DEFAULT_IMAGE_MAX_SIZE_BYTES + 1,
+                        DocumentContentCapabilities.DEFAULT_IMAGE_MAX_SIZE_BYTES)));
+  }
+
+  @Test
+  void sameStoredDocumentFollowsActiveProviderCapabilitiesAcrossCalls() {
+    final var docxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    final var docx = createDocument("docx-bytes", "spec.docx", docxMime);
+    final var documents = documentsOf(docx);
+    final var prompt =
+        UserMessage.builder().content(List.of(marker(docx, DocumentDelivery.CONTENT))).build();
+
+    final var forAnthropic =
+        expander.expandMessages(
+            List.of(prompt),
+            documents,
+            TestDocuments.documentFactory(),
+            AnthropicContentConverter.DOCUMENT_CONTENT_CAPABILITIES);
+    final var forBedrock =
+        expander.expandMessages(
+            List.of(prompt),
+            documents,
+            TestDocuments.documentFactory(),
+            BedrockConverseContentConverter.DOCUMENT_CONTENT_CAPABILITIES);
+
+    assertThat(((UserMessage) forAnthropic.getFirst()).content())
+        .containsExactly(
+            textContent(TestDocuments.handleText(docx)),
+            textContent(
+                ("The content of this document was not included because the content type '%s' is"
+                        + " not supported by the model provider. You can still pass its handle to"
+                        + " a tool.")
+                    .formatted(docxMime)));
+    final var bedrockContent = ((UserMessage) forBedrock.getFirst()).content();
+    assertThat(bedrockContent).hasSize(2);
+    assertThat(bedrockContent.getFirst()).isEqualTo(textContent(TestDocuments.handleText(docx)));
+    assertDocumentOf(bedrockContent.get(1), docx);
   }
 }

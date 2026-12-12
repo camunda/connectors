@@ -52,9 +52,11 @@ the AI Agent Sub-process functions (`camunda.connector.agenticai.aiagent.job-wor
 
 ## Key Configuration Defaults
 
-Configurable under the `camunda.connector.agenticai.*` prefix, in three main areas: process-definition
-fetch retries and the BPMN-resolution Caffeine cache (`tools.processDefinition.*`), and the chat-model
-API timeout (`aiagent.chatModel.api.*`). For the current defaults, see
+Configurable under the `camunda.connector.agenticai.*` prefix, in four main areas: process-definition
+fetch retries and the BPMN-resolution Caffeine cache (`tools.processDefinition.*`), chat-model
+API timeout and Azure credential caching (`aiagent.chatModel.*`), agent-instance retries (`aiagent.agentInstance.*`),
+and operator per-kind document size caps (`aiagent.documents.max-size.<kind>`, tightening provider limits in
+`DocumentExpander`). For the current defaults, see
 [`ToolsSchemaProperties`](../../aiagent-tools-schema/src/main/java/io/camunda/connector/agenticai/tools/schema/configuration/ToolsSchemaProperties.java)
 (`tools.*`) and
 [`AgenticAiConnectorsConfigurationProperties`](../../connector-aiagent/src/main/java/io/camunda/connector/agenticai/aiagent/configuration/AgenticAiConnectorsConfigurationProperties.java)

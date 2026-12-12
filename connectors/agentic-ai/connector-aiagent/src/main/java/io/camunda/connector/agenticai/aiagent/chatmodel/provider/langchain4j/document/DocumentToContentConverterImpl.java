@@ -12,77 +12,64 @@ import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.PdfFileContent;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.pdf.PdfFile;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentKind;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentMetadata;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.hc.core5.http.ContentType;
 
 /**
  * Converts a Camunda {@link Document} to a LangChain4j {@link Content} object to be used in user
  * messages.
  *
- * <p>Note: audio and video content types are currently not supported, but can be easily added by
- * following the existing pattern.
+ * <p>Document classification reads from {@link #DOCUMENT_CONTENT_CAPABILITIES}, the same
+ * declaration exposed by {@code LangChain4JChatModel#documentContentCapabilities()}.
  */
 public class DocumentToContentConverterImpl implements DocumentToContentConverter {
 
-  private static final List<ContentType> ADDITIONAL_TEXT_FILE_CONTENT_TYPES =
-      List.of(
-          ContentType.APPLICATION_XML,
-          ContentType.APPLICATION_JSON,
-          ContentType.create("application/yaml"));
-
-  private static final List<ContentType> IMAGE_CONTENT_TYPES =
-      List.of(
-          ContentType.IMAGE_JPEG,
-          ContentType.IMAGE_PNG,
-          ContentType.IMAGE_GIF,
-          ContentType.IMAGE_WEBP);
+  /**
+   * Document content capabilities for the LangChain4j bridge: matches {@link
+   * DocumentContentCapabilities#defaults()} (text, PDF, and images).
+   */
+  public static final DocumentContentCapabilities DOCUMENT_CONTENT_CAPABILITIES =
+      DocumentContentCapabilities.defaults();
 
   @Override
   public Content convert(Document camundaDocument) {
-    final var contentType = getContentType(camundaDocument);
+    final var rawContentType = requireContentType(camundaDocument);
+    final var kind = DOCUMENT_CONTENT_CAPABILITIES.classify(rawContentType).orElse(null);
 
-    if (contentType.getMimeType().startsWith("text/")
-        || isCompatibleWithAnyOf(contentType, ADDITIONAL_TEXT_FILE_CONTENT_TYPES)) {
+    if (DocumentContentKind.TEXT.equals(kind)) {
       return new TextContent(new String(camundaDocument.asByteArray(), StandardCharsets.UTF_8));
     }
 
-    if (contentType.isSameMimeType(ContentType.APPLICATION_PDF)) {
+    if (DocumentContentKind.PDF.equals(kind)) {
       return PdfFileContent.from(PdfFile.builder().base64Data(camundaDocument.asBase64()).build());
     }
 
-    if (isCompatibleWithAnyOf(contentType, IMAGE_CONTENT_TYPES)) {
+    if (DocumentContentKind.IMAGE.equals(kind)) {
+      final var normalized =
+          Objects.requireNonNull(DocumentContentCapabilities.normalizeMimeType(rawContentType));
       return ImageContent.from(
-          Image.builder()
-              .mimeType(contentType.getMimeType())
-              .base64Data(camundaDocument.asBase64())
-              .build(),
+          Image.builder().mimeType(normalized).base64Data(camundaDocument.asBase64()).build(),
           ImageContent.DetailLevel.AUTO);
     }
 
     throw new DocumentConversionException(
         "Unsupported content type '%s' for document with reference '%s'"
-            .formatted(contentType, camundaDocument.reference()));
+            .formatted(rawContentType, camundaDocument.reference()));
   }
 
-  private static ContentType getContentType(Document camundaDocument) {
+  private static String requireContentType(Document camundaDocument) {
     return Optional.ofNullable(camundaDocument.metadata())
         .map(DocumentMetadata::getContentType)
         .filter(StringUtils::isNotBlank)
-        .map(s -> s.toLowerCase(Locale.ROOT))
-        .map(ContentType::parse)
         .orElseThrow(() ->
             new DocumentConversionException(
                 "Content type is unset for document with reference '%s'"
                     .formatted(camundaDocument.reference())));
-  }
-
-  private boolean isCompatibleWithAnyOf(ContentType contentType, List<ContentType> contentTypes) {
-    return contentTypes.stream().anyMatch(contentType::isSameMimeType);
   }
 }

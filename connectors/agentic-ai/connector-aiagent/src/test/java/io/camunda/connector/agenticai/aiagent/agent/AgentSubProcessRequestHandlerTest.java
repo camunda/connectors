@@ -106,10 +106,12 @@ import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.document.DocumentReference;
 import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.runtime.core.document.ExternalDocument;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -331,6 +333,7 @@ class AgentSubProcessRequestHandlerTest {
         .doReturn(TestDocuments.documentFactory())
         .when(agentExecutionContext)
         .documentFactory();
+    lenient().when(chatModel.documentContentCapabilities()).thenCallRealMethod();
   }
 
   @Test
@@ -2335,6 +2338,7 @@ class AgentSubProcessRequestHandlerTest {
     final var runs = new ArrayList<AgentContext>();
     for (int attempt = 0; attempt < 2; attempt++) {
       reset(chatModelRegistry, chatModel, systemPromptComposer, responseHandler, agentInitializer);
+      lenient().when(chatModel.documentContentCapabilities()).thenCallRealMethod();
       mockSystemPrompt();
       mockProceed(USER_MESSAGE);
       when(agentInitializer.initializeAgent(agentExecutionContext))
@@ -2772,7 +2776,7 @@ class AgentSubProcessRequestHandlerTest {
                       assertThat(result.id()).isEqualTo("call-1");
                       assertThat(result.content())
                           .containsExactly(
-                              TextContent.textContent("The content of the document follows."),
+                              TextContent.textContent("Requested the content of the document."),
                               TextContent.textContent(TestDocuments.handleText(document)));
                     }));
     assertContentMessageOf(secondRequestMessages.getLast(), document);
@@ -2791,7 +2795,7 @@ class AgentSubProcessRequestHandlerTest {
                       message ->
                           assertThat(message.results().getFirst().content())
                               .containsExactly(
-                                  TextContent.textContent("The content of the document follows."),
+                                  TextContent.textContent("Requested the content of the document."),
                                   ObjectContent.objectContent(
                                       new AgentDocumentMarker(documentId, DocumentDelivery.CONTENT)
                                           .toMap())));
@@ -2817,6 +2821,54 @@ class AgentSubProcessRequestHandlerTest {
         .satisfiesExactly(
             first -> assertThat(first).isInstanceOf(ToolCallResultMessage.class),
             second -> assertThat(second).isInstanceOf(UserMessage.class));
+  }
+
+  @Test
+  void keepsUnsupportedDocumentAsReferenceWithSentenceWhenLoadDocumentIsCalled() {
+    final var zipDocument =
+        TestDocuments.documentFactory()
+            .create(
+                DocumentCreationRequest.from("zip-bytes".getBytes(StandardCharsets.UTF_8))
+                    .contentType("application/zip")
+                    .fileName("archive.zip")
+                    .build());
+    final var documentId = AgentDocumentId.of(zipDocument);
+    mockSystemPrompt();
+    mockProceedWithDocument(zipDocument);
+    when(agentInitializer.initializeAgent(agentExecutionContext))
+        .thenReturn(new ReadyToConverse(CONTEXT_WITH_DOCUMENTS, List.of()));
+
+    final var getCall =
+        new ToolCall("call-1", LoadDocumentTool.NAME, Map.of("document", docHandle(documentId)));
+    final var firstMessage = AssistantMessage.builder().toolCalls(List.of(getCall)).build();
+    final var secondMessage = assistantMessage("Cannot read zip, will pass handle to tool.");
+    final var metrics = new AgentMetrics(1, new TokenUsage(10, 20), 1);
+    doReturn(chatModel).when(chatModelRegistry).resolve(any());
+    doReturn(new ChatResult.Completed(firstMessage, metrics))
+        .doReturn(new ChatResult.Completed(secondMessage, metrics))
+        .when(chatModel)
+        .execute(chatModelRequestCaptor.capture());
+    mockResponseHandler();
+
+    final var response = requestHandler.handleRequest(agentExecutionContext);
+
+    verify(chatModel, times(2)).execute(any());
+    final var secondRequestMessages =
+        chatModelRequestCaptor.getAllValues().get(1).snapshot().messages();
+    assertThat(secondRequestMessages.getLast())
+        .isInstanceOfSatisfying(
+            UserMessage.class,
+            derived ->
+                assertThat(derived.content())
+                    .containsExactly(
+                        TextContent.textContent(
+                            "Content of the documents from the tool results above (added by the system):"),
+                        TextContent.textContent(TestDocuments.handleText(zipDocument)),
+                        TextContent.textContent(
+                            "The content of this document was not included because the content type"
+                                + " 'application/zip' is not supported by the model provider. You"
+                                + " can still pass its handle to a tool.")));
+    assertThat(response.responseValue()).isNotNull();
   }
 
   @Test

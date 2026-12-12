@@ -22,6 +22,7 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedExc
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContextWindowExceededException;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.util.LoggingSupport;
 import io.camunda.connector.api.error.ConnectorException;
@@ -62,6 +63,11 @@ public class GeminiChatModel implements ChatModel {
     this.requestConverter = requestConverter;
     this.responseConverter = responseConverter;
     this.streamAssembler = new GeminiContentStreamAssemblerImpl();
+  }
+
+  @Override
+  public DocumentContentCapabilities documentContentCapabilities() {
+    return GeminiContentConverter.DOCUMENT_CONTENT_CAPABILITIES;
   }
 
   @Override

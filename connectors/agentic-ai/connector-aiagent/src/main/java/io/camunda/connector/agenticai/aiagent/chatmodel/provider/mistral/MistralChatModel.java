@@ -24,6 +24,7 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.c
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsRequestConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsResponseConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsStreamAssembler;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration.MistralConnection;
 import io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration.MistralEffort;
@@ -73,6 +74,11 @@ public class MistralChatModel implements ChatModel {
     this.requestConverter = requestConverter;
     this.responseConverter = responseConverter;
     this.streamAssembler = streamAssembler;
+  }
+
+  @Override
+  public DocumentContentCapabilities documentContentCapabilities() {
+    return MistralDocumentUrlContentChunkStrategy.DOCUMENT_CONTENT_CAPABILITIES;
   }
 
   @Override

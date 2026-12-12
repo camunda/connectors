@@ -54,6 +54,7 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.too
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.tool.ToolSpecificationConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.OpenAiChatModelFactory;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.OpenAiApiFamilyStrategy;
+import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistry;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.awsagentcore.AwsAgentCoreConversationStore;
@@ -62,6 +63,7 @@ import io.camunda.connector.agenticai.aiagent.memory.conversation.document.Camun
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationStore;
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.CustomChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentKind;
 import io.camunda.connector.agenticai.aiagent.proxy.aws.AwsSdkHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.proxy.azure.AzureHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
@@ -196,6 +198,40 @@ class AgenticAiConnectorsAutoConfigurationTest {
     assertThat(events)
         .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
         .containsExactly(tuple(Level.WARN, REMOVED_PROPERTY_WARNING));
+  }
+
+  @Test
+  void whenDocumentMaxSizeLimitsAreConfigured_thenBindsPerKindLimitsToPropertiesAndExpander() {
+    contextRunner
+        .withPropertyValues(
+            "camunda.connector.agenticai.aiagent.documents.max-size.text=512KB",
+            "camunda.connector.agenticai.aiagent.documents.max-size.pdf=2MB")
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          assertThat(context).hasSingleBean(DocumentExpander.class);
+          final var properties = context.getBean(AgenticAiConnectorsConfigurationProperties.class);
+          assertThat(properties.aiagent().documents().maxSizeBytes())
+              .containsExactlyInAnyOrderEntriesOf(
+                  Map.of(
+                      DocumentContentKind.TEXT,
+                      512L * 1024,
+                      DocumentContentKind.PDF,
+                      2L * 1024 * 1024));
+        });
+  }
+
+  @Test
+  void whenDocumentMaxSizeLimitIsNotPositive_thenFailsContextStartup() {
+    contextRunner
+        .withPropertyValues("camunda.connector.agenticai.aiagent.documents.max-size.pdf=0B")
+        .run(context ->
+            assertThat(context)
+                .hasFailed()
+                .getFailure()
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .rootCause()
+                .hasMessageContaining(
+                    "camunda.connector.agenticai.aiagent.documents.max-size.pdf"));
   }
 
   @Test

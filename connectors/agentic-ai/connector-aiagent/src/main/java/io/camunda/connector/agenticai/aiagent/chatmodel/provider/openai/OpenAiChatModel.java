@@ -16,6 +16,7 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContextWindowExceededException;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.OpenAiApiFamilyStrategy;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.Optional;
@@ -56,6 +57,11 @@ public class OpenAiChatModel implements ChatModel {
     this.client = client;
     this.configuration = configuration;
     this.strategy = strategy;
+  }
+
+  @Override
+  public DocumentContentCapabilities documentContentCapabilities() {
+    return OpenAiDocumentParts.DOCUMENT_CONTENT_CAPABILITIES;
   }
 
   @Override

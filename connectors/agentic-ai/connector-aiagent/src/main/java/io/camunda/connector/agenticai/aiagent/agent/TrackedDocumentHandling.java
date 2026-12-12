@@ -19,6 +19,7 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
@@ -117,13 +118,16 @@ final class TrackedDocumentHandling implements DocumentHandling {
   }
 
   /**
-   * The window with its markers expanded with the documents of {@code agentContext}, see {@link
-   * DocumentExpander}.
+   * The window with its markers expanded with the documents of {@code agentContext} and checked
+   * against {@code capabilities}, see {@link DocumentExpander}.
    */
   @Override
   public ConversationSnapshot forModel(
-      ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
-    return documentExpander.expand(window, agentContext, documentFactory);
+      ConversationSnapshot window,
+      AgentContext agentContext,
+      DocumentFactory documentFactory,
+      DocumentContentCapabilities capabilities) {
+    return documentExpander.expand(window, agentContext, documentFactory, capabilities);
   }
 
   /**

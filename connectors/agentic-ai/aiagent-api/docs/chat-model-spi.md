@@ -2,11 +2,16 @@
 
 ## The `ChatModel` provider SPI (ADR 009)
 
-`ChatModel` (`aiagent/api/chatmodel/ChatModel.java`) is the provider SPI: an `AutoCloseable` exposing a
-single `ChatResult execute(ChatRequest request)`. `ChatRequest` bundles the `AgentExecutionContext` and
-the windowed `ConversationSnapshot` (`BaseAgentRequestHandler` builds the snapshot via
-`documentHandling.forModel(conversation.window(agentConfiguration.contextWindowSize()), agentContext, documentFactory)`
-with the document handling of the instance and the document factory of the job). `ChatResult` is a sealed `Completed |
+`ChatModel` (`aiagent/api/chatmodel/ChatModel.java`) is the provider SPI: an `AutoCloseable` exposing
+`ChatResult execute(ChatRequest request)` and a default `DocumentContentCapabilities documentContentCapabilities()`.
+`ChatRequest` bundles the `AgentExecutionContext` and the windowed `ConversationSnapshot` (`BaseAgentRequestHandler`
+builds the snapshot via
+`documentHandling.forModel(conversation.window(agentConfiguration.contextWindowSize()), agentContext, documentFactory, chatModel.documentContentCapabilities())`
+with the document handling of the instance, the document factory of the job, and the active model's document content
+capabilities). `ChatModel#documentContentCapabilities` defaults to `DocumentContentCapabilities#defaults` (text, PDF,
+and images); providers that support additional kinds (such as Office documents on Bedrock Converse) or different size
+limits override it and drive their content converters from the same declaration ([ADR
+024](../../docs/adr/024-document-content-provider-check.md)). `ChatResult` is a sealed `Completed |
 Continuation`, each carrying the produced `AssistantMessage` and `AgentMetrics` for that one round-trip:
 - **`Completed`** — the round-trip finished the agent's turn; no further model call is needed for it.
 - **`Continuation`** — the provider paused mid-turn (e.g. Anthropic's `pause_turn` stop reason) and

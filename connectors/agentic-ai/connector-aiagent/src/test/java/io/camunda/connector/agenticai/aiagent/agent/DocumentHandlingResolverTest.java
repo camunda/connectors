@@ -17,6 +17,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
@@ -115,7 +116,11 @@ class DocumentHandlingResolverTest {
     assertThat(
             TestDocuments.documentHandlingResolver()
                 .resolve(UNTRACKED)
-                .forModel(window, UNTRACKED, TestDocuments.documentFactory()))
+                .forModel(
+                    window,
+                    UNTRACKED,
+                    TestDocuments.documentFactory(),
+                    DocumentContentCapabilities.defaults()))
         .isSameAs(window);
   }
 

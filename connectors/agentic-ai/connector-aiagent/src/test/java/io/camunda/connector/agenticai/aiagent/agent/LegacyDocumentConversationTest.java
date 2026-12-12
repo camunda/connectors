@@ -27,6 +27,7 @@ import io.camunda.connector.agenticai.aiagent.memory.versioning.AgentContextSche
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -257,7 +258,8 @@ class LegacyDocumentConversationTest {
             .forModel(
                 conversation.window(100),
                 conversation.persistedContext(),
-                TestDocuments.documentFactory())
+                TestDocuments.documentFactory(),
+                DocumentContentCapabilities.defaults())
             .messages();
 
     // no tag is inserted or rewritten: the window holds the stored messages and the new input as
@@ -304,7 +306,8 @@ class LegacyDocumentConversationTest {
             .forModel(
                 conversation.window(100),
                 conversation.persistedContext(),
-                TestDocuments.documentFactory())
+                TestDocuments.documentFactory(),
+                DocumentContentCapabilities.defaults())
             .messages();
 
     final var toolResult =

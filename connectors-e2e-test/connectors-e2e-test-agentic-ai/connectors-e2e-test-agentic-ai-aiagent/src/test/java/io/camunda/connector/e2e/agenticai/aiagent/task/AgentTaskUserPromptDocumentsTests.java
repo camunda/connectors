@@ -145,7 +145,7 @@ public class AgentTaskUserPromptDocumentsTests extends BaseAgentTaskTest {
     assertThat(secondMessages.get(1).contentParts()).isEqualTo(promptParts);
     assertThat(secondMessages.get(3).toolCallId()).isEqualTo(GET_CALL_ID);
     assertThat(secondMessages.get(3).content())
-        .isEqualTo("The content of the document follows.\n" + handle.text());
+        .isEqualTo("Requested the content of the document.\n" + handle.text());
     assertDocumentContentUserMessage(
         secondMessages.get(4),
         DocumentWithContent.of(handle, block -> assertDocumentContentBlockJson(block, "test.txt")));

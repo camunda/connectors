@@ -202,7 +202,7 @@ exposes a store id or the id of the document in its store.
 
 **Loading content: `c8__load_document`.** The model calls the tool with the handle of a document (`document`). Every agent
 instance with the `documents` feature offers it. The tool returns the effect `AddDocumentContent`
-(`ToolCallEffect.addDocumentContent`) and the text `The content of the document follows.` A missing or unknown id gives
+(`ToolCallEffect.addDocumentContent`) and the text `Requested the content of the document.` A missing or unknown id gives
 an error result.
 
 After all calls of the message ran, `ToolCallResultsInputBuilder` applies the effects in call order.
@@ -212,9 +212,12 @@ appends the marker of each requested document with the delivery `content` to the
 decided when the model is called (`DocumentExpander`): the expansion adds one user message after the tool results, a
 derived message that is never stored, with the preamble
 `Content of the documents from the tool results above (added by the system):` and the handle and the content of each
-requested document, once, in the order of the first request. The agent does not check the type or the size of the
-content. The derived message follows the tool results while they are in the context window. A document parameter never
-adds content.
+requested document, once, in the order of the first request. Before including a document's content, `DocumentExpander`
+checks the document's reference metadata against the active `ChatModel#documentContentCapabilities` tightened by any
+operator limits (`DocumentContentDecision#decide`) without downloading the document; a rejected document stays a
+reference followed by a fixed sentence explaining the unsupported content type or size limit ([ADR
+024](../adr/024-document-content-provider-check.md)). The derived message follows the tool results while they are in the
+context window. A document parameter never adds content.
 
 **Returning documents: `c8__return_document`.** The model calls the tool once per document with `key`, `document` (a
 handle) and an optional `description`. The tool returns the effect `SelectResponseDocument`
@@ -232,9 +235,10 @@ instance: with it off, the instance has neither tool ([ADR 018](../adr/018-docum
 
 **The user prompt.** The documents of the user prompt are references with the delivery of the dropdown *User prompt
 delivery* (`data.documents.userPromptDelivery`, [ADR 018](../adr/018-document-flow.md#delivery-reference-by-default-content-by-request-or-opt-in)).
-With the delivery `content` the content of every document goes out with the prompt, with no size limit and no type
-check, and a document the provider cannot read fails the model call. Documents of events stay references, and so do
-those of the MCP and A2A gateway tools.
+With the delivery `content`, `DocumentExpander` checks each document's reference metadata against the active chat model
+provider's `DocumentContentCapabilities` and operator size limits before adding its content; a rejected document stays a
+reference with a fixed explanatory sentence instead of failing the model call. Documents of events stay references, and
+so do those of the MCP and A2A gateway tools.
 In an instance without the `documents` feature every document, also those of the user prompt, events and tool results,
 is added as content.
 

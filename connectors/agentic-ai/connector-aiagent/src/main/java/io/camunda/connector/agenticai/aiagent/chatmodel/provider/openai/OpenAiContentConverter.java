@@ -112,7 +112,8 @@ public class OpenAiContentConverter {
 
   private ResponseInputContent responsesDocumentPart(DocumentContent doc) {
     final var contentType = DocumentMimeTypes.requireContentType(doc.document());
-    return switch (OpenAiDocumentParts.classify(DocumentMimeTypes.parse(contentType))) {
+    return switch (OpenAiDocumentParts.classify(
+        contentType, OpenAiDocumentParts.DOCUMENT_CONTENT_CAPABILITIES)) {
       case IMAGE ->
           ResponseInputContent.ofInputImage(
               ResponseInputImage.builder()
