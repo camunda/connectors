@@ -9,7 +9,18 @@ package io.camunda.connector.agenticai.aiagent.model.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
+import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter.Resolution.Invalid;
+import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter.Resolution.Resolved;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter.Step;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentReferenceModel;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +80,7 @@ class DocumentParameterTest {
                             "type",
                             "string",
                             "enum",
-                            List.of("camunda.agenticai.document", "other"))))))
+                            List.of("camunda.agenticai.documentHandle", "other"))))))
         .isEmpty();
     assertThat(DocumentParameter.findAll(object("p", object("type", string())))).isEmpty();
     assertThat(DocumentParameter.findAll(object("p", string()))).isEmpty();
@@ -149,31 +160,6 @@ class DocumentParameterTest {
             Map.entry("title", "T"),
             Map.entry("properties", Map.of("a", Map.of("seen", "Property[name=a]"))),
             Map.entry("required", List.of("a")));
-  }
-
-  @Test
-  void theDocumentSchemaIsTheObjectSchemaOfAHandleWithTheDescription() {
-    final var schema = DocumentParameter.documentSchema("The file");
-
-    assertThat(schema).isEqualTo(handleSchema("The file"));
-    assertThat(List.copyOf(schema.keySet()))
-        .containsExactly("type", "description", "properties", "required");
-    assertThat(List.copyOf(properties(schema).keySet())).containsExactly("type", "id");
-  }
-
-  @Test
-  void theDocumentSchemaWithoutAUsableDescriptionHasNone() {
-    final var schema = DocumentParameter.documentSchema(null);
-
-    assertThat(schema).isEqualTo(handleSchema(null));
-    assertThat(List.copyOf(schema.keySet())).containsExactly("type", "properties", "required");
-    assertThat(DocumentParameter.documentSchema("  ")).isEqualTo(handleSchema(null));
-  }
-
-  @Test
-  void theDocumentSchemaHasNoFormatAndNoAdditionalPropertiesRule() {
-    assertThat(DocumentParameter.documentSchema("The file"))
-        .doesNotContainKeys("format", "additionalProperties");
   }
 
   @Test
@@ -324,6 +310,262 @@ class DocumentParameterTest {
             "Parameter 'body': The type 'document' can only be the type of a parameter, of the items of an array or of an object property. Use a separate parameter for a document.");
   }
 
+  @Test
+  void resolvesAHandleObjectToWhatTheReplacementMakesOfItsDocument() {
+    final var result = resolve(Map.of("doc", handle(FIRST), "other", "kept"), object("doc", doc()));
+
+    assertThat(result).isEqualTo(new Resolved(Map.of("doc", FIRST, "other", "kept")));
+  }
+
+  @Test
+  void ignoresTheOtherFieldsOfAHandleObject() {
+    final var handle = new LinkedHashMap<String, Object>(handle(FIRST));
+    handle.put("fileName", "renamed.txt");
+    handle.put("size", 1);
+    handle.put("unknown", List.of(1, 2));
+
+    assertThat(resolve(Map.of("doc", handle), object("doc", doc())))
+        .isEqualTo(new Resolved(Map.of("doc", FIRST)));
+  }
+
+  @Test
+  void resolvesAStringThatHoldsAHandleObject() {
+    final var spaced = "\n " + handleJson(SECOND) + " \t";
+
+    assertThat(resolve(Map.of("a", handleJson(FIRST), "b", spaced), object("a", doc(), "b", doc())))
+        .isEqualTo(new Resolved(Map.of("a", FIRST, "b", SECOND)));
+  }
+
+  @Test
+  void resolvesEveryElementOfAnArray() {
+    final var result =
+        resolve(
+            Map.of("docs", List.of(handle(FIRST), handleJson(SECOND))),
+            object("docs", Map.of("type", "array", "items", doc())));
+
+    assertThat(result).isEqualTo(new Resolved(Map.of("docs", List.of(FIRST, SECOND))));
+  }
+
+  @Test
+  void resolvesNestedObjectAndArrayOfObjectsParameters() {
+    final var arguments =
+        Map.<String, Object>of(
+            "req",
+            Map.of("file", handle(FIRST), "note", "n"),
+            "rows",
+            List.of(Map.of("file", handle(SECOND)), Map.of("file", handle(FIRST))));
+
+    final var result =
+        resolve(
+            arguments,
+            object(
+                "req",
+                object("file", doc()),
+                "rows",
+                Map.of("type", "array", "items", object("file", doc()))));
+
+    assertThat(result)
+        .isEqualTo(
+            new Resolved(
+                Map.of(
+                    "req",
+                    Map.of("file", FIRST, "note", "n"),
+                    "rows",
+                    List.of(Map.of("file", SECOND), Map.of("file", FIRST)))));
+  }
+
+  @Test
+  void resolvesAllParametersOfAToolInOneCall() {
+    final var result =
+        resolve(
+            Map.of("a", handle(FIRST), "b", handle(SECOND), "c", "kept"),
+            object("a", doc(), "b", doc(), "c", string()));
+
+    assertThat(result).isEqualTo(new Resolved(Map.of("a", FIRST, "b", SECOND, "c", "kept")));
+  }
+
+  @Test
+  void leavesAbsentAndNullParametersAlone() {
+    final var withNull = new HashMap<String, Object>();
+    withNull.put("doc", null);
+
+    assertThat(resolve(Map.of(), object("doc", doc()))).isEqualTo(new Resolved(Map.of()));
+    assertThat(resolve(withNull, object("doc", doc()))).isEqualTo(new Resolved(withNull));
+  }
+
+  @Test
+  void leavesTheArgumentsOfAToolWithoutDocumentParametersAsTheyAre() {
+    final var arguments = Map.<String, Object>of("doc", "nope");
+
+    assertThat(resolve(arguments, object("doc", string()))).isEqualTo(new Resolved(arguments));
+  }
+
+  @Test
+  void doesNotModifyTheOriginalArguments() {
+    final var arguments = Map.<String, Object>of("doc", handle(FIRST));
+
+    resolve(arguments, object("doc", doc()));
+
+    assertThat(arguments).isEqualTo(Map.of("doc", handle(FIRST)));
+  }
+
+  @Test
+  void resolvesPropertyNamesWithSpecialCharacters() {
+    assertThat(resolve(Map.of("a/b~c", handle(FIRST)), object("a/b~c", doc())))
+        .isEqualTo(new Resolved(Map.of("a/b~c", FIRST)));
+  }
+
+  @ParameterizedTest
+  @MethodSource("handlesOfAnUnknownDocument")
+  void rejectsTheHandleOfAnUnknownDocument(Object invalid) {
+    assertThat(resolve(Map.of("doc", invalid), object("doc", doc())))
+        .isEqualTo(new Invalid(List.of(unknownId("doc", "doc_000000000000"))));
+  }
+
+  static Stream<Object> handlesOfAnUnknownDocument() {
+    final var unknownJson =
+        "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_000000000000\"}";
+    return Stream.of(
+        Map.of("type", AgentDocumentHandle.TYPE, "id", "doc_000000000000"),
+        unknownJson,
+        "\n " + unknownJson + " \t");
+  }
+
+  @ParameterizedTest
+  @MethodSource("valuesThatAreNoHandle")
+  void rejectsEveryValueThatIsNoHandle(Object invalid) {
+    assertThat(resolve(Map.of("doc", invalid), object("doc", doc())))
+        .isEqualTo(new Invalid(List.of(notAHandle("doc"))));
+  }
+
+  static Stream<Object> valuesThatAreNoHandle() {
+    return Stream.of(
+        Map.of("id", FIRST.value()),
+        Map.of("type", "other", "id", FIRST.value()),
+        Map.of("type", AgentDocumentHandle.TYPE, "id", " "),
+        Map.of("type", AgentDocumentHandle.TYPE, "id", 7),
+        Map.of("type", AgentDocumentHandle.TYPE),
+        Map.of(),
+        "  ",
+        "doc_000000000000",
+        FIRST.value(),
+        "nope",
+        "[" + handleJson(FIRST) + "]",
+        "{\"id\":\"" + FIRST + "\"}",
+        "{not json",
+        handleJson(FIRST) + " and more",
+        handleJson(FIRST) + handleJson(SECOND),
+        42,
+        true,
+        List.of(handle(FIRST)));
+  }
+
+  @ParameterizedTest
+  @MethodSource("invalidValuesWithoutKnownDocuments")
+  void tellsThatNoDocumentIsKnownYetForEveryInvalidValue(Object value) {
+    assertThat(
+            DocumentParameter.resolveAll(
+                DocumentParameter.findAll(object("doc", doc())),
+                Map.of("doc", value),
+                AgentDocuments.empty(),
+                AgentDocument::id))
+        .isEqualTo(
+            new Invalid(
+                List.of(
+                    "Parameter 'doc' takes a document, but no document is known yet."
+                        + " Pass a handle after a tool result or the user message gave you one.")));
+  }
+
+  static Stream<Object> invalidValuesWithoutKnownDocuments() {
+    return Stream.of(
+        "doc_000000000000",
+        "nope",
+        "",
+        42,
+        Map.of("type", AgentDocumentHandle.TYPE, "id", "doc_000000000000"),
+        Map.of("id", "x"));
+  }
+
+  @Test
+  void reportsTheArrayIndexAndNestedPathOfEveryInvalidValue() {
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("docs", Arrays.asList(handle(FIRST), "nope", null));
+    arguments.put("req", Map.of("file", "gone", "other", handle(AgentDocumentId.of("gone"))));
+
+    assertThat(
+            resolve(
+                arguments,
+                object(
+                    "docs",
+                    Map.of("type", "array", "items", doc()),
+                    "req",
+                    object("file", doc(), "other", doc()))))
+        .isEqualTo(
+            new Invalid(
+                List.of(
+                    notAHandle("docs[1]"),
+                    notAHandle("docs[2]"),
+                    notAHandle("req.file"),
+                    unknownId("req.other", "gone"))));
+  }
+
+  @Test
+  void reportsAParameterThatIsNotAnObjectOrNotAnArray() {
+    assertThat(
+            resolve(
+                Map.of("docs", handle(FIRST)),
+                object("docs", Map.of("type", "array", "items", doc()))))
+        .isEqualTo(new Invalid(List.of("Parameter 'docs' must be an array.")));
+    assertThat(resolve(Map.of("message", "text"), object("message", object("file", doc()))))
+        .isEqualTo(new Invalid(List.of("Parameter 'message' must be an object.")));
+  }
+
+  @Test
+  void theMessageOfAnInvalidResolutionJoinsTheProblems() {
+    assertThat(new Invalid(List.of("A.", "B.")).message()).isEqualTo("A. B.");
+  }
+
+  private static final AgentDocumentId FIRST = AgentDocumentId.of("doc_000000000001");
+  private static final AgentDocumentId SECOND = AgentDocumentId.of("doc_000000000002");
+
+  private static final AgentDocuments DOCUMENTS =
+      AgentDocuments.of(List.of(agentDocument(FIRST), agentDocument(SECOND)));
+
+  private static AgentDocument agentDocument(AgentDocumentId id) {
+    return new AgentDocument(
+        id,
+        AgentDocumentOrigin.userMessage(MessageId.of("0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b")),
+        new CamundaDocumentReferenceModel("store", "doc-" + id, "hash", null));
+  }
+
+  private static Map<String, Object> handle(AgentDocumentId id) {
+    return Map.of("type", AgentDocumentHandle.TYPE, "id", id.value());
+  }
+
+  private static String handleJson(AgentDocumentId id) {
+    return "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\"}".formatted(id);
+  }
+
+  private static String notAHandle(String path) {
+    return ("Parameter '%s' must be the handle of a document from the conversation: a JSON object"
+            + " such as {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
+        .formatted(path);
+  }
+
+  private static String unknownId(String path, String id) {
+    return ("Parameter '%s' has the id '%s', but the conversation has no document with this id."
+            + " Pass the handle of a document from the conversation: a JSON object such as"
+            + " {\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.")
+        .formatted(path, id);
+  }
+
+  /** Resolves the arguments of a call, the documents are replaced by their ids. */
+  private static DocumentParameter.Resolution resolve(
+      Map<String, Object> arguments, Map<String, Object> inputSchema) {
+    return DocumentParameter.resolveAll(
+        DocumentParameter.findAll(inputSchema), arguments, DOCUMENTS, AgentDocument::id);
+  }
+
   private static Map<String, Object> handleSchema(@Nullable String description) {
     final var expected = new LinkedHashMap<String, Object>();
     expected.put("type", "object");
@@ -334,7 +576,7 @@ class DocumentParameterTest {
         "properties",
         Map.of(
             "type",
-            Map.of("type", "string", "enum", List.of("camunda.agenticai.document")),
+            Map.of("type", "string", "enum", List.of("camunda.agenticai.documentHandle")),
             "id",
             Map.of("type", "string", "description", "The id of the document.")));
     expected.put("required", List.of("type", "id"));
@@ -355,7 +597,7 @@ class DocumentParameterTest {
         "properties",
         Map.of(
             "type",
-            Map.of("type", "string", "enum", List.of("camunda.agenticai.document")),
+            Map.of("type", "string", "enum", List.of("camunda.agenticai.documentHandle")),
             "id",
             Map.of("type", "string")),
         "required",

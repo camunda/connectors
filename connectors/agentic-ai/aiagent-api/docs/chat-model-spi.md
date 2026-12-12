@@ -21,9 +21,16 @@ proxy support, so that the client honors the `CONNECTOR_HTTP_PROXY_*` and `CONNE
 settings, and the `CONNECTOR_HTTP_PLAIN_PROXY_*` and `CONNECTOR_HTTPS_PLAIN_PROXY_*` settings when
 they are configured. JDK HTTP clients cannot use proxies that run on https, so they need the plain
 proxy variables. Use `AgenticAiHttpProxySupport` (module `agentic-ai-common`) for JDK and OkHttp
-clients, `AwsSdkHttpProxySupport` for AWS SDK clients, `AzureHttpProxySupport` for Azure SDK clients
-and `ChatModelHttpProxySupport` for LangChain4j. `ProxySupportArchTest` enforces this for the
-providers in this repository.
+clients, `AwsSdkHttpProxySupport` for AWS SDK clients, `AzureHttpProxySupport` for Azure SDK clients,
+`GoogleAuthHttpProxySupport` for the token requests of Google auth library credentials and
+`ChatModelHttpProxySupport` for LangChain4j. `ProxySupportArchTest` enforces this for the
+providers in this repository. `AgenticAiHttpProxySupport#okHttpProxy` takes the endpoint that the client
+connects to. For a non-proxy host (`http.nonProxyHosts` or `CONNECTOR_HTTP_NON_PROXY_HOSTS`), it returns
+`Proxy.NO_PROXY`, a direct connection, whether or not a connector proxy is configured. For any other host, it
+returns the connector proxy of the scheme, or empty when the scheme has none.
+
+The tool call results in the snapshot can be flagged as tool call errors. A provider that has an error field for tool
+results may map `ToolCallResultContent.error()` to it. A provider without one sends the content.
 
 `ChatModelConfiguration` is a neutral descriptor a factory inspects to decide whether it can serve a
 request. It exposes just `provider()` (the provider discriminator) and `model()` (the model

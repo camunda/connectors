@@ -116,9 +116,10 @@ class ChunkedContentChatCompletionAccumulatorTest {
                 """),
             finishChunk("\"stop\""));
 
-    assertThat(assembled.id()).isEqualTo("chatcmpl_123");
-    assertThat(assembled.choices().get(0).message().content()).contains("Hello there");
-    assertThat(assembled.choices().get(0).message()._content().asArray()).isEmpty();
+    assertThat(assembled.idOrThrow()).isEqualTo("chatcmpl_123");
+    assertThat(assembled.choicesOrThrow().get(0).messageOrThrow().content())
+        .contains("Hello there");
+    assertThat(assembled.choicesOrThrow().get(0).messageOrThrow()._content().asArray()).isEmpty();
   }
 
   @Test
@@ -153,7 +154,7 @@ class ChunkedContentChatCompletionAccumulatorTest {
                 """),
             finishChunk("\"stop\""));
 
-    final var message = assembled.choices().get(0).message();
+    final var message = assembled.choicesOrThrow().get(0).messageOrThrow();
     // The typed accessor throws on a chunked array; the raw accessor is how both this connector's
     // OpenAiCompletionsResponseConverter and this assertion read it.
     final var chunks = message._content().asArray().orElseThrow();
@@ -220,7 +221,8 @@ class ChunkedContentChatCompletionAccumulatorTest {
                 """),
             finishChunk("\"stop\""));
 
-    final var chunks = assembled.choices().get(0).message()._content().asArray().orElseThrow();
+    final var chunks =
+        assembled.choicesOrThrow().get(0).messageOrThrow()._content().asArray().orElseThrow();
     assertThat(chunks).hasSize(2);
 
     final var thinkingChunk = chunks.get(0).convert(new TypeReference<Map<String, Object>>() {});
@@ -251,7 +253,8 @@ class ChunkedContentChatCompletionAccumulatorTest {
                 """),
             finishChunk("\"length\""));
 
-    final var chunks = assembled.choices().get(0).message()._content().asArray().orElseThrow();
+    final var chunks =
+        assembled.choicesOrThrow().get(0).messageOrThrow()._content().asArray().orElseThrow();
     assertThat(chunks).hasSize(1);
     final var thinkingChunk = chunks.get(0).convert(new TypeReference<Map<String, Object>>() {});
     assertThat(thinkingChunk.get("type")).isEqualTo("thinking");
@@ -275,7 +278,8 @@ class ChunkedContentChatCompletionAccumulatorTest {
                 """),
             finishChunk("\"length\""));
 
-    final var chunks = assembled.choices().get(0).message()._content().asArray().orElseThrow();
+    final var chunks =
+        assembled.choicesOrThrow().get(0).messageOrThrow()._content().asArray().orElseThrow();
     assertThat(chunks).hasSize(1);
     final var thinkingChunk = chunks.get(0).convert(new TypeReference<Map<String, Object>>() {});
     assertThat(thinkingChunk.get("type")).isEqualTo("thinking");
@@ -302,7 +306,8 @@ class ChunkedContentChatCompletionAccumulatorTest {
                 """),
             finishChunk("\"stop\""));
 
-    final var chunks = assembled.choices().get(0).message()._content().asArray().orElseThrow();
+    final var chunks =
+        assembled.choicesOrThrow().get(0).messageOrThrow()._content().asArray().orElseThrow();
     assertThat(chunks).hasSize(1);
     final var thinkingChunk = chunks.get(0).convert(new TypeReference<Map<String, Object>>() {});
     assertThat(thinkingChunk.get("thinking"))
@@ -332,7 +337,8 @@ class ChunkedContentChatCompletionAccumulatorTest {
                 """),
             finishChunk("\"stop\""));
 
-    final var chunks = assembled.choices().get(0).message()._content().asArray().orElseThrow();
+    final var chunks =
+        assembled.choicesOrThrow().get(0).messageOrThrow()._content().asArray().orElseThrow();
     assertThat(chunks).hasSize(2);
 
     final var referenceChunk = chunks.get(0).convert(new TypeReference<Map<String, Object>>() {});
@@ -363,7 +369,8 @@ class ChunkedContentChatCompletionAccumulatorTest {
                 """),
             finishChunk("\"stop\""));
 
-    final var chunks = assembled.choices().get(0).message()._content().asArray().orElseThrow();
+    final var chunks =
+        assembled.choicesOrThrow().get(0).messageOrThrow()._content().asArray().orElseThrow();
     assertThat(chunks).hasSize(2);
     assertThat(
             chunks.get(0).convert(new TypeReference<Map<String, Object>>() {}).get("reference_ids"))
@@ -393,12 +400,13 @@ class ChunkedContentChatCompletionAccumulatorTest {
                 """),
             finishChunk("\"tool_calls\""));
 
-    final var toolCalls = assembled.choices().get(0).message().toolCalls().orElseThrow();
+    final var toolCalls =
+        assembled.choicesOrThrow().get(0).messageOrThrow().toolCalls().orElseThrow();
     assertThat(toolCalls).hasSize(1);
     final var function = toolCalls.get(0).asFunction();
-    assertThat(function.id()).isEqualTo("call_1");
-    assertThat(function.function().name()).isEqualTo("get_weather");
-    assertThat(function.function().arguments()).isEqualTo("{\"city\":\"Berlin\"}");
+    assertThat(function.idOrThrow()).isEqualTo("call_1");
+    assertThat(function.functionOrThrow().nameOrThrow()).isEqualTo("get_weather");
+    assertThat(function.functionOrThrow().argumentsOrThrow()).isEqualTo("{\"city\":\"Berlin\"}");
   }
 
   @Test
@@ -417,7 +425,7 @@ class ChunkedContentChatCompletionAccumulatorTest {
                 """));
 
     assertThat(assembled.usage()).isPresent();
-    assertThat(assembled.usage().orElseThrow().promptTokens()).isEqualTo(10);
+    assertThat(assembled.usage().orElseThrow().promptTokensOrThrow()).isEqualTo(10);
   }
 
   @Test
@@ -437,9 +445,9 @@ class ChunkedContentChatCompletionAccumulatorTest {
                 {"prompt_tokens": 21, "completion_tokens": 3, "total_tokens": 24}
                 """));
 
-    assertThat(assembled.choices()).hasSize(1);
-    assertThat(assembled.choices().get(0).message().content()).contains("Hi");
+    assertThat(assembled.choicesOrThrow()).hasSize(1);
+    assertThat(assembled.choicesOrThrow().get(0).messageOrThrow().content()).contains("Hi");
     assertThat(assembled.usage()).isPresent();
-    assertThat(assembled.usage().orElseThrow().promptTokens()).isEqualTo(21);
+    assertThat(assembled.usage().orElseThrow().promptTokensOrThrow()).isEqualTo(21);
   }
 }

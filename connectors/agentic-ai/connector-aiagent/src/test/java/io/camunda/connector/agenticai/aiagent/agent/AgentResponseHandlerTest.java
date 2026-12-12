@@ -32,6 +32,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
@@ -41,7 +42,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.TextResponseFormatConfiguration;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
@@ -465,7 +465,7 @@ class AgentResponseHandlerTest {
                     "type",
                     "object",
                     "properties",
-                    Map.of("doc", DocumentParameter.documentSchema(null))))
+                    Map.of("doc", AgentDocumentHandle.schema(null))))
             .build();
     private static final ToolDefinition WEATHER =
         ToolDefinition.builder().name("getWeather").inputSchema(Map.of("type", "object")).build();
@@ -480,7 +480,7 @@ class AgentResponseHandlerTest {
                         report, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
 
     private static Map<String, Object> handle(String id) {
-      return Map.of("type", "camunda.agenticai.document", "id", id);
+      return Map.of("type", "camunda.agenticai.documentHandle", "id", id);
     }
 
     private Object reportReference() {
@@ -560,7 +560,7 @@ class AgentResponseHandlerTest {
               "The call 'u1' of the tool 'upload' was admitted, but its document parameters are invalid: "
                   + "Parameter 'doc' has the id 'doc_000000000000', but the conversation has no document with this id."
                   + " Pass the handle of a document from the conversation: a JSON object such as "
-                  + "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.");
+                  + "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.");
       verify(gatewayToolHandlers, never()).transformToolCalls(any(), any());
     }
 
@@ -629,7 +629,7 @@ class AgentResponseHandlerTest {
           .hasMessage(
               "The call 'u1' of the tool 'upload' was admitted, but its document parameters are invalid: "
                   + "Parameter 'doc' must be the handle of a document from the conversation: a JSON object such as "
-                  + "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.");
+                  + "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.");
       verify(gatewayToolHandlers, never()).transformToolCalls(any(), any());
     }
 

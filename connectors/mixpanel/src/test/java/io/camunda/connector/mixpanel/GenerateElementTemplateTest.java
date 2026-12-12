@@ -19,6 +19,7 @@ import io.camunda.connector.generator.dsl.Property;
 import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeInput;
 import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeTaskDefinition;
 import io.camunda.connector.generator.dsl.PropertyCondition.IsEmpty;
+import io.camunda.connector.generator.java.annotation.FeelMode;
 import io.camunda.connector.generator.java.json.ElementTemplateModule;
 import io.camunda.connector.generator.openapi.OpenApiOutboundTemplateGenerator;
 import java.nio.file.Files;
@@ -184,6 +185,16 @@ class GenerateElementTemplateTest {
         .allSatisfy(
             security -> assertThat(security.toString()).isEqualTo("[{\"ServiceAccount\":[]}]"));
     assertThat(spec.findValues("in")).extracting(JsonNode::asText).doesNotContain("header");
+  }
+
+  @Test
+  void placeholdersOfFeelFieldsHaveNoEqualsSign() {
+    // Modeler adds the "=" of a FEEL-required field itself, so a placeholder with one asks for
+    // "==".
+    assertThat(template.properties())
+        .filteredOn(p -> p.getFeel() == FeelMode.required && p.getPlaceholder() != null)
+        .hasSize(1)
+        .allSatisfy(p -> assertThat(p.getPlaceholder()).as(p.getId()).doesNotStartWith("="));
   }
 
   @Test

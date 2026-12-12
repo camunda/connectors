@@ -43,6 +43,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -104,9 +105,9 @@ public class OpenAiResponsesResponseConverter {
     final boolean hasFinalAnswerMessage = hasFinalAnswerMessage(response);
     return responseMessages(response)
         .filter(message -> isAnswerMessage(message, hasFinalAnswerMessage))
-        .flatMap(message -> message.content().stream())
+        .flatMap(message -> message.contentOrThrow().stream())
         .flatMap(content -> content.refusal().stream())
-        .map(ResponseOutputRefusal::refusal)
+        .map(ResponseOutputRefusal::refusalOrThrow)
         .anyMatch(StringUtils::hasText);
   }
 
@@ -124,7 +125,8 @@ public class OpenAiResponsesResponseConverter {
     final String detail =
         response
             .error()
-            .map(error -> "%s: %s".formatted(error.code().asString(), error.message()))
+            .map(
+                error -> "%s: %s".formatted(error.codeOrThrow().asString(), error.messageOrThrow()))
             .orElse("no error detail provided by OpenAI");
     throw new ConnectorException(
         ERROR_CODE_FAILED_MODEL_CALL, "OpenAI response failed: %s".formatted(detail));
@@ -135,7 +137,7 @@ public class OpenAiResponsesResponseConverter {
     final List<ToolCall> toolCalls = new ArrayList<>();
     @Nullable String assistantMessageId = null;
 
-    for (final ResponseOutputItem item : response.output()) {
+    for (final ResponseOutputItem item : response.outputOrThrow()) {
       if (item.message().isPresent()) {
         final ResponseOutputMessage message = item.message().get();
         if (isCommentary(message)) {
@@ -149,7 +151,7 @@ public class OpenAiResponsesResponseConverter {
         // The API gives no guarantee of at most one message item per response (its own docs warn
         // against assuming the first output item is the message).
         if (assistantMessageId == null) {
-          assistantMessageId = message.id();
+          assistantMessageId = message.idOrThrow();
         }
         appendMessageContent(message, content);
       } else if (item.functionCall().isPresent()) {
@@ -170,7 +172,7 @@ public class OpenAiResponsesResponseConverter {
         .content(content)
         .toolCalls(toolCalls)
         .messageId(assistantMessageId)
-        .modelId(modelId(response.model()))
+        .modelId(modelId(response.modelOrThrow()))
         .stopReason(mapStopReason(response, !toolCalls.isEmpty()))
         .metadata(AssistantMessageMetadata.withDefaults(openAiMetadata(response)))
         .build();
@@ -179,9 +181,9 @@ public class OpenAiResponsesResponseConverter {
   private ProviderContent commentaryContent(
       ResponseOutputMessage message, ResponseOutputItem item) {
     final String text =
-        message.content().stream()
+        message.contentOrThrow().stream()
             .flatMap(messageContent -> messageContent.outputText().stream())
-            .map(ResponseOutputText::text)
+            .map(ResponseOutputText::textOrThrow)
             .filter(StringUtils::hasText)
             .collect(Collectors.joining("\n"));
     return new ProviderContent(
@@ -189,7 +191,7 @@ public class OpenAiResponsesResponseConverter {
   }
 
   private Stream<ResponseOutputMessage> responseMessages(Response response) {
-    return response.output().stream().flatMap(item -> item.message().stream());
+    return response.outputOrThrow().stream().flatMap(item -> item.message().stream());
   }
 
   private boolean hasFinalAnswerMessage(Response response) {
@@ -213,18 +215,18 @@ public class OpenAiResponsesResponseConverter {
   }
 
   private void appendMessageContent(ResponseOutputMessage message, List<Content> content) {
-    for (final ResponseOutputMessage.Content messageContent : message.content()) {
+    for (final ResponseOutputMessage.Content messageContent : message.contentOrThrow()) {
       // Blank text/refusal carries no information; skip it instead of failing TextContent.
       messageContent
           .outputText()
-          .map(ResponseOutputText::text)
+          .map(ResponseOutputText::textOrThrow)
           .filter(StringUtils::hasText)
           .ifPresent(text -> content.add(TextContent.textContent(text)));
       // A refusal has no dedicated domain content type; kept as TextContent so it survives into
       // ContentFilteredException's partial result instead of being dropped (see hasRefusal).
       messageContent
           .refusal()
-          .map(ResponseOutputRefusal::refusal)
+          .map(ResponseOutputRefusal::refusalOrThrow)
           .filter(StringUtils::hasText)
           .ifPresent(refusal -> content.add(TextContent.textContent(refusal)));
     }
@@ -232,9 +234,9 @@ public class OpenAiResponsesResponseConverter {
 
   private ToolCall toToolCall(ResponseFunctionToolCall functionCall) {
     return ToolCall.builder()
-        .id(functionCall.callId())
-        .name(functionCall.name())
-        .arguments(OpenAiToolCallArguments.parse(objectMapper, functionCall.arguments()))
+        .id(functionCall.callIdOrThrow())
+        .name(functionCall.nameOrThrow())
+        .arguments(OpenAiToolCallArguments.parse(objectMapper, functionCall.argumentsOrThrow()))
         .build();
   }
 
@@ -249,7 +251,7 @@ public class OpenAiResponsesResponseConverter {
    */
   private Map<String, Object> openAiMetadata(Response response) {
     final Map<String, Object> metadata = new LinkedHashMap<>();
-    metadata.put(METADATA_RESPONSE_ID, response.id());
+    metadata.put(METADATA_RESPONSE_ID, response.idOrThrow());
     if (hasFinalAnswerMessage(response)) {
       metadata.put(METADATA_PHASE, ResponseOutputMessage.Phase.FINAL_ANSWER.asString());
     }
@@ -320,8 +322,8 @@ public class OpenAiResponsesResponseConverter {
 
   private @Nullable String summaryText(ResponseReasoningItem reasoning) {
     final String joined =
-        reasoning.summary().stream()
-            .map(ResponseReasoningItem.Summary::text)
+        reasoning.summaryOrThrow().stream()
+            .map(ResponseReasoningItem.Summary::textOrThrow)
             .collect(Collectors.joining("\n"));
     return StringUtils.hasText(joined) ? joined : null;
   }
@@ -333,10 +335,10 @@ public class OpenAiResponsesResponseConverter {
    * {@code encrypted_content}/{@code id} do), so leaving it un-stripped costs nothing but the
    * deduplication.
    */
-  @SuppressWarnings("deprecation") // _allProperties() also holds the declared fields
   private boolean canReconstructSummaryFromText(ResponseReasoningItem reasoning) {
-    final List<ResponseReasoningItem.Summary> summary = reasoning.summary();
-    return summary.size() == 1 && summary.get(0)._additionalProperties().isEmpty();
+    final List<ResponseReasoningItem.Summary> summary = reasoning.summaryOrThrow();
+    return summary.size() == 1
+        && Set.of("text", "type").containsAll(summary.get(0)._allProperties().keySet());
   }
 
   /**
@@ -364,17 +366,18 @@ public class OpenAiResponsesResponseConverter {
   }
 
   private AgentMetrics.TokenUsage toTokenUsage(ResponseUsage usage) {
-    final long cachedTokens = usage.inputTokensDetails().cachedTokens();
+    final long cachedTokens = usage.inputTokensDetailsOrThrow().cachedTokensOrThrow();
     // The typed getter throws when cache_write_tokens is absent (only some models send it).
     final long cacheWriteTokens =
-        usage.inputTokensDetails()._cacheWriteTokens().asKnown().orElse(0L);
+        usage.inputTokensDetailsOrThrow()._cacheWriteTokens().asKnown().orElse(0L);
 
     return AgentMetrics.TokenUsage.builder()
-        .inputTokenCount((int) Math.max(0, usage.inputTokens() - cachedTokens - cacheWriteTokens))
-        .outputTokenCount((int) usage.outputTokens())
+        .inputTokenCount(
+            (int) Math.max(0, usage.inputTokensOrThrow() - cachedTokens - cacheWriteTokens))
+        .outputTokenCount((int) usage.outputTokensOrThrow())
         .cacheReadTokenCount((int) cachedTokens)
         .cacheCreationTokenCount((int) cacheWriteTokens)
-        .reasoningTokenCount((int) usage.outputTokensDetails().reasoningTokens())
+        .reasoningTokenCount((int) usage.outputTokensDetailsOrThrow().reasoningTokensOrThrow())
         .build();
   }
 }

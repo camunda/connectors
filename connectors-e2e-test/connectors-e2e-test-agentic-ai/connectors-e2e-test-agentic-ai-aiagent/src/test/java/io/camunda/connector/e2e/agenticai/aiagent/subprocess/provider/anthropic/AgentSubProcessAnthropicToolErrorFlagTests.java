@@ -1,0 +1,89 @@
+/*
+ * Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH
+ * under one or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information regarding copyright
+ * ownership. Camunda licenses this file to you under the Apache License,
+ * Version 2.0; you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.camunda.connector.e2e.agenticai.aiagent.subprocess.provider.anthropic;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import io.camunda.connector.e2e.agenticai.aiagent.wiremock.anthropic.AnthropicMessagesRecordedConversation;
+import io.camunda.connector.e2e.agenticai.aiagent.wiremock.anthropic.AnthropicMessagesRecordedConversation.RecordedMessage;
+import io.camunda.connector.e2e.agenticai.aiagent.wiremock.anthropic.StreamingAnthropicMessagesSseChatModelStubs;
+import io.camunda.connector.e2e.agenticai.aiagent.wiremock.spi.ToolCallStub;
+import io.camunda.connector.e2e.agenticai.aiagent.wiremock.spi.TurnStub;
+import io.camunda.connector.test.utils.annotation.SlowTest;
+import io.camunda.process.test.api.CamundaAssert;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The native Anthropic provider sends {@code is_error: true} with the result of a rejected tool
+ * call. The rejection is stored in one job, and the next job sends its result with the flag after
+ * the process tool of the same turn completes. The rejected call names a tool that does not exist.
+ */
+@SlowTest
+class AgentSubProcessAnthropicToolErrorFlagTests extends BaseAnthropicSubProcessTest {
+
+  private static final String PROCESS_TOOL = "SuperfluxProduct";
+  private static final String PROCESS_TOOL_RESULT = "24";
+  private static final String UNKNOWN_TOOL = "Delete_Items";
+  private static final String USER_PROMPT = "Calculate the superflux product of 5 and 3.";
+  private static final String MIXED_CALLS_TEXT = "I will calculate and delete the items.";
+  private static final String REJECTED_CALL_ID = "call_delete";
+  private static final String PROCESS_TOOL_CALL_ID = "call_superflux";
+  private static final String FINAL_TEXT = "The superflux product of 5 and 3 is 24.";
+
+  @Test
+  void flagsTheResultOfARejectedCallAfterTheProcessToolOfTheSameTurnCompletes() throws Exception {
+    StreamingAnthropicMessagesSseChatModelStubs.stubConversation(
+        TurnStub.toolCalls(
+            MIXED_CALLS_TEXT,
+            10,
+            20,
+            new ToolCallStub(REJECTED_CALL_ID, UNKNOWN_TOOL, "{}"),
+            new ToolCallStub(PROCESS_TOOL_CALL_ID, PROCESS_TOOL, "{\"a\": 5, \"b\": 3}")),
+        TurnStub.text(FINAL_TEXT, 10, 20));
+    enqueueUserFeedback(userSatisfiedFeedback());
+
+    final var zeebeTest =
+        awaitProcessCompletion(createProcessInstance(Map.of("userPrompt", USER_PROMPT)));
+
+    CamundaAssert.assertThat(zeebeTest.getProcessInstanceEvent())
+        .hasNoActiveIncidents()
+        .hasCompletedElement(PROCESS_TOOL, 1);
+    assertThat(userFeedbackJobWorkerCounter.get()).isEqualTo(1);
+
+    final var requests = AnthropicMessagesRecordedConversation.recorded().requests();
+    assertThat(requests).as("model calls").hasSize(2);
+
+    final var toolResults =
+        requests.getLast().messages().stream()
+            .filter(message -> "tool".equals(message.role()))
+            .toList();
+    assertThat(toolResults)
+        .as("tool results of the last request")
+        .extracting(
+            RecordedMessage::toolCallId,
+            message -> message.contentParts().getFirst().text(),
+            RecordedMessage::isError)
+        .containsExactlyInAnyOrder(
+            tuple(
+                REJECTED_CALL_ID,
+                "The tool '%s' does not exist.".formatted(UNKNOWN_TOOL),
+                Boolean.TRUE),
+            tuple(PROCESS_TOOL_CALL_ID, PROCESS_TOOL_RESULT, null));
+  }
+}

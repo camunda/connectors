@@ -81,6 +81,7 @@ class ManagedScriptErrorExpressionTest {
     lenient().when(job.getKey()).thenReturn(42L);
     lenient().when(job.getType()).thenReturn("io.camunda:managed-script:1");
     lenient().when(job.getRetries()).thenReturn(3);
+    lenient().when(job.getTenantId()).thenReturn("<default>");
     lenient().when(job.getVariables()).thenReturn(variables);
     lenient()
         .when(job.getVariablesAsType(any()))
@@ -108,7 +109,8 @@ class ManagedScriptErrorExpressionTest {
     final var resources =
         new ScriptResources(
             1,
-            (client, key, timeout) -> new ScriptResource("check.py", "def execute(v, c): ..."),
+            (client, key, timeout) ->
+                new ScriptResource("check.py", "def execute(v, c): ...", "<default>"),
             Duration.ofSeconds(1),
             Duration.ofMillis(10));
     final var clients = mock(PhysicalTenantClientSelector.class);

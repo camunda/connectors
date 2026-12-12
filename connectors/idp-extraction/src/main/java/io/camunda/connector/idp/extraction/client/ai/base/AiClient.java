@@ -15,8 +15,6 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import io.camunda.connector.api.document.Document;
-import io.camunda.connector.api.document.DocumentLinkParameters;
-import java.time.Duration;
 
 public abstract class AiClient {
 
@@ -43,33 +41,18 @@ public abstract class AiClient {
     SystemMessage systemMessage = new SystemMessage(systemMessageText);
     UserMessage message;
 
-    // Try to generate a document link first
-    try {
-      DocumentLinkParameters linkParams = new DocumentLinkParameters(Duration.ofMinutes(2));
-      String documentLink = document.generateLink(linkParams);
-
-      // Check if it's an image type
-      if (contentType.startsWith("image/")) {
-        message =
-            UserMessage.from(TextContent.from(userMessageText), ImageContent.from(documentLink));
-      } else {
-        // Treat everything else as PDF (including explicit application/pdf)
-        message =
-            UserMessage.from(TextContent.from(userMessageText), PdfFileContent.from(documentLink));
-      }
-    } catch (Exception e) {
-      // Fallback to base64 if link generation fails
-      String base64Content = document.asBase64();
-
-      if (contentType.startsWith("image/")) {
-        message =
-            UserMessage.from(
-                TextContent.from(userMessageText), ImageContent.from(base64Content, contentType));
-      } else {
-        message =
-            UserMessage.from(
-                TextContent.from(userMessageText), PdfFileContent.from(base64Content, contentType));
-      }
+    // Send the document content, not a link: Bedrock rejects media given by URL, and other
+    // providers would otherwise have to fetch the Camunda document link themselves.
+    String base64Content = document.asBase64();
+    if (contentType.startsWith("image/")) {
+      message =
+          UserMessage.from(
+              TextContent.from(userMessageText), ImageContent.from(base64Content, contentType));
+    } else {
+      // Treat everything else as PDF (including explicit application/pdf)
+      message =
+          UserMessage.from(
+              TextContent.from(userMessageText), PdfFileContent.from(base64Content, contentType));
     }
 
     return chatModel.chat(systemMessage, message);

@@ -22,6 +22,7 @@ import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeInput;
 import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeTaskDefinition;
 import io.camunda.connector.generator.dsl.PropertyCondition.Equals;
 import io.camunda.connector.generator.dsl.PropertyCondition.IsEmpty;
+import io.camunda.connector.generator.java.annotation.FeelMode;
 import io.camunda.connector.generator.java.json.ElementTemplateModule;
 import io.camunda.connector.generator.openapi.OpenApiOutboundTemplateGenerator;
 import java.nio.file.Files;
@@ -334,11 +335,21 @@ class GenerateElementTemplateTest {
           assertThat(body.getValue()).isNull();
           assertThat(body.getConstraints().notEmpty()).isTrue();
           assertThat(body.getPlaceholder())
-              .startsWith("={")
+              .startsWith("{")
               .contains("bindings", "?", "value: string(");
           assertThat(body.getTooltip())
               .contains("bindings", "never concatenate", "must be strings", "HTTP 202");
         });
+  }
+
+  @Test
+  void placeholdersOfFeelFieldsHaveNoEqualsSign() {
+    // Modeler adds the "=" of a FEEL-required field itself, so a placeholder with one asks for
+    // "==".
+    assertThat(template.properties())
+        .filteredOn(p -> p.getFeel() == FeelMode.required && p.getPlaceholder() != null)
+        .hasSize(1)
+        .allSatisfy(p -> assertThat(p.getPlaceholder()).as(p.getId()).doesNotStartWith("="));
   }
 
   @Test

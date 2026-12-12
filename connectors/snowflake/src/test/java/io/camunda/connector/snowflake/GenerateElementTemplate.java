@@ -173,7 +173,7 @@ public class GenerateElementTemplate {
 
   private static final String STATEMENT_BODY_EXAMPLE =
       """
-      ={
+      {
         statement: "select * from customers where id = ?",
         timeout: 60,
         database: "MY_DB",
