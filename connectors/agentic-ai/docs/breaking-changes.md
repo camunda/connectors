@@ -25,6 +25,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Module split](#module-split)   | Every extension: Maven dependencies, some imports, memory and custom provider configuration, conversation context subtypes, auto-configuration |
 | [MCP gateway tool property](#mcp-gateway-tool-property) | Runtimes that disable the MCP Client connectors as AI Agent tools |
 | [Server URL validation](#server-url-validation) | MCP and A2A server URLs that are not HTTP or HTTPS URLs |
+| [MCP tool call results](#mcp-tool-call-results) | Processes that read `isError` or the no-result text of an MCP Client or MCP Remote Client tool call result |
 | [Turn input composer and response handler](#turn-input-composer-and-response-handler) | Custom `AgentConversationTurnInputComposer` and `AgentResponseHandler` |
 | [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that overrides `extractDocuments` |
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
@@ -204,6 +205,24 @@ The MCP and A2A server URLs must be HTTP or HTTPS URLs (`common.validation.HttpU
 
 A URL without the `http://` or `https://` scheme fails the validation. A runtime with such an MCP
 client in its properties does not start.
+
+### MCP tool call results
+
+The MCP Client and MCP Remote Client connectors pass on the `isError` flag of the server's tool call
+result. Before, the result of the connector had `isError = true` only when the call or the mapping of
+the response failed, or the tool was filtered out:
+
+| Result of the MCP server                                  | 8.10                                                                   | 8.11                                                               |
+| --------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `isError: true` with content blocks or structured content | The content, `isError = false`                                         | The content, `isError = true`                                      |
+| `isError: true` without content                           | `Tool execution succeeded, but returned no result.`, `isError = false` | `Tool execution failed, but returned no result.`, `isError = true` |
+
+The table holds for results without blank text blocks.
+
+Migration: review the conditions and result expressions that read `isError` or the no-result text of
+these connectors. For a tool failure that the server reports, a condition on the flag now takes its
+failure branch. For the MCP Client connectors as AI Agent tools, the agent passes only the content of
+the result to the model, so of these changes the model sees only the new no-result text.
 
 ### Turn input composer and response handler
 
