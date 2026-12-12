@@ -99,15 +99,33 @@ class ExternalDocumentTest {
   }
 
   @Test
-  void metadata_shouldFallbackOnInvalidSize() {
+  void metadata_withoutContentLength_shouldUseBodyLength() {
     when(httpClientService.execute(any(HttpClientRequest.class), any(ResponseMapper.class)))
         .thenReturn(httpClientResult);
     when(httpClientResult.entity()).thenReturn("abc".getBytes());
 
     DocumentMetadata meta = document.metadata();
 
-    assertThat(meta.getSize()).isEqualTo(-1L);
+    assertThat(meta.getSize()).isEqualTo(3L);
     assertThat(meta.getContentType()).isEqualTo(null);
+  }
+
+  @Test
+  void metadata_withInvalidContentLength_shouldUseBodyLength() {
+    when(httpClientService.execute(any(HttpClientRequest.class), any(ResponseMapper.class)))
+        .thenReturn(httpClientResult);
+    when(httpClientResult.entity()).thenReturn("abcd".getBytes());
+    when(httpClientResult.headers()).thenReturn(Map.of("content-length", List.of("not-a-number")));
+
+    assertThat(document.metadata().getSize()).isEqualTo(4L);
+  }
+
+  @Test
+  void metadata_withoutContentLengthAndBody_shouldReturnUnknownSize() {
+    when(httpClientService.execute(any(HttpClientRequest.class), any(ResponseMapper.class)))
+        .thenReturn(httpClientResult);
+
+    assertThat(document.metadata().getSize()).isEqualTo(-1L);
   }
 
   @Test

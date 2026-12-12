@@ -67,6 +67,7 @@ import io.camunda.connector.runtime.outbound.job.ConfigurableSecretFilterFactory
 import io.camunda.connector.runtime.outbound.jobstream.BrokerJobStreamClient;
 import io.camunda.connector.runtime.outbound.lifecycle.OutboundConnectorManager;
 import io.camunda.connector.runtime.outbound.lifecycle.ProbeWorkerManager;
+import io.camunda.connector.runtime.outbound.lifecycle.RejectedJob;
 import io.camunda.connector.runtime.outbound.secret.ProcessDefinitionIntrinsicFunctionAllowListCache;
 import io.camunda.connector.runtime.outbound.secret.ProcessDefinitionModelCache;
 import io.camunda.connector.runtime.outbound.secret.ProcessDefinitionSecretKeyCache;
@@ -88,6 +89,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.cache.Cache;
 import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.cache.support.NoOpCache;
@@ -785,7 +788,8 @@ public class OutboundConnectorRuntimeConfiguration {
       @OutboundConnectorObjectMapper ObjectMapper outboundConnectorObjectMapper,
       Optional<MeterRegistry> meterRegistry,
       @Value("${" + ExternalDocumentHostPolicy.ENABLED_PROPERTY + ":true}")
-          boolean externalDocumentHostValidationEnabled) {
+          boolean externalDocumentHostValidationEnabled,
+      Environment environment) {
     var legacyCamundaClient = legacyClient(camundaClientProvider);
     var documentFactoriesByPhysicalTenantId =
         buildDocumentFactoriesByPhysicalTenantId(
@@ -820,7 +824,18 @@ public class OutboundConnectorRuntimeConfiguration {
         metricsRecorder,
         secretFilterFactoriesByPhysicalTenantId,
         intrinsicFunctionAllowListFactoriesByPhysicalTenantId,
-        meterRegistry.orElse(null));
+        meterRegistry.orElse(null),
+        rejectedJobs(environment));
+  }
+
+  /**
+   * The job types listed in {@value RejectedJob#PROPERTY}, whose jobs fail with an incident
+   * carrying the configured reason instead of reaching a connector or waiting for a worker.
+   */
+  private static List<RejectedJob> rejectedJobs(Environment environment) {
+    return Binder.get(environment)
+        .bind(RejectedJob.PROPERTY, Bindable.listOf(RejectedJob.class))
+        .orElse(List.of());
   }
 
   /**

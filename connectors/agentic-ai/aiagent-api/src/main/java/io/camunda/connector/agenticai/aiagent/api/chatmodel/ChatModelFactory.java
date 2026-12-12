@@ -19,7 +19,8 @@ import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfigura
  * when they are configured. JDK HTTP clients cannot use proxies that run on https, so they need the
  * plain proxy variables. Use {@code AgenticAiHttpProxySupport} (module {@code agentic-ai-common})
  * for JDK and OkHttp clients, {@code AwsSdkHttpProxySupport} for AWS SDK clients, {@code
- * AzureHttpProxySupport} for Azure SDK clients and {@code ChatModelHttpProxySupport} for
+ * AzureHttpProxySupport} for Azure SDK clients, {@code GoogleAuthHttpProxySupport} for the token
+ * requests of Google auth library credentials and {@code ChatModelHttpProxySupport} for
  * LangChain4j. {@code ProxySupportArchTest} enforces this for the providers in this repository.
  */
 public interface ChatModelFactory {

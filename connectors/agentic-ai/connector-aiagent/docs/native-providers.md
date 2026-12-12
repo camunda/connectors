@@ -56,6 +56,15 @@ Entra ID variant supplies `Authorization: Bearer <token>` from a `Supplier<Strin
 request. Authentication config and Entra ID token handling are shared with the OpenAI provider — see
 [Microsoft Foundry authentication](#microsoft-foundry-authentication).
 
+### Proxy authentication
+
+The client uses the connector proxy of the scheme of the target (`AgenticAiHttpProxySupport.okHttpProxy`).
+`AnthropicProxyAuthenticator` sends the configured proxy credentials only in answer to a `407` from the proxy
+itself: the `CONNECT` request that opens the tunnel, or a request to a plain http target. It leaves a `407`
+from the target server to the caller and does not retry a request that already carries a
+`Proxy-Authorization` header, so credentials that the proxy rejects are tried once. A proxy needs a username
+and a password to get credentials, as for the other connector proxy consumers.
+
 ### Reasoning
 
 `AnthropicModelParameters.thinking` (`ENABLED`/`ADAPTIVE`/`DISABLED`) maps onto the SDK's
@@ -81,6 +90,12 @@ only when the document gets content: they travel in the user message that follow
 so the tool result is never sent together with a second copy. An agent instance without the `documents` feature is not
 expanded: the converter renders the `Document` as its reference JSON in a text block (see
 [ADR 018](../../docs/adr/018-document-flow.md)).
+
+### Tool-result errors
+
+`AnthropicMessageRequestConverter` sends `is_error: true` in the `tool_result` block of a result that is flagged as a tool call
+error (`ToolCallResultContent.error`, see [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md)).
+A result that is not flagged gets no `is_error` key. All Anthropic backends use this converter.
 
 ### Token usage
 
@@ -109,6 +124,10 @@ One wire format (the Bedrock Runtime Converse API), reaching every model family 
 (Amazon Nova, Anthropic Claude, Llama, Mistral, DeepSeek, Cohere, Gemma, gpt-oss). There is no
 backend axis: `BedrockConverseChatModelConfiguration` carries a region, an `AwsAuthentication`
 (static credentials, API key, or the default credentials chain) and an optional custom endpoint.
+
+### Tool-result errors
+
+A result that is flagged as a tool call error is sent like any other result, with no `status` field.
 
 ### HTTP overrides
 
@@ -147,7 +166,9 @@ AWS SDK v2 generated types are not Jackson-serializable — they implement `SdkP
 containing a document can ever hit. `BedrockConverseContentConverter` derives it deterministically from the legacy id
 of the document: `doc-` and the first 40 hex characters of the SHA-256 of the Camunda document id verbatim, of `ext-` and
 a SHA-256 prefix of the external URL, or of `inline-` and a SHA-256 prefix of the inline content. The name does not depend
-on the document handling of the agent instance, so it stays the same for every instance.
+on the document handling of the agent instance, so it stays the same for every instance. Bedrock rejects a request in which
+two document blocks share a name, so within one request the first occurrence of a document keeps this name and each later
+occurrence of the same document gets the suffix `-2`, `-3` and so on, in request order.
 
 ### Reasoning
 
@@ -362,16 +383,19 @@ provider. Mistral runs through the same SDK and handles the code the same way.
 
 ## Gemini
 
-One backend today, `GeminiBackend.GeminiApiBackend` (`google-gemini-api`, API-key auth) against the
-Google GenAI Java SDK's Developer API. A second backend, `google-vertex-ai`, is added on a stacked
-branch and shares every converter described below unchanged.
+Two backends use the Google GenAI Java SDK: `GeminiBackend.GeminiApiBackend` (`google-gemini-api`,
+API-key authentication) and `GeminiBackend.GeminiVertexAiBackend` (`google-vertex-ai`, service account
+or application default credentials). Both share the converters described below.
 
 ### Backends
 
-`GeminiChatModelFactory.buildClient` builds the SDK's `Client` directly from the API key; there is no
+`GeminiChatModelFactory.buildClient` builds the SDK's `Client` from the selected backend; there is no
 custom-backend variant (no user-configurable headers/query params, unlike Anthropic/OpenAI's
 `*CustomBackend`). `descriptiveProvider()` reports this backend too, e.g.
 `google-gemini/google-vertex-ai`.
+
+Vertex AI's optional **Custom endpoint** accepts a URL or FEEL expression. When omitted, the SDK
+uses the default endpoint for the configured region.
 
 ### Reasoning
 
@@ -449,6 +473,19 @@ Vertex AI backends) to throw `ContextWindowExceededException` instead of the gen
 `ERROR_CODE_FAILED_MODEL_CALL` — message-matching is inherently brittle against upstream wording
 changes, but the SDK exposes no more reliable signal for this condition.
 
+### Proxy authentication
+
+The model API calls use the connector proxy of the scheme of the target (`AgenticAiHttpProxySupport.okHttpProxy`)
+on the `OkHttpClient` of the `ClientOptions`. `OkHttpProxyAuthenticator` answers `407` challenges the same way as
+the Anthropic authenticator (see [Anthropic proxy authentication](#proxy-authentication)): only for the proxy
+itself, and once per request.
+
+### Proxy for the Vertex AI token request
+
+The token request of a service account key goes through `GoogleAuthHttpProxySupport`. It uses the connector
+proxy of the scheme, with the configured credentials, and the JVM proxy settings for a scheme without one.
+Application default credentials do not use the connector proxy. They honor only the JVM proxy settings.
+
 ### Timeout and retry
 
 `GeminiChatModelFactory.buildClient` always installs a `ClientOptions.customHttpClient` with a fixed
@@ -519,7 +556,8 @@ and that same structural shape.
   otherwise reuses) can't accumulate array-shaped content deltas, so streamed Mistral responses use a
   separate `ChunkedContentChatCompletionAccumulator` (in the `provider.mistral` package) — a manual
   reimplementation of the same accumulation algorithm that additionally self-detects string-vs-array
-  shape per delta, wired in via `MistralCompletionsStreamAssembler`.
+  shape per delta, wired in via `MistralCompletionsStreamAssembler`. It keeps every field of a
+  content chunk, but drops unknown JSON fields on the completion, the message and the tool calls.
 
 `MistralParameters.effort` maps onto the same `reasoning_effort` field OpenAI Completions uses.
 `MistralEffort` is its own enum, not a reuse of `OpenAiEffort`: Mistral's API-wide `ReasoningEffort`

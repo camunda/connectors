@@ -14,10 +14,12 @@ import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
+import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
@@ -50,7 +52,7 @@ class DocumentHandlingResolverTest {
                   "type",
                   "object",
                   "properties",
-                  Map.of("attachments", DocumentParameter.documentSchema("The files"))))
+                  Map.of("attachments", AgentDocumentHandle.schema("The files"))))
           .build();
 
   private static final ToolDefinition UPLOAD_RUNTIME_TOOL =
@@ -61,7 +63,7 @@ class DocumentHandlingResolverTest {
               "type",
               "object",
               "properties",
-              Map.of("doc", DocumentParameter.documentSchema("The file"))));
+              Map.of("doc", AgentDocumentHandle.schema("The file"))));
 
   @Test
   void resolvesTheDocumentHandlingOfAnAgentInstanceByItsDocumentsFeature() {
@@ -84,12 +86,17 @@ class DocumentHandlingResolverTest {
     when(gatewayToolHandlers.handlerForToolDefinition("MCP_server"))
         .thenReturn(Optional.of(handler));
 
-    final var entry =
+    final var arrived =
         TestDocuments.documentHandlingResolver(gatewayToolHandlers)
             .resolve(UNTRACKED)
             .processToolCallEntry(result);
 
-    assertThat(entry.extractedDocuments()).containsExactly(document);
+    assertThat(arrived.documents().documentMessagePairs())
+        .containsExactly(
+            TextContent.textContent(
+                DocumentReferenceXmlTag.from(document, "call-1", "MCP_server").toXml()),
+            DocumentContent.documentContent(document));
+    assertThat(arrived.documents().documents()).isEmpty();
   }
 
   @Test
@@ -154,8 +161,7 @@ class DocumentHandlingResolverTest {
     final var arrayTool =
         ToolDefinition.builder()
             .name("files")
-            .inputSchema(
-                Map.of("type", "array", "items", DocumentParameter.documentSchema("A file")))
+            .inputSchema(Map.of("type", "array", "items", AgentDocumentHandle.schema("A file")))
             .build();
 
     assertThatThrownBy(() -> handling.requireSupportedDocumentParameters(List.of(arrayTool)))

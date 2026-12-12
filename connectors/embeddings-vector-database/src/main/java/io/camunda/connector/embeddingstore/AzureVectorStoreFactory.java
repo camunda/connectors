@@ -22,11 +22,13 @@ import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.azure.cosmos.nosql.AzureCosmosDBSearchQueryType;
 import dev.langchain4j.store.embedding.azure.cosmos.nosql.AzureCosmosDbNoSqlEmbeddingStore;
 import dev.langchain4j.store.embedding.azure.search.AzureAiSearchEmbeddingStore;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.model.embedding.vector.store.AzureAiSearchVectorStore;
 import io.camunda.connector.model.embedding.vector.store.AzureAuthentication;
 import io.camunda.connector.model.embedding.vector.store.AzureCosmosDbNoSqlVectorStore;
 import io.camunda.connector.model.operation.EmbedDocumentOperation;
 import io.camunda.connector.model.operation.VectorDatabaseConnectorOperation;
+import io.camunda.connector.util.ProxyUtil;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 
@@ -34,6 +36,12 @@ public class AzureVectorStoreFactory {
 
   public static final String COSMOS_DB_VECTOR_EMBEDDING_PATH = "/embedding";
   public static final String COSMOS_DB_PARTITION_KEY_PATH = "/id";
+
+  private final ProxyConfiguration proxyConfig;
+
+  public AzureVectorStoreFactory(ProxyConfiguration proxyConfig) {
+    this.proxyConfig = proxyConfig;
+  }
 
   public ClosableEmbeddingStore<TextSegment> createAiSearchVectorStore(
       AzureAiSearchVectorStore azureAiSearchVectorStore,
@@ -100,7 +108,7 @@ public class AzureVectorStoreFactory {
     return ClosableEmbeddingStore.wrap(store, store::close);
   }
 
-  private static ClientSecretCredential buildClientSecretCredential(
+  ClientSecretCredential buildClientSecretCredential(
       AzureAuthentication.AzureClientCredentialsAuthentication auth) {
     ClientSecretCredentialBuilder clientSecretCredentialBuilder =
         new ClientSecretCredentialBuilder()
@@ -110,6 +118,8 @@ public class AzureVectorStoreFactory {
     if (StringUtils.isNotBlank(auth.authorityHost())) {
       clientSecretCredentialBuilder.authorityHost(auth.authorityHost());
     }
+    ProxyUtil.createAzureTokenHttpClient(proxyConfig)
+        .ifPresent(clientSecretCredentialBuilder::httpClient);
     return clientSecretCredentialBuilder.build();
   }
 

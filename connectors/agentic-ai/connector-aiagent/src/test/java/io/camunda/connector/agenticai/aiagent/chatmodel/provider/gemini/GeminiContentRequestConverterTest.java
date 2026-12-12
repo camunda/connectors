@@ -18,6 +18,7 @@ import com.google.genai.types.FunctionDeclaration;
 import com.google.genai.types.GenerateContentResponse;
 import com.google.genai.types.Part;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -26,7 +27,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentCont
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.TextResponseFormatConfiguration;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -670,9 +670,9 @@ class GeminiContentRequestConverterTest {
     final var parts = contents.get(0).parts().orElseThrow();
     assertThat(parts).hasSize(1);
 
-    // a null/blank tool result normalizes to an empty content list (ToolCallResultContent
-    // #contentFromObject); without a fallback, that produces no parts at all here, leaving the
-    // preceding functionCall without a correlated response
+    // a null/blank tool result normalizes to an empty content list (Content#blocksOf); without a
+    // fallback, that produces no parts at all here, leaving the preceding functionCall without a
+    // correlated response
     final var functionResponse = parts.get(0).functionResponse().orElseThrow();
     assertThat(functionResponse.id()).contains("call-1");
     assertThat(functionResponse.name()).contains("noOpTool");
@@ -736,20 +736,16 @@ class GeminiContentRequestConverterTest {
   @Test
   void passesTheSchemaOfDocumentParametersToGeminiUnchanged() {
     final var properties = new LinkedHashMap<String, Object>();
-    properties.put("file", DocumentParameter.documentSchema("The file"));
+    properties.put("file", AgentDocumentHandle.schema("The file"));
     properties.put(
-        "files", Map.of("type", "array", "items", DocumentParameter.documentSchema("The files")));
+        "files", Map.of("type", "array", "items", AgentDocumentHandle.schema("The files")));
     properties.put(
         "message",
         Map.of(
             "type",
             "object",
             "properties",
-            Map.of(
-                "file",
-                DocumentParameter.documentSchema(null),
-                "caption",
-                Map.of("type", "string"))));
+            Map.of("file", AgentDocumentHandle.schema(null), "caption", Map.of("type", "string"))));
     final Map<String, Object> schema =
         Map.of(
             "type",

@@ -7,7 +7,6 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import io.camunda.connector.agenticai.aiagent.api.document.ContentTreeDocumentWalker;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -96,7 +95,6 @@ public class ToolCallResultDocumentExtractor {
                 ContentTreeDocumentWalker.extractDocumentsFromContent(objectContent.content()));
         // only document and object blocks hold live documents
         case TextContent ignored -> {}
-        case AgentDocumentContent ignored -> {}
         case ReasoningContent ignored -> {}
         case ProviderContent ignored -> {}
       }

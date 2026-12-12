@@ -37,6 +37,12 @@ cluster, and a template can only move to an environment whose cluster is in that
 is higher than needed stops a template from being tested on, or moved to, a cluster that could run
 it.
 
+## Explaining a bump
+
+If users should know why to update, e.g. a fix for a broken version, add an `updatePaths` entry with `beforeVersion` set to the new version on `@ElementTemplate`. Camunda Modeler shows its `changes` when users review the update. See [Update paths](../element-template-generator/annotations/README.md#update-paths).
+
+Adding the entry along with the version bump needs no extra bump.
+
 ## File schema for released templates
 
 Element templates are versioned. The latest version of an element template is in the root of the element-templates directory. Older versions have adjusted names and are inside the `versioned` subfolder.

@@ -72,10 +72,11 @@ extensionProperties = {
 `GatewayToolHandler#transformToolCallResults` returns one result for each input result, in the same order. It returns
 the results that the handler does not manage unchanged. Each result that it manages keeps the `id` of the input
 result and sets the `name` and the `content`. The built-in handlers derive it from the input result. The handler does
-not need to copy the `completedAt`, the `properties` or the `elementId`. The non-null ids of the input results must be unique.
-For each returned result whose `id` matches an input result, the registry fills the values that the handlers left
-out (`ToolCallResult#withMissingValuesFrom`): the `completedAt` of the input result when the returned result has
-none, and the `properties` of the input result, with the entries of the returned result winning on the same key. The
+not need to copy the `completedAt`, the `error` flag, the `properties` or the `elementId`. The non-null ids of the
+input results must be unique. For each returned result whose `id` matches an input result, the registry fills the values
+that the handlers left out (`ToolCallResult#withMissingValuesFrom`): the `completedAt` of the input result when the
+returned result has none, the `error` flag when the input result is flagged, and the `properties` of the input
+result, with the entries of the returned result winning on the same key. The
 registry fills a missing `elementId` from the `name`.
 
 ### Gateway Tool Handler Registry
@@ -141,7 +142,7 @@ These are used during discovery checking and tool call result transformation.
 ### Documents and Gateway Tools
 
 A gateway handler that defines its tools itself can declare document parameters with
-`DocumentParameter.documentSchema(...)` in the definitions it returns from `handleToolDiscoveryResults`; they are stored as
+`AgentDocumentHandle.schema(...)` in the definitions it returns from `handleToolDiscoveryResults`; they are stored as
 they are. `transformToolCalls()` receives the Camunda document references in place of the handles. A call with an invalid
 document value gets an error result and never reaches the handler. The MCP and A2A handlers declare no document
 parameters: the remote side defines their schemas.
@@ -152,40 +153,46 @@ Tool call results may contain Camunda `Document` instances — at the root, nest
 embedded inside typed gateway responses (e.g. `McpDocumentContent`, A2A artifacts). The agent extracts those documents, and
 what it does with them depends on the agent instance. For an instance with the `documents` feature the documents are
 references in the conversation: the agent registers them in the agent documents of the `agentContext`, and the tool
-result shows each document as its handle, a small JSON object, not its content. The agent registers exactly the documents
-the model reads as handles: the document handling of the instance (`TrackedDocumentHandling`) collects every document that
-`ObjectHandleRenderer` replaces with its handle (`ObjectHandleRenderer.documentsIn`), at any depth and also inside a
-typed record, whatever gateway tool handler manages the result. The same holds for the result of a runtime tool and for
-the content of an event. Every way a document enters the conversation, the user prompt, an event and the results of
-process tools and runtime tools, ingests its documents in one step, `AgentDocument.ingest`: it rejects a document that
-is not a Camunda document and gives the agent documents to register, with their origin. The handling builds the stored
-blocks from them. An instance without the feature keeps the
+result shows each document as its handle, a small JSON object, not its content. The stored conversation holds each
+document as its marker (`AgentDocumentMarker`, `{"type":"camunda.agenticai.documentMarker","id":"doc_…"}`) at its place
+in the data, and the agent documents hold the references ([ADR 022](../adr/022-stored-form-of-documents.md)). One walk
+writes the stored form, `DocumentMarkerCodec.mark`: the document handling of the instance (`TrackedDocumentHandling`)
+calls it once per item when it arrives, and it finds every document at any depth and also inside a typed record,
+whatever gateway tool handler manages the result. The same holds for the result of a runtime tool and for the content of
+an event. `mark` ingests the documents in one step, `AgentDocument.ingest`, before it writes a marker: the step rejects a
+document that is not a Camunda document and gives the agent documents to register, with their origin. An incoming object
+whose `type` is reserved (`camunda.agenticai.documentMarker` or `camunda.agenticai.literal`) is wrapped in a literal
+(`ReservedTypeLiteral`), so data that looks like a marker reaches the model unchanged and registers nothing; the fields
+of the wrapped object are marked like any other data. `DocumentMarkerCodec.render` turns the stored form back into
+handles for the model and the history. `DocumentMarkerCodec` is a replaceable bean; [ADR
+022](../adr/022-stored-form-of-documents.md) names the contracts a replacement keeps. An instance without the feature keeps the
 behavior of [ADR-004](../adr/004-document-handling-in-tool-call-results.md): the documents go into a synthetic follow-up
 `UserMessage` with native `DocumentContent` blocks so LLMs can interpret them. Design rationale:
 [ADR 018](../adr/018-document-flow.md), which extends [ADR 004](../adr/004-document-handling-in-tool-call-results.md).
 The documents of the result of a runtime tool ([Add a runtime tool](#add-a-runtime-tool)), in a batch of local tool calls only or in a mixed one, are collected from its
-content with the renderer for an instance with the feature and with `ContentTreeDocumentWalker` for one without it
+content with `DocumentMarkerCodec.mark` for an instance with the feature and with `ContentTreeDocumentWalker` for one
+without it
 (`DocumentHandling.runtimeToolCallEntry`, which `LocalToolCallExecutor` calls), and are handled the same way. They are returned
 after all calls of the message ran, in the order of the calls and together with the documents of the process results, in the
 `TurnInput` that `ToolCallResultsInputBuilder` builds, which the composer and the request handler's rounds of local tool call
 results share, and `TurnInput.agentContextWithDocuments` registers them; the result of a call that failed has none. The same builder applies the effects of the
 results (below) and checks that each effect names a document the agent knows when the batch starts or the result returns.
 
-**The handle.** `{"type":"camunda.agenticai.document","id":"doc_0123456789ab","fileName":"a.pdf","contentType":"application/pdf","size":123}`,
+**The handle.** `{"type":"camunda.agenticai.documentHandle","id":"doc_0123456789ab","fileName":"a.pdf","contentType":"application/pdf","size":123}`,
 the keys in the order `type`, `id`, `fileName`, `contentType`, `size`, written as compact JSON by Jackson from the
 record `AgentDocumentHandle` (`aiagent.model.document`, `AgentDocumentHandle.TYPE` is the `type`). `fileName`, `contentType` and
 `size` are omitted when null or blank; `size` is a JSON number. `AgentDocumentHandle.of(agentDocuments, id)` builds it from the agent document of
-the id, and `ObjectHandleRenderer.text(handle)` and `tree(handle)` render it as text or as an object node, with the object
+the id, and `DocumentMarkerCodec.text(handle)` and `tree(handle)` render it as text or as an object node, with the object
 mapper of the connectors: the file name, content type and size are read from its reference, never by reading
-the document, and an id the agent does not know is rendered as `{"type":"camunda.agenticai.document","id":"doc_…"}`.
+the document, and an id the agent does not know is rendered as `{"type":"camunda.agenticai.documentHandle","id":"doc_…"}`.
 `fileName` is the Camunda metadata file name; it is omitted when it
 equals the Camunda document id of the reference (what a document stored without a name gets). `contentType` comes from
 the Camunda metadata. `size` is the number of bytes, present for a Camunda document whose reference
 metadata carries one. A store id, a content hash and the origin of the document are never part of the handle; the
 message it sits in shows where the document came from. The model never needs to write `fileName`, `contentType` or `size`;
-they are information for the model. In a user message the handle is a text block before the document, in a tool
-result that is a document it is a text block, and a document nested in the object of a result is the handle object at the
-place of the document.
+they are information for the model. A marker that is the whole object of a block, such as a user prompt document or a
+tool result that is a document, becomes the handle as a text block, and a marker nested in an object becomes the handle
+object at the place of the document.
 
 The id is `doc_` followed by the first 12 lowercase hex characters of the SHA-256 of the identity key of the document
 (`AgentDocumentId.of`). The identity is `camunda`, the store id and the document id. It is hashed as the concatenation of
@@ -193,28 +200,26 @@ its parts, each as a 4-byte big-endian length and its UTF-8 bytes. The content h
 so the same document always gets the same id. An absent part is hashed as such, never as the text `null`. The id never
 exposes a store id or the id of the document in its store.
 
-**Loading content: `c8__load_document`.** The model calls the tool with the handle of a document (`id`). Every agent
+**Loading content: `c8__load_document`.** The model calls the tool with the handle of a document (`document`). Every agent
 instance with the `documents` feature offers it. The tool returns the effect `AddDocumentContent`
-(`ToolCallEffect.addDocumentContent`). It writes no text. A missing or unknown id gives an error result.
+(`ToolCallEffect.addDocumentContent`) and the text `The content of the document follows.` A missing or unknown id gives
+an error result.
 
 After all calls of the message ran, `ToolCallResultsInputBuilder` applies the effects in call order.
-Every request for the content of a document adds the content. The agent does not check earlier turns. The builder adds
-this sentence for each requested document to the tool result of the request:
-
-`The content of {ref} follows in the next message.`
-
-When several requests of the batch ask for the same document, each of them gets the sentence, and the content follows
-once. The content message lists the documents in the order of the first request.
-
-`{ref}` is the file name and the id (`a.pdf (doc_3a1d3166fe56)`). The agent does not check the type or the size of the
-content. The requested documents follow the tool results in one user message with the preamble
-`Document content from tool calls (added by the system):`. Its metadata `toolCallDocuments` makes it leave the context
-window together with the tool results. A document parameter never adds content.
+Every request for the content of a document adds the content. The agent does not check earlier turns. The builder
+appends the marker of each requested document with the delivery `content` to the tool result of the request
+(`AgentDocumentMarker.content`), which the model reads as the handle of the document. Where the content goes is
+decided when the model is called (`DocumentExpander`): the expansion adds one user message after the tool results, a
+derived message that is never stored, with the preamble
+`Content of the documents from the tool results above (added by the system):` and the handle and the content of each
+requested document, once, in the order of the first request. The agent does not check the type or the size of the
+content. The derived message follows the tool results while they are in the context window. A document parameter never
+adds content.
 
 **Returning documents: `c8__return_document`.** The model calls the tool once per document with `key`, `document` (a
 handle) and an optional `description`. The tool returns the effect `SelectResponseDocument`
 (`ToolCallEffect.selectResponseDocument`). An invalid key, a missing parameter or an unknown document gives an error result.
-`ToolCallResultsInputBuilder.inputWithDocumentHandles` returns the selections in call order in `TurnInput.responseDocuments()`, and the
+`ToolCallResultsInputBuilder.toolCallResultsInput` returns the selections in call order in `TurnInput.responseDocuments()`, and the
 caller adds them to `AgentContext.responseDocuments` with `TurnInput.agentContextWithDocuments`. The builder fails the job for a selection
 of a document that the agent does not know when the batch starts and that the result does not return. A key that is
 already used replaces its selection. The selections stay for the lifetime of the agent instance, so every final response carries all of them as `responseDocuments`
@@ -435,9 +440,10 @@ module of the AI Agent is a small example.
 - *Failures.* A call of a tool that is not offered in the job is rejected and gets the error result "does not exist" from the
   agent; it never reaches the tool, also when a tool of that name is enabled later. A call of a tool that is no longer
   enabled when it is executed ("is not available"), a `RuntimeToolException` and `RuntimeToolResult.error` give an error
-  result the model reads.
+  result the model reads. The agent flags the result of a rejected call and each of these error results as a tool call
+  error ([ADR 023](../adr/023-flag-failed-tool-call-results.md)).
 
-**Document parameters.** A parameter that carries a document is declared with `DocumentParameter.documentSchema(...)`. The agent
+**Document parameters.** A parameter that carries a document is declared with `AgentDocumentHandle.schema(...)`. The agent
 resolves it before the call: `RuntimeToolCall` holds the `AgentDocumentId` of the document, which `argumentsAs` binds to a
 property typed `AgentDocumentId`. A call with a value that is not the handle of a known document is rejected at admission,
 and the tool is not called. The tool gets the id of a known document and need not check it.
