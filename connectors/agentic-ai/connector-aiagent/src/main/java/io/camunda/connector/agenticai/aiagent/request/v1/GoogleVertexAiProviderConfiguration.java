@@ -72,7 +72,8 @@ public record GoogleVertexAiProviderConfiguration(
 
     /**
      * Creates a connection without an {@code endpoint} and without {@code timeouts}. Keep this
-     * constructor: code compiled before {@code endpoint} and {@code timeouts} existed calls it.
+     * constructor for binary compatibility with the record before {@code endpoint} and {@code
+     * timeouts} existed.
      */
     public GoogleVertexAiConnection(
         String projectId,
