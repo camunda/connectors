@@ -111,6 +111,17 @@ jobs:
       - name: Check API compatibility
         run: ./mvnw --batch-mode -pl connector-sdk/core -am verify -DskipTests -Dquickly '-P!autoFormat'
 
+      # The build above stops at `test`, so the shade plugin does not run.
+      # This step packages the Spring Boot 4 starter: the shaded jar and the dependency-reduced POM.
+      # The tests of this module already ran in the build above, on Spring Boot 4.0.
+      - name: Package Spring Boot 4 starter
+        run: ./mvnw --batch-mode -pl connector-runtime/spring-boot-4-starter-camunda-connectors -am install -DskipTests -Dquickly '-P!autoFormat'
+
+      # Runs the tests of the Spring Boot 4 starter on Spring Boot 4.1.
+      # camunda/camunda runs the same check for camunda-spring-boot-4-starter.
+      - name: Test Spring Boot 4 starter on Spring Boot 4.1
+        run: ./mvnw --batch-mode -pl connector-runtime/spring-boot-4-starter-camunda-connectors clean verify '-P!autoFormat,spring-boot-4.1'
+
       - name: Publish Test Report
         if: always()
         uses: scacap/action-surefire-report@c38a2d74b9840ae8950a4387ae02b637421d0f39 # v1.13.0
