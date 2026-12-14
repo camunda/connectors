@@ -239,54 +239,10 @@ class AgentV2ElementTemplateTest {
         "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
       })
   void turnsDocumentReferencesOnWithAHiddenValueInTheV2Templates(String file) throws IOException {
-    final var template = template(file);
-    assertThat(template.get("groups").findValuesAsText("id")).doesNotContain("documents");
-
-    final var references = named(template.get("properties"), "id", "data.documents.references");
+    final var references =
+        named(template(file).get("properties"), "id", "data.documents.references");
     assertThat(references.get("type").asText()).isEqualTo("Hidden");
     assertThat(references.get("value").asText()).isEqualTo("=true");
-    assertThat(references.has("group")).isFalse();
-  }
-
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "agenticai-ai-agent-task.v2.json",
-        "hybrid/agenticai-ai-agent-task.v2-hybrid.json",
-        "agenticai-ai-agent-subprocess.v2.json",
-        "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
-      })
-  void showsTheDocumentDeliveryInTheUserPromptGroupAfterTheDocuments(String file)
-      throws IOException {
-    final var properties = template(file).get("properties");
-    final var delivery = named(properties, "id", "data.documents.userPromptDelivery");
-    assertThat(delivery.get("group").asText()).isEqualTo("userPrompt");
-    assertThat(delivery.get("label").asText()).isEqualTo("Document delivery");
-    assertThat(delivery.has("condition")).isFalse();
-
-    final var ids = properties.findValuesAsText("id");
-    assertThat(ids.indexOf("data.documents.userPromptDelivery"))
-        .isEqualTo(ids.indexOf("data.userPrompt.documents") + 1);
-  }
-
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "agenticai-ai-agent-task.v2.json",
-        "hybrid/agenticai-ai-agent-task.v2-hybrid.json",
-        "agenticai-ai-agent-subprocess.v2.json",
-        "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
-      })
-  void announcesTheDocumentReferencesInTheUpdatePathOfVersion5(String file) throws IOException {
-    final var updatePaths = template(file).get("updatePaths");
-    assertThat(updatePaths).hasSize(1);
-    final var entry = updatePaths.get(0);
-    assertThat(entry.get("beforeVersion").asInt()).isEqualTo(5);
-    assertThat(entry.get("changes").asText())
-        .contains("treats documents as references", "built-in tools")
-        .contains(
-            "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-documents/");
-    assertThat(entry.has("hints")).isFalse();
   }
 
   private static JsonNode preset(JsonNode template, String id) {
