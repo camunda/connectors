@@ -10,7 +10,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.api.client.http.GenericUrl;
 import com.google.api.client.http.HttpResponseException;
 import com.google.api.client.http.LowLevelHttpRequest;
 import com.google.api.client.http.LowLevelHttpResponse;
@@ -77,6 +76,21 @@ class VertexAiRestEmbeddingModelTest {
             Embedding.from(new float[] {0, 0.1f}), Embedding.from(new float[] {1, 0.1f}));
   }
 
+  @Test
+  void escapesTheModelNameInThePredictUrl() {
+    final var model =
+        model(
+            "a/b?c",
+            () -> jsonResponse(200, "{\"predictions\":[{\"embeddings\":{\"values\":[1]}}]}"),
+            0);
+
+    model.embed("text");
+
+    assertThat(requests.getFirst().getUrl())
+        .isEqualTo(
+            "https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models/a%2Fb%3Fc:predict");
+  }
+
   @ParameterizedTest
   @CsvSource({"503, 3", "429, 3", "400, 1"})
   void retriesOnlyRateLimitAndServerErrorsAndThenThrowsWithTheStatus(int status, int attempts) {
@@ -118,6 +132,10 @@ class VertexAiRestEmbeddingModelTest {
   }
 
   private VertexAiRestEmbeddingModel model(Responder responder, int maxRetries) {
+    return model("m", responder, maxRetries);
+  }
+
+  private VertexAiRestEmbeddingModel model(String modelName, Responder responder, int maxRetries) {
     final var transport =
         new MockHttpTransport() {
           @Override
@@ -134,7 +152,10 @@ class VertexAiRestEmbeddingModelTest {
     return new VertexAiRestEmbeddingModel(
         transport,
         GoogleCredentials.create(new AccessToken("token", null)),
-        new GenericUrl(PREDICT_URL),
+        "p",
+        "us-central1",
+        "google",
+        modelName,
         3,
         maxRetries);
   }

@@ -8,7 +8,6 @@ package io.camunda.connector.embeddingmodel;
 
 import com.azure.identity.ClientSecretCredential;
 import com.azure.identity.ClientSecretCredentialBuilder;
-import com.google.api.client.http.GenericUrl;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.ServiceAccountCredentials;
 import dev.langchain4j.http.client.jdk.JdkHttpClientBuilder;
@@ -36,7 +35,6 @@ import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -193,28 +191,12 @@ public class DefaultEmbeddingModelFactory {
     return new VertexAiRestEmbeddingModel(
         googleAuthProxySupport().httpTransportFactory().create(),
         credentials.createScoped(VERTEX_AI_SCOPE),
-        vertexAiPredictUrl(googleVertexAi, publisher),
+        googleVertexAi.projectId(),
+        googleVertexAi.region(),
+        publisher,
+        googleVertexAi.modelName(),
         googleVertexAi.dimensions(),
         Optional.ofNullable(googleVertexAi.maxRetries()).orElse(VERTEX_AI_DEFAULT_MAX_RETRIES));
-  }
-
-  private static GenericUrl vertexAiPredictUrl(
-      GoogleVertexAiEmbeddingModelProvider.Configuration googleVertexAi, String publisher) {
-    final var predictUrl =
-        new GenericUrl("https://" + googleVertexAi.region() + "-aiplatform.googleapis.com");
-    predictUrl.setPathParts(
-        List.of(
-            "",
-            "v1",
-            "projects",
-            googleVertexAi.projectId(),
-            "locations",
-            googleVertexAi.region(),
-            "publishers",
-            publisher,
-            "models",
-            googleVertexAi.modelName() + ":predict"));
-    return predictUrl;
   }
 
   private static GoogleCredentials applicationDefaultCredentials() {
