@@ -16,9 +16,6 @@
  */
 package io.camunda.connector.http.client.client.jdk.proxy;
 
-import static io.camunda.connector.http.client.proxy.ProxyConfiguration.SCHEME_HTTP;
-import static io.camunda.connector.http.client.proxy.ProxyConfiguration.SCHEME_HTTPS;
-
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.http.HttpClient;
 
@@ -65,9 +62,7 @@ public class JdkHttpClientProxyConfigurator {
    * @return the same builder, for chaining
    */
   public HttpClient.Builder configure(HttpClient.Builder builder) {
-    boolean hasProxy =
-        proxyConfiguration.getProxyDetails(SCHEME_HTTP).isPresent()
-            || proxyConfiguration.getProxyDetails(SCHEME_HTTPS).isPresent();
+    boolean hasProxy = ProxyConfiguration.isConfigured(proxyConfiguration);
 
     if (hasProxy) {
       builder

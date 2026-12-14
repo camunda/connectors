@@ -12,6 +12,8 @@ import static java.util.Optional.ofNullable;
 
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.error.ConnectorInputException;
+import io.camunda.connector.http.client.proxy.EnvironmentProxyConfiguration;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.util.pem.PemUtil;
 import io.camunda.connectors.soap.SoapConnectorInput.Authentication;
 import io.camunda.connectors.soap.SoapConnectorInput.Authentication.None;
@@ -60,7 +62,6 @@ import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.http.client.ClientHttpRequestFactory;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.oxm.Marshaller;
 import org.springframework.oxm.Unmarshaller;
 import org.springframework.oxm.XmlMappingException;
@@ -95,18 +96,40 @@ public class SpringSoapClient implements SoapClient {
 
   private final Supplier<WebServiceClient> webServiceClientFactory;
   private final String maxMessageSize;
+  private final ProxyConfiguration proxyConfiguration;
 
   public SpringSoapClient() {
     this(WebServiceClient::new);
   }
 
   public SpringSoapClient(Supplier<WebServiceClient> webServiceClientFactory) {
-    this(webServiceClientFactory, System.getenv(MAX_MESSAGE_SIZE_ENV_VAR));
+    // HttpURLConnection cannot reach a proxy served over TLS, so the PLAIN variables take
+    // precedence
+    this(
+        webServiceClientFactory,
+        System.getenv(MAX_MESSAGE_SIZE_ENV_VAR),
+        EnvironmentProxyConfiguration.withPlainProxySupport());
   }
 
   SpringSoapClient(Supplier<WebServiceClient> webServiceClientFactory, String maxMessageSize) {
+    this(
+        webServiceClientFactory,
+        maxMessageSize,
+        EnvironmentProxyConfiguration.withPlainProxySupport());
+  }
+
+  SpringSoapClient(
+      Supplier<WebServiceClient> webServiceClientFactory, ProxyConfiguration proxyConfiguration) {
+    this(webServiceClientFactory, System.getenv(MAX_MESSAGE_SIZE_ENV_VAR), proxyConfiguration);
+  }
+
+  private SpringSoapClient(
+      Supplier<WebServiceClient> webServiceClientFactory,
+      String maxMessageSize,
+      ProxyConfiguration proxyConfiguration) {
     this.webServiceClientFactory = webServiceClientFactory;
     this.maxMessageSize = maxMessageSize;
+    this.proxyConfiguration = proxyConfiguration;
   }
 
   @Override
@@ -184,7 +207,7 @@ public class SpringSoapClient implements SoapClient {
   }
 
   private ClientHttpRequestFactory buildRequestFactory(Integer connectionTimeoutInSeconds) {
-    final var requestFactory = new SimpleClientHttpRequestFactory();
+    final var requestFactory = new ProxiedClientHttpRequestFactory(proxyConfiguration);
     if (connectionTimeoutInSeconds != null && connectionTimeoutInSeconds > 0) {
       requestFactory.setConnectTimeout(connectionTimeoutInSeconds * 1000);
       requestFactory.setReadTimeout(connectionTimeoutInSeconds * 1000);

@@ -85,10 +85,6 @@
     </dependency>
     <dependency>
       <groupId>dev.langchain4j</groupId>
-      <artifactId>langchain4j-vertex-ai</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>dev.langchain4j</groupId>
       <artifactId>langchain4j-http-client-jdk</artifactId>
     </dependency>
     <dependency>
@@ -211,6 +207,10 @@
       <artifactId>google-auth-library-oauth2-http</artifactId>
     </dependency>
     <dependency>
+      <groupId>com.google.auth</groupId>
+      <artifactId>google-auth-library-credentials</artifactId>
+    </dependency>
+    <dependency>
       <groupId>com.google.http-client</groupId>
       <artifactId>google-http-client</artifactId>
     </dependency>
@@ -299,6 +299,15 @@ See: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf
             </configuration>
           </execution>
         </executions>
+      </plugin>
+      <plugin>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <configuration>
+          <!-- version comes from langchain4j-azure-ai-search -->
+          <ignoredUsedUndeclaredDependencies combine.children="append">
+            <dependency>com.azure:azure-search-documents</dependency>
+          </ignoredUsedUndeclaredDependencies>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>io.camunda.connector</groupId>

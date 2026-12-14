@@ -32,16 +32,27 @@ public class AwsClientSupport {
     return configureClient(
         builder,
         request,
+        AwsHttpProxySupport.fromEnvironment(),
         "true".equalsIgnoreCase(System.getenv(ENDPOINT_OVERRIDE_ENABLED_ENV_VAR)));
   }
 
   static <B extends AwsClientBuilder<B, C>, C extends AutoCloseable> B configureClient(
       B builder, AwsBaseRequest request, boolean endpointOverrideEnabled) {
+    return configureClient(
+        builder, request, AwsHttpProxySupport.fromEnvironment(), endpointOverrideEnabled);
+  }
+
+  static <B extends AwsClientBuilder<B, C>, C extends AutoCloseable> B configureClient(
+      B builder,
+      AwsBaseRequest request,
+      AwsHttpProxySupport proxySupport,
+      boolean endpointOverrideEnabled) {
     builder.credentialsProvider(CredentialsProviderSupport.credentialsProvider(request));
     var config = request.getConfiguration();
     if (config != null && config.region() != null && !config.region().isBlank()) {
       builder.region(Region.of(config.region()));
     }
+    URI endpointOverride = null;
     if (config != null && config.endpoint() != null && !config.endpoint().isBlank()) {
       if (!endpointOverrideEnabled) {
         throw new ConnectorInputException(
@@ -50,8 +61,9 @@ public class AwsClientSupport {
                 + ENDPOINT_OVERRIDE_ENABLED_ENV_VAR
                 + "=true on the connector runtime to allow it.");
       }
-      builder.endpointOverride(URI.create(config.endpoint()));
+      endpointOverride = URI.create(config.endpoint());
+      builder.endpointOverride(endpointOverride);
     }
-    return builder;
+    return proxySupport.configure(builder, endpointOverride);
   }
 }

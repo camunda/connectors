@@ -124,7 +124,7 @@ public record SlackRequest<T extends SlackRequestData>(
     }
     final var config = new SlackConfig();
     config.setMethodsEndpointUrlPrefix(withTrailingSlash(baseUrl));
-    final Slack scopedSlack = Slack.getInstance(config);
+    final Slack scopedSlack = SlackClients.create(config);
     try {
       return data.invoke(scopedSlack.methods(token()));
     } finally {
