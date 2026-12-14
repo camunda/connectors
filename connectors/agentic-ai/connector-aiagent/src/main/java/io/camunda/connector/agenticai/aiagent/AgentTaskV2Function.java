@@ -36,10 +36,9 @@ import io.camunda.connector.generator.java.annotation.ElementTemplate.PropertyGr
       @ElementTemplate.UpdatePath(
           beforeVersion = 5,
           changes =
-              "Documents now reach the model as references. The model loads the content of a document when it needs it. "
-                  + "To send the documents of the user prompt with the prompt, set Document delivery to Content in the User prompt group. "
-                  + "Only Camunda documents are supported. "
-                  + "See https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-documents/")
+              "The AI Agent now treats documents as references. "
+                  + "It adds built-in tools so that the model can orchestrate documents and load their content on demand. "
+                  + "Learn more in the documentation: https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-documents/")
     },
     category = @ElementTemplate.Category(id = "aiTools", name = "AI Tools"),
     inputDataClass = AgentTaskV2Request.class,

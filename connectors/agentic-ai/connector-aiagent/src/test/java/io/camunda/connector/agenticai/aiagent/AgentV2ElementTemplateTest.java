@@ -283,7 +283,7 @@ class AgentV2ElementTemplateTest {
     final var entry = updatePaths.get(0);
     assertThat(entry.get("beforeVersion").asInt()).isEqualTo(5);
     assertThat(entry.get("changes").asText())
-        .contains("references", "Document delivery", "Content")
+        .contains("treats documents as references", "built-in tools")
         .contains(
             "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-documents/");
     assertThat(entry.has("hints")).isFalse();

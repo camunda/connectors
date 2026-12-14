@@ -48,8 +48,8 @@ property keeps its behavior until the process designer updates the element templ
 ### D2: A template update turns references on and says so
 
 An update of the element template to this version adds the hidden property, so the element then has document references
-on. The `updatePaths` entry of the template version tells the user in the Modeler that the model now gets documents as
-references, how to send the documents of the user prompt with the prompt, and that only Camunda documents are supported.
+on. The `updatePaths` entry of the template version tells the user in the Modeler that the agent now treats documents as
+references, and that it adds built-in tools with which the model loads documents on demand.
 
 The migration recipes of the v2 templates no longer set `data.documents.references` to `false`. A recipe entry
 that clears the value would give the same element two outcomes, depending on whether the Modeler or c8ctl updated it.
