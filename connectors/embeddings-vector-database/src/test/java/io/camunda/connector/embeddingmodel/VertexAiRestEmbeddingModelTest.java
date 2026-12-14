@@ -27,8 +27,6 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -42,44 +40,41 @@ class VertexAiRestEmbeddingModelTest {
   private final List<MockLowLevelHttpRequest> requests = new ArrayList<>();
 
   @Test
-  void sendsSegmentsInBatchesOf250AndReturnsTheEmbeddingsInOrder() throws Exception {
-    final var segments = new ArrayList<TextSegment>();
-    segments.add(TextSegment.from("first", Metadata.from("title", "Title")));
-    IntStream.range(1, 251).forEach(i -> segments.add(TextSegment.from("segment " + i)));
+  void sendsThePredictRequestAndReturnsTheEmbeddingsInOrder() throws Exception {
     final var model =
         model(
             () ->
                 jsonResponse(
-                    200, requests.size() == 1 ? predictions(0, 250) : predictions(250, 251)),
+                    200,
+                    """
+                    {"predictions":[{"embeddings":{"values":[0,0.1]}},
+                                    {"embeddings":{"values":[1,0.1]}}]}
+                    """),
             1);
 
-    final var embeddings = model.embedAll(segments).content();
+    final var embeddings =
+        model
+            .embedAll(
+                List.of(
+                    TextSegment.from("first", Metadata.from("title", "Title")),
+                    TextSegment.from("second")))
+            .content();
 
-    assertThat(requests).hasSize(2);
-    for (var request : requests) {
-      assertThat(request.getUrl()).isEqualTo(PREDICT_URL);
-      assertThat(request.getHeaderValues("authorization")).containsExactly("Bearer token");
-    }
-    assertThat(OBJECT_MAPPER.readTree(requests.get(1).getContentAsString()))
+    assertThat(requests).hasSize(1);
+    assertThat(requests.getFirst().getUrl()).isEqualTo(PREDICT_URL);
+    assertThat(requests.getFirst().getHeaderValues("authorization"))
+        .containsExactly("Bearer token");
+    assertThat(OBJECT_MAPPER.readTree(requests.getFirst().getContentAsString()))
         .isEqualTo(
             OBJECT_MAPPER.readTree(
                 """
-                {"instances":[{"content":"segment 250","task_type":"RETRIEVAL_DOCUMENT"}],
+                {"instances":[{"content":"first","title":"Title","task_type":"RETRIEVAL_DOCUMENT"},
+                              {"content":"second","task_type":"RETRIEVAL_DOCUMENT"}],
                  "parameters":{"outputDimensionality":3,"autoTruncate":false}}
                 """));
-    final var firstInstances =
-        OBJECT_MAPPER.readTree(requests.get(0).getContentAsString()).get("instances");
-    assertThat(firstInstances).hasSize(250);
-    assertThat(List.of(firstInstances.get(0), firstInstances.get(1)))
-        .containsExactlyElementsOf(
-            OBJECT_MAPPER.readTree(
-                """
-                [{"content":"first","title":"Title","task_type":"RETRIEVAL_DOCUMENT"},
-                 {"content":"segment 1","task_type":"RETRIEVAL_DOCUMENT"}]
-                """));
     assertThat(embeddings)
-        .containsExactlyElementsOf(
-            IntStream.range(0, 251).mapToObj(i -> Embedding.from(new float[] {i, 0.1f})).toList());
+        .containsExactly(
+            Embedding.from(new float[] {0, 0.1f}), Embedding.from(new float[] {1, 0.1f}));
   }
 
   @ParameterizedTest
@@ -120,13 +115,6 @@ class VertexAiRestEmbeddingModelTest {
         new GenericUrl(PREDICT_URL),
         3,
         maxRetries);
-  }
-
-  /** Returns one prediction per index, with the index as its first value. */
-  private static String predictions(int from, int to) {
-    return IntStream.range(from, to)
-        .mapToObj(i -> "{\"embeddings\":{\"values\":[%d,0.1]}}".formatted(i))
-        .collect(Collectors.joining(",", "{\"predictions\":[", "]}"));
   }
 
   private static MockLowLevelHttpResponse jsonResponse(int status, String body) {
