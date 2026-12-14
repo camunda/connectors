@@ -227,6 +227,7 @@ limitations under the License.</license.inlineheader>
     <!-- maven plugins (not managed by parent) -->
     <plugin.version.maven-enforcer-plugin>3.7.0</plugin.version.maven-enforcer-plugin>
     <plugin.version.maven-exec-plugin>3.8.0</plugin.version.maven-exec-plugin>
+    <plugin.version.build-helper-maven-plugin>3.6.1</plugin.version.build-helper-maven-plugin>
     <plugin.version.maven-install-plugin>3.2.0</plugin.version.maven-install-plugin>
     <plugin.version.license>5.1.2</plugin.version.license>
     <plugin.version.license.codehaus>2.10.1</plugin.version.license.codehaus>
@@ -1053,6 +1054,11 @@ limitations under the License.</license.inlineheader>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>exec-maven-plugin</artifactId>
           <version>${plugin.version.maven-exec-plugin}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.codehaus.mojo</groupId>
+          <artifactId>build-helper-maven-plugin</artifactId>
+          <version>${plugin.version.build-helper-maven-plugin}</version>
         </plugin>
         <!-- API compatibility check, declare it in a module's <build><plugins> to gate that module's API.
              See docs/api-compatibility.md. -->

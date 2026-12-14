@@ -113,11 +113,17 @@ jobs:
 
       # The build above stops at `test`, so the shade plugin does not run.
       # This step packages the Spring Boot 4 starter: the shaded jar and the dependency-reduced POM.
-      # The tests of this module already ran in the build above, on Spring Boot 4.0.
+      # It also installs the modules that the next steps need.
       - name: Package Spring Boot 4 starter
         run: ./mvnw --batch-mode -pl connector-runtime/spring-boot-4-starter-camunda-connectors -am install -DskipTests -Dquickly '-P!autoFormat'
 
-      # Runs the tests of the Spring Boot 4 starter on Spring Boot 4.1.
+      # The build above uses -Dquickly, so it does not run the slow tests (@SlowTest).
+      # This step runs all tests of the Spring Boot 4 starter on Spring Boot 4.0, the default version.
+      # This includes the tests with a Camunda engine (Camunda Process Test).
+      - name: Test Spring Boot 4 starter on Spring Boot 4.0
+        run: ./mvnw --batch-mode -pl connector-runtime/spring-boot-4-starter-camunda-connectors verify '-P!autoFormat'
+
+      # Runs all tests of the Spring Boot 4 starter on Spring Boot 4.1.
       # camunda/camunda runs the same check for camunda-spring-boot-4-starter.
       - name: Test Spring Boot 4 starter on Spring Boot 4.1
         run: ./mvnw --batch-mode -pl connector-runtime/spring-boot-4-starter-camunda-connectors clean verify '-P!autoFormat,spring-boot-4.1'
