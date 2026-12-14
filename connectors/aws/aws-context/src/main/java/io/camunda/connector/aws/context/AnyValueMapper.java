@@ -132,15 +132,14 @@ final class AnyValueMapper {
    * reads every decimal as a BigDecimal, so this keeps lists and single values consistent.
    */
   private static boolean isWhole(Number value) {
-    return switch (value) {
-      case Integer i -> true;
-      case Long l -> true;
-      case Short s -> true;
-      case Byte b -> true;
-      case BigInteger i -> true;
-      case BigDecimal d -> d.signum() == 0 || d.stripTrailingZeros().scale() <= 0;
-      default -> false;
-    };
+    if (value instanceof BigDecimal d) {
+      return d.stripTrailingZeros().scale() <= 0;
+    }
+    return value instanceof Integer
+        || value instanceof Long
+        || value instanceof Short
+        || value instanceof Byte
+        || value instanceof BigInteger;
   }
 
   private static ConnectorInputException unsupported(String key) {
