@@ -200,7 +200,7 @@ effects. A good name does not replace a Javadoc that the rules below require.
 - A Javadoc can name the situation that the code serves, the BPMN behavior that it enables, facts of
   an external API as examples, a sibling type that it must stay aligned with, and the earlier
   connector version whose stored data the code reads. Examples: "so that a BPMN error boundary event
-  can read it", "for example Anthropic's `pause_turn`", "pre-8.9 legacy state".
+  can read it", "for example Anthropic's `pause_turn`", "state written by Camunda 8.9".
 - When a claim holds only on some paths, state the contract that holds on all paths, for example
   "any value", instead of a list of the paths. This does not remove the exceptions: name each
   exception and the input that causes it.
