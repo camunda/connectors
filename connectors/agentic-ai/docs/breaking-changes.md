@@ -342,7 +342,7 @@ builder.
   (`jobContext()`), the agent instance key (`agentInstanceKey()`), the features of the instance (`supports(String)`,
   `tracksDocuments()`), the `Document` of the connector SDK for a document the agent knows when the batch of calls starts
   (`document(AgentDocumentId)`) and the document factory of the job (`documentFactory()`), see
-  [ADR 026](adr/026-runtime-tool-context.md). A tool can return documents in its result, which the agent
+  [ADR 027](adr/027-runtime-tool-context.md). A tool can return documents in its result, which the agent
   registers after all calls of the message ran. Use a vendor-specific name prefix. `RuntimeToolResult` is sealed (`Success` and `Error`); a `Success` can
   ask the agent to add the content of a known document to the request that follows the tool results
   (`ToolCallEffect.addDocumentContent(AgentDocumentId)`) or to select a known document for the final
