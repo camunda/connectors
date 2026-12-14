@@ -439,18 +439,6 @@
     }, {
       "from" : {
         "type" : "zeebe:input",
-        "name" : "provider.openai.model.model"
-      },
-      "to" : {
-        "type" : "zeebe:input",
-        "name" : "provider.openai.model.model"
-      },
-      "values" : {
-        "gpt-4o" : "gpt-4o"
-      }
-    }, {
-      "from" : {
-        "type" : "zeebe:input",
         "name" : "provider.anthropic.endpoint"
       },
       "to" : {

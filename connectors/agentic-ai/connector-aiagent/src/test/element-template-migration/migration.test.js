@@ -131,7 +131,10 @@ const providers = [
     'provider.openai.backend.openai.projectId': 'project',
     'provider.openai.model.model': 'openai-test'
   }],
-  ['OpenAI with the saved default model', {
+  // The v1 template saved gpt-4o as its default, so a saved gpt-4o may never have been chosen. The v2
+  // template has no default model because model names turn over too quickly for a stable default.
+  // The required field stays empty after the migration and the user picks a current model.
+  ['OpenAI with the saved gpt-4o default', {
     'provider.type': 'openai',
     'provider.openai.authentication.apiKey': '=secrets.openai',
     'provider.openai.model.model': 'gpt-4o'
@@ -140,7 +143,7 @@ const providers = [
     'provider.openai.api.type': 'completions',
     'provider.openai.backend.type': 'openai-api',
     'provider.openai.backend.openai.apiKey': '=secrets.openai',
-    'provider.openai.model.model': 'gpt-4o'
+    'provider.openai.model.model': undefined
   }],
   ['OpenAI compatible with the saved default model', {
     'provider.type': 'openaiCompatible',

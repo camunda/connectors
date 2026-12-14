@@ -20,7 +20,6 @@ map('provider.type', 'provider.openai.backend.type', [
 map('provider.type', 'provider.googleGemini.backend.type', ['*': 'google-vertex-ai'])
 map('provider.type', 'provider.anthropic.model.parameters.promptCaching.enabled', ['*': '=false'])
 map('provider.type', 'provider.bedrock.model.parameters.promptCaching.enabled', ['*': '=false'])
-map('provider.openai.model.model', 'provider.openai.model.model', ['gpt-4o': 'gpt-4o'])
 map('provider.anthropic.endpoint', 'provider.anthropic.backend.type', ['*': 'custom'])
 move('provider.anthropic.endpoint', 'provider.anthropic.backend.custom.endpoint')
 move('provider.anthropic.authentication.apiKey', 'provider.anthropic.backend.anthropic.apiKey')
