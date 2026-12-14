@@ -215,7 +215,7 @@ High-frequency traps (detail behind each link):
   keeps it for an offered tool. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
   [`chat-model-spi.md`](aiagent-api/docs/chat-model-spi.md#tool-call-arguments),
   [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [ADR 016](docs/adr/016-runtime-tools.md),
-  [ADR 024](docs/adr/024-argument-syntax-check-by-the-chat-model.md).
+  [ADR 028](docs/adr/028-argument-syntax-check-by-the-chat-model.md).
 - **Documents are persisted as markers and expanded for the model**: an instance that tracks its documents stores each
   document as an `AgentDocumentMarker` inside object content, written once when the item arrives
   (`DocumentMarkerCodec.mark`), and accepts only Camunda documents, checked in one step (`AgentDocument.ingest`).

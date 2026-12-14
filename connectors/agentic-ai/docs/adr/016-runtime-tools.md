@@ -6,7 +6,7 @@
 ## Status
 
 **Accepted**. Extended by [ADR 023](023-flag-failed-tool-call-results.md) and
-[ADR 024](024-argument-syntax-check-by-the-chat-model.md). The initial implementation marks the runtime tool SPI as experimental: it may change in an incompatible
+[ADR 028](028-argument-syntax-check-by-the-chat-model.md). The initial implementation marks the runtime tool SPI as experimental: it may change in an incompatible
 way in a minor release. Before the 8.11 release we decide whether to remove the marker.
 
 ## Context and Problem Statement

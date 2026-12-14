@@ -64,4 +64,4 @@ conversation memory.
 A `ChatModel` may set `ToolCall.rejection` on a call whose arguments the model sent as text that is not a JSON object. The
 call then has no arguments, and `ToolCallAdmission` keeps the rejection for an offered tool. The rejection is an error text that
 names the problem and quotes a bounded part of the sent text; the call keeps no arguments. See
-[ADR 024](../../docs/adr/024-argument-syntax-check-by-the-chat-model.md).
+[ADR 028](../../docs/adr/028-argument-syntax-check-by-the-chat-model.md).
