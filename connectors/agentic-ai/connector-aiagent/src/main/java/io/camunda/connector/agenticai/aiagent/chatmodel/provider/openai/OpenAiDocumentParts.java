@@ -8,12 +8,12 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai;
 
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
 
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.DocumentMimeTypes;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentKind;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.error.ConnectorException;
 import java.nio.charset.StandardCharsets;
-import org.apache.hc.core5.http.ContentType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,6 +23,28 @@ import org.jspecify.annotations.Nullable;
  * Public so the latter, in a different package, can reuse it.
  */
 public final class OpenAiDocumentParts {
+
+  /**
+   * Document content capabilities for OpenAI (Responses and Chat Completions): 20 MiB for images,
+   * 32 MiB for PDF, and 10 MiB for text documents. Both {@link
+   * OpenAiChatModel#documentContentCapabilities()} and OpenAI's content converters read from this
+   * single declaration.
+   */
+  public static final DocumentContentCapabilities DOCUMENT_CONTENT_CAPABILITIES =
+      DocumentContentCapabilities.builder()
+          .allow(
+              DocumentContentKind.IMAGE,
+              20L * 1024 * 1024,
+              DocumentContentCapabilities.STANDARD_IMAGE_MEDIA_TYPES)
+          .allow(
+              DocumentContentKind.PDF,
+              32L * 1024 * 1024,
+              DocumentContentCapabilities.STANDARD_PDF_MEDIA_TYPES)
+          .allow(
+              DocumentContentKind.TEXT,
+              10L * 1024 * 1024,
+              DocumentContentCapabilities.STANDARD_TEXT_MEDIA_TYPES)
+          .build();
 
   private static final String DEFAULT_FILE_NAME = "document";
 
@@ -40,17 +62,16 @@ public final class OpenAiDocumentParts {
     UNSUPPORTED
   }
 
-  public static Kind classify(@Nullable ContentType contentType) {
-    if (contentType == null) {
-      return Kind.UNSUPPORTED;
-    }
-    if (DocumentMimeTypes.isImage(contentType)) {
+  public static Kind classify(
+      @Nullable String contentType, DocumentContentCapabilities capabilities) {
+    final var kind = capabilities.classify(contentType).orElse(null);
+    if (DocumentContentKind.IMAGE.equals(kind)) {
       return Kind.IMAGE;
     }
-    if (DocumentMimeTypes.isPdf(contentType)) {
+    if (DocumentContentKind.PDF.equals(kind)) {
       return Kind.PDF;
     }
-    if (DocumentMimeTypes.isTextIsh(contentType)) {
+    if (DocumentContentKind.TEXT.equals(kind)) {
       return Kind.TEXT;
     }
     return Kind.UNSUPPORTED;

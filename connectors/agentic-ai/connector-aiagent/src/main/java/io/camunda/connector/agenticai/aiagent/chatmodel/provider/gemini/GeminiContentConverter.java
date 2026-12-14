@@ -15,6 +15,8 @@ import com.google.genai.JsonSerializable;
 import com.google.genai.types.Blob;
 import com.google.genai.types.FunctionResponse;
 import com.google.genai.types.Part;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentKind;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -27,9 +29,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import org.apache.hc.core5.http.ContentType;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -50,20 +51,29 @@ public class GeminiContentConverter {
    */
   public static final String THOUGHT_SIGNATURE_METADATA_KEY = "thoughtSignature";
 
-  private static final List<ContentType> PDF_CONTENT_TYPES = List.of(ContentType.APPLICATION_PDF);
+  /** Gemini inline data maximum size in bytes (20 MiB). */
+  private static final long MAX_INLINE_DATA_SIZE_BYTES = 20L * 1024 * 1024;
 
-  private static final List<ContentType> IMAGE_CONTENT_TYPES =
-      List.of(
-          ContentType.IMAGE_JPEG,
-          ContentType.IMAGE_PNG,
-          ContentType.IMAGE_GIF,
-          ContentType.IMAGE_WEBP);
-
-  private static final List<ContentType> ADDITIONAL_TEXT_FILE_CONTENT_TYPES =
-      List.of(
-          ContentType.APPLICATION_JSON,
-          ContentType.APPLICATION_XML,
-          ContentType.create("application/yaml"));
+  /**
+   * Document content capabilities for Gemini: 20 MiB for images, PDF, and text documents. Both
+   * {@link GeminiChatModel#documentContentCapabilities()} and this converter's document
+   * classification read from this single declaration.
+   */
+  public static final DocumentContentCapabilities DOCUMENT_CONTENT_CAPABILITIES =
+      DocumentContentCapabilities.builder()
+          .allow(
+              DocumentContentKind.IMAGE,
+              MAX_INLINE_DATA_SIZE_BYTES,
+              DocumentContentCapabilities.STANDARD_IMAGE_MEDIA_TYPES)
+          .allow(
+              DocumentContentKind.PDF,
+              MAX_INLINE_DATA_SIZE_BYTES,
+              DocumentContentCapabilities.STANDARD_PDF_MEDIA_TYPES)
+          .allow(
+              DocumentContentKind.TEXT,
+              MAX_INLINE_DATA_SIZE_BYTES,
+              DocumentContentCapabilities.STANDARD_TEXT_MEDIA_TYPES)
+          .build();
 
   private final ObjectMapper objectMapper;
 
@@ -196,22 +206,22 @@ public class GeminiContentConverter {
 
   private Part toDocumentPart(DocumentContent doc) {
     final var contentType = contentType(doc.document());
-    return switch (classify(contentType)) {
-      case IMAGE, PDF ->
-          Part.builder()
-              .inlineData(
-                  Blob.builder()
-                      .data(doc.document().asByteArray())
-                      .mimeType(normalizedMimeType(contentType))
-                      .build())
-              .build();
-      case TEXT -> Part.fromText(decodeUtf8(doc.document()));
-      case UNSUPPORTED ->
-          throw new ConnectorException(
-              ERROR_CODE_FAILED_MODEL_CALL,
-              "Unsupported content type '%s' for document with reference '%s'"
-                  .formatted(contentType, doc.document().reference()));
-    };
+    final var kind = DOCUMENT_CONTENT_CAPABILITIES.classify(contentType).orElse(null);
+    if (DocumentContentKind.IMAGE.equals(kind) || DocumentContentKind.PDF.equals(kind)) {
+      final var normalized =
+          Objects.requireNonNull(DocumentContentCapabilities.normalizeMimeType(contentType));
+      return Part.builder()
+          .inlineData(
+              Blob.builder().data(doc.document().asByteArray()).mimeType(normalized).build())
+          .build();
+    }
+    if (DocumentContentKind.TEXT.equals(kind)) {
+      return Part.fromText(decodeUtf8(doc.document()));
+    }
+    throw new ConnectorException(
+        ERROR_CODE_FAILED_MODEL_CALL,
+        "Unsupported content type '%s' for document with reference '%s'"
+            .formatted(contentType, doc.document().reference()));
   }
 
   private static String contentType(Document document) {
@@ -230,63 +240,5 @@ public class GeminiContentConverter {
     } catch (JsonProcessingException e) {
       throw new IllegalStateException("Failed to serialize content to JSON", e);
     }
-  }
-
-  /**
-   * Coarse content-type buckets driving {@link #toDocumentPart(DocumentContent)}'s choice of Gemini
-   * part shape. Unknown/blank/unparseable types map conservatively to {@link #UNSUPPORTED}, which
-   * fails the request.
-   */
-  private enum DocumentPartKind {
-    IMAGE,
-    PDF,
-    TEXT,
-    UNSUPPORTED
-  }
-
-  private static DocumentPartKind classify(String contentType) {
-    if (contentType.isBlank()) {
-      return DocumentPartKind.UNSUPPORTED;
-    }
-
-    final ContentType parsed;
-    try {
-      parsed = ContentType.parse(contentType.trim().toLowerCase(Locale.ROOT));
-    } catch (RuntimeException e) {
-      return DocumentPartKind.UNSUPPORTED;
-    }
-    if (parsed == null) {
-      return DocumentPartKind.UNSUPPORTED;
-    }
-
-    if (isCompatibleWithAnyOf(parsed, IMAGE_CONTENT_TYPES)) {
-      return DocumentPartKind.IMAGE;
-    }
-    if (isCompatibleWithAnyOf(parsed, PDF_CONTENT_TYPES)) {
-      return DocumentPartKind.PDF;
-    }
-
-    final var mime = parsed.getMimeType();
-    if (mime.startsWith("text/")
-        || isCompatibleWithAnyOf(parsed, ADDITIONAL_TEXT_FILE_CONTENT_TYPES)
-        || mime.equals("application/x-yaml")
-        || mime.endsWith("+json")
-        || mime.endsWith("+xml")) {
-      return DocumentPartKind.TEXT;
-    }
-    return DocumentPartKind.UNSUPPORTED;
-  }
-
-  private static boolean isCompatibleWithAnyOf(
-      ContentType contentType, List<ContentType> contentTypes) {
-    return contentTypes.stream().anyMatch(contentType::isSameMimeType);
-  }
-
-  /**
-   * Strips parameters (e.g. {@code ; charset=UTF-8}) from a content type, matching the
-   * normalization {@link #classify(String)} already applies before comparing MIME types.
-   */
-  private static String normalizedMimeType(String contentType) {
-    return ContentType.parse(contentType.trim().toLowerCase(Locale.ROOT)).getMimeType();
   }
 }

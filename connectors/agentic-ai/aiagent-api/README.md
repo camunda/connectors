@@ -9,7 +9,8 @@ module does not depend on Spring.
 ## Key types
 
 - `ChatModel`, `ChatModelFactory`, `ChatRequest` and `ChatResult`: the chat model provider SPI.
-  `ConversationSnapshot` is the windowed conversation that a `ChatRequest` sends to the LLM.
+  `ChatModel#documentContentCapabilities` declares the document content types and per-kind byte size limits a model
+  reads. `ConversationSnapshot` is the windowed conversation that a `ChatRequest` sends to the LLM.
 - `ChatModelRejectedException`: the sealed type for a rejected model call, with
   `ContentFilteredException`, `ContextWindowExceededException` and `GuardrailInterventionException`.
 - `ConversationStore` and `ConversationSession`: the conversation store SPI.

@@ -19,6 +19,8 @@ import com.anthropic.models.messages.ToolResultBlockParam;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.DocumentMimeTypes;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentKind;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -33,8 +35,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.apache.hc.core5.http.ContentType;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Converts the domain {@link Content} model to Anthropic SDK content blocks, both for
@@ -42,6 +42,27 @@ import org.jspecify.annotations.Nullable;
  * ToolResultBlockParam.Content.Block}).
  */
 public class AnthropicContentConverter {
+
+  /**
+   * Document content capabilities for Anthropic Messages: 5 MiB for images, 32 MiB for PDF, and 5
+   * MiB for text documents. Both {@link AnthropicChatModel#documentContentCapabilities()} and this
+   * converter's document classification read from this single declaration.
+   */
+  public static final DocumentContentCapabilities DOCUMENT_CONTENT_CAPABILITIES =
+      DocumentContentCapabilities.builder()
+          .allow(
+              DocumentContentKind.IMAGE,
+              5L * 1024 * 1024,
+              DocumentContentCapabilities.STANDARD_IMAGE_MEDIA_TYPES)
+          .allow(
+              DocumentContentKind.PDF,
+              32L * 1024 * 1024,
+              DocumentContentCapabilities.STANDARD_PDF_MEDIA_TYPES)
+          .allow(
+              DocumentContentKind.TEXT,
+              5L * 1024 * 1024,
+              DocumentContentCapabilities.STANDARD_TEXT_MEDIA_TYPES)
+          .build();
 
   private final ObjectMapper objectMapper;
 
@@ -78,31 +99,31 @@ public class AnthropicContentConverter {
 
   private ContentBlockParam toDocumentBlockParam(DocumentContent doc) {
     final var contentType = DocumentMimeTypes.requireContentType(doc.document());
-    final var parsed = DocumentMimeTypes.parse(contentType);
-    return switch (classify(parsed)) {
-      case IMAGE ->
-          ContentBlockParam.ofImage(
-              ImageBlockParam.builder()
-                  .source(
-                      Base64ImageSource.builder()
-                          .data(doc.document().asBase64())
-                          .mediaType(
-                              Base64ImageSource.MediaType.of(
-                                  Objects.requireNonNull(parsed).getMimeType()))
-                          .build())
-                  .build());
-      case PDF ->
-          ContentBlockParam.ofDocument(
-              DocumentBlockParam.builder().base64Source(doc.document().asBase64()).build());
-      case TEXT ->
-          ContentBlockParam.ofDocument(
-              DocumentBlockParam.builder().textSource(decodeUtf8(doc.document())).build());
-      case UNSUPPORTED ->
-          throw new ConnectorException(
-              ERROR_CODE_FAILED_MODEL_CALL,
-              "Unsupported content type '%s' for document with reference '%s'"
-                  .formatted(contentType, doc.document().reference()));
-    };
+    final var kind = DOCUMENT_CONTENT_CAPABILITIES.classify(contentType).orElse(null);
+    if (DocumentContentKind.IMAGE.equals(kind)) {
+      final var normalized =
+          Objects.requireNonNull(DocumentContentCapabilities.normalizeMimeType(contentType));
+      return ContentBlockParam.ofImage(
+          ImageBlockParam.builder()
+              .source(
+                  Base64ImageSource.builder()
+                      .data(doc.document().asBase64())
+                      .mediaType(Base64ImageSource.MediaType.of(normalized))
+                      .build())
+              .build());
+    }
+    if (DocumentContentKind.PDF.equals(kind)) {
+      return ContentBlockParam.ofDocument(
+          DocumentBlockParam.builder().base64Source(doc.document().asBase64()).build());
+    }
+    if (DocumentContentKind.TEXT.equals(kind)) {
+      return ContentBlockParam.ofDocument(
+          DocumentBlockParam.builder().textSource(decodeUtf8(doc.document())).build());
+    }
+    throw new ConnectorException(
+        ERROR_CODE_FAILED_MODEL_CALL,
+        "Unsupported content type '%s' for document with reference '%s'"
+            .formatted(contentType, doc.document().reference()));
   }
 
   /**
@@ -179,33 +200,5 @@ public class AnthropicContentConverter {
     } catch (JsonProcessingException e) {
       throw new IllegalStateException("Failed to serialize content to JSON", e);
     }
-  }
-
-  /**
-   * Coarse content-type buckets driving {@link #toDocumentBlockParam(DocumentContent)}'s choice of
-   * Anthropic block shape. Unknown/blank/unparseable types map conservatively to {@link
-   * #UNSUPPORTED}, which fails the request.
-   */
-  private enum DocumentBlockKind {
-    IMAGE,
-    PDF,
-    TEXT,
-    UNSUPPORTED
-  }
-
-  private static DocumentBlockKind classify(@Nullable ContentType contentType) {
-    if (contentType == null) {
-      return DocumentBlockKind.UNSUPPORTED;
-    }
-    if (DocumentMimeTypes.isImage(contentType)) {
-      return DocumentBlockKind.IMAGE;
-    }
-    if (DocumentMimeTypes.isPdf(contentType)) {
-      return DocumentBlockKind.PDF;
-    }
-    if (DocumentMimeTypes.isTextIsh(contentType)) {
-      return DocumentBlockKind.TEXT;
-    }
-    return DocumentBlockKind.UNSUPPORTED;
   }
 }

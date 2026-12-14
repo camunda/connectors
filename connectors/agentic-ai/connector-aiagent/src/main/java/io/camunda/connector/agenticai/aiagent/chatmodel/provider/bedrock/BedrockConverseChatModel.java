@@ -13,6 +13,7 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.util.LoggingSupport;
 import io.camunda.connector.api.error.ConnectorException;
@@ -63,6 +64,11 @@ public class BedrockConverseChatModel implements ChatModel {
     this.requestConverter = requestConverter;
     this.responseConverter = responseConverter;
     this.objectMapper = objectMapper;
+  }
+
+  @Override
+  public DocumentContentCapabilities documentContentCapabilities() {
+    return BedrockConverseContentConverter.DOCUMENT_CONTENT_CAPABILITIES;
   }
 
   @Override

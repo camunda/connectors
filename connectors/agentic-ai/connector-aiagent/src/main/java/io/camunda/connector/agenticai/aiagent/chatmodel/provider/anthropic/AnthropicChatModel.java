@@ -21,6 +21,7 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.util.LoggingSupport;
 import io.camunda.connector.api.error.ConnectorException;
@@ -77,6 +78,11 @@ public class AnthropicChatModel implements ChatModel {
     this.requestConverter = requestConverter;
     this.responseConverter = responseConverter;
     this.streamAssembler = streamAssembler;
+  }
+
+  @Override
+  public DocumentContentCapabilities documentContentCapabilities() {
+    return AnthropicContentConverter.DOCUMENT_CONTENT_CAPABILITIES;
   }
 
   @Override

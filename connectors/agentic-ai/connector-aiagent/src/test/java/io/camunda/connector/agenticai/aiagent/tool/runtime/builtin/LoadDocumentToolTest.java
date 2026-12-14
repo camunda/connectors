@@ -70,8 +70,8 @@ class LoadDocumentToolTest {
       new AgentConfiguration(
           TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null);
 
-  private static final Content CONTENT_FOLLOWS =
-      textContent("The content of the document follows.");
+  private static final Content CONTENT_REQUESTED =
+      textContent("Requested the content of the document.");
 
   private static final AgentContext WITH_DOCUMENTS =
       AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
@@ -181,8 +181,8 @@ class LoadDocumentToolTest {
     assertThat(run.entry().effects())
         .containsExactly(new ToolCallEffect.AddDocumentContent(AgentDocumentId.of("doc-1")));
     // the tool returns its text, the agent appends the marker of the content
-    assertThat(run.entry().result().content()).containsExactly(CONTENT_FOLLOWS);
-    assertThat(run.result().content()).containsExactly(CONTENT_FOLLOWS, contentMarkerOf(entry));
+    assertThat(run.entry().result().content()).containsExactly(CONTENT_REQUESTED);
+    assertThat(run.result().content()).containsExactly(CONTENT_REQUESTED, contentMarkerOf(entry));
     assertThat(run.result().properties()).isEmpty();
     assertThat(run.addedContent()).containsExactly(contentMarkerOf(entry));
   }
@@ -209,7 +209,7 @@ class LoadDocumentToolTest {
     for (final var run : List.of(earlierTurn, laterTurn)) {
       assertThat(run.entry().effects())
           .containsExactly(new ToolCallEffect.AddDocumentContent(AgentDocumentId.of("doc-1")));
-      assertThat(run.result().content()).containsExactly(CONTENT_FOLLOWS, contentMarkerOf(entry));
+      assertThat(run.result().content()).containsExactly(CONTENT_REQUESTED, contentMarkerOf(entry));
       assertThat(run.addedContent()).containsExactly(contentMarkerOf(entry));
     }
   }

@@ -404,7 +404,8 @@ public abstract class BaseAgentRequestHandler<
         documentHandling.forModel(
             conversation.window(agentConfiguration.contextWindowSize()),
             conversation.persistedContext(),
-            executionContext.documentFactory());
+            executionContext.documentFactory(),
+            chatModel.documentContentCapabilities());
     final var chatResult = executeChatModel(chatModel, executionContext, snapshot);
 
     final var assistantMessage =

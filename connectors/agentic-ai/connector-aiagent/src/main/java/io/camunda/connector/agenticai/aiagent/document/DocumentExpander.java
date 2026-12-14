@@ -14,6 +14,9 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentDecision;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentKind;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
@@ -35,6 +38,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Expands the stored conversation of an agent instance that tracks its documents into the form the
@@ -51,34 +56,55 @@ import java.util.UUID;
  * other message, right after its handle. A document the agent does not know gets the id-only handle
  * and no content.
  *
- * <p>The expansion of a message depends only on the message and the agent documents, never on time,
- * call order or later messages, so it is stable across requests (prompt caching). Nothing that is
- * stored is changed.
+ * <p>Before adding the content of a document with delivery {@link DocumentDelivery#CONTENT}, the
+ * expansion checks the document's reference metadata against the active chat model provider's
+ * {@link DocumentContentCapabilities} tightened by any operator size limits ({@link
+ * DocumentContentDecision}). When the check rejects the document (unsupported content type or size
+ * above the limit), the document is not downloaded and stays a reference: a fixed text sentence
+ * replaces the {@link DocumentContent} block so the model can still pass the handle to a tool.
+ *
+ * <p>The expansion of a message depends only on the message, the agent documents, the provider
+ * capabilities, and the configured operator limits, never on time, call order or later messages, so
+ * it is stable across requests (prompt caching). Nothing that is stored is changed.
  */
 public class DocumentExpander {
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(DocumentExpander.class);
 
   /** The first block of the derived message with the content of the documents of tool results. */
   private static final String DERIVED_CONTENT_PREAMBLE =
       "Content of the documents from the tool results above (added by the system):";
 
   private final DocumentMarkerCodec documentMarkerCodec;
+  private final Map<DocumentContentKind, Long> operatorMaxSizeBytes;
 
   public DocumentExpander(DocumentMarkerCodec documentMarkerCodec) {
+    this(documentMarkerCodec, Map.of());
+  }
+
+  public DocumentExpander(
+      DocumentMarkerCodec documentMarkerCodec,
+      Map<DocumentContentKind, Long> operatorMaxSizeBytes) {
     this.documentMarkerCodec = documentMarkerCodec;
+    this.operatorMaxSizeBytes = Map.copyOf(operatorMaxSizeBytes);
   }
 
   /**
    * The snapshot the model is called with: the messages of {@code window} with their derived
    * messages ({@link #withDerivedMessages}), each expanded with the documents of {@code
-   * agentContext}.
+   * agentContext} and checked against {@code capabilities} tightened by any operator limits.
    *
    * @param documentFactory the document factory of the job, which restores the documents in the
    *     document store of the physical tenant of the job
+   * @param capabilities the document content capabilities declared by the chat model provider
    */
   public ConversationSnapshot expand(
-      ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
+      ConversationSnapshot window,
+      AgentContext agentContext,
+      DocumentFactory documentFactory,
+      DocumentContentCapabilities capabilities) {
     return window.withMessages(
-        expandMessages(window.messages(), agentContext.documents(), documentFactory));
+        expandMessages(window.messages(), agentContext.documents(), documentFactory, capabilities));
   }
 
   /**
@@ -103,25 +129,38 @@ public class DocumentExpander {
   }
 
   List<Message> expandMessages(
-      List<Message> messages, AgentDocuments documents, DocumentFactory documentFactory) {
+      List<Message> messages,
+      AgentDocuments documents,
+      DocumentFactory documentFactory,
+      DocumentContentCapabilities capabilities) {
     final var restorer = new DocumentRestorer(documentFactory);
+    final var effectiveCapabilities = capabilities.withOperatorLimits(operatorMaxSizeBytes);
     return withDerivedMessages(messages).stream()
-        .map(message -> expandMessage(message, documents, restorer))
+        .map(message -> expandMessage(message, documents, restorer, effectiveCapabilities))
         .toList();
   }
 
   private Message expandMessage(
-      Message message, AgentDocuments documents, DocumentRestorer restorer) {
+      Message message,
+      AgentDocuments documents,
+      DocumentRestorer restorer,
+      DocumentContentCapabilities effectiveCapabilities) {
     return switch (message) {
       case UserMessage userMessage ->
           userMessage.withContent(
-              expandContent(userMessage, userMessage.content(), documents, restorer));
+              expandContent(
+                  userMessage, userMessage.content(), documents, restorer, effectiveCapabilities));
       case ToolCallResultMessage resultMessage ->
           resultMessage.withResults(
               resultMessage.results().stream()
                   .map(result ->
                       result.withContent(
-                          expandContent(resultMessage, result.content(), documents, restorer)))
+                          expandContent(
+                              resultMessage,
+                              result.content(),
+                              documents,
+                              restorer,
+                              effectiveCapabilities)))
                   .toList());
       default -> message;
     };
@@ -130,13 +169,15 @@ public class DocumentExpander {
   /**
    * The content blocks of a message expanded: a block that is a marker becomes the handle text, an
    * object its rendered object. The content of each document with the delivery content whose
-   * content goes next to its handle follows the block that holds the marker.
+   * content goes next to its handle follows the block that holds the marker, or a fixed sentence
+   * when {@link DocumentContentDecision} rejects the document.
    */
   private List<Content> expandContent(
       Message message,
       List<Content> contents,
       AgentDocuments documents,
-      DocumentRestorer restorer) {
+      DocumentRestorer restorer,
+      DocumentContentCapabilities effectiveCapabilities) {
     final var expanded = new ArrayList<Content>(contents.size());
     for (final var content : contents) {
       switch (content) {
@@ -149,11 +190,10 @@ public class DocumentExpander {
                           documentMarkerCodec.text(AgentDocumentHandle.of(documents, marker.id())),
                           objectContent.metadata()))
                   .orElseGet(() -> new ObjectContent(rendered.tree(), objectContent.metadata())));
-          contentNextToHandle(message, rendered.markers()).stream()
-              .map(id -> restorer.restore(documents, id))
-              .flatMap(Optional::stream)
-              .map(DocumentContent::documentContent)
-              .forEach(expanded::add);
+          for (final var id : contentNextToHandle(message, rendered.markers())) {
+            expandDocumentContent(id, documents, restorer, effectiveCapabilities)
+                .ifPresent(expanded::add);
+          }
         }
         case TextContent textContent -> expanded.add(textContent);
         case DocumentContent documentContent -> expanded.add(documentContent);
@@ -162,6 +202,50 @@ public class DocumentExpander {
       }
     }
     return List.copyOf(expanded);
+  }
+
+  private Optional<Content> expandDocumentContent(
+      AgentDocumentId id,
+      AgentDocuments documents,
+      DocumentRestorer restorer,
+      DocumentContentCapabilities effectiveCapabilities) {
+    final var found = documents.find(id);
+    if (found.isEmpty()) {
+      return Optional.empty();
+    }
+    return switch (DocumentContentDecision.decide(effectiveCapabilities, found.get())) {
+      case DocumentContentDecision.Allowed ignored ->
+          restorer.restore(documents, id).map(DocumentContent::documentContent);
+      case DocumentContentDecision.UnsupportedContentType rejected -> {
+        LOGGER.info(
+            "Document '{}' content omitted: content type '{}' is not supported by the chat model provider",
+            id,
+            rejected.contentType());
+        yield Optional.of(textContent(unsupportedContentTypeText(rejected)));
+      }
+      case DocumentContentDecision.SizeLimitExceeded rejected -> {
+        LOGGER.info(
+            "Document '{}' content omitted: size {} bytes exceeds limit {} bytes for kind '{}'",
+            id,
+            rejected.sizeBytes(),
+            rejected.maxSizeBytes(),
+            rejected.kind());
+        yield Optional.of(textContent(sizeLimitExceededText(rejected)));
+      }
+    };
+  }
+
+  private static String unsupportedContentTypeText(
+      DocumentContentDecision.UnsupportedContentType rejected) {
+    return rejected.contentType() != null
+        ? "The content of this document was not included because the content type '%s' is not supported by the model provider. You can still pass its handle to a tool."
+            .formatted(rejected.contentType())
+        : "The content of this document was not included because its content type is not set and cannot be read by the model provider. You can still pass its handle to a tool.";
+  }
+
+  private static String sizeLimitExceededText(DocumentContentDecision.SizeLimitExceeded rejected) {
+    return "The content of this document was not included because its size (%d bytes) exceeds the limit (%d bytes) for %s documents. You can still pass its handle to a tool."
+        .formatted(rejected.sizeBytes(), rejected.maxSizeBytes(), rejected.kind());
   }
 
   /**

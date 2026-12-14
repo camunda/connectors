@@ -307,8 +307,11 @@ public class AgenticAiConnectorsAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public DocumentExpander aiAgentDocumentExpander(DocumentMarkerCodec documentMarkerCodec) {
-    return new DocumentExpander(documentMarkerCodec);
+  public DocumentExpander aiAgentDocumentExpander(
+      DocumentMarkerCodec documentMarkerCodec,
+      AgenticAiConnectorsConfigurationProperties configuration) {
+    return new DocumentExpander(
+        documentMarkerCodec, configuration.aiagent().documents().maxSizeBytes());
   }
 
   @Bean

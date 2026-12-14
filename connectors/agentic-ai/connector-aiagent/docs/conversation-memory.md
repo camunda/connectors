@@ -20,9 +20,9 @@ invocation and transformed through copy-on-write methods.
 - `withStoredConversation(ref)`: updates the base context's persistence cursor after storing.
 - `window(int size)`: applies `MessageWindowFilter.apply(allMessages(), size)` and returns a read-only
   `ConversationSnapshot` whose tool definitions are those of `AgentConfiguration.toolDefinitions()`. The request handler
-  hands the snapshot to `DocumentHandling.forModel(snapshot, agentContext, documentFactory)` of the document handling of
-  the job before the model is called; for an agent instance with the `documents` feature it calls
-  `DocumentExpander.expand(snapshot, agentContext, documentFactory)`. The
+  hands the snapshot to `DocumentHandling.forModel(snapshot, agentContext, documentFactory, capabilities)` of the document handling of
+  the job before the model is called, passing `ChatModel#documentContentCapabilities` of the active model; for an agent instance with the `documents` feature it calls
+  `DocumentExpander.expand(snapshot, agentContext, documentFactory, capabilities)`. The
   document factory is the one of the job
   (`AgentExecutionContext.documentFactory()`): it restores the documents from the document store of the physical tenant
   of the job.
@@ -76,10 +76,15 @@ The stored messages hold the marker only. A marker that is the whole object of a
 have no document specific code. A literal becomes the object it wraps. The content of a document with the delivery
 `content` goes by a fixed rule of the expansion: for a user message the `DocumentContent` restored from
 the agent document follows the handle; for a tool result it goes into one derived user message after the tool result
-message, which the expansion adds and never stores (`DocumentExpander.withDerivedMessages`). A marker whose document
+message, which the expansion adds and never stores (`DocumentExpander.withDerivedMessages`). Before restoring a
+document's content, `DocumentExpander` evaluates `DocumentContentDecision#decide` against the provider's
+`DocumentContentCapabilities` tightened by any operator size limits (`camunda.connector.agenticai.aiagent.documents.max-size.<kind>`)
+using only reference metadata (no download). A rejected document stays a reference with a fixed sentence explaining the
+unsupported content type or size limit in place of the `DocumentContent` block, and nothing stored changes ([ADR
+024](../../docs/adr/024-document-content-provider-check.md)). A marker whose document
 the agent does not know becomes its handle text (the id only), and the expansion never fails the request. The
-expansion of a message depends only on the message and the agent documents, so the request bytes are
-stable across requests (prompt caching). For an agent instance
+expansion of a message depends only on the message, the agent documents, the provider capabilities, and the operator
+limits, so the request bytes are stable across requests (prompt caching). For an agent instance
 that does not track its documents the expander is not called: its document handling (`UntrackedDocumentHandling`) hands the snapshot to the model as it is, the messages are left as they
 are and a `Document` in a tool result is serialized as its Camunda reference JSON. No provider receives a document inside a
 tool result, so the content of a document reaches the model only in a user message. The content of a document stays in every request until

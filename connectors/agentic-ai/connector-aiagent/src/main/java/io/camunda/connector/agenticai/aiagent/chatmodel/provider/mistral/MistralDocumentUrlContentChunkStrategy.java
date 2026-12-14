@@ -11,6 +11,8 @@ import com.openai.core.ObjectMappers;
 import com.openai.models.chat.completions.ChatCompletionContentPart;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.OpenAiDocumentParts;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiFileContentChunkStrategy;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentKind;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import java.util.Map;
 
@@ -22,8 +24,34 @@ import java.util.Map;
  */
 public final class MistralDocumentUrlContentChunkStrategy extends OpenAiFileContentChunkStrategy {
 
+  /**
+   * Document content capabilities for Mistral: 10 MiB for images, 50 MiB for PDF, and 10 MiB for
+   * text documents. Both {@link MistralChatModel#documentContentCapabilities()} and this strategy's
+   * classification read from this single declaration.
+   */
+  public static final DocumentContentCapabilities DOCUMENT_CONTENT_CAPABILITIES =
+      DocumentContentCapabilities.builder()
+          .allow(
+              DocumentContentKind.IMAGE,
+              10L * 1024 * 1024,
+              DocumentContentCapabilities.STANDARD_IMAGE_MEDIA_TYPES)
+          .allow(
+              DocumentContentKind.PDF,
+              50L * 1024 * 1024,
+              DocumentContentCapabilities.STANDARD_PDF_MEDIA_TYPES)
+          .allow(
+              DocumentContentKind.TEXT,
+              10L * 1024 * 1024,
+              DocumentContentCapabilities.STANDARD_TEXT_MEDIA_TYPES)
+          .build();
+
   public MistralDocumentUrlContentChunkStrategy(ObjectMapper objectMapper) {
     super(objectMapper);
+  }
+
+  @Override
+  protected DocumentContentCapabilities documentContentCapabilities() {
+    return DOCUMENT_CONTENT_CAPABILITIES;
   }
 
   @Override

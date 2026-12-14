@@ -138,6 +138,7 @@ class AgentTaskRequestHandlerTest {
     doReturn(new InProcessConversationStore())
         .when(conversationStoreRegistry)
         .getConversationStore(eq(agentExecutionContext), any(AgentContext.class));
+    lenient().when(chatModel.documentContentCapabilities()).thenCallRealMethod();
   }
 
   @Test

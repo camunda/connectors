@@ -307,7 +307,7 @@ public class ProviderWireFormatSmokeTests extends BaseAgentSubProcessTest {
         ProviderWireFormatExpectedMessage.assistantWithToolCalls(
             toolCallMessage, "c8__load_document"),
         ProviderWireFormatExpectedMessage.toolCallResultMatching(
-            "get111", "The content of the document follows\\.\\s*" + HANDLE_REGEX),
+            "get111", "Requested the content of the document\\.\\s*" + HANDLE_REGEX),
         ProviderWireFormatExpectedMessage.userWithDocument(
             ToolCallResultDocumentAssertions.DOCUMENT_CONTENT_PREAMBLE, "test.jpg"));
     assertNoDocumentInternalsInLlmRequests(fixture.recordedRequests());

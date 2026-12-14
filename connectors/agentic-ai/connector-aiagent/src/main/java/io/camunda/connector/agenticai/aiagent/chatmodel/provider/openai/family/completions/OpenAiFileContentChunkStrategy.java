@@ -13,6 +13,7 @@ import com.openai.models.chat.completions.ChatCompletionContentPartImage;
 import com.openai.models.chat.completions.ChatCompletionContentPartText;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.DocumentMimeTypes;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.OpenAiDocumentParts;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -68,12 +69,21 @@ public class OpenAiFileContentChunkStrategy implements OpenAiCompletionsContentC
 
   private ChatCompletionContentPart documentPart(DocumentContent doc) {
     final var contentType = DocumentMimeTypes.requireContentType(doc.document());
-    return switch (OpenAiDocumentParts.classify(DocumentMimeTypes.parse(contentType))) {
+    return switch (OpenAiDocumentParts.classify(contentType, documentContentCapabilities())) {
       case IMAGE -> imagePart(contentType, doc);
       case PDF -> pdfPart(contentType, doc);
       case TEXT -> textPart(contentType, doc);
       case UNSUPPORTED -> throw OpenAiDocumentParts.unsupportedContentType(contentType, doc);
     };
+  }
+
+  /**
+   * The document content capabilities driving this strategy's classification. Subclasses with
+   * different provider capabilities override this method so the converter and the {@code ChatModel}
+   * declaration share one source.
+   */
+  protected DocumentContentCapabilities documentContentCapabilities() {
+    return OpenAiDocumentParts.DOCUMENT_CONTENT_CAPABILITIES;
   }
 
   /** OpenAI's image chunk shape ({@code image_url} carrying the data URI). */

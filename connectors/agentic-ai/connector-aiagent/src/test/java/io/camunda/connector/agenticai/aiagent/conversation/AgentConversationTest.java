@@ -25,6 +25,7 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentContentCapabilities;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSelection;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
@@ -186,7 +187,11 @@ class AgentConversationTest {
   private static List<Message> windowedForTheModel(AgentConversation conv, int size) {
     return TestDocuments.documentHandlingResolver()
         .resolve(conv.persistedContext())
-        .forModel(conv.window(size), conv.persistedContext(), TestDocuments.documentFactory())
+        .forModel(
+            conv.window(size),
+            conv.persistedContext(),
+            TestDocuments.documentFactory(),
+            DocumentContentCapabilities.defaults())
         .messages();
   }
 

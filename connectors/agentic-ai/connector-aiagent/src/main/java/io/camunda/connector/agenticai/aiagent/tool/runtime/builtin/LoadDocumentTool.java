@@ -30,11 +30,12 @@ import org.jspecify.annotations.Nullable;
  * document, which it otherwise sees as a handle only. It takes a document, so it is offered to
  * every agent instance with the documents feature.
  *
- * <p>A call for a known document returns the text "The content of the document follows." and asks
+ * <p>A call for a known document returns the text "Requested the content of the document." and asks
  * the agent to add the content of the document ({@link ToolCallEffect#addDocumentContent}). The
  * agent appends the marker of the document with the delivery {@code content} to the stored result
- * of the call, which the model reads as the handle; while the result is in the window, the content
- * follows in a message after the tool call results.
+ * of the call, which the model reads as the handle; when the model is called, the expansion checks
+ * the document against the model provider's capabilities and adds either the content or an
+ * explanatory sentence in a message after the tool call results.
  */
 public final class LoadDocumentTool implements RuntimeTool {
 
@@ -44,7 +45,7 @@ public final class LoadDocumentTool implements RuntimeTool {
   /** The parameter carrying the document to load. */
   public static final String PARAMETER_DOCUMENT = "document";
 
-  private static final String CONTENT_FOLLOWS = "The content of the document follows.";
+  private static final String CONTENT_REQUESTED = "Requested the content of the document.";
 
   private static final ToolDefinition DEFINITION =
       ToolDefinition.runtime(
@@ -91,7 +92,7 @@ public final class LoadDocumentTool implements RuntimeTool {
               .formatted(PARAMETER_DOCUMENT));
     }
 
-    return RuntimeToolResult.success(List.of(textContent(CONTENT_FOLLOWS)))
+    return RuntimeToolResult.success(List.of(textContent(CONTENT_REQUESTED)))
         .withEffect(ToolCallEffect.addDocumentContent(document));
   }
 }
