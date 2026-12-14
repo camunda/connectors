@@ -182,13 +182,15 @@ effects. A good name does not replace a Javadoc that the rules below require.
   precondition. When a reader must read a caller across that boundary to understand a precondition,
   document the coupling in an ADR or a reference doc, not in the Javadoc.
 - A Javadoc does not name the callers or the consumers of its code, or where other code stores or
-  uses the result. Examples: "used by", "shared by", "called after", "mirrors", "the AWS AgentCore
-  blob". Callers change without a change to the contract. A class of one provider can name its own
-  provider.
+  uses the result. Examples: "used by", "shared by", "called after", "the AWS AgentCore blob".
+  Callers change without a change to the contract. A class of one provider can name its own provider.
 - As an exception to the rule above, the Javadoc of an extension point (an SPI in `aiagent-api` or a
   bean that extension developers can replace) can state when the agent calls a method, for which
   agent instances, and in which order relative to the other methods of the same extension point. An
   implementation must follow these triggers, so they are part of the contract.
+- A Javadoc can name the situation that the code serves, the BPMN behavior that it enables, facts of
+  an external API as examples, and a sibling type that it must stay aligned with. Examples: "so that
+  a BPMN error boundary event can read it", "for example Anthropic's `pause_turn`".
 - When a claim holds only on some paths, state the contract that holds on all paths, for example
   "any value", instead of a list of the paths. This does not remove the exceptions: name each
   exception and the input that causes it.
