@@ -13,6 +13,8 @@ Built on top of `connector-runtime-core`, this module provides a Spring configur
 * [`spring-boot-starter-camunda-connectors`](spring-boot-starter-camunda-connectors): A Spring Boot starter for the Connector Runtime.
 This module provides a Spring Boot autoconfiguration for an embedded Connector Runtime. It is built on top of `connector-runtime-spring`.
 **The Spring Boot starter is the recommended way of using the Connector Runtime in a Spring Boot application.**
+* [`spring-boot-4-starter-camunda-connectors`](spring-boot-4-starter-camunda-connectors): The Spring Boot 4 variant of the starter.
+Use it instead of `spring-boot-starter-camunda-connectors` in a Spring Boot 4 application. It supports Spring Boot 4.0 and 4.1.
 
 ## Usage
 
