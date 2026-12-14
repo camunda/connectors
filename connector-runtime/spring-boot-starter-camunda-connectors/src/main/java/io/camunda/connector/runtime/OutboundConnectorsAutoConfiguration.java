@@ -18,6 +18,7 @@ package io.camunda.connector.runtime;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.client.impl.CamundaObjectMapper;
+import io.camunda.client.spring.configuration.CamundaAutoConfiguration;
 import io.camunda.client.spring.properties.CamundaClientProperties;
 import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.api.secret.SecretProvider;
@@ -49,14 +50,24 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 @AutoConfiguration
-@AutoConfigureBefore(JacksonAutoConfiguration.class)
+// This class must run before CamundaAutoConfiguration. Then the JsonMapperConfiguration of the
+// Camunda client does not register a second camundaJsonMapper bean.
+// This class must also run before the Jackson 2 auto-configuration of Spring Boot. Then Spring
+// Boot does not register a second ObjectMapper bean.
+// We use class names for Spring Boot classes, so that this class loads on Spring Boot 3 and 4.
+@AutoConfigureBefore(
+    value = CamundaAutoConfiguration.class,
+    name = {
+      "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration", // Spring Boot 3
+      "org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration", // Spring Boot 4
+      "org.springframework.boot.jackson2.autoconfigure.Jackson2AutoConfiguration" // Spring Boot 4
+    })
 @Import(OutboundConnectorRuntimeConfiguration.class)
 @EnableConfigurationProperties(ConnectorProperties.class)
 public class OutboundConnectorsAutoConfiguration {

@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.camunda.connector</groupId>
+    <artifactId>connector-runtime-parent</artifactId>
+    <version>8.8.33-SNAPSHOT</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>spring-boot-4-starter-camunda-connectors</artifactId>
+
+  <name>Spring Boot 4 Starter Camunda Connectors</name>
+  <description>Camunda Connectors Spring Boot Starter for Spring Boot 4.x</description>
+
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>http://www.apache.org/licenses/LICENSE-2.0</url>
+    </license>
+  </licenses>
+
+  <properties>
+    <!-- This value replaces the Spring Boot 3 BOM that the parent imports. -->
+    <version.spring-boot>4.0.10</version.spring-boot>
+    <!-- Spring Framework 7 (from Spring Boot 4) needs JUnit 6. -->
+    <version.junit-jupiter>6.0.3</version.junit-jupiter>
+  </properties>
+
+  <dependencies>
+    <!-- The shade plugin adds the base starter to this jar. It removes the classes that this module replaces. -->
+    <dependency>
+      <groupId>io.camunda.connector</groupId>
+      <artifactId>spring-boot-starter-camunda-connectors</artifactId>
+      <version>${project.version}</version>
+      <exclusions>
+        <!-- This starter supports only Spring Boot 3. camunda-spring-boot-4-starter replaces it. -->
+        <exclusion>
+          <groupId>io.camunda</groupId>
+          <artifactId>camunda-spring-boot-starter</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
+    <dependency>
+      <groupId>io.camunda</groupId>
+      <artifactId>camunda-spring-boot-4-starter</artifactId>
+      <version>${version.camunda}</version>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <!-- In Spring Boot 4, the health contributors are in a separate module. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-health</artifactId>
+    </dependency>
+
+    <!-- Test dependencies -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.camunda.connector</groupId>
+      <artifactId>connector-test-utils</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.camunda</groupId>
+      <artifactId>camunda-process-test-spring-boot-4</artifactId>
+      <version>${version.camunda}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.camunda.connector</groupId>
+      <artifactId>connector-runtime-test</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>io.camunda</groupId>
+          <artifactId>camunda-process-test-spring</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-resttestclient</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- This module imports the Spring Boot 4 BOM. The guards for the Spring Boot 3.5 BOM do not apply.
+           The overrides of the parent only raise versions above the Spring Boot 4 BOM. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>spring-boot-3-bom-guards</id>
+            <phase>none</phase>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Run the tests of the base starter on Spring Boot 4.
+           We copy the base test sources and add the copy as a test source root.
+           The copy does not include the classes that this module replaces in src/test/java. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-base-starter-tests</id>
+            <phase>generate-test-sources</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/generated-test-sources/base-starter</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>../spring-boot-starter-camunda-connectors/src/test/java</directory>
+                  <excludes>
+                    <exclude>io/camunda/connector/runtime/inbound/TestDispatcherServletRegistrationBean.java</exclude>
+                  </excludes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>add-base-starter-tests</id>
+            <phase>generate-test-sources</phase>
+            <goals>
+              <goal>add-test-source</goal>
+              <goal>add-test-resource</goal>
+            </goals>
+            <configuration>
+              <sources>
+                <source>${project.build.directory}/generated-test-sources/base-starter</source>
+              </sources>
+              <resources>
+                <resource>
+                  <directory>../spring-boot-starter-camunda-connectors/src/test/resources</directory>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Add the base starter to this jar. Remove the classes that this module replaces with
+           Spring Boot 4 versions. io.camunda:camunda-spring-boot-4-starter uses the same approach. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <!-- A literal version, not a property. The release profile replaces this POM with a flattened copy
+             without a parent. Shade reads that copy to create the dependency-reduced POM, and it cannot
+             resolve a property from the parent. camunda-spring-boot-4-starter uses a literal version too. -->
+        <version>3.6.2</version>
+        <executions>
+          <execution>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <phase>package</phase>
+            <configuration>
+              <createDependencyReducedPom>true</createDependencyReducedPom>
+              <dependencyReducedPomLocation>${project.build.directory}/dependency-reduced-pom.xml</dependencyReducedPomLocation>
+              <promoteTransitiveDependencies>true</promoteTransitiveDependencies>
+              <artifactSet>
+                <includes>
+                  <include>io.camunda.connector:spring-boot-starter-camunda-connectors</include>
+                </includes>
+              </artifactSet>
+              <filters>
+                <filter>
+                  <artifact>io.camunda.connector:spring-boot-starter-camunda-connectors</artifact>
+                  <excludes>
+                    <exclude>io/camunda/connector/runtime/ZeebeHealthIndicator.class</exclude>
+                    <exclude>io/camunda/connector/runtime/ProcessDefinitionImportHealthIndicator.class</exclude>
+                    <!-- This module has its own list. The list adds the Spring Boot 4 configuration. -->
+                    <exclude>META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports</exclude>
+                    <!-- Spring Boot 3 and later ignore this old registration file. -->
+                    <exclude>META-INF/spring.factories</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"/>
+              </transformers>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <configuration>
+          <!-- The classes come from the shaded base starter. The base starter declares the dependencies. -->
+          <ignoredUsedUndeclaredDependencies>
+            <dependency>*</dependency>
+          </ignoredUsedUndeclaredDependencies>
+          <ignoredUnusedDeclaredDependencies>
+            <dependency>*</dependency>
+          </ignoredUnusedDeclaredDependencies>
+          <ignoredNonTestScopedDependencies>
+            <dependency>*</dependency>
+          </ignoredNonTestScopedDependencies>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!-- Tests the compatibility with Spring Boot 4.1. The default stays on Spring Boot 4.0,
+         the same as camunda-spring-boot-4-starter 8.8 in camunda/camunda.
+         Open-source support for Spring Boot 4.1 continues after the end of the 8.8 support window. -->
+    <profile>
+      <id>spring-boot-4.1</id>
+      <properties>
+        <version.spring-boot>4.1.3</version.spring-boot>
+      </properties>
+    </profile>
+  </profiles>
+</project>

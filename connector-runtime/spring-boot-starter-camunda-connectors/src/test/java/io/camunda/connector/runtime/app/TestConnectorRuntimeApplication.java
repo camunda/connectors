@@ -19,9 +19,13 @@ package io.camunda.connector.runtime.app;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.elasticsearch.ElasticsearchRestClientAutoConfiguration;
 
-@SpringBootApplication(exclude = {ElasticsearchRestClientAutoConfiguration.class})
+// We use class names, so that the base tests also run on Spring Boot 4.
+@SpringBootApplication(
+    excludeName = {
+      "org.springframework.boot.autoconfigure.elasticsearch.ElasticsearchRestClientAutoConfiguration", // Spring Boot 3
+      "org.springframework.boot.elasticsearch.autoconfigure.ElasticsearchRestClientAutoConfiguration" // Spring Boot 4
+    })
 @ImportAutoConfiguration({
   io.camunda.connector.runtime.InboundConnectorsAutoConfiguration.class,
   io.camunda.connector.runtime.OutboundConnectorsAutoConfiguration.class,

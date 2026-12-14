@@ -453,7 +453,7 @@ public class HttpTests {
         replace(
             "webhook_document.bpmn",
             BpmnFile.Replace.replace(
-                "<ACTIVATION_CONDITION>", "=request.headers.THEHEADER = &#34;THEVALUE&#34;"));
+                "<ACTIVATION_CONDITION>", "=request.headers.theheader = &#34;THEVALUE&#34;"));
 
     when(searchQueryClient.getProcessModel(1L)).thenReturn(model);
     var processDef = mock(ProcessDefinition.class);

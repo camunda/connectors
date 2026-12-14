@@ -15,6 +15,7 @@ connectors for Camunda Platform 8.
     - `connector-runtime-core/`: Framework-independent runtime
     - `connector-runtime-spring/`: Spring-based runtime
     - `spring-boot-starter-camunda-connectors/`: Spring Boot starter (recommended)
+    - `spring-boot-4-starter-camunda-connectors/`: Spring Boot 4 variant of the starter. It shades the Spring Boot 3 starter and replaces the classes that need the Spring Boot 4 API. It runs the tests of the Spring Boot 3 starter on Spring Boot 4.
 - **`connectors/`**: 30+ out-of-the-box connectors (AWS, HTTP, Kafka, etc.)
 - **`element-template-generator/`**: Automated generation of Camunda Modeler templates
 - **`bundle/`**: Docker images bundling runtime + connectors
@@ -518,7 +519,7 @@ Connectors are discovered via Java ServiceLoader. Create `META-INF/services/` fi
 ### Runtime Integration
 
 - **Standalone**: Use `connector-runtime-application`
-- **Spring Boot**: Add `spring-boot-starter-camunda-connectors` dependency
+- **Spring Boot**: Add `spring-boot-starter-camunda-connectors` dependency (Spring Boot 3), or `spring-boot-4-starter-camunda-connectors` (Spring Boot 4)
 - **Docker**: Extend `camunda/connectors-bundle` image
 
 ### Element Template Deployment
