@@ -178,7 +178,8 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
 
   /**
    * Returns the job lease token for the active job. The batched create/update agent-instance API
-   * requires a lease token to fence writes against a superseded activation.
+   * requires a lease token. The engine rejects a create with a stale lease. It accepts an update
+   * with a stale lease on a job that is still active, and skips only its status change.
    *
    * @throws IllegalStateException if the job has no lease token or a blank one
    */
