@@ -20,6 +20,7 @@ map('provider.type', 'provider.openai.backend.type', [
 map('provider.type', 'provider.googleGemini.backend.type', ['*': 'google-vertex-ai'])
 map('provider.type', 'provider.anthropic.model.parameters.promptCaching.enabled', ['*': '=false'])
 map('provider.type', 'provider.bedrock.model.parameters.promptCaching.enabled', ['*': '=false'])
+map('provider.openai.model.model', 'provider.openai.model.model', ['gpt-4o': 'gpt-4o'])
 map('provider.anthropic.endpoint', 'provider.anthropic.backend.type', ['*': 'custom'])
 move('provider.anthropic.endpoint', 'provider.anthropic.backend.custom.endpoint')
 move('provider.anthropic.authentication.apiKey', 'provider.anthropic.backend.anthropic.apiKey')
@@ -90,6 +91,10 @@ templates.each { path, sourceId, oldJobType, newJobType ->
             message: 'Migration to the AI Agent v2 template is available.',
             changes: changes,
             hints: pathHints
+        ],
+        [
+            beforeVersion: 5,
+            changes: 'The AI Agent now treats documents as references. It adds built-in tools so that the model can orchestrate documents and load their content on demand. Learn more in the documentation: https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-documents/'
         ]
     ])
     T.writeJson(file, template)

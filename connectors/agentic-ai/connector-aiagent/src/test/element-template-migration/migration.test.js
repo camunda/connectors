@@ -131,6 +131,28 @@ const providers = [
     'provider.openai.backend.openai.projectId': 'project',
     'provider.openai.model.model': 'openai-test'
   }],
+  ['OpenAI with the saved default model', {
+    'provider.type': 'openai',
+    'provider.openai.authentication.apiKey': '=secrets.openai',
+    'provider.openai.model.model': 'gpt-4o'
+  }, {
+    'provider.type': 'openai',
+    'provider.openai.api.type': 'completions',
+    'provider.openai.backend.type': 'openai-api',
+    'provider.openai.backend.openai.apiKey': '=secrets.openai',
+    'provider.openai.model.model': 'gpt-4o'
+  }],
+  ['OpenAI compatible with the saved default model', {
+    'provider.type': 'openaiCompatible',
+    'provider.openaiCompatible.endpoint': 'https://llm.example/v1',
+    'provider.openaiCompatible.model.model': 'gpt-4o'
+  }, {
+    'provider.type': 'openai',
+    'provider.openai.api.type': 'completions',
+    'provider.openai.backend.type': 'custom',
+    'provider.openai.backend.custom.endpoint': 'https://llm.example/v1',
+    'provider.openai.model.model': 'gpt-4o'
+  }],
   ['Azure OpenAI', {
     'provider.type': 'azureOpenAi',
     'provider.azureOpenAi.endpoint': 'https://azure.example',
@@ -402,6 +424,7 @@ test('turns document references on when updating v2 before version 5', async () 
   );
   assert.equal(result.update, 'update');
   assert.equal(result.inputs['data.documents.references'], '=true');
+  assert.match(result.changes.join(' '), /now treats documents as references/);
 });
 
 for (const value of ['=true', '=false']) {

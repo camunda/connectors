@@ -439,6 +439,18 @@
     }, {
       "from" : {
         "type" : "zeebe:input",
+        "name" : "provider.openai.model.model"
+      },
+      "to" : {
+        "type" : "zeebe:input",
+        "name" : "provider.openai.model.model"
+      },
+      "values" : {
+        "gpt-4o" : "gpt-4o"
+      }
+    }, {
+      "from" : {
+        "type" : "zeebe:input",
         "name" : "provider.anthropic.endpoint"
       },
       "to" : {
@@ -872,6 +884,9 @@
         "io.camunda.agenticai:aiagent-job-worker:1" : "io.camunda.agenticai:aiagent:subprocess:2"
       }
     } ]
+  }, {
+    "beforeVersion" : 5,
+    "changes" : "The AI Agent now treats documents as references. It adds built-in tools so that the model can orchestrate documents and load their content on demand. Learn more in the documentation: https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-documents/"
   } ],
   "documentationRef" : "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-subprocess/",
   "version" : 6,
