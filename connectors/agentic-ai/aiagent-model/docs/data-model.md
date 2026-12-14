@@ -10,7 +10,7 @@ on every completion. Authoritative definition:
 **Features.** `AgentContext.features` is the set of features (an insertion-ordered JSON array of strings, omitted
 when empty) the agent instance was created with. A new agent instance gets the
 features of its execution when its context is created at its first job (`AgentInitializerImpl`, both flavors,
-`AgentExecutionContext.newInstanceFeatures()`). The v2 connectors give `runtimeTools`, and `documents` when the element has *Use document references* selected (`data.documents.references`). The
+`AgentExecutionContext.newInstanceFeatures()`). The v2 connectors give `runtimeTools`, and `documents` when the element has `data.documents.references` set to `true`, which the v2 templates do in a hidden property. The
 deprecated v1 connectors give no feature. The features are `runtimeTools` (`AgentFeatures.RUNTIME_TOOLS`, the runtime tool
 facility) and `documents` (`AgentFeatures.DOCUMENTS`, the agent documents); a feature is read with
 `AgentContext.supports(String)`, and whether the instance tracks its documents with `AgentContext.tracksDocuments()`.
