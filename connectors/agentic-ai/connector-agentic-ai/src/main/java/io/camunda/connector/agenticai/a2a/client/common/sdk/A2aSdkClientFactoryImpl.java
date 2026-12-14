@@ -23,6 +23,7 @@ import io.a2a.spec.PushNotificationConfig;
 import io.camunda.connector.agenticai.a2a.client.common.configuration.A2aClientCommonConfigurationProperties.TransportConfiguration;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.grpc.ManagedChannelFactory;
 import io.camunda.connector.agenticai.a2a.client.common.sdk.http.A2aHttpClientFactory;
+import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import java.util.function.BiConsumer;
 import org.apache.commons.lang3.StringUtils;
 
@@ -30,10 +31,14 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
   private final JSONRPCTransportConfig jsonrpcTransportConfig;
   private final RestTransportConfig restTransportConfig;
   private final TransportConfiguration transportConfiguration;
+  private final AgenticAiHttpProxySupport proxySupport;
 
   public A2aSdkClientFactoryImpl(
-      TransportConfiguration transportConfiguration, A2aHttpClientFactory httpClientFactory) {
+      TransportConfiguration transportConfiguration,
+      A2aHttpClientFactory httpClientFactory,
+      AgenticAiHttpProxySupport proxySupport) {
     this.transportConfiguration = transportConfiguration;
+    this.proxySupport = proxySupport;
     A2AHttpClient httpClient = httpClientFactory.createHttpClient();
     this.jsonrpcTransportConfig = new JSONRPCTransportConfig(httpClient);
     this.restTransportConfig = new RestTransportConfig(httpClient);
@@ -44,7 +49,7 @@ public class A2aSdkClientFactoryImpl implements A2aSdkClientFactory {
       AgentCard agentCard, BiConsumer<ClientEvent, AgentCard> consumer, A2aSdkClientConfig config) {
     // Create a channel factory that will create and track gRPC channels
     final ManagedChannelFactory managedChannelFactory =
-        new ManagedChannelFactory(transportConfiguration.grpc().useTls());
+        new ManagedChannelFactory(transportConfiguration.grpc().useTls(), proxySupport);
     final GrpcTransportConfig grpcTransportConfig =
         new GrpcTransportConfig(managedChannelFactory::create);
 
