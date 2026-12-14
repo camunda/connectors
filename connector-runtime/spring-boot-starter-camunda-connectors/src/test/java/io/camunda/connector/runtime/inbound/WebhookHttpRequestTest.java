@@ -25,6 +25,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.client.CamundaClient;
+import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.inbound.CorrelationResult;
 import io.camunda.connector.api.inbound.webhook.MappedHttpRequest;
 import io.camunda.connector.api.inbound.webhook.WebhookConnectorExecutable;
@@ -32,6 +33,8 @@ import io.camunda.connector.api.inbound.webhook.WebhookHttpResponse;
 import io.camunda.connector.api.inbound.webhook.WebhookProcessingPayload;
 import io.camunda.connector.api.inbound.webhook.WebhookResult;
 import io.camunda.connector.api.inbound.webhook.WebhookResultContext;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentMetadataModel;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentReferenceModel;
 import io.camunda.connector.runtime.app.TestConnectorRuntimeApplication;
 import io.camunda.connector.runtime.core.inbound.ExecutableId;
 import io.camunda.connector.runtime.core.inbound.InboundConnectorContextImpl;
@@ -131,6 +134,46 @@ class WebhookHttpRequestTest {
     assertThat(payload.headers().get("x-custom-header")).isEqualTo("custom value");
     assertThat(new String(payload.rawBody(), StandardCharsets.UTF_8))
         .isEqualTo("{\"key\":\"value\"}");
+  }
+
+  @Test
+  void shouldSerializeDocumentInWebhookResponseAsReference() throws Exception {
+    var document = mock(Document.class);
+    when(document.reference())
+        .thenReturn(
+            new CamundaDocumentReferenceModel(
+                "store-id",
+                "document-id",
+                "content-hash",
+                new CamundaDocumentMetadataModel(
+                    "text/plain", null, 3L, "file.txt", null, null, null)));
+    var executable = mock(WebhookConnectorExecutable.class);
+    var webhookResult = mock(WebhookResult.class);
+    when(webhookResult.request()).thenReturn(new MappedHttpRequest(Map.of(), Map.of(), Map.of()));
+    Function<WebhookResultContext, WebhookHttpResponse> response =
+        ctx -> WebhookHttpResponse.ok(Map.of("document", document));
+    when(webhookResult.response()).thenReturn(response);
+    when(executable.triggerWebhook(any(WebhookProcessingPayload.class))).thenReturn(webhookResult);
+    registerWebhook("documentPath", executable);
+
+    var request =
+        HttpRequest.newBuilder()
+            .uri(URI.create("http://localhost:" + port + "/inbound/documentPath"))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString("{}"))
+            .build();
+    var httpResponse =
+        HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+
+    // Spring MVC must use the connectors document serializer. This works only with Jackson 2.
+    assertThat(httpResponse.statusCode()).isEqualTo(200);
+    var json = mapper.readTree(httpResponse.body()).get("document");
+    assertThat(json.get("camunda.document.type").asText()).isEqualTo("camunda");
+    assertThat(json.get("storeId").asText()).isEqualTo("store-id");
+    assertThat(json.get("documentId").asText()).isEqualTo("document-id");
+    assertThat(json.get("contentHash").asText()).isEqualTo("content-hash");
+    assertThat(json.get("metadata").get("fileName").asText()).isEqualTo("file.txt");
+    assertThat(json.get("metadata").get("contentType").asText()).isEqualTo("text/plain");
   }
 
   private void registerWebhook(String path, WebhookConnectorExecutable executable) {
