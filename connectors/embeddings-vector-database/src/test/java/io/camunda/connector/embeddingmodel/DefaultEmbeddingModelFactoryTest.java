@@ -23,7 +23,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.azure.core.credential.TokenCredential;
-import com.google.api.client.http.GenericUrl;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.ServiceAccountCredentials;
 import dev.langchain4j.model.azure.AzureOpenAiEmbeddingModel;
@@ -472,8 +471,10 @@ class DefaultEmbeddingModelFactoryTest {
         assertThat(vertexAiModelArguments(provider))
             .containsExactly(
                 scopedCredentials,
-                new GenericUrl(
-                    "https://us-central1-aiplatform.googleapis.com/v1/projects/test-project-id/locations/us-central1/publishers/publisher-name/models/test-model:predict"),
+                PROJECT_ID,
+                REGION,
+                PUBLISHER,
+                MODEL_NAME,
                 DIMENSIONS,
                 MAX_RETRIES);
       }
@@ -521,14 +522,9 @@ class DefaultEmbeddingModelFactoryTest {
             .when(GoogleCredentials::getApplicationDefault)
             .thenReturn(credentials);
 
-        assertThat(vertexAiModelArguments(provider).subList(1, 4))
+        assertThat(vertexAiModelArguments(provider).subList(1, 7))
             .containsExactly(
-                new GenericUrl(
-                    "https://us-central1-aiplatform.googleapis.com/v1/projects/test-project-id/locations/us-central1/publishers/"
-                        + VERTEX_AI_DEFAULT_PUBLISHER
-                        + "/models/test-model:predict"),
-                DIMENSIONS,
-                2);
+                PROJECT_ID, REGION, VERTEX_AI_DEFAULT_PUBLISHER, MODEL_NAME, DIMENSIONS, 2);
       }
     }
 
