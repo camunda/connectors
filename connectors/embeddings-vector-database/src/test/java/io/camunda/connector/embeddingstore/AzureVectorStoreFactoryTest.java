@@ -29,6 +29,7 @@ import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.azure.cosmos.nosql.AzureCosmosDbNoSqlEmbeddingStore;
 import dev.langchain4j.store.embedding.azure.search.AzureAiSearchEmbeddingStore;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.model.embedding.vector.store.AzureAiSearchVectorStore;
 import io.camunda.connector.model.embedding.vector.store.AzureAuthentication;
 import io.camunda.connector.model.embedding.vector.store.AzureCosmosDbNoSqlVectorStore;
@@ -46,7 +47,7 @@ import org.mockito.Mockito;
 
 class AzureVectorStoreFactoryTest {
 
-  AzureVectorStoreFactory factory = new AzureVectorStoreFactory();
+  AzureVectorStoreFactory factory = new AzureVectorStoreFactory(ProxyConfiguration.NONE);
 
   @Nested
   class AzureCosmosDbNoSqlVectorStoreTests {
