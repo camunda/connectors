@@ -19,23 +19,21 @@ package io.camunda.connector.runtime;
 import static io.camunda.process.test.api.CamundaAssert.assertThat;
 
 import io.camunda.client.CamundaClient;
-import io.camunda.connector.api.annotation.OutboundConnector;
-import io.camunda.connector.api.outbound.OutboundConnectorContext;
-import io.camunda.connector.api.outbound.OutboundConnectorFunction;
+import io.camunda.connector.runtime.boot4.app.Boot4TestApplication;
+import io.camunda.connector.test.utils.annotation.SlowTest;
 import io.camunda.process.test.api.CamundaSpringProcessTest;
 import io.camunda.zeebe.model.bpmn.Bpmn;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Bean;
 
 /** End-to-end test. A Camunda engine in Testcontainers runs a job with an outbound connector. */
 @SpringBootTest(
-    classes = SpringBoot4StarterProcessTest.TestApplication.class,
+    classes = Boot4TestApplication.class,
     properties = "camunda.connector.polling.enabled=false")
 @CamundaSpringProcessTest
+@SlowTest
 class SpringBoot4StarterProcessTest {
 
   @Autowired CamundaClient client;
@@ -48,7 +46,7 @@ class SpringBoot4StarterProcessTest {
             .serviceTask(
                 "connector",
                 t ->
-                    t.zeebeJobType("io.camunda:boot4-e2e:1")
+                    t.zeebeJobType(Boot4TestApplication.CONNECTOR_TYPE)
                         .zeebeTaskHeader("resultVariable", "result"))
             .endEvent()
             .done();
@@ -63,25 +61,5 @@ class SpringBoot4StarterProcessTest {
             .join();
 
     assertThat(instance).isCompleted().hasVariable("result", Map.of("ok", true));
-  }
-
-  @SpringBootApplication
-  static class TestApplication {
-
-    @Bean
-    E2eConnector e2eConnector() {
-      return new E2eConnector();
-    }
-  }
-
-  @OutboundConnector(
-      name = "BOOT4_E2E",
-      type = "io.camunda:boot4-e2e:1",
-      inputVariables = {})
-  static class E2eConnector implements OutboundConnectorFunction {
-    @Override
-    public Object execute(OutboundConnectorContext context) {
-      return Map.of("ok", true);
-    }
   }
 }

@@ -21,23 +21,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import io.camunda.client.jobhandling.JobWorkerManager;
-import io.camunda.connector.api.annotation.OutboundConnector;
-import io.camunda.connector.api.outbound.OutboundConnectorContext;
-import io.camunda.connector.api.outbound.OutboundConnectorFunction;
+import io.camunda.connector.runtime.boot4.app.Boot4TestApplication;
+import io.camunda.connector.runtime.inbound.importer.ProcessDefinitionImporter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootVersion;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.annotation.Bean;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(
-    classes = SpringBoot4StarterSmokeTest.TestApplication.class,
+    classes = Boot4TestApplication.class,
     properties = {
       "camunda.connector.polling.enabled=false",
       "camunda.client.request-timeout=PT1S",
@@ -75,27 +72,13 @@ class SpringBoot4StarterSmokeTest {
   }
 
   @Test
+  void disablesInboundPollingWithProperty() {
+    // The auto-configuration of the starter must evaluate camunda.connector.polling.enabled
+    assertThat(context.getBeanNamesForType(ProcessDefinitionImporter.class)).isEmpty();
+  }
+
+  @Test
   void providesJackson2HttpMessageConverter() {
     assertThat(context.getBean(MappingJackson2HttpMessageConverter.class)).isNotNull();
-  }
-
-  @SpringBootApplication
-  static class TestApplication {
-
-    @Bean
-    Boot4TestConnector boot4TestConnector() {
-      return new Boot4TestConnector();
-    }
-  }
-
-  @OutboundConnector(
-      name = "BOOT4_TEST",
-      type = "io.camunda:boot4-test:1",
-      inputVariables = {})
-  static class Boot4TestConnector implements OutboundConnectorFunction {
-    @Override
-    public Object execute(OutboundConnectorContext context) {
-      return null;
-    }
   }
 }
