@@ -182,7 +182,10 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-shade-plugin</artifactId>
-        <version>${plugin.version.maven-shade-plugin}</version>
+        <!-- A literal version, not a property. The release profile replaces this POM with a flattened copy
+             without a parent. Shade reads that copy to create the dependency-reduced POM, and it cannot
+             resolve a property from the parent. camunda-spring-boot-4-starter uses a literal version too. -->
+        <version>3.6.2</version>
         <executions>
           <execution>
             <goals>

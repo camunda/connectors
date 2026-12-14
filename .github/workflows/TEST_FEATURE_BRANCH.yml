@@ -117,6 +117,13 @@ jobs:
       - name: Package Spring Boot 4 starter
         run: ./mvnw --batch-mode -pl connector-runtime/spring-boot-4-starter-camunda-connectors -am install -DskipTests -Dquickly '-P!autoFormat'
 
+      # The release workflow uses the profile central-sonatype-publish. This profile flattens the POM,
+      # and the shade plugin of the Spring Boot 4 starter reads the flattened POM.
+      # This step packages the starter with the same profile, so that a release problem fails the PR.
+      # -Denforcer.skip: the profile requires release dependencies, but a PR uses SNAPSHOT versions.
+      - name: Package Spring Boot 4 starter with the release profile
+        run: ./mvnw --batch-mode -pl connector-runtime/spring-boot-4-starter-camunda-connectors clean package -DskipTests -Pcentral-sonatype-publish -Dskip.central.release=true -Denforcer.skip '-P!autoFormat'
+
       # The build above uses -Dquickly, so it does not run the slow tests (@SlowTest).
       # This step runs all tests of the Spring Boot 4 starter on Spring Boot 4.0, the default version.
       # This includes the tests with a Camunda engine (Camunda Process Test).
