@@ -226,6 +226,10 @@ Config: `camunda.connector.agenticai.a2a.client.polling.threadPoolSize` (default
 
 Registers: `A2aClientWebhookExecutable` (prototype scope)
 
+## Redirects
+
+The HTTP client of `A2aHttpClientFactory` does not follow redirects.
+
 ## Error Codes
 
 From `A2aErrorCodes`:

@@ -90,7 +90,8 @@ class LocalProviderEndToEndTest {
         new ExecutorReadiness(provider, Duration.ofSeconds(10), Duration.ZERO),
         new ScriptResources(
             16,
-            (camundaClient, resourceKey, timeout) -> new ScriptResource(fileName, source),
+            (camundaClient, resourceKey, timeout) ->
+                new ScriptResource(fileName, source, "<default>"),
             Duration.ofSeconds(1),
             Duration.ofMillis(10)),
         ConnectorsObjectMapperSupplier.getCopy(),

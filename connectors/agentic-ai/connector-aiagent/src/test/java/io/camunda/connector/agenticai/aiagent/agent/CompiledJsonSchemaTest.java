@@ -541,6 +541,31 @@ class CompiledJsonSchemaTest {
   }
 
   @Test
+  void aNullForAPropertyWhoseSchemaIsFalseIsStillAProblem() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"type\": \"object\", \"properties\": {\"forbidden\": false, \"optional\": {\"type\": \"string\"}}}"));
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("forbidden", null);
+    arguments.put("optional", null);
+
+    assertThat(compiled.problems(arguments)).hasSize(1).allMatch(p -> p.startsWith("forbidden"));
+  }
+
+  @Test
+  void documentedLimitANullThatUnevaluatedPropertiesForbidsIsOmitted() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"allOf\": [{\"properties\": {\"declared\": {\"type\": \"string\"}}}, {\"unevaluatedProperties\": false}]}"));
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("declared", null);
+
+    assertThat(compiled.problems(arguments)).isEmpty();
+  }
+
+  @Test
   void documentedLimitANullThatOnlyAnAnyOfAlternativeAllowsIsOmitted() {
     final var compiled =
         CompiledJsonSchema.compile(
