@@ -37,9 +37,9 @@ public record CreateChangeSetOperation(
             group = "createChangeSet",
             label = "Changes",
             tooltip =
-                "List of changes. Each change has an action (put, update or delete), the nodeId of a node or the edge (from and to node IDs), and optional properties.",
+                "List of changes, each with an action (put, update or delete) and properties. A put of a node needs no nodeId: AWS Context builds the ID from properties.nodeType and the node's identity properties. An edge needs edge (from and to node IDs) and properties.edgeType. Update and delete need the nodeId of a node or the edge.",
             placeholder =
-                "[{action: \"put\", nodeId: \"term:weighted-default-risk\", properties: {definition: \"Average default risk weighted by loan exposure\"}}]",
+                "[{action: \"put\", properties: {nodeType: \"BusinessTerm\", name: \"Weighted default risk\", definition: \"Average default risk weighted by loan exposure\"}}]",
             feel = FeelMode.required)
         List<Change> changes,
     @Size(max = 64)

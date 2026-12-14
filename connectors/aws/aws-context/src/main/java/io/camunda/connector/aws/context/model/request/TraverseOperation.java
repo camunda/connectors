@@ -42,11 +42,12 @@ public record TraverseOperation(
             })
         Direction direction,
     @Min(1)
+        @Max(3)
         @TemplateProperty(
             id = "traverse.maxDepth",
             group = "traverse",
             label = "Max depth",
-            tooltip = "How many hops to follow from the start node.",
+            tooltip = "How many hops to follow from the start node, from 1 to 3. Defaults to 1.",
             placeholder = "1",
             optional = true)
         Integer maxDepth,

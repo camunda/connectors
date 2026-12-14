@@ -39,18 +39,23 @@ import io.camunda.connector.aws.context.model.response.TraverseResult;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
+import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.core.exception.SdkClientException;
+import software.amazon.awssdk.services.context.ContextAsyncClient;
 import software.amazon.awssdk.services.context.ContextClient;
 import software.amazon.awssdk.services.context.model.AcceptCurationProposalRequest;
 import software.amazon.awssdk.services.context.model.AcceptCurationProposalResponse;
 import software.amazon.awssdk.services.context.model.AccessDeniedException;
-import software.amazon.awssdk.services.context.model.AgenticRetrieveRequest;
-import software.amazon.awssdk.services.context.model.AgenticRetrieveResponse;
+import software.amazon.awssdk.services.context.model.AgenticRetrieveStreamOutput;
+import software.amazon.awssdk.services.context.model.AgenticRetrieveStreamRequest;
+import software.amazon.awssdk.services.context.model.AgenticRetrieveStreamResponse;
+import software.amazon.awssdk.services.context.model.AgenticRetrieveStreamResponseHandler;
 import software.amazon.awssdk.services.context.model.AnyValue;
 import software.amazon.awssdk.services.context.model.ChangeSetOperation;
 import software.amazon.awssdk.services.context.model.Citation;
@@ -82,12 +87,34 @@ class AwsContextExecutorTest {
   private static final String CONTEXT_ID = "ctx-1";
 
   private ContextClient client;
+  private ContextAsyncClient asyncClient;
   private AwsContextExecutor executor;
 
   @BeforeEach
   void setUp() {
     client = mock(ContextClient.class);
-    executor = new AwsContextExecutor(client);
+    asyncClient = mock(ContextAsyncClient.class);
+    executor = new AwsContextExecutor(client, asyncClient);
+  }
+
+  /** Makes the async client play the given events through the handler, then complete. */
+  private void streamAskEvents(AgenticRetrieveStreamOutput... events) {
+    when(asyncClient.agenticRetrieveStream(
+            any(AgenticRetrieveStreamRequest.class),
+            any(AgenticRetrieveStreamResponseHandler.class)))
+        .thenAnswer(invocation -> {
+          AgenticRetrieveStreamResponseHandler handler = invocation.getArgument(1);
+          handler.responseReceived(AgenticRetrieveStreamResponse.builder().build());
+          handler.onEventStream(SdkPublisher.fromIterable(List.of(events)));
+          handler.complete();
+          return CompletableFuture.completedFuture(null);
+        });
+  }
+
+  private AgenticRetrieveStreamRequest captureAskRequest() {
+    var captor = ArgumentCaptor.forClass(AgenticRetrieveStreamRequest.class);
+    verify(asyncClient).agenticRetrieveStream(captor.capture(), any());
+    return captor.getValue();
   }
 
   private Object execute(AwsContextOperation operation) {
@@ -225,6 +252,7 @@ class AwsContextExecutorTest {
       verify(client).traverseAgentContext(captor.capture());
       assertThat(captor.getValue().traversalStrategy().directionAsString()).isEqualTo("BOTH");
       assertThat(captor.getValue().traversalStrategy().hasEdgeTypes()).isFalse();
+      assertThat(captor.getValue().traversalStrategy().maxDepth()).isEqualTo(1);
     }
   }
 
@@ -232,10 +260,13 @@ class AwsContextExecutorTest {
   class Ask {
 
     @Test
-    void sendsQuestionAsUserMessageAndMapsAnswer() {
-      when(client.agenticRetrieve(any(AgenticRetrieveRequest.class)))
-          .thenReturn(
-              AgenticRetrieveResponse.builder()
+    void streamsQuestionAsUserMessageAndMapsFinalResult() {
+      streamAskEvents(
+          (AgenticRetrieveStreamOutput) AgenticRetrieveStreamOutput.traceEventBuilder().build(),
+          (AgenticRetrieveStreamOutput)
+              AgenticRetrieveStreamOutput.responseEventBuilder().text("The exposure").build(),
+          (AgenticRetrieveStreamOutput)
+              AgenticRetrieveStreamOutput.resultBuilder()
                   .answer("The exposure-weighted average risk is 3.1%.")
                   .citations(
                       Citation.builder()
@@ -255,14 +286,14 @@ class AwsContextExecutorTest {
       var result =
           (AskResult) execute(new AskOperation("What is the average default risk?", "s-1", 3));
 
-      var captor = ArgumentCaptor.forClass(AgenticRetrieveRequest.class);
-      verify(client).agenticRetrieve(captor.capture());
-      assertThat(captor.getValue().messages()).hasSize(1);
-      assertThat(captor.getValue().messages().get(0).role()).isEqualTo(MessageRole.USER);
-      assertThat(captor.getValue().messages().get(0).content())
+      var request = captureAskRequest();
+      assertThat(request.agentContextId()).isEqualTo(CONTEXT_ID);
+      assertThat(request.messages()).hasSize(1);
+      assertThat(request.messages().get(0).role()).isEqualTo(MessageRole.USER);
+      assertThat(request.messages().get(0).content())
           .isEqualTo("What is the average default risk?");
-      assertThat(captor.getValue().sessionId()).isEqualTo("s-1");
-      assertThat(captor.getValue().retrievalConfiguration().maxIterations()).isEqualTo(3);
+      assertThat(request.sessionId()).isEqualTo("s-1");
+      assertThat(request.retrievalConfiguration().maxIterations()).isEqualTo(3);
 
       assertThat(result.answer()).isEqualTo("The exposure-weighted average risk is 3.1%.");
       assertThat(result.citations())
@@ -282,16 +313,55 @@ class AwsContextExecutorTest {
     }
 
     @Test
-    void omitsRetrievalConfigurationWhenMaxIterationsIsNotSet() {
-      when(client.agenticRetrieve(any(AgenticRetrieveRequest.class)))
-          .thenReturn(AgenticRetrieveResponse.builder().answer("ok").build());
+    void usesAnswerChunksWhenResultHasNoAnswer() {
+      streamAskEvents(
+          (AgenticRetrieveStreamOutput)
+              AgenticRetrieveStreamOutput.responseEventBuilder().text("Risk is ").build(),
+          (AgenticRetrieveStreamOutput)
+              AgenticRetrieveStreamOutput.responseEventBuilder().text("3.1%.").build(),
+          (AgenticRetrieveStreamOutput) AgenticRetrieveStreamOutput.resultBuilder().build());
 
-      execute(new AskOperation("Why?", null, null));
+      var result = (AskResult) execute(new AskOperation("Why?", null, null));
 
-      var captor = ArgumentCaptor.forClass(AgenticRetrieveRequest.class);
-      verify(client).agenticRetrieve(captor.capture());
-      assertThat(captor.getValue().retrievalConfiguration()).isNull();
-      assertThat(captor.getValue().sessionId()).isNull();
+      assertThat(result.answer()).isEqualTo("Risk is 3.1%.");
+      var request = captureAskRequest();
+      assertThat(request.retrievalConfiguration()).isNull();
+      assertThat(request.sessionId()).isNull();
+    }
+
+    @Test
+    void failsWhenStreamEndsWithoutResult() {
+      streamAskEvents(
+          (AgenticRetrieveStreamOutput)
+              AgenticRetrieveStreamOutput.responseEventBuilder().text("partial").build());
+
+      assertThatThrownBy(() -> execute(new AskOperation("Why?", null, null)))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e -> assertThat(e.getErrorCode()).isEqualTo("AWS_CONTEXT_ERROR"))
+          .hasMessageContaining("without a result");
+    }
+
+    @Test
+    void mapsStreamErrorEventToConnectorException() {
+      when(asyncClient.agenticRetrieveStream(
+              any(AgenticRetrieveStreamRequest.class),
+              any(AgenticRetrieveStreamResponseHandler.class)))
+          .thenReturn(
+              CompletableFuture.failedFuture(
+                  AccessDeniedException.builder()
+                      .awsErrorDetails(
+                          AwsErrorDetails.builder()
+                              .errorCode("AccessDeniedException")
+                              .errorMessage("not authorized to perform: context:AgenticRetrieve")
+                              .build())
+                      .build()));
+
+      assertThatThrownBy(() -> execute(new AskOperation("Why?", null, null)))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e -> assertThat(e.getErrorCode()).isEqualTo("AccessDeniedException"))
+          .hasMessage("AWS Context error: not authorized to perform: context:AgenticRetrieve");
     }
   }
 
@@ -400,9 +470,9 @@ class AwsContextExecutorTest {
                       List.of(
                           new Change(
                               Action.PUT,
-                              "term:weighted-risk",
                               null,
-                              Map.of("definition", "Weighted by exposure")),
+                              null,
+                              Map.of("nodeType", "BusinessTerm", "name", "Weighted risk")),
                           new Change(
                               Action.DELETE,
                               null,
@@ -416,9 +486,9 @@ class AwsContextExecutorTest {
       var operations = captor.getValue().operations();
       assertThat(operations).hasSize(2);
       assertThat(operations.get(0).type()).isEqualTo(ChangeSetOperation.Type.PUT);
-      assertThat(operations.get(0).put().entity().nodeId()).isEqualTo("term:weighted-risk");
+      assertThat(operations.get(0).put().entity()).isNull();
       assertThat(operations.get(0).put().properties())
-          .containsEntry("definition", AnyValue.fromStringValue("Weighted by exposure"));
+          .containsEntry("nodeType", AnyValue.fromStringValue("BusinessTerm"));
       assertThat(operations.get(1).type()).isEqualTo(ChangeSetOperation.Type.DELETE);
       assertThat(operations.get(1).delete().entity().edgeId().from()).isEqualTo("a");
       assertThat(operations.get(1).delete().entity().edgeId().to()).isEqualTo("b");
@@ -433,15 +503,36 @@ class AwsContextExecutorTest {
 
       assertThatThrownBy(() -> execute(new CreateChangeSetOperation(List.of(change), null)))
           .isInstanceOf(ConnectorInputException.class)
-          .hasMessageContaining("either a nodeId or an edge");
+          .hasMessageContaining("not both");
     }
 
     @Test
     void rejectsChangeWithNeitherNodeNorEdge() {
-      var change = new Change(Action.PUT, " ", null, Map.of());
+      var change = new Change(Action.UPDATE, " ", null, Map.of());
 
       assertThatThrownBy(() -> execute(new CreateChangeSetOperation(List.of(change), null)))
-          .isInstanceOf(ConnectorInputException.class);
+          .isInstanceOf(ConnectorInputException.class)
+          .hasMessageContaining("update change needs either a nodeId or an edge");
+    }
+
+    @Test
+    void sendsEdgeOfPut() {
+      when(client.createChangeSet(any(CreateChangeSetRequest.class)))
+          .thenReturn(CreateChangeSetResponse.builder().id("cs-3").status("PENDING").build());
+      var change =
+          new Change(
+              Action.PUT,
+              null,
+              new CreateChangeSetOperation.Edge("a", "b"),
+              Map.of("edgeType", "HAS_RULE"));
+
+      execute(new CreateChangeSetOperation(List.of(change), null));
+
+      var captor = ArgumentCaptor.forClass(CreateChangeSetRequest.class);
+      verify(client).createChangeSet(captor.capture());
+      var put = captor.getValue().operations().get(0).put();
+      assertThat(put.entity().edgeId().from()).isEqualTo("a");
+      assertThat(put.entity().edgeId().to()).isEqualTo("b");
     }
 
     @Test
@@ -548,8 +639,10 @@ class AwsContextExecutorTest {
 
   @Test
   void wrapsClientErrorsInConnectorException() {
-    when(client.agenticRetrieve(any(AgenticRetrieveRequest.class)))
-        .thenThrow(SdkClientException.create("Read timed out"));
+    when(asyncClient.agenticRetrieveStream(
+            any(AgenticRetrieveStreamRequest.class),
+            any(AgenticRetrieveStreamResponseHandler.class)))
+        .thenReturn(CompletableFuture.failedFuture(SdkClientException.create("Read timed out")));
 
     assertThatThrownBy(() -> execute(new AskOperation("Why?", null, null)))
         .isInstanceOfSatisfying(

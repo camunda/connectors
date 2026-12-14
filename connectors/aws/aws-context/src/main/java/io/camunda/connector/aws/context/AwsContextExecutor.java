@@ -32,11 +32,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import software.amazon.awssdk.core.exception.SdkClientException;
+import software.amazon.awssdk.services.context.ContextAsyncClient;
 import software.amazon.awssdk.services.context.ContextClient;
 import software.amazon.awssdk.services.context.model.AcceptCurationProposalRequest;
-import software.amazon.awssdk.services.context.model.AgenticRetrieveRequest;
+import software.amazon.awssdk.services.context.model.AgenticRetrieveResultEvent;
+import software.amazon.awssdk.services.context.model.AgenticRetrieveStreamRequest;
+import software.amazon.awssdk.services.context.model.AgenticRetrieveStreamResponseHandler;
 import software.amazon.awssdk.services.context.model.ChangeSetOperation;
 import software.amazon.awssdk.services.context.model.ContextException;
 import software.amazon.awssdk.services.context.model.CreateChangeSetRequest;
@@ -59,10 +68,20 @@ public class AwsContextExecutor {
 
   static final String DEFAULT_ERROR_CODE = "AWS_CONTEXT_ERROR";
 
-  private final ContextClient client;
+  /** Ask runs for up to 100 seconds on the AWS side; this leaves room for the stream to finish. */
+  static final long ASK_TIMEOUT_SECONDS = 150;
 
-  public AwsContextExecutor(ContextClient client) {
+  static final int DEFAULT_MAX_DEPTH = 1;
+
+  private final ContextClient client;
+  private final ContextAsyncClient asyncClient;
+
+  /**
+   * @param asyncClient used only by Ask, which streams its answer; may be null for other operations
+   */
+  public AwsContextExecutor(ContextClient client, ContextAsyncClient asyncClient) {
     this.client = client;
+    this.asyncClient = asyncClient;
   }
 
   public Object execute(AwsContextRequest request) {
@@ -113,7 +132,7 @@ public class AwsContextExecutor {
                 .nodeId(op.nodeId())
                 .traversalStrategy(strategy -> {
                   strategy.direction(op.direction() == null ? "BOTH" : op.direction().name());
-                  strategy.maxDepth(op.maxDepth());
+                  strategy.maxDepth(op.maxDepth() == null ? DEFAULT_MAX_DEPTH : op.maxDepth());
                   if (op.edgeTypes() != null && !op.edgeTypes().isEmpty()) {
                     strategy.edgeTypes(op.edgeTypes());
                   }
@@ -140,16 +159,46 @@ public class AwsContextExecutor {
         items, response.nextToken(), toAuthorizationRequired(response.authorizationRequired()));
   }
 
+  /**
+   * Ask uses the streaming operation, because only AgenticRetrieveStream generates an answer.
+   * AgenticRetrieve returns the retrieved context alone.
+   */
   private AskResult ask(String agentContextId, AskOperation op) {
     var builder =
-        AgenticRetrieveRequest.builder()
+        AgenticRetrieveStreamRequest.builder()
             .agentContextId(agentContextId)
             .messages(Message.builder().role(MessageRole.USER).content(op.question()).build())
             .sessionId(blankToNull(op.sessionId()));
     if (op.maxIterations() != null) {
       builder.retrievalConfiguration(config -> config.maxIterations(op.maxIterations()));
     }
-    var response = client.agenticRetrieve(builder.build());
+    var result = new AtomicReference<AgenticRetrieveResultEvent>();
+    var answerChunks = new StringBuffer();
+    var handler =
+        AgenticRetrieveStreamResponseHandler.builder()
+            .onEventStream(publisher ->
+                publisher.subscribe(event ->
+                    event.accept(
+                        AgenticRetrieveStreamResponseHandler.Visitor.builder()
+                            .onResponseEvent(chunk -> {
+                              if (chunk.text() != null) {
+                                answerChunks.append(chunk.text());
+                              }
+                            })
+                            .onResult(result::set)
+                            .build())))
+            .onResponse(ignored -> {})
+            .build();
+    await(asyncClient.agenticRetrieveStream(builder.build(), handler));
+    var response = result.get();
+    if (response == null) {
+      throw new ConnectorException(
+          DEFAULT_ERROR_CODE, "AWS Context error: the Ask stream ended without a result.");
+    }
+    var answer =
+        response.answer() != null && !response.answer().isBlank()
+            ? response.answer()
+            : blankToNull(answerChunks.toString());
     var citations =
         response.citations().stream()
             .map(citation ->
@@ -176,11 +225,35 @@ public class AwsContextExecutor {
                     context.content() == null ? null : context.content().text(),
                     context.content() == null ? null : context.content().mimeType()))
             .toList();
-    return new AskResult(
-        response.answer(),
-        citations,
-        retrievedContext,
-        toAuthorizationRequired(response.authorizationRequired()));
+    return new AskResult(answer, citations, retrievedContext);
+  }
+
+  /** Waits for a streaming call, rethrowing AWS errors so that call() maps them. */
+  private static void await(CompletableFuture<Void> future) {
+    try {
+      future.get(ASK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    } catch (TimeoutException e) {
+      future.cancel(true);
+      throw new ConnectorException(
+          DEFAULT_ERROR_CODE,
+          "AWS Context error: Ask did not finish within " + ASK_TIMEOUT_SECONDS + " seconds.",
+          e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new ConnectorException(
+          DEFAULT_ERROR_CODE, "AWS Context error: Ask was interrupted.", e);
+    } catch (ExecutionException e) {
+      Throwable cause = e.getCause();
+      while ((cause instanceof CompletionException || cause instanceof ExecutionException)
+          && cause.getCause() != null) {
+        cause = cause.getCause();
+      }
+      if (cause instanceof RuntimeException runtimeException) {
+        throw runtimeException;
+      }
+      throw new ConnectorException(
+          DEFAULT_ERROR_CODE, "AWS Context error: " + cause.getMessage(), cause);
+    }
   }
 
   private SqlResult executeSql(String agentContextId, ExecuteSqlOperation op) {
@@ -251,12 +324,25 @@ public class AwsContextExecutor {
     };
   }
 
+  /**
+   * A node put needs no entity: AWS Context builds the node ID from properties.nodeType and the
+   * identity properties, and ignores entity.nodeId. Edges, updates and deletes name their target.
+   */
   private static Entity toEntity(CreateChangeSetOperation.Change change) {
     var hasNode = change.nodeId() != null && !change.nodeId().isBlank();
     var hasEdge = change.edge() != null;
-    if (hasNode == hasEdge) {
+    if (hasNode && hasEdge) {
       throw new ConnectorInputException(
-          "Each change needs either a nodeId or an edge (from and to), not both.");
+          "A change can have a nodeId or an edge (from and to), not both.");
+    }
+    if (change.action() == CreateChangeSetOperation.Action.PUT && !hasEdge) {
+      return null;
+    }
+    if (!hasNode && !hasEdge) {
+      throw new ConnectorInputException(
+          "Each "
+              + change.action().name().toLowerCase()
+              + " change needs either a nodeId or an edge (from and to).");
     }
     return hasNode
         ? Entity.builder().nodeId(change.nodeId()).build()

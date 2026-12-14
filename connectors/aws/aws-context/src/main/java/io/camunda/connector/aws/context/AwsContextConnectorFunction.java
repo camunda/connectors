@@ -12,12 +12,15 @@ import io.camunda.connector.api.annotation.OutboundConnector;
 import io.camunda.connector.api.outbound.OutboundConnectorContext;
 import io.camunda.connector.api.outbound.OutboundConnectorFunction;
 import io.camunda.connector.aws.AwsUtils;
+import io.camunda.connector.aws.context.model.request.AskOperation;
 import io.camunda.connector.aws.context.model.request.AwsContextRequest;
 import io.camunda.connector.aws.model.impl.AwsCredentialConfiguration;
 import io.camunda.connector.generator.java.annotation.ElementTemplate;
 import io.camunda.connector.generator.java.annotation.ElementTemplate.PropertyGroup;
 import java.time.Duration;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
+import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
+import software.amazon.awssdk.services.context.ContextAsyncClient;
 import software.amazon.awssdk.services.context.ContextClient;
 
 @OutboundConnector(
@@ -67,8 +70,8 @@ import software.amazon.awssdk.services.context.ContextClient;
     icon = "icon.svg")
 public class AwsContextConnectorFunction implements OutboundConnectorFunction {
 
-  // Ask (AgenticRetrieve) can run for up to 100 seconds, longer than the HTTP client's default
-  // 30 second socket timeout.
+  // Ask (AgenticRetrieveStream) can run for up to 100 seconds, longer than the HTTP clients'
+  // default 30 second read timeout. Only Ask uses the async (streaming) client.
   static final Duration SOCKET_TIMEOUT = Duration.ofSeconds(120);
 
   @Override
@@ -76,10 +79,17 @@ public class AwsContextConnectorFunction implements OutboundConnectorFunction {
     var request = context.bindVariables(AwsContextRequest.class);
     AwsUtils.extractRegionOrDefault(request.getConfiguration(), null);
     try (var client =
-        configureClient(ContextClient.builder(), request)
-            .httpClientBuilder(ApacheHttpClient.builder().socketTimeout(SOCKET_TIMEOUT))
-            .build()) {
-      return new AwsContextExecutor(client).execute(request);
+            configureClient(ContextClient.builder(), request)
+                .httpClientBuilder(ApacheHttpClient.builder().socketTimeout(SOCKET_TIMEOUT))
+                .build();
+        var asyncClient =
+            request.getOperation() instanceof AskOperation
+                ? configureClient(ContextAsyncClient.builder(), request)
+                    .httpClientBuilder(
+                        NettyNioAsyncHttpClient.builder().readTimeout(SOCKET_TIMEOUT))
+                    .build()
+                : null) {
+      return new AwsContextExecutor(client, asyncClient).execute(request);
     }
   }
 }

@@ -9,10 +9,7 @@ package io.camunda.connector.aws.context.model.response;
 import java.util.List;
 
 public record AskResult(
-    String answer,
-    List<Citation> citations,
-    List<RetrievedContext> retrievedContext,
-    AuthorizationRequired authorizationRequired) {
+    String answer, List<Citation> citations, List<RetrievedContext> retrievedContext) {
 
   public record Citation(Integer startIndex, Integer endIndex, List<Reference> references) {}
 
