@@ -62,7 +62,7 @@ class SpringBoot4StarterSmokeTest {
     assertThat(context.getBean(ProcessDefinitionImportHealthIndicator.class))
         .isInstanceOf(HealthIndicator.class);
 
-    // No cluster is running, so the overall status is DOWN. Only check the components exist.
+    // No cluster runs, so the overall status is DOWN. Only make sure that the components exist.
     mockMvc
         .perform(get("/actuator/health"))
         .andExpect(jsonPath("$.components.zeebeClient").exists())

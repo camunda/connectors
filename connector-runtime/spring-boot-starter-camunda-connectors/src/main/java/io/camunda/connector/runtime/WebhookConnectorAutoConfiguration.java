@@ -23,7 +23,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Import;
 
 @AutoConfiguration
-// WebMvcAutoConfiguration is referenced by name to support Spring Boot 3 and 4
+// We use class names, so that this class loads on Spring Boot 3 and 4.
 @AutoConfigureBefore(
     value = InboundConnectorsAutoConfiguration.class,
     name = {

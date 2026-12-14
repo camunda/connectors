@@ -231,8 +231,8 @@ public class InboundWebhookRestController {
     }
 
     var requestHeaders = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
-    // Tomcat 11.0.12+ (Spring Boot 4) keeps the original case of header names. Webhook
-    // expressions such as request.headers.authorization expect lower case, as before.
+    // Tomcat 11.0.12 and later (Spring Boot 4) keep the original case of header names.
+    // Webhook expressions such as request.headers.authorization expect lower case.
     headers.forEach((name, value) -> requestHeaders.put(name.toLowerCase(Locale.ROOT), value));
     Optional.ofNullable(httpServletRequest.getContentType())
         .ifPresent(contentType -> requestHeaders.putIfAbsent("content-type", contentType));

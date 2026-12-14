@@ -31,7 +31,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 
-/** End to end: a real Camunda engine (Testcontainers) runs a job with an outbound connector. */
+/** End-to-end test. A Camunda engine in Testcontainers runs a job with an outbound connector. */
 @SpringBootTest(
     classes = SpringBoot4StarterProcessTest.TestApplication.class,
     properties = "camunda.connector.polling.enabled=false")

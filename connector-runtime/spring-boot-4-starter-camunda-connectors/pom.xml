@@ -24,23 +24,24 @@
   </licenses>
 
   <properties>
-    <!-- Override the Spring Boot BOM imported by the parent for 4.x compatibility -->
+    <!-- This value replaces the Spring Boot 3 BOM that the parent imports. -->
     <version.spring-boot>4.0.10</version.spring-boot>
-    <!-- Spring Framework 7 (managed by Spring Boot 4) requires JUnit 6 -->
+    <!-- Spring Framework 7 (from Spring Boot 4) needs JUnit 6. -->
     <version.junit-jupiter>6.0.3</version.junit-jupiter>
-    <!-- PROTOTYPE: the parent's enforcer rules pin version.spring-boot to the 3.5 line to guard
-         CVE overrides of the Spring Boot 3.5 BOM. They need a Spring Boot 4 counterpart. -->
+    <!-- PROTOTYPE: The enforcer rules of the parent require Spring Boot 3.5.
+         These rules guard CVE overrides of the Spring Boot 3.5 BOM.
+         TODO: Add the same rules for the Spring Boot 4 BOM. -->
     <enforcer.skip>true</enforcer.skip>
   </properties>
 
   <dependencies>
-    <!-- Base starter - shaded into this artifact, without the classes overridden below -->
+    <!-- The shade plugin adds the base starter to this jar. It removes the classes that this module replaces. -->
     <dependency>
       <groupId>io.camunda.connector</groupId>
       <artifactId>spring-boot-starter-camunda-connectors</artifactId>
       <version>${project.version}</version>
       <exclusions>
-        <!-- Spring Boot 3 only, replaced by camunda-spring-boot-4-starter -->
+        <!-- This starter supports only Spring Boot 3. camunda-spring-boot-4-starter replaces it. -->
         <exclusion>
           <groupId>io.camunda</groupId>
           <artifactId>camunda-spring-boot-starter</artifactId>
@@ -62,7 +63,7 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
-    <!-- New in Spring Boot 4: health contributors are a separate module -->
+    <!-- In Spring Boot 4, the health contributors are in a separate module. -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-health</artifactId>
@@ -89,8 +90,8 @@
 
   <build>
     <plugins>
-      <!-- Shade the base starter and drop the classes that this module overrides with Spring Boot 4
-           versions. Same approach as io.camunda:camunda-spring-boot-4-starter. -->
+      <!-- Add the base starter to this jar. Remove the classes that this module replaces with
+           Spring Boot 4 versions. io.camunda:camunda-spring-boot-4-starter uses the same approach. -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-shade-plugin</artifactId>
@@ -116,9 +117,9 @@
                   <excludes>
                     <exclude>io/camunda/connector/runtime/ZeebeHealthIndicator.class</exclude>
                     <exclude>io/camunda/connector/runtime/ProcessDefinitionImportHealthIndicator.class</exclude>
-                    <!-- Replaced by this module's list, which adds the Spring Boot 4 only config -->
+                    <!-- This module has its own list. The list adds the Spring Boot 4 configuration. -->
                     <exclude>META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports</exclude>
-                    <!-- Legacy registration, ignored since Spring Boot 3 -->
+                    <!-- Spring Boot 3 and later ignore this old registration file. -->
                     <exclude>META-INF/spring.factories</exclude>
                   </excludes>
                 </filter>
@@ -136,7 +137,7 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-dependency-plugin</artifactId>
         <configuration>
-          <!-- Classes come from the shaded base starter, which declares the real dependencies -->
+          <!-- The classes come from the shaded base starter. The base starter declares the dependencies. -->
           <ignoredUsedUndeclaredDependencies>
             <dependency>*</dependency>
           </ignoredUsedUndeclaredDependencies>

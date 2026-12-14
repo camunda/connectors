@@ -452,7 +452,7 @@ class InboundWebhookRestControllerTest extends WebhookTestsBase {
 
   @Test
   void shouldLowercaseHeaderNames() throws Exception {
-    // Tomcat 11.0.12+ (Spring Boot 4) keeps the original case of header names
+    // Tomcat 11.0.12 and later (Spring Boot 4) keep the original case of header names.
     var registration = registerWebhook("headerPath");
     var controller = new InboundWebhookRestController(registration.registry());
 
@@ -462,11 +462,11 @@ class InboundWebhookRestControllerTest extends WebhookTestsBase {
     var payloadCaptor = ArgumentCaptor.forClass(WebhookProcessingPayload.class);
     verify(registration.executable()).triggerWebhook(payloadCaptor.capture());
     var headers = payloadCaptor.getValue().headers();
-    // Copy the keys: the key set of a case-insensitive map would match both spellings
+    // Copy the keys. The key set of a case-insensitive map matches both spellings.
     assertThat(List.copyOf(headers.keySet()))
         .contains("authorization")
         .doesNotContain("Authorization");
-    // Lookups stay case-insensitive
+    // Lookups stay case-insensitive.
     assertThat(headers.get("AUTHORIZATION")).isEqualTo("Bearer x");
   }
 

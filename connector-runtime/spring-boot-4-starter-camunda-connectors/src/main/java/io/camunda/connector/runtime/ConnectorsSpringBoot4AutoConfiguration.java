@@ -25,11 +25,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 
 /**
- * Spring Boot 4 only. Spring Boot 4 configures Spring MVC with Jackson 3 by default. The connectors
- * runtime on 8.8 uses Jackson 2, so webhook responses (for example documents) need a Jackson 2
- * converter. On Spring Boot 3, Spring MVC builds this converter from the unqualified {@code
- * ObjectMapper} bean instead. Same bean as {@code WebhookConnectorAutoConfiguration} on 8.9: the
- * mapper only has document serialization, never the intrinsic function dispatch (see
+ * Adds a Jackson 2 HTTP message converter for Spring Boot 4.
+ *
+ * <p>Spring Boot 4 configures Spring MVC with Jackson 3. The connectors runtime on 8.8 uses Jackson
+ * 2. Webhook responses, for example documents, need a Jackson 2 converter. On Spring Boot 3, Spring
+ * MVC makes this converter from the unqualified {@code ObjectMapper} bean.
+ *
+ * <p>8.9 has the same bean in {@code WebhookConnectorAutoConfiguration}. The mapper can only
+ * serialize documents. It does not dispatch intrinsic functions (see
  * security-testing-findings#275).
  */
 @AutoConfiguration(

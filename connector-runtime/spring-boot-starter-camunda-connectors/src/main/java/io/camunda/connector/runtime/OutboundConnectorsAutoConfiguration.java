@@ -55,8 +55,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 @AutoConfiguration
-// Referenced by name to support Spring Boot 3 and 4 (spring-boot-4-starter-camunda-connectors).
-// Must run before the Camunda client's JsonMapperConfiguration so that it backs off.
+// We use class names, so that this class loads on Spring Boot 3 and 4.
+// This class must run before the JsonMapperConfiguration of the Camunda client.
+// Then the JsonMapperConfiguration does not register a second camundaJsonMapper bean.
 @AutoConfigureBefore(
     name = {
       "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration", // Spring Boot 3

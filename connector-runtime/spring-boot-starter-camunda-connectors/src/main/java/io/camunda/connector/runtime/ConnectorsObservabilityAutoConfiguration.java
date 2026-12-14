@@ -27,7 +27,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.context.annotation.Bean;
 
 @AutoConfiguration
-// Referenced by name to support Spring Boot 3 and 4 (spring-boot-4-starter-camunda-connectors)
+// We use class names, so that this class loads on Spring Boot 3 and 4.
 @AutoConfigureBefore(
     name = {
       // Spring Boot 3
