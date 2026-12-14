@@ -73,7 +73,7 @@ location that the change must reach:
   change alters the domain message or content model. `LangChain4JBridgeTest` covers the bridge.
 - **Running process instances:** instances that started on an earlier connector version, and process
   instance migration. See [domain rule 1](#domain-rules).
-- **Backport targets:** the `stable/*` branches that the change goes to. See [Backports](#backports).
+- **Backport targets:** the branches that the change goes to by backport. See [Backports](#backports).
 
 The plan or the PR description names each location that the requirement reaches. It lists the other
 locations as not affected in one line, with a reason only where it is not obvious. Do not extend the
