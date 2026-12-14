@@ -12,7 +12,6 @@ import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SchemaRegistryConfig;
 import com.networknt.schema.SpecificationVersion;
 import com.networknt.schema.keyword.KeywordType;
-import com.networknt.schema.path.NodePath;
 import com.networknt.schema.path.PathType;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -81,10 +80,13 @@ final class CompiledJsonSchema {
    * the {@code null} object entries that it reported, and the problems of this second run count. So
    * a {@code null} for an optional parameter is no problem, a {@code null} that the schema allows
    * stays, and a {@code null} for a required parameter that does not allow it is a missing required
-   * property. A {@code null} that the check also reports as a forbidden additional property of its
-   * object, or as a property name that {@code propertyNames} does not allow, stays, so it remains a
-   * problem. The omission does not look into the alternatives of {@code anyOf}, {@code oneOf} or
-   * {@code allOf}: it also removes a {@code null} that only a failing alternative reports, so a
+   * property. A {@code null} stays, so it remains a problem, when the schema forbids its property:
+   * the check reports the property by name on the object, as {@code additionalProperties} or {@code
+   * propertyNames} do, or the schema of the property is {@code false}. {@code
+   * unevaluatedProperties} also reports the declared properties whose own check fails, so it does
+   * not count, and neither does a prohibition that the check does not report by name, such as
+   * {@code not}. The omission does not look into the alternatives of {@code anyOf}, {@code oneOf}
+   * or {@code allOf}: it also removes a {@code null} that only a failing alternative reports, so a
    * {@code null} that another alternative allows for a required parameter is a missing required
    * property. The arguments do not change.
    *
@@ -128,21 +130,24 @@ final class CompiledJsonSchema {
       final var location = error.getInstanceLocation();
       if (error.getInstanceNode().isNull()
           && arguments.at(location.getParent().toString()) instanceof ObjectNode object
-          && !isForbiddenProperty(location, errors)) {
+          && !isForbiddenProperty(error, errors)) {
         removed |= object.remove(location.getName(location.getNameCount() - 1)) != null;
       }
     }
     return removed;
   }
 
-  private static boolean isForbiddenProperty(NodePath location, List<Error> errors) {
+  private static boolean isForbiddenProperty(Error error, List<Error> errors) {
+    if (KeywordType.FALSE.getValue().equals(error.getKeyword())) {
+      return true;
+    }
+    final var location = error.getInstanceLocation();
     final var name = location.getName(location.getNameCount() - 1);
     return errors.stream()
-        .anyMatch(error ->
-            (KeywordType.ADDITIONAL_PROPERTIES.getValue().equals(error.getKeyword())
-                    || KeywordType.PROPERTY_NAMES.getValue().equals(error.getKeyword()))
-                && location.getParent().equals(error.getInstanceLocation())
-                && name.equals(error.getProperty()));
+        .anyMatch(other ->
+            !KeywordType.UNEVALUATED_PROPERTIES.getValue().equals(other.getKeyword())
+                && location.getParent().equals(other.getInstanceLocation())
+                && name.equals(other.getProperty()));
   }
 
   /** The path of the problem, such as {@code report.files[1]}, empty for the arguments object. */

@@ -87,8 +87,11 @@ changes the managed version in the same pull request.
 * A call that fails the check is checked again without the `null` object entries that the first check reported, but
   this omission does not look into the alternatives of `anyOf`, `oneOf` or `allOf`. So a `null` that only a failing
   alternative rejects is left out too, and a required parameter that another alternative allows as `null` is then
-  missing. A `null` that the check reports as a forbidden additional property, or as a property name that
-  `propertyNames` does not allow, stays.
+  missing. A `null` for a property that the schema forbids stays: the
+  check reports the property by name on its object (`additionalProperties`, `propertyNames`), or the schema of the
+  property is `false`. `unevaluatedProperties` does not count, because it also reports the declared properties whose own
+  check fails, and neither do prohibitions that the check does not report by name, such as `not`. A `null` for such a
+  property is omitted.
 * `pattern` runs on the JDK regular expression engine without a time bound. A catastrophic pattern in a schema from an
   MCP server or a FEEL expression can stall a job thread when the model sends matching arguments.
 
