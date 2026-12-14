@@ -19,7 +19,8 @@ public final class LoggingSupport {
   /**
    * Serializes {@code payload} with {@code mapper} for logging purposes. Never throws: a
    * serialization failure yields a safe fallback string describing the failure instead of
-   * propagating.
+   * propagating. {@code mapper} can be any mapper, for example a vendor SDK's own mapper when only
+   * that mapper renders the SDK's wrapper types faithfully.
    */
   public static String toJson(ObjectMapper mapper, Object payload) {
     try {

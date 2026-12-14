@@ -11,7 +11,10 @@ public interface ErrorClassifier {
 
   Decision classify(Throwable t);
 
-  /** Returns a classifier that classifies every throwable as {@link Decision#RETRYABLE}. */
+  /**
+   * Returns a classifier that classifies every throwable as {@link Decision#RETRYABLE}. Use it when
+   * the error type needs no distinction.
+   */
   static ErrorClassifier onAllExceptions() {
     return t -> Decision.RETRYABLE;
   }

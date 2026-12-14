@@ -22,9 +22,9 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A tool call result with an untyped {@code content}: any object that the tool produced. {@link
- * ToolCallResultContent#from(ToolCallResult)} converts it into a result with a structured {@code
- * List<Content>}.
+ * The result that the BPMN element of a tool returns, with an untyped {@code content}: any object
+ * that the tool produced. {@link ToolCallResultContent#from(ToolCallResult)} converts it into a
+ * result with a structured {@code List<Content>}.
  *
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
  * toolCallError}, only when it is true. The property {@link #PROPERTY_INTERRUPTED} marks a result

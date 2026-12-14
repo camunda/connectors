@@ -80,7 +80,7 @@ public final class AgentContextSchemaMigration {
    * Dispatches to the migration step for {@code fromVersion}, returning the resulting version. The
    * first step is named after "unversioned" rather than "v0" because {@link
    * AgentContext#UNVERSIONED_SCHEMA_VERSION} means no {@code schemaVersion} field was present at
-   * all, not a deliberate schema version.
+   * all (pre-8.9 legacy state), not a deliberate schema version.
    */
   private static int migrate(int fromVersion, ObjectNode agentContextObject, ObjectMapper mapper) {
     return switch (fromVersion) {

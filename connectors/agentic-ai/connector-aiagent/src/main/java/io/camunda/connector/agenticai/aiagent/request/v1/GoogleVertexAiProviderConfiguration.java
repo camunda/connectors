@@ -70,8 +70,10 @@ public record GoogleVertexAiProviderConfiguration(
       @Valid @Nullable TimeoutConfiguration timeouts,
       @Valid @NotNull GoogleVertexAiProviderConfiguration.GoogleVertexAiModel model) {
 
-    // Keeps binary compatibility for code compiled before endpoint and timeouts existed.
-    /** Creates a connection without an {@code endpoint} and without {@code timeouts}. */
+    /**
+     * Creates a connection without an {@code endpoint} and without {@code timeouts}. Keep this
+     * constructor: code compiled before {@code endpoint} and {@code timeouts} existed calls it.
+     */
     public GoogleVertexAiConnection(
         String projectId,
         String region,

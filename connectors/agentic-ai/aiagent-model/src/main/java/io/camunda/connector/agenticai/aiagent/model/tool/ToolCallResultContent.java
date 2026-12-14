@@ -94,7 +94,8 @@ public record ToolCallResultContent(
   /**
    * Jackson builder that collects unknown top-level fields, e.g. {@code interrupted: true}, into
    * {@code properties} via {@code @JsonAnySetter}. The generated builder cannot do this: Jackson
-   * cannot add to the immutable copy that its {@code properties} getter returns.
+   * cannot add to the immutable copy that its {@code properties} getter returns. Behaves like
+   * {@link ToolCallResult.ToolCallResultJacksonProxyBuilder}. Keep the two aligned.
    */
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultContentJacksonProxyBuilder

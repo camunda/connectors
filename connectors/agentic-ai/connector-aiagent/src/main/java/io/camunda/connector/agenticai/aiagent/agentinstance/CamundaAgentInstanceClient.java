@@ -60,10 +60,12 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
    * Matches the {@code detail} message of a {@code 409 ALREADY_EXISTS} response from {@code POST
    * /agent-instances}, capturing the existing agent instance key.
    *
-   * <p>The whole message is matched (not just a fragment), so an unparseable or unexpectedly worded
-   * detail fails to match rather than risking extraction of the wrong number.
+   * <p>The engine documents this message as a stable contract of the agent instance creation: a
+   * client may parse it to extract the existing agent instance key. A wording change that moves the
+   * embedded keys is a breaking change, and this pattern must follow it. The whole message is
+   * matched (not just a fragment), so an unparseable or unexpectedly worded detail fails to match
+   * rather than risking extraction of the wrong number.
    */
-  // Coupled to the wording of the engine's ALREADY_EXISTS detail message. Keep it in sync.
   private static final Pattern ALREADY_EXISTS_DETAIL_PATTERN =
       Pattern.compile(
           "Command 'CREATE' rejected with code 'ALREADY_EXISTS': Expected to associate element "

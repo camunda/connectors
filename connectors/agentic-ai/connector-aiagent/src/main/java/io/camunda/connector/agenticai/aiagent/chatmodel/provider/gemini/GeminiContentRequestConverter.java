@@ -57,10 +57,10 @@ public class GeminiContentRequestConverter {
   private static final String ROLE_MODEL = "model";
 
   /**
-   * Fallback {@link ToolCall#metadata()} namespace for the thought signature of a tool call. Key
-   * and encoding equal those of {@link GeminiChatModelConfiguration#GOOGLE_GEMINI_ID}.
+   * Fallback {@link ToolCall#metadata()} namespace for the thought signature of a tool call, as the
+   * v1 Google Vertex AI provider stored it. Key and encoding equal those of {@link
+   * GeminiChatModelConfiguration#GOOGLE_GEMINI_ID}.
    */
-  // Keeps conversations readable that were stored by the v1 Google Vertex AI provider.
   private static final String LEGACY_VERTEX_AI_NAMESPACE = "google-vertex-ai";
 
   private final GeminiContentConverter contentConverter;
