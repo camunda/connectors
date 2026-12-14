@@ -67,8 +67,9 @@ import software.amazon.awssdk.services.bedrockagentcore.model.ValidationExceptio
  * </pre>
  */
 @EnabledIfEnvironmentVariable(named = "AGENTCORE_MEASUREMENT_REGION", matches = ".+")
-private static final Random RANDOM = new Random();
-static class AgentCoreSandboxBehaviorTest {
+class AgentCoreSandboxBehaviorTest {
+
+  private static final Random RANDOM = new Random();
 
   static final String REGION_VARIABLE = "AGENTCORE_MEASUREMENT_REGION";
 
