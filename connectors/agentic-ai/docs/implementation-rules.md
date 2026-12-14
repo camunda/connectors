@@ -146,8 +146,9 @@ for each target that the plan names.
 - Of these branches, target the latest released `stable/*` branch, and the unreleased one when it
   exists. Add an older branch only when the issue or the user asks for it. This module exists on
   `stable/8.8` and later.
-- A feature targets only an unreleased `stable/*` branch, and only when it must ship in its X.Y.0
-  release.
+- A feature targets an unreleased `stable/*` branch only when it must ship in its X.Y.0 release. A
+  feature for a released `stable/*` branch is an exception: add it only when the issue or the user asks
+  for it, and backport it with the label like any other change.
 - A test, CI or refactor change targets the branches of the backported change that needs it to apply
   or to pass. Otherwise, refactors, tests and CI changes have no backport target.
 - Dependency updates have no backport target. Renovate opens its own PRs for each `stable/*` branch.
