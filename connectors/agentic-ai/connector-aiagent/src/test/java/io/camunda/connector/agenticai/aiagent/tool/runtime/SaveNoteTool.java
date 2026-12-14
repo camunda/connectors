@@ -18,7 +18,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.document.Document;
-import io.camunda.connector.runtime.core.document.InlineDocument;
+import io.camunda.connector.api.document.DocumentCreationRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,11 +26,11 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A runtime tool used to prove the API: it returns each note as a new document, which the agent
- * registers after the calls of the message ran, so the notes of the earlier turns are the documents
- * the agent knows. It is enabled while the agent tracks its documents, binds its arguments to a
- * record, answers an invalid call with an error result and changes the agent state through the
- * documents of its result.
+ * A runtime tool used to prove the API: it creates each note as a new document with the document
+ * factory of the job and returns it, and the agent registers it after the calls of the message ran.
+ * It is enabled while the agent tracks its documents, binds its arguments to a record, answers an
+ * invalid call with an error result and changes the agent state through the documents of its
+ * result.
  */
 public final class SaveNoteTool implements RuntimeTool {
 
@@ -77,15 +77,20 @@ public final class SaveNoteTool implements RuntimeTool {
     if (note.text().equals("reject")) {
       throw new RuntimeToolException("This note is not allowed.");
     }
-    final var documents = context.documents();
-    final var number =
-        notesOf(documents.ids().stream().map(id -> documents.get(id).orElseThrow())).size() + 1;
-    final var document =
-        new InlineDocument(note.text(), FILE_NAME_PREFIX + number + ".txt", "text/plain");
+    final var document = context.documentFactory().create(noteRequest(call.id(), note.text()));
     return RuntimeToolResult.success(
         List.of(
-            TextContent.textContent("Saved note #" + number),
+            TextContent.textContent("Saved note " + call.id()),
             DocumentContent.documentContent(document)));
+  }
+
+  /** The creation request of the note of the call, a document with a fixed id. */
+  public static DocumentCreationRequest noteRequest(String callId, String text) {
+    return DocumentCreationRequest.from(text.getBytes(StandardCharsets.UTF_8))
+        .contentType("text/plain")
+        .fileName(FILE_NAME_PREFIX + callId + ".txt")
+        .documentId(FILE_NAME_PREFIX + callId)
+        .build();
   }
 
   /** The texts of the notes among the documents the agent knows, in registration order. */

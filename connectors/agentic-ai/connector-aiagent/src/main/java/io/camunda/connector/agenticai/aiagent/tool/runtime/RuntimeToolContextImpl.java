@@ -7,17 +7,14 @@
 package io.camunda.connector.agenticai.aiagent.tool.runtime;
 
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolContext;
-import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolDocuments;
 import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.api.outbound.JobContext;
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -41,11 +38,6 @@ final class RuntimeToolContextImpl implements RuntimeToolContext {
   }
 
   @Override
-  public DocumentFactory documentFactory() {
-    return executionContext.documentFactory();
-  }
-
-  @Override
   public Optional<AgentInstanceKey> agentInstanceKey() {
     return Optional.ofNullable(agentContext.agentInstanceKey());
   }
@@ -61,21 +53,13 @@ final class RuntimeToolContextImpl implements RuntimeToolContext {
   }
 
   @Override
-  public RuntimeToolDocuments documents() {
-    return new Documents();
+  public Optional<Document> document(AgentDocumentId id) {
+    return new DocumentRestorer(executionContext.documentFactory())
+        .restore(agentContext.documents(), id);
   }
 
-  private final class Documents implements RuntimeToolDocuments {
-
-    @Override
-    public Optional<Document> get(AgentDocumentId id) {
-      return new DocumentRestorer(executionContext.documentFactory())
-          .restore(agentContext.documents(), id);
-    }
-
-    @Override
-    public List<AgentDocumentId> ids() {
-      return agentContext.documents().all().stream().map(AgentDocument::id).toList();
-    }
+  @Override
+  public DocumentFactory documentFactory() {
+    return executionContext.documentFactory();
   }
 }

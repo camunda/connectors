@@ -14,8 +14,6 @@ import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocume
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.api.document.ContentTreeDocumentWalker;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeTool;
@@ -48,8 +46,6 @@ import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
-import io.camunda.connector.api.document.DocumentFactory;
-import io.camunda.connector.api.outbound.JobContext;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.InlineDocument;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
@@ -501,37 +497,6 @@ class RuntimeToolsTest {
   }
 
   @Test
-  void aToolIsEnabledAndCalledWithTheJobAndTheDocumentFactoryOfTheExecution() {
-    final var jobContext = mock(JobContext.class);
-    final var documentFactory = mock(DocumentFactory.class);
-    final var executionContext = mock(AgentExecutionContext.class);
-    when(executionContext.jobContext()).thenReturn(jobContext);
-    when(executionContext.documentFactory()).thenReturn(documentFactory);
-    final var seen = new ArrayList<RuntimeToolContext>();
-    final var recording =
-        toolsOf(
-            StubRuntimeTool.of(
-                    "acme_recording",
-                    (context, call) -> {
-                      seen.add(context);
-                      return RuntimeToolResult.success("recorded");
-                    })
-                .enabledWhen(context -> seen.add(context)));
-
-    recording.enabledDefinitions(executionContext, NEW_INSTANCE);
-    recording.execute(
-        executionContext, NEW_INSTANCE, List.of(runtimeCall("r1", "acme_recording", Map.of())));
-
-    // once for the offer, and once for the check and once for the call of the execution
-    assertThat(seen).hasSize(3);
-    assertThat(seen)
-        .allSatisfy(context -> {
-          assertThat(context.jobContext()).isSameAs(jobContext);
-          assertThat(context.documentFactory()).isSameAs(documentFactory);
-        });
-  }
-
-  @Test
   void aToolSeesTheKeyOfTheAgentInstanceOnlyOnceTheEngineCreatedIt() {
     final var seen = new ArrayList<Optional<AgentInstanceKey>>();
     final var reading =
@@ -557,9 +522,11 @@ class RuntimeToolsTest {
 
   @Test
   void aToolCanBeEnabledOnlyWhileTheAgentKnowsADocument() {
-    final var tool = tool("acme_documents", context -> !context.documents().ids().isEmpty());
+    final var report = createDocument("report", "report.txt");
+    final var tool =
+        tool("acme_documents", context -> context.document(AgentDocumentId.of(report)).isPresent());
     final var needsDocuments = toolsOf(tool);
-    final var knowingADocument = knowing(createDocument("report", "report.txt"));
+    final var knowingADocument = knowing(report);
 
     assertThat(needsDocuments.enabledDefinitions(EXECUTION, NEW_INSTANCE)).isEmpty();
     assertThat(needsDocuments.enabledDefinitions(EXECUTION, knowingADocument))
@@ -567,34 +534,24 @@ class RuntimeToolsTest {
   }
 
   @Test
-  void aToolListsTheDocumentsTheAgentKnowsInRegistrationOrderAndReadsThemByTheirId() {
+  void aToolReadsADocumentTheAgentKnowsByItsId() {
     final var report = createDocument("report", "report.txt");
-    final var summary = createDocument("summary", "summary.txt");
     final var seen = new ArrayList<Object>();
     final var reading =
         StubRuntimeTool.of(
             "acme_reading",
             (context, call) -> {
-              seen.add(context.documents().ids());
-              final var found = context.documents().get(AgentDocumentId.of(report)).orElseThrow();
+              final var found = context.document(AgentDocumentId.of(report)).orElseThrow();
               seen.add(new String(found.asByteArray(), StandardCharsets.UTF_8));
               seen.add(found.metadata().getFileName());
-              seen.add(context.documents().get(AgentDocumentId.of("unknown")));
+              seen.add(context.document(AgentDocumentId.of("unknown")));
               return RuntimeToolResult.success("read");
             });
 
     toolsOf(reading)
-        .execute(
-            EXECUTION,
-            knowing(summary, report),
-            List.of(runtimeCall("r1", "acme_reading", Map.of())));
+        .execute(EXECUTION, knowing(report), List.of(runtimeCall("r1", "acme_reading", Map.of())));
 
-    assertThat(seen)
-        .containsExactly(
-            List.of(AgentDocumentId.of(summary), AgentDocumentId.of(report)),
-            "report",
-            "report.txt",
-            Optional.empty());
+    assertThat(seen).containsExactly("report", "report.txt", Optional.empty());
   }
 
   @Test
@@ -606,12 +563,11 @@ class RuntimeToolsTest {
                 (context, call) ->
                     RuntimeToolResult.success(
                         context
-                            .documents()
-                            .get(context.documents().ids().getFirst())
+                            .document(AgentDocumentId.of(report))
                             .orElseThrow()
                             .metadata()
                             .getFileName()))
-            .enabledWhen(context -> !context.documents().ids().isEmpty());
+            .enabledWhen(context -> context.document(AgentDocumentId.of(report)).isPresent());
     final var tools = toolsOf(reading);
 
     // the tool is not offered while the agent knows no document: a later round registers one
@@ -632,7 +588,7 @@ class RuntimeToolsTest {
         StubRuntimeTool.of(
             "acme_reading",
             (context, call) -> {
-              seen.add(context.documents().get(AgentDocumentId.of("doc_000000000000")));
+              seen.add(context.document(AgentDocumentId.of("doc_000000000000")));
               return RuntimeToolResult.success("read");
             });
 
@@ -667,7 +623,7 @@ class RuntimeToolsTest {
     assertThatThrownBy(() -> tools.execute(EXECUTION, agentContext, calls))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(
-            "The runtime tool 'acme_leaking' returned the agent document '%s' in its result; a result holds the document of the connector SDK (documents().get(id))"
+            "The runtime tool 'acme_leaking' returned the agent document '%s' in its result; a result holds the document of the connector SDK"
                 .formatted(AgentDocumentId.of(report).value()));
   }
 
@@ -680,9 +636,7 @@ class RuntimeToolsTest {
             "acme_returning",
             (context, call) ->
                 RuntimeToolResult.success(
-                    List.of(
-                        DocumentContent.documentContent(
-                            context.documents().get(id).orElseThrow()))));
+                    List.of(DocumentContent.documentContent(context.document(id).orElseThrow()))));
 
     final var executions =
         toolsOf(returning)
@@ -699,12 +653,19 @@ class RuntimeToolsTest {
   @Test
   void theCallsOfABatchSeeTheDocumentsKnownAtTheStartAndNotTheOnesAnotherCallReturned() {
     final var report = createDocument("report", "report.txt");
-    final var counting =
+    final var firstNote =
+        AgentDocumentId.of(
+            TestDocuments.documentFactory().create(SaveNoteTool.noteRequest("n1", "a")));
+    final var finding =
         StubRuntimeTool.of(
-            "acme_count",
+            "acme_find",
             (context, call) ->
-                RuntimeToolResult.success("documents: " + context.documents().ids().size()));
-    final var batch = toolsOf(new SaveNoteTool(), counting);
+                RuntimeToolResult.success(
+                    "report: %s, first note: %s"
+                        .formatted(
+                            context.document(AgentDocumentId.of(report)).isPresent(),
+                            context.document(firstNote).isPresent())));
+    final var batch = toolsOf(new SaveNoteTool(), finding);
 
     final var executions =
         batch.execute(
@@ -712,29 +673,29 @@ class RuntimeToolsTest {
             knowing(report),
             List.of(
                 runtimeCall("n1", SaveNoteTool.NAME, Map.of("text", "a")),
-                runtimeCall("c1", "acme_count", Map.of()),
-                runtimeCall("n2", SaveNoteTool.NAME, Map.of("text", "b"))));
+                runtimeCall("f1", "acme_find", Map.of())));
 
-    // the second note is numbered like the first one: neither call saw the document of the other
-    assertThat(executions).hasSize(3);
-    assertSavedNoteOne(executions.get(0), "a");
+    assertThat(executions).hasSize(2);
+    assertSavedNote(executions.get(0), "n1", "a");
     assertThat(executions.get(1).result())
-        .isEqualTo(RuntimeToolResult.success(List.of(TextContent.textContent("documents: 1"))));
-    assertSavedNoteOne(executions.get(2), "b");
+        .isEqualTo(
+            RuntimeToolResult.success(
+                List.of(TextContent.textContent("report: true, first note: false"))));
   }
 
-  private static void assertSavedNoteOne(RuntimeToolExecution execution, String text) {
+  private static void assertSavedNote(RuntimeToolExecution execution, String callId, String text) {
     assertThat(execution.result()).isInstanceOf(RuntimeToolResult.Success.class);
     assertThat(((RuntimeToolResult.Success) execution.result()).effects()).isEmpty();
     final var content = execution.result().content();
     assertThat(content).hasSize(2);
-    assertThat(content.get(0)).isEqualTo(TextContent.textContent("Saved note #1"));
+    assertThat(content.get(0)).isEqualTo(TextContent.textContent("Saved note " + callId));
     assertThat(content.get(1))
         .isInstanceOfSatisfying(
             DocumentContent.class,
             block -> {
               assertThat(block.metadata()).isNull();
-              assertThat(block.document().metadata().getFileName()).isEqualTo("note-1.txt");
+              assertThat(block.document().metadata().getFileName())
+                  .isEqualTo("note-" + callId + ".txt");
               assertThat(block.document().metadata().getContentType()).isEqualTo("text/plain");
               assertThat(new String(block.document().asByteArray(), StandardCharsets.UTF_8))
                   .isEqualTo(text);
