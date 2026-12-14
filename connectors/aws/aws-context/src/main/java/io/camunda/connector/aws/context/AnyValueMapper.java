@@ -84,10 +84,7 @@ final class AnyValueMapper {
     return switch (value) {
       case String s -> AnyValue.fromStringValue(s);
       case Boolean b -> AnyValue.fromBoolValue(b);
-      case Integer i -> AnyValue.fromLongValue(i.longValue());
-      case Long l -> AnyValue.fromLongValue(l);
-      case BigInteger i -> AnyValue.fromLongValue(toLong(key, i));
-      case BigDecimal d when isWhole(d) -> AnyValue.fromLongValue(toLong(key, d.toBigInteger()));
+      case Number n when isWhole(n) -> AnyValue.fromLongValue(toLong(key, n));
       case Number n -> AnyValue.fromDoubleValue(n.doubleValue());
       case List<?> list -> toAnyListValue(key, list);
       case null, default -> throw unsupported(key);
@@ -105,9 +102,9 @@ final class AnyValueMapper {
     if (list.stream().allMatch(Boolean.class::isInstance)) {
       return AnyValue.fromBoolListValue(list.stream().map(Boolean.class::cast).toList());
     }
-    if (list.stream().allMatch(item -> item instanceof Integer || item instanceof Long)) {
+    if (list.stream().allMatch(item -> item instanceof Number n && isWhole(n))) {
       return AnyValue.fromLongListValue(
-          list.stream().map(item -> ((Number) item).longValue()).toList());
+          list.stream().map(item -> toLong(key, (Number) item)).toList());
     }
     if (list.stream().allMatch(Number.class::isInstance)) {
       return AnyValue.fromDoubleListValue(
@@ -116,17 +113,34 @@ final class AnyValueMapper {
     throw unsupported(key);
   }
 
-  private static long toLong(String key, BigInteger value) {
+  /** Converts a whole number to a long, rejecting values outside the 64-bit range. */
+  private static long toLong(String key, Number value) {
     try {
-      return value.longValueExact();
+      return switch (value) {
+        case BigInteger i -> i.longValueExact();
+        case BigDecimal d -> d.toBigIntegerExact().longValueExact();
+        default -> value.longValue();
+      };
     } catch (ArithmeticException e) {
       throw new ConnectorInputException(
           "Property '" + key + "' is too large. Whole numbers must fit in a 64-bit integer.");
     }
   }
 
-  private static boolean isWhole(BigDecimal value) {
-    return value.stripTrailingZeros().scale() <= 0;
+  /**
+   * Integer types, and decimals with no fractional part such as 2.0, count as whole. The runtime
+   * reads every decimal as a BigDecimal, so this keeps lists and single values consistent.
+   */
+  private static boolean isWhole(Number value) {
+    return switch (value) {
+      case Integer i -> true;
+      case Long l -> true;
+      case Short s -> true;
+      case Byte b -> true;
+      case BigInteger i -> true;
+      case BigDecimal d -> d.signum() == 0 || d.stripTrailingZeros().scale() <= 0;
+      default -> false;
+    };
   }
 
   private static ConnectorInputException unsupported(String key) {

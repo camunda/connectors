@@ -27,10 +27,11 @@ import io.camunda.connector.aws.context.model.response.SearchResult;
 import io.camunda.connector.aws.context.model.response.SqlResult;
 import io.camunda.connector.aws.context.model.response.TraverseResult;
 import java.time.Instant;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.services.context.ContextClient;
@@ -202,11 +203,13 @@ public class AwsContextExecutor {
   }
 
   private static List<SqlResult.Column> toColumns(List<SqlColumnMetadata> metadata) {
-    Map<String, Integer> seen = new HashMap<>();
+    Set<String> used = new HashSet<>();
     return metadata.stream()
         .map(column -> {
-          int count = seen.merge(column.name(), 1, Integer::sum);
-          var name = count == 1 ? column.name() : column.name() + "_" + count;
+          var name = column.name();
+          for (int suffix = 2; !used.add(name); suffix++) {
+            name = column.name() + "_" + suffix;
+          }
           return new SqlResult.Column(name, column.typeAsString());
         })
         .toList();

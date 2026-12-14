@@ -353,20 +353,30 @@ class AwsContextExecutorTest {
               ExecuteSqlResponse.builder()
                   .columnMetadata(
                       SqlColumnMetadata.builder().name("id").type("VARCHAR").build(),
-                      SqlColumnMetadata.builder().name("id").type("VARCHAR").build())
+                      SqlColumnMetadata.builder().name("id").type("VARCHAR").build(),
+                      SqlColumnMetadata.builder().name("id_2").type("VARCHAR").build())
                   .rows(
                       SqlRow.builder()
-                          .values(SqlValue.fromStringValue("L-1"), SqlValue.fromStringValue("C-1"))
+                          .values(
+                              SqlValue.fromStringValue("L-1"),
+                              SqlValue.fromStringValue("C-1"),
+                              SqlValue.fromStringValue("X-1"))
                           .build())
                   .build());
 
       var result =
           (SqlResult)
               execute(
-                  new ExecuteSqlOperation("conn-1", "SELECT a.id, b.id FROM a, b", List.of("t")));
+                  new ExecuteSqlOperation(
+                      "conn-1", "SELECT a.id, b.id, c.id_2 FROM a, b, c", List.of("t")));
 
-      assertThat(result.columns()).extracting(SqlResult.Column::name).containsExactly("id", "id_2");
-      assertThat(result.rows().get(0)).containsEntry("id", "L-1").containsEntry("id_2", "C-1");
+      assertThat(result.columns())
+          .extracting(SqlResult.Column::name)
+          .containsExactly("id", "id_2", "id_2_2");
+      assertThat(result.rows().get(0))
+          .containsEntry("id", "L-1")
+          .containsEntry("id_2", "C-1")
+          .containsEntry("id_2_2", "X-1");
     }
   }
 

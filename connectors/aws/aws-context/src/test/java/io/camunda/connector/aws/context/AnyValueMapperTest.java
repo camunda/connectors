@@ -34,6 +34,8 @@ class AnyValueMapperTest {
     input.put("strings", List.of("x", "y"));
     input.put("numbers", List.of(1, 2L));
     input.put("mixedNumbers", List.of(1, 2.5));
+    input.put("wholeDecimals", List.of(new BigDecimal("1.0"), new BigDecimal("2")));
+    input.put("preciseDecimals", List.of(new BigDecimal("1"), new BigDecimal("0.1")));
     input.put("flags", List.of(true, false));
 
     var result = AnyValueMapper.toAnyValues(input);
@@ -49,6 +51,8 @@ class AnyValueMapperTest {
         .containsEntry("strings", AnyValue.fromStringListValue(List.of("x", "y")))
         .containsEntry("numbers", AnyValue.fromLongListValue(List.of(1L, 2L)))
         .containsEntry("mixedNumbers", AnyValue.fromDoubleListValue(List.of(1.0, 2.5)))
+        .containsEntry("wholeDecimals", AnyValue.fromLongListValue(List.of(1L, 2L)))
+        .containsEntry("preciseDecimals", AnyValue.fromDoubleListValue(List.of(1.0, 0.1)))
         .containsEntry("flags", AnyValue.fromBoolListValue(List.of(true, false)));
   }
 
@@ -66,6 +70,15 @@ class AnyValueMapperTest {
                 Map.of("account", new java.math.BigInteger("123456789012345678901"))))
         .isInstanceOf(ConnectorInputException.class)
         .hasMessageContaining("'account'");
+  }
+
+  @Test
+  void rejectsListItemsBeyondLongRange() {
+    assertThatThrownBy(() ->
+            AnyValueMapper.toAnyValues(
+                Map.of("accounts", List.of(new BigDecimal("123456789012345678901")))))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("'accounts'");
   }
 
   @Test
