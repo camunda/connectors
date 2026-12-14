@@ -145,6 +145,12 @@
       <groupId>com.google.genai</groupId>
       <artifactId>google-genai</artifactId>
     </dependency>
+    <!-- the proxy authenticator for the google-genai OkHttp client uses OkHttp directly -->
+    <dependency>
+      <groupId>com.squareup.okhttp3</groupId>
+      <artifactId>okhttp</artifactId>
+      <version>${version.okhttp}</version>
+    </dependency>
     <dependency>
       <groupId>dev.langchain4j</groupId>
       <artifactId>langchain4j-http-client</artifactId>
