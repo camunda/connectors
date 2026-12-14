@@ -111,15 +111,17 @@ The existing owner is the class that already holds the responsibility.
 Change only what the issue or the request needs. Clean up only your own changes and the classes that
 the change already edits.
 
-- In a class that the change already edits, you can also fix its Javadoc, its comments, and code that
-  breaks the rules in this document. A code fix needs tests that cover the changed lines and pass before
-  and after the fix. It keeps the behavior and the public signatures. Put the cleanup in a separate
+- A cleanup is a fix that the issue or the request does not need: a fix of the Javadoc, the comments,
+  or code that breaks the rules in this document. A cleanup is optional. Make it only in a class that
+  the change already edits. A code fix needs tests that cover the changed lines and pass before and
+  after the fix. It keeps the behavior and the public signatures. Put the cleanup in a separate
   commit.
-- A change that lands on a `stable/*` branch cleans up only Javadoc and comments. This applies to a PR
-  against a `stable/*` branch, and to a PR against `main` that will be backported, because the
-  backport applies the whole PR to each target branch. A PR will be backported when it has a
-  `backport stable/X.Y` label, or when the plan, the issue or the PR description names a `stable/*`
-  branch as a backport target.
+- A PR whose change lands on a `stable/*` branch can include a cleanup of Javadoc and comments, but no
+  cleanup of code. This applies to a PR against a `stable/*` branch, and to a PR against `main` that
+  will be backported, because the backport applies the whole PR to each target branch. A PR will be
+  backported when it has a `backport stable/X.Y` label, or when the plan, the issue or the PR
+  description names a `stable/*` branch as a backport target. The backport PR itself adds no cleanup,
+  see [Backports](#backports).
 - Do not improve code, comments or formatting in other classes. A small correction (a typo, a stale
   name, a wrong sentence) in a file that the change already edits is allowed.
 - Do not refactor code that works. Ask the user before each refactor, also a small one. Only a cleanup
@@ -144,14 +146,14 @@ for each target that the plan names.
 - A test, CI or refactor change targets the branches of the backported fix that needs it to apply or
   to pass. Otherwise, features, refactors, tests and CI changes have no backport target.
 - Dependency updates have no backport target. Renovate opens its own PRs for each `stable/*` branch.
-- Add the label before the merge. After the merge, add the label and comment `/backport`. For
-  `backport release-X.Y.Z` labels, see the
-  [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md).
-- A backport PR that the bot opens contains only the change from `main`. The AI review bot does not
-  review these PRs, because they apply changes that were reviewed on `main`.
-- When the cherry-pick conflicts, the bot opens a draft PR. Resolve it with the `fix-backports` skill.
-  When the fix must be different on a branch because the code there is different, open a separate PR
-  against that `stable/*` branch and add no label for that branch.
+- Add the label before the merge. After the merge, add the label and comment `/backport`. The
+  backport action (`korthout/backport-action`) then opens a backport PR for each label. For
+  `backport release-X.Y.Z` labels, see the [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md).
+- A backport PR contains only the change from `main`, with no cleanup or other change of its own. The
+  AI review bot does not review backport PRs, because they apply changes that were reviewed on `main`.
+- When the cherry-pick conflicts, the backport action opens the backport PR as a draft. Resolve it with
+  the `fix-backports` skill. When the fix must be different on a branch because the code there is
+  different, open a separate PR against that `stable/*` branch and add no label for that branch.
 
 ## Names
 
