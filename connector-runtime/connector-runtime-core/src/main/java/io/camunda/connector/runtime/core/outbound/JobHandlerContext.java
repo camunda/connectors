@@ -209,19 +209,16 @@ public class JobHandlerContext extends AbstractConnectorContext
         || e instanceof InvalidNullException
         || e instanceof InvalidTypeIdException
         || e instanceof PropertyBindingException) {
-      MismatchedInputException mappingException = (MismatchedInputException) e;
-      String errorMessage =
-          Optional.of(describePath(mappingException.getPath()))
-              .filter(path -> !path.isEmpty())
-              .map("Json object contains an invalid field: "::concat)
-              .map(s ->
-                  mappingException.getTargetType() == null
-                      ? s
-                      : s.concat(". It Must be `")
-                          .concat(mappingException.getTargetType().getSimpleName())
-                          .concat("`"))
-              .orElse("Unexpected Error, Further investigation is needed");
-      return new ConnectorInputException(errorMessage, e);
+      var mappingException = (MismatchedInputException) e;
+      var field = describePath(mappingException.getPath());
+      if (field.isEmpty()) {
+        return new ConnectorInputException("Unexpected Error, Further investigation is needed", e);
+      }
+      var message = "Json object contains an invalid field: " + field;
+      if (mappingException.getTargetType() != null) {
+        message += ". It Must be `" + mappingException.getTargetType().getSimpleName() + "`";
+      }
+      return new ConnectorInputException(message, e);
     }
     return new ConnectorInputException(e.getOriginalMessage(), e);
   }
