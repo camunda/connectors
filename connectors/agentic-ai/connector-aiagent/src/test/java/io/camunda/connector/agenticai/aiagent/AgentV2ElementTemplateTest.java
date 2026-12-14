@@ -186,8 +186,13 @@ class AgentV2ElementTemplateTest {
     assertThat(migratesFrom).isEqualTo(recipe);
     assertThat(migratesFrom.has("$schema")).isFalse();
     final var sources = migratesFrom.get("sources");
-    assertThat(sources).hasSize(1);
+    assertThat(sources).hasSize(2);
     assertThat(sources.get(0).get("sourceTemplateId").asText()).isEqualTo(sourceTemplateId);
+    // c8ctl refuses an update between versions of a template whose recipe lacks its own ID
+    final var ownUpgrade = sources.get(1);
+    assertThat(ownUpgrade.get("sourceTemplateId").asText())
+        .isEqualTo(template(file).get("id").asText());
+    assertThat(ownUpgrade.get("paths")).isEmpty();
   }
 
   @ParameterizedTest

@@ -451,6 +451,12 @@
           ]
         }
       ]
+    },
+    {
+      "kind": "upgrade",
+      "sourceTemplateId": "io.camunda.connectors.agenticai.ai-agent-subprocess.v2-hybrid",
+      "toVersion": 5,
+      "paths": []
     }
   ]
 }

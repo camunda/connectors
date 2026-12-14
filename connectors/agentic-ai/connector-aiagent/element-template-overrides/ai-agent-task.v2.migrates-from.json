@@ -451,6 +451,12 @@
           ]
         }
       ]
+    },
+    {
+      "kind": "upgrade",
+      "sourceTemplateId": "io.camunda.connectors.agenticai.ai-agent-task.v2",
+      "toVersion": 5,
+      "paths": []
     }
   ]
 }
