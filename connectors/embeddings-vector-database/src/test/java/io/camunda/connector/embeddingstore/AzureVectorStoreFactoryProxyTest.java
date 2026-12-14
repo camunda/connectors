@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.azure.core.credential.TokenCredential;
 import com.azure.core.credential.TokenRequestContext;
 import dev.langchain4j.data.embedding.Embedding;
+import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
@@ -76,6 +77,23 @@ class AzureVectorStoreFactoryProxyTest {
                   EmbeddingSearchRequest.builder()
                       .queryEmbedding(Embedding.from(new float[] {0.1f, 0.2f, 0.3f}))
                       .build()));
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"CONNECTOR_HTTPS_PROXY", "CONNECTOR_HTTPS_PLAIN_PROXY"})
+  void routesAiSearchDocumentUploadThroughConnectorProxy(String variablePrefix) throws Exception {
+    try (var proxy = new FakeProxyServer(null, null, "")) {
+      final var store =
+          factoryWithProxyVariables(proxy, variablePrefix)
+              .createAiSearchVectorStore(
+                  AI_SEARCH_VECTOR_STORE, model, mock(RetrieveDocumentOperation.class));
+
+      proxy.assertRoutes(
+          "CONNECT " + AI_SEARCH_HOST + ":443",
+          () ->
+              store.add(
+                  Embedding.from(new float[] {0.1f, 0.2f, 0.3f}), TextSegment.from("content")));
     }
   }
 
