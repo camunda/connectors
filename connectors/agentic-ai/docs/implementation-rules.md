@@ -139,21 +139,27 @@ target, also before the PR has the label: the change is [compatible with each ta
 and its cleanup is limited by [Surgical changes](#surgical-changes). Add a `backport stable/X.Y` label
 for each target that the plan names.
 
+- A `stable/X.Y` branch is unreleased from its cut until the X.Y.0 release. The latest released
+  `stable/*` branch is the [baseline](#domain-rules).
 - Target only a `stable/*` branch that has the behavior that the fix corrects. A fix to something that
-  `main` added since the [baseline](#domain-rules) has no backport target.
-- Of these branches, target the latest by default. Add an older branch only when the issue or the user
-  asks for it. This module exists on `stable/8.8` and later.
-- A test, CI or refactor change targets the branches of the backported fix that needs it to apply or
-  to pass. Otherwise, features, refactors, tests and CI changes have no backport target.
+  `main` added since the baseline targets only an unreleased `stable/*` branch that has it.
+- Of these branches, target the latest released `stable/*` branch, and the unreleased one when it
+  exists. Add an older branch only when the issue or the user asks for it. This module exists on
+  `stable/8.8` and later.
+- A feature targets only an unreleased `stable/*` branch, and only when it must ship in its X.Y.0
+  release.
+- A test, CI or refactor change targets the branches of the backported change that needs it to apply
+  or to pass. Otherwise, refactors, tests and CI changes have no backport target.
 - Dependency updates have no backport target. Renovate opens its own PRs for each `stable/*` branch.
 - Add the label before the merge. After the merge, add the label and comment `/backport`. The
   backport action (`korthout/backport-action`) then opens a backport PR for each label. For
   `backport release-X.Y.Z` labels, see the [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md).
-- A backport PR contains only the change from `main`, with no cleanup or other change of its own. The
-  AI review bot does not review backport PRs, because they apply changes that were reviewed on `main`.
+- A backport PR contains only the change from `main`, and what the resolution of a cherry-pick
+  conflict needs. It has no cleanup or other change of its own. The AI review bot does not review
+  backport PRs, because they apply changes that were reviewed on `main`.
 - When the cherry-pick conflicts, the backport action opens the backport PR as a draft. Resolve it with
-  the `fix-backports` skill. When the fix must be different on a branch because the code there is
-  different, open a separate PR against that `stable/*` branch and add no label for that branch.
+  the `fix-backports` skill. When the fix needs a different approach on a branch, open a separate PR
+  against that `stable/*` branch and add no label for that branch.
 
 ## Names
 
