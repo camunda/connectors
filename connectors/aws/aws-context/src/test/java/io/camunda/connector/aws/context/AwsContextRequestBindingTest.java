@@ -127,17 +127,17 @@ class AwsContextRequestBindingTest {
   }
 
   @Test
-  void failsWithInvalidSessionId() {
-    assertThatThrownBy(() ->
-            bind(
-                "{"
-                    + AUTH
-                    + """
-                    "agentContextId": "ctx-1",
-                    "operation": {"operationDiscriminator": "ask", "question": "Why?", "sessionId": "has spaces"}
-                    }
-                    """))
-        .isInstanceOf(ConnectorInputException.class)
-        .hasMessageContaining("sessionId");
+  void acceptsEmptyOptionalSessionIdAndToken() {
+    var request =
+        bind(
+            "{"
+                + AUTH
+                + """
+                "agentContextId": "ctx-1",
+                "operation": {"operationDiscriminator": "ask", "question": "Why?", "sessionId": ""}
+                }
+                """);
+
+    assertThat(request.getOperation()).isNotNull();
   }
 }

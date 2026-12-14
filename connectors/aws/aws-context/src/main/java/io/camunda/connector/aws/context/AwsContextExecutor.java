@@ -27,10 +27,12 @@ import io.camunda.connector.aws.context.model.response.SearchResult;
 import io.camunda.connector.aws.context.model.response.SqlResult;
 import io.camunda.connector.aws.context.model.response.TraverseResult;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.services.context.ContextClient;
 import software.amazon.awssdk.services.context.model.AcceptCurationProposalRequest;
 import software.amazon.awssdk.services.context.model.AgenticRetrieveRequest;
@@ -46,6 +48,7 @@ import software.amazon.awssdk.services.context.model.Message;
 import software.amazon.awssdk.services.context.model.MessageRole;
 import software.amazon.awssdk.services.context.model.RejectCurationProposalRequest;
 import software.amazon.awssdk.services.context.model.SearchAgentContextRequest;
+import software.amazon.awssdk.services.context.model.SqlColumnMetadata;
 import software.amazon.awssdk.services.context.model.SqlRow;
 import software.amazon.awssdk.services.context.model.SqlTableReference;
 import software.amazon.awssdk.services.context.model.StatusReason;
@@ -193,12 +196,20 @@ public class AwsContextExecutor {
                                     .map(SqlTableReference::fromGlueTableArn)
                                     .toList())))
                 .build());
-    var columns =
-        response.columnMetadata().stream()
-            .map(column -> new SqlResult.Column(column.name(), column.typeAsString()))
-            .toList();
+    var columns = toColumns(response.columnMetadata());
     var rows = response.rows().stream().map(row -> toRow(columns, row)).toList();
     return new SqlResult(columns, rows);
+  }
+
+  private static List<SqlResult.Column> toColumns(List<SqlColumnMetadata> metadata) {
+    Map<String, Integer> seen = new HashMap<>();
+    return metadata.stream()
+        .map(column -> {
+          int count = seen.merge(column.name(), 1, Integer::sum);
+          var name = count == 1 ? column.name() : column.name() + "_" + count;
+          return new SqlResult.Column(name, column.typeAsString());
+        })
+        .toList();
   }
 
   private static Map<String, Object> toRow(List<SqlResult.Column> columns, SqlRow row) {
@@ -232,13 +243,8 @@ public class AwsContextExecutor {
       case PUT -> ChangeSetOperation.fromPut(put -> put.entity(entity).properties(properties));
       case UPDATE ->
           ChangeSetOperation.fromUpdate(update -> update.entity(entity).properties(properties));
-      case DELETE -> {
-        if (properties != null && !properties.isEmpty()) {
-          throw new ConnectorInputException(
-              "A delete change must not have properties. Remove them or use update.");
-        }
-        yield ChangeSetOperation.fromDelete(delete -> delete.entity(entity));
-      }
+      case DELETE ->
+          ChangeSetOperation.fromDelete(delete -> delete.entity(entity).properties(properties));
     };
   }
 
@@ -385,6 +391,8 @@ public class AwsContextExecutor {
               ? details.errorMessage()
               : e.getMessage();
       throw new ConnectorException(code, "AWS Context error: " + message, e);
+    } catch (SdkClientException e) {
+      throw new ConnectorException(DEFAULT_ERROR_CODE, "AWS Context error: " + e.getMessage(), e);
     }
   }
 }

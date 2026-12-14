@@ -44,6 +44,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
+import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.services.context.ContextClient;
 import software.amazon.awssdk.services.context.model.AcceptCurationProposalRequest;
 import software.amazon.awssdk.services.context.model.AcceptCurationProposalResponse;
@@ -343,6 +344,33 @@ class AwsContextExecutorTest {
   }
 
   @Nested
+  class ExecuteSqlDuplicateColumns {
+
+    @Test
+    void suffixesRepeatedColumnNames() {
+      when(client.executeSql(any(ExecuteSqlRequest.class)))
+          .thenReturn(
+              ExecuteSqlResponse.builder()
+                  .columnMetadata(
+                      SqlColumnMetadata.builder().name("id").type("VARCHAR").build(),
+                      SqlColumnMetadata.builder().name("id").type("VARCHAR").build())
+                  .rows(
+                      SqlRow.builder()
+                          .values(SqlValue.fromStringValue("L-1"), SqlValue.fromStringValue("C-1"))
+                          .build())
+                  .build());
+
+      var result =
+          (SqlResult)
+              execute(
+                  new ExecuteSqlOperation("conn-1", "SELECT a.id, b.id FROM a, b", List.of("t")));
+
+      assertThat(result.columns()).extracting(SqlResult.Column::name).containsExactly("id", "id_2");
+      assertThat(result.rows().get(0)).containsEntry("id", "L-1").containsEntry("id_2", "C-1");
+    }
+  }
+
+  @Nested
   class CreateChangeSet {
 
     @Test
@@ -407,12 +435,18 @@ class AwsContextExecutorTest {
     }
 
     @Test
-    void rejectsDeleteWithProperties() {
-      var change = new Change(Action.DELETE, "n1", null, Map.of("a", "b"));
+    void passesPropertiesOfDeleteThrough() {
+      when(client.createChangeSet(any(CreateChangeSetRequest.class)))
+          .thenReturn(CreateChangeSetResponse.builder().id("cs-2").status("PUBLISHED").build());
+      var change = new Change(Action.DELETE, "n1", null, Map.of("definition", "old"));
 
-      assertThatThrownBy(() -> execute(new CreateChangeSetOperation(List.of(change), null)))
-          .isInstanceOf(ConnectorInputException.class)
-          .hasMessageContaining("delete");
+      execute(new CreateChangeSetOperation(List.of(change), ""));
+
+      var captor = ArgumentCaptor.forClass(CreateChangeSetRequest.class);
+      verify(client).createChangeSet(captor.capture());
+      assertThat(captor.getValue().clientToken()).isNull();
+      assertThat(captor.getValue().operations().get(0).delete().properties())
+          .containsEntry("definition", AnyValue.fromStringValue("old"));
     }
   }
 
@@ -500,6 +534,18 @@ class AwsContextExecutorTest {
       assertThat(result.status()).isEqualTo("REJECTED");
       assertThat(result.statusReason()).isEqualTo("Rejected by curator");
     }
+  }
+
+  @Test
+  void wrapsClientErrorsInConnectorException() {
+    when(client.agenticRetrieve(any(AgenticRetrieveRequest.class)))
+        .thenThrow(SdkClientException.create("Read timed out"));
+
+    assertThatThrownBy(() -> execute(new AskOperation("Why?", null, null)))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo("AWS_CONTEXT_ERROR"))
+        .hasMessage("AWS Context error: Read timed out");
   }
 
   @Test

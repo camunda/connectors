@@ -35,14 +35,13 @@ class AnyValueMapperTest {
     input.put("numbers", List.of(1, 2L));
     input.put("mixedNumbers", List.of(1, 2.5));
     input.put("flags", List.of(true, false));
-    input.put("empty", List.of());
 
     var result = AnyValueMapper.toAnyValues(input);
 
     assertThat(result)
         .containsEntry("text", AnyValue.fromStringValue("a"))
         .containsEntry("flag", AnyValue.fromBoolValue(true))
-        .containsEntry("int", AnyValue.fromIntValue(3))
+        .containsEntry("int", AnyValue.fromLongValue(3L))
         .containsEntry("long", AnyValue.fromLongValue(5_000_000_000L))
         .containsEntry("decimal", AnyValue.fromDoubleValue(1.5))
         .containsEntry("wholeDecimal", AnyValue.fromLongValue(2L))
@@ -50,8 +49,23 @@ class AnyValueMapperTest {
         .containsEntry("strings", AnyValue.fromStringListValue(List.of("x", "y")))
         .containsEntry("numbers", AnyValue.fromLongListValue(List.of(1L, 2L)))
         .containsEntry("mixedNumbers", AnyValue.fromDoubleListValue(List.of(1.0, 2.5)))
-        .containsEntry("flags", AnyValue.fromBoolListValue(List.of(true, false)))
-        .containsEntry("empty", AnyValue.fromStringListValue(List.of()));
+        .containsEntry("flags", AnyValue.fromBoolListValue(List.of(true, false)));
+  }
+
+  @Test
+  void rejectsEmptyLists() {
+    assertThatThrownBy(() -> AnyValueMapper.toAnyValues(Map.of("scores", List.of())))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("'scores'");
+  }
+
+  @Test
+  void rejectsWholeNumbersBeyondLongRange() {
+    assertThatThrownBy(() ->
+            AnyValueMapper.toAnyValues(
+                Map.of("account", new java.math.BigInteger("123456789012345678901"))))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("'account'");
   }
 
   @Test

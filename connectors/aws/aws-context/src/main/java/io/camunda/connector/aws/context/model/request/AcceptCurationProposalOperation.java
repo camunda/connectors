@@ -32,7 +32,7 @@ public record AcceptCurationProposalOperation(
             tooltip =
                 "Revision ID of the proposal the reviewer saw. AWS Context refuses the request if the proposal has changed since.")
         String revisionId,
-    @Size(min = 1, max = 64)
+    @Size(max = 64)
         @TemplateProperty(
             id = "acceptCurationProposal.clientToken",
             group = "acceptCurationProposal",

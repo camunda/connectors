@@ -9,7 +9,10 @@ package io.camunda.connector.aws.context.model.response;
 import java.util.List;
 import java.util.Map;
 
-/** Rows are maps from column name to value, in column order. */
+/**
+ * Rows are maps from column name to value, in column order. A repeated column name gets a suffix
+ * (_2, _3 and so on), so no value is lost.
+ */
 public record SqlResult(List<Column> columns, List<Map<String, Object>> rows) {
 
   public record Column(String name, String type) {}

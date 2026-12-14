@@ -495,10 +495,7 @@
     "constraints" : {
       "notEmpty" : false,
       "minLength" : 0,
-      "maxLength" : 1024,
-      "pattern" : {
-        "value" : "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
-      }
+      "maxLength" : 1024
     },
     "feel" : "optional",
     "group" : "ask",
@@ -511,7 +508,7 @@
       "equals" : "ask",
       "type" : "simple"
     },
-    "tooltip" : "Groups related questions into one session in AWS Context. Letters, digits, hyphens and underscores only.",
+    "tooltip" : "Groups related questions into one session in AWS Context.",
     "type" : "String"
   }, {
     "id" : "operation.ask.maxIterations",
@@ -597,9 +594,7 @@
     "label" : "Changes",
     "optional" : false,
     "constraints" : {
-      "notEmpty" : true,
-      "minLength" : 0,
-      "maxLength" : 1000
+      "notEmpty" : true
     },
     "feel" : "required",
     "group" : "createChangeSet",
@@ -612,7 +607,7 @@
       "equals" : "createChangeSet",
       "type" : "simple"
     },
-    "tooltip" : "List of changes. Each change has an action (put, update or delete), the nodeId of a node or the edge (from and to node IDs), and properties for put and update.",
+    "tooltip" : "List of changes. Each change has an action (put, update or delete), the nodeId of a node or the edge (from and to node IDs), and optional properties.",
     "placeholder" : "[{action: \"put\", nodeId: \"term:weighted-default-risk\", properties: {definition: \"Average default risk weighted by loan exposure\"}}]",
     "type" : "String"
   }, {
@@ -621,7 +616,7 @@
     "optional" : true,
     "constraints" : {
       "notEmpty" : false,
-      "minLength" : 1,
+      "minLength" : 0,
       "maxLength" : 64
     },
     "feel" : "optional",
@@ -756,7 +751,7 @@
     "optional" : true,
     "constraints" : {
       "notEmpty" : false,
-      "minLength" : 1,
+      "minLength" : 0,
       "maxLength" : 64
     },
     "feel" : "optional",
@@ -818,7 +813,7 @@
     "optional" : true,
     "constraints" : {
       "notEmpty" : false,
-      "minLength" : 1,
+      "minLength" : 0,
       "maxLength" : 64
     },
     "feel" : "optional",

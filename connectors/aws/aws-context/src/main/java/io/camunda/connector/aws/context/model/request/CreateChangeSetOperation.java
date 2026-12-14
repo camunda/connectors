@@ -31,19 +31,18 @@ import java.util.Map;
     })
 public record CreateChangeSetOperation(
     @NotEmpty
-        @Size(max = 1000)
         @Valid
         @TemplateProperty(
             id = "createChangeSet.changes",
             group = "createChangeSet",
             label = "Changes",
             tooltip =
-                "List of changes. Each change has an action (put, update or delete), the nodeId of a node or the edge (from and to node IDs), and properties for put and update.",
+                "List of changes. Each change has an action (put, update or delete), the nodeId of a node or the edge (from and to node IDs), and optional properties.",
             placeholder =
                 "[{action: \"put\", nodeId: \"term:weighted-default-risk\", properties: {definition: \"Average default risk weighted by loan exposure\"}}]",
             feel = FeelMode.required)
         List<Change> changes,
-    @Size(min = 1, max = 64)
+    @Size(max = 64)
         @TemplateProperty(
             id = "createChangeSet.clientToken",
             group = "createChangeSet",

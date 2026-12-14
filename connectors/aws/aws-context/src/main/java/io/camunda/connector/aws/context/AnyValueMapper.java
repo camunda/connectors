@@ -73,6 +73,7 @@ final class AnyValueMapper {
     }
   }
 
+  /** Whole numbers are always sent as long values, so a property keeps one type. */
   static Map<String, AnyValue> toAnyValues(Map<String, Object> properties) {
     Map<String, AnyValue> result = new LinkedHashMap<>();
     properties.forEach((key, value) -> result.put(key, toAnyValue(key, value)));
@@ -83,10 +84,10 @@ final class AnyValueMapper {
     return switch (value) {
       case String s -> AnyValue.fromStringValue(s);
       case Boolean b -> AnyValue.fromBoolValue(b);
-      case Integer i -> AnyValue.fromIntValue(i);
+      case Integer i -> AnyValue.fromLongValue(i.longValue());
       case Long l -> AnyValue.fromLongValue(l);
-      case BigInteger i -> AnyValue.fromLongValue(i.longValueExact());
-      case BigDecimal d when isWhole(d) -> AnyValue.fromLongValue(d.longValueExact());
+      case BigInteger i -> AnyValue.fromLongValue(toLong(key, i));
+      case BigDecimal d when isWhole(d) -> AnyValue.fromLongValue(toLong(key, d.toBigInteger()));
       case Number n -> AnyValue.fromDoubleValue(n.doubleValue());
       case List<?> list -> toAnyListValue(key, list);
       case null, default -> throw unsupported(key);
@@ -94,7 +95,11 @@ final class AnyValueMapper {
   }
 
   private static AnyValue toAnyListValue(String key, List<?> list) {
-    if (list.isEmpty() || list.stream().allMatch(String.class::isInstance)) {
+    if (list.isEmpty()) {
+      throw new ConnectorInputException(
+          "Property '" + key + "' is an empty list. AWS Context needs at least one value.");
+    }
+    if (list.stream().allMatch(String.class::isInstance)) {
       return AnyValue.fromStringListValue(list.stream().map(String.class::cast).toList());
     }
     if (list.stream().allMatch(Boolean.class::isInstance)) {
@@ -109,6 +114,15 @@ final class AnyValueMapper {
           list.stream().map(item -> ((Number) item).doubleValue()).toList());
     }
     throw unsupported(key);
+  }
+
+  private static long toLong(String key, BigInteger value) {
+    try {
+      return value.longValueExact();
+    } catch (ArithmeticException e) {
+      throw new ConnectorInputException(
+          "Property '" + key + "' is too large. Whole numbers must fit in a 64-bit integer.");
+    }
   }
 
   private static boolean isWhole(BigDecimal value) {
