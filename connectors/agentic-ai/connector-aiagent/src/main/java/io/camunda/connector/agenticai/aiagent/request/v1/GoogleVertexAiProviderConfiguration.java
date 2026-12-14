@@ -12,6 +12,7 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.camunda.connector.agenticai.aiagent.request.shared.TimeoutConfiguration;
 import io.camunda.connector.agenticai.aiagent.util.ConnectorUtils;
+import io.camunda.connector.agenticai.common.validation.GoogleCloudRegion;
 import io.camunda.connector.agenticai.common.validation.HttpUrl;
 import io.camunda.connector.generator.java.annotation.FeelMode;
 import io.camunda.connector.generator.java.annotation.TemplateDiscriminatorProperty;
@@ -42,13 +43,20 @@ public record GoogleVertexAiProviderConfiguration(
               constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
           String projectId,
       @NotBlank
+          @GoogleCloudRegion
           @TemplateProperty(
               group = "provider",
               label = "Region",
               description = "Specify the region where AI inference should take place",
               type = TemplateProperty.PropertyType.String,
               feel = FeelMode.optional,
-              constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
+              constraints =
+                  @TemplateProperty.PropertyConstraints(
+                      notEmpty = true,
+                      pattern =
+                          @TemplateProperty.Pattern(
+                              value = GoogleCloudRegion.TEMPLATE_PATTERN,
+                              message = GoogleCloudRegion.TEMPLATE_MESSAGE)))
           String region,
       @HttpUrl
           @TemplateProperty(

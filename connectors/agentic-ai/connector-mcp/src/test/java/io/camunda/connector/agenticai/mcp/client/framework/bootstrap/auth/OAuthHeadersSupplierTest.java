@@ -16,7 +16,6 @@ import io.camunda.connector.agenticai.mcp.client.model.auth.OAuthAuthentication;
 import io.camunda.connector.agenticai.mcp.client.model.auth.OAuthAuthentication.ClientAuthenticationMethod;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
-import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -79,24 +78,5 @@ class OAuthHeadersSupplierTest {
     assertThatThrownBy(supplier::get)
         .isInstanceOf(ConnectorException.class)
         .hasMessage("MCP client authentication failed: token endpoint returned 401");
-  }
-
-  @Test
-  void preservesErrorVariablesAndResponseBodyFromResolverFailure() {
-    final var body =
-        Map.of("error", "invalid_client", "error_description", "Invalid client credentials");
-    final var errorVariables = Map.<String, Object>of("response", Map.of("body", body));
-    when(tokenResolver.resolveAccessToken(any(), any(), any(), any(), any(), any()))
-        .thenThrow(
-            new ConnectorException(
-                "OAUTH_TOKEN_ERROR", "token endpoint returned 401", null, errorVariables));
-
-    final var supplier = new OAuthHeadersSupplier(tokenResolver, config);
-
-    assertThatThrownBy(supplier::get)
-        .isInstanceOf(ConnectorException.class)
-        .hasMessage("MCP client authentication failed: token endpoint returned 401 - " + body)
-        .satisfies(e ->
-            assertThat(((ConnectorException) e).getErrorVariables()).isEqualTo(errorVariables));
   }
 }

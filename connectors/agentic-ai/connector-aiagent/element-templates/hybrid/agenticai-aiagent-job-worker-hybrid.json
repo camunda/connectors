@@ -571,7 +571,11 @@
     "description" : "Specify the region where AI inference should take place",
     "optional" : false,
     "constraints" : {
-      "notEmpty" : true
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[A-Za-z0-9-]+|(camunda\\.)?secrets\\..+|\\{\\{\\s*secrets\\..+\\}\\})$",
+        "message" : "Must be a region name (letters, digits and hyphens only), a FEEL expression or a secret"
+      }
     },
     "feel" : "optional",
     "group" : "provider",

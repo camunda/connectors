@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -552,6 +553,33 @@ class OpenAiChatModelFactoryClientTest {
 
     assertThatThrownBy(() -> executeAgainst(apiBackend(wireMock)))
         .isInstanceOf(ContextWindowExceededException.class);
+  }
+
+  @Test
+  void doesNotFollowRedirects(WireMockRuntimeInfo wireMock) {
+    stubFor(
+        post(urlPathMatching("/redirecting/.*"))
+            .willReturn(
+                aResponse()
+                    .withStatus(302)
+                    .withHeader("Location", wireMock.getHttpBaseUrl() + "/target/responses")));
+
+    assertThatThrownBy(() ->
+            executeAgainst(
+                new OpenAiApiBackend(
+                    new OpenAiApiConnection(
+                        "openai-api-secret-key",
+                        null,
+                        null,
+                        wireMock.getHttpBaseUrl() + "/redirecting",
+                        null,
+                        null,
+                        null))))
+        .isInstanceOf(ConnectorException.class)
+        .hasFieldOrPropertyWithValue("errorCode", AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL);
+
+    verify(1, anyRequestedFor(urlPathMatching("/redirecting/.*")));
+    verify(0, anyRequestedFor(urlPathMatching("/target/.*")));
   }
 
   private static OpenAiApiBackend apiBackend(WireMockRuntimeInfo wireMock) {

@@ -71,8 +71,9 @@ final class ScriptResources {
   /**
    * @param name the file name of the resource, which gives the script's language
    * @param content the source of the script
+   * @param tenantId the tenant the resource was deployed to
    */
-  record ScriptResource(String name, String content) {}
+  record ScriptResource(String name, String content, String tenantId) {}
 
   private record CacheKey(String physicalTenantId, long resourceKey) {}
 
@@ -157,7 +158,7 @@ final class ScriptResources {
         await(client.newResourceGetRequest(resourceKey).send(), resourceKey, deadline);
     final var content =
         await(client.newResourceContentBinaryGetRequest(resourceKey).send(), resourceKey, deadline);
-    return new ScriptResource(metadata.getResourceName(), content);
+    return new ScriptResource(metadata.getResourceName(), content, metadata.getTenantId());
   }
 
   /**

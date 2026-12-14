@@ -68,10 +68,12 @@ workflow for new credential wiring.
 
 ## PR selection and authorization
 
-**Temporary pause:** Only the Vertex native, Bedrock document, and mixed-provider bundle rows are
-omitted from the pull request matrix while credentials and model access are restored.
-OpenAI native, OpenAI documents, and Bedrock native remain enabled under the existing authorization
-checks. The bundle job in
+**Temporary pause:** The Vertex native, full Bedrock document, and mixed-provider bundle rows remain
+omitted from the pull request matrix while credentials and model access are restored. A separate
+Bedrock document-tool-result row runs the `document-tool-results` tests with AWS IAM credentials
+and Bedrock Mantle API-key credentials. It does not run multimodal user-document tests or bundle
+tests. OpenAI native, OpenAI documents, and Bedrock native remain enabled under the
+existing authorization checks. The bundle job in
 [`MERGE_QUEUE_HELM_TEST.yaml`](../../.github/workflows/MERGE_QUEUE_HELM_TEST.yaml) is also skipped.
 Credential restoration and model access are tracked in
 [camunda/c8-cross-component-e2e-tests#4770](https://github.com/camunda/c8-cross-component-e2e-tests/issues/4770).
@@ -88,7 +90,7 @@ the new policy. The same branch update is required when restoring rows.
 After verifying each row's credentials and required model access, remove its `skipReason` to restore
 it. Once Vertex works in the bundle, also remove `false &&` from the `run-ai-agent-cpt` condition in
 [`MERGE_QUEUE_HELM_TEST.yaml`](../../.github/workflows/MERGE_QUEUE_HELM_TEST.yaml).
-Remove this notice when all three rows are restored. Keep the existing authorization checks.
+Remove this notice when all paused rows are restored. Keep the existing authorization checks.
 
 [`AI_AGENT_CPT_PR.yml`](../../.github/workflows/AI_AGENT_CPT_PR.yml) classifies same-repository pull
 requests on opening, reopening, pushing, and labeling. Its summary distinguishes:

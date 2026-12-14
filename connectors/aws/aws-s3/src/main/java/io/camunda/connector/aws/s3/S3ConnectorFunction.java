@@ -46,7 +46,14 @@ import java.util.function.Function;
     },
     inputDataClass = S3Request.class,
     configurations = {AwsCredentialConfiguration.class},
-    version = 8,
+    version = 9,
+    updatePaths =
+        @ElementTemplate.UpdatePath(
+            beforeVersion = 9,
+            changes =
+                "Fixes documents not reaching the connector with versions 7 and 8 of this"
+                    + " template (https://github.com/camunda/connectors/issues/10618)."
+                    + " If your process uses one of these versions, update it and redeploy."),
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "operation", label = "Action"),
       @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),

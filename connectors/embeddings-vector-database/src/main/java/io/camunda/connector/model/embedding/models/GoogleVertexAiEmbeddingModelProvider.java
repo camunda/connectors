@@ -16,6 +16,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertFalse;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 
 @TemplateSubType(
@@ -39,11 +40,22 @@ public record GoogleVertexAiEmbeddingModelProvider(@Valid @NotNull Configuration
               constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
           String projectId,
       @NotBlank
+          @Pattern(
+              regexp = "^[A-Za-z0-9-]+$",
+              message = "Must be a region name (letters, digits and hyphens only)")
           @TemplateProperty(
               group = "embeddingModel",
               label = "Region",
               description = "Google Cloud region for Vertex AI",
-              constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
+              constraints =
+                  @TemplateProperty.PropertyConstraints(
+                      notEmpty = true,
+                      pattern =
+                          @TemplateProperty.Pattern(
+                              value =
+                                  "^(=.*|[A-Za-z0-9-]+|(camunda\\.)?secrets\\..+|\\{\\{\\s*secrets\\..+\\}\\})$",
+                              message =
+                                  "Must be a region name (letters, digits and hyphens only), a FEEL expression or a secret")))
           String region,
       @Valid @NotNull GoogleVertexAiAuthentication authentication,
       @NotBlank

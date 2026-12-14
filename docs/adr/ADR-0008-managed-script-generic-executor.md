@@ -103,7 +103,10 @@ with no user code in it.
   creates no function and leaves none behind.
 - **Each job.** A job fetches the linked script by `resourceKey`. Because the content of a resource
   key is immutable, the script is cached by physical tenant and resource key. While secondary
-  storage catches up, the fetch polls for up to 10 seconds. The job then sends the script with its
+  storage catches up, the fetch polls for up to 10 seconds. The `linkedResources` header is a plain
+  task header that a process can set itself, and the runtime's client reads every tenant's
+  resources, so the job fails with `INVALID_JOB` unless the script belongs to the job's tenant,
+  cached or not. The job then sends the script with its
   input to the executor of its language. No job creates a function, except to recover a missing
   executor (below).
 - **Each call.** The executor writes the script to a fresh directory and runs it in a new child
@@ -391,7 +394,7 @@ the operator sets how often they call the platform.
 | `RESOURCE_LIMIT` | child, wrapper, provider | Out of memory, response above 1 MB, or request above the provider's limit | None left |
 | `INVALID_RESULT` | child, wrapper, runtime | `execute` did not return a JSON object, the script wrote to stdout outside the contract, or the response is not a contract response | None left |
 | `INVALID_INPUT` | wrapper, provider | The request cannot be serialized, or `script` or `variables` has the wrong type | None left |
-| `INVALID_JOB` | runtime | The `linkedResources` header is missing, malformed or duplicated, the resource key is not a number, or the extension is not `.py` or `.js` | None left |
+| `INVALID_JOB` | runtime | The `linkedResources` header is missing, malformed or duplicated, the resource key is not a number, the script resource belongs to another tenant than the job, or the extension is not `.py` or `.js` | None left |
 | `UNSUPPORTED_DEPENDENCIES` | runtime | The job links a `dependencies` resource | None left |
 | `UNSUPPORTED_CONTRACT_VERSION` | wrapper | The request's `contractVersion` is not the wrapper's own | None left |
 | `DEPLOYMENT_MISSING` | provider | The executor does not exist. The job creates it once and calls again. If it is still missing: | Consume one |

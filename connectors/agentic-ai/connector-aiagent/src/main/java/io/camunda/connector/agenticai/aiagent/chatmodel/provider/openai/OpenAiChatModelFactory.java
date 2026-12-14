@@ -131,6 +131,7 @@ public class OpenAiChatModelFactory implements ChatModelFactory {
     }
 
     builder.timeout(timeout);
+    builder.followRedirects(false);
 
     httpProxySupport
         .okHttpProxy(targetEndpoint(backend))
