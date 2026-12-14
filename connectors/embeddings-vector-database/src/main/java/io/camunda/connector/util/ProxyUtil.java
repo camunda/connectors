@@ -40,10 +40,10 @@ public final class ProxyUtil {
     return proxyOptions;
   }
 
-  public static Optional<HttpClient> createAzureHttpClient(
-      ProxyConfiguration proxyConfig, String targetScheme) {
+  /** Azure credential policies require HTTPS, so only the HTTPS proxy applies. */
+  public static Optional<HttpClient> createAzureHttpClient(ProxyConfiguration proxyConfig) {
     return proxyConfig
-        .getProxyDetails(targetScheme)
+        .getProxyDetails(ProxyConfiguration.SCHEME_HTTPS)
         .map(ProxyUtil::toAzureProxyOptions)
         .map(options -> HttpClient.createDefault(new HttpClientOptions().setProxyOptions(options)));
   }
