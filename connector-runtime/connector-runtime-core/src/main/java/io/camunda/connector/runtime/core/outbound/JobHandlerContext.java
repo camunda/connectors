@@ -43,6 +43,7 @@ import io.camunda.connector.runtime.core.AbstractConnectorContext;
 import io.camunda.connector.runtime.core.intrinsic.IntrinsicFunctionAllowList;
 import io.camunda.connector.runtime.core.intrinsic.IntrinsicFunctionUtil;
 import io.camunda.connector.runtime.core.secret.SecretFilter;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -184,6 +185,22 @@ public class JobHandlerContext extends AbstractConnectorContext
     }
   }
 
+  /** Field names are separated by a comma, a list index is appended to the field before it. */
+  private static String describePath(List<JsonMappingException.Reference> path) {
+    var description = new StringBuilder();
+    for (var reference : path) {
+      if (reference.getFieldName() != null) {
+        if (!description.isEmpty()) {
+          description.append(", ");
+        }
+        description.append(reference.getFieldName());
+      } else if (reference.getIndex() >= 0) {
+        description.append('[').append(reference.getIndex()).append(']');
+      }
+    }
+    return description.toString();
+  }
+
   private static ConnectorInputException translateJsonException(JsonProcessingException e) {
     if (e instanceof JsonParseException) {
       return new ConnectorInputException("This is not a JSON object", e);
@@ -194,9 +211,8 @@ public class JobHandlerContext extends AbstractConnectorContext
         || e instanceof PropertyBindingException) {
       MismatchedInputException mappingException = (MismatchedInputException) e;
       String errorMessage =
-          mappingException.getPath().stream()
-              .map(JsonMappingException.Reference::getFieldName)
-              .reduce((s, s2) -> s.concat(", ").concat(s2))
+          Optional.of(describePath(mappingException.getPath()))
+              .filter(path -> !path.isEmpty())
               .map("Json object contains an invalid field: "::concat)
               .map(s ->
                   mappingException.getTargetType() == null
