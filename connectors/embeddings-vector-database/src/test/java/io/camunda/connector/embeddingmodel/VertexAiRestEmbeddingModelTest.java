@@ -23,10 +23,10 @@ import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
+import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -94,17 +94,39 @@ class VertexAiRestEmbeddingModelTest {
     assertThat(requests).hasSize(attempts);
   }
 
-  private VertexAiRestEmbeddingModel model(
-      Supplier<MockLowLevelHttpResponse> responder, int maxRetries) {
+  @ParameterizedTest
+  @CsvSource({"2, 3", "3, 3"})
+  void retriesAnIoFailureUpToMaxRetries(int failures, int attempts) {
+    final var model =
+        model(
+            () -> {
+              if (requests.size() <= failures) {
+                throw new IOException("connection reset");
+              }
+              return jsonResponse(200, "{\"predictions\":[{\"embeddings\":{\"values\":[1]}}]}");
+            },
+            2);
+
+    if (failures < attempts) {
+      assertThat(model.embed("text").content()).isEqualTo(Embedding.from(new float[] {1}));
+    } else {
+      assertThatThrownBy(() -> model.embed("text"))
+          .isInstanceOf(UncheckedIOException.class)
+          .hasRootCauseMessage("connection reset");
+    }
+    assertThat(requests).hasSize(attempts);
+  }
+
+  private VertexAiRestEmbeddingModel model(Responder responder, int maxRetries) {
     final var transport =
         new MockHttpTransport() {
           @Override
           public LowLevelHttpRequest buildRequest(String method, String url) {
             return new MockLowLevelHttpRequest(url) {
               @Override
-              public LowLevelHttpResponse execute() {
+              public LowLevelHttpResponse execute() throws IOException {
                 requests.add(this);
-                return responder.get();
+                return responder.respond();
               }
             };
           }
@@ -122,5 +144,9 @@ class VertexAiRestEmbeddingModelTest {
         .setStatusCode(status)
         .setContentType("application/json")
         .setContent(body);
+  }
+
+  private interface Responder {
+    MockLowLevelHttpResponse respond() throws IOException;
   }
 }
