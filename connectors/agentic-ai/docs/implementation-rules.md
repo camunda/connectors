@@ -73,6 +73,7 @@ location that the change must reach:
   change alters the domain message or content model. `LangChain4JBridgeTest` covers the bridge.
 - **Running process instances:** instances that started on an earlier connector version, and process
   instance migration. See [domain rule 1](#domain-rules).
+- **Backport targets:** the `stable/*` branches that the change goes to. See [Backports](#backports).
 
 The plan or the PR description names each location that the requirement reaches. It lists the other
 locations as not affected in one line, with a reason only where it is not obvious. Do not extend the
@@ -114,9 +115,11 @@ the change already edits.
   breaks the rules in this document. A code fix needs tests that cover the changed lines and pass before
   and after the fix. It keeps the behavior and the public signatures. Put the cleanup in a separate
   commit.
-- When the PR has a label that starts with `backport`, for example `backport stable/8.10`, clean up
-  only Javadoc and comments. A backport applies the
-  whole PR to each release branch.
+- A change that lands on a `stable/*` branch cleans up only Javadoc and comments. This applies to a PR
+  against a `stable/*` branch, and to a PR against `main` that will be backported, because the
+  backport applies the whole PR to each target branch. A PR will be backported when it has a
+  `backport stable/X.Y` label, or when the plan, the issue or the PR description names a `stable/*`
+  branch as a backport target.
 - Do not improve code, comments or formatting in other classes. A small correction (a typo, a stale
   name, a wrong sentence) in a file that the change already edits is allowed.
 - Do not refactor code that works. Ask the user before each refactor, also a small one. Only a cleanup
@@ -125,6 +128,30 @@ the change already edits.
 - Remove the variables and functions that your change made unused.
 - When the change leaves related code redundant or inconsistent, name it in the plan or the PR description
   with the risk of keeping it and the risk of changing it, and ask the user.
+
+## Backports
+
+Decide in the plan, before the first push, which `stable/*` branches are backport targets. Name them in
+the plan and in the PR description. The rules for a backported PR apply as soon as the plan names a
+target, also before the PR has the label: the change is [compatible with each target](#domain-rules),
+and its cleanup is limited by [Surgical changes](#surgical-changes). Add a `backport stable/X.Y` label
+for each target that the plan names.
+
+- Target only a `stable/*` branch that has the behavior that the fix corrects. A fix to something that
+  `main` added since the [baseline](#domain-rules) has no backport target.
+- Of these branches, target the latest by default. Add an older branch only when the issue or the user
+  asks for it. This module exists on `stable/8.8` and later.
+- A test, CI or refactor change targets the branches of the backported fix that needs it to apply or
+  to pass. Otherwise, features, refactors, tests and CI changes have no backport target.
+- Dependency updates have no backport target. Renovate opens its own PRs for each `stable/*` branch.
+- Add the label before the merge. After the merge, add the label and comment `/backport`. For
+  `backport release-X.Y.Z` labels, see the
+  [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md).
+- A backport PR that the bot opens contains only the change from `main`. The AI review bot does not
+  review these PRs, because they apply changes that were reviewed on `main`.
+- When the cherry-pick conflicts, the bot opens a draft PR. Resolve it with the `fix-backports` skill.
+  When the fix must be different on a branch because the code there is different, open a separate PR
+  against that `stable/*` branch and add no label for that branch.
 
 ## Names
 
@@ -193,8 +220,9 @@ that caused it.
    when nobody sets it. The baseline:
    - On `main`: the latest minor release, for example 8.10 while `main` develops 8.11. What is new on
      `main` since then, including alpha releases, may still change.
-   - On a backport: each `stable/*` branch the fix reaches. A process on 8.10 keeps its behavior after
-     the backport to `stable/8.10`, unless that behavior is the bug the fix corrects.
+   - On a backport: each `stable/*` branch that the fix reaches or that the plan names. A process on
+     8.10 keeps its behavior after the backport to `stable/8.10`, unless that behavior is the bug the
+     fix corrects.
 
    A breaking change breaks something that the baseline has. What `main` added since the baseline, also in an alpha
    release, is not in the baseline: a change to it is not a breaking change and needs no entry in
