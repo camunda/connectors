@@ -88,8 +88,9 @@ final class CompiledJsonSchema {
    * properties whose own check fails, so it does not count, and neither does a prohibition that the
    * check does not report by name, such as {@code not}. The omission does not look into the
    * alternatives of {@code anyOf}, {@code oneOf} or {@code allOf}: it also removes a {@code null}
-   * that only a failing alternative reports, so a {@code null} that another alternative allows for
-   * a required parameter is a missing required property. The arguments do not change.
+   * that only a failing alternative reports by another rule than a {@code false} schema, so a
+   * {@code null} that another alternative allows for a required parameter is a missing required
+   * property. The arguments do not change.
    *
    * @throws IllegalArgumentException when the check does not finish, such as for a schema that
    *     refers to itself without descending into the arguments, like {@code {"$ref": "#"}}: it
