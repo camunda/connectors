@@ -27,20 +27,18 @@ import dev.langchain4j.model.output.Response;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Embeds text segments as {@code RETRIEVAL_DOCUMENT} embeddings with the Vertex AI {@code predict}
- * REST method at the given URL. Sends at most 250 segments per request, and the {@code title}
- * metadata of a segment as its title. Retries a 429 or 5xx response and an I/O failure up to {@code
- * maxRetries} times with exponential backoff. Throws an {@link UncheckedIOException} for a failed
- * request. For an unsuccessful response, its cause is the {@link HttpResponseException} with the
- * status and the response body.
+ * REST method at the given URL, in one request. Sends the {@code title} metadata of a segment as
+ * its title. Retries a 429 or 5xx response and an I/O failure up to {@code maxRetries} times with
+ * exponential backoff. Throws an {@link UncheckedIOException} for a failed request. For an
+ * unsuccessful response, its cause is the {@link HttpResponseException} with the status and the
+ * response body.
  */
 class VertexAiRestEmbeddingModel implements EmbeddingModel {
 
-  private static final int MAX_SEGMENTS_PER_BATCH = 250;
   private static final ObjectMapper OBJECT_MAPPER = ConnectorsObjectMapperSupplier.getCopy();
 
   private final HttpRequestFactory requestFactory;
@@ -62,13 +60,7 @@ class VertexAiRestEmbeddingModel implements EmbeddingModel {
 
   @Override
   public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
-    final var embeddings = new ArrayList<Embedding>(segments.size());
-    for (int start = 0; start < segments.size(); start += MAX_SEGMENTS_PER_BATCH) {
-      embeddings.addAll(
-          predict(
-              segments.subList(start, Math.min(start + MAX_SEGMENTS_PER_BATCH, segments.size()))));
-    }
-    return Response.from(embeddings);
+    return Response.from(predict(segments));
   }
 
   @Override
@@ -76,10 +68,10 @@ class VertexAiRestEmbeddingModel implements EmbeddingModel {
     return outputDimensionality;
   }
 
-  private List<Embedding> predict(List<TextSegment> batch) {
+  private List<Embedding> predict(List<TextSegment> segments) {
     final var body =
         new PredictRequest(
-            batch.stream()
+            segments.stream()
                 .map(segment ->
                     new Instance(
                         segment.text(),
