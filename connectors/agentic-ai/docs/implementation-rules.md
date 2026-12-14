@@ -220,9 +220,9 @@ effects. A good name does not replace a Javadoc that the rules below require.
   affected Javadoc (including the method and its class) and current-state reference documentation that
   names the method. This also applies to a later commit in the same PR. Merged ADRs and historical
   migration entries retain their historical descriptions.
-- In a review, flag a Javadoc or comment that tells about a change, that names its callers outside
-  the triggers of an extension point, that claims behavior that the code does not have, or that does
-  not agree with the code or the docs.
+- In a review, flag a Javadoc or comment that tells about a change, that breaks the rule on callers
+  and consumers with its exceptions above, that claims behavior that the code does not have, or that
+  does not agree with the code or the docs.
 
 ## Domain rules
 
