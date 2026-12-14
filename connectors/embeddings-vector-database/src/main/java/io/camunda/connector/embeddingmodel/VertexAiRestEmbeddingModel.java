@@ -18,6 +18,7 @@ import com.google.api.client.http.HttpResponse;
 import com.google.api.client.http.HttpResponseException;
 import com.google.api.client.http.HttpTransport;
 import com.google.api.client.util.ExponentialBackOff;
+import com.google.api.client.util.escape.CharEscapers;
 import com.google.auth.http.HttpCredentialsAdapter;
 import com.google.auth.oauth2.GoogleCredentials;
 import dev.langchain4j.data.embedding.Embedding;
@@ -31,7 +32,7 @@ import java.util.List;
 
 /**
  * Embeds text segments as {@code RETRIEVAL_DOCUMENT} embeddings with the Vertex AI {@code predict}
- * REST method at the given URL, in one request. Sends the {@code title} metadata of a segment as
+ * REST method of the given model, in one request. Sends the {@code title} metadata of a segment as
  * its title. Retries a 429 or 5xx response and an I/O failure up to {@code maxRetries} times with
  * exponential backoff. Throws an {@link UncheckedIOException} for a failed request. For an
  * unsuccessful response, its cause is the {@link HttpResponseException} with the status and the
@@ -49,11 +50,24 @@ class VertexAiRestEmbeddingModel implements EmbeddingModel {
   VertexAiRestEmbeddingModel(
       HttpTransport transport,
       GoogleCredentials credentials,
-      GenericUrl predictUrl,
+      String projectId,
+      String region,
+      String publisher,
+      String modelName,
       int outputDimensionality,
       int maxRetries) {
     this.requestFactory = transport.createRequestFactory(new HttpCredentialsAdapter(credentials));
-    this.predictUrl = predictUrl;
+    // The region needs no escaping, as the connector input only allows letters, digits and hyphens.
+    // Escaping the other values keeps each of them in its own path segment.
+    this.predictUrl =
+        new GenericUrl(
+            "https://%s-aiplatform.googleapis.com/v1/projects/%s/locations/%s/publishers/%s/models/%s:predict"
+                .formatted(
+                    region,
+                    CharEscapers.escapeUriPath(projectId),
+                    region,
+                    CharEscapers.escapeUriPath(publisher),
+                    CharEscapers.escapeUriPath(modelName)));
     this.outputDimensionality = outputDimensionality;
     this.maxRetries = maxRetries;
   }
