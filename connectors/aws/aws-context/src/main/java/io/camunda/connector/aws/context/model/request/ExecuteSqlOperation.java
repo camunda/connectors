@@ -1,0 +1,49 @@
+/*
+ * Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH
+ * under one or more contributor license agreements. Licensed under a proprietary license.
+ * See the License.txt file for more information. You may not use this file
+ * except in compliance with the proprietary license.
+ */
+package io.camunda.connector.aws.context.model.request;
+
+import io.camunda.connector.generator.java.annotation.FeelMode;
+import io.camunda.connector.generator.java.annotation.TemplateProperty;
+import io.camunda.connector.generator.java.annotation.TemplateSubType;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import java.util.List;
+
+@TemplateSubType(
+    id = "executeSql",
+    label = "Run SQL query",
+    description =
+        "Run a read-only SQL query over Glue Data Catalog tables connected to an AWS Context agent context",
+    keywords = {"sql", "query data", "glue", "athena", "read data"})
+public record ExecuteSqlOperation(
+    @NotBlank
+        @TemplateProperty(
+            id = "executeSql.connectionId",
+            group = "executeSql",
+            label = "Connection ID",
+            tooltip =
+                "ID of the Glue Data Catalog connection linked to the agent context that holds the tables.")
+        String connectionId,
+    @NotBlank
+        @TemplateProperty(
+            id = "executeSql.statement",
+            group = "executeSql",
+            label = "SQL statement",
+            tooltip = "A read-only SQL statement. Results over 5 MiB are refused by AWS Context.",
+            type = TemplateProperty.PropertyType.Text,
+            placeholder = "SELECT loan_id, exposure, default_probability FROM loans")
+        String statement,
+    @NotEmpty
+        @TemplateProperty(
+            id = "executeSql.tableArns",
+            group = "executeSql",
+            label = "Glue table ARNs",
+            tooltip = "ARNs of the Glue tables the statement reads.",
+            placeholder = "[\"arn:aws:glue:us-east-1:123456789012:table/lending/loans\"]",
+            feel = FeelMode.required)
+        List<String> tableArns)
+    implements AwsContextOperation {}
