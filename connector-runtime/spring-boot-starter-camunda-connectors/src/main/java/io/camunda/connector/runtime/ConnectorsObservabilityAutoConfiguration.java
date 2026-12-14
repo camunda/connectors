@@ -21,14 +21,20 @@ import io.camunda.connector.runtime.inbound.importer.ProcessDefinitionImporter;
 import io.camunda.connector.runtime.metrics.ContextAwareLogbackMetrics;
 import io.micrometer.core.instrument.binder.logging.LogbackMetrics;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.actuate.autoconfigure.metrics.LogbackMetricsAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.context.annotation.Bean;
 
 @AutoConfiguration
-@AutoConfigureBefore(LogbackMetricsAutoConfiguration.class)
+// Referenced by name to support Spring Boot 3 and 4 (spring-boot-4-starter-camunda-connectors)
+@AutoConfigureBefore(
+    name = {
+      // Spring Boot 3
+      "org.springframework.boot.actuate.autoconfigure.metrics.LogbackMetricsAutoConfiguration",
+      // Spring Boot 4
+      "org.springframework.boot.micrometer.metrics.autoconfigure.logging.logback.LogbackMetricsAutoConfiguration"
+    })
 public class ConnectorsObservabilityAutoConfiguration {
 
   @Bean

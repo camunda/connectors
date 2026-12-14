@@ -29,6 +29,7 @@ import io.camunda.connector.api.inbound.webhook.WebhookConnectorExecutable;
 import io.camunda.connector.api.inbound.webhook.WebhookProcessingPayload;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -447,6 +448,26 @@ class InboundWebhookRestControllerTest extends WebhookTestsBase {
     assertThat(payloadCaptor.getValue().rawBody())
         .isEqualTo(
             "payload=%7B%22type%22%3A%22block_actions%22%7D".getBytes(StandardCharsets.UTF_8));
+  }
+
+  @Test
+  void shouldLowercaseHeaderNames() throws Exception {
+    // Tomcat 11.0.12+ (Spring Boot 4) keeps the original case of header names
+    var registration = registerWebhook("headerPath");
+    var controller = new InboundWebhookRestController(registration.registry());
+
+    controller.inbound(
+        "headerPath", Map.of("Authorization", "Bearer x"), requestTo("headerPath", ""));
+
+    var payloadCaptor = ArgumentCaptor.forClass(WebhookProcessingPayload.class);
+    verify(registration.executable()).triggerWebhook(payloadCaptor.capture());
+    var headers = payloadCaptor.getValue().headers();
+    // Copy the keys: the key set of a case-insensitive map would match both spellings
+    assertThat(List.copyOf(headers.keySet()))
+        .contains("authorization")
+        .doesNotContain("Authorization");
+    // Lookups stay case-insensitive
+    assertThat(headers.get("AUTHORIZATION")).isEqualTo("Bearer x");
   }
 
   @Test

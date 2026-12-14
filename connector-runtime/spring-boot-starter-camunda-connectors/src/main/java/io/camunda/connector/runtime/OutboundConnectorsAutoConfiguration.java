@@ -49,14 +49,19 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 @AutoConfiguration
-@AutoConfigureBefore(JacksonAutoConfiguration.class)
+// Referenced by name to support Spring Boot 3 and 4 (spring-boot-4-starter-camunda-connectors).
+// Must run before the Camunda client's JsonMapperConfiguration so that it backs off.
+@AutoConfigureBefore(
+    name = {
+      "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration", // Spring Boot 3
+      "org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration" // Spring Boot 4
+    })
 @Import(OutboundConnectorRuntimeConfiguration.class)
 @EnableConfigurationProperties(ConnectorProperties.class)
 public class OutboundConnectorsAutoConfiguration {

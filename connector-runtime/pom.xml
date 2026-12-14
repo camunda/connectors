@@ -21,6 +21,7 @@
     <module>connector-runtime-core</module>
     <module>connector-runtime-spring</module>
     <module>spring-boot-starter-camunda-connectors</module>
+    <module>spring-boot-4-starter-camunda-connectors</module>
     <module>connector-runtime-application</module>
     <module>feel-wrapper</module>
     <module>jackson-datatype-feel</module>

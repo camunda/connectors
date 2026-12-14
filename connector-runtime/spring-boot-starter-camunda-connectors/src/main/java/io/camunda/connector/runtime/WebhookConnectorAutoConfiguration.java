@@ -20,11 +20,16 @@ import io.camunda.connector.runtime.inbound.WebhookConnectorConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration;
 import org.springframework.context.annotation.Import;
 
 @AutoConfiguration
-@AutoConfigureBefore({InboundConnectorsAutoConfiguration.class, WebMvcAutoConfiguration.class})
+// WebMvcAutoConfiguration is referenced by name to support Spring Boot 3 and 4
+@AutoConfigureBefore(
+    value = InboundConnectorsAutoConfiguration.class,
+    name = {
+      "org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration", // Spring Boot 3
+      "org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration" // Spring Boot 4
+    })
 @ConditionalOnProperty(
     prefix = "camunda.connector.webhook",
     name = "enabled",
