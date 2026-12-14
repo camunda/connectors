@@ -554,6 +554,42 @@ class CompiledJsonSchemaTest {
   }
 
   @Test
+  void aNullForAPropertyWhoseSchemaIsFalseIsStillAProblemWhenAnotherRuleAlsoRejectsIt() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"properties\": {\"f\": false}, \"allOf\": [{\"properties\": {\"f\": {\"type\": \"string\"}}}]}"));
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("f", null);
+
+    assertThat(compiled.problems(arguments)).isNotEmpty().allMatch(p -> p.startsWith("f"));
+  }
+
+  @Test
+  void aNullForAPropertyThatPatternPropertiesForbidsIsStillAProblemWhenAnotherRuleAlsoRejectsIt() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"properties\": {\"f\": {\"type\": \"string\"}}, \"patternProperties\": {\"^f$\": false}}"));
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("f", null);
+
+    assertThat(compiled.problems(arguments)).isNotEmpty().allMatch(p -> p.startsWith("f"));
+  }
+
+  @Test
+  void aNullThatOnlyAFalseAnyOfAlternativeForbidsIsStillAProblem() {
+    final var compiled =
+        CompiledJsonSchema.compile(
+            json(
+                "{\"anyOf\": [{\"properties\": {\"f\": false}}, {\"properties\": {\"f\": {\"type\": \"string\"}}}]}"));
+    final var arguments = new HashMap<String, Object>();
+    arguments.put("f", null);
+
+    assertThat(compiled.problems(arguments)).isNotEmpty();
+  }
+
+  @Test
   void documentedLimitANullThatUnevaluatedPropertiesForbidsIsOmitted() {
     final var compiled =
         CompiledJsonSchema.compile(

@@ -325,7 +325,7 @@ with arguments that match its schema.`). Only the schemas of the called tools co
 itself without descending into the arguments, fails the job with `TOOL_INPUT_SCHEMA_INVALID`. A call that fails the check is checked again without the `null` object
 entries that the first check reported, and the result of this second check counts, so a `null` for an optional parameter
 passes and a valid `null` adds no problem. A `null` for a property that the schema forbids stays, so the call is rejected:
-the first check reports the property by name on its object (`additionalProperties`, `propertyNames`), or the schema of the property is `false`. `unevaluatedProperties` does not count, because it also reports declared properties whose own check fails. Leaving out these entries does not look into the alternatives of `anyOf`, `oneOf` or
+the first check reports the property by name on its object (`additionalProperties`, `propertyNames`), or the schema of the property is `false` in any rule, also in an alternative or next to a rule that rejects the `null` by its type. `unevaluatedProperties` does not count, because it also reports declared properties whose own check fails. Leaving out these entries does not look into the alternatives of `anyOf`, `oneOf` or
 `allOf`, so a `null` that a failing alternative reports is left out even when another alternative allows it. A number with a
 zero fraction counts as an integer, and `format` is not checked. The check leaves out the schema of each document
 parameter, which accepts any value but `null`, and the document check rejects a wrong value. The stored arguments do not

@@ -83,12 +83,13 @@ final class CompiledJsonSchema {
    * property, unless the schema forbids the property. A {@code null} stays, so it remains a
    * problem, when the schema forbids its property: the check reports the property by name on the
    * object, as {@code additionalProperties} or {@code propertyNames} do, or the schema of the
-   * property is {@code false}. {@code unevaluatedProperties} also reports the declared properties
-   * whose own check fails, so it does not count, and neither does a prohibition that the check does
-   * not report by name, such as {@code not}. The omission does not look into the alternatives of
-   * {@code anyOf}, {@code oneOf} or {@code allOf}: it also removes a {@code null} that only a
-   * failing alternative reports, so a {@code null} that another alternative allows for a required
-   * parameter is a missing required property. The arguments do not change.
+   * property is {@code false} in any rule, also in an alternative or next to a rule that rejects
+   * the {@code null} by its type. {@code unevaluatedProperties} also reports the declared
+   * properties whose own check fails, so it does not count, and neither does a prohibition that the
+   * check does not report by name, such as {@code not}. The omission does not look into the
+   * alternatives of {@code anyOf}, {@code oneOf} or {@code allOf}: it also removes a {@code null}
+   * that only a failing alternative reports, so a {@code null} that another alternative allows for
+   * a required parameter is a missing required property. The arguments do not change.
    *
    * @throws IllegalArgumentException when the check does not finish, such as for a schema that
    *     refers to itself without descending into the arguments, like {@code {"$ref": "#"}}: it
@@ -138,16 +139,15 @@ final class CompiledJsonSchema {
   }
 
   private static boolean isForbiddenProperty(Error error, List<Error> errors) {
-    if (KeywordType.FALSE.getValue().equals(error.getKeyword())) {
-      return true;
-    }
     final var location = error.getInstanceLocation();
     final var name = location.getName(location.getNameCount() - 1);
     return errors.stream()
         .anyMatch(other ->
-            !KeywordType.UNEVALUATED_PROPERTIES.getValue().equals(other.getKeyword())
-                && location.getParent().equals(other.getInstanceLocation())
-                && name.equals(other.getProperty()));
+            (KeywordType.FALSE.getValue().equals(other.getKeyword())
+                    && location.equals(other.getInstanceLocation()))
+                || (!KeywordType.UNEVALUATED_PROPERTIES.getValue().equals(other.getKeyword())
+                    && location.getParent().equals(other.getInstanceLocation())
+                    && name.equals(other.getProperty())));
   }
 
   /** The path of the problem, such as {@code report.files[1]}, empty for the arguments object. */
