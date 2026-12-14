@@ -80,15 +80,15 @@ final class CompiledJsonSchema {
    * the {@code null} object entries that it reported, and the problems of this second run count. So
    * a {@code null} for an optional parameter is no problem, a {@code null} that the schema allows
    * stays, and a {@code null} for a required parameter that does not allow it is a missing required
-   * property. A {@code null} stays, so it remains a problem, when the schema forbids its property:
-   * the check reports the property by name on the object, as {@code additionalProperties} or {@code
-   * propertyNames} do, or the schema of the property is {@code false}. {@code
-   * unevaluatedProperties} also reports the declared properties whose own check fails, so it does
-   * not count, and neither does a prohibition that the check does not report by name, such as
-   * {@code not}. The omission does not look into the alternatives of {@code anyOf}, {@code oneOf}
-   * or {@code allOf}: it also removes a {@code null} that only a failing alternative reports, so a
-   * {@code null} that another alternative allows for a required parameter is a missing required
-   * property. The arguments do not change.
+   * property, unless the schema forbids the property. A {@code null} stays, so it remains a
+   * problem, when the schema forbids its property: the check reports the property by name on the
+   * object, as {@code additionalProperties} or {@code propertyNames} do, or the schema of the
+   * property is {@code false}. {@code unevaluatedProperties} also reports the declared properties
+   * whose own check fails, so it does not count, and neither does a prohibition that the check does
+   * not report by name, such as {@code not}. The omission does not look into the alternatives of
+   * {@code anyOf}, {@code oneOf} or {@code allOf}: it also removes a {@code null} that only a
+   * failing alternative reports, so a {@code null} that another alternative allows for a required
+   * parameter is a missing required property. The arguments do not change.
    *
    * @throws IllegalArgumentException when the check does not finish, such as for a schema that
    *     refers to itself without descending into the arguments, like {@code {"$ref": "#"}}: it
