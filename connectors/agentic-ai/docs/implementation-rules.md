@@ -118,10 +118,8 @@ the change already edits.
   commit.
 - A PR whose change lands on a `stable/*` branch can include a cleanup of Javadoc and comments, but no
   cleanup of code. This applies to a PR against a `stable/*` branch, and to a PR against `main` that
-  will be backported, because the backport applies the whole PR to each target branch. A PR will be
-  backported when it has a `backport stable/X.Y` label, or when the plan, the issue or the PR
-  description names a `stable/*` branch as a backport target. The backport PR itself adds no cleanup,
-  see [Backports](#backports).
+  has a [backport target](#backports), because the backport applies the whole PR to each target. The
+  backport PR itself adds no cleanup.
 - Do not improve code, comments or formatting in other classes. A small correction (a typo, a stale
   name, a wrong sentence) in a file that the change already edits is allowed.
 - Do not refactor code that works. Ask the user before each refactor, also a small one. Only a cleanup
@@ -133,14 +131,17 @@ the change already edits.
 
 ## Backports
 
-Decide in the plan, before the first push, which `stable/*` branches are backport targets. Name them in
-the plan and in the PR description. The rules for a backported PR apply as soon as the plan names a
-target, also before the PR has the label: the change is [compatible with each target](#domain-rules),
-and its cleanup is limited by [Surgical changes](#surgical-changes). Add a `backport stable/X.Y` label
-for each target that the plan names.
+A backport target is a branch that a PR against `main` goes to by backport: each `stable/*` branch
+that the plan, the issue or the PR description names, and the branch of each label that starts with
+`backport`, for example `backport stable/8.10` or `backport release-8.10.1`. Decide the `stable/*`
+targets in the plan, before the first push, and name them in the plan and in the PR description. The
+rules for a backported PR apply as soon as the PR has a target, also before it has the label: the
+change is [compatible with each target](#domain-rules), and its cleanup is limited by
+[Surgical changes](#surgical-changes). Add a `backport stable/X.Y` label for each `stable/*` target.
 
 - A `stable/X.Y` branch is unreleased from its cut until the X.Y.0 release. The latest released
-  `stable/*` branch is the [baseline](#domain-rules).
+  `stable/*` branch is the [baseline](#domain-rules) for a change on `main`. A backported change is
+  also checked against each backport target.
 - Target only a `stable/*` branch that has the behavior that the fix corrects. A fix to something that
   `main` added since the baseline targets only an unreleased `stable/*` branch that has it.
 - Of these branches, target the latest released `stable/*` branch, and the unreleased one when it
@@ -197,10 +198,11 @@ effects. A good name does not replace a Javadoc that the rules below require.
   bean that extension developers can replace) can state when the agent calls a method, for which
   agent instances, and in which order relative to the other methods of the same extension point. An
   implementation must follow these triggers, so they are part of the contract.
-- A Javadoc can name the situation that the code serves, the BPMN behavior that it enables, facts of
-  an external API as examples, a sibling type that it must stay aligned with, and the earlier
-  connector version whose stored data the code reads. Examples: "so that a BPMN error boundary event
-  can read it", "for example Anthropic's `pause_turn`", "state written by Camunda 8.9".
+- As a further exception to the rule on callers and consumers, a Javadoc can name the situation that
+  the code serves, the BPMN behavior that it enables, facts of an external API as examples, a sibling
+  type that it must stay aligned with, and the earlier connector version whose stored data the code
+  reads. Examples: "so that a BPMN error boundary event can read it", "for example Anthropic's
+  `pause_turn`", "state written by Camunda 8.9".
 - When a claim holds only on some paths, state the contract that holds on all paths, for example
   "any value", instead of a list of the paths. This does not remove the exceptions: name each
   exception and the input that causes it.
@@ -232,9 +234,8 @@ that caused it.
    when nobody sets it. The baseline:
    - On `main`: the latest minor release, for example 8.10 while `main` develops 8.11. What is new on
      `main` since then, including alpha releases, may still change.
-   - On a backport: each `stable/*` branch that the fix reaches or that the plan names. A process on
-     8.10 keeps its behavior after the backport to `stable/8.10`, unless that behavior is the bug the
-     fix corrects.
+   - On a backport: each [backport target](#backports) of the fix. A process on 8.10 keeps its
+     behavior after the backport to `stable/8.10`, unless that behavior is the bug the fix corrects.
 
    A breaking change breaks something that the baseline has. What `main` added since the baseline, also in an alpha
    release, is not in the baseline: a change to it is not a breaking change and needs no entry in

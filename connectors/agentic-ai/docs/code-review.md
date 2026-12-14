@@ -56,8 +56,8 @@ These documents are the only rules. Do not invent rules. Read the parts that app
    example `Code design / Tell, don't ask` or `Domain rules / 3`.
 4. **Locations.** Check the list in `implementation-rules.md` under "Before you plan": both flavors,
    all element template versions, all conversation stores, all providers, running process instances,
-   backport targets. Report a location that the change must reach but does not. Report a code cleanup
-   in a PR with a backport target or against a `stable/*` branch.
+   backport targets. Report a location that the change must reach but does not. Report a cleanup of
+   code in a PR with a backport target or against a `stable/*` branch.
 5. **Consolidation.** When the change adds a copy that breaks the reuse rule or the one-owner rule,
    report it as ❌. When the change extends or depends on an existing copy, or makes existing code
    redundant or inconsistent, report it as 🔧 or 🙃 with the risk of keeping it and the risk of
