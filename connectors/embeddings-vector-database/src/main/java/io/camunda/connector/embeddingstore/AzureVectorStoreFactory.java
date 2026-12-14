@@ -29,7 +29,6 @@ import io.camunda.connector.model.embedding.vector.store.AzureCosmosDbNoSqlVecto
 import io.camunda.connector.model.operation.EmbedDocumentOperation;
 import io.camunda.connector.model.operation.VectorDatabaseConnectorOperation;
 import io.camunda.connector.util.ProxyUtil;
-import java.net.URI;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 
@@ -49,9 +48,7 @@ public class AzureVectorStoreFactory {
       EmbeddingModel model,
       VectorDatabaseConnectorOperation operation) {
     final var aiSearch = azureAiSearchVectorStore.aiSearch();
-    final var httpClient =
-        ProxyUtil.createAzureHttpClient(proxyConfig, URI.create(aiSearch.endpoint()).getScheme())
-            .orElse(null);
+    final var httpClient = ProxyUtil.createAzureHttpClient(proxyConfig).orElse(null);
     final var embeddingStore =
         switch (aiSearch.authentication()) {
           case AzureAuthentication.AzureApiKeyAuthentication apiKey ->
@@ -128,7 +125,7 @@ public class AzureVectorStoreFactory {
     if (StringUtils.isNotBlank(auth.authorityHost())) {
       clientSecretCredentialBuilder.authorityHost(auth.authorityHost());
     }
-    ProxyUtil.createAzureHttpClient(proxyConfig, ProxyConfiguration.SCHEME_HTTPS)
+    ProxyUtil.createAzureHttpClient(proxyConfig)
         .ifPresent(clientSecretCredentialBuilder::httpClient);
     return clientSecretCredentialBuilder.build();
   }
