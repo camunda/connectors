@@ -1115,194 +1115,207 @@ limitations under the License.</license.inlineheader>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-enforcer-plugin</artifactId>
           <version>${plugin.version.maven-enforcer-plugin}</version>
-          <configuration>
-            <rules>
-              <requirePluginVersions>
-                <banSnapshots>false</banSnapshots>
-              </requirePluginVersions>
-              <!-- CVE-2026-9563 guard: fails if langchain4j is bumped, as a reminder to check
-                   whether the parsson override can be removed (see version.parsson). -->
-              <requireProperty>
-                <property>version.langchain4j</property>
-                <regex>^1\.24\.1$</regex>
-                <regexMessage>
-version.langchain4j was changed! Check if the parsson CVE-2026-9563 override can be removed.
-If the new langchain4j-elasticsearch and langchain4j-opensearch versions ship parsson &gt;= 1.1.8, remove the
-version.parsson property, the parsson dependencyManagement entry, and this enforcer rule from parent/pom.xml.
-To confirm, first remove the parsson dependencyManagement entry locally, then run
-`mvn dependency:tree -Dincludes=org.eclipse.parsson:parsson` - with the entry in place the tree always
-reports the pinned version, whatever the upstream chains request.
-See: https://nvd.nist.gov/vuln/detail/CVE-2026-9563
-                </regexMessage>
-              </requireProperty>
-              <!-- CVE-2026-90559 guard: fails if kafka-clients is bumped, as a reminder to
-                   check whether the snappy-java override can be removed (see version.snappy-java). -->
-              <requireProperty>
-                <property>version.kafka-clients</property>
-                <regex>^4\.4\.0$</regex>
-                <regexMessage>
-version.kafka-clients was changed! Check if the snappy-java CVE-2026-90559 override can be removed.
-If the new kafka-clients version ships snappy-java &gt;= 1.1.10.10, remove the version.snappy-java property,
-its explicit dependency in connectors/kafka/pom.xml, and this enforcer rule from parent/pom.xml.
-See: https://nvd.nist.gov/vuln/detail/CVE-2026-90559
-                </regexMessage>
-              </requireProperty>
-              <!-- CVE-2026-87823/87824/87825/87877 guard: fails if version.box-sdk is bumped,
-                   as a reminder to check whether the zstd-jni override can be removed
-                   (see version.zstd-jni). -->
-              <requireProperty>
-                <property>version.box-sdk</property>
-                <regex>^4\.16\.4$</regex>
-                <regexMessage>
-version.box-sdk was changed! Check if the zstd-jni CVE-2026-87823/87824/87825/87877 override can
-be removed. If the new box-java-sdk version ships zstd-jni &gt;= 1.5.7-14, remove the
-version.zstd-jni property, the zstd-jni dependencyManagement entry, and this enforcer rule
-from parent/pom.xml.
-See: https://github.com/luben/zstd-jni/security/advisories
-                </regexMessage>
-              </requireProperty>
-              <!-- CVE-2026-63337 / GHSA-jh4v-gfqj-7rhx guard: fails if version.spring-boot is
-                   bumped, as a reminder to check whether the amqp-client override can be removed
-                   (see version.amqp-client). spring-boot-dependencies manages
-                   com.rabbitmq:amqp-client via its own rabbit-amqp-client.version property.
-                   Confirmed still needed as of spring-boot 3.5.16-spring-boot-3.5.23: its BOM
-                   ships rabbit-amqp-client.version 5.25.0, still short of the 5.34.0 fix. -->
-              <requireProperty>
-                <property>version.spring-boot</property>
-                <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
-                <regexMessage>
-version.spring-boot was changed! Check if the amqp-client CVE-2026-63337 override can be removed.
-If the new spring-boot-dependencies BOM ships com.rabbitmq:amqp-client &gt;= 5.34.0 (confirm with
-`mvn dependency:tree -Dincludes=com.rabbitmq:amqp-client`, not just the property), remove the
-version.amqp-client property, the amqp-client dependencyManagement entry, and this enforcer rule
-from parent/pom.xml.
-See: https://github.com/rabbitmq/rabbitmq-java-client/security/advisories/GHSA-jh4v-gfqj-7rhx
-                </regexMessage>
-              </requireProperty>
-              <!-- CVE-2026-47857 guard: fails if version.spring-boot is bumped, as a reminder to
-                   check whether the reactor-core override can be removed (see version.reactor-core).
-                   spring-boot-dependencies manages io.projectreactor:reactor-core via its own
-                   reactor-bom import. Confirmed still needed as of spring-boot
-                   3.5.16-spring-boot-3.5.23: its reactor-bom (2024.0.18-reactor-2024.0.22) ships
-                   reactor-core 3.7.19-reactor-core-3.7.23, still short of the 3.8.7 fix. -->
-              <requireProperty>
-                <property>version.spring-boot</property>
-                <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
-                <regexMessage>
-version.spring-boot was changed! Check if the reactor-core CVE-2026-47857 override can be removed.
-If the new spring-boot-dependencies BOM ships io.projectreactor:reactor-core &gt;= 3.8.7 (confirm with
-`mvn dependency:tree -Dincludes=io.projectreactor:reactor-core`, not just the property), remove the
-version.reactor-core property, the reactor-core dependencyManagement entry, and this enforcer rule
-from parent/pom.xml.
-See: https://spring.io/security/cve-2026-47857/
-                </regexMessage>
-              </requireProperty>
-              <!-- CVE-2026-47874 guard: fails if version.spring-boot is bumped, as a reminder to
-                   check whether the reactor-netty override can be removed (see version.reactor-netty).
-                   spring-boot-dependencies manages io.projectreactor.netty via the same reactor-bom
-                   import as reactor-core above. Confirmed still needed as of spring-boot
-                   3.5.16-spring-boot-3.5.23: its reactor-bom (2024.0.18-reactor-2024.0.22) ships
-                   reactor-netty 1.2.18-reactor-netty-1.2.21, still short of the 1.3.7 fix. Note the 1.2.x-line fix (1.2.19) is Enterprise-only
-                   and is not published to Maven Central, so 1.3.7 is the only reachable fix. -->
-              <requireProperty>
-                <property>version.spring-boot</property>
-                <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
-                <regexMessage>
-version.spring-boot was changed! Check if the reactor-netty CVE-2026-47874 override can be removed.
-If the new spring-boot-dependencies BOM ships io.projectreactor.netty:reactor-netty-http &gt;= 1.3.7
-(confirm with `mvn dependency:tree -Dincludes=io.projectreactor.netty:reactor-netty-http`, not just
-the property), remove the version.reactor-netty property, the reactor-netty-http and
-reactor-netty-core dependencyManagement entries, and this enforcer rule from parent/pom.xml.
-See: https://spring.io/security/cve-2026-47874/
-                </regexMessage>
-              </requireProperty>
-              <!-- CVE-2026-106450 / CVE-2026-106451 guard: fails if kafka-clients is bumped, as a
-                   reminder to check whether the lz4-java override can be removed (see version.lz4-java). -->
-              <requireProperty>
-                <property>version.kafka-clients</property>
-                <regex>^4\.4\.0$</regex>
-                <regexMessage>
-version.kafka-clients was changed! Check if the lz4-java CVE-2026-106450 / CVE-2026-106451 override can be removed.
-If the new kafka-clients version ships lz4-java &gt;= 1.11.4, remove the version.lz4-java property,
-the lz4-java dependencyManagement entry, and this enforcer rule from parent/pom.xml.
-See: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv
-                </regexMessage>
-              </requireProperty>
-              <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4 guard: fails if the Google libraries BOM is bumped, as a
-                   reminder to check whether the conscrypt override can be removed (see version.conscrypt). -->
-              <requireProperty>
-                <property>version.google-libraries-bom</property>
-                <!-- 26.95.0 checked against Maven Central: libraries-bom 26.95.0 still manages conscrypt-openjdk-uber 2.8.0
-                     (&lt; 2.10.0), so the override stays. 26.94.0 stays accepted until the BOM bump merges. -->
-                <regex>^26\.(94|95)\.0$</regex>
-                <regexMessage>
-version.google-libraries-bom was changed! Check if the conscrypt CVE-2026-132784 override can be removed.
-First temporarily remove the conscrypt-openjdk-uber dependencyManagement entry (the override masks the real
-resolved version), then run `mvn dependency:tree -Dincludes=org.conscrypt` on the saas bundle. If every path
-resolves org.conscrypt:conscrypt-openjdk-uber &gt;= 2.10.0, remove the version.conscrypt property, the
-conscrypt-openjdk-uber dependencyManagement entry, and this enforcer rule from parent/pom.xml. Otherwise
-restore the entry and update the regex of this rule to the new BOM version.
-See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
-                </regexMessage>
-              </requireProperty>
-              <!-- CVE-2026-49844 guard: fails if version.spring-boot is bumped, as a reminder to
-                   check whether the Log4j override can be removed (see version.log4j and the
-                   log4j-bom import). spring-boot-dependencies manages the Log4j family via its own
-                   log4j2.version property. Confirmed still needed as of spring-boot
-                   3.5.16-spring-boot-3.5.23: its BOM ships log4j2.version 2.24.3, short of the 2.25.5 fix. -->
-              <requireProperty>
-                <property>version.spring-boot</property>
-                <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
-                <regexMessage>
-version.spring-boot was changed! Check if the Log4j CVE-2026-49844 override can be removed.
-If the new spring-boot-dependencies BOM manages org.apache.logging.log4j:log4j-api &gt;= 2.25.5,
-remove the version.log4j property, the log4j-bom import, and this enforcer rule from parent/pom.xml.
-Check against the Spring Boot BOM itself, not the effective tree: while the log4j-bom import is
-present, `mvn dependency:tree -Dincludes=org.apache.logging.log4j` always reports the overridden
-2.25.5. Temporarily remove the log4j-bom import first and then run the tree, or read the
-log4j2.version property from the new spring-boot-dependencies pom.
-See: https://nvd.nist.gov/vuln/detail/CVE-2026-49844
-                </regexMessage>
-              </requireProperty>
-              <!-- CVE-2026-118259 / GHSA-ccrj-gw8r-854m guard: fails if version.spring-boot is
-                   bumped, as a reminder to check whether the opentelemetry-bom override can be removed
-                   (see version.opentelemetry). spring-boot-dependencies manages io.opentelemetry via its
-                   own opentelemetry.version property; 3.5.16-spring-boot-3.5.23 ships 1.49.0, short of the 1.67.0 fix. -->
-              <requireProperty>
-                <property>version.spring-boot</property>
-                <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
-                <regexMessage>
-version.spring-boot was changed! Check if the OpenTelemetry CVE-2026-118259 override can be removed.
-If the new spring-boot-dependencies BOM ships io.opentelemetry:opentelemetry-api &gt;= 1.67.0 (confirm with
-`mvn dependency:tree -Dincludes=io.opentelemetry:opentelemetry-api`, not just the property), remove the
-version.opentelemetry property, the opentelemetry-bom dependencyManagement import, and this enforcer rule
-from parent/pom.xml.
-See: https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m
-                </regexMessage>
-              </requireProperty>
-              <!-- CVE-2026-113602 guard: fails if version.spring-boot is bumped, as a reminder to
-                   check whether the json-smart override can be removed (see version.json-smart).
-                   spring-boot-dependencies manages net.minidev:json-smart via its own json-smart.version
-                   property; 3.5.16-spring-boot-3.5.23 ships 2.5.2, short of the 2.6.1 fix. -->
-              <requireProperty>
-                <property>version.spring-boot</property>
-                <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
-                <regexMessage>
-version.spring-boot was changed! Check if the json-smart CVE-2026-113602 override can be removed.
-If the new spring-boot-dependencies BOM ships net.minidev:json-smart &gt;= 2.6.1 (confirm with
-`mvn dependency:tree -Dincludes=net.minidev:json-smart`, not just the property), remove the
-version.json-smart property, the json-smart dependencyManagement entry, and this enforcer rule
-from parent/pom.xml.
-See: https://nvd.nist.gov/vuln/detail/CVE-2026-113602
-                </regexMessage>
-              </requireProperty>
-            </rules>
-          </configuration>
           <executions>
             <execution>
+              <id>default</id>
               <goals>
                 <goal>enforce</goal>
               </goals>
+              <configuration>
+                <rules>
+                  <requirePluginVersions>
+                    <banSnapshots>false</banSnapshots>
+                  </requirePluginVersions>
+                  <!-- CVE-2026-9563 guard: fails if langchain4j is bumped, as a reminder to check
+                       whether the parsson override can be removed (see version.parsson). -->
+                  <requireProperty>
+                    <property>version.langchain4j</property>
+                    <regex>^1\.24\.1$</regex>
+                    <regexMessage>
+    version.langchain4j was changed! Check if the parsson CVE-2026-9563 override can be removed.
+    If the new langchain4j-elasticsearch and langchain4j-opensearch versions ship parsson &gt;= 1.1.8, remove the
+    version.parsson property, the parsson dependencyManagement entry, and this enforcer rule from parent/pom.xml.
+    To confirm, first remove the parsson dependencyManagement entry locally, then run
+    `mvn dependency:tree -Dincludes=org.eclipse.parsson:parsson` - with the entry in place the tree always
+    reports the pinned version, whatever the upstream chains request.
+    See: https://nvd.nist.gov/vuln/detail/CVE-2026-9563
+                    </regexMessage>
+                  </requireProperty>
+                  <!-- CVE-2026-90559 guard: fails if kafka-clients is bumped, as a reminder to
+                       check whether the snappy-java override can be removed (see version.snappy-java). -->
+                  <requireProperty>
+                    <property>version.kafka-clients</property>
+                    <regex>^4\.4\.0$</regex>
+                    <regexMessage>
+    version.kafka-clients was changed! Check if the snappy-java CVE-2026-90559 override can be removed.
+    If the new kafka-clients version ships snappy-java &gt;= 1.1.10.10, remove the version.snappy-java property,
+    its explicit dependency in connectors/kafka/pom.xml, and this enforcer rule from parent/pom.xml.
+    See: https://nvd.nist.gov/vuln/detail/CVE-2026-90559
+                    </regexMessage>
+                  </requireProperty>
+                  <!-- CVE-2026-87823/87824/87825/87877 guard: fails if version.box-sdk is bumped,
+                       as a reminder to check whether the zstd-jni override can be removed
+                       (see version.zstd-jni). -->
+                  <requireProperty>
+                    <property>version.box-sdk</property>
+                    <regex>^4\.16\.4$</regex>
+                    <regexMessage>
+    version.box-sdk was changed! Check if the zstd-jni CVE-2026-87823/87824/87825/87877 override can
+    be removed. If the new box-java-sdk version ships zstd-jni &gt;= 1.5.7-14, remove the
+    version.zstd-jni property, the zstd-jni dependencyManagement entry, and this enforcer rule
+    from parent/pom.xml.
+    See: https://github.com/luben/zstd-jni/security/advisories
+                    </regexMessage>
+                  </requireProperty>
+                  <!-- CVE-2026-106450 / CVE-2026-106451 guard: fails if kafka-clients is bumped, as a
+                       reminder to check whether the lz4-java override can be removed (see version.lz4-java). -->
+                  <requireProperty>
+                    <property>version.kafka-clients</property>
+                    <regex>^4\.4\.0$</regex>
+                    <regexMessage>
+    version.kafka-clients was changed! Check if the lz4-java CVE-2026-106450 / CVE-2026-106451 override can be removed.
+    If the new kafka-clients version ships lz4-java &gt;= 1.11.4, remove the version.lz4-java property,
+    the lz4-java dependencyManagement entry, and this enforcer rule from parent/pom.xml.
+    See: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv
+                    </regexMessage>
+                  </requireProperty>
+                  <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4 guard: fails if the Google libraries BOM is bumped, as a
+                       reminder to check whether the conscrypt override can be removed (see version.conscrypt). -->
+                  <requireProperty>
+                    <property>version.google-libraries-bom</property>
+                    <!-- 26.95.0 checked against Maven Central: libraries-bom 26.95.0 still manages conscrypt-openjdk-uber 2.8.0
+                         (&lt; 2.10.0), so the override stays. 26.94.0 stays accepted until the BOM bump merges. -->
+                    <regex>^26\.(94|95)\.0$</regex>
+                    <regexMessage>
+    version.google-libraries-bom was changed! Check if the conscrypt CVE-2026-132784 override can be removed.
+    First temporarily remove the conscrypt-openjdk-uber dependencyManagement entry (the override masks the real
+    resolved version), then run `mvn dependency:tree -Dincludes=org.conscrypt` on the saas bundle. If every path
+    resolves org.conscrypt:conscrypt-openjdk-uber &gt;= 2.10.0, remove the version.conscrypt property, the
+    conscrypt-openjdk-uber dependencyManagement entry, and this enforcer rule from parent/pom.xml. Otherwise
+    restore the entry and update the regex of this rule to the new BOM version.
+    See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
+                    </regexMessage>
+                  </requireProperty>
+                </rules>
+              </configuration>
+            </execution>
+            <!-- Guards for overrides of the Spring Boot 3.5 BOM. A module that imports another Spring Boot
+                 BOM (for example spring-boot-4-starter-camunda-connectors) disables this execution. -->
+            <execution>
+              <id>spring-boot-3-bom-guards</id>
+              <goals>
+                <goal>enforce</goal>
+              </goals>
+              <configuration>
+                <rules>
+                  <!-- CVE-2026-63337 / GHSA-jh4v-gfqj-7rhx guard: fails if version.spring-boot is
+                       bumped, as a reminder to check whether the amqp-client override can be removed
+                       (see version.amqp-client). spring-boot-dependencies manages
+                       com.rabbitmq:amqp-client via its own rabbit-amqp-client.version property.
+                       Confirmed still needed as of spring-boot 3.5.16-spring-boot-3.5.23: its BOM
+                       ships rabbit-amqp-client.version 5.25.0, still short of the 5.34.0 fix. -->
+                  <requireProperty>
+                    <property>version.spring-boot</property>
+                    <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
+                    <regexMessage>
+    version.spring-boot was changed! Check if the amqp-client CVE-2026-63337 override can be removed.
+    If the new spring-boot-dependencies BOM ships com.rabbitmq:amqp-client &gt;= 5.34.0 (confirm with
+    `mvn dependency:tree -Dincludes=com.rabbitmq:amqp-client`, not just the property), remove the
+    version.amqp-client property, the amqp-client dependencyManagement entry, and this enforcer rule
+    from parent/pom.xml.
+    See: https://github.com/rabbitmq/rabbitmq-java-client/security/advisories/GHSA-jh4v-gfqj-7rhx
+                    </regexMessage>
+                  </requireProperty>
+                  <!-- CVE-2026-47857 guard: fails if version.spring-boot is bumped, as a reminder to
+                       check whether the reactor-core override can be removed (see version.reactor-core).
+                       spring-boot-dependencies manages io.projectreactor:reactor-core via its own
+                       reactor-bom import. Confirmed still needed as of spring-boot
+                       3.5.16-spring-boot-3.5.23: its reactor-bom (2024.0.18-reactor-2024.0.22) ships
+                       reactor-core 3.7.19-reactor-core-3.7.23, still short of the 3.8.7 fix. -->
+                  <requireProperty>
+                    <property>version.spring-boot</property>
+                    <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
+                    <regexMessage>
+    version.spring-boot was changed! Check if the reactor-core CVE-2026-47857 override can be removed.
+    If the new spring-boot-dependencies BOM ships io.projectreactor:reactor-core &gt;= 3.8.7 (confirm with
+    `mvn dependency:tree -Dincludes=io.projectreactor:reactor-core`, not just the property), remove the
+    version.reactor-core property, the reactor-core dependencyManagement entry, and this enforcer rule
+    from parent/pom.xml.
+    See: https://spring.io/security/cve-2026-47857/
+                    </regexMessage>
+                  </requireProperty>
+                  <!-- CVE-2026-47874 guard: fails if version.spring-boot is bumped, as a reminder to
+                       check whether the reactor-netty override can be removed (see version.reactor-netty).
+                       spring-boot-dependencies manages io.projectreactor.netty via the same reactor-bom
+                       import as reactor-core above. Confirmed still needed as of spring-boot
+                       3.5.16-spring-boot-3.5.23: its reactor-bom (2024.0.18-reactor-2024.0.22) ships
+                       reactor-netty 1.2.18-reactor-netty-1.2.21, still short of the 1.3.7 fix. Note the 1.2.x-line fix (1.2.19) is Enterprise-only
+                       and is not published to Maven Central, so 1.3.7 is the only reachable fix. -->
+                  <requireProperty>
+                    <property>version.spring-boot</property>
+                    <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
+                    <regexMessage>
+    version.spring-boot was changed! Check if the reactor-netty CVE-2026-47874 override can be removed.
+    If the new spring-boot-dependencies BOM ships io.projectreactor.netty:reactor-netty-http &gt;= 1.3.7
+    (confirm with `mvn dependency:tree -Dincludes=io.projectreactor.netty:reactor-netty-http`, not just
+    the property), remove the version.reactor-netty property, the reactor-netty-http and
+    reactor-netty-core dependencyManagement entries, and this enforcer rule from parent/pom.xml.
+    See: https://spring.io/security/cve-2026-47874/
+                    </regexMessage>
+                  </requireProperty>
+                  <!-- CVE-2026-49844 guard: fails if version.spring-boot is bumped, as a reminder to
+                       check whether the Log4j override can be removed (see version.log4j and the
+                       log4j-bom import). spring-boot-dependencies manages the Log4j family via its own
+                       log4j2.version property. Confirmed still needed as of spring-boot
+                       3.5.16-spring-boot-3.5.23: its BOM ships log4j2.version 2.24.3, short of the 2.25.5 fix. -->
+                  <requireProperty>
+                    <property>version.spring-boot</property>
+                    <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
+                    <regexMessage>
+    version.spring-boot was changed! Check if the Log4j CVE-2026-49844 override can be removed.
+    If the new spring-boot-dependencies BOM manages org.apache.logging.log4j:log4j-api &gt;= 2.25.5,
+    remove the version.log4j property, the log4j-bom import, and this enforcer rule from parent/pom.xml.
+    Check against the Spring Boot BOM itself, not the effective tree: while the log4j-bom import is
+    present, `mvn dependency:tree -Dincludes=org.apache.logging.log4j` always reports the overridden
+    2.25.5. Temporarily remove the log4j-bom import first and then run the tree, or read the
+    log4j2.version property from the new spring-boot-dependencies pom.
+    See: https://nvd.nist.gov/vuln/detail/CVE-2026-49844
+                    </regexMessage>
+                  </requireProperty>
+                  <!-- CVE-2026-118259 / GHSA-ccrj-gw8r-854m guard: fails if version.spring-boot is
+                       bumped, as a reminder to check whether the opentelemetry-bom override can be removed
+                       (see version.opentelemetry). spring-boot-dependencies manages io.opentelemetry via its
+                       own opentelemetry.version property; 3.5.16-spring-boot-3.5.23 ships 1.49.0, short of the 1.67.0 fix. -->
+                  <requireProperty>
+                    <property>version.spring-boot</property>
+                    <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
+                    <regexMessage>
+    version.spring-boot was changed! Check if the OpenTelemetry CVE-2026-118259 override can be removed.
+    If the new spring-boot-dependencies BOM ships io.opentelemetry:opentelemetry-api &gt;= 1.67.0 (confirm with
+    `mvn dependency:tree -Dincludes=io.opentelemetry:opentelemetry-api`, not just the property), remove the
+    version.opentelemetry property, the opentelemetry-bom dependencyManagement import, and this enforcer rule
+    from parent/pom.xml.
+    See: https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m
+                    </regexMessage>
+                  </requireProperty>
+                  <!-- CVE-2026-113602 guard: fails if version.spring-boot is bumped, as a reminder to
+                       check whether the json-smart override can be removed (see version.json-smart).
+                       spring-boot-dependencies manages net.minidev:json-smart via its own json-smart.version
+                       property; 3.5.16-spring-boot-3.5.23 ships 2.5.2, short of the 2.6.1 fix. -->
+                  <requireProperty>
+                    <property>version.spring-boot</property>
+                    <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
+                    <regexMessage>
+    version.spring-boot was changed! Check if the json-smart CVE-2026-113602 override can be removed.
+    If the new spring-boot-dependencies BOM ships net.minidev:json-smart &gt;= 2.6.1 (confirm with
+    `mvn dependency:tree -Dincludes=net.minidev:json-smart`, not just the property), remove the
+    version.json-smart property, the json-smart dependencyManagement entry, and this enforcer rule
+    from parent/pom.xml.
+    See: https://nvd.nist.gov/vuln/detail/CVE-2026-113602
+                    </regexMessage>
+                  </requireProperty>
+                </rules>
+              </configuration>
             </execution>
           </executions>
         </plugin>

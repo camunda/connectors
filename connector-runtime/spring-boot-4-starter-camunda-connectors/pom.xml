@@ -28,10 +28,6 @@
     <version.spring-boot>4.0.10</version.spring-boot>
     <!-- Spring Framework 7 (from Spring Boot 4) needs JUnit 6. -->
     <version.junit-jupiter>6.0.3</version.junit-jupiter>
-    <!-- PROTOTYPE: The enforcer rules of the parent require Spring Boot 3.5.
-         These rules guard CVE overrides of the Spring Boot 3.5 BOM.
-         TODO: Add the same rules for the Spring Boot 4 BOM. -->
-    <enforcer.skip>true</enforcer.skip>
   </properties>
 
   <dependencies>
@@ -95,6 +91,19 @@
 
   <build>
     <plugins>
+      <!-- This module imports the Spring Boot 4 BOM. The guards for the Spring Boot 3.5 BOM do not apply.
+           The overrides of the parent only raise versions above the Spring Boot 4 BOM. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>spring-boot-3-bom-guards</id>
+            <phase>none</phase>
+          </execution>
+        </executions>
+      </plugin>
+
       <!-- Add the base starter to this jar. Remove the classes that this module replaces with
            Spring Boot 4 versions. io.camunda:camunda-spring-boot-4-starter uses the same approach. -->
       <plugin>
