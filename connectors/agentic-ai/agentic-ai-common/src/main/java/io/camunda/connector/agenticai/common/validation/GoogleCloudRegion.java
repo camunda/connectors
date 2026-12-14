@@ -34,8 +34,7 @@ import java.lang.annotation.Target;
 public @interface GoogleCloudRegion {
   String REGEXP = "^[A-Za-z0-9-]+$";
   String MESSAGE = "Must be a region name (letters, digits and hyphens only)";
-  String TEMPLATE_PATTERN =
-      "^(=.*|[A-Za-z0-9-]+|(camunda\\.)?secrets\\..+|\\{\\{\\s*secrets\\..+\\}\\})$";
+  String TEMPLATE_PATTERN = "^(=|([A-Za-z0-9-]+|secrets\\..+|\\{\\{\\s*secrets\\..+\\}\\})$)";
   String TEMPLATE_MESSAGE =
       "Must be a region name (letters, digits and hyphens only), a FEEL expression or a secret";
 

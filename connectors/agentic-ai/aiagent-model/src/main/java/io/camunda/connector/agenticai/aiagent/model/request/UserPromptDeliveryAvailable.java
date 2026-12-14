@@ -28,7 +28,7 @@ import java.lang.annotation.Target;
 public @interface UserPromptDeliveryAvailable {
 
   String message() default
-      "The user prompt delivery \"Reference\" requires the option \"Use document references\". Select this option, or select the user prompt delivery \"Content\".";
+      "The document delivery \"Reference\" requires document references. Select the document delivery \"Content\", or turn on document references in the element template.";
 
   Class<?>[] groups() default {};
 
