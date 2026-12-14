@@ -59,7 +59,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.web.servlet.DispatcherServletRegistrationBean;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
@@ -132,9 +131,9 @@ class WebhookCustomDispatcherServletMappingTest {
   @Configuration
   static class CustomDispatcherServletPathConfig {
     @Bean(name = "dispatcherServletRegistration")
-    DispatcherServletRegistrationBean dispatcherServletRegistration(
+    TestDispatcherServletRegistrationBean dispatcherServletRegistration(
         DispatcherServlet dispatcherServlet) {
-      var registration = new DispatcherServletRegistrationBean(dispatcherServlet, "/api");
+      var registration = new TestDispatcherServletRegistrationBean(dispatcherServlet, "/api");
       registration.setLoadOnStartup(1);
       registration.setMultipartConfig(new MultipartConfigElement(""));
       return registration;

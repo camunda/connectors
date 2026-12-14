@@ -22,7 +22,6 @@ import io.camunda.connector.runtime.WebhookConnectorAutoConfiguration;
 import io.camunda.connector.runtime.inbound.webhook.WebhookAwareStandardServletMultipartResolver;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.web.servlet.DispatcherServletRegistrationBean;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -153,9 +152,9 @@ class WebhookFilterBeanNameConflictTest {
     }
 
     @Bean(name = "dispatcherServletRegistration")
-    DispatcherServletRegistrationBean dispatcherServletRegistration(
+    TestDispatcherServletRegistrationBean dispatcherServletRegistration(
         DispatcherServlet dispatcherServlet) {
-      return new DispatcherServletRegistrationBean(dispatcherServlet, "/api");
+      return new TestDispatcherServletRegistrationBean(dispatcherServlet, "/api");
     }
 
     @Bean

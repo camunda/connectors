@@ -46,16 +46,19 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest(classes = TestConnectorRuntimeApplication.class)
-@AutoConfigureMockMvc
 class InboundInstancesRestControllerTest {
 
-  @Autowired private MockMvc mockMvc;
+  // We do not use @AutoConfigureMockMvc, because its package is different in Spring Boot 4.
+  @Autowired private WebApplicationContext webApplicationContext;
+
+  private MockMvc mockMvc;
 
   @MockitoBean private InboundExecutableRegistry executableRegistry;
 
@@ -85,6 +88,7 @@ class InboundInstancesRestControllerTest {
 
   @BeforeEach
   public void init() {
+    mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
     when(executableRegistry.getConnectorName(TYPE_1)).thenReturn("Webhook");
     when(executableRegistry.getConnectorName(TYPE_2)).thenReturn("AnotherType");
     when(executableRegistry.query(any()))

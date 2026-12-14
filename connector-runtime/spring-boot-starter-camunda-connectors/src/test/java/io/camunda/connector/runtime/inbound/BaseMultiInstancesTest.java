@@ -47,9 +47,13 @@ import org.junit.jupiter.api.TestInstance;
 import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.http.converter.StringHttpMessageConverter;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.web.client.DefaultResponseErrorHandler;
+import org.springframework.web.client.RestTemplate;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class BaseMultiInstancesTest {
@@ -104,7 +108,24 @@ abstract class BaseMultiInstancesTest {
     }
   }
 
-  protected final TestRestTemplate restTemplate = new TestRestTemplate();
+  // A RestTemplate that does not throw for error responses, the same as TestRestTemplate.
+  // We do not use TestRestTemplate, because its package is different in Spring Boot 4.
+  // We use Jackson 2, because Jackson 3 does not set the final fields of Health.
+  protected final RestTemplate restTemplate = createRestTemplate();
+
+  private static RestTemplate createRestTemplate() {
+    var template =
+        new RestTemplate(
+            List.of(new StringHttpMessageConverter(), new MappingJackson2HttpMessageConverter()));
+    template.setErrorHandler(
+        new DefaultResponseErrorHandler() {
+          @Override
+          public boolean hasError(ClientHttpResponse response) {
+            return false;
+          }
+        });
+    return template;
+  }
 
   ConfigurableApplicationContext context1;
   ConfigurableApplicationContext context2;

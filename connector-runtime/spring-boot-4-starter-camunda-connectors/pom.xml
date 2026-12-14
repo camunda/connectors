@@ -87,6 +87,27 @@
       <version>${version.camunda}</version>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>io.camunda.connector</groupId>
+      <artifactId>connector-runtime-test</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>io.camunda</groupId>
+          <artifactId>camunda-process-test-spring</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-resttestclient</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -100,6 +121,59 @@
           <execution>
             <id>spring-boot-3-bom-guards</id>
             <phase>none</phase>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Run the tests of the base starter on Spring Boot 4.
+           We copy the base test sources and add the copy as a test source root.
+           The copy does not include the classes that this module replaces in src/test/java. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-base-starter-tests</id>
+            <phase>generate-test-sources</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/generated-test-sources/base-starter</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>../spring-boot-starter-camunda-connectors/src/test/java</directory>
+                  <excludes>
+                    <exclude>io/camunda/connector/runtime/inbound/TestDispatcherServletRegistrationBean.java</exclude>
+                  </excludes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <id>add-base-starter-tests</id>
+            <phase>generate-test-sources</phase>
+            <goals>
+              <goal>add-test-source</goal>
+              <goal>add-test-resource</goal>
+            </goals>
+            <configuration>
+              <sources>
+                <source>${project.build.directory}/generated-test-sources/base-starter</source>
+              </sources>
+              <resources>
+                <resource>
+                  <directory>../spring-boot-starter-camunda-connectors/src/test/resources</directory>
+                </resource>
+              </resources>
+            </configuration>
           </execution>
         </executions>
       </plugin>
