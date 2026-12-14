@@ -13,6 +13,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Bean;
 
 public class A2aPollingExecutorService {
   private static final Logger LOGGER = LoggerFactory.getLogger(A2aPollingExecutorService.class);
@@ -31,10 +32,9 @@ public class A2aPollingExecutorService {
   }
 
   /**
-   * Shuts the executor down: it interrupts the running tasks and drops the scheduled ones. The
-   * executor accepts no task afterwards.
+   * Will automatically be called by the Spring context on shutdown (see @{@link
+   * Bean#destroyMethod()}) - do not rename.
    */
-  // Spring infers the destroy method of the bean from this name. Keep the name.
   public void shutdown() {
     LOGGER.debug("Shutting down A2A polling executor service");
     executorService.shutdownNow();
