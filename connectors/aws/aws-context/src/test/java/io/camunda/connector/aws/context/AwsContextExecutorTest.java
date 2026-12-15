@@ -201,6 +201,8 @@ class AwsContextExecutorTest {
                       NeighborNode.builder()
                           .nodeId("rule:weight-by-exposure")
                           .depth(1)
+                          .properties(
+                              Map.of("name", AnyValue.fromStringValue("Weight by exposure")))
                           .pathEdges(
                               PathEdge.builder()
                                   .edgeId(e ->
@@ -235,6 +237,7 @@ class AwsContextExecutorTest {
               new TraverseResult.Node(
                   "rule:weight-by-exposure",
                   1,
+                  Map.of("name", "Weight by exposure"),
                   List.of(
                       new TraverseResult.PathEdge(
                           new Edge("term:default-risk", "rule:weight-by-exposure"),

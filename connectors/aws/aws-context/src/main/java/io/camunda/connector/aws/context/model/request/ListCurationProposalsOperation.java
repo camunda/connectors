@@ -9,6 +9,7 @@ package io.camunda.connector.aws.context.model.request;
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
 import io.camunda.connector.generator.java.annotation.TemplateProperty.DropdownPropertyChoice;
 import io.camunda.connector.generator.java.annotation.TemplateSubType;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
 @TemplateSubType(
@@ -36,11 +37,12 @@ public record ListCurationProposalsOperation(
             })
         ProposalStatus status,
     @Min(1)
+        @Max(100)
         @TemplateProperty(
             id = "listCurationProposals.maxResults",
             group = "listCurationProposals",
             label = "Max results",
-            tooltip = "Maximum number of proposals to return.",
+            tooltip = "Maximum number of proposals to return, from 1 to 100.",
             optional = true)
         Integer maxResults,
     @TemplateProperty(

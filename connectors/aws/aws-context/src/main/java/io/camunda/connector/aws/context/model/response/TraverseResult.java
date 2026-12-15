@@ -12,7 +12,8 @@ import java.util.Map;
 public record TraverseResult(
     List<Node> items, String nextToken, AuthorizationRequired authorizationRequired) {
 
-  public record Node(String nodeId, Integer depth, List<PathEdge> pathEdges) {}
+  public record Node(
+      String nodeId, Integer depth, Map<String, Object> properties, List<PathEdge> pathEdges) {}
 
   public record PathEdge(Edge edge, Map<String, Object> properties) {}
 }

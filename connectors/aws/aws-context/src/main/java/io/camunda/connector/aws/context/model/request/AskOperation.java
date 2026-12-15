@@ -11,6 +11,7 @@ import io.camunda.connector.generator.java.annotation.TemplateSubType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 @TemplateSubType(
@@ -21,6 +22,7 @@ import jakarta.validation.constraints.Size;
     keywords = {"ask question", "agentic retrieval", "agentic search", "answer question"})
 public record AskOperation(
     @NotBlank
+        @Size(max = 35000)
         @TemplateProperty(
             id = "ask.question",
             group = "ask",
@@ -29,11 +31,15 @@ public record AskOperation(
             placeholder = "What is the average risk of default across our loans?")
         String question,
     @Size(max = 1024)
+        @Pattern(
+            regexp = "^$|[a-zA-Z0-9][a-zA-Z0-9_-]*",
+            message = "must start with a letter or digit and contain only letters, digits, - and _")
         @TemplateProperty(
             id = "ask.sessionId",
             group = "ask",
             label = "Session ID",
-            tooltip = "Groups related questions into one session in AWS Context.",
+            tooltip =
+                "Groups related questions into one session in AWS Context. Letters, digits, hyphens and underscores, starting with a letter or digit.",
             optional = true)
         String sessionId,
     @Min(2)

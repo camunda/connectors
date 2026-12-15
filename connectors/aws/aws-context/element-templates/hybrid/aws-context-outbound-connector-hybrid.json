@@ -472,7 +472,9 @@
     "label" : "Question",
     "optional" : false,
     "constraints" : {
-      "notEmpty" : true
+      "notEmpty" : true,
+      "minLength" : 0,
+      "maxLength" : 35000
     },
     "feel" : "optional",
     "group" : "ask",
@@ -495,7 +497,11 @@
     "constraints" : {
       "notEmpty" : false,
       "minLength" : 0,
-      "maxLength" : 1024
+      "maxLength" : 1024,
+      "pattern" : {
+        "value" : "^$|[a-zA-Z0-9][a-zA-Z0-9_-]*",
+        "message" : "must start with a letter or digit and contain only letters, digits, - and _"
+      }
     },
     "feel" : "optional",
     "group" : "ask",
@@ -508,7 +514,7 @@
       "equals" : "ask",
       "type" : "simple"
     },
-    "tooltip" : "Groups related questions into one session in AWS Context.",
+    "tooltip" : "Groups related questions into one session in AWS Context. Letters, digits, hyphens and underscores, starting with a letter or digit.",
     "type" : "String"
   }, {
     "id" : "operation.ask.maxIterations",
@@ -573,7 +579,9 @@
     "label" : "Glue table ARNs",
     "optional" : false,
     "constraints" : {
-      "notEmpty" : true
+      "notEmpty" : true,
+      "minLength" : 0,
+      "maxLength" : 10
     },
     "feel" : "required",
     "group" : "executeSql",
@@ -586,7 +594,7 @@
       "equals" : "executeSql",
       "type" : "simple"
     },
-    "tooltip" : "ARNs of the Glue tables the statement reads.",
+    "tooltip" : "ARNs of the Glue tables the statement reads, up to 10.",
     "placeholder" : "[\"arn:aws:glue:us-east-1:123456789012:table/lending/loans\"]",
     "type" : "String"
   }, {
@@ -607,7 +615,7 @@
       "equals" : "createChangeSet",
       "type" : "simple"
     },
-    "tooltip" : "List of changes, each with an action (put, update or delete) and properties. A put of a node needs no nodeId: AWS Context builds the ID from properties.nodeType and the node's identity properties. An edge needs edge (from and to node IDs) and properties.edgeType. Update and delete need the nodeId of a node or the edge.",
+    "tooltip" : "List of changes, each with an action (put, update or delete) and properties. AWS Context finds or builds a node's ID from properties.nodeType and the node's identity properties, so a put of a node needs no nodeId. An update of a node needs those properties too, plus a nodeId that is only a placeholder, unique within the change set. A delete of a node needs its real nodeId. An edge change needs edge (from and to node IDs) and properties.edgeType.",
     "placeholder" : "[{action: \"put\", properties: {nodeType: \"BusinessTerm\", name: \"Weighted default risk\", definition: \"Average default risk weighted by loan exposure\"}}]",
     "type" : "String"
   }, {
@@ -686,7 +694,7 @@
       "equals" : "listCurationProposals",
       "type" : "simple"
     },
-    "tooltip" : "Maximum number of proposals to return.",
+    "tooltip" : "Maximum number of proposals to return, from 1 to 100.",
     "type" : "Number"
   }, {
     "id" : "operation.listCurationProposals.nextToken",

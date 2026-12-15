@@ -11,6 +11,7 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
 import io.camunda.connector.generator.java.annotation.TemplateSubType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 @TemplateSubType(
@@ -38,11 +39,12 @@ public record ExecuteSqlOperation(
             placeholder = "SELECT loan_id, exposure, default_probability FROM loans")
         String statement,
     @NotEmpty
+        @Size(max = 10)
         @TemplateProperty(
             id = "executeSql.tableArns",
             group = "executeSql",
             label = "Glue table ARNs",
-            tooltip = "ARNs of the Glue tables the statement reads.",
+            tooltip = "ARNs of the Glue tables the statement reads, up to 10.",
             placeholder = "[\"arn:aws:glue:us-east-1:123456789012:table/lending/loans\"]",
             feel = FeelMode.required)
         List<String> tableArns)

@@ -153,6 +153,23 @@ class AwsContextRequestBindingTest {
         .hasMessageContaining("maxIterations");
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"-starts-with-hyphen", "has space", "has.dot"})
+  void rejectsSessionIdThatAwsRefuses(String sessionId) {
+    assertThatThrownBy(() ->
+            bind(
+                "{"
+                    + AUTH
+                    + """
+                    "agentContextId": "ctx-1",
+                    "operation": {"operationDiscriminator": "ask", "question": "Why?", "sessionId": "%s"}
+                    }
+                    """
+                        .formatted(sessionId)))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("sessionId");
+  }
+
   @Test
   void acceptsEmptyOptionalSessionIdAndToken() {
     var request =

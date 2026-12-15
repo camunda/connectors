@@ -146,6 +146,7 @@ public class AwsContextExecutor {
                 new TraverseResult.Node(
                     node.nodeId(),
                     node.depth(),
+                    node.hasProperties() ? AnyValueMapper.toObjects(node.properties()) : Map.of(),
                     node.pathEdges().stream()
                         .map(edge ->
                             new TraverseResult.PathEdge(
