@@ -36,13 +36,12 @@ jobs:
       # Finds test_*.py and *_test.py under .github.
       - name: Python tests
         run: |
-          pip install --quiet pytest
+          pip install --quiet pytest==9.2.0
           pytest --color=yes --tb=short .github
       - name: JavaScript tests
         run: |
-          node --test '.github/scripts/**/*.test.js'
           npm ci --prefix .github/actions/codeowners-slack-mentions
-          npm test --prefix .github/actions/codeowners-slack-mentions
+          node --test '.github/**/*.test.js' '.github/**/*.test.mjs'
 
   lint:
     name: Lint changed workflows
@@ -52,34 +51,42 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          fetch-depth: 2
-      # Only changed files, because older workflows still have findings. ShellCheck is off
-      # for the same reason. The merge commit of a pull request has the base as first parent.
-      - name: Find changed workflow files
+      # actionlint checks whole changed workflow files. ShellCheck is off, because older
+      # workflows still have findings. The pin check reads only the added lines, so that an
+      # edit does not force a repin of the whole file.
+      - name: Find changed files
         id: changed
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          base=$(git rev-parse HEAD^1)
+          git fetch --depth=1 origin "$BASE_SHA"
           {
-            echo 'files<<EOF'
-            git diff --name-only --diff-filter=d "$base" HEAD -- \
-              '.github/workflows/*.yml' '.github/workflows/*.yaml' '.github/actions/*/action.yml'
+            echo 'workflows<<EOF'
+            git diff --name-only --diff-filter=d "$BASE_SHA" HEAD -- '.github/workflows/*.yml' '.github/workflows/*.yaml'
+            echo EOF
+            echo 'actions<<EOF'
+            git diff --name-only --diff-filter=d "$BASE_SHA" HEAD -- '.github/actions/*/action.yml' '.github/actions/*/action.yaml'
             echo EOF
           } >> "$GITHUB_OUTPUT"
       - name: Install actionlint
-        if: steps.changed.outputs.files != ''
+        if: steps.changed.outputs.workflows != ''
         run: |
           bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/914e7df21a07ef503a81201c76d2b11c789d3fca/scripts/download-actionlint.bash) 1.7.12
       - name: actionlint
-        if: steps.changed.outputs.files != ''
+        if: steps.changed.outputs.workflows != ''
         env:
-          FILES: ${{ steps.changed.outputs.files }}
+          FILES: ${{ steps.changed.outputs.workflows }}
         run: |
           mapfile -t files <<< "$FILES"
           ./actionlint -color -shellcheck= -pyflakes= "${files[@]}"
       - name: Actions are pinned to a commit SHA
-        if: steps.changed.outputs.files != ''
         env:
-          FILES: ${{ steps.changed.outputs.files }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          WORKFLOWS: ${{ steps.changed.outputs.workflows }}
+          ACTIONS: ${{ steps.changed.outputs.actions }}
         run: |
-          mapfile -t files <<< "$FILES"
-          python3 .github/scripts/workflow-lint/check_pinned_actions.py "${files[@]}"
+          mapfile -t files < <(printf '%s\n%s\n' "$WORKFLOWS" "$ACTIONS" | grep -v '^$' || true)
+          [ "${#files[@]}" -gt 0 ] || exit 0
+          git diff -U0 --no-color "$BASE_SHA" HEAD -- "${files[@]}" \
+            | { grep -E '^\+[^+]' || true; } | sed 's/^+//' \
+            | python3 .github/scripts/workflow-lint/check_pinned_actions.py -

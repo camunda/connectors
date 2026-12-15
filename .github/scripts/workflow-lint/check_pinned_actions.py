@@ -1,4 +1,6 @@
-"""Fails when a workflow or action file uses an external action that is not pinned to a commit SHA."""
+"""Fails when a workflow or action file uses an external action that is not pinned to a commit SHA.
+
+Pass file paths, or `-` to read text from stdin."""
 import re
 import sys
 
@@ -23,7 +25,7 @@ def unpinned(text):
 def main(paths):
     failed = False
     for path in paths:
-        with open(path, encoding="utf-8") as handle:
+        with (sys.stdin if path == "-" else open(path, encoding="utf-8")) as handle:
             for number, ref in unpinned(handle.read()):
                 print(f"{path}:{number}: {ref} is not pinned to a full commit SHA")
                 failed = True
