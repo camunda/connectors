@@ -13,7 +13,6 @@ import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.ClientOptions;
 import com.anthropic.core.http.Interceptor;
-import com.anthropic.core.http.ProxyAuthenticator;
 import com.anthropic.foundry.backends.FoundryBackend;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModelConfiguration;
@@ -119,7 +118,7 @@ public class AnthropicChatModelFactory implements ChatModelFactory {
         .ifPresent(p -> {
           builder.proxy(p.proxy());
           if (p.hasCredentials()) {
-            builder.proxyAuthenticator(ProxyAuthenticator.basic(p.username(), p.password()));
+            builder.proxyAuthenticator(new AnthropicProxyAuthenticator(p));
           }
         });
     return builder.build();

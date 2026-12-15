@@ -14,6 +14,7 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport.OkHttpProxy;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkProxyAuthenticator;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkProxySelector;
@@ -28,10 +29,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -207,6 +211,24 @@ class AgenticAiHttpProxySupportTest {
     assertThat(okHttpProxy.hasCredentials()).isTrue();
     assertThat(okHttpProxy.username()).isEqualTo("user");
     assertThat(okHttpProxy.password()).isEqualTo("pass");
+  }
+
+  @Test
+  void okHttpProxyDerivesProxyWithoutCredentialsWhenThePasswordIsMissing() {
+    var proxyConfig = testProxyConfiguration("proxy.example.com", 8080, "user", null);
+    var httpProxySupport = new AgenticAiHttpProxySupport(proxyConfig);
+
+    var okHttpProxy = httpProxySupport.okHttpProxy(HTTPS_TARGET).orElseThrow();
+
+    assertThat(okHttpProxy.hasCredentials()).isFalse();
+    assertThat(okHttpProxy.username()).isNull();
+    assertThat(okHttpProxy.password()).isNull();
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  void okHttpProxyHasNoCredentialsWithoutAPassword(@Nullable String password) {
+    assertThat(new OkHttpProxy(Proxy.NO_PROXY, "user", password).hasCredentials()).isFalse();
   }
 
   @Test
