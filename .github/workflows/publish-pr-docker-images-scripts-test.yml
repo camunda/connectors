@@ -1,7 +1,7 @@
 # description: Unit tests for the base-branch resolver used by PUBLISH_PR_DOCKER_IMAGES.yml. It
 # gates which branch's Dockerfiles get built and pushed, and nothing else in CI executes it.
 # type: CI
-# owner: @camunda/agentic-ai
+# owner: @camunda/connectors-core
 ---
 name: Publish PR Docker images scripts test
 
