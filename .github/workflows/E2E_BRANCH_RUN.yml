@@ -416,7 +416,7 @@ jobs:
 
       - name: Publish Test Report
         if: always()
-        uses: scacap/action-surefire-report@v1
+        uses: scacap/action-surefire-report@c38a2d74b9840ae8950a4387ae02b637421d0f39 # v1.13.0
         with:
           check_name: Tests (${{ inputs.branch }} / ${{ matrix.entry.module }})
 
@@ -515,7 +515,7 @@ jobs:
       - name: Derive Slack mentions from CODEOWNERS
         id: mentions
         continue-on-error: true
-        uses: camunda/connectors/.github/actions/codeowners-slack-mentions@main
+        uses: camunda/connectors/.github/actions/codeowners-slack-mentions@82a9cdf82be63d3f059efa434c310ada54a08095 # main
         with:
           paths: ${{ steps.modules.outputs.module_paths }}
           team-slack-map: |

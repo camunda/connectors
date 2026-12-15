@@ -18,7 +18,9 @@ package io.camunda.connector.http.client.authentication;
 
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.client.HttpClient;
+import io.camunda.connector.http.client.mapper.StreamingHttpResponse;
 import io.camunda.connector.http.client.model.auth.OAuthAuthentication;
+import org.apache.hc.core5.io.Closer;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -26,6 +28,8 @@ import org.jspecify.annotations.Nullable;
  * Backed by the same {@link OAuthService} and {@link OAuthTokenCache} the HTTP connector uses.
  */
 public class OAuthClientCredentialsTokenResolver {
+
+  private static final String TOKEN_ERROR = "OAUTH_TOKEN_ERROR";
 
   private final OAuthService oAuthService;
   private final OAuthTokenCache oAuthTokenCache;
@@ -60,20 +64,36 @@ public class OAuthClientCredentialsTokenResolver {
 
   private TokenResponse fetchToken(OAuthAuthentication authentication) {
     final var request = oAuthService.createOAuthRequestFrom(authentication);
+    final StreamingHttpResponse response;
     try {
-      final var response =
-          httpClient.execute(request, oAuthService::extractTokenFromResponse).entity();
-      if (response.accessToken() == null || response.accessToken().isBlank()) {
-        throw new ConnectorException(
-            "OAUTH_TOKEN_ERROR", "OAuth token response contains a blank access_token");
-      }
-      return response;
+      // Avoid the generic response handler, which exposes remote response details on failures.
+      response = httpClient.executeStreaming(request);
     } catch (ConnectorException e) {
       throw new ConnectorException(
-          e.getErrorCode(),
-          "OAuth client-credentials authentication failed: " + e.getMessage(),
-          e,
-          e.getErrorVariables());
+          e.getErrorCode(), "OAuth client-credentials token request failed: " + e.getMessage(), e);
+    }
+
+    try {
+      final int status = response.status();
+      if (status < 200 || status >= 300) {
+        throw new ConnectorException(
+            Integer.toString(status), "OAuth token endpoint returned HTTP " + status);
+      }
+      final TokenResponse token;
+      try {
+        token = oAuthService.extractTokenFromResponse(response);
+      } catch (RuntimeException e) {
+        // Parser exceptions can quote the response body, so the cause is dropped.
+        throw new ConnectorException(
+            TOKEN_ERROR, "OAuth token endpoint did not return a valid token response");
+      }
+      if (token.accessToken() == null || token.accessToken().isBlank()) {
+        throw new ConnectorException(
+            TOKEN_ERROR, "OAuth token response contains a blank access_token");
+      }
+      return token;
+    } finally {
+      Closer.closeQuietly(response.body());
     }
   }
 }

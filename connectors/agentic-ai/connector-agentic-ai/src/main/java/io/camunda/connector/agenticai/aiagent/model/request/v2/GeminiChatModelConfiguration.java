@@ -14,6 +14,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import io.camunda.connector.agenticai.aiagent.model.request.v1.shared.GoogleCloudRegion;
 import io.camunda.connector.agenticai.aiagent.model.request.v1.shared.HttpUrl;
 import io.camunda.connector.agenticai.aiagent.model.request.v1.shared.TimeoutConfiguration;
 import io.camunda.connector.agenticai.aiagent.util.ConnectorUtils;
@@ -141,13 +142,20 @@ public record GeminiChatModelConfiguration(@Valid @NotNull GeminiConnection goog
                   constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
               String projectId,
           @NotBlank
+              @GoogleCloudRegion
               @TemplateProperty(
                   group = "provider",
                   label = "Region",
                   description = "Specify the region where AI inference should take place",
                   type = TemplateProperty.PropertyType.String,
                   feel = FeelMode.optional,
-                  constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
+                  constraints =
+                      @TemplateProperty.PropertyConstraints(
+                          notEmpty = true,
+                          pattern =
+                              @TemplateProperty.Pattern(
+                                  value = GoogleCloudRegion.TEMPLATE_PATTERN,
+                                  message = GoogleCloudRegion.TEMPLATE_MESSAGE)))
               String region,
           // Hidden: never shown in the modeler. Exists solely so e2e tests can point the client
           // at a local WireMock server via HttpOptions.baseUrl(); real deployments never set it.

@@ -431,6 +431,10 @@ Jackson polymorphic on `type` property:
 `McpClientHeadersSupplierFactory` builds a composite `Supplier<Map<String, String>>` merging static headers with auth
 headers (uses `OAuthService` + `CustomApacheHttpClient` for OAuth).
 
+When the OAuth token endpoint rejects the request, `OAuthHeadersSupplier` reports only the HTTP status. The response
+body and headers aren't included in the connector error message or error variables. Check the identity provider's logs
+for rejection details.
+
 ---
 
 <a id="12-filtering"></a>

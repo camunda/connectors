@@ -16,13 +16,14 @@ the new version to find the rest.
 
 Summary of what changes for a custom extension. Details follow in the linked sections.
 
-| Area                                                                              | Affects                                            |
-| --------------------------------------------------------------------------------- | -------------------------------------------------- |
-| [Conversation storage SPI](#conversation-storage-spi-redesign)                    | Custom `ConversationStore` implementations         |
-| [Chat model SPI](#chat-model-spi)                                                 | Custom model integrations (`AiFrameworkAdapter`, LangChain4j `ChatModelFactory`) |
-| [Moved and removed classes](#moved-and-removed-classes)                           | Any code importing the module's model or utility classes |
-| [Persisted data and message model](#persisted-data-and-message-model)             | Code reading stored messages, message metadata, or agent context |
-| [Job types and element templates](#job-types-and-element-templates)               | Hybrid setups overriding job worker types          |
+| Area                                                                  | Affects                                                                          |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [Conversation storage SPI](#conversation-storage-spi-redesign)        | Custom `ConversationStore` implementations                                       |
+| [Chat model SPI](#chat-model-spi)                                     | Custom model integrations (`AiFrameworkAdapter`, LangChain4j `ChatModelFactory`) |
+| [Moved and removed classes](#moved-and-removed-classes)               | Any code importing the module's model or utility classes                         |
+| [Persisted data and message model](#persisted-data-and-message-model) | Code reading stored messages, message metadata, or agent context                 |
+| [Job types and element templates](#job-types-and-element-templates)   | Hybrid setups overriding job worker types                                        |
+| [OAuth token errors](#oauth-token-errors-810-patch-release)           | MCP clients and model providers                                                  |
 
 Application-level changes when upgrading the host project:
 
@@ -185,3 +186,10 @@ functions that return SDK `ConnectorResponse` types.
 - Use only the `v2` hybrid element templates for new custom runtimes:
   [AI Agent Task](../connector-agentic-ai/element-templates/hybrid/agenticai-ai-agent-task.v2-hybrid.json) and
   [AI Agent Sub-process](../connector-agentic-ai/element-templates/hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json).
+
+### OAuth token errors (8.10 patch release)
+
+An 8.10 patch release with this fix changes OAuth client-credentials failures from the token endpoint. The connector
+error retains the HTTP status as its error code but no longer includes the response body or headers in its message or
+error variables. MCP clients and model providers that read those details should instead check the identity provider's
+logs.

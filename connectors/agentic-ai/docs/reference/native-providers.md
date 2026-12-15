@@ -26,6 +26,12 @@ them separately, and some leave thinking tokens out of the output count. Each pr
 has a **Token usage** table that shows which provider fields each bucket is computed from, and what
 those fields contain.
 
+## Redirects
+
+The Anthropic, OpenAI, Gemini and Mistral clients do not follow HTTP redirects. A redirect response
+fails the model call. The access token request of a Gemini service account key does not follow
+redirects either.
+
 ## Anthropic
 
 One wire format (the Messages API), so a single backend axis covers everything: `AnthropicBackend`
@@ -451,6 +457,12 @@ Gemini has no context-window-specific error signal, unlike OpenAI's `BadRequestE
 Vertex AI backends) to throw `ContextWindowExceededException` instead of the generic
 `ERROR_CODE_FAILED_MODEL_CALL` — message-matching is inherently brittle against upstream wording
 changes, but the SDK exposes no more reliable signal for this condition.
+
+### Proxy for the Vertex AI token request
+
+The token request of a service account key goes through `GoogleAuthHttpProxySupport`. It uses the connector
+proxy of the scheme, with the configured credentials, and the JVM proxy settings for a scheme without one.
+Application default credentials do not use the connector proxy. They honor only the JVM proxy settings.
 
 ### Timeout and retry
 

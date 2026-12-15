@@ -114,6 +114,7 @@ public class MistralChatModelFactory implements ChatModelFactory {
     }
 
     builder.timeout(timeout);
+    builder.followRedirects(false);
 
     httpProxySupport
         .okHttpProxy(URI.create(configuredEndpoint(backend)))
