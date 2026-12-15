@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collector;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A value that is one of two things: a {@link Left} or a {@link Right}. By convention a right holds
@@ -44,15 +45,15 @@ import java.util.stream.Collector;
  * @param <L> the type of the left (failure) value
  * @param <R> the type of the right (success) value
  */
-public sealed interface Either<L, R> {
+public sealed interface Either<L extends @Nullable Object, R extends @Nullable Object> {
 
   /** Returns a right holding the given value. */
-  static <L, R> Either<L, R> right(R value) {
+  static <L extends @Nullable Object, R extends @Nullable Object> Either<L, R> right(R value) {
     return new Right<>(value);
   }
 
   /** Returns a left holding the given value. */
-  static <L, R> Either<L, R> left(L value) {
+  static <L extends @Nullable Object, R extends @Nullable Object> Either<L, R> left(L value) {
     return new Left<>(value);
   }
 
@@ -65,7 +66,7 @@ public sealed interface Either<L, R> {
    * }</pre>
    */
   @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
-  static <R> EitherOptional<R> ofOptional(Optional<R> optional) {
+  static <R extends @Nullable Object> EitherOptional<R> ofOptional(Optional<R> optional) {
     return new EitherOptional<>(optional);
   }
 
@@ -73,7 +74,8 @@ public sealed interface Either<L, R> {
    * Collects a stream of eithers into one: a right of every right value when there is no left, or a
    * left of every left value as soon as there is at least one.
    */
-  static <L, R> Collector<Either<L, R>, ?, Either<List<L>, List<R>>> collector() {
+  static <L extends @Nullable Object, R extends @Nullable Object>
+      Collector<Either<L, R>, ?, Either<List<L>, List<R>>> collector() {
     return Collector.<Either<L, R>, EitherAccumulator<L, R>, Either<List<L>, List<R>>>of(
         EitherAccumulator::new,
         EitherAccumulator::add,
@@ -85,7 +87,8 @@ public sealed interface Either<L, R> {
    * Collects a stream of eithers into one: a right of every right value when there is no left, or
    * the first left encountered otherwise.
    */
-  static <L, R> Collector<Either<L, R>, ?, Either<L, List<R>>> collectorFoldingLeft() {
+  static <L extends @Nullable Object, R extends @Nullable Object>
+      Collector<Either<L, R>, ?, Either<L, List<R>>> collectorFoldingLeft() {
     return Collector.<Either<L, R>, EitherAccumulator<L, R>, Either<L, List<R>>>of(
         EitherAccumulator::new,
         EitherAccumulator::add,
@@ -115,16 +118,17 @@ public sealed interface Either<L, R> {
   L getLeft();
 
   /** Applies {@code mapper} to a right value; a left is returned as is. */
-  <T> Either<L, T> map(Function<? super R, ? extends T> mapper);
+  <T extends @Nullable Object> Either<L, T> map(Function<? super R, ? extends T> mapper);
 
   /** Applies {@code mapper} to a left value; a right is returned as is. */
-  <T> Either<T, R> mapLeft(Function<? super L, ? extends T> mapper);
+  <T extends @Nullable Object> Either<T, R> mapLeft(Function<? super L, ? extends T> mapper);
 
   /**
    * Replaces a right with the either {@code mapper} returns for its value, which can be a left; a
    * left is returned as is.
    */
-  <T> Either<L, T> flatMap(Function<? super R, ? extends Either<L, T>> mapper);
+  <T extends @Nullable Object> Either<L, T> flatMap(
+      Function<? super R, ? extends Either<L, T>> mapper);
 
   /** Runs {@code action} on a right value, then returns this either unchanged, for chaining. */
   Either<L, R> thenDo(Consumer<R> action);
@@ -139,9 +143,11 @@ public sealed interface Either<L, R> {
   void ifRightOrLeft(Consumer<R> rightAction, Consumer<L> leftAction);
 
   /** Turns either side into one value: {@code leftFn} for a left, {@code rightFn} for a right. */
-  <T> T fold(Function<? super L, ? extends T> leftFn, Function<? super R, ? extends T> rightFn);
+  <T extends @Nullable Object> T fold(
+      Function<? super L, ? extends T> leftFn, Function<? super R, ? extends T> rightFn);
 
-  record Right<L, R>(R value) implements Either<L, R> {
+  record Right<L extends @Nullable Object, R extends @Nullable Object>(R value)
+      implements Either<L, R> {
 
     @Override
     public boolean isRight() {
@@ -169,17 +175,19 @@ public sealed interface Either<L, R> {
     }
 
     @Override
-    public <T> Either<L, T> map(Function<? super R, ? extends T> mapper) {
+    public <T extends @Nullable Object> Either<L, T> map(Function<? super R, ? extends T> mapper) {
       return new Right<>(mapper.apply(value));
     }
 
     @Override
-    public <T> Either<T, R> mapLeft(Function<? super L, ? extends T> mapper) {
+    public <T extends @Nullable Object> Either<T, R> mapLeft(
+        Function<? super L, ? extends T> mapper) {
       return new Right<>(value);
     }
 
     @Override
-    public <T> Either<L, T> flatMap(Function<? super R, ? extends Either<L, T>> mapper) {
+    public <T extends @Nullable Object> Either<L, T> flatMap(
+        Function<? super R, ? extends Either<L, T>> mapper) {
       return mapper.apply(value);
     }
 
@@ -203,13 +211,14 @@ public sealed interface Either<L, R> {
     }
 
     @Override
-    public <T> T fold(
+    public <T extends @Nullable Object> T fold(
         Function<? super L, ? extends T> leftFn, Function<? super R, ? extends T> rightFn) {
       return rightFn.apply(value);
     }
   }
 
-  record Left<L, R>(L value) implements Either<L, R> {
+  record Left<L extends @Nullable Object, R extends @Nullable Object>(L value)
+      implements Either<L, R> {
 
     @Override
     public boolean isRight() {
@@ -237,17 +246,19 @@ public sealed interface Either<L, R> {
     }
 
     @Override
-    public <T> Either<L, T> map(Function<? super R, ? extends T> mapper) {
+    public <T extends @Nullable Object> Either<L, T> map(Function<? super R, ? extends T> mapper) {
       return new Left<>(value);
     }
 
     @Override
-    public <T> Either<T, R> mapLeft(Function<? super L, ? extends T> mapper) {
+    public <T extends @Nullable Object> Either<T, R> mapLeft(
+        Function<? super L, ? extends T> mapper) {
       return new Left<>(mapper.apply(value));
     }
 
     @Override
-    public <T> Either<L, T> flatMap(Function<? super R, ? extends Either<L, T>> mapper) {
+    public <T extends @Nullable Object> Either<L, T> flatMap(
+        Function<? super R, ? extends Either<L, T>> mapper) {
       return new Left<>(value);
     }
 
@@ -270,7 +281,7 @@ public sealed interface Either<L, R> {
     }
 
     @Override
-    public <T> T fold(
+    public <T extends @Nullable Object> T fold(
         Function<? super L, ? extends T> leftFn, Function<? super R, ? extends T> rightFn) {
       return leftFn.apply(value);
     }
@@ -278,17 +289,17 @@ public sealed interface Either<L, R> {
 
   /** The intermediate step of {@link Either#ofOptional(Optional)}. */
   @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
-  record EitherOptional<R>(Optional<R> optional) {
+  record EitherOptional<R extends @Nullable Object>(Optional<R> optional) {
 
     /** Returns a right of the optional's value if present, otherwise a left of {@code left}. */
-    public <L> Either<L, R> orElse(L left) {
+    public <L extends @Nullable Object> Either<L, R> orElse(L left) {
       return optional.<Either<L, R>>map(Either::right).orElseGet(() -> Either.left(left));
     }
   }
 }
 
 /** Mutable container {@link Either}'s collectors fill. */
-final class EitherAccumulator<L, R> {
+final class EitherAccumulator<L extends @Nullable Object, R extends @Nullable Object> {
   final List<L> lefts = new ArrayList<>();
   final List<R> rights = new ArrayList<>();
 
