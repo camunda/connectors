@@ -127,7 +127,7 @@ development tool deviates from.
 | Error codes | [`error-codes.md`](connector-aiagent/docs/error-codes.md) |
 | Spring auto-configuration, feature toggles, config defaults | [`spring-auto-configuration.md`](docs/architecture/spring-auto-configuration.md) |
 | Process instance migration (what's allowed / blocked) | [`process-instance-migration.md`](connector-aiagent/docs/process-instance-migration.md) |
-| Agent documents: registry, handles, expansion for the model, only Camunda documents, references per agent (`data.documents.references`, the `documents` agent instance feature), user prompt delivery (`reference` or `content`, `data.documents.userPromptDelivery`), returning (`c8__return_document`, `responseDocuments`) and loading (`c8__load_document`) documents | [`extension-points.md`](docs/architecture/extension-points.md#document-extraction-from-tool-call-results), [`data-model.md`](aiagent-model/docs/data-model.md), [`response-handling.md`](connector-aiagent/docs/response-handling.md#agentresponsehandlerimpl), [ADR 018](docs/adr/018-document-flow.md#document-references-per-agent), [ADR 022](docs/adr/022-stored-form-of-documents.md) |
+| Agent documents: registry, handles, expansion for the model, only Camunda documents, references per agent (`data.documents.references`, hidden and `true` in the v2 templates, the `documents` agent instance feature), user prompt delivery (`reference` or `content`, `data.documents.userPromptDelivery`), returning (`c8__return_document`, `responseDocuments`) and loading (`c8__load_document`) documents | [`extension-points.md`](docs/architecture/extension-points.md#document-extraction-from-tool-call-results), [`data-model.md`](aiagent-model/docs/data-model.md), [`response-handling.md`](connector-aiagent/docs/response-handling.md#agentresponsehandlerimpl), [ADR 018](docs/adr/018-document-flow.md#document-references-per-agent), [ADR 022](docs/adr/022-stored-form-of-documents.md), [ADR 024](docs/adr/024-document-references-by-default.md) |
 | Document parameters of tools (`fromAi` type `document`, resolution, rejection) | [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [`extension-points.md`](docs/architecture/extension-points.md#documents-and-gateway-tools), [ADR 018](docs/adr/018-document-flow.md) |
 | MCP integration | [`mcp-gateway-tool.md`](aiagent-mcp-integration/docs/mcp-gateway-tool.md), [`mcp-client.md`](connector-mcp/docs/mcp-client.md) |
 | A2A integration | [`a2a-gateway-tool.md`](aiagent-a2a-integration/docs/a2a-gateway-tool.md), [`a2a-client.md`](connector-a2a/docs/a2a-client.md) |
@@ -211,8 +211,11 @@ High-frequency traps (detail behind each link):
   [ADR 018](docs/adr/018-document-flow.md), [ADR 021](docs/adr/021-document-handling-per-agent-instance.md).
 - **Tool calls are admitted once, for every agent instance**: `ToolCallAdmission` sets `ToolCall.kind` and
   `ToolCall.rejection`; nothing computes them again, every conversation store keeps both, and a rejected call is never
-  executed. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
-  [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [ADR 016](docs/adr/016-runtime-tools.md).
+  executed. A `ChatModel` can set `ToolCall.rejection` for argument text that is not a JSON object, and the admission
+  keeps it for an offered tool. [`agentic-loop.md`](docs/architecture/agentic-loop.md#what-happens-when-tools-complete),
+  [`chat-model-spi.md`](aiagent-api/docs/chat-model-spi.md#tool-call-arguments),
+  [`document-parameters.md`](connector-aiagent/docs/document-parameters.md), [ADR 016](docs/adr/016-runtime-tools.md),
+  [ADR 028](docs/adr/028-argument-syntax-check-by-the-chat-model.md).
 - **Documents are persisted as markers and expanded for the model**: an instance that tracks its documents stores each
   document as an `AgentDocumentMarker` inside object content, written once when the item arrives
   (`DocumentMarkerCodec.mark`), and accepts only Camunda documents, checked in one step (`AgentDocument.ingest`).

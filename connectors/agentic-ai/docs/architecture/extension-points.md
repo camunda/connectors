@@ -147,6 +147,12 @@ they are. `transformToolCalls()` receives the Camunda document references in pla
 document value gets an error result and never reaches the handler. The MCP and A2A handlers declare no document
 parameters: the remote side defines their schemas.
 
+The agent checks the arguments of every call of a gateway tool against the input schema of its definition, before
+`transformToolCalls()`. A call that breaks the schema gets an error result and never reaches the handler, and a handler
+cannot skip the check. The input schemas in the definitions that `handleToolDiscoveryResults` returns must compile: no
+`$ref` to a resource outside the schema, a known `$schema`, a `pattern` that the Java regular expression engine
+accepts, and no `$ref` that refers to the schema itself without descending into the arguments. Otherwise the job fails with `TOOL_INPUT_SCHEMA_INVALID` when the model calls the tool.
+
 ### Document Extraction from Tool Call Results
 
 Tool call results may contain Camunda `Document` instances — at the root, nested in maps/lists, or
@@ -227,11 +233,13 @@ already used replaces its selection. The selections stay for the lifetime of the
 shows them as `agent.responseDocuments.<key>.document`.
 
 Every agent instance with the `documents` feature offers `c8__load_document` and `c8__return_document`. The
-checkbox *Use document references* (`data.documents.references`, v2 templates, on by default) decides the feature of a new
-instance: with it off, the instance has neither tool ([ADR 018](../adr/018-document-flow.md#document-references-per-agent)).
+hidden property `data.documents.references` (`=true` in the v2 templates, set by the template and not visible in the
+Modeler) decides the feature of a new instance: with it off, the instance has neither tool. Only a custom element template
+turns it off, and a missing value is off ([ADR 018](../adr/018-document-flow.md#document-references-per-agent),
+[ADR 024](../adr/024-document-references-by-default.md)).
 
-**The user prompt.** The documents of the user prompt are references with the delivery of the dropdown *User prompt
-delivery* (`data.documents.userPromptDelivery`, [ADR 018](../adr/018-document-flow.md#delivery-reference-by-default-content-by-request-or-opt-in)).
+**The user prompt.** The documents of the user prompt are references with the delivery of the dropdown *Document delivery*
+in the User prompt group (`data.documents.userPromptDelivery`, [ADR 018](../adr/018-document-flow.md#delivery-reference-by-default-content-by-request-or-opt-in)).
 With the delivery `content` the content of every document goes out with the prompt, with no size limit and no type
 check, and a document the provider cannot read fails the model call. Documents of events stay references, and so do
 those of the MCP and A2A gateway tools.
@@ -264,12 +272,12 @@ instance no feature) keeps the document handling of Camunda 8.10:
   and `name` for an external document) and the `DocumentContent`, as in ADR-004. Nothing is registered.
 - `documents` and `responseDocuments` stay empty and the response has no `responseDocuments`; the expander expands nothing, and a `Document` in a tool result renders as its reference JSON.
 - Without the `runtimeTools` feature there are no runtime tools (`c8__load_document` and `c8__return_document` included), no mixed-batch handling and no tool name check ([Add a runtime tool](#add-a-runtime-tool)).
-- With the `runtimeTools` feature (a new instance with *Use document references* cleared), the built-in document tools are not enabled; other runtime tools are offered when they are enabled.
+- With the `runtimeTools` feature (a new instance with document references off), the built-in document tools are not enabled; other runtime tools are offered when they are enabled.
 - No tool takes a document: a tool of the process with the type `document` fails the job with
   `DOCUMENT_PARAMETER_NOT_SUPPORTED` when the tools of a job are assembled, before the model is called, and so does an
   enabled runtime tool with a document parameter (`DocumentHandling.requireSupportedDocumentParameters`). An instance
   keeps its features, so
-  selecting *Use document references* helps only new instances; a running instance needs a process version without the type `document`
+  turning document references on helps only new instances; a running instance needs a process version without the type `document`
   ([Document parameters](../../connector-aiagent/docs/document-parameters.md)).
 - The history reports the messages as stored.
 
@@ -440,7 +448,10 @@ module of the AI Agent is a small example.
 - *Failures.* A call of a tool that is not offered in the job is rejected and gets the error result "does not exist" from the
   agent; it never reaches the tool, also when a tool of that name is enabled later. A call of a tool that is no longer
   enabled when it is executed ("is not available"), a `RuntimeToolException` and `RuntimeToolResult.error` give an error
-  result the model reads. The agent flags the result of a rejected call and each of these error results as a tool call
+  result the model reads. A call whose arguments break the input schema of the tool is rejected the same way and never
+  reaches the tool, so `call` can rely on the schema (`format` is not checked). The input schema must compile: no `$ref`
+  to a resource outside the schema, a known `$schema`, a `pattern` that the Java regular expression engine accepts,
+  and no `$ref` that refers to the schema itself without descending into the arguments. Otherwise the job fails with `TOOL_INPUT_SCHEMA_INVALID` when the model calls the tool. The agent flags the result of a rejected call and each of these error results as a tool call
   error ([ADR 023](../adr/023-flag-failed-tool-call-results.md)).
 
 **Document parameters.** A parameter that carries a document is declared with `AgentDocumentHandle.schema(...)`. The agent

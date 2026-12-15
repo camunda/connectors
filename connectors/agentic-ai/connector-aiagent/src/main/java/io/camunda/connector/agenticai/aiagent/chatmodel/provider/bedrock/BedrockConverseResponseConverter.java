@@ -15,6 +15,7 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContextWindowExceededException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.GuardrailInterventionException;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.ToolCallArguments;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
@@ -160,16 +161,27 @@ public class BedrockConverseResponseConverter {
    *
    * <p>{@link ToolCall#metadata()} is populated from {@link ToolUseBlock}'s unmapped fields, most
    * notably {@code type}, which Converse's server-tool-use feature sets.
+   *
+   * <p>An {@code input} that is a string is the JSON text of the arguments, which {@link
+   * BedrockConverseStreamAssembler} gives for any streamed input that is not blank. {@link
+   * ToolCallArguments#toolCallWithDecimalNumbers} reads it, so a text that is not one JSON object
+   * gives a rejected call. The arguments of either kind of {@code input} hold numbers as {@link
+   * java.math.BigDecimal} and have no entry keyed by the empty string.
    */
   private ToolCall toToolCall(ToolUseBlock toolUse) {
     // Captured once and reused for both arguments and residual metadata below, rather than each
     // independently walking the same ToolUseBlock's sdkFields() via
     // BedrockConverseSdkPojoCodec.capture().
     final Map<String, Object> captured = BedrockConverseSdkPojoCodec.capture(toolUse);
-    final Map<String, Object> arguments = toolUseArguments(captured);
     final Map<String, Object> metadata =
         residualMetadataFromCapture(captured, "toolUseId", "name", "input");
-    return new ToolCall(toolUse.toolUseId(), toolUse.name(), arguments, metadata);
+    if (captured.get("input") instanceof String argumentsJson) {
+      final ToolCall call =
+          ToolCallArguments.toolCallWithDecimalNumbers(
+              toolUse.toolUseId(), toolUse.name(), argumentsJson);
+      return call.withArguments(withoutEmptyKey(call.arguments())).withMetadata(metadata);
+    }
+    return new ToolCall(toolUse.toolUseId(), toolUse.name(), toolUseArguments(captured), metadata);
   }
 
   /**
@@ -178,26 +190,32 @@ public class BedrockConverseResponseConverter {
    * {@code Document}) to the domain {@code arguments} map. Numbers survive round-trip precision
    * because the capture already used {@link java.math.BigDecimal} as the plain-Java stand-in for a
    * Document number (see {@link BedrockConverseSdkPojoCodec} for why).
-   *
-   * <p>An entry keyed by the empty string is dropped: some models (observed with gpt-oss on
-   * Bedrock) emit one for a tool whose input schema declares no properties, instead of an empty
-   * object. Bedrock's own Converse API accepts that malformed shape as output but rejects it as
-   * input, so replaying it verbatim on the next request fails the whole call.
    */
   private Map<String, Object> toolUseArguments(Map<String, Object> captured) {
     final Object input = captured.get("input");
     if (input instanceof Map<?, ?> map) {
-      final Map<String, Object> arguments = new LinkedHashMap<>();
-      map.forEach((k, v) -> {
-        if (!String.valueOf(k).isEmpty()) {
-          arguments.put(String.valueOf(k), v);
-        }
-      });
-      return arguments;
+      return withoutEmptyKey(map);
     }
     // Converse always supplies a Document for `input` (an empty object for a no-argument tool
     // call), so this is defensive rather than a case reachable through the real API.
     return Map.of();
+  }
+
+  /**
+   * The entries of {@code arguments} without the one keyed by the empty string: some models
+   * (observed with gpt-oss on Bedrock) emit one for a tool whose input schema declares no
+   * properties, instead of an empty object. Bedrock's own Converse API accepts that malformed shape
+   * as output but rejects it as input, so replaying it verbatim on the next request fails the whole
+   * call.
+   */
+  private Map<String, Object> withoutEmptyKey(Map<?, ?> arguments) {
+    final Map<String, Object> kept = new LinkedHashMap<>();
+    arguments.forEach((k, v) -> {
+      if (!String.valueOf(k).isEmpty()) {
+        kept.put(String.valueOf(k), v);
+      }
+    });
+    return kept;
   }
 
   /**
