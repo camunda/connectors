@@ -36,7 +36,7 @@ import org.jspecify.annotations.Nullable;
  * scheme and without {@code http.nonProxyHosts}. Otherwise the default {@link
  * java.net.ProxySelector} of the JVM selects the proxy.
  */
-final class NoRedirectHttpTransportFactory implements HttpTransportFactory {
+public final class NoRedirectHttpTransportFactory implements HttpTransportFactory {
 
   private static final String SHOULD_USE_PROXY_PROPERTY = "com.google.api.client.should_use_proxy";
 

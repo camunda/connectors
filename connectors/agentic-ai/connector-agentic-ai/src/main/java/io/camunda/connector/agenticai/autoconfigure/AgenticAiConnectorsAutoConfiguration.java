@@ -58,6 +58,7 @@ import io.camunda.connector.agenticai.aiagent.memory.conversation.document.Camun
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationStore;
 import io.camunda.connector.agenticai.aiagent.model.request.V1ToV2ProviderConfigurationMapper;
 import io.camunda.connector.agenticai.aiagent.model.request.V1ToV2ProviderConfigurationMapperImpl;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.systemprompt.SystemPromptComposer;
 import io.camunda.connector.agenticai.aiagent.systemprompt.SystemPromptComposerImpl;
 import io.camunda.connector.agenticai.aiagent.systemprompt.SystemPromptContributor;
@@ -116,6 +117,13 @@ public class AgenticAiConnectorsAutoConfiguration {
             : ProxyConfiguration.NONE;
 
     return new AgenticAiHttpProxySupport(proxyConfiguration);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  public GoogleAuthHttpProxySupport aiAgentGoogleAuthHttpProxySupport(
+      AgenticAiHttpProxySupport httpProxySupport) {
+    return new GoogleAuthHttpProxySupport(httpProxySupport.getProxyConfiguration());
   }
 
   @Bean
