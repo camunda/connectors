@@ -30,8 +30,6 @@ import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.genai.Client;
 import com.google.genai.types.ClientOptions;
 import com.google.genai.types.HttpOptions;
-import com.google.genai.types.ProxyOptions;
-import com.google.genai.types.ProxyType;
 import dev.langchain4j.model.anthropic.AnthropicChatModel;
 import dev.langchain4j.model.anthropic.AnthropicChatModel.AnthropicChatModelBuilder;
 import dev.langchain4j.model.azure.AzureOpenAiChatModel;
@@ -82,6 +80,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import okhttp3.OkHttpClient;
 import org.assertj.core.api.ThrowingConsumer;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -815,19 +814,19 @@ class ChatModelFactoryTest {
     }
 
     @Test
-    void appliesProxyOptionsWhenConfigured() {
-      final var proxyOptions =
-          ProxyOptions.builder().type(ProxyType.Known.HTTP).host("proxy.local").port(8080).build();
-      doReturn(Optional.of(proxyOptions))
+    void appliesCustomHttpClientWhenProxyConfigured() {
+      final var httpClient = new OkHttpClient();
+      doReturn(Optional.of(httpClient))
           .when(proxySupport)
-          .createGoogleGenAiProxyOptions(any(), any());
+          .createGoogleGenAiHttpClient(any(), any());
 
       testGoogleVertexAiChatModelBuilder(
           createProviderConfig(null, null, new ApplicationDefaultCredentialsAuthentication(), null),
           builders -> {
             verify(builders.clientBuilder).clientOptions(clientOptionsArgumentCaptor.capture());
-            assertThat(clientOptionsArgumentCaptor.getValue().proxyOptions())
-                .contains(proxyOptions);
+            assertThat(clientOptionsArgumentCaptor.getValue().customHttpClient())
+                .containsSame(httpClient);
+            assertThat(clientOptionsArgumentCaptor.getValue().proxyOptions()).isEmpty();
           });
     }
 
@@ -877,7 +876,7 @@ class ChatModelFactoryTest {
         assertThat(((CloseableChatModelDelegate) chatModel).resource()).isSameAs(client);
 
         verify(proxySupport)
-            .createGoogleGenAiProxyOptions(
+            .createGoogleGenAiHttpClient(
                 providerConfig.googleVertexAi().endpoint(),
                 providerConfig.googleVertexAi().region());
 

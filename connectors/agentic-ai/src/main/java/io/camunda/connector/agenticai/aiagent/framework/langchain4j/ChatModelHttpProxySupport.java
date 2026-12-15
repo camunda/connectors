@@ -8,12 +8,14 @@ package io.camunda.connector.agenticai.aiagent.framework.langchain4j;
 
 import com.azure.core.http.ProxyOptions;
 import dev.langchain4j.http.client.jdk.JdkHttpClientBuilder;
+import io.camunda.connector.agenticai.aiagent.proxy.OkHttpProxyAuthenticator;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
 import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.Authenticator;
 import java.net.CookieHandler;
 import java.net.InetSocketAddress;
+import java.net.Proxy;
 import java.net.ProxySelector;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -23,6 +25,7 @@ import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
+import okhttp3.OkHttpClient;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -232,14 +235,15 @@ public class ChatModelHttpProxySupport {
   }
 
   /**
-   * Unlike the AWS and Azure proxy paths above, {@code com.google.genai.types.ProxyOptions} has no
-   * bypass-list field, so the SDK itself cannot honor {@code CONNECTOR_HTTP_NON_PROXY_HOSTS}/{@code
-   * http.nonProxyHosts}. We resolve the actual target host - the custom {@code endpoint} if
-   * configured, otherwise the default Vertex AI host for the given region - and skip proxying
-   * entirely when it matches a configured non-proxy host pattern.
+   * Unlike the AWS and Azure proxy paths above, the Google GenAI SDK cannot honor {@code
+   * CONNECTOR_HTTP_NON_PROXY_HOSTS}/{@code http.nonProxyHosts} itself. We resolve the actual target
+   * host - the custom {@code endpoint} if configured, otherwise the default Vertex AI host for the
+   * given region - and skip proxying entirely when it matches a configured non-proxy host pattern.
+   *
+   * <p>The SDK's own proxy options install a proxy authenticator of the SDK, so we hand it a
+   * ready-made client that carries a {@link OkHttpProxyAuthenticator} instead.
    */
-  Optional<com.google.genai.types.ProxyOptions> createGoogleGenAiProxyOptions(
-      String endpoint, String region) {
+  Optional<OkHttpClient> createGoogleGenAiHttpClient(String endpoint, String region) {
     final var targetUri =
         Optional.ofNullable(endpoint)
             .filter(StringUtils::isNotBlank)
@@ -265,17 +269,24 @@ public class ChatModelHttpProxySupport {
               proxyDetails.host(),
               proxyDetails.port());
 
-          final var proxyOptionsBuilder =
-              com.google.genai.types.ProxyOptions.builder()
-                  .type(com.google.genai.types.ProxyType.Known.HTTP)
-                  .host(proxyDetails.host())
-                  .port(proxyDetails.port());
+          // Same timeouts as the SDK's own client: no connect, read or write timeout (OkHttp's
+          // default is 10 seconds each). The SDK sets HttpOptions.timeout as call timeout on top,
+          // which bounds the whole request, including connecting through the proxy.
+          final var clientBuilder =
+              new OkHttpClient.Builder()
+                  .proxy(
+                      new Proxy(
+                          Proxy.Type.HTTP,
+                          new InetSocketAddress(proxyDetails.host(), proxyDetails.port())))
+                  .connectTimeout(Duration.ZERO)
+                  .readTimeout(Duration.ZERO)
+                  .writeTimeout(Duration.ZERO);
 
           if (proxyDetails.hasCredentials()) {
-            proxyOptionsBuilder.username(proxyDetails.user()).password(proxyDetails.password());
+            clientBuilder.proxyAuthenticator(new OkHttpProxyAuthenticator(proxyDetails));
           }
 
-          return proxyOptionsBuilder.build();
+          return clientBuilder.build();
         });
   }
 
