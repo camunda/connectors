@@ -185,13 +185,13 @@ public class JobHandlerContext extends AbstractConnectorContext
     }
   }
 
-  /** Field names are separated by a comma, a list index is appended to the field before it. */
+  /** Field names are separated by a dot, a list index is appended to the field before it. */
   private static String describePath(List<JsonMappingException.Reference> path) {
     var description = new StringBuilder();
     for (var reference : path) {
       if (reference.getFieldName() != null) {
         if (!description.isEmpty()) {
-          description.append(", ");
+          description.append('.');
         }
         description.append(reference.getFieldName());
       } else if (reference.getIndex() >= 0) {

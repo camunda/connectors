@@ -385,7 +385,7 @@ class JobHandlerContextTest {
             ConnectorInputException.class, () -> jobHandlerContext.bindVariables(ListInput.class));
 
     assertThat(thrown.getMessage())
-        .isEqualTo("Json object contains an invalid field: items[1], flag. It Must be `boolean`");
+        .isEqualTo("Json object contains an invalid field: items[1].flag. It Must be `boolean`");
   }
 
   @Test
@@ -409,7 +409,7 @@ class JobHandlerContextTest {
             ConnectorInputException.class, () -> jobHandlerContext.bindVariables(ListInput.class));
 
     assertThat(thrown.getMessage())
-        .isEqualTo("Json object contains an invalid field: byName, a, count. It Must be `Integer`");
+        .isEqualTo("Json object contains an invalid field: byName.a.count. It Must be `Integer`");
   }
 
   @Test
