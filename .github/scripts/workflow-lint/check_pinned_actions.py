@@ -13,7 +13,7 @@ def unpinned(text):
     """Returns (line number, reference) for each external action without a full SHA pin."""
     found = []
     for number, line in enumerate(text.splitlines(), start=1):
-        code = line.split("#")[0].strip().removeprefix("- ")
+        code = line.split("#")[0].strip().removeprefix("-").strip()
         if not code.startswith("uses:"):
             continue
         ref = code.removeprefix("uses:").strip().strip("'\"")

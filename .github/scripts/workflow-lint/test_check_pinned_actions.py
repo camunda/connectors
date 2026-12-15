@@ -22,6 +22,9 @@ class UnpinnedTest(unittest.TestCase):
     def test_local_and_docker_pass(self):
         self.assertEqual(unpinned("- uses: ./.github/actions/foo\n- uses: docker://alpine:3"), [])
 
+    def test_extra_spaces_after_the_dash_are_checked(self):
+        self.assertEqual(unpinned("-   uses: actions/checkout@v4"), [(1, "actions/checkout@v4")])
+
     def test_quoted_reference_is_checked(self):
         self.assertEqual(len(unpinned("- uses: 'actions/checkout@v4'")), 1)
 
