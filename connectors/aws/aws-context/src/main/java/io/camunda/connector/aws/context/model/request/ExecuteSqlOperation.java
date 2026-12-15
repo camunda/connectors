@@ -11,6 +11,7 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
 import io.camunda.connector.generator.java.annotation.TemplateSubType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
@@ -34,9 +35,11 @@ public record ExecuteSqlOperation(
             id = "executeSql.statement",
             group = "executeSql",
             label = "SQL statement",
-            tooltip = "A read-only SQL statement. Results over 5 MiB are refused by AWS Context.",
+            tooltip =
+                "One read-only SELECT or WITH statement, without a trailing semicolon. Double-quote every identifier, because unquoted names are upper-cased, and name each table by its quoted Glue table ARN. AWS Context returns at most 50,000 rows and refuses results over 5 MiB.",
             type = TemplateProperty.PropertyType.Text,
-            placeholder = "SELECT loan_id, exposure, default_probability FROM loans")
+            placeholder =
+                "SELECT \"loan_id\", \"exposure\", \"default_probability\" FROM \"arn:aws:glue:us-east-1:123456789012:table/lending/loans\" LIMIT 100")
         String statement,
     @NotEmpty
         @Size(max = 10)
@@ -44,8 +47,15 @@ public record ExecuteSqlOperation(
             id = "executeSql.tableArns",
             group = "executeSql",
             label = "Glue table ARNs",
-            tooltip = "ARNs of the Glue tables the statement reads, up to 10.",
+            tooltip =
+                "Fully qualified ARNs of every Glue table the statement reads, up to 10. AWS Context only resolves the tables listed here.",
             placeholder = "[\"arn:aws:glue:us-east-1:123456789012:table/lending/loans\"]",
             feel = FeelMode.required)
-        List<String> tableArns)
+        List<
+                @Pattern(
+                    regexp = "arn:aws[a-z-]*:glue:[a-z0-9-]+:\\d{12}:table/\\S+",
+                    message =
+                        "must be a fully qualified Glue table ARN, such as arn:aws:glue:<region>:<account>:table/<database>/<table>")
+                String>
+            tableArns)
     implements AwsContextOperation {}

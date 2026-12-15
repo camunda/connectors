@@ -571,8 +571,8 @@
       "equals" : "executeSql",
       "type" : "simple"
     },
-    "tooltip" : "A read-only SQL statement. Results over 5 MiB are refused by AWS Context.",
-    "placeholder" : "SELECT loan_id, exposure, default_probability FROM loans",
+    "tooltip" : "One read-only SELECT or WITH statement, without a trailing semicolon. Double-quote every identifier, because unquoted names are upper-cased, and name each table by its quoted Glue table ARN. AWS Context returns at most 50,000 rows and refuses results over 5 MiB.",
+    "placeholder" : "SELECT \"loan_id\", \"exposure\", \"default_probability\" FROM \"arn:aws:glue:us-east-1:123456789012:table/lending/loans\" LIMIT 100",
     "type" : "Text"
   }, {
     "id" : "operation.executeSql.tableArns",
@@ -594,7 +594,7 @@
       "equals" : "executeSql",
       "type" : "simple"
     },
-    "tooltip" : "ARNs of the Glue tables the statement reads, up to 10.",
+    "tooltip" : "Fully qualified ARNs of every Glue table the statement reads, up to 10. AWS Context only resolves the tables listed here.",
     "placeholder" : "[\"arn:aws:glue:us-east-1:123456789012:table/lending/loans\"]",
     "type" : "String"
   }, {

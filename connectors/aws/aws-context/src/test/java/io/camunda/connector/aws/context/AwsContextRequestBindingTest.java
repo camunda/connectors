@@ -170,6 +170,36 @@ class AwsContextRequestBindingTest {
         .hasMessageContaining("sessionId");
   }
 
+  private static String sqlWithTable(String tableArn) {
+    return "{"
+        + AUTH
+        + """
+        "agentContextId": "ctx-1",
+        "operation": {"operationDiscriminator": "executeSql", "connectionId": "conn-1",
+          "statement": "SELECT 1", "tableArns": ["%s"]}
+        }
+        """
+            .formatted(tableArn);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "arn:aws:glue:us-east-1:123456789012:table/lending/loans",
+        "arn:aws:glue:eu-west-1:123456789012:table/s3tablescatalog/bucket/ns/loans"
+      })
+  void acceptsFullyQualifiedGlueTableArns(String tableArn) {
+    assertThat(bind(sqlWithTable(tableArn)).getOperation()).isNotNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"loans", "lending.loans", "arn:aws:glue:us-east-1:table/lending/loans"})
+  void rejectsTableNamesThatAreNotGlueArns(String tableArn) {
+    assertThatThrownBy(() -> bind(sqlWithTable(tableArn)))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("Glue table ARN");
+  }
+
   @Test
   void acceptsEmptyOptionalSessionIdAndToken() {
     var request =
