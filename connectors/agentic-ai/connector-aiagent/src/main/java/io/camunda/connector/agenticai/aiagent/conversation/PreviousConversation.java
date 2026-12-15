@@ -12,9 +12,7 @@ import java.util.Optional;
 
 /**
  * Reconstructed view of the conversation prior to the current invocation: the optional leading
- * system message and the completed turns. Decoupled from {@link TurnReconstructor} (which is only a
- * helper to rebuild this structure from the stored flat message list) so consumers depend on the
- * domain shape rather than the reconstruction mechanism.
+ * system message and the completed turns.
  */
 public record PreviousConversation(
     Optional<SystemMessage> systemMessage, List<AgentConversationTurn> turns) {

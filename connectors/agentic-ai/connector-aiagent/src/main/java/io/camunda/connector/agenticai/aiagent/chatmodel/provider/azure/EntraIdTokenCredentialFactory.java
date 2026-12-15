@@ -27,28 +27,26 @@ import org.jspecify.annotations.Nullable;
  * authentication (client-credentials and managed-identity flows). Returns a plain {@link
  * TokenCredential}; wrapping it for a particular vendor SDK is the caller's responsibility.
  *
- * <p>A provider's {@code ChatModel} is typically rebuilt on every agent turn, so without caching, a
- * fresh {@code ClientSecretCredential}/{@code ManagedIdentityCredential} would be constructed every
- * turn, discarding azure-identity's own credential-instance-level token cache and forcing a full
- * Entra ID token request per turn (and risking IMDS throttling for managed identity). Only the
- * credential <em>object</em> is cached here, never a token: azure-identity's credentials already
- * cache and auto-refresh their own tokens internally.
+ * <p>While the cache holds a credential, equal arguments return the same {@code
+ * ClientSecretCredential}/{@code ManagedIdentityCredential} instance, so azure-identity's own
+ * credential-instance-level token cache is reused instead of a full Entra ID token request per call
+ * (and an IMDS request per call for managed identity). Only the credential <em>object</em> is
+ * cached here, never a token: azure-identity's credentials already cache and auto-refresh their own
+ * tokens internally.
  *
  * <p>The cache key is derived via {@link HashedCacheKey} so that raw credential material such as a
  * client secret is never stored in plain text as a map key.
  *
- * <p>The client-credentials flow also routes its token-exchange request to Microsoft Entra ID
- * through the configured HTTP proxy ({@link AzureHttpProxySupport}), so a Foundry deployment that
- * requires an egress proxy for its OpenAI API calls doesn't unexpectedly bypass it for the token
- * exchange too. Managed identity does not: see {@link #buildManagedIdentityCredential(String,
- * Duration)}.
+ * <p>The client-credentials flow sends its token-exchange request to Microsoft Entra ID through the
+ * configured HTTP proxy ({@link AzureHttpProxySupport}). Managed identity does not: see {@link
+ * #buildManagedIdentityCredential(String, Duration)}.
  *
- * <p>The caller's configured request timeout reaches the token exchange as well as the model call
- * itself, applied as the credential HTTP client's connect and response timeout. That is a
- * per-attempt bound, not an overall deadline: azure-identity's own retries start a fresh attempt,
- * so a retrying token exchange can outlast a single timeout. Because the timeout is baked into the
- * credential's HTTP client, it is also part of the cache key: two otherwise identical
- * configurations with different timeouts get their own credential.
+ * <p>The {@code timeout} argument applies to the token exchange as the credential HTTP client's
+ * connect and response timeout. That is a per-attempt bound, not an overall deadline:
+ * azure-identity's own retries start a fresh attempt, so a retrying token exchange can outlast a
+ * single timeout. Because the timeout is baked into the credential's HTTP client, it is also part
+ * of the cache key: two otherwise identical configurations with different timeouts get their own
+ * credential.
  */
 public class EntraIdTokenCredentialFactory {
 

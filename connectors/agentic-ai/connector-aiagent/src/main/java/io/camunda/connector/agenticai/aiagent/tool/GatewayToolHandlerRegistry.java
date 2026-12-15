@@ -39,8 +39,7 @@ public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
    * manages it.
    *
    * @param toolName the (namespaced) tool name
-   * @return the resolved element id, or empty if the tool is not gateway-managed (callers default
-   *     to the tool name, which equals the element id for ad-hoc tools)
+   * @return the resolved element id, or empty if the tool is not gateway-managed
    */
   default Optional<String> resolveElementId(String toolName) {
     return handlerForToolDefinition(toolName).map(handler -> handler.resolveElementId(toolName));

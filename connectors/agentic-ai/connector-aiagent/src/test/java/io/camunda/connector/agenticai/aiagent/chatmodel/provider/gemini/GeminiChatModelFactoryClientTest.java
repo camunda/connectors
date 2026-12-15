@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -14,6 +15,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -27,6 +29,7 @@ import com.google.genai.types.FinishReason;
 import com.google.genai.types.GenerateContentResponse;
 import com.google.genai.types.GenerateContentResponseUsageMetadata;
 import com.google.genai.types.Part;
+import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
@@ -52,6 +55,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiModel;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPairGenerator;
@@ -172,6 +176,29 @@ class GeminiChatModelFactoryClientTest {
                   + Base64.getEncoder()
                       .encodeToString("proxyuser:proxypass".getBytes(StandardCharsets.UTF_8)));
     }
+  }
+
+  @Test
+  void doesNotFollowRedirects(WireMockRuntimeInfo wireMock) {
+    stubStreamGenerateContent();
+    stubFor(
+        post(urlPathMatching("/redirecting/.*"))
+            .willReturn(
+                aResponse()
+                    .withStatus(302)
+                    .withHeader(
+                        "Location",
+                        wireMock.getHttpBaseUrl()
+                            + "/target/v1beta/models/"
+                            + MODEL_ID
+                            + ":streamGenerateContent")));
+
+    assertThatThrownBy(() -> executeAgainst(noProxy(), wireMock.getHttpBaseUrl() + "/redirecting"))
+        .isInstanceOf(ConnectorException.class)
+        .hasFieldOrPropertyWithValue("errorCode", AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL);
+
+    verify(1, anyRequestedFor(urlPathMatching("/redirecting/.*")));
+    verify(0, anyRequestedFor(urlPathMatching("/target/.*")));
   }
 
   @Test

@@ -76,8 +76,7 @@ public class BedrockConverseChatModel implements ChatModel {
 
     final long startNanos = System.nanoTime();
     try {
-      final BedrockConverseStreamAssembler streamAssembler =
-          new BedrockConverseStreamAssembler(objectMapper);
+      final BedrockConverseStreamAssembler streamAssembler = new BedrockConverseStreamAssembler();
       final ConverseStreamResponseHandler handler =
           ConverseStreamResponseHandler.builder().subscriber(streamAssembler).build();
       client.converseStream(converseStreamRequest, handler).join();

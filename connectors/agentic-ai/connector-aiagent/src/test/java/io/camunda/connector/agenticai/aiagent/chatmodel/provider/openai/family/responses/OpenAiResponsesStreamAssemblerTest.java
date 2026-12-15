@@ -93,9 +93,17 @@ class OpenAiResponsesStreamAssemblerTest {
 
     final Response assembled = assembler.assemble(stream);
 
-    assertThat(assembled.id()).isEqualTo("resp_123");
-    assertThat(assembled.output()).hasSize(1);
-    assertThat(assembled.output().get(0).message().orElseThrow().content().get(0).outputText())
+    assertThat(assembled.idOrThrow()).isEqualTo("resp_123");
+    assertThat(assembled.outputOrThrow()).hasSize(1);
+    assertThat(
+            assembled
+                .outputOrThrow()
+                .get(0)
+                .message()
+                .orElseThrow()
+                .contentOrThrow()
+                .get(0)
+                .outputText())
         .isPresent();
   }
 }

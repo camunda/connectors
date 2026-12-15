@@ -53,6 +53,15 @@ mvn verify -pl connectors/kafka      # integration tests (requires Docker)
   an intended break in the module's `api-changes.json` — see
   `docs/api-compatibility.md`.
 
+## Testing connectors with real secrets
+
+Never ask for, read, or print credentials. Use the `test-connector` skill: if the runtime is not up,
+it starts it with `scripts/runtime-with-secrets.sh` (secrets live only in that process's env) and the
+developer approves the Vault login in the browser. Read `.available-secrets.md` (names only) and
+reference them in BPMN as `{{secrets.NAME}}`, then deploy and start instances against the local
+engine. Never read the script's output beyond its status lines, and do not inspect the runtime
+process environment.
+
 ## Connector implementation patterns
 
 - **Every connector needs both** `@OutboundConnector`/`@InboundConnector` **and** `@ElementTemplate`

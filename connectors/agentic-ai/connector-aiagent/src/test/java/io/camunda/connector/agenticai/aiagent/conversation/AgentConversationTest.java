@@ -20,6 +20,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics.TokenUsage;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
@@ -31,7 +32,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
@@ -212,9 +212,9 @@ class AgentConversationTest {
                     "properties",
                     Map.of(
                         "file",
-                        DocumentParameter.documentSchema("The file"),
+                        AgentDocumentHandle.schema("The file"),
                         "files",
-                        Map.of("type", "array", "items", DocumentParameter.documentSchema(null)))))
+                        Map.of("type", "array", "items", AgentDocumentHandle.schema(null)))))
             .build();
     var conv =
         AgentConversation.rehydrate(
@@ -238,7 +238,7 @@ class AgentConversationTest {
                     "type",
                     "object",
                     "properties",
-                    Map.of("doc", DocumentParameter.documentSchema("The file"))))
+                    Map.of("doc", AgentDocumentHandle.schema("The file"))))
             .build();
     var untracked =
         BASE_CONTEXT

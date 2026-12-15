@@ -26,7 +26,7 @@ The tool schema generation keeps the type `document` as authored (see
 process (`AgentToolsResolverImpl.loadAdHocToolsSchema`):
 
 - **With the `documents` feature**, `DocumentParameter.fromDocumentType` replaces each type `document` with the schema
-  of a document handle (`DocumentParameter.documentSchema`):
+  of a document handle (`AgentDocumentHandle.schema`):
 
   ```json
   {
@@ -43,11 +43,11 @@ process (`AgentToolsResolverImpl.loadAdHocToolsSchema`):
   The type `document` anywhere else, such as in an `anyOf` alternative or in a type array (`["string", "document"]`),
   fails the job with the error code `DOCUMENT_PARAMETER_SCHEMA_INVALID` (see [Error codes](error-codes.md)). For a
   parameter that takes text or a document, declare two parameters.
-- **Without the feature** (*Use document references* cleared, a v1 connector, or an instance created before 8.11), the
+- **Without the feature** (document references off in a custom element template, a v1 connector, or an instance created before 8.11), the
   agent instance has no document parameters. A tool with the type `document`, and an enabled runtime tool with a
   document parameter, fail the job with the error code `DOCUMENT_PARAMETER_NOT_SUPPORTED` before the model is called,
   and the message says that the agent instance has no document reference support. An instance keeps its features, so
-  selecting *Use document references* helps only new instances; a running instance needs a process version without
+  turning document references on helps only new instances; a running instance needs a process version without
   the type `document`. A tool without it keeps its schema as authored. See
   [ADR 018](../../docs/adr/018-document-flow.md).
 
@@ -57,7 +57,8 @@ The model passes the handle it read, also as a string that holds the object as J
 {"report": {"type": "camunda.agenticai.documentHandle", "id": "doc_0123456789ab"}}
 ```
 
-`DocumentParameterResolver.resolve` replaces each handle. A process tool receives the Camunda document reference of the
+`DocumentParameterResolver.resolve` replaces each handle: `DocumentParameter.resolveAll` walks the arguments along the
+`DocumentParameter.path()` and `AgentDocumentHandle.idOf` reads the handle. A process tool receives the Camunda document reference of the
 document, a runtime tool its `AgentDocumentId`. A missing or `null` argument stays as it is. Any other value is invalid: a
 bare id, an unknown id, other text, a number. The agent answers a call with an invalid value itself, with one sentence per
 invalid value, and the tool does not run:
@@ -76,6 +77,9 @@ conversation and the history keep what the model sent.
 - **Admission.** `ToolCallAdmission` rejects a call with an invalid value: the call gets the sentences
   (`DocumentParameterResolver.rejection`) as its `ToolCall.rejection` and is never executed or activated (see
   [What Happens When Tools Complete](../../docs/architecture/agentic-loop.md#what-happens-when-tools-complete)).
+  The check of the arguments against the input schema leaves out the schema of each document parameter: it accepts any
+  value but `null`, so a handle sent as a JSON string passes and a wrong value gets only the sentence above. A missing
+  or `null` value of a required document parameter fails the schema check.
 - **Process tools.** `AgentResponseHandlerImpl` replaces the handles of the calls that go to the process with
   `DocumentParameterResolver.resolveArguments`. It runs in the job of the admission, so an invalid value there is a
   defect and fails the job.

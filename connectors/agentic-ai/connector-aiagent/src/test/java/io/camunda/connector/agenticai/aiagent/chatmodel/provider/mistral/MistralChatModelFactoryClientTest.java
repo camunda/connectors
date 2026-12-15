@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.mistral;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -292,6 +293,32 @@ class MistralChatModelFactoryClientTest {
     }
   }
 
+  @Test
+  void doesNotFollowRedirects(WireMockRuntimeInfo wireMock) {
+    stubFor(
+        post(urlPathMatching("/redirecting/.*"))
+            .willReturn(
+                aResponse()
+                    .withStatus(302)
+                    .withHeader(
+                        "Location", wireMock.getHttpBaseUrl() + "/target/chat/completions")));
+
+    assertThatThrownBy(() ->
+            executeAgainst(
+                new MistralApiBackend(
+                    new MistralApiConnection(
+                        "mistral-secret-key",
+                        wireMock.getHttpBaseUrl() + "/redirecting",
+                        null,
+                        null,
+                        null))))
+        .isInstanceOf(ConnectorException.class)
+        .hasFieldOrPropertyWithValue("errorCode", AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL);
+
+    verify(1, anyRequestedFor(urlPathMatching("/redirecting/.*")));
+    verify(0, anyRequestedFor(urlPathMatching("/target/.*")));
+  }
+
   private void executeAgainst(MistralBackend backend) {
     executeAgainst(httpProxySupport, backend);
   }
@@ -354,7 +381,7 @@ class MistralChatModelFactoryClientTest {
                 objectMapper,
                 new MistralReasoningContentDialect()),
             new OpenAiCompletionsResponseConverter(
-                MISTRAL_ID, objectMapper, new MistralReasoningContentDialect()),
+                MISTRAL_ID, new MistralReasoningContentDialect()),
             new MistralCompletionsStreamAssembler(),
             oAuthClientCredentialsTokenResolver());
     final var configuration =

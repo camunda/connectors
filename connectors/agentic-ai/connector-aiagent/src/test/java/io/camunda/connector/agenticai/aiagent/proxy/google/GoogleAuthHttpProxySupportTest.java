@@ -6,12 +6,23 @@
  */
 package io.camunda.connector.agenticai.aiagent.proxy.google;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import com.google.api.client.http.ByteArrayContent;
 import com.google.api.client.http.GenericUrl;
+import com.google.api.client.http.HttpResponseException;
 import com.google.api.client.http.HttpTransport;
 import com.google.api.client.http.apache.ApacheHttpTransport;
-import com.google.api.client.http.javanet.NetHttpTransport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
@@ -21,15 +32,37 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+@WireMockTest
 class GoogleAuthHttpProxySupportTest {
 
   private static final String PROXY_AUTHORIZATION = "Basic cHJveHktdXNlcjpwcm94eS1zZWNyZXQ=";
 
   @Test
-  void createsTheDefaultTransportWhenNoProxyIsConfigured() {
-    final var support = new GoogleAuthHttpProxySupport(ProxyConfiguration.NONE);
+  void doesNotFollowRedirects(WireMockRuntimeInfo wireMock) throws Exception {
+    stubFor(
+        post("/token")
+            .willReturn(
+                aResponse()
+                    .withStatus(307)
+                    .withHeader("Location", wireMock.getHttpBaseUrl() + "/target")));
 
-    assertThat(support.httpTransportFactory().create()).isInstanceOf(NetHttpTransport.class);
+    try (var support = new GoogleAuthHttpProxySupport(ProxyConfiguration.NONE)) {
+      final var request =
+          support
+              .httpTransportFactory()
+              .create()
+              .createRequestFactory()
+              .buildPostRequest(
+                  new GenericUrl(wireMock.getHttpBaseUrl() + "/token"),
+                  new ByteArrayContent("application/x-www-form-urlencoded", new byte[0]));
+
+      assertThatThrownBy(request::execute)
+          .isInstanceOfSatisfying(
+              HttpResponseException.class, e -> assertThat(e.getStatusCode()).isEqualTo(307));
+    }
+
+    verify(1, postRequestedFor(urlEqualTo("/token")));
+    verify(0, anyRequestedFor(urlEqualTo("/target")));
   }
 
   @Test

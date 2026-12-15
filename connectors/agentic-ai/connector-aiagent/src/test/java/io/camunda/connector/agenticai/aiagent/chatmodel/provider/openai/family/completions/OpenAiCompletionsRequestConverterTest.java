@@ -99,9 +99,9 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = converter.toRequest(spec(), null, snapshot);
 
-    assertThat(params.messages()).hasSize(2);
-    final var system = params.messages().get(0).asSystem();
-    assertThat(system.content().asText()).isEqualTo("sys");
+    assertThat(params.messagesOrThrow()).hasSize(2);
+    final var system = params.messagesOrThrow().get(0).asSystem();
+    assertThat(system.contentOrThrow().asText()).isEqualTo("sys");
   }
 
   @Test
@@ -113,11 +113,11 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = converter.toRequest(spec(), null, snapshot);
 
-    assertThat(params.messages()).hasSize(1);
-    final var user = params.messages().get(0).asUser();
-    final var parts = user.content().asArrayOfContentParts();
+    assertThat(params.messagesOrThrow()).hasSize(1);
+    final var user = params.messagesOrThrow().get(0).asUser();
+    final var parts = user.contentOrThrow().asArrayOfContentParts();
     assertThat(parts).hasSize(1);
-    assertThat(parts.get(0).text().orElseThrow().text()).isEqualTo("hi");
+    assertThat(parts.get(0).text().orElseThrow().textOrThrow()).isEqualTo("hi");
   }
 
   @Test
@@ -147,18 +147,18 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = converter.toRequest(spec(), null, snapshot);
 
-    assertThat(params.messages()).hasSize(2);
+    assertThat(params.messagesOrThrow()).hasSize(2);
 
-    final var assistant = params.messages().get(0).asAssistant();
+    final var assistant = params.messagesOrThrow().get(0).asAssistant();
     assertThat(assistant.toolCalls()).isPresent();
     final var toolCall = assistant.toolCalls().orElseThrow().get(0).asFunction();
-    assertThat(toolCall.id()).isEqualTo("call_1");
-    assertThat(toolCall.function().name()).isEqualTo("get_weather");
-    assertThat(toolCall.function().arguments(Map.class)).containsEntry("city", "Berlin");
+    assertThat(toolCall.idOrThrow()).isEqualTo("call_1");
+    assertThat(toolCall.functionOrThrow().nameOrThrow()).isEqualTo("get_weather");
+    assertThat(toolCall.functionOrThrow().arguments(Map.class)).containsEntry("city", "Berlin");
 
-    final var tool = params.messages().get(1).asTool();
-    assertThat(tool.toolCallId()).isEqualTo("call_1");
-    assertThat(tool.content().asText()).isEqualTo("sunny");
+    final var tool = params.messagesOrThrow().get(1).asTool();
+    assertThat(tool.toolCallIdOrThrow()).isEqualTo("call_1");
+    assertThat(tool.contentOrThrow().asText()).isEqualTo("sunny");
   }
 
   @Test
@@ -188,11 +188,11 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = converter.toRequest(spec(), null, snapshot);
 
-    final var tool = params.messages().get(1).asTool();
-    assertThat(tool.toolCallId()).isEqualTo("call_1");
+    final var tool = params.messagesOrThrow().get(1).asTool();
+    assertThat(tool.toolCallIdOrThrow()).isEqualTo("call_1");
     // Must be the raw unwrapped value ("24"), not the polymorphic Content envelope
     // ("{"type":"object","content":24}") - see OpenAiCompletionsRequestConverter#toTextOutput.
-    assertThat(tool.content().asText()).isEqualTo("24");
+    assertThat(tool.contentOrThrow().asText()).isEqualTo("24");
   }
 
   @Test
@@ -229,14 +229,14 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = converter.toRequest(spec(), null, snapshot);
 
-    final var tool = params.messages().get(0).asTool();
-    assertThat(tool.toolCallId()).isEqualTo("call_1");
+    final var tool = params.messagesOrThrow().get(0).asTool();
+    assertThat(tool.toolCallIdOrThrow()).isEqualTo("call_1");
     // Must be exactly the document's own reference JSON (whatever JacksonModuleDocumentSerializer
     // produces for it), joined with the text on its own line -- not the polymorphic Content
     // envelope ("{"type":"document","document":{...}}") toTextOutput's fallback would otherwise
     // serialize.
     final var expectedReference = objectMapper.writeValueAsString(document);
-    assertThat(tool.content().asText())
+    assertThat(tool.contentOrThrow().asText())
         .isEqualTo("here is the report\n" + expectedReference)
         .doesNotContain("\"type\":\"document\"");
   }
@@ -253,8 +253,8 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = converter.toRequest(spec(), null, snapshot);
 
-    assertThat(params.messages()).hasSize(1);
-    final var assistant = params.messages().get(0).asAssistant();
+    assertThat(params.messagesOrThrow()).hasSize(1);
+    final var assistant = params.messagesOrThrow().get(0).asAssistant();
     assertThat(assistant.content().orElseThrow().asText()).isEqualTo("here's the answer");
     assertThat(assistant.toolCalls()).isEmpty();
   }
@@ -280,7 +280,7 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = converter.toRequest(spec(), null, snapshot);
 
-    assertThat(params.messages()).isEmpty();
+    assertThat(params.messagesOrThrow()).isEmpty();
   }
 
   @Test
@@ -369,7 +369,7 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = mistralConverter.toRequest(spec(), null, snapshot);
 
-    assertThat(params.messages()).hasSize(1);
+    assertThat(params.messagesOrThrow()).hasSize(1);
     final var contentNode = requestBodyAsJson(params).path("messages").get(0).path("content");
     assertThat(contentNode.isArray()).isTrue();
     assertThat(contentNode).hasSize(1);
@@ -398,7 +398,7 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = converter.toRequest(spec(), null, snapshot);
 
-    final var assistant = params.messages().get(0).asAssistant();
+    final var assistant = params.messagesOrThrow().get(0).asAssistant();
     assertThat(assistant.content().orElseThrow().asText()).isEqualTo("final answer");
   }
 
@@ -425,7 +425,7 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = mistralConverter.toRequest(spec(), null, snapshot);
 
-    final var assistant = params.messages().get(0).asAssistant();
+    final var assistant = params.messagesOrThrow().get(0).asAssistant();
     assertThat(assistant.content().orElseThrow().asText()).isEqualTo("final answer");
   }
 
@@ -482,7 +482,7 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = mistralConverter.toRequest(spec(), null, snapshot);
 
-    final var assistant = params.messages().get(0).asAssistant();
+    final var assistant = params.messagesOrThrow().get(0).asAssistant();
     assertThat(assistant.content().orElseThrow().asText()).isEqualTo("final answer");
   }
 
@@ -502,7 +502,7 @@ class OpenAiCompletionsRequestConverterTest {
 
     final var params = mistralConverter.toRequest(spec(), null, snapshot);
 
-    final var assistant = params.messages().get(0).asAssistant();
+    final var assistant = params.messagesOrThrow().get(0).asAssistant();
     assertThat(assistant.content().orElseThrow().asText()).isEqualTo("final answer");
   }
 
@@ -530,8 +530,8 @@ class OpenAiCompletionsRequestConverterTest {
 
     assertThat(params.tools()).isPresent();
     final var tool = params.tools().orElseThrow().get(0).function().orElseThrow();
-    assertThat(tool.function().name()).isEqualTo("SuperfluxProduct");
-    assertThat(tool.function().description()).contains("desc");
+    assertThat(tool.functionOrThrow().nameOrThrow()).isEqualTo("SuperfluxProduct");
+    assertThat(tool.functionOrThrow().description()).contains("desc");
 
     final var toolNode = requestBodyAsJson(params).path("tools").get(0);
     assertThat(toolNode.path("function").path("parameters").path("type").asText())
@@ -674,7 +674,7 @@ class OpenAiCompletionsRequestConverterTest {
             null,
             snapshot);
 
-    assertThat(params.model().asString()).isEqualTo("gpt-4o");
+    assertThat(params.modelOrThrow().asString()).isEqualTo("gpt-4o");
     assertThat(params.maxCompletionTokens()).contains(512L);
     assertThat(params.temperature()).contains(0.5);
     assertThat(params.topP()).contains(0.9);

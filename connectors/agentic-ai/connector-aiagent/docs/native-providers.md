@@ -9,6 +9,15 @@ and how to add a provider at all live in
 [`extension-points.md`](../../docs/architecture/extension-points.md#add-an-llm-provider); read that first. This file only holds the
 per-provider "here's what's special" detail that would otherwise bloat that section.
 
+## Tool call arguments
+
+A provider that receives the arguments of a tool call as JSON text builds the `ToolCall` with
+`ToolCallArguments.toolCall`. It accepts one JSON object and nothing else, so a lenient reading such as an array with one
+object does not run the tool. The JSON value `null` is the one exception: it gives a call with no arguments and no
+rejection. For any other text the call has no arguments and a rejection, which quotes at most 200
+code points of the text around the error and at most 200 code points of the parser message. `toolCallWithDecimalNumbers` reads every number as a
+`BigDecimal`; Bedrock Converse uses it, so streaming and non-streaming calls give the same numbers.
+
 ## Token usage
 
 Every provider maps its usage report onto the same disjoint buckets of `AgentMetrics.TokenUsage`, so
@@ -55,6 +64,15 @@ to the configured `endpoint` if missing) and authorizes each request: API-key au
 Entra ID variant supplies `Authorization: Bearer <token>` from a `Supplier<String>` the SDK calls per
 request. Authentication config and Entra ID token handling are shared with the OpenAI provider — see
 [Microsoft Foundry authentication](#microsoft-foundry-authentication).
+
+### Proxy authentication
+
+The client uses the connector proxy of the scheme of the target (`AgenticAiHttpProxySupport.okHttpProxy`).
+`AnthropicProxyAuthenticator` sends the configured proxy credentials only in answer to a `407` from the proxy
+itself: the `CONNECT` request that opens the tunnel, or a request to a plain http target. It leaves a `407`
+from the target server to the caller and does not retry a request that already carries a
+`Proxy-Authorization` header, so credentials that the proxy rejects are tried once. A proxy needs a username
+and a password to get credentials, as for the other connector proxy consumers.
 
 ### Reasoning
 
@@ -374,16 +392,19 @@ provider. Mistral runs through the same SDK and handles the code the same way.
 
 ## Gemini
 
-One backend today, `GeminiBackend.GeminiApiBackend` (`google-gemini-api`, API-key auth) against the
-Google GenAI Java SDK's Developer API. A second backend, `google-vertex-ai`, is added on a stacked
-branch and shares every converter described below unchanged.
+Two backends use the Google GenAI Java SDK: `GeminiBackend.GeminiApiBackend` (`google-gemini-api`,
+API-key authentication) and `GeminiBackend.GeminiVertexAiBackend` (`google-vertex-ai`, service account
+or application default credentials). Both share the converters described below.
 
 ### Backends
 
-`GeminiChatModelFactory.buildClient` builds the SDK's `Client` directly from the API key; there is no
+`GeminiChatModelFactory.buildClient` builds the SDK's `Client` from the selected backend; there is no
 custom-backend variant (no user-configurable headers/query params, unlike Anthropic/OpenAI's
 `*CustomBackend`). `descriptiveProvider()` reports this backend too, e.g.
 `google-gemini/google-vertex-ai`.
+
+Vertex AI's optional **Custom endpoint** accepts a URL or FEEL expression. When omitted, the SDK
+uses the default endpoint for the configured region.
 
 ### Reasoning
 
@@ -461,6 +482,13 @@ Vertex AI backends) to throw `ContextWindowExceededException` instead of the gen
 `ERROR_CODE_FAILED_MODEL_CALL` — message-matching is inherently brittle against upstream wording
 changes, but the SDK exposes no more reliable signal for this condition.
 
+### Proxy authentication
+
+The model API calls use the connector proxy of the scheme of the target (`AgenticAiHttpProxySupport.okHttpProxy`)
+on the `OkHttpClient` of the `ClientOptions`. `OkHttpProxyAuthenticator` answers `407` challenges the same way as
+the Anthropic authenticator (see [Anthropic proxy authentication](#proxy-authentication)): only for the proxy
+itself, and once per request.
+
 ### Proxy for the Vertex AI token request
 
 The token request of a service account key goes through `GoogleAuthHttpProxySupport`. It uses the connector
@@ -537,7 +565,8 @@ and that same structural shape.
   otherwise reuses) can't accumulate array-shaped content deltas, so streamed Mistral responses use a
   separate `ChunkedContentChatCompletionAccumulator` (in the `provider.mistral` package) — a manual
   reimplementation of the same accumulation algorithm that additionally self-detects string-vs-array
-  shape per delta, wired in via `MistralCompletionsStreamAssembler`.
+  shape per delta, wired in via `MistralCompletionsStreamAssembler`. It keeps every field of a
+  content chunk, but drops unknown JSON fields on the completion, the message and the tool calls.
 
 `MistralParameters.effort` maps onto the same `reasoning_effort` field OpenAI Completions uses.
 `MistralEffort` is its own enum, not a reuse of `OpenAiEffort`: Mistral's API-wide `ReasoningEffort`

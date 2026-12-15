@@ -80,8 +80,11 @@ public class AgenticAiHttpProxySupport {
 
   /** Proxy plus optional credentials in a form neutral to any OkHttp-based SDK. */
   public record OkHttpProxy(Proxy proxy, @Nullable String username, @Nullable String password) {
+    /**
+     * Returns whether the proxy has a username and a password, as {@code ProxyDetails} requires.
+     */
     public boolean hasCredentials() {
-      return username != null && !username.isBlank();
+      return username != null && !username.isBlank() && password != null && !password.isEmpty();
     }
   }
 }

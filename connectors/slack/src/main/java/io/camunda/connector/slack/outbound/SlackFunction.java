@@ -33,7 +33,14 @@ import io.camunda.connector.slack.outbound.model.SlackTokenConfiguration;
     },
     inputDataClass = SlackRequest.class,
     configurations = {SlackTokenConfiguration.class},
-    version = 14,
+    version = 15,
+    updatePaths =
+        @ElementTemplate.UpdatePath(
+            beforeVersion = 14,
+            changes =
+                "Fixes documents not reaching the connector with versions 12 and 13 of this"
+                    + " template (https://github.com/camunda/connectors/issues/10618)."
+                    + " If your process uses one of these versions, update it and redeploy."),
     defaultResultExpression =
         "{\n"
             + "  myResponse: response\n"

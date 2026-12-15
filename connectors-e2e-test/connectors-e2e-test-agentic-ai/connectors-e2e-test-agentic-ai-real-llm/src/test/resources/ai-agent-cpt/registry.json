@@ -26,6 +26,7 @@
   "rows": [
     {
       "id": "bundle-e2e",
+      "skipReason": "Paused pending Vertex credential restoration: https://github.com/camunda/c8-cross-component-e2e-tests/issues/4770",
       "name": "AI Agent bundle E2E",
       "providerGroup": "",
       "groups": [],
@@ -53,6 +54,7 @@
     },
     {
       "id": "vertex-native",
+      "skipReason": "Paused pending Vertex credential restoration: https://github.com/camunda/c8-cross-component-e2e-tests/issues/4770",
       "name": "Vertex native capability CPT",
       "providerGroup": "vertex",
       "groups": [
@@ -80,6 +82,17 @@
       "ci": true
     },
     {
+      "id": "bedrock-document-tools",
+      "name": "Bedrock document tool-result CPT",
+      "providerGroup": "bedrock",
+      "groups": ["document-tool-results"],
+      "testClasses": "",
+      "buildBundle": false,
+      "mavenProjects": "connectors-e2e-test/connectors-e2e-test-agentic-ai/connectors-e2e-test-agentic-ai-real-llm",
+      "credentialProfiles": ["bedrock-provider", "bedrock-documents"],
+      "ci": true
+    },
+    {
       "id": "openai-documents",
       "name": "OpenAI document capability CPT",
       "providerGroup": "openai",
@@ -92,6 +105,7 @@
     },
     {
       "id": "bedrock-documents",
+      "skipReason": "Paused pending Bedrock IAM credential and model access verification: https://github.com/camunda/c8-cross-component-e2e-tests/issues/4770",
       "name": "Bedrock document capability CPT",
       "providerGroup": "bedrock",
       "groups": ["multimodal-documents", "document-tool-results"],

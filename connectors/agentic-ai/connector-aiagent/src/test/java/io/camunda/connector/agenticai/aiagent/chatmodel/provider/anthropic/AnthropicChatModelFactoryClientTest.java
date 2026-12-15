@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
@@ -17,6 +18,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -25,6 +27,7 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
@@ -55,6 +58,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.FoundryAuthentication;
 import io.camunda.connector.agenticai.aiagent.request.v2.OAuthClientCredentialsAuthentication;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.nio.charset.StandardCharsets;
@@ -66,6 +70,8 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Exercises {@link AnthropicChatModelFactory}'s {@code custom}-backend and proxy wiring through its
@@ -458,6 +464,52 @@ class AnthropicChatModelFactoryClientTest {
                           null,
                           null))));
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"anthropic-api", "custom", "foundry", "aws-bedrock-mantle"})
+  void doesNotFollowRedirects(String backendType, WireMockRuntimeInfo wireMock) {
+    stubFor(
+        post(urlPathMatching("/redirecting/.*"))
+            .willReturn(
+                aResponse()
+                    .withStatus(302)
+                    .withHeader("Location", wireMock.getHttpBaseUrl() + "/target/v1/messages")));
+    final var endpoint = wireMock.getHttpBaseUrl() + "/redirecting";
+    final AnthropicBackend backend =
+        switch (backendType) {
+          case "anthropic-api" ->
+              new AnthropicApiBackend(
+                  new AnthropicApiBackend.AnthropicApi("api-key", endpoint, null, null, null));
+          case "custom" ->
+              new AnthropicCustomBackend(
+                  new AnthropicCustomBackend.CustomBackend(
+                      endpoint, null, null, null, new ApiKeyAuthentication("api-key")));
+          case "foundry" ->
+              new AnthropicFoundryBackend(
+                  new AnthropicFoundryBackend.FoundryBackend(
+                      endpoint,
+                      new FoundryAuthentication.ApiKeyAuthentication("api-key"),
+                      null,
+                      null,
+                      null));
+          default ->
+              new AnthropicAwsBedrockMantleBackend(
+                  new AnthropicAwsBedrockMantleBackend.AwsBedrockMantleBackend(
+                      "eu-central-1",
+                      endpoint + "/anthropic",
+                      new AwsAuthentication.AwsApiKeyAuthentication("api-key"),
+                      null,
+                      null,
+                      null));
+        };
+
+    assertThatThrownBy(() -> executeAgainst(backend))
+        .isInstanceOf(ConnectorException.class)
+        .hasFieldOrPropertyWithValue("errorCode", AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL);
+
+    verify(1, anyRequestedFor(urlPathMatching("/redirecting/.*")));
+    verify(0, anyRequestedFor(urlPathMatching("/target/.*")));
   }
 
   private static OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver() {

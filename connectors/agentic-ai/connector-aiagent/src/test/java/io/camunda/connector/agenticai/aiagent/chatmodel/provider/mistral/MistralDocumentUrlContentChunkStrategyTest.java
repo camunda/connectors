@@ -68,6 +68,7 @@ class MistralDocumentUrlContentChunkStrategyTest {
 
     assertThat(parts).hasSize(1);
     assertThat(parts.get(0).isImageUrl()).isTrue();
-    assertThat(parts.get(0).asImageUrl().imageUrl().url()).isEqualTo("data:image/png;base64,QUJD");
+    assertThat(parts.get(0).asImageUrl().imageUrlOrThrow().urlOrThrow())
+        .isEqualTo("data:image/png;base64,QUJD");
   }
 }

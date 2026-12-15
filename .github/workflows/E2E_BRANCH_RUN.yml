@@ -509,7 +509,7 @@ jobs:
 
       - name: Publish Test Report
         if: always()
-        uses: ScalableCapital/action-surefire-report@v2
+        uses: ScalableCapital/action-surefire-report@4004a71652495d6ed111f5b717c2cf9aa0f37627 # v2.0.5
         with:
           check_name: Tests (${{ inputs.branch }} / ${{ matrix.entry.module }})
           report_mode: check-run
@@ -609,7 +609,7 @@ jobs:
       - name: Derive Slack mentions from CODEOWNERS
         id: mentions
         continue-on-error: true
-        uses: camunda/connectors/.github/actions/codeowners-slack-mentions@main
+        uses: camunda/connectors/.github/actions/codeowners-slack-mentions@82a9cdf82be63d3f059efa434c310ada54a08095 # main
         with:
           paths: ${{ steps.modules.outputs.module_paths }}
           team-slack-map: |
