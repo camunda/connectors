@@ -77,7 +77,7 @@ public sealed interface Either<L extends @Nullable Object, R extends @Nullable O
   static <L extends @Nullable Object, R extends @Nullable Object>
       Collector<Either<L, R>, ?, Either<List<L>, List<R>>> collector() {
     return Collector.<Either<L, R>, EitherAccumulator<L, R>, Either<List<L>, List<R>>>of(
-        EitherAccumulator::new,
+        () -> new EitherAccumulator<>(false),
         EitherAccumulator::add,
         EitherAccumulator::merge,
         acc -> acc.lefts.isEmpty() ? right(acc.rights) : left(acc.lefts));
@@ -90,7 +90,7 @@ public sealed interface Either<L extends @Nullable Object, R extends @Nullable O
   static <L extends @Nullable Object, R extends @Nullable Object>
       Collector<Either<L, R>, ?, Either<L, List<R>>> collectorFoldingLeft() {
     return Collector.<Either<L, R>, EitherAccumulator<L, R>, Either<L, List<R>>>of(
-        EitherAccumulator::new,
+        () -> new EitherAccumulator<>(true),
         EitherAccumulator::add,
         EitherAccumulator::merge,
         acc -> acc.lefts.isEmpty() ? right(acc.rights) : left(acc.lefts.get(0)));
@@ -302,14 +302,25 @@ public sealed interface Either<L extends @Nullable Object, R extends @Nullable O
 final class EitherAccumulator<L extends @Nullable Object, R extends @Nullable Object> {
   final List<L> lefts = new ArrayList<>();
   final List<R> rights = new ArrayList<>();
+  private final boolean firstLeftOnly;
+
+  EitherAccumulator(boolean firstLeftOnly) {
+    this.firstLeftOnly = firstLeftOnly;
+  }
 
   void add(Either<L, R> next) {
-    next.ifRightOrLeft(rights::add, lefts::add);
+    next.ifRightOrLeft(rights::add, this::addLeft);
   }
 
   EitherAccumulator<L, R> merge(EitherAccumulator<L, R> other) {
-    lefts.addAll(other.lefts);
+    other.lefts.forEach(this::addLeft);
     rights.addAll(other.rights);
     return this;
+  }
+
+  private void addLeft(L left) {
+    if (!firstLeftOnly || lefts.isEmpty()) {
+      lefts.add(left);
+    }
   }
 }
