@@ -89,6 +89,38 @@ class ListPromptsRequestTest {
   }
 
   @Test
+  void treatsPromptArgumentAsOptional_whenRequiredFlagMissing() {
+    final var mcpPrompt =
+        createMcpPrompt(
+            "summarize",
+            "Summarize",
+            "Asks the LLM to summarize a text",
+            List.of(
+                McpSchema.PromptArgument.builder("style")
+                    .description("The summary style")
+                    .build()));
+
+    when(mcpClient.listPrompts())
+        .thenReturn(McpSchema.ListPromptsResult.builder(List.of(mcpPrompt)).build());
+
+    final var result = testee.execute(mcpClient, EMPTY_FILTER, Map.of());
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            McpClientListPromptsResult.class,
+            res ->
+                assertThat(res.promptDescriptions())
+                    .containsExactly(
+                        createPrompt(
+                            "summarize",
+                            "Summarize",
+                            "Asks the LLM to summarize a text",
+                            List.of(
+                                new PromptDescription.PromptArgument(
+                                    "style", "The summary style", false)))));
+  }
+
+  @Test
   void filtersPrompts_whenFilterConfigured() {
     final var mcpPrompt1 =
         createMcpPrompt("allowed-prompt", "Allowed Prompt", "Allowed prompt", List.of());
