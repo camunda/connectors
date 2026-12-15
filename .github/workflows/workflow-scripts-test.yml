@@ -1,0 +1,85 @@
+# description: Tests and lints the CI scripts and workflows under .github. Nothing else runs
+# these tests, so a broken script or an unpinned action would reach main unnoticed.
+# type: CI
+# owner: @camunda/connectors-core
+---
+name: Workflow scripts test
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/**'
+  pull_request:
+    paths:
+      - '.github/**'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      # Finds test_*.py and *_test.py under .github.
+      - name: Python tests
+        run: |
+          pip install --quiet pytest
+          pytest --color=yes --tb=short .github
+      - name: JavaScript tests
+        run: |
+          node --test '.github/scripts/**/*.test.js'
+          npm ci --prefix .github/actions/codeowners-slack-mentions
+          npm test --prefix .github/actions/codeowners-slack-mentions
+
+  lint:
+    name: Lint changed workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      # Only changed files, because older workflows still have findings. ShellCheck is off
+      # for the same reason. The merge commit of a pull request has the base as first parent.
+      - name: Find changed workflow files
+        id: changed
+        run: |
+          base=$(git rev-parse HEAD^1)
+          {
+            echo 'files<<EOF'
+            git diff --name-only --diff-filter=d "$base" HEAD -- \
+              '.github/workflows/*.yml' '.github/workflows/*.yaml' '.github/actions/*/action.yml'
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+      - name: Install actionlint
+        if: steps.changed.outputs.files != ''
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/914e7df21a07ef503a81201c76d2b11c789d3fca/scripts/download-actionlint.bash) 1.7.12
+      - name: actionlint
+        if: steps.changed.outputs.files != ''
+        env:
+          FILES: ${{ steps.changed.outputs.files }}
+        run: |
+          mapfile -t files <<< "$FILES"
+          ./actionlint -color -shellcheck= -pyflakes= "${files[@]}"
+      - name: Actions are pinned to a commit SHA
+        if: steps.changed.outputs.files != ''
+        env:
+          FILES: ${{ steps.changed.outputs.files }}
+        run: |
+          mapfile -t files <<< "$FILES"
+          python3 .github/scripts/workflow-lint/check_pinned_actions.py "${files[@]}"
