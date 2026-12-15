@@ -92,6 +92,10 @@ public class OpenAiCompletionsRequestConverter {
     this.contentDialect = contentDialect;
   }
 
+  /**
+   * @throws IllegalArgumentException when {@code spec} sets both {@code maxCompletionTokens} and
+   *     {@code maxTokens}
+   */
   public ChatCompletionCreateParams toRequest(
       CompletionsRequestSpec spec,
       @Nullable ResponseConfiguration response,

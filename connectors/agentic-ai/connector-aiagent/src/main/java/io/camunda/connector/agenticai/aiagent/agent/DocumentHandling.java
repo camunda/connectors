@@ -28,8 +28,8 @@ import java.util.Optional;
 /**
  * How the documents of the agent instance are treated: the content that documents become in the
  * input of a turn, the documents that enter the agent context with it, and the messages the model
- * gets. The {@link DocumentHandlingResolver} resolves it from whether the instance {@link
- * AgentContext#tracksDocuments() tracks its documents}.
+ * gets. It differs for an instance that {@link AgentContext#tracksDocuments() tracks its documents}
+ * and an instance that does not.
  *
  * <p>The handling holds no documents of the agent.
  */
