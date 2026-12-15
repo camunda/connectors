@@ -23,6 +23,7 @@ import io.camunda.connector.aws.context.model.request.CreateChangeSetOperation;
 import io.camunda.connector.aws.context.model.request.CreateChangeSetOperation.Action;
 import io.camunda.connector.aws.context.model.request.CreateChangeSetOperation.Change;
 import io.camunda.connector.aws.context.model.request.ExecuteSqlOperation;
+import io.camunda.connector.aws.context.model.request.GetCurationProposalOperation;
 import io.camunda.connector.aws.context.model.request.ListCurationProposalsOperation;
 import io.camunda.connector.aws.context.model.request.RejectCurationProposalOperation;
 import io.camunda.connector.aws.context.model.request.SearchOperation;
@@ -31,6 +32,8 @@ import io.camunda.connector.aws.context.model.response.AskResult;
 import io.camunda.connector.aws.context.model.response.AuthorizationRequired;
 import io.camunda.connector.aws.context.model.response.ChangeSetResult;
 import io.camunda.connector.aws.context.model.response.CurationProposal;
+import io.camunda.connector.aws.context.model.response.CurationProposalDetails;
+import io.camunda.connector.aws.context.model.response.CurationProposalDetails.ProposedChange;
 import io.camunda.connector.aws.context.model.response.CurationProposalList;
 import io.camunda.connector.aws.context.model.response.Edge;
 import io.camunda.connector.aws.context.model.response.SearchResult;
@@ -64,6 +67,10 @@ import software.amazon.awssdk.services.context.model.CreateChangeSetResponse;
 import software.amazon.awssdk.services.context.model.CurationProposalSummary;
 import software.amazon.awssdk.services.context.model.ExecuteSqlRequest;
 import software.amazon.awssdk.services.context.model.ExecuteSqlResponse;
+import software.amazon.awssdk.services.context.model.GetCurationProposalRequest;
+import software.amazon.awssdk.services.context.model.GetCurationProposalResponse;
+import software.amazon.awssdk.services.context.model.ListChangeSetOperationsRequest;
+import software.amazon.awssdk.services.context.model.ListChangeSetOperationsResponse;
 import software.amazon.awssdk.services.context.model.ListCurationProposalsRequest;
 import software.amazon.awssdk.services.context.model.ListCurationProposalsResponse;
 import software.amazon.awssdk.services.context.model.MessageRole;
@@ -81,6 +88,7 @@ import software.amazon.awssdk.services.context.model.SqlRow;
 import software.amazon.awssdk.services.context.model.SqlValue;
 import software.amazon.awssdk.services.context.model.TraverseAgentContextRequest;
 import software.amazon.awssdk.services.context.model.TraverseAgentContextResponse;
+import software.amazon.awssdk.services.context.model.TriggeringPolicy;
 
 class AwsContextExecutorTest {
 
@@ -539,6 +547,15 @@ class AwsContextExecutorTest {
     }
 
     @Test
+    void rejectsNodeIdOnNodePut() {
+      var change = new Change(Action.PUT, "term:x", null, Map.of("nodeType", "BusinessTerm"));
+
+      assertThatThrownBy(() -> execute(new CreateChangeSetOperation(List.of(change), null)))
+          .isInstanceOf(ConnectorInputException.class)
+          .hasMessageContaining("takes no nodeId");
+    }
+
+    @Test
     void passesPropertiesOfDeleteThrough() {
       when(client.createChangeSet(any(CreateChangeSetRequest.class)))
           .thenReturn(CreateChangeSetResponse.builder().id("cs-2").status("PUBLISHED").build());
@@ -558,6 +575,96 @@ class AwsContextExecutorTest {
   class CurationProposals {
 
     private static final Instant CREATED = Instant.parse("2026-12-14T10:00:00Z");
+
+    private void returnProposal(String accessControl) {
+      when(client.getCurationProposal(any(GetCurationProposalRequest.class)))
+          .thenReturn(
+              GetCurationProposalResponse.builder()
+                  .id("p-1")
+                  .revisionId("r-2")
+                  .title("Add 'weighted default risk'")
+                  .status("PENDING_REVIEW")
+                  .changeSetId("cs-1")
+                  .accessControl(accessControl)
+                  .createdAt(CREATED)
+                  .triggeringPolicies(TriggeringPolicy.builder().policyId("hold-terms").build())
+                  .build());
+    }
+
+    private AccessDeniedException accessDenied() {
+      return AccessDeniedException.builder()
+          .awsErrorDetails(
+              AwsErrorDetails.builder()
+                  .errorCode("AccessDeniedException")
+                  .errorMessage("not allowed to read change set")
+                  .build())
+          .build();
+    }
+
+    @Test
+    void getsProposalWithItsChanges() {
+      returnProposal("NO_ACL");
+      when(client.listChangeSetOperations(any(ListChangeSetOperationsRequest.class)))
+          .thenReturn(
+              ListChangeSetOperationsResponse.builder()
+                  .items(
+                      ChangeSetOperation.fromPut(put ->
+                          put.entity(e -> e.nodeId("~operations/0"))
+                              .properties(
+                                  Map.of("nodeType", AnyValue.fromStringValue("BusinessTerm")))),
+                      ChangeSetOperation.fromDelete(delete ->
+                          delete
+                              .entity(e -> e.edgeId(edge -> edge.from("a").to("b")))
+                              .properties(
+                                  Map.of("edgeType", AnyValue.fromStringValue("HAS_RULE")))))
+                  .nextToken("next-1")
+                  .build());
+
+      var result =
+          (CurationProposalDetails) execute(new GetCurationProposalOperation("p-1", "page-1"));
+
+      var captor = ArgumentCaptor.forClass(ListChangeSetOperationsRequest.class);
+      verify(client).listChangeSetOperations(captor.capture());
+      assertThat(captor.getValue().changeSetId()).isEqualTo("cs-1");
+      assertThat(captor.getValue().nextToken()).isEqualTo("page-1");
+      assertThat(captor.getValue().maxResults()).isEqualTo(100);
+
+      assertThat(result.proposal().id()).isEqualTo("p-1");
+      assertThat(result.proposal().revisionId()).isEqualTo("r-2");
+      assertThat(result.proposal().title()).isEqualTo("Add 'weighted default risk'");
+      assertThat(result.proposal().createdAt()).isEqualTo(CREATED);
+      assertThat(result.triggeringPolicyIds()).containsExactly("hold-terms");
+      assertThat(result.changes())
+          .containsExactly(
+              new ProposedChange("PUT", "~operations/0", null, Map.of("nodeType", "BusinessTerm")),
+              new ProposedChange(
+                  "DELETE", null, new Edge("a", "b"), Map.of("edgeType", "HAS_RULE")));
+      assertThat(result.changesNextToken()).isEqualTo("next-1");
+    }
+
+    @Test
+    void returnsProposalWithoutChangesWhenChangeSetIsRestricted() {
+      returnProposal("ACL_RESTRICTED");
+      when(client.listChangeSetOperations(any(ListChangeSetOperationsRequest.class)))
+          .thenThrow(accessDenied());
+
+      var result = (CurationProposalDetails) execute(new GetCurationProposalOperation("p-1", null));
+
+      assertThat(result.proposal().id()).isEqualTo("p-1");
+      assertThat(result.changes()).isNull();
+    }
+
+    @Test
+    void failsWhenChangesAreDeniedWithoutRestriction() {
+      returnProposal("NO_ACL");
+      when(client.listChangeSetOperations(any(ListChangeSetOperationsRequest.class)))
+          .thenThrow(accessDenied());
+
+      assertThatThrownBy(() -> execute(new GetCurationProposalOperation("p-1", null)))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e -> assertThat(e.getErrorCode()).isEqualTo("AccessDeniedException"));
+    }
 
     @Test
     void listsPendingProposalsByDefault() {

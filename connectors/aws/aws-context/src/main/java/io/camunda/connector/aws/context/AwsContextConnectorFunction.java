@@ -64,6 +64,7 @@ import software.amazon.awssdk.services.context.ContextClient;
       @PropertyGroup(id = "executeSql", label = "Run SQL query"),
       @PropertyGroup(id = "createChangeSet", label = "Send change set"),
       @PropertyGroup(id = "listCurationProposals", label = "List curation proposals"),
+      @PropertyGroup(id = "getCurationProposal", label = "Get curation proposal"),
       @PropertyGroup(id = "acceptCurationProposal", label = "Accept curation proposal"),
       @PropertyGroup(id = "rejectCurationProposal", label = "Reject curation proposal"),
     },

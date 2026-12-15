@@ -48,6 +48,9 @@
     "id" : "listCurationProposals",
     "label" : "List curation proposals"
   }, {
+    "id" : "getCurationProposal",
+    "label" : "Get curation proposal"
+  }, {
     "id" : "acceptCurationProposal",
     "label" : "Accept curation proposal"
   }, {
@@ -103,6 +106,9 @@
     }, {
       "name" : "List curation proposals",
       "value" : "listCurationProposals"
+    }, {
+      "name" : "Get curation proposal",
+      "value" : "getCurationProposal"
     }, {
       "name" : "Accept curation proposal",
       "value" : "acceptCurationProposal"
@@ -615,7 +621,7 @@
       "equals" : "createChangeSet",
       "type" : "simple"
     },
-    "tooltip" : "List of changes, each with an action (put, update or delete) and properties. AWS Context finds or builds a node's ID from properties.nodeType and the node's identity properties, so a put of a node needs no nodeId. An update of a node needs those properties too, plus a nodeId that is only a placeholder, unique within the change set. A delete of a node needs its real nodeId. An edge change needs edge (from and to node IDs) and properties.edgeType.",
+    "tooltip" : "List of changes, each with an action (put, update or delete) and properties. AWS Context finds or builds a node's ID from properties.nodeType and the node's identity properties, so a put of a node takes no nodeId. An update of a node needs those properties too, plus a nodeId that is only a placeholder, unique within the change set. A delete of a node needs its real nodeId. An edge change needs edge (from and to node IDs) and properties.edgeType.",
     "placeholder" : "[{action: \"put\", properties: {nodeType: \"BusinessTerm\", name: \"Weighted default risk\", definition: \"Average default risk weighted by loan exposure\"}}]",
     "type" : "String"
   }, {
@@ -712,6 +718,43 @@
       "type" : "simple"
     },
     "tooltip" : "The nextToken from a previous response, to get the next page.",
+    "type" : "String"
+  }, {
+    "id" : "operation.getCurationProposal.curationProposalId",
+    "label" : "Curation proposal ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "getCurationProposal",
+    "binding" : {
+      "name" : "operation.curationProposalId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "getCurationProposal",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the proposal, from List curation proposals.",
+    "type" : "String"
+  }, {
+    "id" : "operation.getCurationProposal.changesNextToken",
+    "label" : "Changes pagination token",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "getCurationProposal",
+    "binding" : {
+      "name" : "operation.changesNextToken",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "getCurationProposal",
+      "type" : "simple"
+    },
+    "tooltip" : "The changesNextToken from a previous response, to get the next page of up to 100 changes.",
     "type" : "String"
   }, {
     "id" : "operation.acceptCurationProposal.curationProposalId",
@@ -957,6 +1000,11 @@
     "keywords" : [ "curation proposals", "review queue", "pending changes", "approvals" ],
     "presetId" : "operationDiscriminator_listCurationProposals"
   }, {
+    "name" : "Get curation proposal",
+    "description" : "Get an AWS Context curation proposal with the changes it holds, so a curator can review them",
+    "keywords" : [ "get proposal", "review change", "proposal details", "curator review" ],
+    "presetId" : "operationDiscriminator_getCurationProposal"
+  }, {
     "name" : "Accept curation proposal",
     "description" : "Approve a held AWS Context curation proposal, so its change set is applied",
     "keywords" : [ "approve proposal", "accept change", "curator approval" ],
@@ -996,6 +1044,11 @@
     "id" : "operationDiscriminator_listCurationProposals",
     "properties" : {
       "operation.operationDiscriminator" : "listCurationProposals"
+    }
+  }, {
+    "id" : "operationDiscriminator_getCurationProposal",
+    "properties" : {
+      "operation.operationDiscriminator" : "getCurationProposal"
     }
   }, {
     "id" : "operationDiscriminator_acceptCurationProposal",

@@ -18,6 +18,7 @@ import io.camunda.connector.generator.java.annotation.TemplateDiscriminatorPrope
   @JsonSubTypes.Type(value = ExecuteSqlOperation.class, name = "executeSql"),
   @JsonSubTypes.Type(value = CreateChangeSetOperation.class, name = "createChangeSet"),
   @JsonSubTypes.Type(value = ListCurationProposalsOperation.class, name = "listCurationProposals"),
+  @JsonSubTypes.Type(value = GetCurationProposalOperation.class, name = "getCurationProposal"),
   @JsonSubTypes.Type(
       value = AcceptCurationProposalOperation.class,
       name = "acceptCurationProposal"),
@@ -37,5 +38,6 @@ public sealed interface AwsContextOperation
         ExecuteSqlOperation,
         CreateChangeSetOperation,
         ListCurationProposalsOperation,
+        GetCurationProposalOperation,
         AcceptCurationProposalOperation,
         RejectCurationProposalOperation {}

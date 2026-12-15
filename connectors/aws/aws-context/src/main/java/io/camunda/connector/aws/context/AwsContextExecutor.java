@@ -13,6 +13,7 @@ import io.camunda.connector.aws.context.model.request.AskOperation;
 import io.camunda.connector.aws.context.model.request.AwsContextRequest;
 import io.camunda.connector.aws.context.model.request.CreateChangeSetOperation;
 import io.camunda.connector.aws.context.model.request.ExecuteSqlOperation;
+import io.camunda.connector.aws.context.model.request.GetCurationProposalOperation;
 import io.camunda.connector.aws.context.model.request.ListCurationProposalsOperation;
 import io.camunda.connector.aws.context.model.request.RejectCurationProposalOperation;
 import io.camunda.connector.aws.context.model.request.SearchOperation;
@@ -21,12 +22,14 @@ import io.camunda.connector.aws.context.model.response.AskResult;
 import io.camunda.connector.aws.context.model.response.AuthorizationRequired;
 import io.camunda.connector.aws.context.model.response.ChangeSetResult;
 import io.camunda.connector.aws.context.model.response.CurationProposal;
+import io.camunda.connector.aws.context.model.response.CurationProposalDetails;
+import io.camunda.connector.aws.context.model.response.CurationProposalDetails.ProposedChange;
 import io.camunda.connector.aws.context.model.response.CurationProposalList;
 import io.camunda.connector.aws.context.model.response.Edge;
 import io.camunda.connector.aws.context.model.response.SearchResult;
 import io.camunda.connector.aws.context.model.response.SqlResult;
 import io.camunda.connector.aws.context.model.response.TraverseResult;
-import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,13 +42,17 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import software.amazon.awssdk.core.SdkPojo;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.services.context.ContextAsyncClient;
 import software.amazon.awssdk.services.context.ContextClient;
 import software.amazon.awssdk.services.context.model.AcceptCurationProposalRequest;
+import software.amazon.awssdk.services.context.model.AccessControl;
+import software.amazon.awssdk.services.context.model.AccessDeniedException;
 import software.amazon.awssdk.services.context.model.AgenticRetrieveResultEvent;
 import software.amazon.awssdk.services.context.model.AgenticRetrieveStreamRequest;
 import software.amazon.awssdk.services.context.model.AgenticRetrieveStreamResponseHandler;
+import software.amazon.awssdk.services.context.model.AnyValue;
 import software.amazon.awssdk.services.context.model.ChangeSetOperation;
 import software.amazon.awssdk.services.context.model.ContextException;
 import software.amazon.awssdk.services.context.model.CreateChangeSetRequest;
@@ -53,6 +60,8 @@ import software.amazon.awssdk.services.context.model.CurationProposalSummary;
 import software.amazon.awssdk.services.context.model.EdgeIdentifier;
 import software.amazon.awssdk.services.context.model.Entity;
 import software.amazon.awssdk.services.context.model.ExecuteSqlRequest;
+import software.amazon.awssdk.services.context.model.GetCurationProposalRequest;
+import software.amazon.awssdk.services.context.model.ListChangeSetOperationsRequest;
 import software.amazon.awssdk.services.context.model.ListCurationProposalsRequest;
 import software.amazon.awssdk.services.context.model.Message;
 import software.amazon.awssdk.services.context.model.MessageRole;
@@ -61,8 +70,8 @@ import software.amazon.awssdk.services.context.model.SearchAgentContextRequest;
 import software.amazon.awssdk.services.context.model.SqlColumnMetadata;
 import software.amazon.awssdk.services.context.model.SqlRow;
 import software.amazon.awssdk.services.context.model.SqlTableReference;
-import software.amazon.awssdk.services.context.model.StatusReason;
 import software.amazon.awssdk.services.context.model.TraverseAgentContextRequest;
+import software.amazon.awssdk.services.context.model.TriggeringPolicy;
 
 public class AwsContextExecutor {
 
@@ -72,6 +81,8 @@ public class AwsContextExecutor {
   static final long ASK_TIMEOUT_SECONDS = 150;
 
   static final int DEFAULT_MAX_DEPTH = 1;
+
+  static final int MAX_CHANGES_PER_PAGE = 100;
 
   private final ContextClient client;
   private final ContextAsyncClient asyncClient;
@@ -94,6 +105,7 @@ public class AwsContextExecutor {
           case ExecuteSqlOperation op -> executeSql(agentContextId, op);
           case CreateChangeSetOperation op -> createChangeSet(agentContextId, op);
           case ListCurationProposalsOperation op -> listCurationProposals(agentContextId, op);
+          case GetCurationProposalOperation op -> getCurationProposal(agentContextId, op);
           case AcceptCurationProposalOperation op -> accept(agentContextId, op);
           case RejectCurationProposalOperation op -> reject(agentContextId, op);
         });
@@ -337,6 +349,11 @@ public class AwsContextExecutor {
           "A change can have a nodeId or an edge (from and to), not both.");
     }
     if (change.action() == CreateChangeSetOperation.Action.PUT && !hasEdge) {
+      if (hasNode) {
+        throw new ConnectorInputException(
+            "A put of a node takes no nodeId: AWS Context builds the node ID from"
+                + " properties.nodeType and the node's identity properties. Remove nodeId.");
+      }
       return null;
     }
     if (!hasNode && !hasEdge) {
@@ -366,18 +383,59 @@ public class AwsContextExecutor {
     return new CurationProposalList(items, response.nextToken());
   }
 
-  private static CurationProposal toProposal(CurationProposalSummary summary) {
-    return proposal(
-        summary.id(),
-        summary.revisionId(),
-        summary.title(),
-        summary.statusAsString(),
-        summary.statusReason(),
-        summary.changeSetId(),
-        summary.generatedByAsString(),
-        summary.createdAt(),
-        summary.updatedAt(),
-        summary.expiresAt());
+  /**
+   * Returns the proposal with the changes it holds, so a curator can see what they approve. The
+   * changes come from ListChangeSetOperations, a page of up to 100 at a time. If the change set is
+   * ACL_RESTRICTED and the caller may not read it, the proposal is returned without changes.
+   */
+  private CurationProposalDetails getCurationProposal(
+      String agentContextId, GetCurationProposalOperation op) {
+    var response =
+        client.getCurationProposal(
+            GetCurationProposalRequest.builder()
+                .agentContextId(agentContextId)
+                .curationProposalId(op.curationProposalId())
+                .build());
+    var policyIds = response.triggeringPolicies().stream().map(TriggeringPolicy::policyId).toList();
+    List<ProposedChange> changes = null;
+    String changesNextToken = null;
+    try {
+      var operations =
+          client.listChangeSetOperations(
+              ListChangeSetOperationsRequest.builder()
+                  .agentContextId(agentContextId)
+                  .changeSetId(response.changeSetId())
+                  .maxResults(MAX_CHANGES_PER_PAGE)
+                  .nextToken(blankToNull(op.changesNextToken()))
+                  .build());
+      changes = operations.items().stream().map(AwsContextExecutor::toProposedChange).toList();
+      changesNextToken = operations.nextToken();
+    } catch (AccessDeniedException e) {
+      if (response.accessControl() != AccessControl.ACL_RESTRICTED) {
+        throw e;
+      }
+    }
+    return new CurationProposalDetails(toProposal(response), policyIds, changes, changesNextToken);
+  }
+
+  private static ProposedChange toProposedChange(ChangeSetOperation operation) {
+    return switch (operation.type()) {
+      case PUT -> proposedChange("PUT", operation.put().entity(), operation.put().properties());
+      case UPDATE ->
+          proposedChange("UPDATE", operation.update().entity(), operation.update().properties());
+      case DELETE ->
+          proposedChange("DELETE", operation.delete().entity(), operation.delete().properties());
+      case UNKNOWN_TO_SDK_VERSION -> new ProposedChange("UNKNOWN", null, null, Map.of());
+    };
+  }
+
+  private static ProposedChange proposedChange(
+      String action, Entity entity, Map<String, AnyValue> properties) {
+    return new ProposedChange(
+        action,
+        entity == null ? null : entity.nodeId(),
+        entity == null ? null : toEdge(entity.edgeId()),
+        properties == null ? Map.of() : AnyValueMapper.toObjects(properties));
   }
 
   private CurationProposal accept(String agentContextId, AcceptCurationProposalOperation op) {
@@ -389,17 +447,7 @@ public class AwsContextExecutor {
                 .revisionId(op.revisionId())
                 .clientToken(blankToNull(op.clientToken()))
                 .build());
-    return proposal(
-        response.id(),
-        response.revisionId(),
-        response.title(),
-        response.statusAsString(),
-        response.statusReason(),
-        response.changeSetId(),
-        response.generatedByAsString(),
-        response.createdAt(),
-        response.updatedAt(),
-        response.expiresAt());
+    return toProposal(response);
   }
 
   private CurationProposal reject(String agentContextId, RejectCurationProposalOperation op) {
@@ -411,46 +459,53 @@ public class AwsContextExecutor {
                 .revisionId(op.revisionId())
                 .clientToken(blankToNull(op.clientToken()))
                 .build());
-    return proposal(
-        response.id(),
-        response.revisionId(),
-        response.title(),
-        response.statusAsString(),
-        response.statusReason(),
-        response.changeSetId(),
-        response.generatedByAsString(),
-        response.createdAt(),
-        response.updatedAt(),
-        response.expiresAt());
+    return toProposal(response);
   }
 
-  private static CurationProposal proposal(
-      String id,
-      String revisionId,
-      String title,
-      String status,
-      StatusReason statusReason,
-      String changeSetId,
-      String generatedBy,
-      Instant createdAt,
-      Instant updatedAt,
-      Instant expiresAt) {
+  /**
+   * Maps any of the SDK's proposal shapes (summary, get, accept and reject responses) to the
+   * connector's proposal. The SDK has no shared type for them, but they share the same members, so
+   * the members are copied by name into a CurationProposalSummary first.
+   */
+  static CurationProposal toProposal(SdkPojo source) {
+    var summary = asSummary(source);
     String reason = null;
-    if (statusReason != null) {
+    if (summary.statusReason() != null) {
       reason =
-          statusReason.message() != null ? statusReason.message() : statusReason.codeAsString();
+          summary.statusReason().message() != null
+              ? summary.statusReason().message()
+              : summary.statusReason().codeAsString();
     }
     return new CurationProposal(
-        id,
-        revisionId,
-        title,
-        status,
+        summary.id(),
+        summary.revisionId(),
+        summary.title(),
+        summary.statusAsString(),
         reason,
-        changeSetId,
-        generatedBy,
-        createdAt,
-        updatedAt,
-        expiresAt);
+        summary.changeSetId(),
+        summary.generatedByAsString(),
+        summary.createdAt(),
+        summary.updatedAt(),
+        summary.expiresAt());
+  }
+
+  private static CurationProposalSummary asSummary(SdkPojo source) {
+    if (source instanceof CurationProposalSummary summary) {
+      return summary;
+    }
+    Map<String, Object> values = new HashMap<>();
+    source
+        .sdkFields()
+        .forEach(field -> values.put(field.memberName(), field.getValueOrDefault(source)));
+    var builder = CurationProposalSummary.builder();
+    builder
+        .sdkFields()
+        .forEach(field -> {
+          if (values.containsKey(field.memberName())) {
+            field.set(builder, values.get(field.memberName()));
+          }
+        });
+    return builder.build();
   }
 
   private static Edge toEdge(EdgeIdentifier edge) {
