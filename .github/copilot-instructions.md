@@ -87,6 +87,12 @@ process environment.
   it configures `JavaTimeModule`, case-insensitive enums, and lenient array/unknown-property handling.
 - **Errors**: throw `ConnectorException` (fatal) or `ConnectorRetryException` (transient, configurable
   retries/backoff); throw `BpmnError` only when a boundary event should catch it.
+- **Success-or-failure results**: return `io.camunda.connector.util.Either` (`connector-utils`;
+  right = success, left = failure, same API as camunda/camunda's) instead of an `Optional` of errors
+  or a one-off result record.
+- **Success-or-failure results**: return `io.camunda.connector.util.Either` (`connector-utils`;
+  right = success, left = failure, same API as camunda/camunda's) instead of an `Optional` of errors
+  or a one-off result record.
 - **Secrets**: reference them as `{{secrets.NAME}}` in connector inputs; `bindVariables(...)` and
   `bindProperties(...)` resolve them through registered `SecretProvider`s. SDK dependencies stay
   `<scope>provided</scope>` in connector modules.
