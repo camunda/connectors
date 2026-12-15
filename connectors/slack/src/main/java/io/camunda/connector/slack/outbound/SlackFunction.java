@@ -33,7 +33,7 @@ import io.camunda.connector.slack.outbound.model.SlackTokenConfiguration;
     },
     inputDataClass = SlackRequest.class,
     configurations = {SlackTokenConfiguration.class},
-    version = 13,
+    version = 14,
     defaultResultExpression =
         "{\n"
             + "  myResponse: response\n"

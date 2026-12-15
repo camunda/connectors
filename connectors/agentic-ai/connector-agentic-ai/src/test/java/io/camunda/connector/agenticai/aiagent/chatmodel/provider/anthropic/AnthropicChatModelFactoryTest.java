@@ -37,6 +37,11 @@ import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigura
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.AzureProperties.CredentialCacheProperties;
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
+import java.net.Proxy;
+import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -101,7 +106,7 @@ class AnthropicChatModelFactoryTest {
   @ParameterizedTest
   @MethodSource("configs")
   void createBuildsWorkingApi(AnthropicChatModelConfiguration config) {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final ChatModel api = factory.create(config);
 
@@ -120,7 +125,7 @@ class AnthropicChatModelFactoryTest {
 
   @Test
   void createBuildsWorkingApiForFoundryBackendWithClientCredentials() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final ChatModel api =
         factory.create(
@@ -135,7 +140,7 @@ class AnthropicChatModelFactoryTest {
 
   @Test
   void createBuildsWorkingApiForFoundryBackendWithManagedIdentity() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final ChatModel api =
         factory.create(
@@ -148,7 +153,7 @@ class AnthropicChatModelFactoryTest {
 
   @Test
   void createBuildsWorkingApiForBedrockBackendWithApiKey() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final ChatModel api =
         factory.create(
@@ -160,7 +165,7 @@ class AnthropicChatModelFactoryTest {
 
   @Test
   void createBuildsWorkingApiForBedrockBackendWithDefaultCredentialsChain() {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final ChatModel api =
         factory.create(
@@ -174,7 +179,7 @@ class AnthropicChatModelFactoryTest {
   @ParameterizedTest
   @MethodSource("timeoutConfigurations")
   void appliesDerivedTimeoutToClient(TimeoutConfiguration timeouts, Duration expectedTimeout) {
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
 
     final var clientBuilder = spy(AnthropicOkHttpClient.builder());
     try (MockedStatic<AnthropicOkHttpClient> clientMock =
@@ -193,6 +198,73 @@ class AnthropicChatModelFactoryTest {
         Arguments.of(null, Duration.ofMinutes(3)),
         Arguments.of(new TimeoutConfiguration(null), Duration.ofMinutes(3)),
         Arguments.of(new TimeoutConfiguration(Duration.ZERO), Duration.ofMinutes(3)));
+  }
+
+  @ParameterizedTest
+  @MethodSource("targetHosts")
+  void createConnectsDirectlyWhenTargetHostIsNonProxyHost(
+      AnthropicChatModelConfiguration config, String targetHost) {
+    final ProxyConfiguration proxyConfiguration =
+        scheme ->
+            Optional.of(
+                new ProxyDetails(
+                    ProxyConfiguration.SCHEME_HTTP, "proxy.example.com", 8080, null, null));
+    final var realHttpProxySupport = new AgenticAiHttpProxySupport(proxyConfiguration);
+    when(httpProxySupport.okHttpProxy(any(URI.class)))
+        .thenAnswer(
+            invocation -> realHttpProxySupport.okHttpProxy(invocation.getArgument(0, URI.class)));
+
+    final var clientBuilder = spy(AnthropicOkHttpClient.builder());
+    try (MockedStatic<AnthropicOkHttpClient> clientMock =
+            mockStatic(AnthropicOkHttpClient.class, Answers.CALLS_REAL_METHODS);
+        MockedStatic<NonProxyHosts> nonProxyHostsMock = mockStatic(NonProxyHosts.class)) {
+      clientMock.when(AnthropicOkHttpClient::builder).thenReturn(clientBuilder);
+      nonProxyHostsMock.when(() -> NonProxyHosts.isNonProxyHost(targetHost)).thenReturn(true);
+
+      final ChatModel api = factory.create(config);
+      verify(clientBuilder).proxy(Proxy.NO_PROXY);
+      api.close();
+    }
+  }
+
+  static Stream<Arguments> targetHosts() {
+    final var staticCredentials =
+        new AwsAuthentication.AwsStaticCredentialsAuthentication("AKIA", "secret");
+    return Stream.of(
+        Arguments.of(apiConfig(MODEL_ID), "api.anthropic.com"),
+        Arguments.of(
+            new AnthropicChatModelConfiguration(
+                new AnthropicConnection(
+                    new AnthropicApiBackend(
+                        new AnthropicApiBackend.AnthropicApi(
+                            "sk-ant-test",
+                            "https://anthropic.internal.example.com",
+                            null,
+                            null,
+                            null)),
+                    new AnthropicModel(MODEL_ID, null),
+                    null)),
+            "anthropic.internal.example.com"),
+        Arguments.of(customConfig(MODEL_ID), "custom.example.com"),
+        Arguments.of(
+            bedrockConfig(MODEL_ID, staticCredentials), "bedrock-mantle.eu-central-1.api.aws"),
+        Arguments.of(
+            new AnthropicChatModelConfiguration(
+                new AnthropicConnection(
+                    new AnthropicAwsBedrockMantleBackend(
+                        new AnthropicAwsBedrockMantleBackend.AwsBedrockMantleBackend(
+                            "eu-central-1",
+                            "https://bedrock.internal.example.com/anthropic",
+                            staticCredentials,
+                            null,
+                            null,
+                            null)),
+                    new AnthropicModel(MODEL_ID, null),
+                    null)),
+            "bedrock.internal.example.com"),
+        Arguments.of(
+            foundryConfig(MODEL_ID, new FoundryAuthentication.ApiKeyAuthentication("foundry-key")),
+            "your-resource.services.ai.azure.com"));
   }
 
   private static AnthropicChatModelConfiguration apiConfig(String modelId) {

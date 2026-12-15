@@ -37,6 +37,9 @@ HttpResponse<CustomData> result = httpClient.execute(request, response -> {
 See [StreamingHttpResponse](src/main/java/io/camunda/connector/http/client/mapper/StreamingHttpResponse.java) -
 raw response model that provides access to response body as InputStream for custom processing.
 
+The OAuth client-credentials resolver reports token endpoint rejections with the HTTP status only, so
+the endpoint's response details are not propagated in connector errors.
+
 ## Configuration
 
 The HTTP client can be configured using the following environment variables:

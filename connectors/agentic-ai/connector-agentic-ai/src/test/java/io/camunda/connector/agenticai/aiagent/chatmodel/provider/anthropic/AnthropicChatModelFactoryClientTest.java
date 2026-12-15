@@ -7,7 +7,9 @@
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -17,8 +19,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -56,6 +58,8 @@ import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigura
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.common.FakeProxyServer;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
@@ -65,6 +69,11 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
+import uk.org.webcompere.systemstubs.jupiter.SystemStub;
+import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
+import uk.org.webcompere.systemstubs.properties.SystemProperties;
 
 /**
  * Exercises {@link AnthropicChatModelFactory}'s {@code custom}-backend and proxy wiring through its
@@ -77,7 +86,15 @@ import org.junit.jupiter.api.Test;
  * endpoint.
  */
 @WireMockTest
+@ExtendWith(SystemStubsExtension.class)
 class AnthropicChatModelFactoryClientTest {
+
+  @SystemStub
+  private SystemProperties systemProperties = new SystemProperties().remove("http.nonProxyHosts");
+
+  @SystemStub
+  private EnvironmentVariables environmentVariables =
+      new EnvironmentVariables().remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
 
   private static final String MODEL_ID = "claude-sonnet-4-6";
 
@@ -118,7 +135,7 @@ class AnthropicChatModelFactoryClientTest {
 
   @BeforeEach
   void setUp() {
-    when(httpProxySupport.okHttpProxy(anyString())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
     stubFor(
         post(urlPathMatching(".*/v1/messages"))
             .willReturn(
@@ -432,6 +449,31 @@ class AnthropicChatModelFactoryClientTest {
                   + Base64.getEncoder()
                       .encodeToString("proxyuser:proxypass".getBytes(StandardCharsets.UTF_8)));
     }
+  }
+
+  @Test
+  void doesNotFollowRedirects(WireMockRuntimeInfo wireMock) {
+    stubFor(
+        post(urlPathEqualTo("/v1/messages"))
+            .willReturn(aResponse().withStatus(302).withHeader("Location", "/redirect-target")));
+    stubFor(
+        get(urlPathEqualTo("/redirect-target"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "text/event-stream")
+                    .withBody(SSE_RESPONSE_BODY)));
+
+    final var thrown =
+        catchThrowable(() ->
+            executeAgainst(
+                new AnthropicApiBackend(
+                    new AnthropicApiBackend.AnthropicApi(
+                        "anthropic-api-secret-key", wireMock.getHttpBaseUrl(), null, null, null))));
+
+    assertThat(thrown).isNotNull();
+    verify(1, postRequestedFor(urlPathEqualTo("/v1/messages")));
+    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
   }
 
   private static OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver() {

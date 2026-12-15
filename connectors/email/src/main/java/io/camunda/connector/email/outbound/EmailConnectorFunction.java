@@ -44,7 +44,7 @@ import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
     },
     inputDataClass = EmailRequest.class,
     configurations = {EmailAccountConfiguration.class},
-    version = 8,
+    version = 9,
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),
       @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),

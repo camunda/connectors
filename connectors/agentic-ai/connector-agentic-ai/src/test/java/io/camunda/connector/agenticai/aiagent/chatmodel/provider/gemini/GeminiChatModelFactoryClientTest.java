@@ -7,13 +7,17 @@
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -52,7 +56,9 @@ import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigura
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties.AzureProperties.CredentialCacheProperties;
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.agenticai.common.FakeProxyServer;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPairGenerator;
 import java.time.Duration;
@@ -61,6 +67,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
+import uk.org.webcompere.systemstubs.jupiter.SystemStub;
+import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
+import uk.org.webcompere.systemstubs.properties.SystemProperties;
 
 /**
  * Exercises {@link GeminiChatModelFactory}'s endpoint and <strong>proxy</strong> wiring through its
@@ -81,7 +92,15 @@ import org.junit.jupiter.api.Test;
  * covered below.
  */
 @WireMockTest
+@ExtendWith(SystemStubsExtension.class)
 class GeminiChatModelFactoryClientTest {
+
+  @SystemStub
+  private SystemProperties systemProperties = new SystemProperties().remove("http.nonProxyHosts");
+
+  @SystemStub
+  private EnvironmentVariables environmentVariables =
+      new EnvironmentVariables().remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
 
   private static final String MODEL_ID = "gemini-3-pro-preview";
   private static final String API_KEY = "gemini-api-secret-key";
@@ -218,6 +237,26 @@ class GeminiChatModelFactoryClientTest {
     return new ObjectMapper();
   }
 
+  @Test
+  void doesNotFollowRedirects(WireMockRuntimeInfo wireMock) {
+    stubFor(
+        post(urlPathMatching("/v1beta/models/.+:streamGenerateContent"))
+            .willReturn(aResponse().withStatus(302).withHeader("Location", "/redirect-target")));
+    stubFor(
+        get(urlPathEqualTo("/redirect-target"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "text/event-stream")
+                    .withBody(SSE_RESPONSE_BODY)));
+
+    final var thrown = catchThrowable(() -> executeAgainst(noProxy(), wireMock.getHttpBaseUrl()));
+
+    assertThat(thrown).isNotNull();
+    verify(1, postRequestedFor(urlPathMatching("/v1beta/models/.+:streamGenerateContent")));
+    verify(0, anyRequestedFor(urlPathEqualTo("/redirect-target")));
+  }
+
   private static void stubStreamGenerateContent() {
     stubFor(
         post(urlPathMatching(".*/v1beta/models/.+:streamGenerateContent"))
@@ -230,7 +269,7 @@ class GeminiChatModelFactoryClientTest {
 
   private static AgenticAiHttpProxySupport noProxy() {
     final var httpProxySupport = mock(AgenticAiHttpProxySupport.class);
-    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any(URI.class))).thenReturn(Optional.empty());
     when(httpProxySupport.getProxyConfiguration()).thenReturn(ProxyConfiguration.NONE);
     return httpProxySupport;
   }

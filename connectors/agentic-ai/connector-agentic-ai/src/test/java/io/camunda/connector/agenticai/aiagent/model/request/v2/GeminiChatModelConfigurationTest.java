@@ -27,6 +27,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Import;
@@ -418,6 +420,24 @@ class GeminiChatModelConfigurationTest {
     assertThat(validator.validate(config)).isEmpty();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"us-central1", "europe-west4", "global", "Global", "US", "EU", "UPPER"})
+  void vertexAiAcceptsHostLabelRegion(String region) {
+    final var config = vertexAiChatModelConfigurationWithRegion(region);
+
+    assertThat(validator.validate(config)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"10.0.0.5:8443/x#", "x@10.0.0.5", "a.b", ""})
+  void vertexAiRejectsRegionThatIsNotHostLabel(String region) {
+    final var config = vertexAiChatModelConfigurationWithRegion(region);
+
+    assertThat(validator.validate(config))
+        .extracting(v -> v.getPropertyPath().toString())
+        .contains("googleGemini.backend.googleVertexAi.region");
+  }
+
   @Test
   void vertexAiApplicationDefaultCredentialsRejectedOnSaaS() {
     environment.set(ConnectorUtils.CONNECTOR_RUNTIME_SAAS_ENV_VARIABLE, "true");
@@ -436,6 +456,20 @@ class GeminiChatModelConfigurationTest {
         vertexAiChatModelConfiguration(new ApplicationDefaultCredentialsAuthentication());
 
     assertThat(validator.validate(config)).isEmpty();
+  }
+
+  private static GeminiChatModelConfiguration vertexAiChatModelConfigurationWithRegion(
+      String region) {
+    return new GeminiChatModelConfiguration(
+        new GeminiConnection(
+            new GeminiVertexAiBackend(
+                new GoogleVertexAi(
+                    "my-project",
+                    region,
+                    null,
+                    new ServiceAccountCredentialsAuthentication("key-json"))),
+            new GeminiModel("gemini-3-pro-preview", null),
+            null));
   }
 
   private static GoogleVertexAi vertexAiConfig(GoogleVertexAiAuthentication authentication) {

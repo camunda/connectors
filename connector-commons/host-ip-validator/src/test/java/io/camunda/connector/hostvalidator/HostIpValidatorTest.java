@@ -26,6 +26,8 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class HostIpValidatorTest {
 
@@ -143,6 +145,28 @@ class HostIpValidatorTest {
             HostIpValidator.classify(
                 InetAddress.getByName("203.0.113.1"), List.of(), List.of(), false, false))
         .isEqualTo(Classification.DENY_RESERVED_RANGE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "::a0e:471", // IPv4-compatible 10.14.4.113
+        "::7f00:1", // IPv4-compatible 127.0.0.1
+        "::a9fe:a9fe", // IPv4-compatible 169.254.169.254
+        "::ffff:0:a0e:471" // IPv4-translated 10.14.4.113
+      })
+  void ipv4EmbeddingIpv6FormsAreDeniedAsReserved(String host) throws Exception {
+    assertThat(
+            HostIpValidator.classify(InetAddress.getByName(host), List.of(), List.of(), true, true))
+        .isEqualTo(Classification.DENY_RESERVED_RANGE);
+  }
+
+  @Test
+  void ipv6LoopbackIsAllowedWhenLoopbackIsUnlocked() throws Exception {
+    assertThat(
+            HostIpValidator.classify(
+                InetAddress.getByName("::1"), List.of(), List.of(), false, true))
+        .isEqualTo(Classification.ALLOW_DEFAULT);
   }
 
   @Test

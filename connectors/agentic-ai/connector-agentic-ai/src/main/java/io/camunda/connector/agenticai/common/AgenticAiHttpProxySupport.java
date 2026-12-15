@@ -44,10 +44,37 @@ public class AgenticAiHttpProxySupport {
   }
 
   /**
-   * Returns the proxy configured for the target scheme, if any, together with any credentials for
-   * an OkHttp-based SDK's own proxy authenticator (e.g. anthropic-java, openai-java, which accept a
-   * {@link Proxy} rather than a pre-built HTTP client).
+   * Returns the proxy for the target, together with any credentials for an OkHttp-based SDK's own
+   * proxy authenticator (e.g. anthropic-java, openai-java, which accept a {@link Proxy} rather than
+   * a pre-built HTTP client). The checks run in this order:
+   *
+   * <ol>
+   *   <li>A non-proxy host gets {@link Proxy#NO_PROXY}, a direct connection, whether or not a
+   *       connector proxy is configured.
+   *   <li>Otherwise, the connector proxy of the target scheme. A target without a scheme uses the
+   *       https proxy.
+   *   <li>Otherwise, empty.
+   * </ol>
    */
+  public Optional<OkHttpProxy> okHttpProxy(URI target) {
+    final var scheme =
+        Optional.ofNullable(target.getScheme()).orElse(ProxyConfiguration.SCHEME_HTTPS);
+    final var host = target.getHost();
+
+    if (host != null && NonProxyHosts.isNonProxyHost(host)) {
+      LOG.debug("Skipping proxy for non-proxy host [{}]", host);
+      return Optional.of(new OkHttpProxy(Proxy.NO_PROXY, null, null));
+    }
+
+    return okHttpProxy(scheme);
+  }
+
+  /**
+   * Returns the proxy configured for the target scheme, if any. Does not check non-proxy hosts.
+   *
+   * @deprecated use {@link #okHttpProxy(URI)}, which also checks non-proxy hosts
+   */
+  @Deprecated
   public Optional<OkHttpProxy> okHttpProxy(String scheme) {
     return proxyConfiguration
         .getProxyDetails(scheme)

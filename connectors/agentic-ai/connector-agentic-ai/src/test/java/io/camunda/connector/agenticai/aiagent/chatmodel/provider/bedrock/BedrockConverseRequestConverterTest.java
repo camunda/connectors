@@ -16,6 +16,8 @@ import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
+import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.AgentTaskResponseConfiguration;
@@ -31,6 +33,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.api.error.ConnectorException;
+import io.camunda.connector.runtime.core.document.InlineDocument;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -282,6 +285,66 @@ class BedrockConverseRequestConverterTest {
       final var toolResult = toolResultMessage.content().get(0).toolResult();
       assertThat(toolResult.toolUseId()).isEqualTo("id");
       assertThat(toolResult.content().get(0).text()).isEqualTo("result");
+    }
+
+    @Test
+    void keepsTheNameOfADocumentThatOccursOnceInTheRequest() {
+      final var snapshot = new ConversationSnapshot(List.of(userMessage(HELLO)), List.of());
+
+      assertThat(documentNames(snapshot)).containsExactly(HELLO_NAME);
+    }
+
+    @Test
+    void suffixesEachRepeatedOccurrenceOfTheSameDocumentInRequestOrder() {
+      final var snapshot =
+          new ConversationSnapshot(
+              List.of(
+                  UserMessage.builder()
+                      .content(List.of(TextContent.textContent("read these"), HELLO, HELLO))
+                      .build(),
+                  AssistantMessage.builder().content(List.of(HELLO)).build(),
+                  userMessage(HELLO)),
+              List.of());
+
+      assertThat(documentNames(snapshot))
+          .containsExactly(HELLO_NAME, HELLO_NAME + "-2", HELLO_NAME + "-3", HELLO_NAME + "-4");
+    }
+
+    @Test
+    void doesNotSuffixDifferentDocuments() {
+      final var other =
+          new DocumentContent(new InlineDocument("other", "b.txt", "text/plain"), null);
+      final var snapshot =
+          new ConversationSnapshot(List.of(userMessage(HELLO), userMessage(other)), List.of());
+
+      assertThat(documentNames(snapshot)).hasSize(2).doesNotHaveDuplicates();
+      assertThat(documentNames(snapshot)).allMatch(name -> name.matches("doc-[0-9a-f]{40}"));
+    }
+
+    @Test
+    void startsAgainAtThePlainNameInTheNextRequest() {
+      final var snapshot =
+          new ConversationSnapshot(List.of(userMessage(HELLO), userMessage(HELLO)), List.of());
+
+      documentNames(snapshot);
+
+      assertThat(documentNames(snapshot)).containsExactly(HELLO_NAME, HELLO_NAME + "-2");
+    }
+
+    private static final DocumentContent HELLO =
+        new DocumentContent(new InlineDocument("hello", "hello.txt", "text/plain"), null);
+    private static final String HELLO_NAME = "doc-e6f9c1b79ece00c10d36ac30c23e07a7f7afd15e";
+
+    private static UserMessage userMessage(Content content) {
+      return UserMessage.builder().content(List.of(content)).build();
+    }
+
+    private List<String> documentNames(ConversationSnapshot snapshot) {
+      return converter.toConverseStreamRequest(model(null), null, snapshot).messages().stream()
+          .flatMap(message -> message.content().stream())
+          .filter(block -> block.document() != null)
+          .map(block -> block.document().name())
+          .toList();
     }
 
     @Test

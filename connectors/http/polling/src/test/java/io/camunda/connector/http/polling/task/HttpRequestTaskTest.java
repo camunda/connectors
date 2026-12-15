@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.http.polling.task;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.MDC;
 
 @ExtendWith(MockitoExtension.class)
 public class HttpRequestTaskTest {
@@ -97,5 +99,35 @@ public class HttpRequestTaskTest {
 
     // Then
     verify(mockProcessInstanceContext, never()).correlate(any());
+  }
+
+  @Test
+  public void shouldLogWithProcessInstanceKeyAndElementInstanceKey() {
+    // Given
+    var pollingRuntimeProperties = new PollingRuntimeProperties();
+    pollingRuntimeProperties.setUrl("http://dummyUrl.com");
+    pollingRuntimeProperties.setMethod(HttpMethod.GET);
+    when(mockProcessInstanceContext.getKey()).thenReturn(42L);
+    when(mockProcessInstanceContext.getElementInstanceKey()).thenReturn(43L);
+    when(mockProcessInstanceContext.bind(any())).thenReturn(pollingRuntimeProperties);
+    var mdcDuringRequest = new java.util.HashMap<String, String>();
+    when(mockHttpService.executeConnectorRequest(any(HttpCommonRequest.class)))
+        .thenAnswer(invocation -> {
+          mdcDuringRequest.put("processInstanceKey", MDC.get("processInstanceKey"));
+          mdcDuringRequest.put("elementInstanceKey", MDC.get("elementInstanceKey"));
+          return httpCommonResult;
+        });
+    HttpRequestTask task =
+        new HttpRequestTask(mockHttpService, mockProcessInstanceContext, context);
+
+    // When
+    task.run();
+
+    // Then
+    assertThat(mdcDuringRequest)
+        .containsEntry("processInstanceKey", "42")
+        .containsEntry("elementInstanceKey", "43");
+    assertThat(MDC.get("processInstanceKey")).isNull();
+    assertThat(MDC.get("elementInstanceKey")).isNull();
   }
 }

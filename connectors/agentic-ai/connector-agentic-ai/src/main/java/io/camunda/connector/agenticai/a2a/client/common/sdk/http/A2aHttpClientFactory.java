@@ -26,7 +26,7 @@ public class A2aHttpClientFactory {
             .configure(
                 HttpClient.newBuilder()
                     .version(HttpClient.Version.HTTP_2)
-                    .followRedirects(HttpClient.Redirect.NORMAL))
+                    .followRedirects(HttpClient.Redirect.NEVER))
             .build();
 
     return new CustomJdkA2AHttpClient(httpClient);

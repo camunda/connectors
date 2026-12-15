@@ -46,12 +46,13 @@ public final class HostIpValidator {
    * gaps not covered by Java's {@code InetAddress.is*} methods (the {@code 0.0.0.0/8} "this
    * network" range — Java only flags the single {@code 0.0.0.0}, while {@code 0.0.0.1} routes to
    * loopback on Linux — and the {@code 240.0.0.0/4} reserved block which contains the {@code
-   * 255.255.255.255} limited broadcast). Also includes IPv6 transition mechanisms ({@code
-   * 64:ff9b::/96} NAT64, {@code 2002::/16} 6to4, {@code 2001::/32} Teredo) that can encode
-   * arbitrary IPv4 addresses — including RFC 1918 — and would otherwise bypass the IPv4 private
-   * check entirely. Unlike {@link #RFC_PRIVATE_RANGES} these are <em>not</em> unlocked by the
-   * {@code unsafeAllowPrivateRanges} escape hatch; an operator who legitimately needs one of these
-   * (e.g. a test harness against TEST-NET) must add it to {@code allowRanges}.
+   * 255.255.255.255} limited broadcast). Also includes IPv6 transition mechanisms ({@code ::/96}
+   * IPv4-compatible, {@code ::ffff:0:0:0/96} IPv4-translated, {@code 64:ff9b::/96} NAT64, {@code
+   * 2002::/16} 6to4, {@code 2001::/32} Teredo) that can encode arbitrary IPv4 addresses — including
+   * RFC 1918 — and would otherwise bypass the IPv4 private check entirely. Unlike {@link
+   * #RFC_PRIVATE_RANGES} these are <em>not</em> unlocked by the {@code unsafeAllowPrivateRanges}
+   * escape hatch; an operator who legitimately needs one of these (e.g. a test harness against
+   * TEST-NET) must add it to {@code allowRanges}.
    */
   private static final List<CidrRange> DEFAULT_RESERVED_RANGES =
       List.of(
@@ -66,6 +67,8 @@ public final class HostIpValidator {
           CidrRange.parse("203.0.113.0/24"), // RFC 5737 TEST-NET-3
           CidrRange.parse("240.0.0.0/4"), // RFC 1112 reserved (includes 255.255.255.255 broadcast)
           // IPv6 — transition / discard / documentation prefixes
+          CidrRange.parse("::/96"), // RFC 4291 IPv4-compatible, deprecated (embeds IPv4)
+          CidrRange.parse("::ffff:0:0:0/96"), // RFC 2765 IPv4-translated (embeds IPv4)
           CidrRange.parse("64:ff9b::/96"), // RFC 6052 NAT64 (embeds arbitrary IPv4)
           CidrRange.parse("64:ff9b:1::/48"), // RFC 8215 local-use NAT64
           CidrRange.parse("100::/64"), // RFC 6666 discard prefix
@@ -194,6 +197,10 @@ public final class HostIpValidator {
    * #DEFAULT_RESERVED_RANGES} for the full list and rationale.
    */
   private static boolean isReserved(InetAddress address) {
+    // ::1 sits inside ::/96 but is loopback, which classify() handles on its own
+    if (address.isLoopbackAddress()) {
+      return false;
+    }
     if (address instanceof Inet4Address || address instanceof Inet6Address) {
       return anyContains(DEFAULT_RESERVED_RANGES, address);
     }

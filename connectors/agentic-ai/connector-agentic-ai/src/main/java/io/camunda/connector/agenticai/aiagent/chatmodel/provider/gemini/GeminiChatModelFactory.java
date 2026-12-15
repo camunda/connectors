@@ -26,14 +26,11 @@ import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySu
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
-import io.camunda.connector.http.client.proxy.NonProxyHosts;
-import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Optional;
 import okhttp3.Credentials;
 import okhttp3.OkHttpClient;
 import org.jspecify.annotations.Nullable;
@@ -58,11 +55,11 @@ public class GeminiChatModelFactory implements ChatModelFactory {
    * failing. Bounding connect separately, at OkHttp's own upstream default, lets a genuinely
    * unreachable host fail fast regardless of how generous the configured overall timeout is.
    *
-   * <p>Supplying a {@code customHttpClient} at all changes {@code ApiClient#createHttpClient}'s
-   * behavior beyond just the timeouts: on that branch, the SDK skips applying {@code
-   * HttpOptions#timeout} and {@code ClientOptions#proxyOptions} entirely and trusts the supplied
-   * client as-is. {@link #buildClient} therefore applies the overall timeout and proxy directly on
-   * this custom client instead of through those SDK options.
+   * <p>Supplying a {@code customHttpClient} changes {@code ApiClient#createHttpClient}'s behavior:
+   * on that branch, the SDK skips {@code ClientOptions#proxyOptions} and keeps the connect, read
+   * and write timeouts of the supplied client. It still applies {@link HttpOptions#timeout} as the
+   * {@code callTimeout}. {@link #buildClient} therefore applies the proxy directly on this custom
+   * client instead of through the SDK option.
    *
    * <p>A bare {@code new OkHttpClient.Builder()}, unlike the SDK's own default client, does not
    * default {@code readTimeout}/{@code writeTimeout} to zero -- it defaults them to OkHttp's own
@@ -136,17 +133,13 @@ public class GeminiChatModelFactory implements ChatModelFactory {
         new OkHttpClient.Builder()
             .connectTimeout(CONNECT_TIMEOUT)
             .readTimeout(Duration.ZERO)
-            .writeTimeout(Duration.ZERO);
+            .writeTimeout(Duration.ZERO)
+            .followRedirects(false);
     okHttpClientBuilder.callTimeout(Duration.ofMillis(toGeminiTimeoutMillis(timeout)));
 
-    final String scheme =
-        Optional.ofNullable(endpointOverride).map(url -> URI.create(url).getScheme()).orElse(null);
-    final String targetHost = resolveTargetHost(backend, endpointOverride);
-    if (!NonProxyHosts.isNonProxyHost(targetHost)) {
-      httpProxySupport
-          .okHttpProxy(scheme != null ? scheme : ProxyConfiguration.SCHEME_HTTPS)
-          .ifPresent(proxy -> applyProxy(okHttpClientBuilder, proxy));
-    }
+    httpProxySupport
+        .okHttpProxy(resolveTarget(backend, endpointOverride))
+        .ifPresent(proxy -> applyProxy(okHttpClientBuilder, proxy));
 
     clientBuilder.clientOptions(
         ClientOptions.builder().customHttpClient(okHttpClientBuilder.build()).build());
@@ -168,26 +161,24 @@ public class GeminiChatModelFactory implements ChatModelFactory {
   }
 
   /**
-   * Resolves the host the SDK will actually target, so the proxy can be skipped when it matches a
-   * configured non-proxy host pattern. {@code com.google.genai.types.ProxyOptions} -- the SDK's own
-   * proxy mechanism, which does understand a bypass list, see the v1 Vertex AI provider's {@code
-   * ChatModelHttpProxySupport#createGoogleGenAiProxyOptions} -- is never used here, because
+   * Resolves the URL the SDK will actually target, so the proxy can be skipped when its host
+   * matches a configured non-proxy host pattern. {@code com.google.genai.types.ProxyOptions} (the
+   * SDK's own proxy mechanism, which does understand a bypass list, see the v1 Vertex AI provider's
+   * {@code ChatModelHttpProxySupport#createGoogleGenAiProxyOptions}) is never used here, because
    * supplying a {@code customHttpClient} (required for the timeout/streaming behavior documented on
    * {@link #CONNECT_TIMEOUT}) makes the SDK ignore it entirely, so the same bypass has to be
-   * reimplemented against the raw OkHttp client instead.
+   * applied to the raw OkHttp client instead.
    */
-  private static String resolveTargetHost(
-      GeminiBackend backend, @Nullable String endpointOverride) {
+  private static URI resolveTarget(GeminiBackend backend, @Nullable String endpointOverride) {
     if (endpointOverride != null) {
-      return URI.create(endpointOverride).getHost();
+      return URI.create(endpointOverride);
     }
     return switch (backend) {
-      case GeminiApiBackend ignored -> URI.create(DEFAULT_GEMINI_API_BASE_URL).getHost();
+      case GeminiApiBackend ignored -> URI.create(DEFAULT_GEMINI_API_BASE_URL);
       case GeminiVertexAiBackend vertexAiBackend ->
           URI.create(
-                  AgenticAiHttpProxySupport.defaultGoogleGenAiBaseUrl(
-                      vertexAiBackend.googleVertexAi().region()))
-              .getHost();
+              AgenticAiHttpProxySupport.defaultGoogleGenAiBaseUrl(
+                  vertexAiBackend.googleVertexAi().region()));
     };
   }
 

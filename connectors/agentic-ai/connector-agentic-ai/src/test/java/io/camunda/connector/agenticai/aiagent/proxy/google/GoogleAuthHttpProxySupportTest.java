@@ -6,30 +6,85 @@
  */
 package io.camunda.connector.agenticai.aiagent.proxy.google;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static io.camunda.connector.agenticai.testutil.GoogleServiceAccountKeys.serviceAccountKey;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.google.api.client.http.GenericUrl;
+import com.google.api.client.http.HttpResponseException;
 import com.google.api.client.http.HttpTransport;
 import com.google.api.client.http.apache.ApacheHttpTransport;
-import com.google.api.client.http.javanet.NetHttpTransport;
+import com.google.auth.oauth2.ServiceAccountCredentials;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.NoRedirectHttpTransportFactory;
 import io.camunda.connector.agenticai.common.FakeProxyServer;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class GoogleAuthHttpProxySupportTest {
 
   private static final String PROXY_AUTHORIZATION = "Basic cHJveHktdXNlcjpwcm94eS1zZWNyZXQ=";
 
+  @RegisterExtension
+  static WireMockExtension server =
+      WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
+
   @Test
   void createsTheDefaultTransportWhenNoProxyIsConfigured() {
     final var support = new GoogleAuthHttpProxySupport(ProxyConfiguration.NONE);
 
-    assertThat(support.httpTransportFactory().create()).isInstanceOf(NetHttpTransport.class);
+    assertThat(support.httpTransportFactory().create())
+        .isSameAs(new NoRedirectHttpTransportFactory().create());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void tokenRequestsDoNotFollowRedirects(boolean useProxy) throws Exception {
+    server.stubFor(
+        post("/token")
+            .willReturn(
+                aResponse().withStatus(307).withHeader("Location", server.baseUrl() + "/target")));
+    server.stubFor(post("/target").willReturn(okJson("{\"access_token\":\"unexpected\"}")));
+    final ProxyConfiguration configuration =
+        useProxy
+            ? scheme ->
+                Optional.of(new ProxyDetails("http", "localhost", server.getPort(), null, null))
+            : ProxyConfiguration.NONE;
+    final var tokenUri =
+        useProxy ? "http://token-endpoint.invalid/token" : server.baseUrl() + "/token";
+    try (var support = new GoogleAuthHttpProxySupport(configuration)) {
+      final var credentials =
+          ServiceAccountCredentials.fromStream(
+              new ByteArrayInputStream(
+                  serviceAccountKey(tokenUri).getBytes(StandardCharsets.UTF_8)),
+              support.httpTransportFactory());
+
+      assertThatThrownBy(credentials::refresh)
+          .isInstanceOf(IOException.class)
+          .cause()
+          .isInstanceOfSatisfying(
+              HttpResponseException.class, e -> assertThat(e.getStatusCode()).isEqualTo(307));
+    }
+
+    server.verify(1, postRequestedFor(urlPathEqualTo("/token")));
+    server.verify(0, anyRequestedFor(urlPathEqualTo("/target")));
   }
 
   @Test
