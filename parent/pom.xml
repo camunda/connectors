@@ -157,7 +157,6 @@ limitations under the License.</license.inlineheader>
 
     <version.commons-fileupload>2.0.0-M5</version.commons-fileupload>
     <version.commons-io>2.22.0</version.commons-io>
-    <version.commons-codec>1.16.1</version.commons-codec>
 
     <version.kafka-clients>4.4.0</version.kafka-clients>
     <!-- CVE-2026-106450 / CVE-2026-106451: lz4-java transitive override — remove once kafka-clients ships lz4-java >= 1.11.4
@@ -251,6 +250,16 @@ limitations under the License.</license.inlineheader>
 
     <!-- false still builds the with-dependencies fat jars into target/, but does not install or deploy them -->
     <connectors.fatjar.attach>true</connectors.fatjar.attach>
+
+    <!-- CVE-2026-92877 / GHSA-j929-4rw7-84fh: JAXB RI transitive override (via connector-soap's
+         spring-ws-core and Apache Tika) — remove once spring-boot-dependencies manages
+         glassfish-jaxb >= 4.0.10 (4.2.0 ships 4.0.9)
+         Ref: https://github.com/advisories/GHSA-j929-4rw7-84fh -->
+    <version.glassfish-jaxb>4.0.10</version.glassfish-jaxb>
+    <!-- CVE-2026-145564 / GHSA-vxq2-2gjm-4369: classgraph transitive override (via the Kafka
+         connector's kafka-json-schema-provider -> mbknor-jackson-jsonschema-java8, which pins 4.8.138)
+         Ref: https://github.com/classgraph/classgraph/security/advisories/GHSA-vxq2-2gjm-4369 -->
+    <version.classgraph>4.8.201</version.classgraph>
   </properties>
 
   <dependencyManagement>
@@ -314,6 +323,39 @@ limitations under the License.</license.inlineheader>
         <version>${version.spring-boot}</version>
         <scope>import</scope>
         <type>pom</type>
+      </dependency>
+
+      <!-- CVE-2026-92877: overrides Spring Boot's glassfish-jaxb. Explicit entries win over the BOM
+           imports above. Guarded by the version.spring-boot enforcer rule below. -->
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>jaxb-runtime</artifactId>
+        <version>${version.glassfish-jaxb}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>jaxb-core</artifactId>
+        <version>${version.glassfish-jaxb}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>txw2</artifactId>
+        <version>${version.glassfish-jaxb}</version>
+      </dependency>
+
+      <!-- CVE-2026-145564: overrides the classgraph version pulled in by the Kafka connector -->
+      <dependency>
+        <groupId>io.github.classgraph</groupId>
+        <artifactId>classgraph</artifactId>
+        <version>${version.classgraph}</version>
+      </dependency>
+
+      <!-- CVE-2026-124077: overrides Spring Boot's commons-codec (google-cloud-logging-logback
+           otherwise resolves 1.22.1 in the bundles) -->
+      <dependency>
+        <groupId>commons-codec</groupId>
+        <artifactId>commons-codec</artifactId>
+        <version>${version.commons-codec}</version>
       </dependency>
 
       <!-- Not managed by the Spring Boot 4.2 BOM anymore, see version.janino -->
@@ -1265,6 +1307,20 @@ resolves org.conscrypt:conscrypt-openjdk-uber &gt;= 2.10.0, remove the version.c
 conscrypt-openjdk-uber dependencyManagement entry, and this enforcer rule from parent/pom.xml. Otherwise
 restore the entry and update the regex of this rule to the new BOM version.
 See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
+                </regexMessage>
+              </requireProperty>
+              <!-- CVE-2026-92877 / GHSA-j929-4rw7-84fh guard: fails if version.spring-boot is bumped, as a
+                   reminder to check whether the glassfish-jaxb override can be removed (see version.glassfish-jaxb). -->
+              <requireProperty>
+                <property>version.spring-boot</property>
+                <regex>^4\.2\.0$</regex>
+                <regexMessage>
+version.spring-boot was changed! Check if the JAXB RI CVE-2026-92877 override can be removed.
+If the new spring-boot-dependencies BOM ships org.glassfish.jaxb:jaxb-runtime &gt;= 4.0.10 (confirm with
+`mvn dependency:tree -Dincludes=org.glassfish.jaxb`, not just the property), remove the
+version.glassfish-jaxb property, the org.glassfish.jaxb dependencyManagement entries, and this enforcer rule
+from parent/pom.xml.
+See: https://github.com/advisories/GHSA-j929-4rw7-84fh
                 </regexMessage>
               </requireProperty>
             </rules>
