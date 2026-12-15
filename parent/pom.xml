@@ -1316,10 +1316,11 @@ See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
                 <regex>^4\.2\.0$</regex>
                 <regexMessage>
 version.spring-boot was changed! Check if the JAXB RI CVE-2026-92877 override can be removed.
-If the new spring-boot-dependencies BOM ships org.glassfish.jaxb:jaxb-runtime &gt;= 4.0.10 (confirm with
-`mvn dependency:tree -Dincludes=org.glassfish.jaxb`, not just the property), remove the
-version.glassfish-jaxb property, the org.glassfish.jaxb dependencyManagement entries, and this enforcer rule
-from parent/pom.xml.
+Temporarily remove the three org.glassfish.jaxb dependencyManagement entries (with them in place,
+dependency:tree always shows the pinned version), then run `mvn dependency:tree -Dincludes=org.glassfish.jaxb`
+on connector-soap and both bundles. If every JAXB RI artifact resolves to &gt;= 4.0.10, also remove the
+version.glassfish-jaxb property and this enforcer rule from parent/pom.xml; otherwise restore the entries and
+update the regex of this rule to the new version.spring-boot.
 See: https://github.com/advisories/GHSA-j929-4rw7-84fh
                 </regexMessage>
               </requireProperty>
