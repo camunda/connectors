@@ -98,6 +98,13 @@
     "value" : "={\n  id: toolCall._meta.id,\n  name: toolCall._meta.name,\n  content: toolCallResult\n}",
     "type" : "Hidden"
   }, {
+    "value" : "true",
+    "binding" : {
+      "name" : "io.camunda.agenticai.toolContainer",
+      "type" : "zeebe:property"
+    },
+    "type" : "Hidden"
+  }, {
     "id" : "provider.type",
     "label" : "Provider",
     "description" : "Specify the LLM provider to use.",
@@ -814,7 +821,7 @@
     "label" : "Model",
     "description" : "Specify the model ID. Details in the <a href=\"https://docs.anthropic.com/en/docs/about-claude/models/all-models\" target=\"_blank\">documentation</a>.",
     "optional" : false,
-    "value" : "claude-3-5-sonnet-20240620",
+    "placeholder" : "claude-sonnet-4-6",
     "constraints" : {
       "notEmpty" : true
     },
@@ -901,9 +908,9 @@
   }, {
     "id" : "provider.bedrock.model.model",
     "label" : "Model",
-    "description" : "Specify the model ID. Details in the <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/model-ids.html\" target=\"_blank\">documentation</a>.",
+    "description" : "Specify an inference profile ID. Details in the <a href=\"https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html\" target=\"_blank\">documentation</a>.",
     "optional" : false,
-    "value" : "anthropic.claude-3-5-sonnet-20240620-v1:0",
+    "placeholder" : "global.anthropic.claude-sonnet-4-6",
     "constraints" : {
       "notEmpty" : true
     },
