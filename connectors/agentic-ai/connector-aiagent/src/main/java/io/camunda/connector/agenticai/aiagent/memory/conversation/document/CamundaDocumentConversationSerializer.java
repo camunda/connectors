@@ -28,12 +28,12 @@ public class CamundaDocumentConversationSerializer {
   /**
    * Reads the conversation document content, migrating it step by step when the payload's own
    * {@code schemaVersion} predates {@link AgentContext#CURRENT_SCHEMA_VERSION}: an unversioned
-   * payload (Camunda 8.9 tool-call results persisted with a flat {@code content} field) has its
-   * {@code messages} upcast in place, a version 1 payload is bound unchanged. The version is read
-   * from the document payload itself — each persisted conversation root is self-describing,
-   * mirroring the AWS AgentCore blob envelope — so a legacy payload behind a pointer-style {@code
-   * AgentContext} (whose bound {@code schemaVersion} defaults to current) is still migrated
-   * correctly.
+   * payload (tool-call results with a flat {@code content} field) has its {@code messages} upcast
+   * in place, a version 1 payload is bound unchanged. The version is the {@code schemaVersion}
+   * field of the document payload; a payload without it is unversioned.
+   *
+   * @throws IllegalStateException if the payload's {@code schemaVersion} is newer than {@link
+   *     AgentContext#CURRENT_SCHEMA_VERSION}
    */
   public DocumentContent readDocumentContent(Document document) throws IOException {
     final JsonNode tree = objectMapper.readTree(document.asInputStream());
