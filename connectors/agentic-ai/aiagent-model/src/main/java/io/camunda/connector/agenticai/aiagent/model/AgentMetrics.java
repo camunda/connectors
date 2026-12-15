@@ -84,8 +84,9 @@ public record AgentMetrics(
    * figure would be ambiguous about whether cache/reasoning tokens are already included.
    *
    * <p>Provider APIs differ: Anthropic and Bedrock report input tokens without cached tokens, while
-   * OpenAI and Gemini include cached tokens in their input token count. The LangChain4j bridge
-   * passes on the input token count that LangChain4j reports.
+   * OpenAI and Gemini include cached tokens in their input token count. When the recorded input
+   * token count is the one that the provider reports, it includes cached tokens if the provider's
+   * count does.
    *
    * <ul>
    *   <li>{@code inputTokenCount} – new, non-cached input tokens for the native providers.
