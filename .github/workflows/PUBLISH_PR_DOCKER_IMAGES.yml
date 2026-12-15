@@ -46,9 +46,11 @@ jobs:
         continue-on-error: true
 
       # Default branch (the workflow_run ref), only to load the trusted resolver module
-      # used by the next step. The Dockerfile checkout further down replaces it.
+      # used by the next step. It sits in its own directory, apart from the Dockerfile
+      # checkout further down.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          path: trusted-scripts
           sparse-checkout: .github/scripts/publish-pr-docker-images
           persist-credentials: false
 
@@ -152,7 +154,7 @@ jobs:
             // branch, never a PR-controlled ref. The module comes from the default branch
             // checkout above.
             const { resolveBaseRef } = require(
-              `${process.env.GITHUB_WORKSPACE}/.github/scripts/publish-pr-docker-images/resolve-base-ref.js`
+              `${process.env.GITHUB_WORKSPACE}/trusted-scripts/.github/scripts/publish-pr-docker-images/resolve-base-ref.js`
             );
             let baseRef;
             try {
