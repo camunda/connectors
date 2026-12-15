@@ -93,6 +93,9 @@ public class OpenAiCompletionsRequestConverter {
   }
 
   /**
+   * Builds the chat completions request from the spec, the optional response configuration and the
+   * conversation snapshot.
+   *
    * @throws IllegalArgumentException when {@code spec} sets both {@code maxCompletionTokens} and
    *     {@code maxTokens}
    */
