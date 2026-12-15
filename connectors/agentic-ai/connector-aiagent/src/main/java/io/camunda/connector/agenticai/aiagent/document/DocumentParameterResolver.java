@@ -62,8 +62,8 @@ public class DocumentParameterResolver {
   /**
    * The rejection of a call of the tool {@code definition} for its document parameters, see {@link
    * #resolve}: empty when they resolve, else the problems of the invalid values as one text, the
-   * error the model reads. The admission of a call decides with this method whether the call is
-   * valid.
+   * error the model reads. The admission of a call that carries no rejection yet decides with this
+   * method whether the call is valid.
    */
   public Optional<String> rejection(
       AgentContext agentContext, ToolDefinition definition, ToolCall toolCall) {

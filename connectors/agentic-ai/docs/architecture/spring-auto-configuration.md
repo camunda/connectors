@@ -48,7 +48,7 @@ the AI Agent Sub-process functions (`camunda.connector.agenticai.aiagent.job-wor
 | `camunda.connector.agenticai.enabled`                             | `true`       | Master switch                      |
 | `camunda.connector.agenticai.aiagent.outbound-connector.enabled`  | `true`       | AI Agent Task connector (v1 and v2)     |
 | `camunda.connector.agenticai.aiagent.job-worker.enabled`          | `true`       | AI Agent Sub-process job worker (v1 and v2) |
-| `camunda.connector.agenticai.aiagent.tool-argument-validation.enabled` | `true` | Check of tool call arguments against the input schema of the tool in `ToolCallAdmission`; `false` logs a warning at startup |
+| `camunda.connector.agenticai.aiagent.tool-argument-validation.enabled` | `true` | Check of tool call arguments against the input schema of the tool in `ToolCallAdmission`; `false` logs a warning at startup. The rejection of argument text that is not a JSON object stays on |
 | `camunda.connector.agenticai.ad-hoc-tools-schema-resolver.enabled` | `true`     | Ad-Hoc Tools Schema connector     |
 
 ## Key Configuration Defaults
