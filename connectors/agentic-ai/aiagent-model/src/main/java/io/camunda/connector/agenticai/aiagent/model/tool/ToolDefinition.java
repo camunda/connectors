@@ -24,6 +24,9 @@ import org.jspecify.annotations.Nullable;
  * to JSON only for a {@link ToolKind#RUNTIME} definition; a missing value reads as {@link
  * ToolKind#PROCESS}.
  *
+ * <p>The input schema must be valid: no {@code $ref} to a resource outside the schema, a known
+ * {@code $schema}, and a {@code pattern} that the Java regular expression engine accepts.
+ *
  * <p>A parameter that carries a document has the schema {@link AgentDocumentHandle#schema}.
  */
 @AgenticAiRecord

@@ -77,7 +77,15 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
   /** Defines whether this specific handler is able to handle the given tool call result. */
   boolean handlesToolDiscoveryResult(ToolCallResult toolCallResult);
 
-  /** Handles tool discovery results matching the handlesToolDiscoveryResult() predicate. */
+  /**
+   * Handles tool discovery results matching the handlesToolDiscoveryResult() predicate.
+   *
+   * <p>The input schema of each returned definition must be valid.
+   *
+   * <p>By default, the agent checks the arguments of each call of a returned tool against its input
+   * schema before the call reaches the handler, and a handler cannot skip the check. A call that
+   * breaks the schema is rejected with an error result for the model.
+   */
   List<ToolDefinition> handleToolDiscoveryResults(
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
 

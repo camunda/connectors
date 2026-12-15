@@ -229,7 +229,8 @@ public abstract class ConversationStoreToolCallAdmissionTest {
                     "properties",
                     Map.of("doc", AgentDocumentHandle.schema("The file")))));
     final var admitted =
-        new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE))
+        new ToolCallAdmission(
+                new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE), true)
             .admit(
                 agentContext,
                 tools,
