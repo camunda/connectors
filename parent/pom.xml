@@ -242,6 +242,16 @@ limitations under the License.</license.inlineheader>
     <!-- Released version that API-gated modules are compared against, see docs/api-compatibility.md.
          Bumped by the release workflow: main tracks the last released minor, stable branches the last patch. -->
     <api.baseline.version>8.8.32</api.baseline.version>
+
+    <!-- CVE-2026-92877 / GHSA-j929-4rw7-84fh: JAXB RI transitive override (via connector-soap's
+         spring-ws-core and Apache Tika) — remove once spring-boot-dependencies manages
+         glassfish-jaxb >= 4.0.10 (3.5.16-spring-boot-3.5.23 ships 4.0.9)
+         Ref: https://github.com/advisories/GHSA-j929-4rw7-84fh -->
+    <version.glassfish-jaxb>4.0.10</version.glassfish-jaxb>
+    <!-- CVE-2026-145564 / GHSA-vxq2-2gjm-4369: classgraph transitive override (via the Kafka
+         connector's kafka-json-schema-provider -> mbknor-jackson-jsonschema-java8, which pins 4.8.138)
+         Ref: https://github.com/classgraph/classgraph/security/advisories/GHSA-vxq2-2gjm-4369 -->
+    <version.classgraph>4.8.201</version.classgraph>
   </properties>
 
   <dependencyManagement>
@@ -308,6 +318,31 @@ limitations under the License.</license.inlineheader>
         <version>${version.spring-boot}</version>
         <scope>import</scope>
         <type>pom</type>
+      </dependency>
+
+      <!-- CVE-2026-92877: overrides Spring Boot's glassfish-jaxb. Explicit entries win over the BOM
+           imports above. Guarded by the version.spring-boot enforcer rule below. -->
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>jaxb-runtime</artifactId>
+        <version>${version.glassfish-jaxb}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>jaxb-core</artifactId>
+        <version>${version.glassfish-jaxb}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>txw2</artifactId>
+        <version>${version.glassfish-jaxb}</version>
+      </dependency>
+
+      <!-- CVE-2026-145564: overrides the classgraph version pulled in by the Kafka connector -->
+      <dependency>
+        <groupId>io.github.classgraph</groupId>
+        <artifactId>classgraph</artifactId>
+        <version>${version.classgraph}</version>
       </dependency>
 
       <!-- Override Spring Boot BOM postgresql pin -->
@@ -1318,6 +1353,21 @@ limitations under the License.</license.inlineheader>
     version.json-smart property, the json-smart dependencyManagement entry, and this enforcer rule
     from parent/pom.xml.
     See: https://nvd.nist.gov/vuln/detail/CVE-2026-113602
+                    </regexMessage>
+                  </requireProperty>
+                  <!-- CVE-2026-92877 / GHSA-j929-4rw7-84fh guard: fails if version.spring-boot is bumped, as a
+                       reminder to check whether the glassfish-jaxb override can be removed (see version.glassfish-jaxb). -->
+                  <requireProperty>
+                    <property>version.spring-boot</property>
+                    <regex>^3\.5\.16-spring-boot-3\.5\.23$</regex>
+                    <regexMessage>
+version.spring-boot was changed! Check if the JAXB RI CVE-2026-92877 override can be removed.
+Temporarily remove the three org.glassfish.jaxb dependencyManagement entries (with them in place,
+dependency:tree always shows the pinned version), then run `mvn dependency:tree -Dincludes=org.glassfish.jaxb`
+on connector-soap and both bundles. If every JAXB RI artifact resolves to &gt;= 4.0.10, also remove the
+version.glassfish-jaxb property and this enforcer rule from parent/pom.xml; otherwise restore the entries and
+update the regex of this rule to the new version.spring-boot.
+See: https://github.com/advisories/GHSA-j929-4rw7-84fh
                     </regexMessage>
                   </requireProperty>
                 </rules>
