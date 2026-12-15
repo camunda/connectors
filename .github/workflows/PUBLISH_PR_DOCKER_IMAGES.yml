@@ -45,6 +45,13 @@ jobs:
       - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
         continue-on-error: true
 
+      # Default branch (the workflow_run ref), only to load the trusted resolver module
+      # used by the next step. The Dockerfile checkout further down replaces it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/scripts/publish-pr-docker-images
+          persist-credentials: false
+
       # github-script (Node) instead of gh CLI: the gcp runner has no gh binary
       #
       # This step is the sole gate before anything privileged runs (Vault import,
@@ -139,36 +146,29 @@ jobs:
               'stable/8.8': legacyLayout,
               'stable/8.7': legacyLayout,
             };
-            // A stacked PR targets another PR's branch. Its root is the allowlisted
-            // branch that head_sha is closest to: fewest commits ahead, then fewest
-            // behind. This reads only git history and never PR metadata, because any
-            // contributor can edit that. The result is always an allowlist key.
-            let baseRef = pr.base.ref;
-            if (!Object.hasOwn(contextsByBaseRef, baseRef)) {
-              const candidates = [];
-              for (const ref of Object.keys(contextsByBaseRef)) {
-                const { data: comparison } = await github.rest.repos.compareCommitsWithBasehead({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  basehead: `${ref}...${headSha}`,
-                  per_page: 1,
-                });
-                candidates.push({ ref, ahead: comparison.ahead_by, behind: comparison.behind_by });
-              }
-              candidates.sort((a, b) => a.ahead - b.ahead || a.behind - b.behind);
-              const [closest, runnerUp] = candidates;
-              if (closest.ahead === runnerUp.ahead && closest.behind === runnerUp.behind) {
-                core.setFailed(
-                  `PR #${prNumber} targets ${pr.base.ref}, and its head is equally close to ` +
-                  `${closest.ref} and ${runnerUp.ref}; refusing to publish`
-                );
-                return;
-              }
-              core.info(
-                `PR #${prNumber} targets ${pr.base.ref}; using ${closest.ref} ` +
-                `(${closest.ahead} ahead, ${closest.behind} behind) as the stack's base branch`
-              );
-              baseRef = closest.ref;
+            // A stacked PR targets another PR's branch. Follow the open PRs' bases down
+            // to the allowlisted branch the stack is built on. The result is always an
+            // allowlist key, so a PR-edited base can at worst pick another allowlisted
+            // branch, never a PR-controlled ref. The module comes from the default branch
+            // checkout above.
+            const { resolveBaseRef } = require(
+              `${process.env.GITHUB_WORKSPACE}/.github/scripts/publish-pr-docker-images/resolve-base-ref.js`
+            );
+            let baseRef;
+            try {
+              baseRef = await resolveBaseRef({
+                github,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                baseRef: pr.base.ref,
+                contextsByBaseRef,
+              });
+            } catch (error) {
+              core.setFailed(`PR #${prNumber} targets ${pr.base.ref}: ${error.message}; refusing to publish`);
+              return;
+            }
+            if (baseRef !== pr.base.ref) {
+              core.info(`PR #${prNumber} targets ${pr.base.ref}; using ${baseRef} as the stack's base branch`);
             }
             const contexts = contextsByBaseRef[baseRef];
 

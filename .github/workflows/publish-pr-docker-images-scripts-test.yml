@@ -1,0 +1,35 @@
+# description: Unit tests for the base-branch resolver used by PUBLISH_PR_DOCKER_IMAGES.yml. It
+# gates which branch's Dockerfiles get built and pushed, and nothing else in CI executes it.
+# type: CI
+# owner: @camunda/agentic-ai
+---
+name: Publish PR Docker images scripts test
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/scripts/publish-pr-docker-images/**'
+      - '.github/workflows/PUBLISH_PR_DOCKER_IMAGES.yml'
+      - '.github/workflows/publish-pr-docker-images-scripts-test.yml'
+  pull_request:
+    paths:
+      - '.github/scripts/publish-pr-docker-images/**'
+      - '.github/workflows/PUBLISH_PR_DOCKER_IMAGES.yml'
+      - '.github/workflows/publish-pr-docker-images-scripts-test.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Run tests
+        run: node --test .github/scripts/publish-pr-docker-images/
