@@ -218,6 +218,12 @@ limitations under the License.</license.inlineheader>
     <plugin.version.maven-surefire-plugin>3.5.6</plugin.version.maven-surefire-plugin>
     <plugin.version.spotless-maven-plugin>3.12.0</plugin.version.spotless-maven-plugin>
     <plugin.version.maven-jar-plugin>3.5.1</plugin.version.maven-jar-plugin>
+
+    <!-- CVE-2026-92877 / GHSA-j929-4rw7-84fh: JAXB RI transitive override (via connector-soap's
+         spring-ws-core and Apache Tika) — remove once spring-boot-dependencies manages
+         glassfish-jaxb >= 4.0.10 (3.5.16 ships 4.0.9)
+         Ref: https://github.com/advisories/GHSA-j929-4rw7-84fh -->
+    <version.glassfish-jaxb>4.0.10</version.glassfish-jaxb>
   </properties>
 
   <dependencyManagement>
@@ -276,6 +282,24 @@ limitations under the License.</license.inlineheader>
         <version>${version.spring-boot}</version>
         <scope>import</scope>
         <type>pom</type>
+      </dependency>
+
+      <!-- CVE-2026-92877: overrides Spring Boot's glassfish-jaxb. Explicit entries win over the BOM
+           imports above. Guarded by the version.spring-boot enforcer rule below. -->
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>jaxb-runtime</artifactId>
+        <version>${version.glassfish-jaxb}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>jaxb-core</artifactId>
+        <version>${version.glassfish-jaxb}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>txw2</artifactId>
+        <version>${version.glassfish-jaxb}</version>
       </dependency>
 
       <dependency>
@@ -1114,6 +1138,21 @@ If the new spring-boot-dependencies BOM ships io.opentelemetry:opentelemetry-api
 version.opentelemetry property, the opentelemetry-bom dependencyManagement import, and this enforcer rule
 from parent/pom.xml.
 See: https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m
+                    </regexMessage>
+                  </requireProperty>
+                  <!-- CVE-2026-92877 / GHSA-j929-4rw7-84fh guard: fails if version.spring-boot is bumped, as a
+                       reminder to check whether the glassfish-jaxb override can be removed (see version.glassfish-jaxb). -->
+                  <requireProperty>
+                    <property>version.spring-boot</property>
+                    <regex>^3\.5\.16$</regex>
+                    <regexMessage>
+version.spring-boot was changed! Check if the JAXB RI CVE-2026-92877 override can be removed.
+Temporarily remove the three org.glassfish.jaxb dependencyManagement entries (with them in place,
+dependency:tree always shows the pinned version), then run `mvn dependency:tree -Dincludes=org.glassfish.jaxb`
+on connector-soap and both bundles. If every JAXB RI artifact resolves to &gt;= 4.0.10, also remove the
+version.glassfish-jaxb property and this enforcer rule from parent/pom.xml; otherwise restore the entries and
+update the regex of this rule to the new version.spring-boot.
+See: https://github.com/advisories/GHSA-j929-4rw7-84fh
                     </regexMessage>
                   </requireProperty>
                 </rules>
