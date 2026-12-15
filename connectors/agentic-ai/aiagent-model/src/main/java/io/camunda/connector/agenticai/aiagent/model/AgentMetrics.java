@@ -81,13 +81,11 @@ public record AgentMetrics(
    * in contrast, is a breakdown <b>within</b> {@code outputTokenCount} (reasoning is billed output)
    * rather than a disjoint bucket — it is informational only and is already included in {@code
    * outputTokenCount}. There is intentionally no combined total-token accessor: a single summed
-   * figure would be ambiguous about whether cache/reasoning tokens are already included, so callers
-   * combine the fields they need directly.
+   * figure would be ambiguous about whether cache/reasoning tokens are already included.
    *
    * <p>Provider APIs differ: Anthropic and Bedrock report input tokens without cached tokens, while
-   * OpenAI and Gemini include cached tokens in their input token count. A native provider whose API
-   * includes them subtracts them. The LangChain4j bridge passes on the input token count that
-   * LangChain4j reports.
+   * OpenAI and Gemini include cached tokens in their input token count. The LangChain4j bridge
+   * passes on the input token count that LangChain4j reports.
    *
    * <ul>
    *   <li>{@code inputTokenCount} – new, non-cached input tokens for the native providers.

@@ -32,8 +32,7 @@ public interface OpenAiCompletionsContentDialect {
 
   /**
    * Maps one decoded chunk of a response's chunked {@code content} array to domain {@link Content}
-   * if it is one of this dialect's own chunk types; empty if this dialect doesn't recognize it, so
-   * the caller falls back to the generic {@code text}/other handling.
+   * if it is one of this dialect's own chunk types; empty if this dialect doesn't recognize it.
    */
   Optional<Content> mapChunk(Map<String, Object> raw, String providerId);
 

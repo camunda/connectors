@@ -40,8 +40,7 @@ public class GeminiContentConverter {
 
   /**
    * Metadata key under which the Gemini {@code thoughtSignature} is stored on {@link Content}
-   * metadata, base64-encoded as a {@link String}. {@link #toParts(List)} restores the signature
-   * from this key.
+   * metadata, base64-encoded as a {@link String}.
    */
   public static final String THOUGHT_SIGNATURE_METADATA_KEY = "thoughtSignature";
 
