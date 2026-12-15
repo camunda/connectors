@@ -8,6 +8,7 @@ package io.camunda.connector.aws.context.model.request;
 
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
 import io.camunda.connector.generator.java.annotation.TemplateSubType;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -35,13 +36,14 @@ public record AskOperation(
             tooltip = "Groups related questions into one session in AWS Context.",
             optional = true)
         String sessionId,
-    @Min(1)
+    @Min(2)
+        @Max(50)
         @TemplateProperty(
             id = "ask.maxIterations",
             group = "ask",
             label = "Max iterations",
             tooltip =
-                "Maximum number of retrieval steps the AWS Context agent may take before it answers.",
+                "Maximum number of retrieval steps the AWS Context agent may take before it answers, from 2 to 50. AWS Context uses 30 when empty.",
             optional = true)
         Integer maxIterations)
     implements AwsContextOperation {}

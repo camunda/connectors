@@ -525,7 +525,7 @@
       "equals" : "ask",
       "type" : "simple"
     },
-    "tooltip" : "Maximum number of retrieval steps the AWS Context agent may take before it answers.",
+    "tooltip" : "Maximum number of retrieval steps the AWS Context agent may take before it answers, from 2 to 50. AWS Context uses 30 when empty.",
     "type" : "Number"
   }, {
     "id" : "operation.executeSql.connectionId",

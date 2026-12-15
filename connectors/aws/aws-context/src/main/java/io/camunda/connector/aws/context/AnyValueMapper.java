@@ -93,8 +93,9 @@ final class AnyValueMapper {
 
   private static AnyValue toAnyListValue(String key, List<?> list) {
     if (list.isEmpty()) {
-      throw new ConnectorInputException(
-          "Property '" + key + "' is an empty list. AWS Context needs at least one value.");
+      // An empty list has no item to infer a type from. It is sent as a string list, which
+      // clears the property.
+      return AnyValue.fromStringListValue(List.of());
     }
     if (list.stream().allMatch(String.class::isInstance)) {
       return AnyValue.fromStringListValue(list.stream().map(String.class::cast).toList());

@@ -17,6 +17,8 @@ import io.camunda.connector.aws.model.impl.AwsAuthentication.AwsStaticCredential
 import io.camunda.connector.runtime.test.outbound.OutboundConnectorContextBuilder;
 import io.camunda.connector.validation.impl.DefaultValidationProvider;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AwsContextRequestBindingTest {
 
@@ -124,6 +126,31 @@ class AwsContextRequestBindingTest {
                     """))
         .isInstanceOf(ConnectorInputException.class)
         .hasMessageContaining("changes");
+  }
+
+  private static String askWithMaxIterations(int maxIterations) {
+    return "{"
+        + AUTH
+        + """
+        "agentContextId": "ctx-1",
+        "operation": {"operationDiscriminator": "ask", "question": "Why?", "maxIterations": %d}
+        }
+        """
+            .formatted(maxIterations);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {2, 50})
+  void acceptsMaxIterationsWithinAwsRange(int maxIterations) {
+    assertThat(bind(askWithMaxIterations(maxIterations)).getOperation()).isNotNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 51})
+  void rejectsMaxIterationsOutsideAwsRange(int maxIterations) {
+    assertThatThrownBy(() -> bind(askWithMaxIterations(maxIterations)))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("maxIterations");
   }
 
   @Test

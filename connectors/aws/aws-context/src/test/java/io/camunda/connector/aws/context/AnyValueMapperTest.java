@@ -57,10 +57,9 @@ class AnyValueMapperTest {
   }
 
   @Test
-  void rejectsEmptyLists() {
-    assertThatThrownBy(() -> AnyValueMapper.toAnyValues(Map.of("scores", List.of())))
-        .isInstanceOf(ConnectorInputException.class)
-        .hasMessageContaining("'scores'");
+  void sendsEmptyListAsEmptyStringList() {
+    assertThat(AnyValueMapper.toAnyValues(Map.of("tags", List.of())))
+        .containsEntry("tags", AnyValue.fromStringListValue(List.of()));
   }
 
   @Test
