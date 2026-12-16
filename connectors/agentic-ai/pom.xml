@@ -32,7 +32,7 @@
 
   <properties>
     <version.record-builder>53</version.record-builder>
-    <version.networknt-json-schema-validator>3.0.8</version.networknt-json-schema-validator>
+    <version.networknt-json-schema-validator>3.0.9</version.networknt-json-schema-validator>
     <version.java-uuid-generator>5.2.0</version.java-uuid-generator>
     <version.groovy>6.0.1</version.groovy>
     <version.gmavenplus-plugin>5.1.0</version.gmavenplus-plugin>
