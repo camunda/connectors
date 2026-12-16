@@ -31,6 +31,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -418,6 +419,17 @@ class GenerateElementTemplateTest {
     variables.put("earliest", "false");
     assertThat(evaluate(property("listOnCalls_$queryParameters"), variables))
         .isEqualTo(Map.of("since", "2026-12-01T09:00:00+01:00"));
+  }
+
+  @Test
+  void aNullScheduleIdIsSentEmptySoPagerDutyAddsTheDirectOnCalls() {
+    Map<String, Object> variables = new HashMap<>();
+    variables.put("scheduleIds", Arrays.asList(null, "PI7DH85"));
+    variables.put("escalationPolicyIds", null);
+    variables.put("userIds", null);
+
+    assertThat(evaluate(property("listOnCalls_$path"), variables))
+        .isEqualTo("/oncalls?schedule_ids%5B%5D=&schedule_ids%5B%5D=PI7DH85");
   }
 
   @Test

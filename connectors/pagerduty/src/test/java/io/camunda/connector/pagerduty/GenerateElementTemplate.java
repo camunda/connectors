@@ -898,7 +898,9 @@ public class GenerateElementTemplate {
             LIST_ON_CALLS,
             "scheduleIds",
             "Schedule IDs",
-            "Optional IDs of the schedules whose on-calls to return, as a FEEL list.",
+            "Optional IDs of the schedules whose on-calls to return, as a FEEL list. Add"
+                + " <code>null</code> to also return on-calls that escalation rules target"
+                + " directly, outside any schedule.",
             "[\"PI7DH85\"]"));
     properties.add(
         list(
@@ -1105,7 +1107,9 @@ public class GenerateElementTemplate {
    * with the brackets of its name percent-encoded: they are not valid in a URI query as they are.
    * FEEL has no URL encoding function, so a chain of {@code replace} calls percent-encodes {@link
    * #URL_ESCAPED_CODE_POINTS} as UTF-8. The pairs of all filters are encoded by one chain, so the
-   * template holds it once per operation.
+   * template holds it once per operation. A null value is sent empty, such as {@code
+   * schedule_ids%5B%5D=}: PagerDuty reads that as null, which for List on-calls adds the on-calls
+   * of escalation rules that target users directly.
    */
   static String listQuery(List<ListFilter> filters) {
     String pairs =
@@ -1122,7 +1126,7 @@ public class GenerateElementTemplate {
     return "{pairs: concatenate("
         + pairs
         + "), parameters: for p in pairs return p[1] + \"=\" + "
-        + urlEncoded("string(p[2])")
+        + urlEncoded("(if p[2] = null then \"\" else string(p[2]))")
         + ", query: if parameters = [] then \"\" else \"?\" + string join(parameters, \"&\")"
         + "}.query";
   }
