@@ -15,9 +15,9 @@ import io.camunda.connector.aws.model.impl.AwsBaseConfiguration;
 import io.camunda.connector.aws.model.impl.AwsBaseRequest;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -55,8 +55,9 @@ import software.amazon.awssdk.services.bedrockagentcore.model.ValidationExceptio
 
 /**
  * Pins the AWS Bedrock AgentCore Code Interpreter behavior that the sandbox protocol relies on. See
- * the section "Measured AgentCore behavior" of the sandbox protocol page. Each test pins one fact.
- * A failing test means AWS or the SDK changed and the protocol page needs a review.
+ * the section "Measured AgentCore behavior" in {@code
+ * connectors/agentic-ai/docs/architecture/sandbox-protocol.md}. Each test pins one fact. A failing
+ * test means AWS or the SDK changed and the protocol page needs a review.
  *
  * <p><b>This class starts paid AWS sessions.</b> It runs only when {@value #REGION_VARIABLE} names
  * a region. The AWS default credentials chain supplies the credentials:
@@ -68,8 +69,6 @@ import software.amazon.awssdk.services.bedrockagentcore.model.ValidationExceptio
  */
 @EnabledIfEnvironmentVariable(named = "AGENTCORE_MEASUREMENT_REGION", matches = ".+")
 class AgentCoreSandboxBehaviorTest {
-
-  private static final Random RANDOM = new Random();
 
   static final String REGION_VARIABLE = "AGENTCORE_MEASUREMENT_REGION";
 
@@ -105,12 +104,22 @@ class AgentCoreSandboxBehaviorTest {
 
   @AfterEach
   void stopTrackedSessions() {
+    RuntimeException failure = null;
     for (var sessionId : List.copyOf(sessions)) {
       try {
         stop(sessionId);
-      } catch (RuntimeException ignored) {
-        // The session may already be ended.
+      } catch (ConflictException alreadyTerminated) {
+        sessions.remove(sessionId);
+      } catch (RuntimeException e) {
+        if (failure == null) {
+          failure = e;
+        } else {
+          failure.addSuppressed(e);
+        }
       }
+    }
+    if (failure != null) {
+      throw failure;
     }
   }
 
@@ -222,9 +231,7 @@ class AgentCoreSandboxBehaviorTest {
     var sessionId = newSession("stop-task");
     var taskId = startTask(sessionId, "for i in $(seq 30); do echo $i; sleep 1; done");
 
-    Thread.sleep(2_000);
-    var running = getTask(sessionId, taskId);
-    assertThat(running.taskStatus()).isEqualTo(TaskStatus.WORKING);
+    var running = awaitWorking(sessionId, taskId);
     assertThat(running.stdout()).isNullOrEmpty();
 
     stopTask(sessionId, taskId);
@@ -241,6 +248,7 @@ class AgentCoreSandboxBehaviorTest {
     var sessionId = newSession("sigterm");
     var taskId = startTask(sessionId, "trap '' TERM; sleep 30; echo done");
 
+    awaitWorking(sessionId, taskId);
     Thread.sleep(2_000);
     stopTask(sessionId, taskId);
 
@@ -259,6 +267,7 @@ class AgentCoreSandboxBehaviorTest {
 
     assertThat(done.taskStatus()).isEqualTo(TaskStatus.COMPLETED);
     assertThat(done.stdout()).contains("out1", "err1");
+    assertThat(done.stderr()).isNullOrEmpty();
   }
 
   @Test
@@ -271,6 +280,7 @@ class AgentCoreSandboxBehaviorTest {
     assertThat(done.taskStatus()).isEqualTo(TaskStatus.FAILED);
     assertThat(done.exitCode()).isEqualTo(3);
     assertThat(done.stderr()).contains("out1", "err1");
+    assertThat(done.stdout()).isNullOrEmpty();
     assertThat(isError(sessionId, taskId)).isTrue();
   }
 
@@ -281,7 +291,7 @@ class AgentCoreSandboxBehaviorTest {
 
     var done = awaitFinalTask(sessionId, taskId, Duration.ofSeconds(60));
 
-    assertThat(done.stdout()).hasSize(50_000);
+    assertThat(done.stdout()).isEqualTo("a".repeat(50_000));
   }
 
   @Test
@@ -318,26 +328,25 @@ class AgentCoreSandboxBehaviorTest {
   @Test
   void readOf8MibReturnsAllBytes() {
     var sessionId = newSession("read-8m");
-    run(sessionId, "head -c " + 8 * MIB + " /dev/urandom > f.bin");
+    run(sessionId, outputCommand(8 * MIB) + " > f.bin");
 
     var results = read(sessionId, "f.bin");
 
     assertThat(results).hasSize(1);
     var block = results.get(0).content().get(0);
     assertThat(block.type()).isEqualTo(ContentBlockType.RESOURCE);
-    assertThat(block.resource().blob().asByteArray()).hasSize((int) (8 * MIB));
+    assertThat(block.resource().blob().asByteArray()).isEqualTo(bytesOfA(8 * MIB));
   }
 
   @Test
   void writeOf8MibStoresAllBytes() {
     var sessionId = newSession("write-8m");
-    var bytes = new byte[(int) (8 * MIB)];
-    RANDOM.nextBytes(bytes);
+    var bytes = bytesOfA(8 * MIB);
 
     write(sessionId, "w.bin", bytes);
 
-    assertThat(structured(run(sessionId, "wc -c < w.bin")).stdout().trim())
-        .isEqualTo(String.valueOf(8 * MIB));
+    var block = read(sessionId, "w.bin").get(0).content().get(0);
+    assertThat(block.resource().blob().asByteArray()).isEqualTo(bytes);
   }
 
   @Test
@@ -412,14 +421,13 @@ class AgentCoreSandboxBehaviorTest {
   }
 
   private String stop(String sessionId) {
-    try {
-      return syncClient
-          .stopCodeInterpreterSession(
-              r -> r.codeInterpreterIdentifier(INTERPRETER).sessionId(sessionId))
-          .sessionId();
-    } finally {
-      sessions.remove(sessionId);
-    }
+    var stopped =
+        syncClient
+            .stopCodeInterpreterSession(
+                r -> r.codeInterpreterIdentifier(INTERPRETER).sessionId(sessionId))
+            .sessionId();
+    sessions.remove(sessionId);
+    return stopped;
   }
 
   private CodeInterpreterSessionStatus sessionStatus(String sessionId) {
@@ -457,6 +465,20 @@ class AgentCoreSandboxBehaviorTest {
       Thread.sleep(1_000);
     }
     throw new AssertionError("Task " + taskId + " has no final status after " + timeout);
+  }
+
+  private ToolResultStructuredContent awaitWorking(String sessionId, String taskId)
+      throws InterruptedException {
+    var deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+    while (System.nanoTime() < deadline) {
+      var task = getTask(sessionId, taskId);
+      if (task.taskStatus() == TaskStatus.WORKING) {
+        return task;
+      }
+      assertThat(task.taskStatus()).isEqualTo(TaskStatus.SUBMITTED);
+      Thread.sleep(500);
+    }
+    throw new AssertionError("Task " + taskId + " is not WORKING after 30 seconds");
   }
 
   private boolean isError(String sessionId, String taskId) {
@@ -533,6 +555,12 @@ class AgentCoreSandboxBehaviorTest {
 
   private static ToolArguments taskArguments(String taskId) {
     return ToolArguments.builder().taskId(taskId).build();
+  }
+
+  private static byte[] bytesOfA(long length) {
+    var bytes = new byte[(int) length];
+    Arrays.fill(bytes, (byte) 'a');
+    return bytes;
   }
 
   private static String outputCommand(long characters) {
