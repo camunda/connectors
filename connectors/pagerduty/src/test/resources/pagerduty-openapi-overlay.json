@@ -1,0 +1,19 @@
+{
+  "overlay": "1.0.0",
+  "info": {
+    "title": "Camunda additions to the PagerDuty OpenAPI spec",
+    "version": "1.0.0"
+  },
+  "actions": [
+    {
+      "target": "$.paths.*.*.parameters[?(@['$ref'] == '#/components/parameters/header_Accept' || @['$ref'] == '#/components/parameters/header_Content-Type')]",
+      "description": "Every operation requires the Accept and Content-Type headers. The template sends them as hidden constants, so they are not task fields.",
+      "remove": true
+    },
+    {
+      "target": "$.paths.*.*.parameters[?(@['$ref'] == '#/components/parameters/from_header')]",
+      "description": "The From header is the email of a PagerDuty user. The template asks for it in its own field and sends it with the hidden headers.",
+      "remove": true
+    }
+  ]
+}

@@ -1,0 +1,4403 @@
+{
+  "openapi" : "3.0.2",
+  "info" : {
+    "description" : "This document describes the PagerDuty REST APIs.\n\nFor guides and examples please visit our [Documentation.](https://developer.pagerduty.com/docs/get-started/getting-started/)\n\nOur REST APIs are defined in OpenAPI v3.x. You can view the schema at [github.com/PagerDuty/api-schema](https://github.com/PagerDuty/api-schema).\n\nNote that properties in some schemas have fields not shown by default such as `readOnly`, `format`, and `default`. Hover your cursor over the right column that looks like `optional+1` to see the full list of fields.\n",
+    "contact" : {
+      "name" : "PagerDuty Support",
+      "url" : "http://www.pagerduty.com/support",
+      "email" : "support@pagerduty.com"
+    },
+    "title" : "PagerDuty API",
+    "version" : "2.0.0"
+  },
+  "servers" : [
+    {
+      "url" : "https://api.pagerduty.com",
+      "description" : "PagerDuty V2 API."
+    }
+  ],
+  "security" : [
+    {
+      "api_key" : [ ]
+    }
+  ],
+  "paths" : {
+    "/incidents" : {
+      "get" : {
+        "x-pd-requires-scope" : "incidents.read",
+        "tags" : [
+          "Incidents"
+        ],
+        "operationId" : "listIncidents",
+        "description" : "List existing incidents.\n\nAn incident represents a problem or an issue that needs to be addressed and resolved.\n\nFor more information see the [API Concepts Document](../../api-reference/a47605517c19a-api-concepts#incidents)\n\nScoped OAuth requires: `incidents.read`\n",
+        "summary" : "List incidents",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/header_Accept"
+          },
+          {
+            "$ref" : "#/components/parameters/header_Content-Type"
+          },
+          {
+            "$ref" : "#/components/parameters/incident_list_limit"
+          },
+          {
+            "$ref" : "#/components/parameters/offset_offset"
+          },
+          {
+            "$ref" : "#/components/parameters/offset_total"
+          },
+          {
+            "$ref" : "#/components/parameters/date_range"
+          },
+          {
+            "$ref" : "#/components/parameters/incident_key"
+          },
+          {
+            "$ref" : "#/components/parameters/incident_services"
+          },
+          {
+            "$ref" : "#/components/parameters/team_ids"
+          },
+          {
+            "$ref" : "#/components/parameters/incident_assigned_to_user"
+          },
+          {
+            "$ref" : "#/components/parameters/incident_urgencies"
+          },
+          {
+            "$ref" : "#/components/parameters/incident_list_time_zone"
+          },
+          {
+            "$ref" : "#/components/parameters/statuses_incidents"
+          },
+          {
+            "$ref" : "#/components/parameters/sort_by_incidents"
+          },
+          {
+            "$ref" : "#/components/parameters/include_incidents"
+          },
+          {
+            "$ref" : "#/components/parameters/since_incidents"
+          },
+          {
+            "$ref" : "#/components/parameters/until_incidents"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "A paginated array of incidents.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "allOf" : [
+                    {
+                      "$ref" : "#/components/schemas/Pagination"
+                    },
+                    {
+                      "type" : "object",
+                      "properties" : {
+                        "incidents" : {
+                          "type" : "array",
+                          "items" : {
+                            "$ref" : "#/components/schemas/Incident"
+                          }
+                        }
+                      },
+                      "required" : [
+                        "incidents"
+                      ]
+                    }
+                  ]
+                },
+                "examples" : {
+                  "response" : {
+                    "summary" : "Response Example",
+                    "value" : {
+                      "incidents" : [
+                        {
+                          "id" : "PT4KHLK",
+                          "type" : "incident",
+                          "summary" : "[#1234] The server is on fire.",
+                          "self" : "https://api.pagerduty.com/incidents/PT4KHLK",
+                          "html_url" : "https://subdomain.pagerduty.com/incidents/PT4KHLK",
+                          "incident_number" : 1234,
+                          "title" : "The server is on fire.",
+                          "created_at" : "2015-10-06T21:30:42Z",
+                          "updated_at" : "2015-10-06T21:40:23Z",
+                          "status" : "resolved",
+                          "incident_key" : "baf7cf21b1da41b4b0221008339ff357",
+                          "service" : {
+                            "id" : "PIJ90N7",
+                            "type" : "service_reference",
+                            "summary" : "My Mail Service",
+                            "self" : "https://api.pagerduty.com/services/PIJ90N7",
+                            "html_url" : "https://subdomain.pagerduty.com/service-directory/PIJ90N7"
+                          },
+                          "assignments" : [ ],
+                          "assigned_via" : "escalation_policy",
+                          "last_status_change_at" : "2015-10-06T21:38:23Z",
+                          "resolved_at" : "2015-10-06T21:38:23Z",
+                          "first_trigger_log_entry" : {
+                            "id" : "Q02JTSNZWHSEKV",
+                            "type" : "trigger_log_entry_reference",
+                            "summary" : "Triggered through the API",
+                            "self" : "https://api.pagerduty.com/log_entries/Q02JTSNZWHSEKV?incident_id=PT4KHLK",
+                            "html_url" : "https://subdomain.pagerduty.com/incidents/PT4KHLK/log_entries/Q02JTSNZWHSEKV"
+                          },
+                          "alert_counts" : {
+                            "all" : 2,
+                            "triggered" : 0,
+                            "resolved" : 2
+                          },
+                          "is_mergeable" : true,
+                          "incident_type" : {
+                            "name" : "incident_default"
+                          },
+                          "escalation_policy" : {
+                            "id" : "PT20YPA",
+                            "type" : "escalation_policy_reference",
+                            "summary" : "Another Escalation Policy",
+                            "self" : "https://api.pagerduty.com/escalation_policies/PT20YPA",
+                            "html_url" : "https://subdomain.pagerduty.com/escalation_policies/PT20YPA"
+                          },
+                          "teams" : [
+                            {
+                              "id" : "PQ9K7I8",
+                              "type" : "team_reference",
+                              "summary" : "Engineering",
+                              "self" : "https://api.pagerduty.com/teams/PQ9K7I8",
+                              "html_url" : "https://subdomain.pagerduty.com/teams/PQ9K7I8"
+                            }
+                          ],
+                          "pending_actions" : [ ],
+                          "acknowledgements" : [ ],
+                          "alert_grouping" : {
+                            "grouping_type" : "advanced",
+                            "started_at" : "2015-10-06T21:30:42Z",
+                            "ended_at" : null,
+                            "alert_grouping_active" : true
+                          },
+                          "last_status_change_by" : {
+                            "id" : "PXPGF42",
+                            "type" : "user_reference",
+                            "summary" : "Earline Greenholt",
+                            "self" : "https://api.pagerduty.com/users/PXPGF42",
+                            "html_url" : "https://subdomain.pagerduty.com/users/PXPGF42"
+                          },
+                          "priority" : {
+                            "id" : "P53ZZH5",
+                            "type" : "priority_reference",
+                            "summary" : "P2",
+                            "self" : "https://api.pagerduty.com/priorities/P53ZZH5"
+                          },
+                          "resolve_reason" : null,
+                          "conference_bridge" : {
+                            "conference_number" : "+1-415-555-1212,,,,1234#",
+                            "conference_url" : "https://example.com/acb-123"
+                          },
+                          "incidents_responders" : [ ],
+                          "responder_requests" : [ ],
+                          "urgency" : "high"
+                        }
+                      ],
+                      "limit" : 1,
+                      "offset" : 0,
+                      "more" : true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/ArgumentError"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "402" : {
+            "$ref" : "#/components/responses/PaymentRequired"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "post" : {
+        "x-pd-requires-scope" : "incidents.write",
+        "x-pd-operation-limit" : true,
+        "tags" : [
+          "Incidents"
+        ],
+        "operationId" : "createIncident",
+        "description" : "Create an incident synchronously without a corresponding event from a monitoring service.\n\nAn incident represents a problem or an issue that needs to be addressed and resolved.\n\nFor more information see the [API Concepts Document](../../api-reference/a47605517c19a-api-concepts#incidents)\n\nScoped OAuth requires: `incidents.write`\n\nThis API operation has operation specific rate limits. See the [Rate Limits](https://developer.pagerduty.com/docs/72d3b724589e3-rest-api-rate-limits) page for more information.\n",
+        "summary" : "Create an Incident",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/header_Accept"
+          },
+          {
+            "$ref" : "#/components/parameters/header_Content-Type"
+          },
+          {
+            "$ref" : "#/components/parameters/from_header"
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "incident" : {
+                    "type" : "object",
+                    "description" : "Details of the incident to be created.",
+                    "properties" : {
+                      "type" : {
+                        "type" : "string",
+                        "enum" : [
+                          "incident"
+                        ]
+                      },
+                      "title" : {
+                        "type" : "string",
+                        "description" : "A succinct description of the nature, symptoms, cause, or effect of the incident."
+                      },
+                      "service" : {
+                        "$ref" : "#/components/schemas/ServiceReference"
+                      },
+                      "priority" : {
+                        "$ref" : "#/components/schemas/PriorityReference"
+                      },
+                      "urgency" : {
+                        "type" : "string",
+                        "description" : "The urgency of the incident",
+                        "enum" : [
+                          "high",
+                          "low"
+                        ]
+                      },
+                      "body" : {
+                        "$ref" : "#/components/schemas/IncidentBody"
+                      },
+                      "incident_key" : {
+                        "type" : "string",
+                        "description" : "A string which identifies the incident. Sending subsequent requests referencing the same service and with the same incident_key will result in those requests being rejected if an open incident matches that incident_key."
+                      },
+                      "assignments" : {
+                        "type" : "array",
+                        "description" : "Assign the incident to these assignees. Cannot be specified if an escalation policy is given.",
+                        "items" : {
+                          "properties" : {
+                            "assignee" : {
+                              "$ref" : "#/components/schemas/UserReference"
+                            }
+                          }
+                        }
+                      },
+                      "incident_type" : {
+                        "$ref" : "#/components/schemas/IncidentTypeReference"
+                      },
+                      "escalation_policy" : {
+                        "$ref" : "#/components/schemas/EscalationPolicyReference"
+                      },
+                      "conference_bridge" : {
+                        "$ref" : "#/components/schemas/ConferenceBridge"
+                      }
+                    },
+                    "required" : [
+                      "type",
+                      "title",
+                      "service"
+                    ]
+                  }
+                },
+                "required" : [
+                  "incident"
+                ]
+              },
+              "examples" : {
+                "request" : {
+                  "summary" : "Request Example",
+                  "value" : {
+                    "incident" : {
+                      "type" : "incident",
+                      "title" : "The server is on fire.",
+                      "service" : {
+                        "id" : "PWIXJZS",
+                        "type" : "service_reference"
+                      },
+                      "priority" : {
+                        "id" : "P53ZZH5",
+                        "type" : "priority_reference"
+                      },
+                      "urgency" : "high",
+                      "incident_key" : "baf7cf21b1da41b4b0221008339ff357",
+                      "body" : {
+                        "type" : "incident_body",
+                        "details" : "A disk is getting full on this machine. You should investigate what is causing the disk to fill, and ensure that there is an automated process in place for ensuring data is rotated (eg. logs should have logrotate around them). If data is expected to stay on this disk forever, you should start planning to scale up to a larger disk."
+                      },
+                      "incident_type" : {
+                        "name" : "major_incident"
+                      },
+                      "escalation_policy" : {
+                        "id" : "PT20YPA",
+                        "type" : "escalation_policy_reference"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "description" : "The incident object created.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "incident" : {
+                      "$ref" : "#/components/schemas/Incident"
+                    }
+                  },
+                  "required" : [
+                    "incident"
+                  ]
+                },
+                "examples" : {
+                  "response" : {
+                    "summary" : "Response Example",
+                    "value" : {
+                      "incident" : {
+                        "id" : "PT4KHLK",
+                        "type" : "incident",
+                        "title" : "The server is on fire.",
+                        "summary" : "[#1234] The server is on fire.",
+                        "self" : "https://api.pagerduty.com/incidents/PT4KHLK",
+                        "html_url" : "https://subdomain.pagerduty.com/incidents/PT4KHLK",
+                        "incident_number" : 1234,
+                        "created_at" : "2015-10-06T21:30:42Z",
+                        "updated_at" : "2015-10-06T21:40:23Z",
+                        "status" : "triggered",
+                        "incident_key" : "baf7cf21b1da41b4b0221008339ff357",
+                        "service" : {
+                          "id" : "PWIXJZS",
+                          "type" : "service_reference",
+                          "summary" : "My Mail Service",
+                          "self" : "https://api.pagerduty.com/services/PWIXJZS",
+                          "html_url" : "https://subdomain.pagerduty.com/service-directory/PWIXJZS"
+                        },
+                        "priority" : {
+                          "id" : "P53ZZH5",
+                          "type" : "priority_reference",
+                          "summary" : "P2",
+                          "self" : "https://api.pagerduty.com/priorities/P53ZZH5"
+                        },
+                        "assigned_via" : "escalation_policy",
+                        "assignments" : [
+                          {
+                            "at" : "2015-11-10T00:31:52Z",
+                            "assignee" : {
+                              "id" : "PXPGF42",
+                              "type" : "user_reference",
+                              "summary" : "Earline Greenholt",
+                              "self" : "https://api.pagerduty.com/users/PXPGF42",
+                              "html_url" : "https://subdomain.pagerduty.com/users/PXPGF42"
+                            }
+                          }
+                        ],
+                        "resolved_at" : null,
+                        "last_status_change_at" : "2015-10-06T21:38:23Z",
+                        "last_status_change_by" : {
+                          "id" : "PXPGF42",
+                          "type" : "user_reference",
+                          "summary" : "Earline Greenholt",
+                          "self" : "https://api.pagerduty.com/users/PXPGF42",
+                          "html_url" : "https://subdomain.pagerduty.com/users/PXPGF42"
+                        },
+                        "first_trigger_log_entry" : {
+                          "id" : "Q02JTSNZWHSEKV",
+                          "type" : "trigger_log_entry_reference",
+                          "summary" : "Triggered through the API",
+                          "self" : "https://api.pagerduty.com/log_entries/Q02JTSNZWHSEKV?incident_id=PT4KHLK",
+                          "html_url" : "https://subdomain.pagerduty.com/incidents/PT4KHLK/log_entries/Q02JTSNZWHSEKV"
+                        },
+                        "incident_type" : {
+                          "name" : "major_incident"
+                        },
+                        "escalation_policy" : {
+                          "id" : "PT20YPA",
+                          "type" : "escalation_policy_reference",
+                          "summary" : "Another Escalation Policy",
+                          "self" : "https://api.pagerduty.com/escalation_policies/PT20YPA",
+                          "html_url" : "https://subdomain.pagerduty.com/escalation_policies/PT20YPA"
+                        },
+                        "teams" : [
+                          {
+                            "id" : "PQ9K7I8",
+                            "type" : "team_reference",
+                            "summary" : "Engineering",
+                            "self" : "https://api.pagerduty.com/teams/PQ9K7I8",
+                            "html_url" : "https://subdomain.pagerduty.com/teams/PQ9K7I8"
+                          }
+                        ],
+                        "urgency" : "high"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/ArgumentError"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/incidents/{id}" : {
+      "get" : {
+        "x-pd-requires-scope" : "incidents.read",
+        "tags" : [
+          "Incidents"
+        ],
+        "operationId" : "getIncident",
+        "description" : "Show detailed information about an incident. Accepts either an incident id, or an incident number.\n\nAn incident represents a problem or an issue that needs to be addressed and resolved.\n\nFor more information see the [API Concepts Document](../../api-reference/a47605517c19a-api-concepts#incidents)\n\nScoped OAuth requires: `incidents.read`\n",
+        "summary" : "Get an incident",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/header_Accept"
+          },
+          {
+            "$ref" : "#/components/parameters/header_Content-Type"
+          },
+          {
+            "$ref" : "#/components/parameters/id"
+          },
+          {
+            "$ref" : "#/components/parameters/include_incident"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "The incident requested.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "incident" : {
+                      "$ref" : "#/components/schemas/Incident"
+                    }
+                  },
+                  "required" : [
+                    "incident"
+                  ]
+                },
+                "examples" : {
+                  "response" : {
+                    "summary" : "Response Example",
+                    "value" : {
+                      "incident" : {
+                        "id" : "PT4KHLK",
+                        "type" : "incident",
+                        "summary" : "[#1234] The server is on fire.",
+                        "self" : "https://api.pagerduty.com/incidents/PT4KHLK",
+                        "html_url" : "https://subdomain.pagerduty.com/incidents/PT4KHLK",
+                        "incident_number" : 1234,
+                        "title" : "The server is on fire.",
+                        "created_at" : "2015-10-06T21:30:42Z",
+                        "updated_at" : "2015-10-06T21:40:23Z",
+                        "status" : "acknowledged",
+                        "incident_key" : "baf7cf21b1da41b4b0221008339ff357",
+                        "service" : {
+                          "id" : "PIJ90N7",
+                          "type" : "service_reference",
+                          "summary" : "My Mail Service",
+                          "self" : "https://api.pagerduty.com/services/PIJ90N7",
+                          "html_url" : "https://subdomain.pagerduty.com/service-directory/PIJ90N7"
+                        },
+                        "assignments" : [
+                          {
+                            "at" : "2015-11-10T00:31:52Z",
+                            "assignee" : {
+                              "id" : "PXPGF42",
+                              "type" : "user_reference",
+                              "summary" : "Earline Greenholt",
+                              "self" : "https://api.pagerduty.com/users/PXPGF42",
+                              "html_url" : "https://subdomain.pagerduty.com/users/PXPGF42"
+                            }
+                          }
+                        ],
+                        "assigned_via" : "escalation_policy",
+                        "last_status_change_at" : "2015-10-06T21:38:23Z",
+                        "resolved_at" : null,
+                        "first_trigger_log_entry" : {
+                          "id" : "Q02JTSNZWHSEKV",
+                          "type" : "trigger_log_entry_reference",
+                          "summary" : "Triggered through the API",
+                          "self" : "https://api.pagerduty.com/log_entries/Q02JTSNZWHSEKV?incident_id=PT4KHLK",
+                          "html_url" : "https://subdomain.pagerduty.com/incidents/PT4KHLK/log_entries/Q02JTSNZWHSEKV"
+                        },
+                        "alert_counts" : {
+                          "all" : 2,
+                          "triggered" : 1,
+                          "resolved" : 1
+                        },
+                        "is_mergeable" : true,
+                        "incident_type" : {
+                          "name" : "incident_default"
+                        },
+                        "escalation_policy" : {
+                          "id" : "PT20YPA",
+                          "type" : "escalation_policy_reference",
+                          "summary" : "Another Escalation Policy",
+                          "self" : "https://api.pagerduty.com/escalation_policies/PT20YPA",
+                          "html_url" : "https://subdomain.pagerduty.com/escalation_policies/PT20YPA"
+                        },
+                        "teams" : [
+                          {
+                            "id" : "PQ9K7I8",
+                            "type" : "team_reference",
+                            "summary" : "Engineering",
+                            "self" : "https://api.pagerduty.com/teams/PQ9K7I8",
+                            "html_url" : "https://subdomain.pagerduty.com/teams/PQ9K7I8"
+                          }
+                        ],
+                        "pending_actions" : [
+                          {
+                            "type" : "unacknowledge",
+                            "at" : "2015-11-10T01:02:52Z"
+                          },
+                          {
+                            "type" : "resolve",
+                            "at" : "2015-11-10T04:31:52Z"
+                          }
+                        ],
+                        "acknowledgements" : [
+                          {
+                            "at" : "2015-11-10T00:32:52Z",
+                            "acknowledger" : {
+                              "id" : "PXPGF42",
+                              "type" : "user_reference",
+                              "summary" : "Earline Greenholt",
+                              "self" : "https://api.pagerduty.com/users/PXPGF42",
+                              "html_url" : "https://subdomain.pagerduty.com/users/PXPGF42"
+                            }
+                          }
+                        ],
+                        "alert_grouping" : {
+                          "grouping_type" : "advanced",
+                          "started_at" : "2015-10-06T21:30:42Z",
+                          "ended_at" : null,
+                          "alert_grouping_active" : true
+                        },
+                        "last_status_change_by" : {
+                          "id" : "PXPGF42",
+                          "type" : "user_reference",
+                          "summary" : "Earline Greenholt",
+                          "self" : "https://api.pagerduty.com/users/PXPGF42",
+                          "html_url" : "https://subdomain.pagerduty.com/users/PXPGF42"
+                        },
+                        "priority" : {
+                          "id" : "P53ZZH5",
+                          "type" : "priority_reference",
+                          "summary" : "P2",
+                          "self" : "https://api.pagerduty.com/priorities/P53ZZH5"
+                        },
+                        "resolve_reason" : null,
+                        "conference_bridge" : {
+                          "conference_number" : "+1-415-555-1212,,,,1234#",
+                          "conference_url" : "https://example.com/acb-123"
+                        },
+                        "incidents_responders" : [
+                          {
+                            "state" : "pending",
+                            "user" : {
+                              "id" : "PL7A2O4",
+                              "type" : "user_reference",
+                              "summary" : "Lee Turner",
+                              "self" : "https://api.pagerduty.com/users/PL7A2O4",
+                              "html_url" : "https://subdomain.pagerduty.com/users/PL7A2O4",
+                              "avatar_url" : "https://pd-static-assets.pagerduty.com/users/blank-avatar.png"
+                            },
+                            "incident" : {
+                              "id" : "PXP12GZ",
+                              "type" : "incident_reference",
+                              "summary" : "Ongoing Incident in Mailroom",
+                              "self" : "https://api.pagerduty.com/incidents/PXP12GZ",
+                              "html_url" : "https://subdomain.pagerduty.com/incidents/PXP12GZ"
+                            },
+                            "updated_at" : "2018-08-09T14:40:48-07:00",
+                            "message" : "Please help with issue - join bridge at +1(234)-567-8910",
+                            "requester" : {
+                              "id" : "P09TT3C",
+                              "type" : "user_reference",
+                              "summary" : "Jane Doe",
+                              "self" : "https://api.pagerduty.com/users/P09TT3C",
+                              "html_url" : "https://subdomain.pagerduty.com/users/P09TT3C",
+                              "avatar_url" : "https://pd-static-assets.pagerduty.com/users/blank-avatar.png"
+                            },
+                            "requested_at" : "2018-08-09T21:40:49Z"
+                          }
+                        ],
+                        "responder_requests" : [
+                          {
+                            "incident" : {
+                              "id" : "PXP12GZ",
+                              "type" : "incident_reference",
+                              "summary" : "Ongoing Incident in Mailroom",
+                              "self" : "https://api.pagerduty.com/incidents/PXP12GZ",
+                              "html_url" : "https://subdomain.pagerduty.com/incidents/PXP12GZ"
+                            },
+                            "requester" : {
+                              "id" : "P09TT3C",
+                              "type" : "user_reference",
+                              "summary" : "Jane Doe",
+                              "self" : "https://api.pagerduty.com/users/P09TT3C",
+                              "html_url" : "https://subdomain.pagerduty.com/users/P09TT3C"
+                            },
+                            "requested_at" : "2018-08-16T14:55:17-07:00",
+                            "message" : "Please help with issue - join bridge at +1(234)-567-8910",
+                            "responder_request_targets" : [
+                              {
+                                "responder_request_target" : {
+                                  "type" : "user",
+                                  "id" : "PL7A2O4",
+                                  "incidents_responders" : [
+                                    {
+                                      "state" : "pending",
+                                      "user" : {
+                                        "id" : "PL7A2O4",
+                                        "type" : "user_reference",
+                                        "summary" : "Lee Turner",
+                                        "self" : "https://api.pagerduty.com/users/PL7A2O4",
+                                        "html_url" : "https://subdomain.pagerduty.com/users/PL7A2O4",
+                                        "avatar_url" : "https://pd-static-assets.pagerduty.com/users/blank-avatar.png"
+                                      },
+                                      "incident" : {
+                                        "id" : "PXP12GZ",
+                                        "type" : "incident_reference",
+                                        "summary" : "Ongoing Incident in Mailroom",
+                                        "self" : "https://api.pagerduty.com/incidents/PXP12GZ",
+                                        "html_url" : "https://subdomain.pagerduty.com/incidents/PXP12GZ"
+                                      },
+                                      "updated_at" : "2018-08-09T14:40:48-07:00",
+                                      "message" : "Please help with issue - join bridge at +1(234)-567-8910",
+                                      "requester" : {
+                                        "id" : "P09TT3C",
+                                        "type" : "user_reference",
+                                        "summary" : "Jane Doe",
+                                        "self" : "https://api.pagerduty.com/users/P09TT3C",
+                                        "html_url" : "https://subdomain.pagerduty.com/users/P09TT3C",
+                                        "avatar_url" : "https://pd-static-assets.pagerduty.com/users/blank-avatar.png"
+                                      },
+                                      "requested_at" : "2018-08-09T21:40:49Z"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ],
+                        "urgency" : "high",
+                        "custom_fields" : [
+                          {
+                            "id" : "PT4KHEE",
+                            "type" : "field_value",
+                            "name" : "environment",
+                            "display_name" : "Runtime Environment",
+                            "description" : "environment where incident occurred",
+                            "data_type" : "string",
+                            "field_type" : "single_value_fixed",
+                            "value" : "production"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/ArgumentError"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "put" : {
+        "x-pd-requires-scope" : "incidents.write",
+        "tags" : [
+          "Incidents"
+        ],
+        "operationId" : "updateIncident",
+        "description" : "Acknowledge, resolve, escalate or reassign an incident.\n\nAn incident represents a problem or an issue that needs to be addressed and resolved.\n\nFor more information see the [API Concepts Document](../../api-reference/a47605517c19a-api-concepts#incidents)\n\nScoped OAuth requires: `incidents.write`\n",
+        "summary" : "Update an incident",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/header_Accept"
+          },
+          {
+            "$ref" : "#/components/parameters/header_Content-Type"
+          },
+          {
+            "$ref" : "#/components/parameters/id"
+          },
+          {
+            "$ref" : "#/components/parameters/from_header"
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "incident" : {
+                    "type" : "object",
+                    "description" : "The parameters of the incident to update.",
+                    "properties" : {
+                      "type" : {
+                        "type" : "string",
+                        "description" : "The incident type.",
+                        "enum" : [
+                          "incident",
+                          "incident_reference"
+                        ]
+                      },
+                      "status" : {
+                        "type" : "string",
+                        "description" : "The new status of the incident. If the incident is currently resolved, setting the status to \"triggered\" or \"acknowledged\" will reopen it. When reopening an incident to the \"triggered\" status, it will be assigned based on the assignees or escalation_policy fields in the request, otherwise it will be assigned to the current Escalation Policy. When reopening an incident to the \"acknowledged\" status, it will be assigned to the current user.",
+                        "enum" : [
+                          "resolved",
+                          "acknowledged",
+                          "triggered"
+                        ]
+                      },
+                      "priority" : {
+                        "description" : "The priority of the incident. Can be provided as a priority object or a string matching a priority name. If a string is provided, the highest priority with a matching name will be used.",
+                        "oneOf" : [
+                          {
+                            "type" : "object",
+                            "properties" : {
+                              "id" : {
+                                "type" : "string",
+                                "description" : "The ID of the priority."
+                              },
+                              "name" : {
+                                "type" : "string",
+                                "description" : "The user-provided short name of the priority."
+                              },
+                              "type" : {
+                                "type" : "string",
+                                "description" : "The type of the reference.",
+                                "enum" : [
+                                  "priority",
+                                  "priority_reference"
+                                ]
+                              }
+                            },
+                            "required" : [
+                              "id",
+                              "type"
+                            ]
+                          },
+                          {
+                            "type" : "string",
+                            "description" : "A string matching the name of a priority. If provided, the highest priority with a matching name will be used."
+                          }
+                        ]
+                      },
+                      "resolution" : {
+                        "type" : "string",
+                        "description" : "The resolution for this incident. This field is used only when setting the incident status to resolved.\nThe value provided here is added to the incident’s 'Resolve' log entry as a note and will not be displayed directly in the UI.\n"
+                      },
+                      "title" : {
+                        "type" : "string",
+                        "description" : "The new title of the incident."
+                      },
+                      "escalation_level" : {
+                        "type" : "integer",
+                        "description" : "Escalate the incident to this level in the escalation policy."
+                      },
+                      "assignments" : {
+                        "type" : "array",
+                        "description" : "Assign the incident to these assignees.",
+                        "items" : {
+                          "properties" : {
+                            "assignee" : {
+                              "$ref" : "#/components/schemas/UserReference"
+                            }
+                          }
+                        }
+                      },
+                      "incident_type" : {
+                        "$ref" : "#/components/schemas/IncidentTypeReference"
+                      },
+                      "escalation_policy" : {
+                        "$ref" : "#/components/schemas/EscalationPolicyReference"
+                      },
+                      "urgency" : {
+                        "type" : "string",
+                        "description" : "The urgency of the incident.",
+                        "enum" : [
+                          "high",
+                          "low"
+                        ]
+                      },
+                      "conference_bridge" : {
+                        "$ref" : "#/components/schemas/ConferenceBridge"
+                      },
+                      "service" : {
+                        "type" : "object",
+                        "description" : "Assign the incident to this service.",
+                        "properties" : {
+                          "id" : {
+                            "type" : "string",
+                            "description" : "The ID of the service."
+                          },
+                          "type" : {
+                            "type" : "string",
+                            "description" : "The type of the reference.",
+                            "enum" : [
+                              "service_reference"
+                            ]
+                          }
+                        },
+                        "required" : [
+                          "id",
+                          "type"
+                        ]
+                      }
+                    },
+                    "required" : [
+                      "type"
+                    ]
+                  }
+                },
+                "required" : [
+                  "incident"
+                ]
+              },
+              "examples" : {
+                "request" : {
+                  "summary" : "Request Example",
+                  "value" : {
+                    "incident" : {
+                      "type" : "incident_reference",
+                      "status" : "acknowledged"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "The incident was updated.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "allOf" : [
+                    {
+                      "type" : "object",
+                      "properties" : {
+                        "incident" : {
+                          "$ref" : "#/components/schemas/Incident"
+                        }
+                      },
+                      "required" : [
+                        "incident"
+                      ]
+                    }
+                  ]
+                },
+                "examples" : {
+                  "response" : {
+                    "summary" : "Response Example",
+                    "value" : {
+                      "incident" : {
+                        "id" : "PT4KHLK",
+                        "type" : "incident",
+                        "summary" : "[#1234] The server is on fire.",
+                        "self" : "https://api.pagerduty.com/incidents/PT4KHLK",
+                        "html_url" : "https://subdomain.pagerduty.com/incidents/PT4KHLK",
+                        "incident_number" : 1234,
+                        "created_at" : "2015-10-06T21:30:42Z",
+                        "updated_at" : "2015-10-06T21:40:23Z",
+                        "status" : "resolved",
+                        "title" : "The server is on fire.",
+                        "pending_actions" : [
+                          {
+                            "type" : "unacknowledge",
+                            "at" : "2015-11-10T01:02:52Z"
+                          },
+                          {
+                            "type" : "resolve",
+                            "at" : "2015-11-10T04:31:52Z"
+                          }
+                        ],
+                        "incident_key" : "baf7cf21b1da41b4b0221008339ff357",
+                        "service" : {
+                          "id" : "PIJ90N7",
+                          "type" : "service_reference",
+                          "summary" : "My Mail Service",
+                          "self" : "https://api.pagerduty.com/services/PIJ90N7",
+                          "html_url" : "https://subdomain.pagerduty.com/service-directory/PIJ90N7"
+                        },
+                        "priority" : {
+                          "id" : "P53ZZH5",
+                          "type" : "priority_reference",
+                          "summary" : "P2",
+                          "self" : "https://api.pagerduty.com/priorities/P53ZZH5"
+                        },
+                        "assigned_via" : "escalation_policy",
+                        "assignments" : [
+                          {
+                            "at" : "2015-11-10T00:31:52Z",
+                            "assignee" : {
+                              "id" : "PXPGF42",
+                              "type" : "user_reference",
+                              "summary" : "Earline Greenholt",
+                              "self" : "https://api.pagerduty.com/users/PXPGF42",
+                              "html_url" : "https://subdomain.pagerduty.com/users/PXPGF42"
+                            }
+                          }
+                        ],
+                        "acknowledgements" : [
+                          {
+                            "at" : "2015-11-10T00:32:52Z",
+                            "acknowledger" : {
+                              "id" : "PXPGF42",
+                              "type" : "user_reference",
+                              "summary" : "Earline Greenholt",
+                              "self" : "https://api.pagerduty.com/users/PXPGF42",
+                              "html_url" : "https://subdomain.pagerduty.com/users/PXPGF42"
+                            }
+                          }
+                        ],
+                        "resolved_at" : "2015-10-06T21:38:23Z",
+                        "last_status_change_at" : "2015-10-06T21:38:23Z",
+                        "last_status_change_by" : {
+                          "id" : "PXPGF42",
+                          "type" : "user_reference",
+                          "summary" : "Earline Greenholt",
+                          "self" : "https://api.pagerduty.com/users/PXPGF42",
+                          "html_url" : "https://subdomain.pagerduty.com/users/PXPGF42"
+                        },
+                        "first_trigger_log_entry" : {
+                          "id" : "Q02JTSNZWHSEKV",
+                          "type" : "trigger_log_entry_reference",
+                          "summary" : "Triggered through the API",
+                          "self" : "https://api.pagerduty.com/log_entries/Q02JTSNZWHSEKV?incident_id=PT4KHLK",
+                          "html_url" : "https://subdomain.pagerduty.com/incidents/PT4KHLK/log_entries/Q02JTSNZWHSEKV"
+                        },
+                        "incident_type" : {
+                          "name" : "major_incident"
+                        },
+                        "escalation_policy" : {
+                          "id" : "PT20YPA",
+                          "type" : "escalation_policy_reference",
+                          "summary" : "Another Escalation Policy",
+                          "self" : "https://api.pagerduty.com/escalation_policies/PT20YPA",
+                          "html_url" : "https://subdomain.pagerduty.com/escalation_policies/PT20YPA"
+                        },
+                        "teams" : [
+                          {
+                            "id" : "PQ9K7I8",
+                            "type" : "team_reference",
+                            "summary" : "Engineering",
+                            "self" : "https://api.pagerduty.com/teams/PQ9K7I8",
+                            "html_url" : "https://subdomain.pagerduty.com/teams/PQ9K7I8"
+                          }
+                        ],
+                        "urgency" : "high"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/incidents/{id}/notes" : {
+      "post" : {
+        "tags" : [
+          "Incidents"
+        ],
+        "x-pd-requires-scope" : "incidents.write",
+        "operationId" : "createIncidentNote",
+        "description" : "Create a new note for the specified incident.\n\nAn incident represents a problem or an issue that needs to be addressed and resolved.\n\nA maximum of 2000 notes can be added to an incident.\n\nFor more information see the [API Concepts Document](../../api-reference/a47605517c19a-api-concepts#incidents)\n\nScoped OAuth requires: `incidents.write`\n",
+        "summary" : "Create a note on an incident",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/header_Accept"
+          },
+          {
+            "$ref" : "#/components/parameters/header_Content-Type"
+          },
+          {
+            "$ref" : "#/components/parameters/id"
+          },
+          {
+            "$ref" : "#/components/parameters/from_header"
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "note" : {
+                    "type" : "object",
+                    "properties" : {
+                      "content" : {
+                        "type" : "string",
+                        "description" : "The note content"
+                      }
+                    },
+                    "required" : [
+                      "content"
+                    ]
+                  }
+                },
+                "required" : [
+                  "note"
+                ]
+              },
+              "examples" : {
+                "request" : {
+                  "summary" : "Request Example",
+                  "value" : {
+                    "note" : {
+                      "content" : "Firefighters are on the scene."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "The new note.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "note" : {
+                      "$ref" : "#/components/schemas/IncidentNote"
+                    }
+                  },
+                  "required" : [
+                    "note"
+                  ]
+                },
+                "examples" : {
+                  "response" : {
+                    "summary" : "Response Example",
+                    "value" : {
+                      "note" : {
+                        "id" : "PWL7QXS",
+                        "user" : {
+                          "id" : "PXPGF42",
+                          "type" : "user_reference",
+                          "summary" : "Earline Greenholt",
+                          "self" : "https://api.pagerduty.com/users/PXPGF42",
+                          "html_url" : "https://subdomain.pagerduty.com/users/PXPGF42"
+                        },
+                        "channel" : {
+                          "summary" : "The PagerDuty website or APIs"
+                        },
+                        "content" : "Firefighters are on the scene.",
+                        "created_at" : "2013-03-06T15:28:51-05:00",
+                        "updated_at" : "2023-10-01T12:00:00-05:00"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/ArgumentError"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/incidents/{id}/responder_requests" : {
+      "post" : {
+        "x-pd-requires-scope" : "incidents.write",
+        "tags" : [
+          "Incidents"
+        ],
+        "operationId" : "createIncidentResponderRequest",
+        "description" : "Send a new responder request for the specified incident. This endpoint requires the account to have access to the [responder requests](https://support.pagerduty.com/main/docs/add-responders) feature.\n\n**Account Ability Requirement**: The account must have the `coordinated_responding` ability. Returns 402 Payment Required if the ability is missing. You can use the [List Abilities API](openapiv3.json/paths/~1abilities/get) to check account abilities.\n\nA user or an escalation policy can be requested. The responder targets will be notified via their high urgency notification rules, until the target user has either accepted or declined the request.\nPrevious responder requests for a given target can be cancelled (preventing them from further notifying or escalating), with the [Cancel Responder Requests](openapiv3.json/paths/~1incidents~1{id}~1responder_requests~1cancel/put) endpoint.\n\nScoped OAuth requires: `incidents.write`\n",
+        "summary" : "Create a responder request for an incident",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/header_Accept"
+          },
+          {
+            "$ref" : "#/components/parameters/header_Content-Type"
+          },
+          {
+            "$ref" : "#/components/parameters/id"
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "requester_id" : {
+                    "type" : "string",
+                    "description" : "The user id of the requester."
+                  },
+                  "message" : {
+                    "type" : "string",
+                    "description" : "The message sent with the responder request."
+                  },
+                  "responder_request_targets" : {
+                    "description" : "The array of targets the responder request is sent to.",
+                    "items" : {
+                      "$ref" : "#/components/schemas/ResponderRequestTargetReference"
+                    }
+                  }
+                },
+                "required" : [
+                  "requester_id",
+                  "message",
+                  "responder_request_targets"
+                ]
+              },
+              "examples" : {
+                "request" : {
+                  "summary" : "Request Example",
+                  "value" : {
+                    "requester_id" : "PL1JMK5",
+                    "message" : "Please help with issue - join bridge at +1(234)-567-8910",
+                    "responder_request_targets" : [
+                      {
+                        "responder_request_target" : {
+                          "id" : "PJ25ZYX",
+                          "type" : "user_reference"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "The new responder request for the given incident.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "responder_request" : {
+                      "$ref" : "#/components/schemas/ResponderRequest"
+                    }
+                  },
+                  "required" : [
+                    "responder_request"
+                  ]
+                },
+                "examples" : {
+                  "response" : {
+                    "summary" : "Response Example",
+                    "value" : {
+                      "responder_request" : {
+                        "incident" : {
+                          "id" : "PXP12GZ",
+                          "type" : "incident_reference",
+                          "summary" : "Ongoing Incident in Mailroom",
+                          "self" : "https://api.pagerduty.com/incidents/PXP12GZ",
+                          "html_url" : "https://subdomain.pagerduty.com/incidents/PXP12GZ"
+                        },
+                        "requester" : {
+                          "id" : "P09TT3C",
+                          "type" : "user_reference",
+                          "summary" : "Jane Doe",
+                          "self" : "https://api.pagerduty.com/users/P09TT3C",
+                          "html_url" : "https://subdomain.pagerduty.com/users/P09TT3C"
+                        },
+                        "requested_at" : "2018-08-16T14:55:17-07:00",
+                        "message" : "Please help with issue - join bridge at +1(234)-567-8910",
+                        "responder_request_targets" : [
+                          {
+                            "responder_request_target" : {
+                              "type" : "user",
+                              "id" : "PL7A2O4",
+                              "incidents_responders" : [
+                                {
+                                  "state" : "pending",
+                                  "user" : {
+                                    "id" : "PL7A2O4",
+                                    "type" : "user_reference",
+                                    "summary" : "Lee Turner",
+                                    "self" : "https://api.pagerduty.com/users/PL7A2O4",
+                                    "html_url" : "https://subdomain.pagerduty.com/users/PL7A2O4",
+                                    "avatar_url" : "https://pd-static-assets.pagerduty.com/users/blank-avatar.png"
+                                  },
+                                  "incident" : {
+                                    "id" : "PXP12GZ",
+                                    "type" : "incident_reference",
+                                    "summary" : "Ongoing Incident in Mailroom",
+                                    "self" : "https://api.pagerduty.com/incidents/PXP12GZ",
+                                    "html_url" : "https://subdomain.pagerduty.com/incidents/PXP12GZ"
+                                  },
+                                  "updated_at" : "2018-08-09T14:40:48-07:00",
+                                  "message" : "Please help with issue - join bridge at +1(234)-567-8910",
+                                  "requester" : {
+                                    "id" : "P09TT3C",
+                                    "type" : "user_reference",
+                                    "summary" : "Jane Doe",
+                                    "self" : "https://api.pagerduty.com/users/P09TT3C",
+                                    "html_url" : "https://subdomain.pagerduty.com/users/P09TT3C",
+                                    "avatar_url" : "https://pd-static-assets.pagerduty.com/users/blank-avatar.png"
+                                  },
+                                  "requested_at" : "2018-08-09T21:40:49Z"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/ArgumentError"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/incidents/{id}/status_updates" : {
+      "post" : {
+        "x-pd-requires-scope" : "incidents.write",
+        "tags" : [
+          "Incidents"
+        ],
+        "operationId" : "createIncidentStatusUpdate",
+        "description" : "Create a new status update for the specified incident. Optionally pass `subject` and `html_message` properties in the request body to override the email notification that gets sent.\n\nAn incident represents a problem or an issue that needs to be addressed and resolved.\n\nFor more information see the [API Concepts Document](../../api-reference/a47605517c19a-api-concepts#incidents)\n\nScoped OAuth requires: `incidents.write`\n",
+        "summary" : "Create a status update on an incident",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/header_Accept"
+          },
+          {
+            "$ref" : "#/components/parameters/header_Content-Type"
+          },
+          {
+            "$ref" : "#/components/parameters/id"
+          },
+          {
+            "$ref" : "#/components/parameters/from_header"
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "message" : {
+                    "type" : "string",
+                    "description" : "The message to be posted as a status update."
+                  },
+                  "subject" : {
+                    "type" : "string",
+                    "description" : "The subject to be sent for the custom html email status update. Required if sending custom html email."
+                  },
+                  "html_message" : {
+                    "type" : "string",
+                    "description" : "The html content to be sent for the custom html email status update. Required if sending custom html email."
+                  }
+                },
+                "required" : [
+                  "message"
+                ]
+              },
+              "examples" : {
+                "request" : {
+                  "summary" : "Request Example",
+                  "value" : {
+                    "message" : "The server fire is spreading.",
+                    "subject" : "Server Fire Update",
+                    "html_message" : "<h1>Server is still on fire</h1>"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "The new status update for the specified incident.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "status_update" : {
+                      "$ref" : "#/components/schemas/StatusUpdate"
+                    }
+                  },
+                  "required" : [
+                    "status_update"
+                  ]
+                },
+                "examples" : {
+                  "response" : {
+                    "summary" : "Response Example",
+                    "value" : {
+                      "status_update" : {
+                        "id" : "PWL7QXS",
+                        "message" : "The server fire is spreading.",
+                        "sender" : {
+                          "id" : "PXPGF42",
+                          "type" : "user_reference",
+                          "summary" : "Earline Greenholt",
+                          "self" : "https://api.pagerduty.com/users/PXPGF42",
+                          "html_url" : "https://subdomain.pagerduty.com/users/PXPGF42"
+                        },
+                        "created_at" : "2013-03-06T15:28:51-05:00",
+                        "html_message" : "<h1>Server is still on fire</h1>",
+                        "subject" : "Server Fire Update"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/ArgumentError"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/oncalls" : {
+      "get" : {
+        "tags" : [
+          "On-Calls"
+        ],
+        "x-pd-requires-scope" : "oncalls.read",
+        "x-pd-operation-limit" : true,
+        "operationId" : "listOnCalls",
+        "description" : "List the on-call entries during a given time range.\n\nAn on-call represents a contiguous unit of time for which a User will be on call for a given Escalation Policy and Escalation Rules.\n\nFor more information see the [API Concepts Document](../../api-reference/a47605517c19a-api-concepts#on-calls)\n\nScoped OAuth requires: `oncalls.read`\n\nThis API operation has operation specific rate limits. See the [Rate Limits](https://developer.pagerduty.com/docs/72d3b724589e3-rest-api-rate-limits) page for more information.\n",
+        "summary" : "List all of the on-calls",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/header_Accept"
+          },
+          {
+            "$ref" : "#/components/parameters/header_Content-Type"
+          },
+          {
+            "$ref" : "#/components/parameters/time_zone"
+          },
+          {
+            "$ref" : "#/components/parameters/offset_limit"
+          },
+          {
+            "$ref" : "#/components/parameters/offset_offset"
+          },
+          {
+            "$ref" : "#/components/parameters/offset_total"
+          },
+          {
+            "$ref" : "#/components/parameters/include_oncalls"
+          },
+          {
+            "$ref" : "#/components/parameters/user_ids_oncalls"
+          },
+          {
+            "$ref" : "#/components/parameters/escalation_policy_ids_oncalls"
+          },
+          {
+            "$ref" : "#/components/parameters/schedule_ids_oncalls"
+          },
+          {
+            "$ref" : "#/components/parameters/since_oncalls"
+          },
+          {
+            "$ref" : "#/components/parameters/until_oncalls"
+          },
+          {
+            "$ref" : "#/components/parameters/earliest_oncalls"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "A paginated array of on-call objects.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "allOf" : [
+                    {
+                      "$ref" : "#/components/schemas/Pagination"
+                    },
+                    {
+                      "type" : "object",
+                      "properties" : {
+                        "oncalls" : {
+                          "type" : "array",
+                          "items" : {
+                            "$ref" : "#/components/schemas/Oncall"
+                          }
+                        }
+                      },
+                      "required" : [
+                        "oncalls"
+                      ]
+                    }
+                  ]
+                },
+                "examples" : {
+                  "response" : {
+                    "summary" : "Response Example",
+                    "value" : {
+                      "oncalls" : [
+                        {
+                          "user" : {
+                            "id" : "PT23IWX",
+                            "type" : "user_reference",
+                            "summary" : "Tim Wright",
+                            "self" : "https://api.pagerduty.com/users/PT23IWX",
+                            "html_url" : "https://subdomain.pagerduty.com/users/PT23IWX"
+                          },
+                          "schedule" : {
+                            "id" : "PI7DH85",
+                            "type" : "schedule_reference",
+                            "summary" : "Daily Engineering Rotation",
+                            "self" : "https://api.pagerduty.com/schedules/PI7DH85",
+                            "html_url" : "https://subdomain.pagerduty.com/schedules/PI7DH85"
+                          },
+                          "escalation_policy" : {
+                            "id" : "PT20YPA",
+                            "type" : "escalation_policy_reference",
+                            "summary" : "Engineering Escalation Policy",
+                            "self" : "https://api.pagerduty.com/escalation_policies/PT20YPA",
+                            "html_url" : "https://subdomain.pagerduty.com/escalation_policies/PT20YPA"
+                          },
+                          "escalation_level" : 2,
+                          "start" : "2015-03-06T15:28:51-05:00",
+                          "end" : "2015-03-07T15:28:51-05:00"
+                        }
+                      ],
+                      "limit" : 25,
+                      "offset" : 0,
+                      "more" : false,
+                      "total" : null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/ArgumentError"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "parameters" : {
+      "header_Accept" : {
+        "name" : "Accept",
+        "description" : "The `Accept` header is used as a versioning header.",
+        "in" : "header",
+        "required" : true,
+        "schema" : {
+          "type" : "string",
+          "default" : "application/vnd.pagerduty+json;version=2"
+        }
+      },
+      "header_Content-Type" : {
+        "name" : "Content-Type",
+        "in" : "header",
+        "required" : true,
+        "schema" : {
+          "type" : "string",
+          "default" : "application/json",
+          "enum" : [
+            "application/json"
+          ]
+        }
+      },
+      "offset_limit" : {
+        "name" : "limit",
+        "in" : "query",
+        "required" : false,
+        "description" : "The number of results per page.",
+        "schema" : {
+          "type" : "integer"
+        }
+      },
+      "offset_offset" : {
+        "name" : "offset",
+        "in" : "query",
+        "required" : false,
+        "description" : "Offset to start pagination search results.",
+        "schema" : {
+          "type" : "integer"
+        }
+      },
+      "offset_total" : {
+        "name" : "total",
+        "in" : "query",
+        "required" : false,
+        "description" : "By default the `total` field in pagination responses is set to `null` to provide the fastest possible response times. Set `total` to `true` for this field to be populated.\n\nSee our [Pagination Docs](https://developer.pagerduty.com/docs/rest-api-v2/pagination/) for more information.\n",
+        "schema" : {
+          "default" : false,
+          "type" : "boolean"
+        }
+      },
+      "incident_list_limit" : {
+        "name" : "limit",
+        "in" : "query",
+        "required" : false,
+        "description" : "The number of results per page. Maximum of 100.",
+        "schema" : {
+          "type" : "integer"
+        }
+      },
+      "id" : {
+        "name" : "id",
+        "description" : "The ID of the resource.",
+        "in" : "path",
+        "required" : true,
+        "schema" : {
+          "type" : "string"
+        }
+      },
+      "team_ids" : {
+        "name" : "team_ids[]",
+        "in" : "query",
+        "description" : "An array of team IDs. Only results related to these teams will be returned. Account must have the `teams` ability to use this parameter.",
+        "explode" : true,
+        "schema" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "uniqueItems" : true
+        }
+      },
+      "time_zone" : {
+        "name" : "time_zone",
+        "in" : "query",
+        "description" : "Time zone in which results will be rendered. This will default to the account time zone.",
+        "schema" : {
+          "type" : "string",
+          "format" : "tzinfo"
+        }
+      },
+      "incident_list_time_zone" : {
+        "name" : "time_zone",
+        "in" : "query",
+        "description" : "Time zone used to render timestamps and to interpret `since/until` values before filtering. Rendering defaults to UTC if omitted. `since/until` default to the account's time zone if omitted.",
+        "schema" : {
+          "type" : "string",
+          "format" : "tzinfo"
+        }
+      },
+      "date_range" : {
+        "name" : "date_range",
+        "in" : "query",
+        "description" : "When set to all, the since and until parameters and defaults are ignored.",
+        "schema" : {
+          "type" : "string",
+          "enum" : [
+            "all"
+          ]
+        }
+      },
+      "incident_key" : {
+        "name" : "incident_key",
+        "in" : "query",
+        "description" : "Incident de-duplication key. Incidents with child alerts do not have an incident key; querying by incident key will return incidents whose alerts have alert_key matching the given incident key.",
+        "schema" : {
+          "type" : "string"
+        }
+      },
+      "incident_services" : {
+        "name" : "service_ids[]",
+        "in" : "query",
+        "description" : "Returns only the incidents associated with the passed service(s). This expects one or more service IDs.",
+        "explode" : true,
+        "schema" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "uniqueItems" : true
+        }
+      },
+      "incident_assigned_to_user" : {
+        "name" : "user_ids[]",
+        "in" : "query",
+        "description" : "Returns only the incidents currently assigned to the passed user(s). This expects one or more user IDs. Note: When using the assigned_to_user filter, you will only receive incidents with statuses of triggered or acknowledged. This is because resolved incidents are not assigned to any user.",
+        "explode" : true,
+        "schema" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "uniqueItems" : true
+        }
+      },
+      "incident_urgencies" : {
+        "name" : "urgencies[]",
+        "in" : "query",
+        "description" : "Array of the urgencies of the incidents to be returned. Defaults to all urgencies. Account must have the `urgencies` ability to do this.",
+        "explode" : true,
+        "schema" : {
+          "type" : "string",
+          "enum" : [
+            "high",
+            "low"
+          ],
+          "uniqueItems" : true
+        }
+      },
+      "from_header" : {
+        "name" : "From",
+        "in" : "header",
+        "description" : "The email address of a valid user associated with the account making the request.",
+        "required" : true,
+        "schema" : {
+          "type" : "string",
+          "format" : "email"
+        }
+      },
+      "statuses_incidents" : {
+        "name" : "statuses[]",
+        "in" : "query",
+        "description" : "Return only incidents with the given statuses. To query multiple statuses, pass `statuses[]` more than once, for example: `https://api.pagerduty.com/incidents?statuses[]=triggered&statuses[]=acknowledged`. (More status codes may be introduced in the future.)",
+        "explode" : true,
+        "schema" : {
+          "type" : "string",
+          "enum" : [
+            "triggered",
+            "acknowledged",
+            "resolved"
+          ],
+          "uniqueItems" : true
+        }
+      },
+      "sort_by_incidents" : {
+        "name" : "sort_by",
+        "in" : "query",
+        "description" : "Used to specify both the field you wish to sort the results on (incident_number/created_at/resolved_at/urgency), as well as the direction (asc/desc) of the results. The sort_by field and direction should be separated by a colon. A maximum of two fields can be included, separated by a comma. Sort direction defaults to ascending. The account must have the `urgencies` ability to sort by the urgency.",
+        "style" : "form",
+        "explode" : false,
+        "schema" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "maxItems" : 2,
+          "uniqueItems" : true
+        }
+      },
+      "include_incidents" : {
+        "name" : "include[]",
+        "description" : "Array of additional details to include.",
+        "explode" : true,
+        "in" : "query",
+        "schema" : {
+          "type" : "string",
+          "enum" : [
+            "acknowledgers",
+            "agents",
+            "assignees",
+            "conference_bridge",
+            "escalation_policies",
+            "first_trigger_log_entries",
+            "priorities",
+            "services",
+            "teams",
+            "users"
+          ],
+          "uniqueItems" : true
+        }
+      },
+      "include_incident" : {
+        "name" : "include[]",
+        "in" : "query",
+        "description" : "Array of additional details to include.",
+        "explode" : true,
+        "schema" : {
+          "type" : "string",
+          "enum" : [
+            "acknowledgers",
+            "agents",
+            "assignees",
+            "conference_bridge",
+            "custom_fields",
+            "escalation_policies",
+            "first_trigger_log_entries",
+            "priorities",
+            "services",
+            "teams",
+            "users"
+          ],
+          "uniqueItems" : true
+        }
+      },
+      "since_incidents" : {
+        "schema" : {
+          "type" : "string"
+        },
+        "in" : "query",
+        "name" : "since",
+        "description" : "The start of the date range over which you want to search. Maximum range is 6 months and default is 1 month."
+      },
+      "until_incidents" : {
+        "schema" : {
+          "type" : "string"
+        },
+        "in" : "query",
+        "name" : "until",
+        "description" : "The end of the date range over which you want to search. Maximum range is 6 months and default is 1 month."
+      },
+      "include_oncalls" : {
+        "name" : "include[]",
+        "in" : "query",
+        "description" : "Array of additional details to include.",
+        "explode" : true,
+        "schema" : {
+          "type" : "string",
+          "enum" : [
+            "escalation_policies",
+            "users",
+            "schedules"
+          ],
+          "uniqueItems" : true
+        }
+      },
+      "user_ids_oncalls" : {
+        "name" : "user_ids[]",
+        "in" : "query",
+        "description" : "Filters the results, showing only on-calls for the specified user IDs.",
+        "explode" : true,
+        "schema" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "uniqueItems" : true
+        }
+      },
+      "escalation_policy_ids_oncalls" : {
+        "name" : "escalation_policy_ids[]",
+        "in" : "query",
+        "description" : "Filters the results, showing only on-calls for the specified escalation policy IDs.",
+        "explode" : true,
+        "schema" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "uniqueItems" : true
+        }
+      },
+      "schedule_ids_oncalls" : {
+        "name" : "schedule_ids[]",
+        "in" : "query",
+        "description" : "Filters the results, showing only on-calls for the specified schedule IDs. If `null` is provided in the array, it includes permanent on-calls due to direct user escalation targets.",
+        "explode" : true,
+        "schema" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          },
+          "uniqueItems" : true
+        }
+      },
+      "since_oncalls" : {
+        "name" : "since",
+        "in" : "query",
+        "description" : "The start of the time range over which you want to search. If an on-call period overlaps with the range, it will be included in the result. Defaults to current time. On-call shifts are limited to 90 days in the future.",
+        "schema" : {
+          "type" : "string",
+          "format" : "date-time"
+        }
+      },
+      "until_oncalls" : {
+        "name" : "until",
+        "in" : "query",
+        "description" : "The end of the time range over which you want to search. If an on-call period overlaps with the range, it will be included in the result. Defaults to current time. On-call shifts are limited to 90 days in the future, and the `until` time cannot be before the `since` time.",
+        "schema" : {
+          "type" : "string",
+          "format" : "date-time"
+        }
+      },
+      "earliest_oncalls" : {
+        "name" : "earliest",
+        "in" : "query",
+        "description" : "This will filter on-calls such that only the earliest on-call for each combination of escalation policy, escalation level, and user is returned. This is useful for determining when the \"next\" on-calls are for a given set of filters.",
+        "schema" : {
+          "type" : "boolean"
+        }
+      }
+    },
+    "responses" : {
+      "ArgumentError" : {
+        "description" : "Caller provided invalid arguments. Please review the response for error details. Retrying with the same arguments will *not* work.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/responses/Conflict/content/application~1json/schema"
+            }
+          }
+        }
+      },
+      "Forbidden" : {
+        "description" : "Caller is not authorized to view the requested resource.\nWhile your authentication is valid, the authenticated user or token does not have permission to perform this action.\n",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/responses/Conflict/content/application~1json/schema"
+            }
+          }
+        }
+      },
+      "NotFound" : {
+        "description" : "The requested resource was not found.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/responses/Conflict/content/application~1json/schema"
+            }
+          }
+        }
+      },
+      "TooManyRequests" : {
+        "description" : "Too many requests have been made, the rate limit has been reached.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/responses/Conflict/content/application~1json/schema"
+            }
+          }
+        }
+      },
+      "PaymentRequired" : {
+        "description" : "Account does not have the abilities to perform the action. Please review the response for the required abilities.\nYou can also use the [Abilities API](#resource_Abilities) to determine what features are available to your account.\n",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/responses/Conflict/content/application~1json/schema"
+            }
+          }
+        }
+      },
+      "Unauthorized" : {
+        "description" : "Caller did not supply credentials or did not provide the correct credentials.\nIf you are using an API key, it may be invalid or your Authorization header may be malformed.\n",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "$ref" : "#/components/responses/Conflict/content/application~1json/schema"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "api_key" : {
+        "type" : "apiKey",
+        "name" : "Authorization",
+        "in" : "header",
+        "description" : "The API Key with format `Token token=<API_KEY>`"
+      }
+    },
+    "schemas" : {
+      "AutoPauseNotificationsParameters" : {
+        "title" : "AutoPauseNotificationsParameters",
+        "type" : "object",
+        "description" : "Defines how alerts on this service are automatically suspended for a period of time before triggering, when identified as likely being transient. Note that automatically pausing notifications is only available on certain plans.",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean",
+            "default" : false,
+            "description" : "Indicates whether alerts should be automatically suspended when identified as transient"
+          },
+          "timeout" : {
+            "type" : "integer",
+            "enum" : [
+              0,
+              120,
+              180,
+              300,
+              600,
+              900
+            ],
+            "description" : "Indicates in seconds how long alerts should be suspended before triggering. To automatically select the recommended timeout for a service, set this value to `0`."
+          },
+          "recommended_timeout" : {
+            "type" : "integer",
+            "enum" : [
+              120,
+              180,
+              300,
+              600,
+              900
+            ],
+            "description" : "The recommended timeout setting for this service based on prior alert patterns."
+          }
+        },
+        "example" : {
+          "enabled" : true,
+          "timeout" : 300
+        }
+      },
+      "FlexibleTimeWindowIntelligentAlertGroupingConfig" : {
+        "type" : "object",
+        "title" : "Intelligent Alert Grouping",
+        "description" : "The configuration for Intelligent Alert Grouping. Note that this configuration is only available for certain plans.",
+        "properties" : {
+          "time_window" : {
+            "type" : "integer",
+            "minimum" : 300,
+            "maximum" : 3600,
+            "description" : "The maximum amount of time allowed between Alerts. Any Alerts arriving greater than `time_window` seconds apart will not be grouped together. This is a rolling time window and is counted from the most recently grouped alert. The window is extended every time a new alert is added to the group, up to 24 hours. To use the \"recommended_time_window,\" set the value to 0, otherwise the value must be between 300 and 3600."
+          },
+          "recommended_time_window" : {
+            "readOnly" : true,
+            "type" : "integer",
+            "description" : "In order to ensure your Service has the optimal grouping window, we use data science to calculate your Service's average Alert inter-arrival time. We encourage customers to use this value. Please set `time_window` to 0 to use the `recommended_time_window`."
+          }
+        }
+      },
+      "LogEntryReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "acknowledge_log_entry_reference",
+                  "annotate_log_entry_reference",
+                  "assign_log_entry_reference",
+                  "escalate_log_entry_reference",
+                  "exhaust_escalation_path_log_entry_reference",
+                  "notify_log_entry_reference",
+                  "reach_trigger_limit_log_entry_reference",
+                  "repeat_escalation_path_log_entry_reference",
+                  "resolve_log_entry_reference",
+                  "snooze_log_entry_reference",
+                  "trigger_log_entry_reference",
+                  "unacknowledge_log_entry_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "LogEntry" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Tag/allOf/0"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "acknowledge_log_entry",
+                  "annotate_log_entry",
+                  "assign_log_entry",
+                  "delegate_log_entry",
+                  "escalate_log_entry",
+                  "exhaust_escalation_path_log_entry",
+                  "notify_log_entry",
+                  "reach_ack_limit_log_entry",
+                  "reach_trigger_limit_log_entry",
+                  "repeat_escalation_path_log_entry",
+                  "resolve_log_entry",
+                  "snooze_log_entry",
+                  "trigger_log_entry",
+                  "unacknowledge_log_entry",
+                  "urgency_change_log_entry",
+                  "field_value_change_log_entry",
+                  "custom_field_value_change_log_entry"
+                ]
+              },
+              "created_at" : {
+                "type" : "string",
+                "format" : "date-time",
+                "readOnly" : true,
+                "description" : "Time at which the log entry was created."
+              },
+              "channel" : {
+                "$ref" : "#/components/schemas/Channel"
+              },
+              "agent" : {
+                "$ref" : "#/components/schemas/AgentReference"
+              },
+              "note" : {
+                "type" : "string",
+                "readOnly" : true,
+                "description" : "Optional field containing a note, if one was included with the log entry."
+              },
+              "contexts" : {
+                "type" : "array",
+                "readOnly" : true,
+                "description" : "Contexts to be included with the trigger such as links to graphs or images.",
+                "items" : {
+                  "$ref" : "#/components/schemas/Context"
+                }
+              },
+              "service" : {
+                "$ref" : "#/components/schemas/ServiceReference"
+              },
+              "incident" : {
+                "$ref" : "#/components/schemas/IncidentReference"
+              },
+              "teams" : {
+                "type" : "array",
+                "readOnly" : true,
+                "description" : "Will consist of references unless included",
+                "items" : {
+                  "$ref" : "#/components/schemas/TeamReference"
+                }
+              },
+              "event_details" : {
+                "type" : "object",
+                "readOnly" : true,
+                "properties" : {
+                  "description" : {
+                    "type" : "string",
+                    "description" : "Additional details about the event."
+                  }
+                }
+              },
+              "changeset" : {
+                "type" : "array",
+                "description" : "String record of custom field updates",
+                "items" : {
+                  "type" : "string"
+                },
+                "example" : [
+                  "Updated serial_number to 123",
+                  "Updated affected_room to [\"Queen West\"]"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "TriggerLogEntry" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/LogEntry"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "trigger_log_entry"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "AddonReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "src" : {
+                "type" : "string",
+                "format" : "url",
+                "description" : "The URL source of the Addon"
+              },
+              "name" : {
+                "type" : "string",
+                "description" : "The user entered name of the Addon."
+              },
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "full_page_addon_reference",
+                  "incident_show_addon_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "IncidentUrgencyType" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "description" : "The type of incident urgency: whether it's constant, or it's dependent on the support hours.",
+            "default" : "constant",
+            "enum" : [
+              "constant",
+              "use_support_hours"
+            ]
+          },
+          "urgency" : {
+            "type" : "string",
+            "description" : "The incidents' urgency, if type is constant.",
+            "default" : "high",
+            "enum" : [
+              "low",
+              "high",
+              "severity_based"
+            ]
+          }
+        }
+      },
+      "IncidentUrgencyRule" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/IncidentUrgencyType"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "during_support_hours" : {
+                "$ref" : "#/components/schemas/IncidentUrgencyType"
+              },
+              "outside_support_hours" : {
+                "$ref" : "#/components/schemas/IncidentUrgencyType"
+              }
+            }
+          }
+        ]
+      },
+      "SupportHours" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "description" : "The type of support hours",
+            "default" : "fixed_time_per_day",
+            "enum" : [
+              "fixed_time_per_day"
+            ]
+          },
+          "time_zone" : {
+            "type" : "string",
+            "format" : "activesupport-time-zone",
+            "description" : "The time zone for the support hours"
+          },
+          "days_of_week" : {
+            "type" : "array",
+            "readOnly" : true,
+            "items" : {
+              "type" : "integer",
+              "readOnly" : true,
+              "description" : "The days of the week (1 through 7, for Monday through Sunday)"
+            }
+          },
+          "start_time" : {
+            "type" : "string",
+            "format" : "time",
+            "description" : "The support hours' starting time of day (date portion is ignored)"
+          },
+          "end_time" : {
+            "type" : "string",
+            "format" : "time",
+            "description" : "The support hours' ending time of day (date portion is ignored)"
+          }
+        }
+      },
+      "Reference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Tag/allOf/0"
+          },
+          {
+            "type" : "object",
+            "required" : [
+              "type",
+              "id"
+            ]
+          }
+        ]
+      },
+      "IncidentNote" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "readOnly" : true
+          },
+          "user" : {
+            "allOf" : [
+              {
+                "$ref" : "#/components/schemas/Reference"
+              },
+              {
+                "type" : "object",
+                "description" : "The user who created a Note. If a service created this Note the `user.type` will be \"bot_user_reference\" and `user.summary` will list the name of the service rather than the user.",
+                "properties" : {
+                  "type" : {
+                    "type" : "string",
+                    "enum" : [
+                      "user_reference",
+                      "bot_user_reference"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "channel" : {
+            "type" : "object",
+            "readOnly" : true,
+            "description" : "The means by which this Note was created. Has different formats depending on type.",
+            "properties" : {
+              "summary" : {
+                "type" : "string",
+                "description" : "A string describing the source of the Note.",
+                "readOnly" : true
+              },
+              "id" : {
+                "type" : "string",
+                "readOnly" : true
+              },
+              "type" : {
+                "type" : "string",
+                "description" : "A string that determines the schema of the object",
+                "readOnly" : true
+              },
+              "self" : {
+                "type" : "string",
+                "format" : "url",
+                "description" : "The API show URL at which the object is accessible",
+                "readOnly" : true
+              },
+              "html_url" : {
+                "type" : "string",
+                "format" : "url",
+                "description" : "a URL at which the entity is uniquely displayed in the Web app",
+                "readOnly" : true
+              }
+            },
+            "required" : [
+              "summary"
+            ]
+          },
+          "content" : {
+            "type" : "string",
+            "description" : "The note content"
+          },
+          "created_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The time at which the note was submitted",
+            "readOnly" : true
+          },
+          "updated_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The time at which the note was last updated",
+            "readOnly" : true
+          }
+        },
+        "required" : [
+          "content"
+        ],
+        "example" : {
+          "content" : "Firefighters are on the scene."
+        }
+      },
+      "Notification" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "readOnly" : true
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "The type of notification.",
+            "enum" : [
+              "sms_notification",
+              "email_notification",
+              "phone_notification",
+              "push_notification"
+            ],
+            "readOnly" : true
+          },
+          "started_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The time at which the notification was sent",
+            "readOnly" : true
+          },
+          "address" : {
+            "type" : "string",
+            "description" : "The address where the notification was sent. This will be null for notification type `push_notification`.",
+            "readOnly" : true
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/UserReference"
+          },
+          "conferenceAddress" : {
+            "type" : "string",
+            "description" : "The address of the conference bridge"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Context" : {
+        "type" : "object",
+        "discriminator" : {
+          "propertyName" : "type"
+        },
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "description" : "The type of context being attached to the incident.",
+            "enum" : [
+              "link",
+              "image"
+            ]
+          },
+          "href" : {
+            "type" : "string",
+            "description" : "The link's target url"
+          },
+          "src" : {
+            "type" : "string",
+            "description" : "The image's source url"
+          },
+          "text" : {
+            "type" : "string",
+            "description" : "The alternate display for an image"
+          }
+        },
+        "required" : [
+          "type"
+        ]
+      },
+      "Channel" : {
+        "type" : "object",
+        "description" : "Polymorphic object representation of the means by which the action was channeled. Has different formats depending on type, indicated by channel[type]. Will be one of `auto`, `email`, `api`, `nagios`, or `timeout` if `agent[type]` is `service`. Will be one of `email`, `sms`, `website`, `web_trigger`, or `note` if `agent[type]` is `user`.",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "description" : "type"
+          },
+          "user" : {
+            "type" : "object"
+          },
+          "team" : {
+            "type" : "object"
+          },
+          "notification" : {
+            "$ref" : "#/components/schemas/Notification"
+          },
+          "channel" : {
+            "type" : "object",
+            "description" : "channel"
+          },
+          "changeset" : {
+            "type" : "object",
+            "description" : "Changeset present in CustomFieldsValueChange and FieldValueChange log entries.",
+            "properties" : {
+              "customer_fields" : {
+                "type" : "array",
+                "description" : "Customer Fields present in CustomFieldsValueChange and FieldValueChange log entries.",
+                "items" : {
+                  "type" : "object",
+                  "properties" : {
+                    "id" : {
+                      "type" : "string",
+                      "example" : "PDB5RLI"
+                    },
+                    "name" : {
+                      "type" : "string",
+                      "example" : "serial_number_hardware"
+                    },
+                    "value" : {
+                      "oneOf" : [
+                        {
+                          "type" : "integer"
+                        },
+                        {
+                          "type" : "array",
+                          "items" : {
+                            "type" : "string"
+                          }
+                        }
+                      ]
+                    },
+                    "namespace" : {
+                      "type" : "string",
+                      "example" : "incidents"
+                    },
+                    "old_value" : {
+                      "type" : "string",
+                      "nullable" : true,
+                      "example" : null
+                    }
+                  }
+                }
+              },
+              "application_fields" : {
+                "type" : "array",
+                "description" : "Application Fields present in CustomFieldsValueChange and FieldValueChange log entries.",
+                "items" : {
+                  "type" : "object",
+                  "properties" : {
+                    "id" : {
+                      "type" : "string",
+                      "example" : "PIJ90N7"
+                    },
+                    "name" : {
+                      "type" : "string",
+                      "example" : "service"
+                    },
+                    "value" : {
+                      "oneOf" : [
+                        {
+                          "type" : "string",
+                          "example" : "PIZW265"
+                        },
+                        {
+                          "type" : "integer",
+                          "example" : 130
+                        },
+                        {
+                          "type" : "array",
+                          "items" : {
+                            "type" : "string"
+                          }
+                        }
+                      ]
+                    },
+                    "namespace" : {
+                      "type" : "string",
+                      "example" : "incidents"
+                    },
+                    "old_value" : {
+                      "type" : "string",
+                      "nullable" : true,
+                      "example" : null
+                    }
+                  }
+                }
+              },
+              "custom_attributes" : {
+                "type" : "object",
+                "description" : "Custom attributes for the changeset.",
+                "additionalProperties" : {
+                  "type" : "string"
+                }
+              },
+              "customer_schema" : {
+                "type" : "object",
+                "properties" : {
+                  "old_value" : {
+                    "type" : "string",
+                    "nullable" : true,
+                    "example" : null
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required" : [
+          "type"
+        ],
+        "oneOf" : [
+          {
+            "title" : "NagiosChannel",
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "description" : "Will be `nagios`"
+              },
+              "summary" : {
+                "type" : "string",
+                "description" : "Same as `host`"
+              },
+              "host" : {
+                "type" : "string",
+                "description" : "Nagios host"
+              },
+              "service" : {
+                "type" : "string",
+                "description" : "Nagios service that created the event, if applicable"
+              },
+              "state" : {
+                "type" : "string",
+                "description" : "State that caused the event"
+              },
+              "details" : {
+                "type" : "object",
+                "description" : "Additional details of the incident"
+              }
+            }
+          },
+          {
+            "title" : "APIChannel",
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "description" : "Will be `api`"
+              },
+              "summary" : {
+                "type" : "string",
+                "description" : "Same as `description`"
+              },
+              "service_key" : {
+                "type" : "string",
+                "description" : "API service key"
+              },
+              "description" : {
+                "type" : "string",
+                "description" : "Description of the event"
+              },
+              "incident_key" : {
+                "type" : "string",
+                "description" : "Incident deduping string"
+              },
+              "details" : {
+                "type" : "object",
+                "description" : "Additional details of the incident"
+              }
+            }
+          },
+          {
+            "title" : "EmailChannel",
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "description" : "Will be `email`"
+              },
+              "summary" : {
+                "type" : "string",
+                "description" : "Same as `subject`"
+              },
+              "to" : {
+                "type" : "string",
+                "description" : "To address of the email"
+              },
+              "from" : {
+                "type" : "string",
+                "description" : "From address of the email"
+              },
+              "subject" : {
+                "type" : "string",
+                "description" : "Subject of the email"
+              },
+              "body" : {
+                "type" : "string",
+                "description" : "Body of the email"
+              },
+              "body_content_type" : {
+                "type" : "string",
+                "description" : "Content type of the email body. Will be `text/plain` or `text/html`"
+              },
+              "raw_url" : {
+                "type" : "string",
+                "description" : "URL for raw text of email"
+              },
+              "html_url" : {
+                "type" : "string",
+                "description" : "URL for html rendered version of the email. Only present if `content_type` is `text/html`"
+              }
+            }
+          },
+          {
+            "title" : "WebTriggerChannel",
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "description" : "Will be `web_trigger`"
+              },
+              "summary" : {
+                "type" : "string",
+                "description" : "Same as `subject`"
+              },
+              "subject" : {
+                "type" : "string",
+                "description" : "Subject of the web trigger"
+              },
+              "details" : {
+                "type" : "string",
+                "description" : "Details about the web trigger"
+              }
+            }
+          },
+          {
+            "title" : "WebsiteChannel",
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "description" : "Will be `website`"
+              },
+              "duration" : {
+                "type" : "integer",
+                "description" : "For `snooze` log entries, this is the number of seconds that the incident was snoozed for."
+              }
+            },
+            "required" : [
+              "type"
+            ]
+          }
+        ]
+      },
+      "ScheduledAction" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "description" : "The type of schedule action. Must be set to urgency_change.",
+            "enum" : [
+              "urgency_change"
+            ]
+          },
+          "at" : {
+            "type" : "object",
+            "description" : "Represents when scheduled action will occur.",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "description" : "Must be set to named_time.",
+                "enum" : [
+                  "named_time"
+                ]
+              },
+              "name" : {
+                "type" : "string",
+                "description" : "Designates either the start or the end of support hours.",
+                "enum" : [
+                  "support_hours_start",
+                  "support_hours_end"
+                ]
+              }
+            },
+            "required" : [
+              "type",
+              "name"
+            ]
+          },
+          "to_urgency" : {
+            "type" : "string",
+            "description" : "Urgency level. Must be set to high.",
+            "enum" : [
+              "high"
+            ]
+          }
+        },
+        "required" : [
+          "type",
+          "at",
+          "to_urgency"
+        ]
+      },
+      "IncidentAction" : {
+        "description" : "An incident action is a pending change to an incident that will automatically happen at some future time.",
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [
+              "unacknowledge",
+              "escalate",
+              "resolve",
+              "urgency_change"
+            ]
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "to" : {
+            "description" : "The urgency that the incident will change to. This field is only present when the type is `urgency_change`.",
+            "type" : "string",
+            "enum" : [
+              "high"
+            ]
+          }
+        },
+        "discriminator" : {
+          "propertyName" : "type"
+        },
+        "required" : [
+          "type",
+          "at"
+        ]
+      },
+      "AgentReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "description" : "The agent (user, service or integration) that created or modified the Incident Log Entry.",
+            "properties" : {
+              "type" : {
+                "enum" : [
+                  "user_reference",
+                  "service_reference",
+                  "integration_reference"
+                ],
+                "type" : "string"
+              }
+            },
+            "readOnly" : true
+          }
+        ]
+      },
+      "NotificationRuleReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "assignment_notification_rule_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ContactMethodReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "email_contact_method_reference",
+                  "phone_contact_method_reference",
+                  "push_notification_contact_method_reference",
+                  "sms_contact_method_reference",
+                  "whatsapp_contact_method_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "UserReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "user_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "User" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Tag/allOf/0"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "name" : {
+                "type" : "string",
+                "description" : "The name of the user.",
+                "maxLength" : 100
+              },
+              "type" : {
+                "type" : "string",
+                "description" : "The type of object being created.",
+                "default" : "user",
+                "enum" : [
+                  "user"
+                ]
+              },
+              "email" : {
+                "type" : "string",
+                "format" : "email",
+                "description" : "The user's email address.",
+                "minLength" : 6,
+                "maxLength" : 100
+              },
+              "time_zone" : {
+                "type" : "string",
+                "format" : "tzinfo",
+                "description" : "The preferred time zone name. If null, the account's time zone will be used."
+              },
+              "color" : {
+                "type" : "string",
+                "description" : "The schedule color."
+              },
+              "role" : {
+                "description" : "The user role. Account must have the `read_only_users` ability to set a user as a `read_only_user` or a `read_only_limited_user`, and must have advanced permissions abilities to set a user as `observer` or `restricted_access`.",
+                "type" : "string",
+                "enum" : [
+                  "admin",
+                  "limited_user",
+                  "observer",
+                  "owner",
+                  "read_only_user",
+                  "restricted_access",
+                  "read_only_limited_user",
+                  "user"
+                ]
+              },
+              "avatar_url" : {
+                "type" : "string",
+                "format" : "url",
+                "description" : "The URL of the user's avatar.",
+                "readOnly" : true
+              },
+              "description" : {
+                "type" : "string",
+                "description" : "The user's bio.",
+                "nullable" : true
+              },
+              "invitation_sent" : {
+                "type" : "boolean",
+                "readOnly" : true,
+                "description" : "If true, the user has an outstanding invitation."
+              },
+              "job_title" : {
+                "type" : "string",
+                "description" : "The user's title.",
+                "maxLength" : 100
+              },
+              "created_via_sso" : {
+                "type" : "boolean",
+                "readOnly" : true,
+                "description" : "If true, the user was created via Single Sign-On (SSO)."
+              },
+              "teams" : {
+                "type" : "array",
+                "readOnly" : true,
+                "description" : "The list of teams to which the user belongs. Account must have the `teams` ability to set this.",
+                "items" : {
+                  "$ref" : "#/components/schemas/TeamReference"
+                }
+              },
+              "contact_methods" : {
+                "type" : "array",
+                "readOnly" : true,
+                "description" : "The list of contact methods for the user.",
+                "items" : {
+                  "$ref" : "#/components/schemas/ContactMethodReference"
+                }
+              },
+              "notification_rules" : {
+                "readOnly" : true,
+                "type" : "array",
+                "description" : "The list of notification rules for the user.",
+                "items" : {
+                  "$ref" : "#/components/schemas/NotificationRuleReference"
+                }
+              },
+              "http_cal_url" : {
+                "type" : "string",
+                "format" : "uri",
+                "readOnly" : true,
+                "description" : "iCal HTTP feed URL for this user's on-call shifts. Only returned on the `GET /users/{id}` detail endpoint: automatically when viewing your own profile with a user-level token, or when an account admin with `can_update_user` passes `include[]=calendar_urls` for another user. Not returned on list endpoints or with account-level read-only keys.\n\n**Security:** this URL is a bearer credential. Anyone with the URL can read the user's on-call calendar without further authentication. Rotate via `POST /users/{id}/regenerate_private_url_key` if it may have been exposed."
+              },
+              "web_cal_url" : {
+                "type" : "string",
+                "format" : "uri",
+                "readOnly" : true,
+                "description" : "iCal webcal URL for this user's on-call shifts. Only returned on the `GET /users/{id}` detail endpoint: automatically when viewing your own profile with a user-level token, or when an account admin with `can_update_user` passes `include[]=calendar_urls` for another user. Not returned on list endpoints or with account-level read-only keys.\n\n**Security:** this URL is a bearer credential. Anyone with the URL can read the user's on-call calendar without further authentication. Rotate via `POST /users/{id}/regenerate_private_url_key` if it may have been exposed."
+              }
+            },
+            "required" : [
+              "name",
+              "email",
+              "type"
+            ],
+            "example" : {
+              "type" : "user",
+              "name" : "Earline Greenholt",
+              "email" : "125.greenholt.earline@graham.name",
+              "time_zone" : "America/Lima",
+              "color" : "green",
+              "role" : "admin",
+              "job_title" : "Director of Engineering",
+              "created_via_sso" : false,
+              "avatar_url" : "https://pd-static-assets.pagerduty.com/users/blank-avatar.png",
+              "description" : "I'm the boss"
+            }
+          }
+        ]
+      },
+      "TeamReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "team_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Team" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Tag/allOf/0"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "description" : "The type of object being created.",
+                "default" : "team",
+                "enum" : [
+                  "team"
+                ]
+              },
+              "name" : {
+                "type" : "string",
+                "description" : "The name of the team.",
+                "maxLength" : 100
+              },
+              "description" : {
+                "type" : "string",
+                "description" : "The description of the team.",
+                "maxLength" : 1024
+              },
+              "default_role" : {
+                "type" : "string",
+                "description" : "The team is private if the value is \"none\", or public if it is \"manager\" (the default permissions for a non-member of the team are either \"none\", or their base role up until \"manager\").",
+                "default" : "manager",
+                "enum" : [
+                  "manager",
+                  "none"
+                ]
+              }
+            },
+            "required" : [
+              "name",
+              "type"
+            ],
+            "example" : {
+              "type" : "team",
+              "name" : "Engineering",
+              "description" : "The engineering team"
+            }
+          }
+        ]
+      },
+      "IncidentReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "incident_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "IncidentTypeReference" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "readOnly" : true
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "The name of the Incident Type."
+          }
+        }
+      },
+      "Incident" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Tag/allOf/0"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "incident_number" : {
+                "type" : "integer",
+                "readOnly" : true,
+                "description" : "The number of the incident. This is unique across your account."
+              },
+              "title" : {
+                "type" : "string",
+                "readOnly" : false,
+                "description" : "A succinct description of the nature, symptoms, cause, or effect of the incident."
+              },
+              "created_at" : {
+                "type" : "string",
+                "format" : "date-time",
+                "description" : "The time the incident was first triggered.",
+                "example" : "2019-12-01T20:00:00Z",
+                "readOnly" : true
+              },
+              "updated_at" : {
+                "type" : "string",
+                "format" : "date-time",
+                "example" : "2019-12-01T21:02:00Z",
+                "description" : "The time the incident was last modified."
+              },
+              "status" : {
+                "type" : "string",
+                "description" : "The current status of the incident.",
+                "enum" : [
+                  "triggered",
+                  "acknowledged",
+                  "resolved"
+                ]
+              },
+              "incident_key" : {
+                "type" : "string",
+                "readOnly" : true,
+                "description" : "The incident's de-duplication key."
+              },
+              "service" : {
+                "description" : "The service the incident is on. If the `include[]=services` query parameter is provided, the full service definition will be returned.",
+                "oneOf" : [
+                  {
+                    "$ref" : "#/components/schemas/ServiceReference"
+                  },
+                  {
+                    "$ref" : "#/components/schemas/Service"
+                  }
+                ]
+              },
+              "assignments" : {
+                "type" : "array",
+                "description" : "List of all assignments for this incident. This list will be empty if the `Incident.status` is `resolved`. Returns a user reference for each assignment. Full user definitions will be returned if the `include[]=assignees` query parameter is provided.",
+                "items" : {
+                  "$ref" : "#/components/schemas/Assignment"
+                }
+              },
+              "assigned_via" : {
+                "type" : "string",
+                "description" : "How the current incident assignments were decided.  Note that `direct_assignment` incidents will not escalate up the attached `escalation_policy`",
+                "enum" : [
+                  "escalation_policy",
+                  "direct_assignment"
+                ],
+                "readOnly" : true
+              },
+              "last_status_change_at" : {
+                "type" : "string",
+                "format" : "date-time",
+                "description" : "The time the status of the incident last changed. If the incident is not currently acknowledged or resolved, this will be the incident's `updated_at`.",
+                "example" : "2019-12-01T21:01:00Z",
+                "readOnly" : true
+              },
+              "resolved_at" : {
+                "type" : "string",
+                "format" : "date-time",
+                "example" : "2019-12-01T21:01:00Z",
+                "description" : "The time the incident became \"resolved\" or `null` if the incident is not resolved."
+              },
+              "first_trigger_log_entry" : {
+                "description" : "The first log entry on the incident. The log entry will be of type `TriggerLogEntry` and will represent information about how the incident was triggered. If the `include[]=first_trigger_log_entries` query parameter is provided, the full log entry definition will be returned.",
+                "oneOf" : [
+                  {
+                    "$ref" : "#/components/schemas/LogEntryReference"
+                  },
+                  {
+                    "$ref" : "#/components/schemas/TriggerLogEntry"
+                  }
+                ]
+              },
+              "alert_counts" : {
+                "$ref" : "#/components/schemas/AlertCount"
+              },
+              "is_mergeable" : {
+                "type" : "boolean",
+                "description" : "Whether the incident is mergeable. Only incidents that have alerts, or that are manually created can be merged.",
+                "readOnly" : true
+              },
+              "incident_type" : {
+                "description" : "The incident type of the incident.",
+                "type" : "object",
+                "properties" : {
+                  "name" : {
+                    "type" : "string",
+                    "description" : "The name of the Incident Type."
+                  }
+                }
+              },
+              "escalation_policy" : {
+                "description" : "The escalation policy attached to the service that the incident is on. If the `include[]=escalation_policies` query parameter is provided, the full escalation policy definition will be returned.",
+                "oneOf" : [
+                  {
+                    "$ref" : "#/components/schemas/EscalationPolicyReference"
+                  },
+                  {
+                    "$ref" : "#/components/schemas/EscalationPolicy"
+                  }
+                ]
+              },
+              "teams" : {
+                "type" : "array",
+                "description" : "The teams involved in the incident’s lifecycle. If the `include[]=teams` query parameter is provided, the full team definitions will be returned.",
+                "items" : {
+                  "oneOf" : [
+                    {
+                      "$ref" : "#/components/schemas/TeamReference"
+                    },
+                    {
+                      "$ref" : "#/components/schemas/Team"
+                    }
+                  ]
+                }
+              },
+              "pending_actions" : {
+                "type" : "array",
+                "readOnly" : true,
+                "description" : "The list of pending_actions on the incident. A pending_action object contains a type of action which can be escalate, unacknowledge, resolve or urgency_change. A pending_action object contains at, the time at which the action will take place. An urgency_change pending_action will contain to, the urgency that the incident will change to.",
+                "items" : {
+                  "$ref" : "#/components/schemas/IncidentAction"
+                }
+              },
+              "acknowledgements" : {
+                "type" : "array",
+                "description" : "List of all acknowledgements for this incident. This list will be empty if the `Incident.status` is `resolved` or `triggered`. If the `include[]=acknowledgers` query parameter is provided, the full user or service definitions will be returned for each acknowledgement entry.",
+                "items" : {
+                  "$ref" : "#/components/schemas/Acknowledgement"
+                }
+              },
+              "alert_grouping" : {
+                "description" : "Describes the alert grouping state of this incident. Will be null if the incident has no alerts.",
+                "type" : "object",
+                "properties" : {
+                  "grouping_type" : {
+                    "type" : "string",
+                    "enum" : [
+                      "basic",
+                      "advanced",
+                      "rules"
+                    ]
+                  },
+                  "started_at" : {
+                    "type" : "string",
+                    "format" : "date-time"
+                  },
+                  "ended_at" : {
+                    "type" : "string",
+                    "format" : "date-time"
+                  },
+                  "alert_grouping_active" : {
+                    "type" : "boolean"
+                  }
+                }
+              },
+              "last_status_change_by" : {
+                "description" : "The entity that last changed the status of the incident. If the `include[]=agents` query parameter is provided, the full user/service/integration definition will be returned.",
+                "oneOf" : [
+                  {
+                    "$ref" : "#/components/schemas/AgentReference"
+                  },
+                  {
+                    "$ref" : "#/components/schemas/User"
+                  },
+                  {
+                    "$ref" : "#/components/schemas/Service"
+                  }
+                ]
+              },
+              "priority" : {
+                "$ref" : "#/components/schemas/Priority"
+              },
+              "resolve_reason" : {
+                "$ref" : "#/components/schemas/ResolveReason"
+              },
+              "conference_bridge" : {
+                "description" : "The conference bridge information attached to the incident. Only returned if the `include[]=conference_bridge` query parameter is provided.",
+                "allOf" : [
+                  {
+                    "$ref" : "#/components/schemas/ConferenceBridge"
+                  }
+                ]
+              },
+              "incidents_responders" : {
+                "description" : "The responders on the incident. Only returned if the account has access to the [responder requests](https://support.pagerduty.com/docs/add-responders) feature.",
+                "type" : "array",
+                "readOnly" : true,
+                "items" : {
+                  "$ref" : "#/components/schemas/IncidentsRespondersReference"
+                }
+              },
+              "responder_requests" : {
+                "description" : "Previous responder requests made on this incident. Only returned if the account has access to the [responder requests](https://support.pagerduty.com/docs/add-responders) feature.",
+                "type" : "array",
+                "readOnly" : true,
+                "items" : {
+                  "$ref" : "#/components/schemas/ResponderRequest"
+                }
+              },
+              "urgency" : {
+                "type" : "string",
+                "enum" : [
+                  "high",
+                  "low"
+                ],
+                "description" : "The current urgency of the incident."
+              },
+              "body" : {
+                "description" : "The additional incident body details. Only returned if the `include[]=body` query parameter is provided.",
+                "allOf" : [
+                  {
+                    "$ref" : "#/components/schemas/IncidentBody"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "EscalationPolicyReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "escalation_policy_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "EscalationPolicy" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Tag/allOf/0"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "description" : "The type of object being created.",
+                "default" : "escalation_policy",
+                "enum" : [
+                  "escalation_policy"
+                ]
+              },
+              "name" : {
+                "type" : "string",
+                "description" : "The name of the escalation policy."
+              },
+              "description" : {
+                "type" : "string",
+                "description" : "Escalation policy description."
+              },
+              "num_loops" : {
+                "type" : "integer",
+                "description" : "The number of times the escalation policy will repeat after reaching the end of its escalation.",
+                "default" : 0,
+                "minimum" : 0
+              },
+              "on_call_handoff_notifications" : {
+                "type" : "string",
+                "description" : "Determines how on call handoff notifications will be sent for users on the escalation policy. Defaults to \"if_has_services\".",
+                "enum" : [
+                  "if_has_services",
+                  "always"
+                ]
+              },
+              "send_ochons_through_level" : {
+                "type" : "integer",
+                "nullable" : true,
+                "minimum" : 1,
+                "description" : "Limits on call handoff notifications to users on escalation levels up to and including this level. Levels are numbered from 1. When `null`, on call handoff notifications are sent for all levels. Defaults to `null`."
+              },
+              "escalation_rules" : {
+                "type" : "array",
+                "items" : {
+                  "$ref" : "#/components/schemas/EscalationRule"
+                }
+              },
+              "services" : {
+                "type" : "array",
+                "items" : {
+                  "$ref" : "#/components/schemas/ServiceReference"
+                },
+                "minLength" : 0,
+                "readOnly" : true
+              },
+              "teams" : {
+                "type" : "array",
+                "description" : "Team associated with the policy. Account must have the `teams` ability to use this parameter. Only one team may be associated with the policy.",
+                "items" : {
+                  "$ref" : "#/components/schemas/TeamReference"
+                },
+                "minLength" : 0
+              }
+            },
+            "required" : [
+              "type",
+              "name",
+              "escalation_rules"
+            ],
+            "example" : {
+              "id" : "PQIL2IX",
+              "type" : "escalation_policy",
+              "name" : "Engineering Escalation Policy",
+              "escalation_rules" : [
+                {
+                  "escalation_delay_in_minutes" : 30,
+                  "targets" : [
+                    {
+                      "id" : "PEYSGVF",
+                      "type" : "user_reference"
+                    }
+                  ],
+                  "escalation_rule_assignment_strategy" : [
+                    {
+                      "type" : "round_robin"
+                    }
+                  ]
+                }
+              ],
+              "services" : [
+                {
+                  "id" : "PIJ90N7",
+                  "type" : "service_reference"
+                }
+              ],
+              "num_loops" : 2,
+              "on_call_handoff_notifications" : "if_has_services",
+              "send_ochons_through_level" : 2,
+              "teams" : [
+                {
+                  "id" : "PQ9K7I8",
+                  "type" : "team_reference"
+                }
+              ],
+              "description" : "Here is the ep for the engineering team."
+            }
+          }
+        ]
+      },
+      "EscalationRule" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "readOnly" : true
+          },
+          "escalation_delay_in_minutes" : {
+            "type" : "integer",
+            "description" : "The number of minutes before an unacknowledged incident escalates away from this rule."
+          },
+          "targets" : {
+            "type" : "array",
+            "minItems" : 1,
+            "maxItems" : 10,
+            "description" : "The targets an incident should be assigned to upon reaching this rule.",
+            "items" : {
+              "$ref" : "#/components/schemas/EscalationTargetReference"
+            }
+          },
+          "escalation_rule_assignment_strategy" : {
+            "type" : "string",
+            "description" : "The strategy used to assign the escalation rule to an incident.",
+            "enum" : [
+              "round_robin",
+              "assign_to_everyone"
+            ]
+          }
+        },
+        "required" : [
+          "escalation_delay_in_minutes",
+          "targets"
+        ],
+        "example" : {
+          "escalation_delay_in_minutes" : 30,
+          "targets" : [
+            {
+              "id" : "PAM4FGS",
+              "type" : "user_reference"
+            },
+            {
+              "id" : "PI7DH85",
+              "type" : "schedule_reference"
+            }
+          ]
+        }
+      },
+      "EscalationTargetReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "description" : "The escalation target is the entity that will be assigned an incident upon escalation.",
+            "properties" : {
+              "type" : {
+                "enum" : [
+                  "user",
+                  "schedule",
+                  "user_reference",
+                  "schedule_reference",
+                  "schedule_v3_reference"
+                ],
+                "type" : "string"
+              }
+            }
+          }
+        ]
+      },
+      "ServiceReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "service_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Service" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Tag/allOf/0"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "description" : "The type of object being created.",
+                "default" : "service",
+                "enum" : [
+                  "service"
+                ]
+              },
+              "name" : {
+                "type" : "string",
+                "description" : "The name of the service."
+              },
+              "description" : {
+                "type" : "string",
+                "description" : "The user-provided description of the service."
+              },
+              "auto_resolve_timeout" : {
+                "type" : "integer",
+                "description" : "Time in seconds that an incident is automatically resolved if left open for that long. Value is `null` if the feature is disabled. Value must not be negative. Setting this field to `0`, `null` (or unset in POST request) will disable the feature.",
+                "default" : 14400
+              },
+              "acknowledgement_timeout" : {
+                "type" : "integer",
+                "description" : "Time in seconds that an incident changes to the Triggered State after being Acknowledged. Value is `null` if the feature is disabled. Value must not be negative. Setting this field to `0`, `null` (or unset in POST request) will disable the feature.",
+                "default" : 1800
+              },
+              "created_at" : {
+                "type" : "string",
+                "format" : "date-time",
+                "description" : "The date/time when this service was created",
+                "readOnly" : true
+              },
+              "status" : {
+                "type" : "string",
+                "description" : "The current state of the Service. Valid statuses are:\n\n\n- `active`: The service is enabled and has no open incidents. This is the only status a service can be created with.\n- `warning`: The service is enabled and has one or more acknowledged incidents.\n- `critical`: The service is enabled and has one or more triggered incidents.\n- `maintenance`: The service is under maintenance, no new incidents will be triggered during maintenance mode.\n- `disabled`: The service is disabled and will not have any new triggered incidents.\n",
+                "enum" : [
+                  "active",
+                  "warning",
+                  "critical",
+                  "maintenance",
+                  "disabled"
+                ],
+                "default" : "active"
+              },
+              "last_incident_timestamp" : {
+                "type" : "string",
+                "format" : "date-time",
+                "description" : "The date/time when the most recent incident was created for this service.",
+                "readOnly" : true
+              },
+              "escalation_policy" : {
+                "$ref" : "#/components/schemas/EscalationPolicyReference"
+              },
+              "response_play" : {
+                "deprecated" : true,
+                "description" : "Response plays associated with this service."
+              },
+              "teams" : {
+                "type" : "array",
+                "description" : "The set of teams associated with this service.",
+                "items" : {
+                  "$ref" : "#/components/schemas/TeamReference"
+                },
+                "readOnly" : true
+              },
+              "integrations" : {
+                "type" : "array",
+                "description" : "An array containing Integration objects that belong to this service. If `integrations` is passed as an argument, these are full objects - otherwise, these are references.",
+                "items" : {
+                  "$ref" : "#/components/schemas/IntegrationReference"
+                },
+                "readOnly" : true
+              },
+              "incident_urgency_rule" : {
+                "$ref" : "#/components/schemas/IncidentUrgencyRule"
+              },
+              "support_hours" : {
+                "$ref" : "#/components/schemas/SupportHours"
+              },
+              "scheduled_actions" : {
+                "type" : "array",
+                "description" : "An array containing scheduled actions for the service.",
+                "items" : {
+                  "$ref" : "#/components/schemas/ScheduledAction"
+                }
+              },
+              "addons" : {
+                "type" : "array",
+                "description" : "The array of Add-ons associated with this service.",
+                "items" : {
+                  "$ref" : "#/components/schemas/AddonReference"
+                },
+                "readOnly" : true
+              },
+              "alert_creation" : {
+                "type" : "string",
+                "deprecated" : true,
+                "description" : "Whether a service creates only incidents, or both alerts and incidents. A service must create alerts in order to enable incident merging.\n* \"create_incidents\" - The service will create one incident and zero alerts for each incoming event.\n* \"create_alerts_and_incidents\" - The service will create one incident and one associated alert for each incoming event.\nThis attribute has been deprecated as all services will be migrated to use alerts and incidents. Afterward, the incident only service setting will no longer be available. For details, please refer to the knowledge base: https://support.pagerduty.com/docs/alerts#enable-and-disable-alerts-on-a-service.\n",
+                "enum" : [
+                  "create_incidents",
+                  "create_alerts_and_incidents"
+                ],
+                "default" : "create_alerts_and_incidents"
+              },
+              "alert_grouping_parameters" : {
+                "description" : "Alert Grouping Parameters",
+                "deprecated" : true,
+                "oneOf" : [
+                  {
+                    "$ref" : "#/components/schemas/AlertGroupingParameters"
+                  },
+                  {
+                    "type" : "object",
+                    "title" : "Alert Grouping Settings Reference",
+                    "deprecated" : true,
+                    "description" : "When a service uses alert grouping configuration that is unsupported via the services api, and can only be configured via the [Alert Grouping Settings API](https://developer.pagerduty.com/api-reference/587edbc8ff416-create-an-alert-grouping-setting). The reference object includes the new location details for the service's Alert Grouping Setting. When an `alert_grouping_settings_reference` is included in a create or update request it will be ignored and no changes are applied to the service.",
+                    "properties" : {
+                      "id" : {
+                        "type" : "string",
+                        "readOnly" : true,
+                        "description" : "id of the related alert grouping setting"
+                      },
+                      "type" : {
+                        "readOnly" : true,
+                        "type" : "string",
+                        "description" : "type of reference eg. alert_grouping_setting_reference"
+                      },
+                      "summary" : {
+                        "readOnly" : true,
+                        "type" : "string",
+                        "description" : "an explanation of this reference"
+                      },
+                      "self" : {
+                        "readOnly" : true,
+                        "type" : "string",
+                        "description" : "link to api endpoint for this setting"
+                      },
+                      "html_url" : {
+                        "readOnly" : true,
+                        "type" : "string",
+                        "description" : "link to the ui page to edit the setting"
+                      }
+                    }
+                  }
+                ]
+              },
+              "alert_grouping" : {
+                "type" : "string",
+                "deprecated" : true,
+                "description" : "Defines how alerts on this service will be automatically grouped into incidents. Note that the alert grouping features are available only on certain plans. There are three available options:\n* null - No alert grouping on the service. Each alert will create a separate incident;\n* \"time\" - All alerts within a specified duration will be grouped into the same incident. This duration is set in the `alert_grouping_timeout` setting (described below). Available on Standard, Enterprise, and Event Intelligence plans;\n* \"intelligent\" - Alerts will be intelligently grouped based on a machine learning model that looks at the alert summary, timing, and the history of grouped alerts. Available on Enterprise and Event Intelligence plans\n\nThis attribute has been deprecated and configuration via [Alert Grouping Settings](https://developer.pagerduty.com/api-reference/587edbc8ff416-create-an-alert-grouping-setting) resource is encouraged.\n",
+                "enum" : [
+                  "time",
+                  "intelligent"
+                ]
+              },
+              "alert_grouping_timeout" : {
+                "type" : "integer",
+                "deprecated" : true,
+                "description" : "The duration in minutes within which to automatically group incoming alerts. This setting applies only when `alert_grouping` is set to `time`. To continue grouping alerts until the Incident is resolved, set this value to `0`.\n\nThis attribute has been deprecated and configuration via [Alert Grouping Settings](https://developer.pagerduty.com/api-reference/587edbc8ff416-create-an-alert-grouping-setting) resource is encouraged.\n"
+              },
+              "auto_pause_notifications_parameters" : {
+                "$ref" : "#/components/schemas/AutoPauseNotificationsParameters"
+              }
+            },
+            "required" : [
+              "type",
+              "escalation_policy"
+            ],
+            "example" : {
+              "id" : "PSI2I2O",
+              "summary" : "string",
+              "type" : "service",
+              "self" : "string",
+              "html_url" : "string",
+              "name" : "My Web App",
+              "description" : "My cool web application that does things.",
+              "auto_resolve_timeout" : 14400,
+              "acknowledgement_timeout" : 600,
+              "status" : "active",
+              "escalation_policy" : {
+                "id" : "PWIP6CQ",
+                "type" : "escalation_policy_reference"
+              },
+              "incident_urgency_rule" : {
+                "type" : "use_support_hours",
+                "during_support_hours" : {
+                  "type" : "constant",
+                  "urgency" : "high"
+                },
+                "outside_support_hours" : {
+                  "type" : "constant",
+                  "urgency" : "low"
+                }
+              },
+              "support_hours" : {
+                "type" : "fixed_time_per_day",
+                "time_zone" : "America/Lima",
+                "start_time" : "09:00:00",
+                "end_time" : "17:00:00",
+                "days_of_week" : [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ]
+              },
+              "scheduled_actions" : [
+                {
+                  "type" : "urgency_change",
+                  "at" : {
+                    "type" : "named_time",
+                    "name" : "support_hours_start"
+                  },
+                  "to_urgency" : "high"
+                }
+              ],
+              "alert_creation" : "create_alerts_and_incidents",
+              "auto_pause_notifications_parameters" : {
+                "enabled" : true,
+                "timeout" : 300
+              }
+            }
+          }
+        ]
+      },
+      "PriorityReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "priority_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Priority" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Tag/allOf/0"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "name" : {
+                "type" : "string",
+                "description" : "The user-provided short name of the priority."
+              },
+              "description" : {
+                "type" : "string",
+                "description" : "The user-provided description of the priority."
+              }
+            }
+          }
+        ]
+      },
+      "IntegrationReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "aws_cloudwatch_inbound_integration_reference",
+                  "cloudkick_inbound_integration_reference",
+                  "event_transformer_api_inbound_integration_reference",
+                  "generic_email_inbound_integration_reference",
+                  "generic_events_api_inbound_integration_reference",
+                  "keynote_inbound_integration_reference",
+                  "nagios_inbound_integration_reference",
+                  "pingdom_inbound_integration_reference",
+                  "sql_monitor_inbound_integration_reference",
+                  "events_api_v2_inbound_integration_reference",
+                  "inbound_integration_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ScheduleReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "schedule_reference"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Pagination" : {
+        "type" : "object",
+        "properties" : {
+          "offset" : {
+            "type" : "integer",
+            "description" : "Echoes offset pagination property.",
+            "readOnly" : true
+          },
+          "limit" : {
+            "type" : "integer",
+            "description" : "Echoes limit pagination property.",
+            "readOnly" : true
+          },
+          "more" : {
+            "type" : "boolean",
+            "description" : "Indicates if there are additional records to return",
+            "readOnly" : true
+          },
+          "total" : {
+            "type" : "integer",
+            "description" : "The total number of records matching the given query.",
+            "nullable" : true,
+            "readOnly" : true
+          }
+        }
+      },
+      "Assignment" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Time at which the assignment was created."
+          },
+          "assignee" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/UserReference"
+              },
+              {
+                "$ref" : "#/components/schemas/User"
+              }
+            ]
+          }
+        },
+        "required" : [
+          "at",
+          "assignee"
+        ]
+      },
+      "Acknowledgement" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Time at which the acknowledgement was created."
+          },
+          "acknowledger" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/AcknowledgerReference"
+              },
+              {
+                "$ref" : "#/components/schemas/User"
+              },
+              {
+                "$ref" : "#/components/schemas/Service"
+              }
+            ]
+          }
+        },
+        "required" : [
+          "at",
+          "acknowledger"
+        ]
+      },
+      "AcknowledgerReference" : {
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/Reference"
+          },
+          {
+            "description" : "The acknowledger represents the entity that made the acknowledgement for an incident.",
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "enum" : [
+                  "user_reference",
+                  "service_reference"
+                ],
+                "type" : "string"
+              }
+            }
+          }
+        ]
+      },
+      "Oncall" : {
+        "type" : "object",
+        "properties" : {
+          "escalation_policy" : {
+            "$ref" : "#/components/schemas/EscalationPolicyReference"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/UserReference"
+          },
+          "schedule" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/ScheduleReference"
+              },
+              {
+                "$ref" : "#/components/schemas/V3ScheduleReference"
+              }
+            ],
+            "description" : "The schedule from which this on-call originates. May be a legacy schedule reference or a v3 schedule reference."
+          },
+          "escalation_level" : {
+            "type" : "integer",
+            "readOnly" : true,
+            "description" : "The escalation level for the on-call."
+          },
+          "start" : {
+            "type" : "string",
+            "format" : "date-time",
+            "readOnly" : true,
+            "description" : "The start of the on-call. If `null`, the on-call is a permanent user on-call."
+          },
+          "end" : {
+            "type" : "string",
+            "format" : "date-time",
+            "readOnly" : true,
+            "description" : "The end of the on-call. If `null`, the user does not go off-call."
+          }
+        },
+        "example" : {
+          "user" : {
+            "id" : "PT23IWX",
+            "type" : "user_reference",
+            "summary" : "Tim Wright",
+            "self" : "https://api.pagerduty.com/users/PT23IWX",
+            "html_url" : "https://subdomain.pagerduty.com/users/PT23IWX"
+          },
+          "schedule" : {
+            "id" : "PI7DH85",
+            "type" : "schedule_reference",
+            "summary" : "Daily Engineering Rotation",
+            "self" : "https://api.pagerduty.com/schedules/PI7DH85",
+            "html_url" : "https://subdomain.pagerduty.com/schedules/PI7DH85"
+          },
+          "escalation_policy" : {
+            "id" : "PT20YPA",
+            "type" : "escalation_policy_reference",
+            "summary" : "Engineering Escalation Policy",
+            "self" : "https://api.pagerduty.com/escalation_policies/PT20YPA",
+            "html_url" : "https://subdomain.pagerduty.com/escalation_policies/PT20YPA"
+          },
+          "escalation_level" : 2,
+          "start" : "2015-03-06T15:28:51-05:00",
+          "end" : "2015-03-07T15:28:51-05:00"
+        }
+      },
+      "ResolveReason" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "description" : "The reason the incident was resolved. The only reason currently supported is merge.",
+            "default" : "merge_resolve_reason",
+            "enum" : [
+              "merge_resolve_reason"
+            ]
+          },
+          "incident" : {
+            "$ref" : "#/components/schemas/IncidentReference"
+          }
+        }
+      },
+      "AlertCount" : {
+        "type" : "object",
+        "properties" : {
+          "triggered" : {
+            "type" : "integer",
+            "description" : "The count of triggered alerts grouped into this incident"
+          },
+          "resolved" : {
+            "type" : "integer",
+            "description" : "The count of resolved alerts grouped into this incident"
+          },
+          "all" : {
+            "type" : "integer",
+            "description" : "The total count of alerts grouped into this incident"
+          }
+        }
+      },
+      "IncidentBody" : {
+        "type" : "object",
+        "properties" : {
+          "details" : {
+            "type" : "object",
+            "description" : "Additional incident details."
+          }
+        },
+        "required" : [
+          "type"
+        ]
+      },
+      "StatusUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "The message of the status update."
+          },
+          "created_at" : {
+            "type" : "string",
+            "description" : "The date/time when this status update was created."
+          },
+          "sender" : {
+            "$ref" : "#/components/schemas/UserReference"
+          },
+          "subject" : {
+            "type" : "string",
+            "description" : "The subject of the custom html email status update. Present if included in request body."
+          },
+          "html_message" : {
+            "type" : "string",
+            "description" : "The html content of the custom html email status update. Present if included in request body."
+          }
+        }
+      },
+      "ResponderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "The ID of the responder request"
+          },
+          "incident" : {
+            "$ref" : "#/components/schemas/IncidentReference"
+          },
+          "requester" : {
+            "$ref" : "#/components/schemas/UserReference"
+          },
+          "requested_at" : {
+            "type" : "string",
+            "description" : "The time the request was made"
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "The message sent with the responder request"
+          },
+          "responder_request_targets" : {
+            "type" : "array",
+            "description" : "The array of targets the responder request is being sent to",
+            "items" : {
+              "$ref" : "#/components/schemas/ResponderRequestTargetReference"
+            }
+          }
+        }
+      },
+      "ResponderRequestTargetReference" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "description" : "The type of target (either a user or an escalation policy)"
+          },
+          "id" : {
+            "type" : "string",
+            "description" : "The id of the user or escalation policy"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "incident_responders" : {
+            "type" : "array",
+            "description" : "An array of responders associated with the specified incident",
+            "items" : {
+              "$ref" : "#/components/schemas/IncidentsRespondersReference"
+            }
+          }
+        }
+      },
+      "IncidentsRespondersReference" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string",
+            "description" : "The status of the responder being added to the incident",
+            "enum" : [
+              "pending",
+              "joined",
+              "declined",
+              "user_cancelled"
+            ],
+            "example" : "pending"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/UserReference"
+          },
+          "incident" : {
+            "$ref" : "#/components/schemas/IncidentReference"
+          },
+          "updated_at" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "The message sent with the responder request"
+          },
+          "requester" : {
+            "$ref" : "#/components/schemas/UserReference"
+          },
+          "requested_at" : {
+            "type" : "string"
+          },
+          "escalation_policy_requests" : {
+            "type" : "array",
+            "description" : "Names of escalation policies that this responder was requested through, if applicable",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ConferenceBridge" : {
+        "type" : "object",
+        "properties" : {
+          "conference_number" : {
+            "type" : "string",
+            "description" : "The phone number of the conference call for the conference bridge. Phone numbers should be formatted like +1 415-555-1212,,,,1234#, where a comma (,) represents a one-second wait and pound (#) completes access code input."
+          },
+          "conference_url" : {
+            "type" : "string",
+            "format" : "url",
+            "description" : "An URL for the conference bridge. This could be a link to a web conference or Slack channel."
+          }
+        }
+      },
+      "AlertGroupingParameters" : {
+        "type" : "object",
+        "title" : "Alert Grouping Parameters",
+        "deprecated" : true,
+        "description" : "Defines how alerts on this service will be automatically grouped into incidents. Note that the alert grouping features are available only on certain plans. To turn grouping off set the type to null.\nThis attribute has been deprecated and configuration via [Alert Grouping Settings](https://developer.pagerduty.com/api-reference/587edbc8ff416-create-an-alert-grouping-setting) resource is encouraged.\n",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "nullable" : true,
+            "enum" : [
+              "time",
+              "intelligent",
+              "content_based",
+              null
+            ]
+          },
+          "config" : {
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/FlexibleTimeWindowIntelligentAlertGroupingConfig"
+              },
+              {
+                "$ref" : "#/components/schemas/TimeBasedAlertGroupingConfiguration"
+              },
+              {
+                "$ref" : "#/components/schemas/ContentBasedAlertGroupingConfiguration"
+              }
+            ]
+          }
+        }
+      },
+      "ContentBasedAlertGroupingConfiguration" : {
+        "type" : "object",
+        "title" : "Content Only Grouping",
+        "description" : "The configuration for Content Based Alert Grouping",
+        "properties" : {
+          "aggregate" : {
+            "type" : "string",
+            "description" : "Whether Alerts should be grouped if `all` or `any` specified fields match. If `all` is selected, an exact match on every specified field name must occur for Alerts to be grouped. If `any` is selected, Alerts will be grouped when there is an exact match on at least one of the specified fields.",
+            "enum" : [
+              "all, any"
+            ]
+          },
+          "fields" : {
+            "type" : "array",
+            "description" : "An array of strings which represent the fields with which to group against. Depending on the aggregate, Alerts will group if some or all the fields match.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "time_window" : {
+            "type" : "integer",
+            "minimum" : 300,
+            "maximum" : 86400,
+            "description" : "The maximum amount of time allowed between Alerts. Any Alerts arriving greater than `time_window` seconds apart will not be grouped together. This is a rolling time window up to 24 hours and is counted from the most recently grouped alert. The window is extended every time a new alert is added to the group, up to 24 hours (24 hours only applies to single-service settings). To use the \"recommended_time_window,\" set the value to 0, otherwise the value must be between 300 <= time_window <= 3600 or 86400(i.e. 24 hours)."
+          },
+          "recommended_time_window" : {
+            "readOnly" : true,
+            "type" : "integer",
+            "description" : "In order to ensure your Service has the optimal grouping window, we use data science to calculate your Service's average Alert inter-arrival time. We encourage customers to use this value. Please set `time_window` to 0 to use the `recommended_time_window`."
+          }
+        }
+      },
+      "TimeBasedAlertGroupingConfiguration" : {
+        "type" : "object",
+        "title" : "Time Grouping",
+        "description" : "The configuration for Time Based Alert Grouping",
+        "properties" : {
+          "timeout" : {
+            "type" : "integer",
+            "minimum" : 1,
+            "maximum" : 1440,
+            "description" : "The duration in minutes within which to automatically group incoming Alerts. To continue grouping Alerts until the Incident is resolved, set this value to 0."
+          }
+        }
+      },
+      "V3ScheduleReference" : {
+        "type" : "object",
+        "description" : "Lightweight schedule object returned by the list endpoint.\nUses `\"type\": \"schedule_v3_reference\"` to distinguish from\nlegacy schedules (`\"type\": \"schedule_reference\"`).\n",
+        "required" : [
+          "id",
+          "type",
+          "summary"
+        ],
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "example" : "PL5FQHC"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [
+              "schedule_v3_reference"
+            ]
+          },
+          "summary" : {
+            "type" : "string",
+            "description" : "Schedule name",
+            "example" : "Engineering On-Call"
+          },
+          "self" : {
+            "type" : "string",
+            "format" : "uri",
+            "example" : "https://api.pagerduty.com/v3/schedules/PL5FQHC"
+          },
+          "html_url" : {
+            "type" : "string",
+            "format" : "uri",
+            "example" : "https://example.pagerduty.com/schedules/PL5FQHC"
+          }
+        }
+      }
+    }
+  }
+}

@@ -39,6 +39,7 @@
     <module>microsoft/teams</module>
     <module>mixpanel</module>
     <module>notion</module>
+    <module>pagerduty</module>
     <module>camunda-message</module>
     <module>rabbitmq</module>
     <module>salesforce</module>
