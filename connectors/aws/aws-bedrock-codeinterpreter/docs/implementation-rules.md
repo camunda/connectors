@@ -47,15 +47,14 @@ Build the smallest complete change that meets the issue or the request.
 
 Every package under `io.camunda.connector.aws.agentcore.codeinterpreter` except `oneshot` is `@NullMarked` through its
 own `package-info.java`. `oneshot` stays unmarked until it is deleted. `@NullMarked` does not apply to subpackages, so
-each package has its own file. The classes under `io.camunda.connector.aws.bedrock.codeinterpreter` are not marked.
+each package has its own file.
 
 - Mark each field, parameter and return type that can be absent with `@Nullable` from `org.jspecify.annotations`.
 - Fix a null-safety error by handling the null. Do not suppress it.
 - `@NullUnmarked` is a named deferral only. Add a comment that says why, and file a follow-up issue.
 - For a third-party API without nullability annotations, read its source to find the real contract.
 - `Optional` is only a return type. Use `@Nullable` for fields and parameters.
-- A direct `org.jspecify:jspecify` dependency is needed once the first marked package exists, because
-  `dependency:analyze` fails on an undeclared use.
+- The module declares `org.jspecify:jspecify` directly, because `dependency:analyze` fails on an undeclared use.
 
 ## ErrorProne
 

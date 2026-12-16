@@ -4,9 +4,8 @@ This page covers the package layout and the architecture tests.
 
 ## Package layout
 
-The table is the target layout under `io.camunda.connector.aws.agentcore.codeinterpreter`. The current production
-classes are under `io.camunda.connector.aws.bedrock.codeinterpreter` and move to the target layout in a follow-up
-change. The architecture test covers both roots.
+The table is the layout under `io.camunda.connector.aws.agentcore.codeinterpreter`. The module has no `sandbox`
+package. Its layer is optional in the architecture test.
 
 | Package | Holds | May depend on (inside the module) |
 | --- | --- | --- |
@@ -25,8 +24,7 @@ what it checks:
 
 - No class depends on `io.camunda.connector.agenticai`.
 - The packages of the table above depend on each other in one direction only. A class under
-  `io.camunda.connector.aws.agentcore.codeinterpreter` in a package that has no layer fails the rule. The classes under
-  `io.camunda.connector.aws.bedrock.codeinterpreter` are only checked for the dependency on the Agentic AI modules.
+  `io.camunda.connector.aws.agentcore.codeinterpreter` in a package that has no layer fails the rule.
 - Every package under `io.camunda.connector.aws.agentcore.codeinterpreter` except `oneshot` is null-marked.
 
 Never add an exception to a rule. Fix the dependency. When the layout changes, change the table and the layers in the test in

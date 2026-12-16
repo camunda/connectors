@@ -4,10 +4,7 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-package io.camunda.connector.aws.bedrock.codeinterpreter.model.response;
+@NullMarked
+package io.camunda.connector.aws.agentcore.codeinterpreter.model.request;
 
-import io.camunda.connector.api.document.Document;
-import java.util.List;
-
-public record CodeInterpreterResponse(
-    String stdout, String stderr, Integer exitCode, Double executionTimeMs, List<Document> files) {}
+import org.jspecify.annotations.NullMarked;

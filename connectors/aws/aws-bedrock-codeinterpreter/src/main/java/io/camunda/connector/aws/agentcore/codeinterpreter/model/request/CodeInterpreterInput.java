@@ -4,13 +4,14 @@
  * See the License.txt file for more information. You may not use this file
  * except in compliance with the proprietary license.
  */
-package io.camunda.connector.aws.bedrock.codeinterpreter.model.request;
+package io.camunda.connector.aws.agentcore.codeinterpreter.model.request;
 
 import io.camunda.connector.api.annotation.FEEL;
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import java.time.Duration;
+import org.jspecify.annotations.Nullable;
 
 public class CodeInterpreterInput {
 
@@ -24,7 +25,7 @@ public class CodeInterpreterInput {
         @TemplateProperty.DropdownPropertyChoice(value = "javascript", label = "JavaScript"),
         @TemplateProperty.DropdownPropertyChoice(value = "typescript", label = "TypeScript")
       })
-  private Language language;
+  private @Nullable Language language;
 
   @FEEL
   @NotBlank
@@ -32,7 +33,7 @@ public class CodeInterpreterInput {
       group = "codeExecution",
       label = "Code",
       description = "The code to execute in the Code Interpreter sandbox.")
-  private String code;
+  private @Nullable String code;
 
   @TemplateProperty(
       group = "session",
@@ -40,7 +41,7 @@ public class CodeInterpreterInput {
       description = "The Code Interpreter identifier. Defaults to the AWS managed default.",
       defaultValue = "aws.codeinterpreter.v1",
       optional = true)
-  private String codeInterpreterIdentifier;
+  private @Nullable String codeInterpreterIdentifier;
 
   @TemplateProperty(
       group = "session",
@@ -49,7 +50,7 @@ public class CodeInterpreterInput {
           "Session timeout as ISO 8601 duration (e.g. PT5M for 5 minutes). Defaults to PT5M.",
       defaultValue = "PT5M",
       optional = true)
-  private Duration sessionTimeout;
+  private @Nullable Duration sessionTimeout;
 
   @Min(1)
   @TemplateProperty(
@@ -59,7 +60,7 @@ public class CodeInterpreterInput {
       defaultValue = "10",
       defaultValueType = TemplateProperty.DefaultValueType.Number,
       optional = true)
-  private Integer maxFiles;
+  private @Nullable Integer maxFiles;
 
   @Min(1)
   @TemplateProperty(
@@ -69,53 +70,53 @@ public class CodeInterpreterInput {
       defaultValue = "10485760",
       defaultValueType = TemplateProperty.DefaultValueType.Number,
       optional = true)
-  private Long maxTotalFileSize;
+  private @Nullable Long maxTotalFileSize;
 
-  public Language getLanguage() {
+  public @Nullable Language getLanguage() {
     return language;
   }
 
-  public void setLanguage(Language language) {
+  public void setLanguage(@Nullable Language language) {
     this.language = language;
   }
 
-  public String getCode() {
+  public @Nullable String getCode() {
     return code;
   }
 
-  public void setCode(String code) {
+  public void setCode(@Nullable String code) {
     this.code = code;
   }
 
-  public String getCodeInterpreterIdentifier() {
+  public @Nullable String getCodeInterpreterIdentifier() {
     return codeInterpreterIdentifier;
   }
 
-  public void setCodeInterpreterIdentifier(String codeInterpreterIdentifier) {
+  public void setCodeInterpreterIdentifier(@Nullable String codeInterpreterIdentifier) {
     this.codeInterpreterIdentifier = codeInterpreterIdentifier;
   }
 
-  public Duration getSessionTimeout() {
+  public @Nullable Duration getSessionTimeout() {
     return sessionTimeout;
   }
 
-  public void setSessionTimeout(Duration sessionTimeout) {
+  public void setSessionTimeout(@Nullable Duration sessionTimeout) {
     this.sessionTimeout = sessionTimeout;
   }
 
-  public Integer getMaxFiles() {
+  public @Nullable Integer getMaxFiles() {
     return maxFiles;
   }
 
-  public void setMaxFiles(Integer maxFiles) {
+  public void setMaxFiles(@Nullable Integer maxFiles) {
     this.maxFiles = maxFiles;
   }
 
-  public Long getMaxTotalFileSize() {
+  public @Nullable Long getMaxTotalFileSize() {
     return maxTotalFileSize;
   }
 
-  public void setMaxTotalFileSize(Long maxTotalFileSize) {
+  public void setMaxTotalFileSize(@Nullable Long maxTotalFileSize) {
     this.maxTotalFileSize = maxTotalFileSize;
   }
 }

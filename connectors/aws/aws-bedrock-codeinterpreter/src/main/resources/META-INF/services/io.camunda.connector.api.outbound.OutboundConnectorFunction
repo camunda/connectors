@@ -1,1 +1,1 @@
-io.camunda.connector.aws.bedrock.codeinterpreter.BedrockCodeInterpreterConnectorFunction
+io.camunda.connector.aws.agentcore.codeinterpreter.BedrockCodeInterpreterConnectorFunction
