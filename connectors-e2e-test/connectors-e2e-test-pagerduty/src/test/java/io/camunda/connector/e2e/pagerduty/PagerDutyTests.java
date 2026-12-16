@@ -116,13 +116,16 @@ class PagerDutyTests {
             .property("resultExpression", "={incidentId: response.body.incident.id}")
             .writeTo(new File(tempDir, "create.json"));
 
-    // Process variables named like the credential inputs and the empty fields must not be sent.
+    // Process variables named like the credential inputs, relativeUrl and the empty fields must not
+    // be sent.
     var test =
         run(
             apply(singleTask("createIncident"), createIncident, "createIncident"),
             Map.of(
                 "orderId",
                 "4711",
+                "relativeUrl",
+                "no-leading-slash",
                 "details",
                 "leaked details",
                 "assigneeIds",
@@ -190,7 +193,7 @@ class PagerDutyTests {
             .property("updateIncident_path_id", "=incidentId")
             .property("updateIncident_fromEmail", FROM)
             .property("updateIncident_status", "acknowledged")
-            .property("resultExpression", "={status: response.body.incident.status}")
+            .property("resultExpression", "={updatedIncidentStatus: response.body.incident.status}")
             .writeTo(new File(tempDir, "update.json"));
 
     BpmnModelInstance model =
@@ -222,7 +225,7 @@ class PagerDutyTests {
 
     assertThat(test.getProcessInstanceEvent())
         .hasVariable("incidentId", INCIDENT_ID)
-        .hasVariable("status", "acknowledged");
+        .hasVariable("updatedIncidentStatus", "acknowledged");
   }
 
   @Test

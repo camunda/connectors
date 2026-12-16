@@ -160,6 +160,24 @@ class GenerateElementTemplateTest {
   }
 
   @Test
+  void everyReferenceInThePinnedSpecResolves() throws Exception {
+    JsonNode spec =
+        new ObjectMapper().readTree(Files.readString(GenerateElementTemplate.specPath()));
+
+    assertThat(spec.findValuesAsText("$ref"))
+        .isNotEmpty()
+        .allSatisfy(ref -> assertThat(spec.at(ref.substring(1)).isMissingNode()).as(ref).isFalse());
+  }
+
+  @Test
+  void theRefreshKeepsTheComponentThatOwnsANestedReference() {
+    assertThat(RefreshOpenApiSpec.ownerOf("#/components/schemas/Tag/allOf/0"))
+        .isEqualTo("#/components/schemas/Tag");
+    assertThat(RefreshOpenApiSpec.ownerOf("#/components/schemas/Tag"))
+        .isEqualTo("#/components/schemas/Tag");
+  }
+
+  @Test
   void offersAReusablePagerDutyCredentialWithTheRegion() {
     assertThat(template.configurationTemplates())
         .singleElement()
@@ -242,6 +260,7 @@ class GenerateElementTemplateTest {
                     + " else \"https://api.pagerduty.com\"",
                 NO_CREDENTIAL),
             tuple(new ZeebeInput("url"), "= baseUrl + operationPath", NO_CREDENTIAL),
+            tuple(new ZeebeInput("relativeUrl"), "=null", NO_CREDENTIAL),
             tuple(new ZeebeInput("relativeUrl"), "=operationPath", CREDENTIAL_CHOSEN),
             tuple(new ZeebeInput("url"), "=null", CREDENTIAL_CHOSEN));
   }

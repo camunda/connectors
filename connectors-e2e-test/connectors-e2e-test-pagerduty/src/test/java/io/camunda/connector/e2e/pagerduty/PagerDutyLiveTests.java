@@ -36,8 +36,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -56,7 +58,11 @@ import org.springframework.boot.test.context.SpringBootTest;
  *
  * <p>Environment: {@code PAGERDUTY_API_KEY} (the key only, without {@code Token token=}), {@code
  * PAGERDUTY_FROM} (email of a user on the account), {@code PAGERDUTY_REGION} ({@code us} or {@code
- * eu}) and {@code PAGERDUTY_SERVICE_ID}.
+ * eu}), {@code PAGERDUTY_SERVICE_ID} and {@code PAGERDUTY_RESPONDER_POLICY_ID}.
+ *
+ * <p>The responder request pages everyone on {@code PAGERDUTY_RESPONDER_POLICY_ID} with their
+ * high-urgency notification rules, whatever the incident's urgency. Use a sandbox escalation policy
+ * that pages only you.
  */
 @SpringBootTest(
     classes = {TestConnectorRuntimeApplication.class},
@@ -77,6 +83,7 @@ class PagerDutyLiveTests {
   private static final String FROM = System.getenv("PAGERDUTY_FROM");
   private static final String REGION = System.getenv().getOrDefault("PAGERDUTY_REGION", "us");
   private static final String SERVICE_ID = System.getenv("PAGERDUTY_SERVICE_ID");
+  private static final String RESPONDER_POLICY_ID = System.getenv("PAGERDUTY_RESPONDER_POLICY_ID");
   private static final String BASE_URL =
       "eu".equals(REGION) ? "https://api.eu.pagerduty.com" : "https://api.pagerduty.com";
   private static final String INCIDENT_KEY = "camunda-live-" + System.currentTimeMillis();
@@ -86,7 +93,6 @@ class PagerDutyLiveTests {
   private static String incidentId;
   private static String userId;
   private static String serviceEscalationPolicyId;
-  private static String otherEscalationPolicyId;
 
   @Autowired CamundaClient camundaClient;
 
@@ -100,27 +106,39 @@ class PagerDutyLiveTests {
         pagerDuty("GET", "/services/" + SERVICE_ID, null)
             .at("/service/escalation_policy/id")
             .asText();
-    for (JsonNode policy :
-        pagerDuty("GET", "/escalation_policies", null).at("/escalation_policies")) {
-      if (!policy.path("id").asText().equals(serviceEscalationPolicyId)) {
-        otherEscalationPolicyId = policy.path("id").asText();
-      }
-    }
     assertThat(userId).as("user with email PAGERDUTY_FROM").isNotBlank();
-    assertThat(otherEscalationPolicyId).as("a second escalation policy").isNotBlank();
+    assertThat(RESPONDER_POLICY_ID).as("PAGERDUTY_RESPONDER_POLICY_ID").isNotBlank();
   }
 
   @AfterAll
   static void resolveTheIncident() throws Exception {
-    if (incidentId == null) {
-      return;
+    // A test can fail after PagerDuty opened the incident but before its ID was read, so find the
+    // open incidents by the test's unique incident key too.
+    Set<String> open = new HashSet<>();
+    if (incidentId != null
+        && !"resolved"
+            .equals(
+                pagerDuty("GET", "/incidents/" + incidentId, null)
+                    .at("/incident/status")
+                    .asText())) {
+      open.add(incidentId);
     }
-    String status =
-        pagerDuty("GET", "/incidents/" + incidentId, null).at("/incident/status").asText();
-    if (!"resolved".equals(status)) {
+    for (JsonNode incident :
+        pagerDuty(
+                "GET",
+                "/incidents?date_range=all&statuses%5B%5D=triggered&statuses%5B%5D=acknowledged"
+                    + "&service_ids%5B%5D="
+                    + SERVICE_ID
+                    + "&incident_key="
+                    + URLEncoder.encode(INCIDENT_KEY, StandardCharsets.UTF_8),
+                null)
+            .at("/incidents")) {
+      open.add(incident.path("id").asText());
+    }
+    for (String id : open) {
       pagerDuty(
           "PUT",
-          "/incidents/" + incidentId,
+          "/incidents/" + id,
           "{\"incident\": {\"type\": \"incident_reference\", \"status\": \"resolved\"}}");
     }
   }
@@ -218,10 +236,11 @@ class PagerDutyLiveTests {
                 .property("updateIncident_path_id", incidentId)
                 .property("updateIncident_fromEmail", FROM)
                 .property("updateIncident_status", "acknowledged")
-                .property("resultExpression", "={status: response.body.incident.status}"),
+                .property(
+                    "resultExpression", "={updatedIncidentStatus: response.body.incident.status}"),
             Map.of());
 
-    assertThat(test.getProcessInstanceEvent()).hasVariable("status", "acknowledged");
+    assertThat(test.getProcessInstanceEvent()).hasVariable("updatedIncidentStatus", "acknowledged");
   }
 
   @Test
@@ -270,7 +289,7 @@ class PagerDutyLiveTests {
                 .property("createIncidentResponderRequest_message", "Camunda live test")
                 .property(
                     "createIncidentResponderRequest_responderEscalationPolicyIds",
-                    "=[\"" + otherEscalationPolicyId + "\"]")
+                    "=[\"" + RESPONDER_POLICY_ID + "\"]")
                 .property(
                     "resultExpression",
                     "={targets: response.body.responder_request.responder_request_targets}"),
@@ -312,10 +331,11 @@ class PagerDutyLiveTests {
                 .property("updateIncident_fromEmail", FROM)
                 .property("updateIncident_status", "resolved")
                 .property("updateIncident_resolution", "Resolved by the Camunda live test")
-                .property("resultExpression", "={status: response.body.incident.status}"),
+                .property(
+                    "resultExpression", "={updatedIncidentStatus: response.body.incident.status}"),
             Map.of());
 
-    assertThat(test.getProcessInstanceEvent()).hasVariable("status", "resolved");
+    assertThat(test.getProcessInstanceEvent()).hasVariable("updatedIncidentStatus", "resolved");
   }
 
   private ElementTemplate inline(String operationId) {

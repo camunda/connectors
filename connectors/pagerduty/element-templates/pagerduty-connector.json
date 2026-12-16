@@ -1805,6 +1805,21 @@
       "type" : "Hidden"
     },
     {
+      "id" : "relativeUrlWithoutCredential",
+      "value" : "=null",
+      "group" : "url",
+      "binding" : {
+        "name" : "relativeUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
       "id" : "relativeUrl",
       "value" : "=operationPath",
       "group" : "url",

@@ -1955,6 +1955,46 @@
           }
         }
       },
+      "Conflict" : {
+        "description" : "The request conflicts with the current state of the server.",
+        "content" : {
+          "application/json" : {
+            "schema" : {
+              "description" : "Generic error response from the PagerDuty API",
+              "type" : "object",
+              "properties" : {
+                "error" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "integer",
+                      "readOnly" : true
+                    },
+                    "message" : {
+                      "type" : "string",
+                      "readOnly" : true,
+                      "description" : "Error message string"
+                    },
+                    "errors" : {
+                      "type" : "array",
+                      "readOnly" : true,
+                      "items" : {
+                        "type" : "string",
+                        "readOnly" : true,
+                        "description" : "Human-readable error details"
+                      }
+                    }
+                  },
+                  "example" : {
+                    "message" : "Not Found",
+                    "code" : 2100
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "Forbidden" : {
         "description" : "Caller is not authorized to view the requested resource.\nWhile your authentication is valid, the authenticated user or token does not have permission to perform this action.\n",
         "content" : {
@@ -2237,6 +2277,70 @@
                   "incident_show_addon_reference"
                 ]
               }
+            }
+          }
+        ]
+      },
+      "Tag" : {
+        "allOf" : [
+          {
+            "type" : "object",
+            "properties" : {
+              "id" : {
+                "type" : "string",
+                "readOnly" : true
+              },
+              "summary" : {
+                "type" : "string",
+                "nullable" : true,
+                "readOnly" : true,
+                "description" : "A short-form, server-generated string that provides succinct, important information about an object suitable for primary labeling of an entity in a client. In many cases, this will be identical to `name`, though it is not intended to be an identifier."
+              },
+              "type" : {
+                "type" : "string",
+                "readOnly" : true,
+                "description" : "A string that determines the schema of the object. This must be the standard name for the entity, suffixed by `_reference` if the object is a reference."
+              },
+              "self" : {
+                "type" : "string",
+                "nullable" : true,
+                "readOnly" : true,
+                "format" : "url",
+                "description" : "the API show URL at which the object is accessible"
+              },
+              "html_url" : {
+                "type" : "string",
+                "nullable" : true,
+                "readOnly" : true,
+                "format" : "url",
+                "description" : "a URL at which the entity is uniquely displayed in the Web app"
+              }
+            }
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "type" : {
+                "type" : "string",
+                "description" : "The type of object being created.",
+                "default" : "tag",
+                "enum" : [
+                  "tag"
+                ]
+              },
+              "label" : {
+                "type" : "string",
+                "description" : "The label of the tag.",
+                "maxLength" : 191
+              }
+            },
+            "required" : [
+              "label",
+              "type"
+            ],
+            "example" : {
+              "type" : "tag",
+              "label" : "Batman"
             }
           }
         ]

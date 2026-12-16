@@ -153,16 +153,24 @@ public class RefreshOpenApiSpec {
         if (!target.startsWith("#/components/")) {
           throw new IllegalStateException("Unsupported reference " + target);
         }
-        if (referenced.add(target)) {
-          JsonNode component = spec.at(JsonPointer.compile(target.substring(1)));
-          if (component.isMissingNode()) {
-            throw new IllegalStateException("Unresolved reference " + target);
-          }
-          pending.push(component);
+        if (spec.at(JsonPointer.compile(target.substring(1))).isMissingNode()) {
+          throw new IllegalStateException("Unresolved reference " + target);
+        }
+        // A reference into a component, such as #/components/schemas/Tag/allOf/0, keeps the
+        // whole component that owns it, so the trimmed spec has no dangling references.
+        String owner = ownerOf(target);
+        if (referenced.add(owner)) {
+          pending.push(spec.at(JsonPointer.compile(owner.substring(1))));
         }
       }
     }
     return referenced;
+  }
+
+  /** The component a reference points into: {@code #/components/<type>/<name>}. */
+  static String ownerOf(String reference) {
+    String[] segments = reference.split("/", 5);
+    return String.join("/", segments[0], segments[1], segments[2], segments[3]);
   }
 
   private static String escape(String referenceToken) {

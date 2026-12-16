@@ -1024,7 +1024,9 @@ public class GenerateElementTemplate {
    * sends the full {@code url}. With a credential, the credential holds the base URL, so the task
    * sends only the operation path as {@code relativeUrl}, and the REST connector joins the two.
    * {@code url} is then mapped to null: the REST connector prefers it over the credential, so a
-   * process variable named {@code url} would otherwise replace the credential's base URL.
+   * process variable named {@code url} would otherwise replace the credential's base URL. Without a
+   * credential, {@code relativeUrl} is mapped to null: the REST connector validates it even when
+   * {@code url} is set, so a process variable of that name could block the request.
    */
   private static List<Property> urlProperties() {
     return List.of(
@@ -1040,6 +1042,13 @@ public class GenerateElementTemplate {
             .group("url")
             .value("= baseUrl + operationPath")
             .binding(new ZeebeInput("url"))
+            .condition(NO_CREDENTIAL)
+            .build(),
+        HiddenProperty.builder()
+            .id("relativeUrlWithoutCredential")
+            .group("url")
+            .value("=null")
+            .binding(new ZeebeInput("relativeUrl"))
             .condition(NO_CREDENTIAL)
             .build(),
         HiddenProperty.builder()
