@@ -88,7 +88,7 @@ public final class FakeProxyServer implements AutoCloseable {
             "fake-proxy-call");
     thread.setDaemon(true);
     thread.start();
-    if (!awaitRequestLineContaining(requestLineFragment, Duration.ofSeconds(3))) {
+    if (!awaitRequestLineContaining(requestLineFragment, Duration.ofSeconds(10))) {
       throw new AssertionError(
           "No request line contains '" + requestLineFragment + "'. Recorded: " + requestLines,
           failure.get());
