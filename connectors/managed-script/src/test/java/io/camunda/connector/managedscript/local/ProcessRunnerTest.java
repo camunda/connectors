@@ -25,7 +25,7 @@ class ProcessRunnerTest {
   void acceptsExactlyTheOutputLimitAndRemovesCaptureFiles() throws Exception {
     var result =
         ProcessRunner.run(
-            new ProcessBuilder("sh", "-c", "printf abcd"),
+            new ProcessBuilder("/bin/sh", "-c", "printf abcd"),
             null,
             Duration.ofSeconds(10),
             4,
@@ -39,7 +39,7 @@ class ProcessRunnerTest {
 
   @Test
   void oversizedOutputIsDiscardedButExitCodeAndBoundedDiagnosticsSurvive() throws Exception {
-    var command = new ProcessBuilder("sh", "-c", "printf abcde; printf error >&2; exit 7");
+    var command = new ProcessBuilder("/bin/sh", "-c", "printf abcde; printf error >&2; exit 7");
     var result = ProcessRunner.run(command, null, Duration.ofSeconds(10), 4, 3, scratch);
 
     assertThat(result.outputTooLarge()).isTrue();
