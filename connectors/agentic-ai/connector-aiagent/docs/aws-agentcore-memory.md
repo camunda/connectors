@@ -157,11 +157,11 @@ Supported types:
 - `camunda.messageContent` (data key: `content`) — Non-text `Content` objects (preserves native `type` discriminator)
 - `camunda.messageMetadata` (data key: `metadata`) — Message metadata map (timestamps, framework info, custom properties)
 
-Version 2 marks blobs written by a runtime with the tool call error flag. A `camunda.toolCallResults` blob of version 1
+All blob types share one envelope version. Version 2 marks blobs written by a runtime with the tool call error flag. A `camunda.toolCallResults` blob of version 1
 drops the `toolCallError` key of its results on each load (see
 [ADR 026](../../docs/adr/026-drop-tool-call-error-values-that-are-no-flag.md)).
 
-The envelope design provides: unified approach for all non-text data, type discrimination via `blobType` checked first during deserialization, independent version evolution per blob type, and support for nested discriminators (e.g., Content's `@JsonTypeInfo(property="type")` is preserved inside the envelope).
+The envelope design provides: unified approach for all non-text data, type discrimination via `blobType` checked first during deserialization, one version number for all blob types, and support for nested discriminators (e.g., Content's `@JsonTypeInfo(property="type")` is preserved inside the envelope).
 
 ### Metadata Handling
 
