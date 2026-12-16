@@ -258,7 +258,7 @@ limitations under the License.</license.inlineheader>
     <!-- CVE-2026-145564 / GHSA-vxq2-2gjm-4369: classgraph transitive override (via the Kafka
          connector's kafka-json-schema-provider -> mbknor-jackson-jsonschema-java8, which pins 4.8.138)
          Ref: https://github.com/classgraph/classgraph/security/advisories/GHSA-vxq2-2gjm-4369 -->
-    <version.classgraph>4.8.201</version.classgraph>
+    <version.classgraph>6.0.3</version.classgraph>
   </properties>
 
   <dependencyManagement>
