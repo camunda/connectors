@@ -18,9 +18,14 @@ package io.camunda.connector.runtime.core.document;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.api.document.DocumentReturn;
 import io.camunda.connector.api.document.DocumentReturnChoice;
 import io.camunda.connector.api.document.DocumentReturnFormat;
@@ -52,6 +57,30 @@ class DocumentReturnProcessorTest {
 
   private static DocumentReturnFormat format(DocumentReturnChoice choice, String encoding) {
     return new DocumentReturnFormat(choice, encoding);
+  }
+
+  @Test
+  void failedUploadClosesPayloadAndPreservesStoreFailure() throws IOException {
+    var store = mock(DocumentFactory.class);
+    var failure = new ConnectorException("Store unavailable");
+    when(store.create(any())).thenThrow(failure);
+    var stream = mock(InputStream.class);
+    var result = DocumentReturn.of(stream, null, null, (value, choice) -> value);
+    var converter = new DocumentReturnProcessor(store, mapper);
+
+    assertThatThrownBy(() -> converter.process(result, format(DocumentReturnChoice.DOCUMENT)))
+        .isSameAs(failure);
+    verify(stream).close();
+  }
+
+  @Test
+  void invalidEncodingClosesPayloadBeforeReading() {
+    var stream = InputStream.nullInputStream();
+    var result = DocumentReturn.of(stream, null, null, (value, choice) -> value);
+    assertThatThrownBy(
+            () -> processor.process(result, format(DocumentReturnChoice.TEXT, "invalid-charset")))
+        .isInstanceOf(ConnectorInputException.class);
+    assertThatThrownBy(stream::read).isInstanceOf(IOException.class);
   }
 
   @Test
