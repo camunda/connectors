@@ -93,8 +93,3 @@ regenerate.
 The end-to-end tests are in
 [`connectors-e2e-test-pagerduty`](../../connectors-e2e-test/connectors-e2e-test-pagerduty). They
 apply the template and run it against a WireMock stand-in for the PagerDuty API.
-`PagerDutyLiveTests` runs every operation against the live API instead, and is skipped unless
-`PAGERDUTY_API_KEY` (the key only), `PAGERDUTY_FROM`, `PAGERDUTY_SERVICE_ID`,
-`PAGERDUTY_RESPONDER_POLICY_ID` and optionally `PAGERDUTY_REGION` are set. It opens a low-urgency
-incident on that service and resolves it. Its responder request pages everyone on the responder
-policy with their high-urgency rules, so use a sandbox policy that pages only you.
