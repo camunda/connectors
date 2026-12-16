@@ -25,6 +25,7 @@ import io.camunda.connector.aws.context.model.request.CreateChangeSetOperation.C
 import io.camunda.connector.aws.context.model.request.ExecuteSqlOperation;
 import io.camunda.connector.aws.context.model.request.GetCurationProposalOperation;
 import io.camunda.connector.aws.context.model.request.ListCurationProposalsOperation;
+import io.camunda.connector.aws.context.model.request.ListCurationProposalsOperation.ProposalStatus;
 import io.camunda.connector.aws.context.model.request.RejectCurationProposalOperation;
 import io.camunda.connector.aws.context.model.request.SearchOperation;
 import io.camunda.connector.aws.context.model.request.TraverseOperation;
@@ -703,6 +704,28 @@ class AwsContextExecutorTest {
                   CREATED,
                   null,
                   null));
+    }
+
+    @Test
+    void distinguishesExpiredProposalsFromCuratorRejections() {
+      when(client.listCurationProposals(any(ListCurationProposalsRequest.class)))
+          .thenReturn(
+              ListCurationProposalsResponse.builder()
+                  .items(
+                      CurationProposalSummary.builder()
+                          .status("REJECTED")
+                          .statusReasonCode("REQUEST_EXPIRED")
+                          .build(),
+                      CurationProposalSummary.builder().status("REJECTED").build())
+                  .build());
+
+      var result =
+          (CurationProposalList)
+              execute(new ListCurationProposalsOperation(ProposalStatus.REJECTED, 10, null));
+
+      assertThat(result.items())
+          .extracting(CurationProposal::statusReason)
+          .containsExactly("REQUEST_EXPIRED", null);
     }
 
     @Test

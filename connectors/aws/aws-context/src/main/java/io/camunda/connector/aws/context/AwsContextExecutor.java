@@ -469,7 +469,7 @@ public class AwsContextExecutor {
    */
   static CurationProposal toProposal(SdkPojo source) {
     var summary = asSummary(source);
-    String reason = null;
+    String reason = summary.statusReasonCodeAsString();
     if (summary.statusReason() != null) {
       reason =
           summary.statusReason().message() != null
