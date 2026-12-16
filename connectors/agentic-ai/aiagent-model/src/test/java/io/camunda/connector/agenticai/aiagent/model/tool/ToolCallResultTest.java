@@ -151,7 +151,7 @@ class ToolCallResultTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"true", "\"true\"", "\"TRUE\"", "\" true \"", "1", "2"})
+  @ValueSource(strings = {"true", "\"true\"", "\"True\"", "\"TRUE\"", "\" true \"", "1", "2", "-1"})
   void aToolCallErrorValueThatReadsAsTrueFlagsTheResult(String value) throws Exception {
     ToolCallResult result =
         objectMapper.readValue(
@@ -163,7 +163,8 @@ class ToolCallResultTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"false", "\"false\"", "\"False\"", "\" false \"", "0", "null"})
+  @ValueSource(
+      strings = {"false", "\"false\"", "\"False\"", "\"FALSE\"", "\" false \"", "0", "null"})
   void aToolCallErrorValueThatReadsAsFalseLeavesTheResultUnflagged(String value) throws Exception {
     ToolCallResult result =
         objectMapper.readValue(
