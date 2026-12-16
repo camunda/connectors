@@ -90,17 +90,17 @@ limitations under the License.</license.inlineheader>
     <version.mockito>5.25.0</version.mockito>
     <version.junit-jupiter>6.1.3</version.junit-jupiter>
     <version.assertj>3.27.7</version.assertj>
-    <version.jackson-bom>2.23.0</version.jackson-bom>
-    <version.jackson-datatype-jsr310>2.23.0</version.jackson-datatype-jsr310>
-    <!-- CVE-2026-68497 / GHSA-q4xh-88c3-wmh7: Jackson 3.x line (tools.jackson:*), separate from the
+    <version.jackson-bom>2.23.1</version.jackson-bom>
+    <version.jackson-datatype-jsr310>2.23.1</version.jackson-datatype-jsr310>
+    <!-- CVE-2026-68497 / GHSA-q4xh-88c3-wmh7, CVE-2026-142546: Jackson 3.x line (tools.jackson:*), separate from the
          legacy com.fasterxml.jackson:jackson-bom above and not covered by it. Jackson 3.x reaches the
          runtime transitively via spring-boot-starter-webmvc -> spring-boot-starter-jackson ->
          spring-boot-jackson, and spring-boot-dependencies manages it through its own
          jackson-bom.version property, which does not track the same fix cadence as the legacy line,
          so it must be pinned independently. Remove once spring-boot-dependencies ships
-         a non-vulnerable tools.jackson:jackson-bom version (>= 3.1.6 on 3.1.x or >= 3.2.2 on 3.2.x).
+         a non-vulnerable tools.jackson:jackson-bom version (>= 3.1.10 on 3.1.x or >= 3.3.1 on 3.3.x).
          Ref: https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-q4xh-88c3-wmh7 -->
-    <version.jackson3-bom>3.3.0</version.jackson3-bom>
+    <version.jackson3-bom>3.3.1</version.jackson3-bom>
     <version.hibernate-validator>9.2.0.Final</version.hibernate-validator>
     <version.jsonassert>1.5.3</version.jsonassert>
     <!-- CVE-2026-59171: org.json transitive override (connector-kafka -> kafka-json-schema-provider
@@ -186,10 +186,10 @@ limitations under the License.</license.inlineheader>
     <version.bouncycastle-pkix>1.87</version.bouncycastle-pkix>
     <version.bouncycastle-prov>1.87</version.bouncycastle-prov>
     <version.box-sdk>5.21.0</version.box-sdk>
-    <!-- CVE-2026-87823, CVE-2026-87824, CVE-2026-87825, CVE-2026-87877: zstd-jni transitive
-         override — remove once box-java-sdk ships zstd-jni >= 1.5.7-14
+    <!-- CVE-2026-87823, CVE-2026-87824, CVE-2026-87825, CVE-2026-87877, CVE-2026-150713, CVE-2026-150714, CVE-2026-150715: zstd-jni transitive
+         override — remove once box-java-sdk ships zstd-jni >= 1.6.0-2
          Ref: https://github.com/luben/zstd-jni/security/advisories -->
-    <version.zstd-jni>1.6.0-1</version.zstd-jni>
+    <version.zstd-jni>1.6.0-2</version.zstd-jni>
 
     <version.sendGrid>4.10.3</version.sendGrid>
     <version.sendGrid-http-client>4.5.1</version.sendGrid-http-client>
@@ -988,9 +988,9 @@ limitations under the License.</license.inlineheader>
         <version>${version.box-sdk}</version>
       </dependency>
 
-      <!-- CVE-2026-87823, CVE-2026-87824, CVE-2026-87825, CVE-2026-87877: override zstd-jni
+      <!-- CVE-2026-87823, CVE-2026-87824, CVE-2026-87825, CVE-2026-87877, CVE-2026-150713, CVE-2026-150714, CVE-2026-150715: override zstd-jni
            transitive version brought in by box-java-sdk. Remove once box-java-sdk ships
-           zstd-jni >= 1.5.7-14. -->
+           zstd-jni >= 1.6.0-2. -->
       <dependency>
         <groupId>com.github.luben</groupId>
         <artifactId>zstd-jni</artifactId>
@@ -1243,18 +1243,18 @@ the parsson dependencyManagement entry, and this enforcer rule from parent/pom.x
 See: https://nvd.nist.gov/vuln/detail/CVE-2026-9563
                 </regexMessage>
               </requireProperty>
-              <!-- CVE-2026-87823/87824/87825/87877 guard: fails if version.box-sdk is bumped,
+              <!-- CVE-2026-87823/87824/87825/87877/150713/150714/150715 guard: fails if version.box-sdk is bumped,
                    as a reminder to check whether the zstd-jni override can be removed
                    (see version.zstd-jni).
                    Verified: box-java-sdk 5.20.0 and 5.21.0 both still declare zstd-jni
-                   1.5.7-2 (runtime), below the fixed 1.5.7-14, so the override is still
+                   1.5.7-2 (runtime), below the fixed 1.6.0-2, so the override is still
                    needed for both versions. -->
               <requireProperty>
                 <property>version.box-sdk</property>
                 <regex>^5\.2[01]\.0$</regex>
                 <regexMessage>
-version.box-sdk was changed! Check if the zstd-jni CVE-2026-87823/87824/87825/87877 override can
-be removed. If the new box-java-sdk version ships zstd-jni &gt;= 1.5.7-14, remove the
+version.box-sdk was changed! Check if the zstd-jni CVE-2026-87823/87824/87825/87877/150713/150714/150715 override can
+be removed. If the new box-java-sdk version ships zstd-jni &gt;= 1.6.0-2, remove the
 version.zstd-jni property, the zstd-jni dependencyManagement entry, and this enforcer rule
 from parent/pom.xml.
 See: https://github.com/luben/zstd-jni/security/advisories
@@ -1266,14 +1266,14 @@ See: https://github.com/luben/zstd-jni/security/advisories
                    tools.jackson:jackson-bom via its own jackson-bom.version property, separate from
                    the legacy com.fasterxml.jackson:jackson-bom line already overridden above - it is
                    not covered by that override. As of spring-boot 4.2.0 its BOM ships
-                   jackson-bom.version 3.1.8, which has the fix, but the pin has moved to 3.3.0 and
-                   removing it would downgrade Jackson 3.x to 3.1.8, so it is kept for now. -->
+                   jackson-bom.version 3.1.8, which is still vulnerable to CVE-2026-142546 (fixed in
+                   3.1.10 / 3.3.1), so the override is required. -->
               <requireProperty>
                 <property>version.spring-boot</property>
                 <regex>^4\.2\.0$</regex>
                 <regexMessage>
-version.spring-boot was changed! Check if the jackson3-bom CVE-2026-68497 override can be removed.
-If the new spring-boot-dependencies BOM ships tools.jackson:jackson-bom &gt;= 3.1.6 (confirm with
+version.spring-boot was changed! Check if the jackson3-bom CVE-2026-68497 / CVE-2026-142546 override can be removed.
+If the new spring-boot-dependencies BOM ships tools.jackson:jackson-bom &gt;= 3.1.10 on 3.1.x or &gt;= 3.3.1 on 3.3.x (confirm with
 `mvn dependency:tree -Dincludes=tools.jackson.core:jackson-databind`, not just the property), remove
 the version.jackson3-bom property, the tools.jackson:jackson-bom dependencyManagement entry, and this
 enforcer rule from parent/pom.xml.
