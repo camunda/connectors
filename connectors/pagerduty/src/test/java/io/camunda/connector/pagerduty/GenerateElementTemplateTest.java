@@ -258,7 +258,7 @@ class GenerateElementTemplateTest {
         .filteredOn(v -> String.valueOf(v).contains("/incidents/\""))
         .hasSize(5)
         .allSatisfy(
-            v -> assertThat(String.valueOf(v)).contains("+string(id)").doesNotContain("+id"));
+            v -> assertThat(String.valueOf(v)).contains("string(id)").doesNotContain("+id"));
   }
 
   @Test
@@ -267,6 +267,12 @@ class GenerateElementTemplateTest {
         .isEqualTo("/incidents/1234");
     assertThat(evaluate(property("getIncident_$path"), Map.of("id", "Q2LMA8KXL3DEQ5")))
         .isEqualTo("/incidents/Q2LMA8KXL3DEQ5");
+  }
+
+  @Test
+  void anIdFromFeelCannotLeaveItsPathSegment() {
+    assertThat(evaluate(property("createIncidentNote_$path"), Map.of("id", "../users?a=%#")))
+        .isEqualTo("/incidents/%2E%2E%2Fusers%3Fa=%25%23/notes");
   }
 
   @Test

@@ -312,7 +312,7 @@
     },
     {
       "id" : "getIncident_$path",
-      "value" : "=\"/incidents/\"+string(id)",
+      "value" : "=\"/incidents/\"+replace(replace(replace(replace(replace(string(id), \"\\\\u0025\", \"%25\"), \"\\\\u002F\", \"%2F\"), \"\\\\u003F\", \"%3F\"), \"\\\\u0023\", \"%23\"), \"\\\\u002E\", \"%2E\")",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -368,7 +368,7 @@
     },
     {
       "id" : "updateIncident_$path",
-      "value" : "=\"/incidents/\"+string(id)",
+      "value" : "=\"/incidents/\"+replace(replace(replace(replace(replace(string(id), \"\\\\u0025\", \"%25\"), \"\\\\u002F\", \"%2F\"), \"\\\\u003F\", \"%3F\"), \"\\\\u0023\", \"%23\"), \"\\\\u002E\", \"%2E\")",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -424,7 +424,7 @@
     },
     {
       "id" : "createIncidentNote_$path",
-      "value" : "=\"/incidents/\"+string(id)+\"/notes\"",
+      "value" : "=\"/incidents/\"+replace(replace(replace(replace(replace(string(id), \"\\\\u0025\", \"%25\"), \"\\\\u002F\", \"%2F\"), \"\\\\u003F\", \"%3F\"), \"\\\\u0023\", \"%23\"), \"\\\\u002E\", \"%2E\")+\"/notes\"",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -480,7 +480,7 @@
     },
     {
       "id" : "createIncidentResponderRequest_$path",
-      "value" : "=\"/incidents/\"+string(id)+\"/responder_requests\"",
+      "value" : "=\"/incidents/\"+replace(replace(replace(replace(replace(string(id), \"\\\\u0025\", \"%25\"), \"\\\\u002F\", \"%2F\"), \"\\\\u003F\", \"%3F\"), \"\\\\u0023\", \"%23\"), \"\\\\u002E\", \"%2E\")+\"/responder_requests\"",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -536,7 +536,7 @@
     },
     {
       "id" : "createIncidentStatusUpdate_$path",
-      "value" : "=\"/incidents/\"+string(id)+\"/status_updates\"",
+      "value" : "=\"/incidents/\"+replace(replace(replace(replace(replace(string(id), \"\\\\u0025\", \"%25\"), \"\\\\u002F\", \"%2F\"), \"\\\\u003F\", \"%3F\"), \"\\\\u0023\", \"%23\"), \"\\\\u002E\", \"%2E\")+\"/status_updates\"",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -870,7 +870,7 @@
         "equals" : "updateIncident",
         "type" : "simple"
       },
-      "tooltip" : "The new status. Acknowledged stops the escalation, Resolved closes the incident.",
+      "tooltip" : "The new status. Acknowledged stops the escalation and reopens a resolved incident. The service's acknowledgement timeout can return it to Triggered. Resolved closes the incident.",
       "type" : "Dropdown",
       "choices" : [
         {

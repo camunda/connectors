@@ -454,7 +454,8 @@ public class GenerateElementTemplate {
     }
     if (id.equals(operation + "_$path")) {
       // An incident number from a FEEL expression is a number, and FEEL cannot add a number to a
-      // string, so the path converts the ID.
+      // string, so the path converts the ID. The field pattern only checks typed IDs, so an ID from
+      // FEEL is encoded too: a slash, dot, ? or # in it cannot reach another path or the query.
       String value = String.valueOf(property.getValue());
       boolean hasId = value.contains("+id");
       if (hasId
@@ -463,7 +464,9 @@ public class GenerateElementTemplate {
         throw new IllegalStateException(
             "The OpenAPI generator's path for " + operation + " changed: " + value);
       }
-      return property.toBuilder().value(value.replace("+id", "+string(id)")).build();
+      return property.toBuilder()
+          .value(value.replace("+id", "+" + pathSegment("string(id)")))
+          .build();
     }
     if (id.equals(operation + "_path_id")) {
       return property.toBuilder()
@@ -744,7 +747,9 @@ public class GenerateElementTemplate {
             .id(UPDATE_INCIDENT + "_status")
             .label("Status")
             .tooltip(
-                "The new status. Acknowledged stops the escalation, Resolved closes the incident.")
+                "The new status. Acknowledged stops the escalation and reopens a resolved incident."
+                    + " The service's acknowledgement timeout can return it to Triggered. Resolved"
+                    + " closes the incident.")
             .value("unchanged")
             .group("parameters")
             .binding(new ZeebeInput("status"))
@@ -1186,6 +1191,26 @@ public class GenerateElementTemplate {
    * UTF-8. The regular expression names each code point as {@code \}{@code uXXXX}, so the
    * expression is plain ASCII: a raw control character would not be valid in the BPMN XML.
    */
+  /**
+   * Percent-encodes the characters that would end a path segment, start the query or fragment, or
+   * climb out of the segment, so a value stays in its segment. {@code %} goes first, so the escapes
+   * added after it are kept. Characters a URI cannot hold make the runtime reject the URL.
+   */
+  static String pathSegment(String value) {
+    String expression = value;
+    for (char c : new char[] {'%', '/', '?', '#', '.'}) {
+      expression =
+          "replace("
+              + expression
+              + ", "
+              + feelString(String.format("\\u%04X", (int) c))
+              + ", "
+              + feelString(String.format("%%%02X", (int) c))
+              + ")";
+    }
+    return expression;
+  }
+
   private static String urlEncoded(String value) {
     String expression = value;
     for (int codePoint : URL_ESCAPED_CODE_POINTS) {

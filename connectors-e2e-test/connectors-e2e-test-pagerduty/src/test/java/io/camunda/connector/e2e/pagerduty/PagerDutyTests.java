@@ -21,6 +21,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.havingExactly;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -383,6 +384,11 @@ class PagerDutyTests {
         .deploy(apply(singleTask("getIncident"), getIncident, "getIncident"))
         .createInstance()
         .waitForActiveIncidents();
+
+    // The incident must come from PagerDuty's 401, not from validation or a wrong path.
+    wm.verify(
+        getRequestedFor(urlPathEqualTo("/incidents/" + INCIDENT_ID))
+            .withHeader("Authorization", equalTo(API_KEY)));
   }
 
   /** Matches what every PagerDuty call must send: the API key and the required headers. */
