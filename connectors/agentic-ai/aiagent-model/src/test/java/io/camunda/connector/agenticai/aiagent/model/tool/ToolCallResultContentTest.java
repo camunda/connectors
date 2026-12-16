@@ -153,7 +153,17 @@ class ToolCallResultContentTest {
               .withError(true)
               .withProperties(Map.of("toolCallError", "boom", "custom", "value"));
 
+      assertThat(result.error()).isTrue();
       assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
+    }
+
+    @Test
+    void aFlaggedResultStaysFlaggedWhenTheToolCallErrorEntryReadsAsFalse() {
+      ToolCallResultContent result =
+          unflagged.withError(true).withProperties(Map.of("toolCallError", false));
+
+      assertThat(result.error()).isTrue();
+      assertThat(result.properties()).isEmpty();
     }
 
     @Test

@@ -183,7 +183,21 @@ class ToolCallResultTest {
             .properties(Map.of("toolCallError", "boom", "custom", "value"))
             .build();
 
+    assertThat(result.error()).isTrue();
     assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
+  }
+
+  @Test
+  void aFlaggedResultStaysFlaggedWhenTheToolCallErrorEntryReadsAsFalse() {
+    ToolCallResult result =
+        ToolCallResult.builder()
+            .id("call-1")
+            .error(true)
+            .properties(Map.of("toolCallError", false))
+            .build();
+
+    assertThat(result.error()).isTrue();
+    assertThat(result.properties()).isEmpty();
   }
 
   @Test

@@ -401,7 +401,7 @@ class CamundaDocumentConversationStoreTest {
             {
               "role": "tool_call_result",
               "id": "00000000-0000-7000-8000-000000000002",
-              "results": [{"id": "1", "name": "t", "content": [{"type": "text", "text": "hello"}]}]
+              "results": [{"id": "1", "name": "t", "content": [{"type": "text", "text": "hello"}], "toolCallError": true}]
             }
           ]
         }
@@ -431,6 +431,7 @@ class CamundaDocumentConversationStoreTest {
                               .id("1")
                               .name("t")
                               .content(List.of(TextContent.textContent("hello")))
+                              .error(true)
                               .build()))
                   .build());
     }
