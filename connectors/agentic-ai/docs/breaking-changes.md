@@ -471,7 +471,8 @@ property does not turn it off.
   AgentCore stores. Only a custom `outputElement` of the ad-hoc sub-process that holds the tools can set the key, for
   example with an AI Agent Task. Migration: none needed for a value that is no flag. A process that sets the key to a string such as `"true"` or to an integer now gets a flagged
   result, also in an instance that started on 8.10, so rename the key to avoid it. A custom `ConversationStore` that
-  stored such a value with 8.10 now reads it as a flag. See
+  stored such a value with 8.10 now reads it as a flag. To avoid it, drop the `toolCallError` key of the tool call
+  results that the store holds from 8.10. See
   [ADR 026](adr/026-drop-tool-call-error-values-that-are-no-flag.md).
 - The conversation of an agent instance with the `documents` feature stores each document as a document marker, a plain
   JSON object `{"type":"camunda.agenticai.documentMarker","id":"doc_…"}` (with `"delivery":"content"` for a document

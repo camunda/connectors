@@ -124,8 +124,9 @@ A JSON boolean, an integer (`true` when not zero) and the strings `true` and `fa
 after trimming) read as a flag, and `null` reads as not flagged. Any other value, such as an object, a decimal
 number or the string `"boom"`, is dropped, and a debug log names the id and name of the result. A built result
 reads a `toolCallError` entry of its `properties` the same way, so no result has a `toolCallError` entry in
-`properties`. A tool call result that 8.10 stored is never flagged: its `toolCallError` is dropped on read (see the
-schema versions below). See [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md) and
+`properties`. The in-process, Camunda document and AWS AgentCore stores never flag a tool call result that 8.10 stored: they drop
+its `toolCallError` on read (see the schema versions below). A custom `ConversationStore` has no schema version and
+reads a stored value that reads as a flag as a flag. See [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md) and
 [ADR 026](../../docs/adr/026-drop-tool-call-error-values-that-are-no-flag.md).
 
 The sealed `Content` model gained two additive members alongside the existing `TextContent` /
