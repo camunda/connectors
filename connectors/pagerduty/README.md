@@ -21,9 +21,12 @@ template.
 - Authentication is a PagerDuty REST API key, a
   [general access key or a user token](https://support.pagerduty.com/main/docs/api-access-keys).
   PagerDuty expects `Authorization: Token token=<API_KEY>`, and the REST connector sends an API key
-  exactly as entered, so the key field takes the whole value, `Token token=<API_KEY>`. A secret
-  that holds the key must hold the whole value too. Choose a reusable
-  `io.camunda.connectors:pagerduty-authentication:1` credential, or enter the key on the task.
+  exactly as entered, so the key field takes the whole value, `Token token=<API_KEY>`. Choose a
+  reusable `io.camunda.connectors:pagerduty-authentication:1` credential, or enter the key on the
+  task. With a secret that holds only the key, enter `Token token=camunda.secrets.NAME` in the
+  credential (Hub resolves a reference after the `=`), or `="Token token=" + camunda.secrets.NAME`
+  on the task. The credential rejects a bare `camunda.secrets.NAME`, which would send the key
+  without the prefix.
 - Accounts in the EU service region use `api.eu.pagerduty.com`. The credential holds the region as
   its base URL, US by default, and the task sends only the operation path as `relativeUrl`. Without
   a credential, the task asks for the region and sends the full `url`.
@@ -90,3 +93,6 @@ regenerate.
 The end-to-end tests are in
 [`connectors-e2e-test-pagerduty`](../../connectors-e2e-test/connectors-e2e-test-pagerduty). They
 apply the template and run it against a WireMock stand-in for the PagerDuty API.
+`PagerDutyLiveTests` runs every operation against the live API instead, and is skipped unless
+`PAGERDUTY_API_KEY` (the key only), `PAGERDUTY_FROM`, `PAGERDUTY_SERVICE_ID` and optionally
+`PAGERDUTY_REGION` are set. It opens a low-urgency incident on that service and resolves it.

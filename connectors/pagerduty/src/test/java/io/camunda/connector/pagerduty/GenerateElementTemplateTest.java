@@ -638,7 +638,9 @@ class GenerateElementTemplateTest {
   @CsvSource({
     "Token token=y_NbAkKc66ryYTWUXYEu, true, true",
     "'{{secrets.PAGERDUTY_API_KEY}}', true, false",
-    "camunda.secrets.PAGERDUTY_API_KEY, false, true",
+    "camunda.secrets.PAGERDUTY_API_KEY, false, false",
+    "Token token=camunda.secrets.PAGERDUTY_API_KEY, true, true",
+    "'=\"Token token=\" + camunda.secrets.PAGERDUTY_API_KEY', true, false",
     "=apiKey, true, false",
     "y_NbAkKc66ryYTWUXYEu, false, false",
     "Bearer y_NbAkKc66ryYTWUXYEu, false, false"

@@ -182,7 +182,7 @@
         "isEmpty" : true,
         "type" : "simple"
       },
-      "tooltip" : "A PagerDuty REST API key, as <code>Token token=</code> followed by the key. PagerDuty expects this whole value in the Authorization header, and the connector sends it as entered. Create a <a href='https://support.pagerduty.com/main/docs/api-access-keys' target='_blank'>general access key or a user token</a> in PagerDuty.",
+      "tooltip" : "A PagerDuty REST API key, as <code>Token token=</code> followed by the key. PagerDuty expects this whole value in the Authorization header, and the connector sends it as entered. Create a <a href='https://support.pagerduty.com/main/docs/api-access-keys' target='_blank'>general access key or a user token</a> in PagerDuty. To use a secret that holds the key, enter <code>=\"Token token=\" + camunda.secrets.NAME</code>.",
       "placeholder" : "Token token=YOUR_API_KEY",
       "type" : "String",
       "secret" : true
@@ -2102,8 +2102,8 @@
           "constraints" : {
             "notEmpty" : true,
             "pattern" : {
-              "value" : "^(Token token=.+|camunda\\.secrets\\.[A-Za-z0-9_-]+)$",
-              "message" : "Enter Token token= followed by the API key, or a secret that holds the whole value."
+              "value" : "^Token token=.+$",
+              "message" : "Enter Token token= followed by the API key, or Token token=camunda.secrets.NAME."
             }
           },
           "group" : "authentication",
@@ -2111,8 +2111,8 @@
             "name" : "authentication.value",
             "type" : "property"
           },
-          "tooltip" : "A PagerDuty REST API key, as <code>Token token=</code> followed by the key. PagerDuty expects this whole value in the Authorization header, and the connector sends it as entered. Create a <a href='https://support.pagerduty.com/main/docs/api-access-keys' target='_blank'>general access key or a user token</a> in PagerDuty. A secret reference must hold the whole value, including <code>Token token=</code>.",
-          "placeholder" : "Token token=YOUR_API_KEY",
+          "tooltip" : "A PagerDuty REST API key, as <code>Token token=</code> followed by the key. PagerDuty expects this whole value in the Authorization header, and the connector sends it as entered. Create a <a href='https://support.pagerduty.com/main/docs/api-access-keys' target='_blank'>general access key or a user token</a> in PagerDuty. To use a secret that holds the key, enter <code>Token token=camunda.secrets.NAME</code>.",
+          "placeholder" : "Token token=camunda.secrets.PAGERDUTY_API_KEY",
           "type" : "String",
           "secret" : true
         },

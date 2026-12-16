@@ -215,11 +215,15 @@ public class GenerateElementTemplate {
           "^(=.*|\\{\\{secrets\\..+\\}\\}|Token token=.+)$",
           "Enter Token token= followed by the API key.");
 
-  /** The credential's API key: {@code Token token=} and the key, or a secret reference. */
+  /**
+   * The credential's API key: {@code Token token=} and the key or a secret reference. Hub resolves
+   * a reference after the {@code =}, so the secret holds only the key. A bare reference is
+   * rejected: it would send the key without the prefix.
+   */
   private static final PropertyConstraints.Pattern CREDENTIAL_API_KEY_PATTERN =
       new PropertyConstraints.Pattern(
-          "^(Token token=.+|camunda\\.secrets\\.[A-Za-z0-9_-]+)$",
-          "Enter Token token= followed by the API key, or a secret that holds the whole value.");
+          "^Token token=.+$",
+          "Enter Token token= followed by the API key, or Token token=camunda.secrets.NAME.");
 
   /** A PagerDuty object ID, such as PWIXJZS, or an incident number. */
   private static final PropertyConstraints.Pattern ID_PATTERN =
@@ -508,7 +512,10 @@ public class GenerateElementTemplate {
         StringProperty.builder()
             .id("authentication.value")
             .label("API key")
-            .tooltip(API_KEY_TOOLTIP)
+            .tooltip(
+                API_KEY_TOOLTIP
+                    + " To use a secret that holds the key, enter"
+                    + " <code>=\"Token token=\" + camunda.secrets.NAME</code>.")
             .placeholder("Token token=YOUR_API_KEY")
             .group("authentication")
             .binding(new ZeebeInput("authentication.value"))
@@ -572,9 +579,9 @@ public class GenerateElementTemplate {
             .label("API key")
             .tooltip(
                 API_KEY_TOOLTIP
-                    + " A secret reference must hold the whole value, including"
-                    + " <code>Token token=</code>.")
-            .placeholder("Token token=YOUR_API_KEY")
+                    + " To use a secret that holds the key, enter"
+                    + " <code>Token token=camunda.secrets.NAME</code>.")
+            .placeholder("Token token=camunda.secrets.PAGERDUTY_API_KEY")
             .group("authentication")
             .binding(new ConfigurationTemplateProperty("authentication.value"))
             .constraints(
