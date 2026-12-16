@@ -18,6 +18,7 @@ import io.camunda.connector.agenticai.aiagent.model.request.provider.AzureOpenAi
 import io.camunda.connector.agenticai.aiagent.model.request.provider.AzureOpenAiProviderConfiguration.AzureAuthentication.AzureClientCredentialsAuthentication;
 import io.camunda.connector.agenticai.aiagent.model.request.provider.AzureOpenAiProviderConfiguration.AzureOpenAiConnection;
 import io.camunda.connector.agenticai.aiagent.model.request.provider.shared.TimeoutConfiguration;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
@@ -41,13 +42,15 @@ class AzureOpenAiTokenProxyRoutingTest {
 
   @Test
   void routesClientCredentialsTokenRequestThroughConfiguredProxy() throws Exception {
-    try (var proxy = new RecordingProxy()) {
+    try (var proxy = new RecordingProxy();
+        var googleAuthProxySupport = new GoogleAuthHttpProxySupport(proxy.toProxyConfiguration())) {
       final var proxyConfiguration = proxy.toProxyConfiguration();
       final var factory =
           new ChatModelFactoryImpl(
               defaultConfigurationProperties(),
               new ChatModelHttpProxySupport(
-                  proxyConfiguration, new JdkHttpClientProxyConfigurator(proxyConfiguration)));
+                  proxyConfiguration, new JdkHttpClientProxyConfigurator(proxyConfiguration)),
+              googleAuthProxySupport);
 
       final var tokenCredential = createTokenCredential(factory, "https://192.0.2.1:1");
 

@@ -69,6 +69,7 @@ import io.camunda.connector.agenticai.aiagent.model.request.provider.OpenAiProvi
 import io.camunda.connector.agenticai.aiagent.model.request.provider.OpenAiProviderConfiguration.OpenAiConnection;
 import io.camunda.connector.agenticai.aiagent.model.request.provider.OpenAiProviderConfiguration.OpenAiModel.OpenAiModelParameters;
 import io.camunda.connector.agenticai.aiagent.model.request.provider.shared.TimeoutConfiguration;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
@@ -116,7 +117,10 @@ class ChatModelFactoryTest {
               proxyConfiguration, new JdkHttpClientProxyConfigurator(proxyConfiguration)));
 
   private final ChatModelFactory chatModelFactory =
-      new ChatModelFactoryImpl(createDefaultConfigurationProperties(), proxySupport);
+      new ChatModelFactoryImpl(
+          createDefaultConfigurationProperties(),
+          proxySupport,
+          new GoogleAuthHttpProxySupport(proxyConfiguration));
 
   static Stream<TimeoutConfiguration> defaultTimeoutYieldingConfigs() {
     return Stream.of(
@@ -701,7 +705,7 @@ class ChatModelFactoryTest {
         when(mockedSac.createScoped("https://www.googleapis.com/auth/cloud-platform"))
             .thenReturn(scopedSac);
         staticMockedSac
-            .when(() -> ServiceAccountCredentials.fromStream(any()))
+            .when(() -> ServiceAccountCredentials.fromStream(any(), any()))
             .thenReturn(mockedSac);
 
         testGoogleVertexAiChatModelBuilder(
@@ -712,7 +716,7 @@ class ChatModelFactoryTest {
                 DEFAULT_MODEL_PARAMETERS),
             builders -> verify(builders.clientBuilder).credentials(scopedSac));
 
-        staticMockedSac.verify(() -> ServiceAccountCredentials.fromStream(any()));
+        staticMockedSac.verify(() -> ServiceAccountCredentials.fromStream(any(), any()));
       }
     }
 

@@ -22,6 +22,7 @@ import io.camunda.connector.agenticai.aiagent.framework.langchain4j.tool.ToolCal
 import io.camunda.connector.agenticai.aiagent.framework.langchain4j.tool.ToolCallConverterImpl;
 import io.camunda.connector.agenticai.aiagent.framework.langchain4j.tool.ToolSpecificationConverter;
 import io.camunda.connector.agenticai.aiagent.framework.langchain4j.tool.ToolSpecificationConverterImpl;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.autoconfigure.AgenticAiConnectorsConfigurationProperties;
 import io.camunda.connector.agenticai.common.AgenticAiHttpProxySupport;
 import io.camunda.connector.runtime.annotation.ConnectorsObjectMapper;
@@ -50,9 +51,12 @@ public class AgenticAiLangchain4JFrameworkConfiguration {
   @ConditionalOnMissingBean
   public ChatModelFactory langchain4JChatModelFactory(
       AgenticAiConnectorsConfigurationProperties agenticAiConnectorsConfigurationProperties,
-      ChatModelHttpProxySupport chatModelHttpProxySupport) {
+      ChatModelHttpProxySupport chatModelHttpProxySupport,
+      GoogleAuthHttpProxySupport googleAuthHttpProxySupport) {
     return new ChatModelFactoryImpl(
-        agenticAiConnectorsConfigurationProperties, chatModelHttpProxySupport);
+        agenticAiConnectorsConfigurationProperties,
+        chatModelHttpProxySupport,
+        googleAuthHttpProxySupport);
   }
 
   @Bean
