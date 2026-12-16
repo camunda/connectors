@@ -60,7 +60,7 @@ public record ToolCallResult(
   private static final Logger LOGGER = LoggerFactory.getLogger(ToolCallResult.class);
 
   public static final String PROPERTY_INTERRUPTED = "interrupted";
-  static final String PROPERTY_TOOL_CALL_ERROR = "toolCallError";
+  public static final String PROPERTY_TOOL_CALL_ERROR = "toolCallError";
   public static final String CONTENT_NO_RESULT =
       "Tool execution succeeded, but returned no result.";
   public static final String CONTENT_CANCELLED = "Tool execution was canceled.";

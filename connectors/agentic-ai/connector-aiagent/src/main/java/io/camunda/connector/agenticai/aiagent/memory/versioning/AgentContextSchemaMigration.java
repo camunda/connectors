@@ -16,6 +16,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.document.jackson.deserializer.DeserializationUtil;
 import java.io.UncheckedIOException;
@@ -151,7 +152,6 @@ public final class AgentContextSchemaMigration {
     private static final String FIELD_RESULTS = "results";
     private static final String FIELD_ID = "id";
     private static final String FIELD_NAME = "name";
-    private static final String FIELD_TOOL_CALL_ERROR = "toolCallError";
     private static final String FIELD_CONTENT = "content";
     private static final String FIELD_ROLE = "role";
     private static final String ROLE_TOOL_CALL_RESULT = "tool_call_result";
@@ -216,7 +216,7 @@ public final class AgentContextSchemaMigration {
 
       for (JsonNode result : resultsNode) {
         if (result instanceof ObjectNode resultObject
-            && resultObject.remove(FIELD_TOOL_CALL_ERROR) != null) {
+            && resultObject.remove(ToolCallResult.PROPERTY_TOOL_CALL_ERROR) != null) {
           LOGGER.debug(
               "Dropped the toolCallError value of the stored tool call result '{}' of tool '{}' because a connector version without the tool call error flag stored it",
               resultObject.path(FIELD_ID).asText(),

@@ -45,6 +45,9 @@ public record BlobEnvelope(String blobType, int version, JsonNode data) {
    */
   public static final int CURRENT_VERSION = 2;
 
+  /** The first version of a tool call results envelope that can carry the tool call error flag. */
+  private static final int TOOL_CALL_ERROR_FLAG_VERSION = 2;
+
   private static final TypeReference<List<ToolCallResultContent>> TOOL_CALL_RESULTS_TYPE =
       new TypeReference<>() {};
 
@@ -212,7 +215,7 @@ public record BlobEnvelope(String blobType, int version, JsonNode data) {
   public List<ToolCallResultContent> parseToolCallResults(ObjectMapper objectMapper)
       throws IOException {
     JsonNode resultsNode = extractDataNode();
-    if (version < 2) {
+    if (version < TOOL_CALL_ERROR_FLAG_VERSION) {
       resultsNode =
           AgentContextSchemaMigration.ToolCallResultUpcaster.withoutToolCallErrorsOfResults(
               resultsNode);
