@@ -88,8 +88,8 @@ limitations under the License.</license.inlineheader>
     <version.mockito>5.25.0</version.mockito>
     <version.junit-jupiter>5.14.5</version.junit-jupiter>
     <version.assertj>3.27.7</version.assertj>
-    <version.jackson-bom>2.23.0</version.jackson-bom>
-    <version.jackson-datatype-jsr310>2.23.0</version.jackson-datatype-jsr310>
+    <version.jackson-bom>2.23.1</version.jackson-bom>
+    <version.jackson-datatype-jsr310>2.23.1</version.jackson-datatype-jsr310>
     <version.hibernate-validator>8.0.6.Final</version.hibernate-validator>
     <version.jsonassert>1.5.3</version.jsonassert>
     <!-- CVE-2026-59171: org.json transitive override (connector-kafka -> kafka-json-schema-provider
@@ -172,10 +172,10 @@ limitations under the License.</license.inlineheader>
     <version.bouncycastle-pkix>1.87</version.bouncycastle-pkix>
     <version.bouncycastle-prov>1.87</version.bouncycastle-prov>
     <version.box-sdk>4.16.4</version.box-sdk>
-    <!-- CVE-2026-87823, CVE-2026-87824, CVE-2026-87825, CVE-2026-87877: zstd-jni transitive
-         override — remove once box-java-sdk ships zstd-jni >= 1.5.7-14
+    <!-- CVE-2026-87823, CVE-2026-87824, CVE-2026-87825, CVE-2026-87877, CVE-2026-150713, CVE-2026-150714, CVE-2026-150715: zstd-jni transitive
+         override — remove once box-java-sdk ships zstd-jni >= 1.6.0-2
          Ref: https://github.com/luben/zstd-jni/security/advisories -->
-    <version.zstd-jni>1.6.0-1</version.zstd-jni>
+    <version.zstd-jni>1.6.0-2</version.zstd-jni>
 
     <version.sendGrid>4.10.3</version.sendGrid>
 
@@ -756,9 +756,9 @@ limitations under the License.</license.inlineheader>
         <version>${version.box-sdk}</version>
       </dependency>
 
-      <!-- CVE-2026-87823, CVE-2026-87824, CVE-2026-87825, CVE-2026-87877: override zstd-jni
+      <!-- CVE-2026-87823, CVE-2026-87824, CVE-2026-87825, CVE-2026-87877, CVE-2026-150713, CVE-2026-150714, CVE-2026-150715: override zstd-jni
            transitive version brought in by box-java-sdk. Remove once box-java-sdk ships
-           zstd-jni >= 1.5.7-14. -->
+           zstd-jni >= 1.6.0-2. -->
       <dependency>
         <groupId>com.github.luben</groupId>
         <artifactId>zstd-jni</artifactId>
@@ -1051,15 +1051,15 @@ restore the entry and update the regex of this rule to the new BOM version.
 See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
                 </regexMessage>
               </requireProperty>
-              <!-- CVE-2026-87823/87824/87825/87877 guard: fails if version.box-sdk is bumped,
+              <!-- CVE-2026-87823/87824/87825/87877/150713/150714/150715 guard: fails if version.box-sdk is bumped,
                    as a reminder to check whether the zstd-jni override can be removed
                    (see version.zstd-jni). -->
               <requireProperty>
                 <property>version.box-sdk</property>
                 <regex>^4\.16\.4$</regex>
                 <regexMessage>
-version.box-sdk was changed! Check if the zstd-jni CVE-2026-87823/87824/87825/87877 override can
-be removed. If the new box-java-sdk version ships zstd-jni &gt;= 1.5.7-14, remove the
+version.box-sdk was changed! Check if the zstd-jni CVE-2026-87823/87824/87825/87877/150713/150714/150715 override can
+be removed. If the new box-java-sdk version ships zstd-jni &gt;= 1.6.0-2, remove the
 version.zstd-jni property, the zstd-jni dependencyManagement entry, and this enforcer rule
 from parent/pom.xml.
 See: https://github.com/luben/zstd-jni/security/advisories
