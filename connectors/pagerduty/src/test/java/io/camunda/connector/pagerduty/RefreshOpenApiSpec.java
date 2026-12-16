@@ -51,11 +51,12 @@ public class RefreshOpenApiSpec {
           client.send(
               HttpRequest.newBuilder(SPEC_URL).GET().build(),
               HttpResponse.BodyHandlers.ofInputStream());
-      if (response.statusCode() != 200) {
-        throw new IllegalStateException(
-            "GET " + SPEC_URL + " returned HTTP " + response.statusCode());
-      }
+      // Check the status inside the try, so an error response's body is closed too.
       try (InputStream body = response.body()) {
+        if (response.statusCode() != 200) {
+          throw new IllegalStateException(
+              "GET " + SPEC_URL + " returned HTTP " + response.statusCode());
+        }
         spec = MAPPER.readTree(body);
       }
     }

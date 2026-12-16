@@ -221,6 +221,7 @@ class GenerateElementTemplateTest {
         template.properties().stream()
             .filter(p -> "authentication".equals(p.getGroup()))
             .filter(p -> !GenerateElementTemplate.REST_CREDENTIAL_INPUT.equals(p.getId()))
+            .filter(p -> !"authenticationWithCredential".equals(p.getId()))
             .toList();
 
     assertThat(authentication)
@@ -235,6 +236,36 @@ class GenerateElementTemplateTest {
     assertThat(authentication.subList(1, authentication.size()))
         .allSatisfy(p -> assertThat(p.getCondition()).isEqualTo(NO_CREDENTIAL));
     assertThat(property("authentication.value").getSecret()).isTrue();
+  }
+
+  @Test
+  void mapsTheInlineAuthenticationToNullOnceACredentialIsBound() {
+    assertThat(property("authenticationWithCredential"))
+        .isInstanceOf(HiddenProperty.class)
+        .satisfies(p -> {
+          assertThat(p.getBinding()).isEqualTo(new ZeebeInput("authentication"));
+          assertThat(p.getValue()).isEqualTo("=null");
+          assertThat(p.getCondition()).isEqualTo(CREDENTIAL_CHOSEN);
+        });
+  }
+
+  @Test
+  void pathsConvertTheIncidentIdToAString() {
+    assertThat(template.properties())
+        .filteredOn(p -> p.getId() != null && p.getId().endsWith("_$path"))
+        .extracting(Property::getValue)
+        .filteredOn(v -> String.valueOf(v).contains("/incidents/\""))
+        .hasSize(5)
+        .allSatisfy(
+            v -> assertThat(String.valueOf(v)).contains("+string(id)").doesNotContain("+id"));
+  }
+
+  @Test
+  void theGetIncidentPathAcceptsAnIncidentNumber() {
+    assertThat(evaluate(property("getIncident_$path"), Map.of("id", 1234)))
+        .isEqualTo("/incidents/1234");
+    assertThat(evaluate(property("getIncident_$path"), Map.of("id", "Q2LMA8KXL3DEQ5")))
+        .isEqualTo("/incidents/Q2LMA8KXL3DEQ5");
   }
 
   @Test

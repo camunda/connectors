@@ -207,13 +207,16 @@ class PagerDutyTests {
     model = apply(model, list, "list");
     model = apply(model, update, "update");
 
-    // Process variables named like the empty filters and fields must not be sent.
+    // Process variables named like the empty filters and fields, the URL and the inline
+    // authentication must not be sent or fail the request.
     var test =
         run(
             model,
             Map.of(
                 "serviceId",
                 SERVICE_ID,
+                "authentication",
+                "not an authentication object",
                 "teamIds",
                 List.of("PLEAKED"),
                 "limit",

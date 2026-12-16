@@ -452,6 +452,19 @@ public class GenerateElementTemplate {
       }
       return null;
     }
+    if (id.equals(operation + "_$path")) {
+      // An incident number from a FEEL expression is a number, and FEEL cannot add a number to a
+      // string, so the path converts the ID.
+      String value = String.valueOf(property.getValue());
+      boolean hasId = value.contains("+id");
+      if (hasId
+          ? value.indexOf("+id") != value.lastIndexOf("+id")
+          : !"=\"/incidents\"".equals(value)) {
+        throw new IllegalStateException(
+            "The OpenAPI generator's path for " + operation + " changed: " + value);
+      }
+      return property.toBuilder().value(value.replace("+id", "+string(id)")).build();
+    }
     if (id.equals(operation + "_path_id")) {
       return property.toBuilder()
           .label("Incident ID")
@@ -535,6 +548,16 @@ public class GenerateElementTemplate {
             .group("authentication")
             .binding(new ZeebeInput("region"))
             .condition(NO_CREDENTIAL)
+            .build());
+    // With a credential, the inline authentication is not used, but the REST connector still reads
+    // it. Map it to null, so a process variable of that name cannot fail the request.
+    properties.add(
+        HiddenProperty.builder()
+            .id("authenticationWithCredential")
+            .group("authentication")
+            .value("=null")
+            .binding(new ZeebeInput("authentication"))
+            .condition(CREDENTIAL_CHOSEN)
             .build());
     // The REST connector's own credential input wins over the PagerDuty credential and the inline
     // key. Map it to null, so a process variable of that name cannot send another credential.

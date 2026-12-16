@@ -215,6 +215,21 @@
       ]
     },
     {
+      "id" : "authenticationWithCredential",
+      "value" : "=null",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
       "id" : "authenticationConfiguration",
       "value" : "=null",
       "group" : "authentication",
@@ -297,7 +312,7 @@
     },
     {
       "id" : "getIncident_$path",
-      "value" : "=\"/incidents/\"+id",
+      "value" : "=\"/incidents/\"+string(id)",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -353,7 +368,7 @@
     },
     {
       "id" : "updateIncident_$path",
-      "value" : "=\"/incidents/\"+id",
+      "value" : "=\"/incidents/\"+string(id)",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -409,7 +424,7 @@
     },
     {
       "id" : "createIncidentNote_$path",
-      "value" : "=\"/incidents/\"+id+\"/notes\"",
+      "value" : "=\"/incidents/\"+string(id)+\"/notes\"",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -465,7 +480,7 @@
     },
     {
       "id" : "createIncidentResponderRequest_$path",
-      "value" : "=\"/incidents/\"+id+\"/responder_requests\"",
+      "value" : "=\"/incidents/\"+string(id)+\"/responder_requests\"",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -521,7 +536,7 @@
     },
     {
       "id" : "createIncidentStatusUpdate_$path",
-      "value" : "=\"/incidents/\"+id+\"/status_updates\"",
+      "value" : "=\"/incidents/\"+string(id)+\"/status_updates\"",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
