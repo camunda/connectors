@@ -26,14 +26,9 @@ import java.net.URI;
  * <p>Checks the Spring Boot Actuator readiness endpoint and exits with code 0 on success (HTTP 200)
  * or code 1 on failure.
  *
- * <p>The health check URL can be configured via environment variables:
- *
- * <ul>
- *   <li>{@code HEALTHCHECK_URL} — full URL override; if set, all other variables are ignored
- *   <li>{@code MANAGEMENT_SERVER_PORT} — if set, takes precedence over {@code SERVER_PORT}
- *   <li>{@code SERVER_PORT} — defaults to {@code 8080}
- *   <li>{@code MANAGEMENT_SERVER_BASE_PATH} — defaults to {@code /actuator}
- * </ul>
+ * <p>Set {@code HEALTHCHECK_URL} to the full readiness URL when changing the port or base path.
+ * This standalone command does not load Spring configuration. If the variable is unset or blank, it
+ * checks {@code http://localhost:8080/actuator/health/readiness}.
  */
 public class HealthCheckCommand {
 
