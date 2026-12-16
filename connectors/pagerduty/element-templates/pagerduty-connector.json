@@ -799,7 +799,7 @@
         "equals" : "createIncident",
         "type" : "simple"
       },
-      "tooltip" : "Optional ID of a priority, such as P1, if the account has priorities enabled.",
+      "tooltip" : "Optional ID of a priority, if the account has priorities enabled. Enter the ID, such as P53ZZH5, not the priority name, such as P1.",
       "placeholder" : "P53ZZH5",
       "type" : "String"
     },
@@ -1341,7 +1341,7 @@
         "equals" : "listOnCalls",
         "type" : "simple"
       },
-      "tooltip" : "Optional start of the time range. Defaults to now: leave Since and Until empty to find who is on call now. An ISO 8601 date and time, such as 2026-12-01T09:00:00Z.",
+      "tooltip" : "Optional start of the time range. Defaults to now: leave Since and Until empty to find who is on call now. For a time in the future, also set Until. An ISO 8601 date and time, such as 2026-12-01T09:00:00Z.",
       "placeholder" : "2026-12-01T09:00:00Z",
       "type" : "String"
     },
@@ -1360,7 +1360,7 @@
         "equals" : "listOnCalls",
         "type" : "simple"
       },
-      "tooltip" : "Optional end of the time range. Defaults to now. An ISO 8601 date and time, such as 2026-12-01T09:00:00Z.",
+      "tooltip" : "Optional end of the time range. Defaults to now, so set it whenever Since is in the future: PagerDuty rejects an Until before Since. An ISO 8601 date and time, such as 2026-12-01T09:00:00Z.",
       "placeholder" : "2026-12-01T09:00:00Z",
       "type" : "String"
     },
@@ -1378,7 +1378,7 @@
         "equals" : "listOnCalls",
         "type" : "simple"
       },
-      "tooltip" : "Yes returns only the earliest on-call of each user for each escalation policy and level, for example the next shift.",
+      "tooltip" : "Yes returns only the earliest on-call of each user for each escalation policy and level in the time range.",
       "type" : "Dropdown",
       "choices" : [
         {

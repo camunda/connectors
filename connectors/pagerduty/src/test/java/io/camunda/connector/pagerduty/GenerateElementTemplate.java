@@ -682,7 +682,8 @@ public class GenerateElementTemplate {
                 CREATE_INCIDENT,
                 "priorityId",
                 "Priority ID",
-                "Optional ID of a priority, such as P1, if the account has priorities enabled.")
+                "Optional ID of a priority, if the account has priorities enabled. Enter the ID,"
+                    + " such as P53ZZH5, not the priority name, such as P1.")
             .placeholder("P53ZZH5")
             .build());
     properties.add(
@@ -889,10 +890,14 @@ public class GenerateElementTemplate {
             "since",
             "Since",
             "Optional start of the time range. Defaults to now: leave Since and Until empty to"
-                + " find who is on call now."));
+                + " find who is on call now. For a time in the future, also set Until."));
     properties.add(
         dateTime(
-            LIST_ON_CALLS, "until", "Until", "Optional end of the time range. Defaults to now."));
+            LIST_ON_CALLS,
+            "until",
+            "Until",
+            "Optional end of the time range. Defaults to now, so set it whenever Since is in the"
+                + " future: PagerDuty rejects an Until before Since."));
     properties.add(
         DropdownProperty.builder()
             .choices(List.of(new DropdownChoice("No", "false"), new DropdownChoice("Yes", "true")))
@@ -900,7 +905,7 @@ public class GenerateElementTemplate {
             .label("Earliest only")
             .tooltip(
                 "Yes returns only the earliest on-call of each user for each escalation policy"
-                    + " and level, for example the next shift.")
+                    + " and level in the time range.")
             .value("false")
             .group("parameters")
             .binding(new ZeebeInput("earliest"))
