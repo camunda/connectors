@@ -104,7 +104,7 @@ limitations under the License.</license.inlineheader>
     <version.jsonassert>1.5.3</version.jsonassert>
     <version.greenmail>2.1.18</version.greenmail>
     <version.xmlunit>2.14.0</version.xmlunit>
-    <version.json>20260814</version.json>
+    <version.json>20261213</version.json>
     <version.failsafe>3.3.2</version.failsafe>
     <version.hamcrest>3.0</version.hamcrest>
 
@@ -211,9 +211,9 @@ limitations under the License.</license.inlineheader>
     <version.auth0.jwt>4.6.2</version.auth0.jwt>
     <version.auth0.jwks>0.24.2</version.auth0.jwks>
 
-    <version.langchain4j>1.24.1</version.langchain4j>
+    <version.langchain4j>1.25.0</version.langchain4j>
     <!-- community releases are built against one core release: keep the prefix equal to version.langchain4j -->
-    <version.langchain4j-community>1.24.1-beta34</version.langchain4j-community>
+    <version.langchain4j-community>1.25.0-beta35</version.langchain4j-community>
     <version.mcp-sdk>2.2.1</version.mcp-sdk>
     <version.elasticsearch-java>8.19.26</version.elasticsearch-java>
     <version.elasticsearch-rest-client>8.19.26</version.elasticsearch-rest-client>
@@ -256,7 +256,7 @@ limitations under the License.</license.inlineheader>
     <!-- CVE-2026-145564 / GHSA-vxq2-2gjm-4369: classgraph transitive override (via the Kafka
          connector's kafka-json-schema-provider -> mbknor-jackson-jsonschema-java8, which pins 4.8.138)
          Ref: https://github.com/classgraph/classgraph/security/advisories/GHSA-vxq2-2gjm-4369 -->
-    <version.classgraph>4.8.201</version.classgraph>
+    <version.classgraph>6.0.3</version.classgraph>
   </properties>
 
   <dependencyManagement>
