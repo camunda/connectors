@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.embeddingstore;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -21,6 +22,9 @@ import io.camunda.connector.model.embedding.vector.store.AzureAiSearchVectorStor
 import io.camunda.connector.model.embedding.vector.store.AzureAuthentication;
 import io.camunda.connector.model.operation.EmbedDocumentOperation;
 import io.camunda.connector.model.operation.RetrieveDocumentOperation;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -77,6 +81,36 @@ class AzureVectorStoreFactoryProxyTest {
                   EmbeddingSearchRequest.builder()
                       .queryEmbedding(Embedding.from(new float[] {0.1f, 0.2f, 0.3f}))
                       .build()));
+    }
+  }
+
+  @Test
+  void sendsTheConnectorProxyCredentialsWithAiSearchRequests() throws Exception {
+    try (var proxy = new FakeProxyServer("proxy-user", "proxy-password", "")) {
+      final var store =
+          new AzureVectorStoreFactory(proxy.toProxyConfiguration())
+              .createAiSearchVectorStore(
+                  AI_SEARCH_VECTOR_STORE, model, mock(RetrieveDocumentOperation.class));
+
+      proxy.assertRoutes(
+          "CONNECT " + AI_SEARCH_HOST + ":443",
+          () ->
+              store.search(
+                  EmbeddingSearchRequest.builder()
+                      .queryEmbedding(Embedding.from(new float[] {0.1f, 0.2f, 0.3f}))
+                      .build()));
+
+      // the fake proxy answers 407 to a request without the header; wait for the authenticated one
+      final var deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+      while (proxy.lastProxyAuthorizationHeader() == null && System.nanoTime() < deadline) {
+        Thread.sleep(10);
+      }
+      assertThat(proxy.lastProxyAuthorizationHeader())
+          .isEqualTo(
+              "Basic "
+                  + Base64.getEncoder()
+                      .encodeToString(
+                          "proxy-user:proxy-password".getBytes(StandardCharsets.UTF_8)));
     }
   }
 
