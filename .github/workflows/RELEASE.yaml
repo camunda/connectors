@@ -283,6 +283,7 @@ jobs:
     name: Run E2E tests
     if: ${{ !inputs.skip-e2e-tests }}
     permissions:
+      actions: read
       contents: read
       checks: write
       id-token: write

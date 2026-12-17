@@ -567,10 +567,10 @@ jobs:
       && (needs.build.result == 'failure' || needs.test.result == 'failure')
       && (inputs.branch == 'main' || startsWith(inputs.branch, 'stable/'))
     runs-on: ubuntu-latest
+    # Must stay within what every caller grants (NIGHTLY_E2E.yml, RELEASE.yaml).
     permissions:
       actions: read
       contents: read
-      pull-requests: read
     outputs:
       should-retry: ${{ steps.detect.outputs.should-retry }}
     steps:

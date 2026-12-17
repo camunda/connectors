@@ -72,10 +72,10 @@ jobs:
           vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
           vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
-      # Notification jobs stayed quiet on the promise of a retry; if it could not be dispatched,
-      # say so here. !cancelled() replaces the implicit success() that a failed step would skip.
+      # Notification jobs stayed quiet on the promise of a retry; if any step here failed
+      # (checkout, detection or dispatch), no retry is coming, so say so.
       - name: Alert that the retry could not be dispatched
-        if: ${{ !cancelled() && inputs.alert-on-dispatch-failure && steps.rerun.outcome == 'failure' }}
+        if: failure() && inputs.alert-on-dispatch-failure
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           errors: true
