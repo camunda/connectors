@@ -53,16 +53,15 @@ public record ConnectorOperations(Object connector, Map<String, OperationInvoker
 
   private static OperationDescriptor map(Method method) {
     Operation operationAnnotation = method.getAnnotation(Operation.class);
-    String operationId = operationAnnotation.id();
-    if (operationId == null || operationId.isEmpty()) {
+    if (operationAnnotation.id().isBlank() && operationAnnotation.value().isBlank()) {
       throw new IllegalArgumentException(
           "Operation method "
               + method.getName()
-              + " must have a non-empty id specified in the @Operation annotation");
+              + " must have a non-blank id or value specified in the @Operation annotation");
     }
     List<ParameterDescriptor> parameters =
         Arrays.stream(method.getParameters()).map(ConnectorOperations::map).toList();
-    return new OperationDescriptor(operationId, method, parameters);
+    return new OperationDescriptor(getOperationId(operationAnnotation), method, parameters);
   }
 
   private static ParameterDescriptor map(Parameter parameter) {
