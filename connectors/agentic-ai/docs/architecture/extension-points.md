@@ -430,7 +430,7 @@ module of the AI Agent is a small example.
    invalidates the prompt cache of the provider and shows the model a different set of tools.
    A tool with a document parameter, or one that returns the effect `AddDocumentContent` or `SelectResponseDocument`,
    must not be enabled for an agent instance without the `documents` feature: the job fails, for a tool with a document
-   parameter with `DOCUMENT_PARAMETER_NOT_SUPPORTED`. Read `context.tracksDocuments()` in `isEnabled`.
+   parameter with `DOCUMENT_PARAMETER_NOT_SUPPORTED`. Read `context.supports(AgentFeatures.DOCUMENTS)` in `isEnabled`.
    A document in the content of a result works for every agent instance.
 5. Register the tool as a Spring bean of type `RuntimeTool`. `RuntimeTools` rejects blank and duplicate names and
    definitions that do not declare the kind `RUNTIME` at startup. The `runtimeTools` feature only decides whether the tools are

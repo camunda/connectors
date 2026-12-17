@@ -12,6 +12,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolCall;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolContext;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolException;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
+import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
@@ -62,7 +63,7 @@ public final class SaveNoteTool implements RuntimeTool {
 
   @Override
   public boolean isEnabled(RuntimeToolContext context) {
-    return context.tracksDocuments();
+    return context.supports(AgentFeatures.DOCUMENTS);
   }
 
   @Override

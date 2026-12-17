@@ -56,6 +56,16 @@ A narrow member is added when a tool needs one; it does not break tools.
 The tools are offered with the agent as it is at the start of the job, and each round of local tool calls is executed
 with the agent of that round, so the documents that an earlier round returned are known.
 
+### D5: The features are the one gate
+
+A tool reads a feature of the agent instance with `supports(String)`, such as `supports(AgentFeatures.DOCUMENTS)` for a
+tool that takes or returns documents. The context has no shorthand for one feature: `tracksDocuments()` is removed from
+the context and from `AgentContext`, which amends [ADR 021](021-document-handling-per-agent-instance.md). Gates of
+other kinds can be added to the context later and are read the same way.
+
+The harness decides whether the agent offers runtime tools at all, with the `runtimeTools` feature, before it asks a
+tool. `RuntimeTool#isEnabled` decides for one tool, such as by a feature or by the process definition of the job.
+
 ## Consequences
 
 * A tool cannot read the stored messages through the members of the context.

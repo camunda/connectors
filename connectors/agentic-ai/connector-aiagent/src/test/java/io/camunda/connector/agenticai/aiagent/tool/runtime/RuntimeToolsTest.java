@@ -91,7 +91,7 @@ class RuntimeToolsTest {
                 }
                 return RuntimeToolResult.success("Saved note: " + text);
               })
-          .enabledWhen(RuntimeToolContext::tracksDocuments);
+          .enabledWhen(context -> context.supports(AgentFeatures.DOCUMENTS));
 
   private final RuntimeTools tools = toolsOf(NOTE_TOOL);
 
@@ -188,7 +188,7 @@ class RuntimeToolsTest {
     final var uploading =
         toolsOf(
             StubRuntimeTool.of(UPLOAD, (context, call) -> RuntimeToolResult.success("ok"))
-                .enabledWhen(context -> context.tracksDocuments()));
+                .enabledWhen(context -> context.supports(AgentFeatures.DOCUMENTS)));
 
     assertThat(uploading.enabledDefinitions(EXECUTION, UNTRACKED)).isEmpty();
     assertThat(names(uploading.enabledDefinitions(EXECUTION, NEW_INSTANCE)))

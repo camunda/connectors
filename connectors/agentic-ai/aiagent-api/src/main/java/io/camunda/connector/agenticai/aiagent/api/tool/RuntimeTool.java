@@ -68,9 +68,9 @@ public interface RuntimeTool {
    *
    * <p>A tool that takes a document (a document parameter) or returns the effect {@link
    * ToolCallEffect.AddDocumentContent} or {@link ToolCallEffect.SelectResponseDocument} must not be
-   * enabled for an agent instance that does not track its documents (check {@link
-   * RuntimeToolContext#tracksDocuments()}). Otherwise the job fails, for a tool with a document
-   * parameter with the error code {@code DOCUMENT_PARAMETER_NOT_SUPPORTED}.
+   * enabled for an agent instance that does not track its documents (check {@code
+   * context.supports(AgentFeatures.DOCUMENTS)}). Otherwise the job fails, for a tool with a
+   * document parameter with the error code {@code DOCUMENT_PARAMETER_NOT_SUPPORTED}.
    */
   default boolean isEnabled(RuntimeToolContext context) {
     return true;

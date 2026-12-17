@@ -48,11 +48,6 @@ final class RuntimeToolContextImpl implements RuntimeToolContext {
   }
 
   @Override
-  public boolean tracksDocuments() {
-    return agentContext.tracksDocuments();
-  }
-
-  @Override
   public Optional<Document> document(AgentDocumentId id) {
     return new DocumentRestorer(executionContext.documentFactory())
         .restore(agentContext.documents(), id);

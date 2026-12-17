@@ -339,8 +339,7 @@ builder.
 - To add a tool of your own, implement `RuntimeTool` (`definition`, `isEnabled(RuntimeToolContext)`,
   `call(RuntimeToolContext, RuntimeToolCall)`) and expose it as a Spring bean (see
   [Add a runtime tool](architecture/extension-points.md#add-a-runtime-tool)). The `RuntimeToolContext` holds the job
-  (`jobContext()`), the agent instance key (`agentInstanceKey()`), the features of the instance (`supports(String)`,
-  `tracksDocuments()`), the `Document` of the connector SDK for a document the agent knows when the batch of calls starts
+  (`jobContext()`), the agent instance key (`agentInstanceKey()`), the features of the instance (`supports(String)`), the `Document` of the connector SDK for a document the agent knows when the batch of calls starts
   (`document(AgentDocumentId)`) and the document factory of the job (`documentFactory()`), see
   [ADR 027](adr/027-runtime-tool-context.md). A tool can return documents in its result, which the agent
   registers after all calls of the message ran. Use a vendor-specific name prefix. `RuntimeToolResult` is sealed (`Success` and `Error`); a `Success` can

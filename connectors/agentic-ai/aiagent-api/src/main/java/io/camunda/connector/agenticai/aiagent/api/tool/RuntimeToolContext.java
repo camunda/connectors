@@ -33,15 +33,12 @@ public interface RuntimeToolContext {
   /** The key of the agent instance, empty before the engine created it. */
   Optional<AgentInstanceKey> agentInstanceKey();
 
-  /** Whether the agent instance was created with the feature, see {@link AgentFeatures}. */
-  boolean supports(String feature);
-
   /**
-   * Whether the agent instance tracks its documents (the documents feature). A tool that takes a
-   * document or returns a document effect must be enabled only when this is true, see {@link
-   * RuntimeTool#isEnabled}.
+   * Whether the agent instance was created with the feature, see {@link AgentFeatures}. A tool that
+   * takes a document or returns a document effect must be enabled only when the agent instance
+   * supports {@link AgentFeatures#DOCUMENTS}, see {@link RuntimeTool#isEnabled}.
    */
-  boolean tracksDocuments();
+  boolean supports(String feature);
 
   /**
    * The document with this id, such as the value of a document parameter of the call. A result can
