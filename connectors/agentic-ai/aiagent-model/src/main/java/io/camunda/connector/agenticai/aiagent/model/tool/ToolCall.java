@@ -26,7 +26,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>{@code rejection} is the error text that is the tool call result of a call that must not be
  * carried out, such as the call of a tool that does not exist. It is written to JSON only when set.
- * Both are set once, when the agent admits the call.
+ * The agent sets both when it admits the call. A {@code ChatModel} can set the rejection of a call
+ * before that, when the arguments of the call are text that is not a JSON object. The admission
+ * keeps that rejection for a tool that is offered, and replaces it with the rejection for a missing
+ * tool for a tool that is not offered.
  */
 @AgenticAiRecord
 @JsonDeserialize(builder = ToolCall.ToolCallJacksonProxyBuilder.class)

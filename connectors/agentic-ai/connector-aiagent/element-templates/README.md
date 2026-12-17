@@ -14,7 +14,7 @@ Pick the row with the highest minimum Camunda version that is not higher than th
 run. A template also works on later Camunda minor versions: the `engines.camunda` field `^8.9` means
 "Camunda 8.9 or later".
 
-For example, on Camunda 8.9 use the AI Agent Task (v1) template version `7`. On Camunda 8.10 use the
+For example, on Camunda 8.9 use the AI Agent Task (v1) template version `8`. On Camunda 8.10 use the
 AI Agent Task (v2) template version `1`. The AI Agent Task (v1) template version `13` also runs on
 Camunda 8.10, but it is deprecated.
 
@@ -34,7 +34,7 @@ Camunda 8.10, AI Agent Task (v1) is deprecated in favor of (v2).
 | AI Agent Task (v2)             | 8.11 | 6  | [`agenticai-ai-agent-task.v2.json`](./agenticai-ai-agent-task.v2.json) |
 | AI Agent Task (v2)             | 8.10 | 1  | [`versioned/agenticai-ai-agent-task.v2-1.json`](./versioned/agenticai-ai-agent-task.v2-1.json) |
 | AI Agent Task (v1, deprecated) | 8.10 | 13 | [`agenticai-aiagent-outbound-connector.json`](./agenticai-aiagent-outbound-connector.json) |
-| AI Agent Task (v1)             | 8.9  | 7  | [`versioned/agenticai-aiagent-outbound-connector-7.json`](./versioned/agenticai-aiagent-outbound-connector-7.json) |
+| AI Agent Task (v1)             | 8.9  | 8  | [`versioned/agenticai-aiagent-outbound-connector-8.json`](./versioned/agenticai-aiagent-outbound-connector-8.json) |
 | AI Agent Task (v1)             | 8.8  | 5  | [`versioned/agenticai-aiagent-outbound-connector-5.json`](./versioned/agenticai-aiagent-outbound-connector-5.json) |
 
 ### AI Agent Sub-process
@@ -49,7 +49,7 @@ deprecated in favor of (v2).
 | AI Agent Sub-process (v2)             | 8.11 | 6  | [`agenticai-ai-agent-subprocess.v2.json`](./agenticai-ai-agent-subprocess.v2.json) |
 | AI Agent Sub-process (v2)             | 8.10 | 1  | [`versioned/agenticai-ai-agent-subprocess.v2-1.json`](./versioned/agenticai-ai-agent-subprocess.v2-1.json) |
 | AI Agent Sub-process (v1, deprecated) | 8.10 | 13 | [`agenticai-aiagent-job-worker.json`](./agenticai-aiagent-job-worker.json) |
-| AI Agent Sub-process (v1)             | 8.9  | 7  | [`versioned/agenticai-aiagent-job-worker-7.json`](./versioned/agenticai-aiagent-job-worker-7.json) |
+| AI Agent Sub-process (v1)             | 8.9  | 8  | [`versioned/agenticai-aiagent-job-worker-8.json`](./versioned/agenticai-aiagent-job-worker-8.json) |
 | AI Agent Sub-process (v1)             | 8.8  | 5  | [`versioned/agenticai-aiagent-job-worker-5.json`](./versioned/agenticai-aiagent-job-worker-5.json) |
 
 ### Provider selection in v2 templates

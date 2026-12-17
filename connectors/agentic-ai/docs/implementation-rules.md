@@ -73,6 +73,7 @@ location that the change must reach:
   change alters the domain message or content model. `LangChain4JBridgeTest` covers the bridge.
 - **Running process instances:** instances that started on an earlier connector version, and process
   instance migration. See [domain rule 1](#domain-rules).
+- **Backport targets:** the branches that the change goes to by backport. See [Backports](#backports).
 
 The plan or the PR description names each location that the requirement reaches. It lists the other
 locations as not affected in one line, with a reason only where it is not obvious. Do not extend the
@@ -107,15 +108,60 @@ The existing owner is the class that already holds the responsibility.
 
 ## Surgical changes
 
-Change only what the issue or the request needs. Clean up only your own changes.
+Change only what the issue or the request needs. Clean up only your own changes and the classes that
+the change already edits.
 
-- Do not improve adjacent code, comments or formatting. A small correction (a typo, a stale name, a
-  wrong sentence) in a file that the change already edits is allowed.
-- Do not refactor code that works. Ask the user before each refactor, also a small one.
+- A cleanup is a fix that the issue or the request does not need: a fix of the Javadoc, the comments,
+  or code that breaks the rules in this document. A cleanup is optional. Make it only in a class that
+  the change already edits. A code fix needs tests that cover the changed lines and pass before and
+  after the fix. It keeps the behavior and the public signatures. Put the cleanup in a separate
+  commit.
+- A PR whose change lands on a `stable/*` branch can include a cleanup of Javadoc and comments, but no
+  cleanup of code. This applies to a PR against a `stable/*` branch, and to a PR against `main` that
+  has a [backport target](#backports), because the backport applies the whole PR to each target. The
+  backport PR itself adds no cleanup.
+- Do not improve code, comments or formatting in other classes. A small correction (a typo, a stale
+  name, a wrong sentence) in a file that the change already edits is allowed.
+- Do not refactor code that works. Ask the user before each refactor, also a small one. Only a cleanup
+  that adds a type, moves a method to another class or changes a public signature is a refactor.
 - Tell about dead code that is not related to your change. Do not remove it unless you get a request.
 - Remove the variables and functions that your change made unused.
 - When the change leaves related code redundant or inconsistent, name it in the plan or the PR description
   with the risk of keeping it and the risk of changing it, and ask the user.
+
+## Backports
+
+A backport target is a branch that a PR against `main` goes to by backport: each `stable/*` branch
+that the plan, the issue or the PR description names, and the branch of each label that starts with
+`backport`, for example `backport stable/8.10` or `backport release-8.10.1`. Decide the `stable/*`
+targets in the plan, before the first push, and name them in the plan and in the PR description. The
+rules for a backported PR apply as soon as the PR has a target, also before it has the label: the
+change is [compatible with each target](#domain-rules), and its cleanup is limited by
+[Surgical changes](#surgical-changes). Add a `backport stable/X.Y` label for each `stable/*` target.
+
+- A `stable/X.Y` branch is unreleased from its cut until the X.Y.0 release. The latest released
+  `stable/*` branch is the [baseline](#domain-rules) for a change on `main`. A backported change is
+  also checked against each backport target.
+- Target only a `stable/*` branch that has the behavior that the fix corrects. A fix to something that
+  `main` added since the baseline targets only an unreleased `stable/*` branch that has it.
+- Of these branches, target the latest released `stable/*` branch, and the unreleased one when it
+  exists. Add an older branch only when the issue or the user asks for it. This module exists on
+  `stable/8.8` and later.
+- A feature targets an unreleased `stable/*` branch only when it must ship in its X.Y.0 release. A
+  feature for a released `stable/*` branch is an exception: add it only when the issue or the user asks
+  for it, and backport it with the label like any other change.
+- A test, CI or refactor change targets the branches of the backported change that needs it to apply
+  or to pass. Otherwise, refactors, tests and CI changes have no backport target.
+- Dependency updates have no backport target. Renovate opens its own PRs for each `stable/*` branch.
+- Add the label before the merge. After the merge, add the label and comment `/backport`. The
+  backport action (`korthout/backport-action`) then opens a backport PR for each label. For
+  `backport release-X.Y.Z` labels, see the [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md).
+- A backport PR contains only the change from `main`, and what the resolution of a cherry-pick
+  conflict needs. It has no cleanup or other change of its own. The AI review bot does not review
+  backport PRs, because they apply changes that were reviewed on `main`.
+- When the cherry-pick conflicts, the backport action opens the backport PR as a draft. Resolve it with
+  the `fix-backports` skill. When the fix needs a different approach on a branch, open a separate PR
+  against that `stable/*` branch and add no label for that branch.
 
 ## Names
 
@@ -145,6 +191,21 @@ effects. A good name does not replace a Javadoc that the rules below require.
 - Do not use the internals or the decision history of a different package or module to justify a
   precondition. When a reader must read a caller across that boundary to understand a precondition,
   document the coupling in an ADR or a reference doc, not in the Javadoc.
+- A Javadoc does not name the callers or the consumers of its code, or where other code stores or
+  uses the result. Examples: "used by", "shared by", "called after", "the AWS AgentCore blob".
+  Callers change without a change to the contract. A class of one provider can name its own provider.
+- As an exception to the rule above, the Javadoc of an extension point (an SPI in `aiagent-api` or a
+  bean that extension developers can replace) can state when the agent calls a method, for which
+  agent instances, and in which order relative to the other methods of the same extension point. An
+  implementation must follow these triggers, so they are part of the contract.
+- As a further exception to the rule on callers and consumers, a Javadoc can name the situation that
+  the code serves, the BPMN behavior that it enables, facts of an external API as examples, a sibling
+  type that it must stay aligned with, and the earlier connector version whose stored data the code
+  reads. Examples: "so that a BPMN error boundary event can read it", "for example Anthropic's
+  `pause_turn`", "state written by Camunda 8.9".
+- When a claim holds only on some paths, state the contract that holds on all paths, for example
+  "any value", instead of a list of the paths. This does not remove the exceptions: name each
+  exception and the input that causes it.
 - A Javadoc describes the code as it is. It does not tell about a change or an intent. Do not write
   a sentence that tells about a change, for example with "now", "no longer", "the new behavior",
   "previously", "replaces", "after this change", "for the time being" or "until". Judge the sentence,
@@ -159,8 +220,9 @@ effects. A good name does not replace a Javadoc that the rules below require.
   affected Javadoc (including the method and its class) and current-state reference documentation that
   names the method. This also applies to a later commit in the same PR. Merged ADRs and historical
   migration entries retain their historical descriptions.
-- In a review, flag a Javadoc or comment that tells about a change, that claims behavior that the code
-  does not have, or that does not agree with the code or the docs.
+- In a review, flag a Javadoc or comment that tells about a change, that breaks the rule on callers
+  and consumers with its exceptions above, that claims behavior that the code does not have, or that
+  does not agree with the code or the docs.
 
 ## Domain rules
 
@@ -172,8 +234,8 @@ that caused it.
    when nobody sets it. The baseline:
    - On `main`: the latest minor release, for example 8.10 while `main` develops 8.11. What is new on
      `main` since then, including alpha releases, may still change.
-   - On a backport: each `stable/*` branch the fix reaches. A process on 8.10 keeps its behavior after
-     the backport to `stable/8.10`, unless that behavior is the bug the fix corrects.
+   - On a backport: each [backport target](#backports) of the fix. A process on 8.10 keeps its
+     behavior after the backport to `stable/8.10`, unless that behavior is the bug the fix corrects.
 
    A breaking change breaks something that the baseline has. What `main` added since the baseline, also in an alpha
    release, is not in the baseline: a change to it is not a breaking change and needs no entry in
@@ -256,8 +318,9 @@ that caused it.
 ## Code design
 
 Make new code agree with the [target architecture](target-architecture.md). These rules are not from
-past findings. They and the target apply to new code. Existing code moves to them only in dedicated issues,
-never as a side effect of a different change.
+past findings. They and the target apply to new code. Existing code moves to them in dedicated issues,
+or as cleanup in a class that a change already edits, by the rules of
+[Surgical changes](#surgical-changes).
 
 Write code in a functional style. A function gets its inputs as arguments and gives its result as the
 return value. Values are immutable. A sealed type shows each possible outcome, so the caller must

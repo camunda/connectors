@@ -32,6 +32,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
 | [Tool call error flag](#tool-call-error-flag) | Processes on the Anthropic provider whose model reads a rejected call, a runtime tool error or a flagged process tool result |
 | [Runtime tools and tool names](#runtime-tools-and-tool-names)                | Processes with a tool element named like a runtime tool        |
+| [Tool call argument check](#tool-call-argument-check)                        | Processes whose tools receive arguments that break their input schema |
 | [Model classes](#model-classes)                                              | Code that constructs or pattern-matches the model records (`AgentContext`, `ToolCall`), switches over `Content` |
 | [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks, output mappings that set `toolCallError` |
 | [V1 provider configuration](#v1-provider-configuration) | Runtimes that set the switch `rewrite-v1-provider-config-to-v2`, and custom LangChain4j factories |
@@ -355,6 +356,29 @@ builder.
 - The tool list of the `CONFIGURATION` agent instance history item holds the process tools and the enabled runtime
   tools.
 
+### Tool call argument check
+
+The agent checks the arguments of each tool call against the input schema of the tool, for tools of the process,
+runtime tools and gateway tools (MCP, A2A), also in agent instances that started before the upgrade. A `fromAi` schema is
+enforced in full, including `required`, `enum`, `pattern` and `minimum`. A call that breaks the schema is rejected, the
+model reads the rejection as the result of the call and can call the tool again, and the tool does not run. A `fromAi`
+parameter without a type has the type `string`, so a number or a boolean for it is rejected. A `null` for an optional
+parameter passes, a number with a zero fraction passes an integer schema, and `format` is not checked.
+
+When the model calls a tool whose input schema does not compile, such as a schema with an invalid `pattern`, a `$ref`
+to a resource outside the schema or an unknown `$schema`, the job fails with `TOOL_INPUT_SCHEMA_INVALID`.
+
+Migration: fix the schema of the tool (the `fromAi` definition, the MCP server or the runtime tool). Running instances
+keep the tool definitions stored in their agent context, so a fixed schema reaches them only through a process instance
+migration (process tool); for a gateway tool schema that does not compile, the way out is to turn the check off. To turn
+the check off for a runtime, set `camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false`; the
+runtime then logs a warning at startup.
+
+A call whose arguments the model sent as text that is not one JSON object is also rejected, in every agent instance. This
+includes text that earlier versions accepted: an array with one object, and text after the object. The call does not
+run, and the model reads the rejection as the result of the call. This rejection is not part of the check above, so the
+property does not turn it off.
+
 ### Model classes
 
 - `AgentExecutionContext` has the method `newInstanceFeatures()`: the agent instance features that a new agent instance
@@ -384,7 +408,8 @@ builder.
   by default, and `rejection`, an optional error text, none by default; the canonical constructor has the six components
   `id`, `name`, `arguments`, `metadata`, `kind` and `rejection`) and `ToolDefinition` (`kind`, `PROCESS` by default; a
   runtime tool declares `RUNTIME`, for example with `ToolDefinition.runtime(...)`). The agent sets the kind and the
-  rejection of the tool calls of an assistant message once, when it receives the message. `ToolCall.resultSource()`
+  rejection of the tool calls of an assistant message once, when it receives the message. A chat model can set the
+  rejection of a call before, for arguments that are not a JSON object, and the agent keeps it for an offered tool. `ToolCall.resultSource()`
   (`PROCESS`, `RUNTIME` or `REJECTED`) and `ToolCall.isLocal()` derive who produces the tool call result; neither is
   written to JSON.
 - For an agent instance with the `documents` feature, documents reach a chat model provider differently. A user prompt

@@ -184,10 +184,9 @@ public class BedrockConverseContentConverter {
 
   /**
    * Derives Bedrock's {@code DocumentBlock.name} by hashing the legacy id of the document:
-   * deterministic (same document -> same name across requests, or prompt caching silently never
-   * hits) and always within Bedrock's charset, regardless of what the underlying id contains. The
-   * name does not change with the agent instance, so it stays the same for the instances that
-   * existed before.
+   * deterministic (same document -> same name across requests and agent instances, or prompt
+   * caching silently never hits) and always within Bedrock's charset, regardless of what the
+   * underlying id contains.
    */
   private static String bedrockDocumentName(Document document) {
     return "doc-" + sha256Prefix(legacyDocumentId(document), 40);
@@ -227,13 +226,13 @@ public class BedrockConverseContentConverter {
   }
 
   /**
-   * Reconstructs the native {@code reasoningContent} block from a {@link ReasoningContent}. The
-   * human-readable reasoning text is lifted out of the payload's {@code reasoningText.text} into
-   * {@link ReasoningContent#text()} when a response is received, so it isn't persisted twice; here
-   * it is merged back into the payload before replay via {@link BedrockConverseSdkPojoCodec}, so
-   * the resulting block is byte-identical to the one originally returned by the API. This is
-   * mandatory, not optional: AWS requires the signature and all previous reasoning blocks to be
-   * included verbatim in subsequent Converse requests.
+   * Reconstructs the native {@code reasoningContent} block from a {@link ReasoningContent}: a
+   * non-null {@link ReasoningContent#text()} is written to the payload's {@code
+   * reasoningText.text}, and the payload is replayed via {@link BedrockConverseSdkPojoCodec}. For a
+   * payload whose {@code reasoningText.text} was lifted into {@link ReasoningContent#text()}, the
+   * resulting block is byte-identical to the one originally returned by the API. This is mandatory,
+   * not optional: AWS requires the signature and all previous reasoning blocks to be included
+   * verbatim in subsequent Converse requests.
    */
   private ContentBlock toReasoningContentBlock(ReasoningContent rc) {
     final Map<String, Object> payload = asPayloadMap(rc.payload(), "reasoning content");
@@ -275,11 +274,9 @@ public class BedrockConverseContentConverter {
   }
 
   /**
-   * Normalizes an arbitrary Java value (as produced by {@code Content.blocksOf}, i.e.
-   * already-deserialized JSON: maps, lists, strings, numbers, booleans, null, or an arbitrary POJO)
-   * into the AWS SDK's generic {@code Document} value tree, used by {@code
-   * ToolResultContentBlock.json}. See {@link BedrockConverseDocuments} for the conversion policy
-   * shared with the other Bedrock Converse converters.
+   * Normalizes an arbitrary Java value (already-deserialized JSON: maps, lists, strings, numbers,
+   * booleans, null, or an arbitrary POJO) into the AWS SDK's generic {@code Document} value tree.
+   * See {@link BedrockConverseDocuments} for the conversion policy.
    */
   private software.amazon.awssdk.core.document.Document toBedrockDocument(@Nullable Object value) {
     return BedrockConverseDocuments.toAwsDocument(value, objectMapper);
