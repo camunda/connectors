@@ -72,5 +72,5 @@ jobs:
       pull-requests: read
     uses: ./.github/workflows/RERUN_ON_RUNNER_SHUTDOWN.yml
     with:
-      alert-on-dispatch-failure: true
+      alert-on-dispatch-failure: ${{ github.event_name != 'pull_request' }}
     secrets: inherit
