@@ -184,6 +184,11 @@
     </dependency>
     <dependency>
       <groupId>com.azure</groupId>
+      <artifactId>azure-search-documents</artifactId>
+      <version>${version.azure-search-documents}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.azure</groupId>
       <artifactId>azure-core</artifactId>
     </dependency>
     <dependency>
@@ -299,15 +304,6 @@ See: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf
             </configuration>
           </execution>
         </executions>
-      </plugin>
-      <plugin>
-        <artifactId>maven-dependency-plugin</artifactId>
-        <configuration>
-          <!-- version comes from langchain4j-azure-ai-search -->
-          <ignoredUsedUndeclaredDependencies combine.children="append">
-            <dependency>com.azure:azure-search-documents</dependency>
-          </ignoredUsedUndeclaredDependencies>
-        </configuration>
       </plugin>
       <plugin>
         <groupId>io.camunda.connector</groupId>
