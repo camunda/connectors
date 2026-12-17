@@ -269,18 +269,12 @@ public class ChatModelHttpProxySupport {
               proxyDetails.host(),
               proxyDetails.port());
 
-          // Same timeouts as the SDK's own client: no connect, read or write timeout (OkHttp's
-          // default is 10 seconds each). The SDK sets HttpOptions.timeout as call timeout on top,
-          // which bounds the whole request, including connecting through the proxy.
           final var clientBuilder =
-              new OkHttpClient.Builder()
+              googleGenAiHttpClientBuilder()
                   .proxy(
                       new Proxy(
                           Proxy.Type.HTTP,
-                          new InetSocketAddress(proxyDetails.host(), proxyDetails.port())))
-                  .connectTimeout(Duration.ZERO)
-                  .readTimeout(Duration.ZERO)
-                  .writeTimeout(Duration.ZERO);
+                          new InetSocketAddress(proxyDetails.host(), proxyDetails.port())));
 
           if (proxyDetails.hasCredentials()) {
             clientBuilder.proxyAuthenticator(new OkHttpProxyAuthenticator(proxyDetails));
@@ -288,6 +282,20 @@ public class ChatModelHttpProxySupport {
 
           return clientBuilder.build();
         });
+  }
+
+  /**
+   * The base of every OkHttp client handed to the Google GenAI SDK: no redirects are followed, and
+   * the timeouts are the ones of the SDK's own client, i.e. no connect, read or write timeout
+   * (OkHttp's default is 10 seconds each). The SDK sets HttpOptions.timeout as call timeout on top,
+   * which bounds the whole request, including connecting through a proxy.
+   */
+  static OkHttpClient.Builder googleGenAiHttpClientBuilder() {
+    return new OkHttpClient.Builder()
+        .followRedirects(false)
+        .connectTimeout(Duration.ZERO)
+        .readTimeout(Duration.ZERO)
+        .writeTimeout(Duration.ZERO);
   }
 
   private static String defaultGoogleGenAiBaseUrl(String region) {

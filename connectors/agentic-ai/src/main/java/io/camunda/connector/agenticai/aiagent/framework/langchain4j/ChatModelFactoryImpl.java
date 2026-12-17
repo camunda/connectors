@@ -267,11 +267,11 @@ public class ChatModelFactoryImpl implements ChatModelFactory {
             .location(connection.region())
             .httpOptions(httpOptions.build());
 
-    proxySupport
-        .createGoogleGenAiHttpClient(connection.endpoint(), connection.region())
-        .ifPresent(httpClient ->
-            clientBuilder.clientOptions(
-                ClientOptions.builder().customHttpClient(httpClient).build()));
+    final var httpClient =
+        proxySupport
+            .createGoogleGenAiHttpClient(connection.endpoint(), connection.region())
+            .orElseGet(() -> ChatModelHttpProxySupport.googleGenAiHttpClientBuilder().build());
+    clientBuilder.clientOptions(ClientOptions.builder().customHttpClient(httpClient).build());
 
     if (connection.authentication() instanceof ServiceAccountCredentialsAuthentication sac) {
       clientBuilder.credentials(createGoogleServiceAccountCredentials(sac));

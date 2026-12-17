@@ -8,7 +8,6 @@ package io.camunda.connector.agenticai.aiagent.proxy.google;
 
 import com.google.api.client.http.HttpTransport;
 import com.google.api.client.http.apache.ApacheHttpTransport;
-import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.auth.http.HttpTransportFactory;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkProxySelector;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
@@ -21,6 +20,7 @@ import java.net.SocketAddress;
 import java.net.URI;
 import java.util.List;
 import java.util.stream.Stream;
+import org.apache.http.HttpStatus;
 import org.apache.http.auth.AuthScope;
 import org.apache.http.auth.UsernamePasswordCredentials;
 import org.apache.http.impl.client.DefaultHttpClient;
@@ -47,10 +47,14 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
   }
 
   /**
-   * Returns a {@code NetHttpTransport} when no connector proxy is configured, else an Apache
-   * transport that answers proxy challenges with the configured credentials. The JDK transport
-   * cannot send Basic proxy credentials on CONNECT tunnels, and the non-deprecated Apache transport
-   * is a separate artifact.
+   * Returns a transport that behaves like {@code NetHttpTransport} when no connector proxy is
+   * configured, else an Apache transport that answers proxy challenges with the configured
+   * credentials. The JDK transport cannot send Basic proxy credentials on CONNECT tunnels, and the
+   * non-deprecated Apache transport is a separate artifact.
+   *
+   * <p>Neither transport follows redirects of the token request. google-auth builds the request
+   * itself, so a redirect is hidden from google-http-client by dropping its {@code Location}
+   * header, and the token request fails with the redirect status.
    */
   @SuppressWarnings("deprecation")
   private HttpTransport createTransport() {
@@ -59,15 +63,21 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
             .flatMap(scheme -> proxyConfiguration.getProxyDetails(scheme).stream())
             .toList();
     if (proxies.isEmpty()) {
-      return new NetHttpTransport();
+      return new NoRedirectHttpTransportFactory().create();
     }
 
     final var created =
         new ApacheHttpTransport.Builder()
             .setProxySelector(new HostNameProxySelector(proxyConfiguration))
             .build();
-    final var credentialsProvider =
-        ((DefaultHttpClient) created.getHttpClient()).getCredentialsProvider();
+    final var httpClient = (DefaultHttpClient) created.getHttpClient();
+    httpClient.addResponseInterceptor((response, context) -> {
+      final int status = response.getStatusLine().getStatusCode();
+      if (status >= HttpStatus.SC_MULTIPLE_CHOICES && status < HttpStatus.SC_BAD_REQUEST) {
+        response.removeHeaders("Location");
+      }
+    });
+    final var credentialsProvider = httpClient.getCredentialsProvider();
     proxies.stream()
         .filter(ProxyDetails::hasCredentials)
         .forEach(proxy ->

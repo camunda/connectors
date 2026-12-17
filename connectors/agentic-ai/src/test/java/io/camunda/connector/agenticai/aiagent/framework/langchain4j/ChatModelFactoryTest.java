@@ -811,10 +811,19 @@ class ChatModelFactoryTest {
     }
 
     @Test
-    void doesNotApplyClientOptionsWhenProxyNotConfigured() {
+    void appliesHttpClientThatDoesNotFollowRedirectsWhenProxyNotConfigured() {
       testGoogleVertexAiChatModelBuilder(
           createProviderConfig(null, null, new ApplicationDefaultCredentialsAuthentication(), null),
-          builders -> verify(builders.clientBuilder, never()).clientOptions(any()));
+          builders -> {
+            verify(builders.clientBuilder).clientOptions(clientOptionsArgumentCaptor.capture());
+            final var clientOptions = clientOptionsArgumentCaptor.getValue();
+            assertThat(clientOptions.proxyOptions()).isEmpty();
+            assertThat(clientOptions.customHttpClient())
+                .hasValueSatisfying(httpClient -> {
+                  assertThat(httpClient.followRedirects()).isFalse();
+                  assertThat(httpClient.proxy()).isNull();
+                });
+          });
     }
 
     @Test

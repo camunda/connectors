@@ -428,6 +428,7 @@ class ChatModelHttpProxySupportTest {
         assertThat(client.proxy().address())
             .isEqualTo(new InetSocketAddress(PROXY_HOST, PROXY_PORT));
         assertThat(client.proxyAuthenticator()).isSameAs(Authenticator.NONE);
+        assertThat(client.followRedirects()).isFalse();
         nonProxyHostsMock.verify(() -> NonProxyHosts.isNonProxyHost("example.com"));
       }
     }

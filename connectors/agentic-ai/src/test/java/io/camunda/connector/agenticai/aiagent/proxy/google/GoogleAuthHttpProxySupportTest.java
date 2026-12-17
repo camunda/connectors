@@ -6,12 +6,20 @@
  */
 package io.camunda.connector.agenticai.aiagent.proxy.google;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.ok;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.google.api.client.http.EmptyContent;
 import com.google.api.client.http.GenericUrl;
 import com.google.api.client.http.HttpTransport;
 import com.google.api.client.http.apache.ApacheHttpTransport;
-import com.google.api.client.http.javanet.NetHttpTransport;
 import io.camunda.connector.agenticai.common.FakeProxyServer;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
@@ -20,16 +28,22 @@ import java.time.Duration;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 class GoogleAuthHttpProxySupportTest {
 
   private static final String PROXY_AUTHORIZATION = "Basic cHJveHktdXNlcjpwcm94eS1zZWNyZXQ=";
 
+  @RegisterExtension
+  static WireMockExtension proxyServer =
+      WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
+
   @Test
-  void createsTheDefaultTransportWhenNoProxyIsConfigured() {
+  void createsTheNoRedirectTransportWhenNoProxyIsConfigured() {
     final var support = new GoogleAuthHttpProxySupport(ProxyConfiguration.NONE);
 
-    assertThat(support.httpTransportFactory().create()).isInstanceOf(NetHttpTransport.class);
+    assertThat(support.httpTransportFactory().create())
+        .isInstanceOf(NoRedirectHttpTransportFactory.NoRedirectHttpTransport.class);
   }
 
   @Test
@@ -140,6 +154,37 @@ class GoogleAuthHttpProxySupportTest {
         restore("http.proxyPort", previousPort);
       }
     }
+  }
+
+  @Test
+  void doesNotFollowARedirectOfARequestThroughTheProxy() throws Exception {
+    proxyServer.stubFor(
+        post("/token")
+            .willReturn(
+                aResponse()
+                    .withStatus(307)
+                    .withHeader("Location", proxyServer.baseUrl() + "/target")));
+    proxyServer.stubFor(post("/target").willReturn(ok()));
+    final ProxyConfiguration proxies =
+        scheme ->
+            Optional.of(new ProxyDetails(scheme, "localhost", proxyServer.getPort(), null, null));
+
+    try (var support = new GoogleAuthHttpProxySupport(proxies)) {
+      final var response =
+          support
+              .httpTransportFactory()
+              .create()
+              .createRequestFactory()
+              .buildPostRequest(
+                  new GenericUrl("http://token-endpoint.invalid/token"), new EmptyContent())
+              .setThrowExceptionOnExecuteError(false)
+              .execute();
+
+      assertThat(response.getStatusCode()).isEqualTo(307);
+    }
+
+    proxyServer.verify(1, postRequestedFor(urlPathEqualTo("/token")));
+    proxyServer.verify(0, anyRequestedFor(urlPathEqualTo("/target")));
   }
 
   private static void restore(String key, @Nullable String value) {
