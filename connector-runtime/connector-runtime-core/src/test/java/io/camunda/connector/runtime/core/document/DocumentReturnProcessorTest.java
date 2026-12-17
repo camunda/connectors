@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.only;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -74,13 +75,13 @@ class DocumentReturnProcessorTest {
   }
 
   @Test
-  void invalidEncodingClosesPayloadBeforeReading() {
-    var stream = InputStream.nullInputStream();
+  void invalidEncodingClosesPayloadBeforeReading() throws IOException {
+    var stream = mock(InputStream.class);
     var result = DocumentReturn.of(stream, null, null, (value, choice) -> value);
     assertThatThrownBy(
             () -> processor.process(result, format(DocumentReturnChoice.TEXT, "invalid-charset")))
         .isInstanceOf(ConnectorInputException.class);
-    assertThatThrownBy(stream::read).isInstanceOf(IOException.class);
+    verify(stream, only()).close();
   }
 
   @Test
