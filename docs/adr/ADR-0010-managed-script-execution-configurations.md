@@ -27,6 +27,11 @@ execution configuration or directly on the task:
 - **Google Cloud Run functions:** project, region, deployment prefix, deployer service account
   JSON key, and the build and function service account identities.
 
+On Self-Managed and hybrid runtimes only, authors can explicitly select the AWS default
+credentials chain or Google Application Default Credentials (ADC) instead of supplying keys.
+ADC can impersonate a deployer service account. The SaaS runtime rejects both default modes
+before loading credentials, even when the request does not come from Modeler.
+
 Use secret references for sensitive values. Read the GCP key as JSON in memory; neither
 provider requires a file upload or a credential file mounted on the runtime.
 
@@ -42,7 +47,7 @@ Require a reusable configuration or complete inline settings for cloud execution
 Self-Managed and hybrid runtimes alike. Managed Scripts is still in alpha, so we choose one
 configuration model over preserving the runtime default from ADR-0008. Do not read cloud
 settings from runtime environment variables or fall back to the cloud SDK's default credential
-chain. Missing, invalid or unauthorized settings fail the job.
+chain implicitly. Missing, invalid or unauthorized settings fail the job.
 
 Operators still control feature enablement, concurrency and execution limits. The local
 provider remains restricted to trusted development and is not selectable from Modeler.
@@ -62,7 +67,7 @@ Retain the wrapper verification and versioning rules from ADR-0008.
 
 ### Negative
 - Existing alpha processes that rely on runtime cloud settings must be updated and redeployed.
-  Customers using the runtime's workload identity can no longer rely on it for deployment.
+  Customers using workload identity must explicitly choose the corresponding authentication mode.
 - Customers still provision IAM permissions, pay for execution and own cleanup of obsolete
   functions and logs. SaaS Controller cleanup cannot assume access to customer accounts,
   especially after a configuration is deleted.

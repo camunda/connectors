@@ -16,12 +16,6 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.cloudwatchlogs.CloudWatchLogsClient;
 import software.amazon.awssdk.services.lambda.LambdaClient;
 
-/**
- * The AWS clients of the provider. Credentials come from the SDK's default chain only: environment,
- * system properties, a web-identity token file, the shared profile files, then the container and
- * instance metadata. The runtime therefore needs no key in its configuration, and works without a
- * metadata server.
- */
 final class AwsClients {
 
   /** What a synchronous invocation may take beyond the function timeout: start and network. */

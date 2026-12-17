@@ -7,12 +7,9 @@
 package io.camunda.connector.managedscript.gcp;
 
 import java.util.regex.Pattern;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Settings of the {@code gcp} managed-code provider. The prefix of the executor names and the
- * execution timeout are the shared ones of {@code camunda.connector.managed-code}. Credentials come
- * from the application default credentials only.
+ * Deployment settings of one Google Cloud execution environment.
  *
  * @param projectId project of the executors
  * @param region region of the executors, such as {@code europe-west1}
@@ -29,7 +26,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param maxInstanceCount most instances of an executor, hence most scripts of a language running
  *     at once (default 1000, the most Cloud Run allows without a quota increase)
  */
-@ConfigurationProperties(prefix = "camunda.connector.managed-code.gcp")
 public record GcpManagedCodeProperties(
     String projectId,
     String region,

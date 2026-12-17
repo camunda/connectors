@@ -3,7 +3,7 @@
   "name" : "Managed script",
   "id" : "io.camunda.connectors.ManagedScript.v1",
   "description" : "Run a Python or JavaScript script without operating a job worker",
-  "version" : 1,
+  "version" : 2,
   "category" : {
     "id" : "connectors",
     "name" : "Connectors"
@@ -16,6 +16,9 @@
     "camunda" : "^8.11"
   },
   "groups" : [ {
+    "id" : "execution",
+    "label" : "Execution environment"
+  }, {
     "id" : "script",
     "label" : "Script"
   }, {
@@ -41,6 +44,387 @@
       "type" : "zeebe:taskDefinition"
     },
     "type" : "Hidden"
+  }, {
+    "id" : "configuration",
+    "label" : "Configuration",
+    "optional" : true,
+    "group" : "execution",
+    "binding" : {
+      "name" : "configuration",
+      "type" : "zeebe:input"
+    },
+    "tooltip" : "Choose a reusable execution environment or configure one below.",
+    "type" : "Configuration",
+    "configurationTemplate" : "io.camunda:managed-script-environment:1"
+  }, {
+    "id" : "inline.cloudAuthentication",
+    "label" : "Authentication",
+    "optional" : false,
+    "value" : "awsKeys",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.authentication",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "configuration",
+      "isEmpty" : true,
+      "type" : "simple"
+    },
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "AWS Lambda - Access keys",
+      "value" : "awsKeys"
+    }, {
+      "name" : "AWS Lambda - Default credentials (Self-Managed or hybrid)",
+      "value" : "awsDefault"
+    }, {
+      "name" : "Google Cloud Run - Service account key",
+      "value" : "gcpKey"
+    }, {
+      "name" : "Google Cloud Run - Application Default Credentials (Self-Managed or hybrid)",
+      "value" : "gcpDefault"
+    } ]
+  }, {
+    "id" : "inline.region",
+    "label" : "Region",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.region",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "configuration",
+      "isEmpty" : true,
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "inline.deploymentNamePrefix",
+    "label" : "Deployment prefix",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "maxLength" : 35
+    },
+    "feel" : "optional",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.deploymentNamePrefix",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "configuration",
+      "isEmpty" : true,
+      "type" : "simple"
+    },
+    "tooltip" : "Use a unique prefix per cluster, authorized by the deployment permissions.",
+    "type" : "String"
+  }, {
+    "id" : "inline.accessKeyId",
+    "label" : "Access key ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.accessKeyId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "inline.cloudAuthentication",
+        "equals" : "awsKeys",
+        "type" : "simple"
+      }, {
+        "property" : "configuration",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "type" : "String",
+    "secret" : true
+  }, {
+    "id" : "inline.secretAccessKey",
+    "label" : "Secret access key",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.secretAccessKey",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "inline.cloudAuthentication",
+        "equals" : "awsKeys",
+        "type" : "simple"
+      }, {
+        "property" : "configuration",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "type" : "String",
+    "secret" : true
+  }, {
+    "id" : "inline.executionRoleArn",
+    "label" : "Execution role ARN",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.executionRoleArn",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "inline.cloudAuthentication",
+        "oneOf" : [ "awsKeys", "awsDefault" ],
+        "type" : "simple"
+      }, {
+        "property" : "configuration",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "type" : "String"
+  }, {
+    "id" : "inline.projectId",
+    "label" : "Project ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.projectId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "inline.cloudAuthentication",
+        "oneOf" : [ "gcpKey", "gcpDefault" ],
+        "type" : "simple"
+      }, {
+        "property" : "configuration",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "type" : "String"
+  }, {
+    "id" : "inline.serviceAccountKey",
+    "label" : "Service account JSON key",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.serviceAccountKey",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "inline.cloudAuthentication",
+        "equals" : "gcpKey",
+        "type" : "simple"
+      }, {
+        "property" : "configuration",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "type" : "String",
+    "secret" : true
+  }, {
+    "id" : "inline.functionServiceAccount",
+    "label" : "Function service account",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.functionServiceAccount",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "inline.cloudAuthentication",
+        "oneOf" : [ "gcpKey", "gcpDefault" ],
+        "type" : "simple"
+      }, {
+        "property" : "configuration",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "type" : "String"
+  }, {
+    "id" : "inline.buildServiceAccount",
+    "label" : "Build service account",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.buildServiceAccount",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "inline.cloudAuthentication",
+        "oneOf" : [ "gcpKey", "gcpDefault" ],
+        "type" : "simple"
+      }, {
+        "property" : "configuration",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "type" : "String"
+  }, {
+    "id" : "inline.deployerServiceAccount",
+    "label" : "Deployer service account",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.deployerServiceAccount",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "inline.cloudAuthentication",
+        "equals" : "gcpDefault",
+        "type" : "simple"
+      }, {
+        "property" : "configuration",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "tooltip" : "Service account to impersonate if the default credentials cannot mint ID tokens.",
+    "type" : "String"
+  }, {
+    "id" : "inline.memoryMb",
+    "label" : "Memory (MB)",
+    "optional" : true,
+    "feel" : "static",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.memoryMb",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "configuration",
+      "isEmpty" : true,
+      "type" : "simple"
+    },
+    "type" : "Number"
+  }, {
+    "id" : "inline.logRetentionDays",
+    "label" : "Log retention (days)",
+    "optional" : true,
+    "feel" : "static",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.logRetentionDays",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "inline.cloudAuthentication",
+        "oneOf" : [ "awsKeys", "awsDefault" ],
+        "type" : "simple"
+      }, {
+        "property" : "configuration",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "type" : "Number"
+  }, {
+    "id" : "inline.reservedConcurrency",
+    "label" : "Reserved concurrency",
+    "optional" : true,
+    "feel" : "static",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.reservedConcurrency",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "inline.cloudAuthentication",
+        "oneOf" : [ "awsKeys", "awsDefault" ],
+        "type" : "simple"
+      }, {
+        "property" : "configuration",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "type" : "Number"
+  }, {
+    "id" : "inline.maxInstanceCount",
+    "label" : "Maximum instances",
+    "optional" : true,
+    "feel" : "static",
+    "group" : "execution",
+    "binding" : {
+      "name" : "inline.maxInstanceCount",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "inline.cloudAuthentication",
+        "oneOf" : [ "gcpKey", "gcpDefault" ],
+        "type" : "simple"
+      }, {
+        "property" : "configuration",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "type" : "Number"
+  }, {
+    "id" : "regionOverride",
+    "label" : "Region",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "execution",
+    "binding" : {
+      "name" : "regionOverride",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "configuration",
+      "isEmpty" : false,
+      "type" : "simple"
+    },
+    "tooltip" : "Overrides the region in the selected configuration.",
+    "type" : "String"
   }, {
     "value" : "ManagedScript",
     "group" : "script",
@@ -115,7 +499,7 @@
     "id" : "version",
     "label" : "Version",
     "description" : "Version of the element template",
-    "value" : "1",
+    "value" : "2",
     "group" : "connector",
     "binding" : {
       "key" : "elementTemplateVersion",
@@ -199,6 +583,250 @@
       "type" : "zeebe:taskHeader"
     },
     "type" : "String"
+  } ],
+  "configurationTemplates" : [ {
+    "id" : "io.camunda:managed-script-environment:1",
+    "kind" : "CREDENTIAL",
+    "version" : 1,
+    "name" : "Managed script execution environment",
+    "properties" : [ {
+      "id" : "cloudAuthentication",
+      "label" : "Authentication",
+      "value" : "awsKeys",
+      "group" : "execution",
+      "binding" : {
+        "name" : "authentication",
+        "type" : "property"
+      },
+      "type" : "Dropdown",
+      "choices" : [ {
+        "name" : "AWS Lambda - Access keys",
+        "value" : "awsKeys"
+      }, {
+        "name" : "AWS Lambda - Default credentials (Self-Managed or hybrid)",
+        "value" : "awsDefault"
+      }, {
+        "name" : "Google Cloud Run - Service account key",
+        "value" : "gcpKey"
+      }, {
+        "name" : "Google Cloud Run - Application Default Credentials (Self-Managed or hybrid)",
+        "value" : "gcpDefault"
+      } ]
+    }, {
+      "id" : "region",
+      "label" : "Region",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "execution",
+      "binding" : {
+        "name" : "region",
+        "type" : "property"
+      },
+      "type" : "String"
+    }, {
+      "id" : "deploymentNamePrefix",
+      "label" : "Deployment prefix",
+      "constraints" : {
+        "notEmpty" : true,
+        "maxLength" : 35
+      },
+      "group" : "execution",
+      "binding" : {
+        "name" : "deploymentNamePrefix",
+        "type" : "property"
+      },
+      "tooltip" : "Use a unique prefix per cluster, authorized by the deployment permissions.",
+      "type" : "String"
+    }, {
+      "id" : "accessKeyId",
+      "label" : "Access key ID",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "execution",
+      "binding" : {
+        "name" : "accessKeyId",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "cloudAuthentication",
+        "equals" : "awsKeys",
+        "type" : "simple"
+      },
+      "type" : "String",
+      "secret" : true
+    }, {
+      "id" : "secretAccessKey",
+      "label" : "Secret access key",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "execution",
+      "binding" : {
+        "name" : "secretAccessKey",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "cloudAuthentication",
+        "equals" : "awsKeys",
+        "type" : "simple"
+      },
+      "type" : "String",
+      "secret" : true
+    }, {
+      "id" : "executionRoleArn",
+      "label" : "Execution role ARN",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "execution",
+      "binding" : {
+        "name" : "executionRoleArn",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "cloudAuthentication",
+        "oneOf" : [ "awsKeys", "awsDefault" ],
+        "type" : "simple"
+      },
+      "type" : "String"
+    }, {
+      "id" : "projectId",
+      "label" : "Project ID",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "execution",
+      "binding" : {
+        "name" : "projectId",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "cloudAuthentication",
+        "oneOf" : [ "gcpKey", "gcpDefault" ],
+        "type" : "simple"
+      },
+      "type" : "String"
+    }, {
+      "id" : "serviceAccountKey",
+      "label" : "Service account JSON key",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "execution",
+      "binding" : {
+        "name" : "serviceAccountKey",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "cloudAuthentication",
+        "equals" : "gcpKey",
+        "type" : "simple"
+      },
+      "type" : "String",
+      "secret" : true
+    }, {
+      "id" : "functionServiceAccount",
+      "label" : "Function service account",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "execution",
+      "binding" : {
+        "name" : "functionServiceAccount",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "cloudAuthentication",
+        "oneOf" : [ "gcpKey", "gcpDefault" ],
+        "type" : "simple"
+      },
+      "type" : "String"
+    }, {
+      "id" : "buildServiceAccount",
+      "label" : "Build service account",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "execution",
+      "binding" : {
+        "name" : "buildServiceAccount",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "cloudAuthentication",
+        "oneOf" : [ "gcpKey", "gcpDefault" ],
+        "type" : "simple"
+      },
+      "type" : "String"
+    }, {
+      "id" : "deployerServiceAccount",
+      "label" : "Deployer service account",
+      "group" : "execution",
+      "binding" : {
+        "name" : "deployerServiceAccount",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "cloudAuthentication",
+        "equals" : "gcpDefault",
+        "type" : "simple"
+      },
+      "tooltip" : "Service account to impersonate if the default credentials cannot mint ID tokens.",
+      "type" : "String"
+    }, {
+      "id" : "memoryMb",
+      "label" : "Memory (MB)",
+      "group" : "execution",
+      "binding" : {
+        "name" : "memoryMb",
+        "type" : "property"
+      },
+      "type" : "Number"
+    }, {
+      "id" : "logRetentionDays",
+      "label" : "Log retention (days)",
+      "group" : "execution",
+      "binding" : {
+        "name" : "logRetentionDays",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "cloudAuthentication",
+        "oneOf" : [ "awsKeys", "awsDefault" ],
+        "type" : "simple"
+      },
+      "type" : "Number"
+    }, {
+      "id" : "reservedConcurrency",
+      "label" : "Reserved concurrency",
+      "group" : "execution",
+      "binding" : {
+        "name" : "reservedConcurrency",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "cloudAuthentication",
+        "oneOf" : [ "awsKeys", "awsDefault" ],
+        "type" : "simple"
+      },
+      "type" : "Number"
+    }, {
+      "id" : "maxInstanceCount",
+      "label" : "Maximum instances",
+      "group" : "execution",
+      "binding" : {
+        "name" : "maxInstanceCount",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "cloudAuthentication",
+        "oneOf" : [ "gcpKey", "gcpDefault" ],
+        "type" : "simple"
+      },
+      "type" : "Number"
+    } ]
   } ],
   "icon" : {
     "contents" : "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTgiIGhlaWdodD0iMTgiIHZpZXdCb3g9IjAgMCAxOCAxOCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTMgMi41QzMgMS42NzE1NyAzLjY3MTU3IDEgNC41IDFIMTFMMTUgNVYxNS41QzE1IDE2LjMyODQgMTQuMzI4NCAxNyAxMy41IDE3SDQuNUMzLjY3MTU3IDE3IDMgMTYuMzI4NCAzIDE1LjVWMi41WiIgZmlsbD0iIzUwNTU2MiIvPgo8cGF0aCBkPSJNMTEgMVYzLjVDMTEgNC4zMjg0MyAxMS42NzE2IDUgMTIuNSA1SDE1TDExIDFaIiBmaWxsPSIjQTJBNUFDIi8+CjxwYXRoIGQ9Ik03LjEgOC42TDUuNiAxMC42TDcuMSAxMi42IiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CjxwYXRoIGQ9Ik0xMC45IDguNkwxMi40IDEwLjZMMTAuOSAxMi42IiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CjxwYXRoIGQ9Ik05LjYgOC4yTDguNCAxMyIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIxLjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K"

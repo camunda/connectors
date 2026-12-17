@@ -9,6 +9,8 @@ package io.camunda.connector.managedscript.aws;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.camunda.connector.managedscript.api.CloudProviderFactory;
+import io.camunda.connector.managedscript.api.ManagedCodeSettings;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -23,76 +25,46 @@ class AwsManagedCodeAutoConfigurationTest {
       new ApplicationContextRunner()
           .withConfiguration(AutoConfigurations.of(AwsManagedCodeAutoConfiguration.class));
 
-  private final ApplicationContextRunner aws =
-      contextRunner.withPropertyValues(
-          "camunda.connector.managed-code.enabled=true",
-          "camunda.connector.managed-code.provider=aws",
-          "camunda.connector.managed-code.aws.region=eu-central-1",
-          "camunda.connector.managed-code.aws.execution-role-arn=" + ROLE);
-
   @Test
-  void registersTheProviderOnlyWhenManagedCodeIsEnabledWithIt() {
-    aws.run(context -> {
-      assertThat(context).hasNotFailed();
-      assertThat(context).hasSingleBean(AwsLambdaManagedCodeProvider.class);
-      assertThat(context.getBean(AwsLambdaManagedCodeProvider.class).name()).isEqualTo("aws");
-    });
-    aws.withPropertyValues("camunda.connector.managed-code.enabled=false")
-        .run(context -> assertThat(context).doesNotHaveBean(AwsLambdaManagedCodeProvider.class));
-    aws.withPropertyValues("camunda.connector.managed-code.provider=local")
-        .run(context -> assertThat(context).doesNotHaveBean(AwsLambdaManagedCodeProvider.class));
+  void createsProvidersOnDemandWithoutRuntimeCredentials() {
+    contextRunner.run(context -> assertThat(context).doesNotHaveBean(CloudProviderFactory.class));
+    contextRunner
+        .withPropertyValues("camunda.connector.managed-code.enabled=true")
+        .run(context -> {
+          assertThat(context).doesNotHaveBean(AwsLambdaManagedCodeProvider.class);
+          var factory = context.getBean("managedScript.aws", CloudProviderFactory.class);
+          var config =
+              new CloudProviderFactory.Configuration(
+                  "awsKeys", "test", "test", ROLE, null, null, null, null, null, null, null, 20,
+                  null);
+          try (var provider =
+              (AwsLambdaManagedCodeProvider)
+                  factory.create(new ManagedCodeSettings("test-", null), "eu-central-1", config)) {
+            assertThat(provider.name()).isEqualTo("aws");
+          }
+          assertThatThrownBy(() ->
+                  factory.create(
+                      new ManagedCodeSettings("test-", java.time.Duration.ofMinutes(15)),
+                      "eu-central-1",
+                      config))
+              .hasMessageContaining("at most 895 seconds");
+        });
   }
 
   @Test
   void hasDefaultsForTheMemoryAndTheLogRetention() {
-    aws.run(context -> {
-      final var properties = context.getBean(AwsManagedCodeProperties.class);
-      assertThat(properties.memoryMb()).isEqualTo(512);
-      assertThat(properties.logRetentionDays()).isEqualTo(30);
-      assertThat(properties.region()).isEqualTo("eu-central-1");
-    });
+    final var properties = new AwsManagedCodeProperties("eu-central-1", ROLE, null, null, null);
+    assertThat(properties.memoryMb()).isEqualTo(512);
+    assertThat(properties.logRetentionDays()).isEqualTo(30);
+    assertThat(properties.region()).isEqualTo("eu-central-1");
   }
 
   @Test
-  void failsStartupWithoutAnExecutionRole() {
-    contextRunner
-        .withPropertyValues(
-            "camunda.connector.managed-code.enabled=true",
-            "camunda.connector.managed-code.provider=aws",
-            "camunda.connector.managed-code.aws.region=eu-central-1")
-        .run(context ->
-            assertThat(context)
-                .getFailure()
-                .rootCause()
-                .hasMessageContaining("execution-role-arn must be set"));
-  }
-
-  @Test
-  void failsStartupForAnExecutionTimeoutLongerThanALambdaFunctionRuns() {
-    aws.withPropertyValues("camunda.connector.managed-code.execution-timeout=15m")
-        .run(context ->
-            assertThat(context)
-                .getFailure()
-                .rootCause()
-                .hasMessageContaining("at most 895 seconds"));
-  }
-
-  @Test
-  void failsStartupForARetentionThatCloudWatchRejects() {
-    aws.withPropertyValues("camunda.connector.managed-code.aws.log-retention-days=10")
-        .run(context ->
-            assertThat(context)
-                .getFailure()
-                .rootCause()
-                .hasMessageContaining("log-retention-days 10"));
-  }
-
-  @Test
-  void bindsTheReservedConcurrency() {
-    aws.withPropertyValues("camunda.connector.managed-code.aws.reserved-concurrency=20")
-        .run(context ->
-            assertThat(context.getBean(AwsManagedCodeProperties.class).reservedConcurrency())
-                .isEqualTo(20));
+  void validatesDeploymentSettingsAtCreation() {
+    assertThatThrownBy(() -> new AwsManagedCodeProperties("eu-central-1", null, null, null, null))
+        .hasMessageContaining("execution-role-arn must be set");
+    assertThatThrownBy(() -> new AwsManagedCodeProperties("eu-central-1", ROLE, null, 10, null))
+        .hasMessageContaining("log-retention-days 10");
   }
 
   @Test

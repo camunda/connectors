@@ -9,10 +9,16 @@ package io.camunda.connector.managedscript;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import io.camunda.client.annotation.customizer.JobWorkerValueCustomizer;
 import io.camunda.client.annotation.value.JobWorkerValue;
 import io.camunda.client.annotation.value.SourceAware;
+import io.camunda.connector.api.error.ConnectorException;
+import io.camunda.connector.api.outbound.JobContext;
+import io.camunda.connector.api.outbound.OutboundConnectorContext;
+import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
+import io.camunda.connector.managedscript.api.CloudProviderFactory;
 import io.camunda.connector.managedscript.api.ExecutionRequest;
 import io.camunda.connector.managedscript.api.ExecutionResponse;
 import io.camunda.connector.managedscript.api.ExecutorReference;
@@ -136,7 +142,7 @@ class ManagedCodeAutoConfigurationTest {
   }
 
   @Test
-  void servesTheReservedJobTypeWithAPrototypeConnectorFetchingOnlyTheScriptInput() {
+  void servesTheReservedJobTypeWithAPrototypeConnectorAndExecutionInputs() {
     enabled.run(context -> {
       assertThat(context).hasNotFailed();
       assertThat(context.getBean(ManagedScriptFunction.class))
@@ -144,8 +150,47 @@ class ManagedCodeAutoConfigurationTest {
       final var configuration =
           ConnectorConfigurationUtil.getOutboundConnectorConfiguration(ManagedScriptFunction.class);
       assertThat(configuration.type()).isEqualTo("io.camunda:managed-script:1");
-      assertThat(configuration.inputVariables()).containsExactly("scriptInput");
+      assertThat(configuration.inputVariables())
+          .containsExactly("scriptInput", "configuration", "inline", "regionOverride");
     });
+  }
+
+  @Test
+  void resolvesTaskProviderAndEnforcesSaasPolicyBeforeCredentialLoading() {
+    contextRunner
+        .withPropertyValues(
+            "camunda.connector.managed-code.enabled=true", "camunda.connector.runtime.saas=true")
+        .withBean(
+            "managedScript.gcp",
+            CloudProviderFactory.class,
+            () ->
+                (settings, region, config) -> {
+                  assertThat(config.authentication()).isEqualTo("gcpKey");
+                  assertThat(region).isEqualTo("europe-west1");
+                  throw new java.io.IOException("invalid key");
+                })
+        .run(context -> {
+          var function = context.getBean(ManagedScriptFunction.class);
+          var job = mock(OutboundConnectorContext.class);
+          when(job.getJobContext()).thenReturn(mock(JobContext.class));
+          var json =
+              """
+              {"inline":{"authentication":"%s","deploymentNamePrefix":"test-","projectId":"example",
+              "region":"europe-west1","functionServiceAccount":"function","buildServiceAccount":"builder",
+              "serviceAccountKey":"example"}}
+              """;
+          var mapper = ConnectorsObjectMapperSupplier.getCopy();
+          when(job.bindVariables(ManagedScriptRequest.class))
+              .thenReturn(
+                  mapper.readValue(json.formatted("gcpDefault"), ManagedScriptRequest.class),
+                  mapper.readValue(json.formatted("gcpKey"), ManagedScriptRequest.class));
+          assertThatThrownBy(() -> function.execute(job))
+              .isInstanceOf(ConnectorException.class)
+              .hasMessageContaining("not available on Camunda SaaS");
+          assertThatThrownBy(() -> function.execute(job))
+              .isInstanceOf(ConnectorException.class)
+              .hasMessageContaining("Cannot initialize managed script environment");
+        });
   }
 
   @Test
@@ -351,14 +396,14 @@ class ManagedCodeAutoConfigurationTest {
   }
 
   @Test
-  void failsStartupWithoutAProviderName() {
+  void startsWithoutACloudIdentityOrPreProvisioning() {
     contextRunner
         .withPropertyValues("camunda.connector.managed-code.enabled=true")
-        .run(context ->
-            assertThat(context)
-                .getFailure()
-                .rootCause()
-                .hasMessageContaining("camunda.connector.managed-code.provider must be set"));
+        .run(context -> {
+          assertThat(context).hasSingleBean(CloudEnvironments.class);
+          assertThat(context).doesNotHaveBean(ExecutorReadiness.class);
+          assertThat(context.getBean(ManagedScriptFunction.class)).isNotNull();
+        });
   }
 
   @Test

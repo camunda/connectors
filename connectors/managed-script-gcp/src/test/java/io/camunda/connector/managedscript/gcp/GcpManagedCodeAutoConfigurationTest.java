@@ -14,6 +14,8 @@ import com.google.auth.oauth2.IdTokenProvider;
 import com.google.auth.oauth2.ImpersonatedCredentials;
 import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.auth.oauth2.UserCredentials;
+import io.camunda.connector.managedscript.api.CloudProviderFactory;
+import io.camunda.connector.managedscript.api.ManagedCodeSettings;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -51,13 +53,7 @@ class GcpManagedCodeAutoConfigurationTest {
           .withConfiguration(AutoConfigurations.of(GcpManagedCodeAutoConfiguration.class));
 
   private final ApplicationContextRunner configured =
-      contextRunner.withPropertyValues(
-          "camunda.connector.managed-code.enabled=true",
-          "camunda.connector.managed-code.provider=gcp",
-          "camunda.connector.managed-code.gcp.project-id=camunda-p",
-          "camunda.connector.managed-code.gcp.region=europe-west1",
-          "camunda.connector.managed-code.gcp.function-service-account=" + FUNCTION_SA,
-          "camunda.connector.managed-code.gcp.build-service-account=" + BUILD_SA);
+      contextRunner.withPropertyValues("camunda.connector.managed-code.enabled=true");
 
   private final ApplicationContextRunner gcp =
       configured.withBean(
@@ -65,63 +61,117 @@ class GcpManagedCodeAutoConfigurationTest {
           () -> GcpManagedCodeAutoConfigurationTest::serviceAccount);
 
   @Test
-  void registersTheProviderOnlyWhenManagedCodeIsEnabledWithIt() {
+  void createsProvidersOnDemand() {
+    contextRunner.run(context -> assertThat(context).doesNotHaveBean(CloudProviderFactory.class));
     gcp.run(context -> {
-      assertThat(context).hasNotFailed();
-      assertThat(context).hasSingleBean(GcpCloudRunManagedCodeProvider.class);
-      assertThat(context.getBean(GcpCloudRunManagedCodeProvider.class).name()).isEqualTo("gcp");
+      assertThat(context).doesNotHaveBean(GcpCloudRunManagedCodeProvider.class);
+      var factory = context.getBean("managedScript.gcp", CloudProviderFactory.class);
+      var config =
+          new CloudProviderFactory.Configuration(
+              "gcpDefault",
+              null,
+              null,
+              null,
+              "camunda-p",
+              null,
+              FUNCTION_SA,
+              BUILD_SA,
+              null,
+              null,
+              null,
+              null,
+              null);
+      try (var provider =
+          (GcpCloudRunManagedCodeProvider)
+              factory.create(new ManagedCodeSettings("test-", null), "europe-west1", config)) {
+        assertThat(provider.name()).isEqualTo("gcp");
+      }
+      assertThatThrownBy(() ->
+              factory.create(
+                  new ManagedCodeSettings("test-", java.time.Duration.ofSeconds(3596)),
+                  "europe-west1",
+                  config))
+          .hasMessageContaining("at most 3595 seconds");
     });
-    gcp.withPropertyValues("camunda.connector.managed-code.enabled=false")
-        .run(context -> assertThat(context).doesNotHaveBean(GcpCloudRunManagedCodeProvider.class));
-    gcp.withPropertyValues("camunda.connector.managed-code.provider=aws")
-        .run(context -> assertThat(context).doesNotHaveBean(GcpCloudRunManagedCodeProvider.class));
+  }
+
+  @Test
+  void readsServiceAccountKeyInMemoryWithoutLoadingDefaultCredentials() {
+    configured
+        .withBean(
+            GcpClients.ApplicationDefault.class,
+            () ->
+                () -> {
+                  throw new AssertionError("Unexpected ADC lookup");
+                })
+        .run(context -> {
+          var factory = context.getBean(CloudProviderFactory.class);
+          var pem =
+              java.util.Base64.getEncoder()
+                  .encodeToString(
+                      ((ServiceAccountCredentials) serviceAccount()).getPrivateKey().getEncoded());
+          var json =
+              """
+              {"type":"service_account","client_id":"123","client_email":"%s","private_key_id":"key",
+               "private_key":"-----BEGIN PRIVATE KEY-----\\n%s\\n-----END PRIVATE KEY-----\\n",
+               "token_uri":"https://oauth2.googleapis.com/token"}
+              """
+                  .formatted(DEPLOYER_SA, pem);
+          var config =
+              new CloudProviderFactory.Configuration(
+                  "gcpKey",
+                  null,
+                  null,
+                  null,
+                  "camunda-p",
+                  json,
+                  FUNCTION_SA,
+                  BUILD_SA,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null);
+          try (var provider =
+              (GcpCloudRunManagedCodeProvider)
+                  factory.create(new ManagedCodeSettings("test-", null), "europe-west1", config)) {
+            assertThat(provider.name()).isEqualTo("gcp");
+          }
+        });
   }
 
   @Test
   void hasDefaultsForTheMemoryAndTheMaxInstanceCount() {
-    gcp.run(context -> {
-      final var properties = context.getBean(GcpManagedCodeProperties.class);
-      assertThat(properties.memoryMb()).isEqualTo(512);
-      assertThat(properties.availableMemory()).isEqualTo("512Mi");
-      assertThat(properties.maxInstanceCount()).isEqualTo(1000);
-      assertThat(properties.deployerServiceAccount()).isNull();
-      assertThat(properties.location()).isEqualTo("projects/camunda-p/locations/europe-west1");
-    });
+    final var properties =
+        new GcpManagedCodeProperties(
+            "camunda-p", "europe-west1", FUNCTION_SA, BUILD_SA, null, null, null);
+    assertThat(properties.memoryMb()).isEqualTo(512);
+    assertThat(properties.availableMemory()).isEqualTo("512Mi");
+    assertThat(properties.maxInstanceCount()).isEqualTo(1000);
+    assertThat(properties.deployerServiceAccount()).isNull();
+    assertThat(properties.location()).isEqualTo("projects/camunda-p/locations/europe-west1");
   }
 
   @ParameterizedTest
   @ValueSource(
       strings = {"project-id", "region", "function-service-account", "build-service-account"})
-  void failsStartupWithoutARequiredSetting(String setting) {
-    gcp.withPropertyValues("camunda.connector.managed-code.gcp." + setting + "=")
-        .run(context ->
-            assertThat(context)
-                .getFailure()
-                .rootCause()
-                .hasMessageContaining(setting + " must be set"));
+  void rejectsMissingSettings(String setting) {
+    assertThatThrownBy(() ->
+            new GcpManagedCodeProperties(
+                setting.equals("project-id") ? "" : "camunda-p",
+                setting.equals("region") ? "" : "europe-west1",
+                setting.equals("function-service-account") ? "" : FUNCTION_SA,
+                setting.equals("build-service-account") ? "" : BUILD_SA,
+                null,
+                null,
+                null))
+        .hasMessageContaining(setting + " must be set");
   }
 
   @Test
-  void failsStartupForAnExecutionTimeoutLongerThanACloudRunFunctionRuns() {
-    gcp.withPropertyValues("camunda.connector.managed-code.execution-timeout=3596s")
-        .run(context ->
-            assertThat(context)
-                .getFailure()
-                .rootCause()
-                .hasMessageContaining("at most 3595 seconds"));
-  }
-
-  @Test
-  void failsStartupWhenTheCredentialsCannotMintIdTokens() {
-    configured
-        .withBean(
-            GcpClients.ApplicationDefault.class,
-            () -> GcpManagedCodeAutoConfigurationTest::workloadIdentityFederation)
-        .run(context ->
-            assertThat(context)
-                .getFailure()
-                .rootCause()
-                .hasMessageContaining("deployer-service-account"));
+  void rejectsCredentialsThatCannotMintIdTokens() {
+    assertThatThrownBy(() -> GcpClients.deployer(workloadIdentityFederation(), null))
+        .hasMessageContaining("deployer-service-account");
   }
 
   @Test
