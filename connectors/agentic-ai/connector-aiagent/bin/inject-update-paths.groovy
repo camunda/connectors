@@ -61,13 +61,10 @@ move('provider.googleVertexAi.model.model', 'provider.googleGemini.model.model')
 }
 move('data.systemPrompt.prompt', 'data.systemPrompt.prompt')
 
-def changes = '''- AI Agent v2 adds reasoning and thinking controls, prompt caching, more model backends and authentication options, and agent visibility.
-- Your provider, authentication, models, prompts, and shared settings carry over automatically.
-- Some providers moved. For example, Azure OpenAI is now OpenAI with the Microsoft Foundry (Azure) backend.
-- Prompt caching is new and on by default for Anthropic and AWS Bedrock.
-- Anthropic: a custom endpoint moves to the Custom / compatible endpoint backend. Remove a trailing /v1, because v2 appends /v1/messages.
-- If an older Task prompt was stored as plain text, wrap it in a FEEL string (="...") after migration.
-- Make the v2 worker available, deploy a new process version, and run the upgraded agent. Keep v1 workers for existing definitions and instances. See the [upgrade guide](https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-upgrade/).'''
+def changes = '''- AI Agent v2 adds reasoning controls, more model backends and authentication options, and agent visibility. Prompt caching is on by default for Anthropic and AWS Bedrock.
+- Your provider, authentication, model, and prompts carry over. Some providers moved, for example Azure OpenAI is now OpenAI with the Microsoft Foundry backend.
+- Check before you deploy: remove a trailing /v1 from a custom Anthropic endpoint. Wrap a plain-text Task system prompt in a FEEL string (="...").
+- Deploy a new process version and run the agent. See the [upgrade guide](https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-upgrade/) for worker setup.'''
 
 def templates = [
     ['element-templates/agenticai-ai-agent-task.v2.json', 'io.camunda.connectors.agenticai.aiagent.v1', null, null],

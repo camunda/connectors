@@ -68,7 +68,7 @@ test('migrates the OpenAI API and persists the mapped values', async () => {
   );
   assert.equal(result.update, 'migration');
   assert.equal(result.message, 'Migration to the AI Agent v2 template is available.');
-  assert.match(result.changes[0], /reasoning and thinking controls, prompt caching/);
+  assert.match(result.changes[0], /reasoning controls, more model backends and authentication options/);
   assert.equal(result.templateId, target.id);
   assert.equal(result.version, target.version);
   assert.equal(result.undoneTemplate, source.id);
@@ -265,7 +265,7 @@ for (const endpoint of [
     assert.equal(result.inputs['provider.anthropic.backend.custom.endpoint'], endpoint);
     assert.equal(result.inputs['provider.anthropic.backend.custom.authentication.type'], 'apiKey');
     assert.equal(result.inputs['provider.anthropic.backend.custom.authentication.apiKey'], '=secrets.anthropic');
-    assert.match(result.changes.join(' '), /Remove a trailing \/v1, because v2 appends \/v1\/messages/);
+    assert.match(result.changes.join(' '), /remove a trailing \/v1 from a custom Anthropic endpoint/i);
   });
 }
 
@@ -425,7 +425,7 @@ test('requires a FEEL string correction for the literal prompt in the 8.9 Task f
     { xml, templates: [source, latest, target] }
   );
   assert.equal(result.inputs['data.systemPrompt.prompt'], '=You are a helpful AI assistant. Answer all the questions, but always be nice. Explain your thinking.');
-  assert.match(result.changes.join(' '), /older Task prompt.*FEEL string/);
+  assert.match(result.changes.join(' '), /plain-text Task system prompt.*FEEL string/);
 });
 
 test('turns document references on when updating v2 before version 5', async () => {
@@ -510,6 +510,6 @@ for (const [variant, sourceFile, targetFile, oldJob, , subprocess] of variants.s
     await review.click();
     const details = await page.evaluate(() => window.reviewDetails);
     assert.equal(details.message, 'Migration to the AI Agent v2 template is available.');
-    assert.match(details.changes[0], /reasoning and thinking controls, prompt caching/);
+    assert.match(details.changes[0], /reasoning controls, more model backends and authentication options/);
   });
 }
