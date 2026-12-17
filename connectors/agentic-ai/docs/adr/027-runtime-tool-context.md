@@ -16,10 +16,12 @@ needs to know the process and the tenant it runs in, and to create documents in 
 
 ## Decision Drivers
 
-* **No conversation for a tool**: the stored messages are not part of what a tool can read.
-* **A contract of its own**: the context can gain members without breaking tools.
-* **Awareness of the process**: a tool knows the process, the element and the tenant of its job.
-* **The agent as of the call**: a tool sees the documents that an earlier round of calls returned.
+* **Tools are extensions**: custom runtime tools are written outside the module, and the conversation is not an API
+  that we offer them.
+* **A growing SPI**: the SPI is experimental and gains members after 8.11, which must not break tools.
+* **Tools run in a process**: a tool can depend on the process, the element, the tenant or the variables of its job.
+* **The agent changes between rounds**: the documents that a round of calls returned are registered before the next
+  round.
 
 ## Considered Options
 
