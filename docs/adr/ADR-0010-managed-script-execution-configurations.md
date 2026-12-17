@@ -1,0 +1,62 @@
+# ADR-0010: Reusable Execution Configurations for Managed Scripts
+
+## Status
+Proposed
+
+## Context
+[ADR-0008](ADR-0008-managed-script-generic-executor.md) configures one provider per runtime
+and shares a generic executor per language across a cluster. This keeps cloud setup out of
+process models. However, a SaaS customer who wants scripts to run in their own AWS account or
+GCP project must operate a hybrid Connectors runtime and route jobs to it.
+
+We originally wanted script authors to configure nothing. With
+[reusable configurations](ADR-0004-configuration-templates-in-element-templates.md), an
+administrator can set up an execution environment once. Selecting it in Modeler is a smaller
+compromise than asking each author to supply cloud settings or each customer to run a worker.
+
+## Decision
+Let the SaaS Connectors runtime provision and invoke generic executors in the customer's
+cloud account. Keep the existing Managed Script task, job type, linked script and input/output
+contract. The script runs in the customer's account, not in the Connectors runtime.
+
+An administrator sets up cloud permissions and creates a reusable execution configuration:
+
+- **AWS Lambda:** region, deployment prefix, access key ID and secret access key for the
+  deployer, and the Lambda execution role ARN.
+- **Google Cloud Run functions:** project, region, deployment prefix, deployer service account
+  JSON key, and the build and function service account identities.
+
+Use secret references for sensitive values. Read the GCP key as JSON in memory; neither
+provider requires a file upload or a credential file mounted on the runtime.
+
+The process author selects a configuration in Modeler. Bind it as a single `configuration`
+input, separate from the variables passed to the script. Do not offer per-task overrides of
+the cloud identity or deployment settings. Never forward deployment credentials to the script.
+
+The operator can enable configuration-based execution without setting a default cloud identity.
+Keep existing runtime-configured deployments working without a selection. Where no default
+provider exists, require a selection. If a selected configuration is missing, invalid or
+unauthorized, fail the job rather than falling back to the runtime's credentials. The local
+development provider is not selectable. Runtime concurrency and execution limits still apply.
+
+Resolve the provider per job and provision the requested language on first use. Reuse executors
+within a cluster and execution configuration, not per task or script. Keep cloud resource names
+and readiness state isolated across configurations, even in the same account. Scope cached
+clients to the tenant and effective credentials so rotation cannot keep an old identity in use.
+Retain the wrapper verification and versioning rules from ADR-0008.
+
+## Consequences
+
+### Positive
+- SaaS customers can run scripts in their own cloud without a hybrid runtime or custom job type.
+- Administrators manage credentials and execution settings centrally. Process authors can reuse
+  an environment across processes without copying those settings into BPMN.
+
+### Negative
+- Customers still provision IAM permissions, pay for execution and own cleanup of obsolete
+  functions and logs. SaaS Controller cleanup cannot assume access to customer accounts,
+  especially after a configuration is deleted.
+- First use can incur provisioning latency. Each additional environment consumes cloud quota
+  and requires independent readiness tracking, bounded client caching and credential rotation.
+- The SaaS runtime must handle customer deployment credentials. Unlike a single provider chosen
+  at startup, it must isolate failures and permissions across configurations.
