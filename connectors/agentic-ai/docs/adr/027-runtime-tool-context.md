@@ -69,6 +69,7 @@ tool. `RuntimeTool#isEnabled` decides for one tool, such as by a feature or by t
 
 ## Consequences
 
-* A tool cannot read the stored messages through the members of the context.
+* A tool cannot read the stored messages through a typed member of the context. With the in-process conversation
+  store, the variables of the job context still hold them, in a shape that is not part of the contract (D2).
 * A tool that read the agent context or the execution context has no replacement until a narrow member is added. The SPI
   is new in 8.11 and experimental, so no released version has the old context.

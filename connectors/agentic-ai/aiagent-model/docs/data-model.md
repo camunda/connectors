@@ -13,7 +13,7 @@ features of its execution when its context is created at its first job (`AgentIn
 `AgentExecutionContext.newInstanceFeatures()`). The v2 connectors give `runtimeTools`, and `documents` when the element has `data.documents.references` set to `true`, which the v2 templates do in a hidden property. The
 deprecated v1 connectors give no feature. The features are `runtimeTools` (`AgentFeatures.RUNTIME_TOOLS`, the runtime tool
 facility) and `documents` (`AgentFeatures.DOCUMENTS`, the agent documents); a feature is read with
-`AgentContext.supports(String)`, also whether the instance tracks its documents.
+`AgentContext.supports(String)`, and `supports(AgentFeatures.DOCUMENTS)` tells whether the instance tracks its documents.
 A context that exists without `features` belongs to an instance created before the features, or by a v1 connector, and
 never gets features added later, so its behavior stays as it was created. The reasons are in [ADR 016](../../docs/adr/016-runtime-tools.md)
 and [ADR 018](../../docs/adr/018-document-flow.md); in short, an instance without
