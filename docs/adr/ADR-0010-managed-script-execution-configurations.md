@@ -38,11 +38,14 @@ Keep the provider, credentials, roles, project and deployment prefix together: t
 the resources the deployer is authorized to manage. Keep both forms of configuration
 separate from script input. Never forward deployment credentials to the script.
 
-The operator can enable configuration-based execution without setting a default cloud identity.
-Use the existing runtime default only when the task specifies neither a configuration nor
-inline settings. Without a default, require one of the two. If an explicit choice is missing,
-invalid or unauthorized, fail the job rather than falling back to runtime credentials. The local
-development provider is not selectable. Runtime concurrency and execution limits still apply.
+Require a reusable configuration or complete inline settings for cloud execution on SaaS,
+Self-Managed and hybrid runtimes alike. Managed Scripts is still in alpha, so we choose one
+configuration model over preserving the runtime default from ADR-0008. Do not read cloud
+settings from runtime environment variables or fall back to the cloud SDK's default credential
+chain. Missing, invalid or unauthorized settings fail the job.
+
+Operators still control feature enablement, concurrency and execution limits. The local
+provider remains restricted to trusted development and is not selectable from Modeler.
 
 Resolve the provider per job and provision the requested language on first use. Reuse executors
 by cluster and effective execution settings, including the resolved region, not by task or script.
@@ -58,6 +61,8 @@ Retain the wrapper verification and versioning rules from ADR-0008.
   an environment across processes without copying those settings into BPMN.
 
 ### Negative
+- Existing alpha processes that rely on runtime cloud settings must be updated and redeployed.
+  Customers using the runtime's workload identity can no longer rely on it for deployment.
 - Customers still provision IAM permissions, pay for execution and own cleanup of obsolete
   functions and logs. SaaS Controller cleanup cannot assume access to customer accounts,
   especially after a configuration is deleted.
