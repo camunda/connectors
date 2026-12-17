@@ -30,6 +30,13 @@ on:
         type: string
         required: false
         default: '{"connectors-e2e-test-agentic-ai":"gcp-core-8-default","connectors-e2e-test-agentic-ai/connectors-e2e-test-agentic-ai-aiagent":"gcp-core-8-default"}'
+      retry-on-runner-shutdown:
+        description: >-
+          Set when the caller re-runs jobs killed by a runner shutdown (RERUN_ON_RUNNER_SHUTDOWN.yml):
+          the Slack alert is then skipped while that retry is coming.
+        type: boolean
+        required: false
+        default: false
 
 jobs:
 
@@ -549,15 +556,47 @@ jobs:
           build_status: ${{ job.status }}
           job_name_override: ${{ steps.build-status-name.outputs.value }}
 
+  # A job killed by a preempted runner is re-run by the caller's retry job; alerting now would page
+  # for a failure that retry is about to clear. A real failure alerts on the last attempt.
+  shutdown-check:
+    name: Runner shutdown check
+    needs: [ build, test ]
+    if: |
+      always()
+      && inputs.retry-on-runner-shutdown
+      && (needs.build.result == 'failure' || needs.test.result == 'failure')
+      && (inputs.branch == 'main' || startsWith(inputs.branch, 'stable/'))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      should-retry: ${{ steps.detect.outputs.should-retry }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/actions/detect-runner-shutdown
+          persist-credentials: false
+
+      - name: Decide whether this branch's failure will be retried
+        id: detect
+        uses: ./.github/actions/detect-runner-shutdown
+        with:
+          github-token: ${{ github.token }}
+          job-name-prefix: "(${{ inputs.branch }}) / "
+
   # Slack notification on build OR test failure (a build failure skips the test job, so
-  # both results are checked). main/stable only, not PR runs.
+  # both results are checked). main/stable only, not PR runs. Skipped while a runner-shutdown
+  # retry is pending; a failed shutdown-check leaves the output empty, so the alert still goes out.
   notify:
     name: Notify
-    needs: [ build, test ]
+    needs: [ build, test, shutdown-check ]
     if: |
       always()
       && (needs.build.result == 'failure' || needs.test.result == 'failure')
       && (inputs.branch == 'main' || startsWith(inputs.branch, 'stable/'))
+      && needs.shutdown-check.outputs.should-retry != 'true'
     runs-on: ubuntu-latest
     steps:
       # checkout brings CODEOWNERS + the local action

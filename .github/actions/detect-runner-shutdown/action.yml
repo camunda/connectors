@@ -1,0 +1,116 @@
+name: Detect runner shutdown
+description: >-
+  Answers whether the current run's failed jobs will be re-run by RERUN_ON_RUNNER_SHUTDOWN.yml.
+  That holds only when the retry cap is not reached, the run's commit is still current, and at
+  least one failed job's log carries a runner-shutdown message: the job was killed by the
+  preemptible (spot) nodes behind the gcp-*-default runners, not by the code under test.
+  The retry job dispatches on this answer; Slack notification jobs use it to stay quiet while a
+  retry is coming, so a dead runner never alerts and a real failure alerts once, after the last
+  attempt that could have fixed it.
+  Adapted from camunda/camunda's .github/actions/detect-runner-shutdown.
+
+inputs:
+  github-token:
+    description: "Token with actions:read (and pull-requests:read on PRs), normally github.token."
+    required: true
+  job-name-prefix:
+    description: >-
+      Only look at failed jobs whose name starts with this prefix, e.g. "(stable/8.8) / " for one
+      leg of a reusable-workflow matrix. Empty looks at every failed job of the run.
+    required: false
+    default: ''
+  max-attempts:
+    description: >-
+      Total attempts allowed, including the first. Must match the cap in the caller's
+      `fromJSON(github.run_attempt) < N` condition on the retry job.
+    required: false
+    default: '3'
+  error-messages:
+    description: Newline-separated log fragments that identify a runner shutdown.
+    required: false
+    default: |
+      The runner has received a shutdown signal
+      lost communication with the server
+
+outputs:
+  should-retry:
+    description: "'true' when a retry of this run's failed jobs will be dispatched, 'false' otherwise."
+    value: ${{ steps.decide.outputs.should-retry }}
+
+runs:
+  using: composite
+  steps:
+    - name: Decide whether this run will be retried
+      id: decide
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        RUN_ID: ${{ github.run_id }}
+        ATTEMPT: ${{ github.run_attempt }}
+        MAX_ATTEMPTS: ${{ inputs.max-attempts }}
+        JOB_NAME_PREFIX: ${{ inputs.job-name-prefix }}
+        ERROR_MESSAGES: ${{ inputs.error-messages }}
+        EVENT_NAME: ${{ github.event_name }}
+        SHA: ${{ github.sha }}
+        BRANCH: ${{ github.ref_name }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        set -euo pipefail
+
+        decide() {
+          echo "should-retry=$1" >> "$GITHUB_OUTPUT"
+          echo "should-retry=$1: $2"
+          exit 0
+        }
+
+        if (( ATTEMPT >= MAX_ATTEMPTS )); then
+          decide false "attempt ${ATTEMPT} of ${MAX_ATTEMPTS}, retries exhausted"
+        fi
+
+        # A re-run always reuses the run's original commit. On a PR whose head moved on, the newer
+        # push has its own run, so re-running this one is wasted. On a branch, a force-push makes
+        # the commit unreachable and the re-run dies at startup with a generic "workflow file issue".
+        if [[ "${EVENT_NAME}" == pull_request* ]]; then
+          current=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq .head.sha 2>/dev/null || echo "unknown")
+          if [[ "${current}" != "${PR_HEAD_SHA}" ]]; then
+            decide false "PR head moved from ${PR_HEAD_SHA} to ${current}"
+          fi
+        else
+          status=$(gh api "repos/${REPO}/compare/${SHA}...${BRANCH}" --jq .status 2>/dev/null || echo "unreachable")
+          if [[ "${status}" != "ahead" && "${status}" != "identical" ]]; then
+            decide false "commit ${SHA} not reachable from ${BRANCH} (compare status: ${status})"
+          fi
+        fi
+
+        grep_args=()
+        while IFS= read -r line; do
+          [[ -n "${line// }" ]] && grep_args+=(-e "${line}")
+        done <<< "${ERROR_MESSAGES}"
+
+        log_file=$(mktemp)
+        trap 'rm -f "${log_file}"' EXIT
+
+        # Only `failure` counts: the retry job is gated on `failure()`, which a `cancelled` job does
+        # not satisfy, so widening this would mute an alert that no retry will follow. Listed
+        # outside the loop on purpose: a listing failure then fails the step (set -e) instead of
+        # reading as "no shutdown found", and callers fall back to alerting.
+        failed_jobs=$(gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/attempts/${ATTEMPT}/jobs" \
+                        --jq '.jobs[] | select(.conclusion == "failure") | [.id, .name] | @tsv')
+
+        while IFS=$'\t' read -r job_id job_name; do
+          [[ -z "${job_id}" ]] && continue
+          [[ -n "${JOB_NAME_PREFIX}" && "${job_name}" != "${JOB_NAME_PREFIX}"* ]] && continue
+          # Job logs carry ANSI colour codes; without the flag gh refuses to write them to a file,
+          # and every failure would look genuine.
+          if ! gh api --allow-escape-sequences "repos/${REPO}/actions/jobs/${job_id}/logs" > "${log_file}" 2>/dev/null; then
+            echo "Could not download log of job '${job_name}' (${job_id}), treating it as a genuine failure."
+            continue
+          fi
+          if grep -qF "${grep_args[@]}" "${log_file}"; then
+            decide true "runner shutdown message found in log of job '${job_name}' (${job_id})"
+          fi
+        done <<< "${failed_jobs}"
+
+        decide false "no runner shutdown message in any failed job's log"
