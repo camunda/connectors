@@ -471,4 +471,4 @@ has the rules.
 
 The framework offers the definitions next to the process tools (they are part of the configuration fingerprint and never
 of `AgentContext.toolDefinitions`), turns the content into a tool result, registers the documents it returns after the
-calls ran, and reports the tool and its calls to agent instance history without an element id.
+calls ran when the agent instance has the `documents` feature, and reports the tool and its calls to agent instance history without an element id.

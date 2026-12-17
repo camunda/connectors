@@ -49,8 +49,9 @@ public interface RuntimeToolContext {
   Optional<Document> document(AgentDocumentId id);
 
   /**
-   * The document factory of the job, to create a document. A created document becomes known to the
-   * agent when the tool returns it in its result.
+   * The document factory of the job, to create a document. When the agent instance supports {@link
+   * AgentFeatures#DOCUMENTS}, a document that the tool returns in its result becomes known to the
+   * agent after all calls of the message ran.
    */
   DocumentFactory documentFactory();
 }
