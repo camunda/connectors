@@ -145,11 +145,11 @@ public class BedrockConverseRequestConverter {
 
   private List<SystemContentBlock> buildSystemPrompt(ConversationSnapshot snapshot) {
     final var systemMessage = MessageUtil.leadingSystemMessage(snapshot.messages());
+    final List<SystemContentBlock> system = new ArrayList<>();
     if (systemMessage.isEmpty()) {
-      return List.of();
+      return system;
     }
 
-    final List<SystemContentBlock> system = new ArrayList<>();
     for (final Content content : systemMessage.get().content()) {
       if (!(content instanceof TextContent text)) {
         throw new ConnectorException(

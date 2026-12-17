@@ -212,7 +212,7 @@ final class ChunkedContentChatCompletionAccumulator {
           ChatCompletionMessageToolCall.ofFunction(
               entry.getValue().function(buildFunction(index, toolCallIndex)).build()));
     }
-    return toolCalls;
+    return List.copyOf(toolCalls);
   }
 
   private ChatCompletionMessageFunctionToolCall.Function buildFunction(
