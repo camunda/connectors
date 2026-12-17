@@ -17,6 +17,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolCall;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolContext;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
+import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -77,7 +78,7 @@ public final class LoadDocumentTool implements RuntimeTool {
   /** The tool takes a document: only an agent instance that tracks its documents is offered it. */
   @Override
   public boolean isEnabled(RuntimeToolContext context) {
-    return context.agentContext().tracksDocuments();
+    return context.supports(AgentFeatures.DOCUMENTS);
   }
 
   @Override

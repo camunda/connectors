@@ -393,9 +393,9 @@ for example `AgentInitializer` in `BaseAgentRequestHandler`.
   - An owner exists only when two callers need it now (see [Simplicity first](#simplicity-first)).
   - When the only way to avoid a copy is to refactor existing code, name it in the plan or the PR
     description and ask the user, as [Surgical changes](#surgical-changes) says.
-- **Decide a mode once per step.** Resolve a per-instance mode, such as an agent instance feature, once
-  per step with an exhaustive `switch` into a value or a strategy. Within the step, do not switch on it
-  again, and never branch on a `boolean` or `supports(...)`. (P2)
+- **Decide a mode once per step.** Resolve a per-instance mode, such as the document handling that an
+  agent instance feature selects, once per step at the class that owns the decision, into a value or a
+  strategy. The rest of the step uses that value or strategy and does not decide the mode again. (P2)
 - **A required guard has one shared test.** When a domain rule requires the same guard in each
   adapter, one test runs each adapter against the guard. A change that adds an adapter adds it to
   that test. When the test does not exist yet, the change adds it. Example of such a guard: the

@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.DocumentMarkerCodec;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
+import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 
 /**
  * Resolves the document handling of an agent instance. The handlings use the collaborators given to
@@ -29,9 +30,9 @@ public class DocumentHandlingResolver {
 
   /**
    * The document handling of the agent instance of {@code agentContext}, by whether the instance
-   * {@link AgentContext#tracksDocuments() tracks its documents}.
+   * tracks its documents, the {@link AgentFeatures#DOCUMENTS} feature.
    */
   public DocumentHandling resolve(AgentContext agentContext) {
-    return agentContext.tracksDocuments() ? tracked : untracked;
+    return agentContext.supports(AgentFeatures.DOCUMENTS) ? tracked : untracked;
   }
 }
