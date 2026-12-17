@@ -13,18 +13,27 @@ the generated JSON.
 
 ## Migration paths
 
-[`../bin/inject-update-paths.groovy`](../bin/inject-update-paths.groovy) adds the shared v1-to-v2
-`updatePaths` declaration to all four v2 templates, using each variant's matching v1 template ID.
+The `@ElementTemplate` annotation owns the same-template `updatePaths`, for example the
+`beforeVersion = 5` note about document references. The annotation cannot declare a migration from
+another template ID.
+[`../bin/inject-update-paths.groovy`](../bin/inject-update-paths.groovy) therefore appends one
+cross-template path to the generated `updatePaths` of all four v2 templates. Each path uses the
+`templateId` of the matching v1 variant. The script never replaces the paths from the annotation.
+The script also appends the same path to the `versioned/*.v2-1.json` snapshots for Camunda 8.10.
+These snapshots get no document references note. Both target sets share one list of rules.
+The migration sets no prompt caching value, so caching follows the v2 template default.
 The existing `metadata.migratesFrom` recipes remain for c8ctl until
 [camunda/c8ctl#775](https://github.com/camunda/c8ctl/issues/775) provides a released shared-engine
-integration and a migration plan for their additional rules. During this transition the two engines
-can produce different results; in particular, the legacy recipes enable prompt caching.
+integration and a migration plan for their additional rules. Until then, the two engines can produce
+different results.
 The 8.9 Task regression fixture stores its system prompt as literal text. The browser engine prefixes
-it with `=` when migrating, so it must be wrapped as a FEEL string (`="..."`) before deployment.
+it with `=` when migrating, so wrap it as a FEEL string (`="..."`) before deployment.
+The tests compare the raw migration output, and apply this correction only to the e2e fixture.
 The hint keeps older saved default prompts instead of replacing them with the v2 default.
 The [migration regression tests](../src/test/element-template-migration/) use the released browser
 engine and generated templates. Run `npm ci` and then `npm test` in that directory. Set
-`CHROME_BIN` if Chrome is not at the default path for macOS or Linux.
+`CHROME_BIN` if Chrome is not at the default path for macOS or Linux. Set
+`UPDATE_REGRESSION_FIXTURES=1` to rewrite the migrated e2e fixtures.
 
 ## Properties the frozen templates leave out
 
