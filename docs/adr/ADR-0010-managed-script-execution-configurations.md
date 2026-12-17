@@ -19,7 +19,8 @@ Let the SaaS Connectors runtime provision and invoke generic executors in the cu
 cloud account. Keep the existing Managed Script task, job type, linked script and input/output
 contract. The script runs in the customer's account, not in the Connectors runtime.
 
-An administrator sets up cloud permissions and creates a reusable execution configuration:
+The customer sets up cloud permissions. The same settings are available in a reusable
+execution configuration or directly on the task:
 
 - **AWS Lambda:** region, deployment prefix, access key ID and secret access key for the
   deployer, and the Lambda execution role ARN.
@@ -29,19 +30,23 @@ An administrator sets up cloud permissions and creates a reusable execution conf
 Use secret references for sensitive values. Read the GCP key as JSON in memory; neither
 provider requires a file upload or a credential file mounted on the runtime.
 
-The process author selects a configuration in Modeler. Bind it as a single `configuration`
-input, separate from the variables passed to the script. Do not offer per-task overrides of
-the cloud identity or deployment settings. Never forward deployment credentials to the script.
+Follow the [standard connector chooser pattern](../credentials-in-element-templates.md).
+Modeler shows the picker first. For a one-off task, leave it empty and enter the settings
+inline. Selecting a configuration hides those fields and binds the configuration as one
+object. As in the AWS connectors, a nonblank task region overrides the configured region.
+Keep the provider, credentials, roles, project and deployment prefix together: they describe
+the resources the deployer is authorized to manage. Keep both forms of configuration
+separate from script input. Never forward deployment credentials to the script.
 
 The operator can enable configuration-based execution without setting a default cloud identity.
-Keep existing runtime-configured deployments working without a selection. Where no default
-provider exists, require a selection. If a selected configuration is missing, invalid or
-unauthorized, fail the job rather than falling back to the runtime's credentials. The local
+Use the existing runtime default only when the task specifies neither a configuration nor
+inline settings. Without a default, require one of the two. If an explicit choice is missing,
+invalid or unauthorized, fail the job rather than falling back to runtime credentials. The local
 development provider is not selectable. Runtime concurrency and execution limits still apply.
 
 Resolve the provider per job and provision the requested language on first use. Reuse executors
-within a cluster and execution configuration, not per task or script. Keep cloud resource names
-and readiness state isolated across configurations, even in the same account. Scope cached
+by cluster and effective execution settings, including the resolved region, not by task or script.
+Isolate resource names and readiness state across environments, even in the same account. Scope cached
 clients to the tenant and effective credentials so rotation cannot keep an old identity in use.
 Retain the wrapper verification and versioning rules from ADR-0008.
 
