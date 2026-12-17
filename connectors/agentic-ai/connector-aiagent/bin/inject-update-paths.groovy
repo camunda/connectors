@@ -18,8 +18,6 @@ map('provider.type', 'provider.openai.backend.type', [
     openai: 'openai-api', azureOpenAi: 'foundry', openaiCompatible: 'custom'
 ])
 map('provider.type', 'provider.googleGemini.backend.type', ['*': 'google-vertex-ai'])
-map('provider.type', 'provider.anthropic.model.parameters.promptCaching.enabled', ['*': '=false'])
-map('provider.type', 'provider.bedrock.model.parameters.promptCaching.enabled', ['*': '=false'])
 map('provider.anthropic.endpoint', 'provider.anthropic.backend.type', ['*': 'custom'])
 move('provider.anthropic.endpoint', 'provider.anthropic.backend.custom.endpoint')
 move('provider.anthropic.authentication.apiKey', 'provider.anthropic.backend.anthropic.apiKey')
@@ -63,19 +61,25 @@ move('provider.googleVertexAi.model.model', 'provider.googleGemini.model.model')
 }
 move('data.systemPrompt.prompt', 'data.systemPrompt.prompt')
 
-def changes = '''- Most settings migrate automatically, including authentication, models, prompts, and shared settings.
-- Review Anthropic endpoints after migration.
+def changes = '''- AI Agent v2 adds reasoning and thinking controls, prompt caching, more model backends and authentication options, and agent visibility.
+- Your provider, authentication, models, prompts, and shared settings carry over automatically.
+- Some providers moved. For example, Azure OpenAI is now OpenAI with the Microsoft Foundry (Azure) backend.
+- Prompt caching is new and on by default for Anthropic and AWS Bedrock.
+- Anthropic: a custom endpoint moves to the Custom / compatible endpoint backend. Remove a trailing /v1, because v2 appends /v1/messages.
 - If an older Task prompt was stored as plain text, wrap it in a FEEL string (="...") after migration.
-- Make the v2 worker available and deploy a new process version. Keep v1 workers for existing definitions and instances.
-- Test the agent and consult the [upgrade guide](https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-upgrade/).'''
+- Make the v2 worker available, deploy a new process version, and run the upgraded agent. Keep v1 workers for existing definitions and instances. See the [upgrade guide](https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-upgrade/).'''
 
 def templates = [
     ['element-templates/agenticai-ai-agent-task.v2.json', 'io.camunda.connectors.agenticai.aiagent.v1', null, null],
+    ['element-templates/versioned/agenticai-ai-agent-task.v2-1.json', 'io.camunda.connectors.agenticai.aiagent.v1', null, null],
     ['element-templates/hybrid/agenticai-ai-agent-task.v2-hybrid.json', 'io.camunda.connectors.agenticai.aiagent.v1-hybrid', 'io.camunda.agenticai:aiagent:1', 'io.camunda.agenticai:aiagent:task:2'],
     ['element-templates/agenticai-ai-agent-subprocess.v2.json', 'io.camunda.connectors.agenticai.aiagent.jobworker.v1', null, null],
+    ['element-templates/versioned/agenticai-ai-agent-subprocess.v2-1.json', 'io.camunda.connectors.agenticai.aiagent.jobworker.v1', null, null],
     ['element-templates/hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json', 'io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid', 'io.camunda.agenticai:aiagent-job-worker:1', 'io.camunda.agenticai:aiagent:subprocess:2']
 ]
 
+// The @ElementTemplate annotation owns the same-template update paths but cannot declare a
+// templateId migration. Append the cross-template path to whatever the generator wrote.
 templates.each { path, sourceId, oldJobType, newJobType ->
     def file = T.existingFile(new File(project.basedir, path))
     def template = T.readJson(file)
@@ -84,17 +88,17 @@ templates.each { path, sourceId, oldJobType, newJobType ->
         def binding = [type: 'zeebe:taskDefinition', property: 'type']
         pathHints.add([from: binding, to: binding, values: [(oldJobType): newJobType]])
     }
-    template = T.putAfter(template, 'metadata', 'updatePaths', [
-        [
-            templateId: sourceId,
-            message: 'Migration to the AI Agent v2 template is available.',
-            changes: changes,
-            hints: pathHints
-        ],
-        [
-            beforeVersion: 5,
-            changes: 'The AI Agent now treats documents as references. It adds built-in tools so that the model can orchestrate documents and load their content on demand. Learn more in the documentation: https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent-documents/'
-        ]
-    ])
+    def migration = [
+        templateId: sourceId,
+        message: 'Migration to the AI Agent v2 template is available.',
+        changes: changes,
+        hints: pathHints
+    ]
+    def updatePaths = (template.updatePaths ?: []).findAll { it.templateId != sourceId } + [migration]
+    if (template.containsKey('updatePaths')) {
+        template.updatePaths = updatePaths
+    } else {
+        template = T.putAfter(template, 'presets', 'updatePaths', updatePaths)
+    }
     T.writeJson(file, template)
 }

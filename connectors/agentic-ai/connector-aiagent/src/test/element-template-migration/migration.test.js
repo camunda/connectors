@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
@@ -68,7 +68,7 @@ test('migrates the OpenAI API and persists the mapped values', async () => {
   );
   assert.equal(result.update, 'migration');
   assert.equal(result.message, 'Migration to the AI Agent v2 template is available.');
-  assert.match(result.changes[0], /Review Anthropic endpoints/);
+  assert.match(result.changes[0], /reasoning and thinking controls, prompt caching/);
   assert.equal(result.templateId, target.id);
   assert.equal(result.version, target.version);
   assert.equal(result.undoneTemplate, source.id);
@@ -99,7 +99,7 @@ const providers = [
     'provider.anthropic.backend.type': 'anthropic-api',
     'provider.anthropic.backend.anthropic.apiKey': '=secrets.anthropic',
     'provider.anthropic.model.model': 'claude-test',
-    'provider.anthropic.model.parameters.promptCaching.enabled': '=false'
+    'provider.anthropic.model.parameters.promptCaching.enabled': '=true'
   }],
   ['Bedrock', {
     'provider.type': 'bedrock',
@@ -114,7 +114,7 @@ const providers = [
     'provider.bedrock.authentication.accessKey': '=secrets.access',
     'provider.bedrock.authentication.secretKey': '=secrets.secret',
     'provider.bedrock.model.model': 'bedrock-test',
-    'provider.bedrock.model.parameters.promptCaching.enabled': '=false'
+    'provider.bedrock.model.parameters.promptCaching.enabled': '=true'
   }],
   ['OpenAI', {
     'provider.type': 'openai',
@@ -240,12 +240,14 @@ for (const [variant, sourceFile, targetFile, oldJob, newJob, subprocess] of vari
   }
 }
 
+// Update paths copy values but cannot rewrite them. A trailing /v1 is copied as-is, although v2
+// appends /v1/messages, so the changes text asks the user to remove it.
 for (const endpoint of [
   'https://api.anthropic.com',
   'https://resource.azure.com/anthropic/v1',
   '=baseUrl + "/v1"'
 ]) {
-  test(`keeps Anthropic endpoint ${endpoint} on the custom backend`, async () => {
+  test(`copies Anthropic endpoint ${endpoint} unchanged to the custom backend`, async () => {
     const source = await readTemplate('agenticai-aiagent-outbound-connector.json');
     const target = await readTemplate('agenticai-ai-agent-task.v2.json');
     const result = await page.evaluate(
@@ -263,6 +265,7 @@ for (const endpoint of [
     assert.equal(result.inputs['provider.anthropic.backend.custom.endpoint'], endpoint);
     assert.equal(result.inputs['provider.anthropic.backend.custom.authentication.type'], 'apiKey');
     assert.equal(result.inputs['provider.anthropic.backend.custom.authentication.apiKey'], '=secrets.anthropic');
+    assert.match(result.changes.join(' '), /Remove a trailing \/v1, because v2 appends \/v1\/messages/);
   });
 }
 
@@ -383,6 +386,8 @@ test('migrates an older legacy template with its saved default prompt', async ()
   assert.equal(result.inputs['data.systemPrompt.prompt'], prompt);
 });
 
+// The task fixture stores its system prompt as plain text. The raw migration keeps it unchanged and
+// the changes text asks for a FEEL string. The e2e fixture applies that correction so that it runs.
 for (const [kind, legacy, current] of [
   ['task', 'agenticai-aiagent-outbound-connector', 'agenticai-ai-agent-task.v2.json'],
   ['process', 'agenticai-aiagent-job-worker', 'agenticai-ai-agent-subprocess.v2.json']
@@ -392,13 +397,21 @@ for (const [kind, legacy, current] of [
     const latest = await readTemplate(`${legacy}.json`);
     const target = await readTemplate(current);
     const xml = await readFile(resolve(regressionFixtures, `ai-agent-${kind}-8.9.0.bpmn`), 'utf8');
-    const expected = await readFile(resolve(regressionFixtures, `ai-agent-${kind}-migrated-v1-to-v2.bpmn`), 'utf8');
-    const result = await page.evaluate(
+    const fixturePath = resolve(regressionFixtures, `ai-agent-${kind}-migrated-v1-to-v2.bpmn`);
+    const migrate = (repairLiteralPrompt) => page.evaluate(
       ({ xml, templates, repairLiteralPrompt }) => window.migrate({ xml, templates, elementId: 'AI_Agent', repairLiteralPrompt }),
-      { xml, templates: [source, latest, target], repairLiteralPrompt: kind === 'task' }
+      { xml, templates: [source, latest, target], repairLiteralPrompt }
     );
-    assert.equal(result.update, 'migration');
-    assert.equal(result.xml, expected);
+    const raw = await migrate(false);
+    const fixture = await migrate(kind === 'task');
+    assert.equal(raw.update, 'migration');
+    if (process.env.UPDATE_REGRESSION_FIXTURES) {
+      await writeFile(fixturePath, `${fixture.xml}\n`);
+    }
+    const expected = await readFile(fixturePath, 'utf8');
+    assert.equal(`${fixture.xml}\n`, expected);
+    const prompt = /source="[^"]*" target="data\.systemPrompt\.prompt"/;
+    assert.equal(`${raw.xml}\n`, expected.replace(prompt, raw.xml.match(prompt)[0]));
   });
 }
 
@@ -430,21 +443,50 @@ test('turns document references on when updating v2 before version 5', async () 
   assert.match(result.changes.join(' '), /now treats documents as references/);
 });
 
-for (const value of ['=true', '=false']) {
-  test(`sets document references to true when updating from version 5 with ${value}`, async () => {
-    const source = await readTemplate('versioned/agenticai-ai-agent-task.v2-5.json');
-    const target = await readTemplate('agenticai-ai-agent-task.v2.json');
+test('appends the migration path to the update paths of each target template', async () => {
+  const targets = [
+    ...variants.map(([, sourceFile, targetFile]) => [sourceFile, targetFile, [5]]),
+    ['agenticai-aiagent-outbound-connector.json', 'versioned/agenticai-ai-agent-task.v2-1.json', []],
+    ['agenticai-aiagent-job-worker.json', 'versioned/agenticai-ai-agent-subprocess.v2-1.json', []]
+  ];
+  const hints = (await readTemplate(variants[0][2])).updatePaths.at(-1).hints;
+  for (const [sourceFile, targetFile, beforeVersions] of targets) {
+    const source = await readTemplate(sourceFile);
+    const { updatePaths } = await readTemplate(targetFile);
+    assert.deepEqual(updatePaths.slice(0, -1).map(({ beforeVersion }) => beforeVersion), beforeVersions, targetFile);
+    assert.equal(updatePaths.at(-1).templateId, source.id, targetFile);
+    assert.deepEqual(updatePaths.at(-1).hints.filter(({ from }) => from.type === 'zeebe:input'), hints, targetFile);
+  }
+});
+
+for (const [variant, sourceFile, targetFile, oldJob, newJob, subprocess] of [
+  ['task', 'agenticai-aiagent-outbound-connector.json', 'versioned/agenticai-ai-agent-task.v2-1.json', 'io.camunda.agenticai:aiagent:1', 'io.camunda.agenticai:aiagent:task:2', false],
+  ['subprocess', 'agenticai-aiagent-job-worker.json', 'versioned/agenticai-ai-agent-subprocess.v2-1.json', 'io.camunda.agenticai:aiagent-job-worker:1', 'io.camunda.agenticai:aiagent:subprocess:2', true]
+]) {
+  test(`${variant} migrates v1 to the Camunda 8.10 v2 template version 1`, async () => {
+    const source = await readTemplate(sourceFile);
+    const target = await readTemplate(targetFile);
     const result = await page.evaluate(
       ({ xml, templates }) => window.migrate({ xml, templates }),
       {
         xml: diagram(source, {
-          'provider.type': 'anthropic',
-          'data.documents.references': value
-        }, 'io.camunda.agenticai:aiagent:task:2'),
+          'provider.type': 'azureOpenAi',
+          'provider.azureOpenAi.endpoint': 'https://azure.example',
+          'provider.azureOpenAi.model.deploymentName': 'deployment'
+        }, oldJob, subprocess),
         templates: [source, target]
       }
     );
-    assert.equal(result.inputs['data.documents.references'], '=true');
+    assert.equal(target.version, 1);
+    assert.equal(result.update, 'migration');
+    assert.equal(result.templateId, target.id);
+    assert.equal(result.version, 1);
+    assert.equal(result.jobType, newJob);
+    assert.equal(result.inputs['provider.type'], 'openai');
+    assert.equal(result.inputs['provider.openai.backend.type'], 'foundry');
+    assert.equal(result.inputs['provider.openai.backend.foundry.endpoint'], 'https://azure.example');
+    assert.equal(result.inputs['provider.openai.model.model'], 'deployment');
+    assert.doesNotMatch(result.changes.join(' '), /documents as references/);
   });
 }
 
@@ -468,6 +510,6 @@ for (const [variant, sourceFile, targetFile, oldJob, , subprocess] of variants.s
     await review.click();
     const details = await page.evaluate(() => window.reviewDetails);
     assert.equal(details.message, 'Migration to the AI Agent v2 template is available.');
-    assert.match(details.changes[0], /Review Anthropic endpoints/);
+    assert.match(details.changes[0], /reasoning and thinking controls, prompt caching/);
   });
 }

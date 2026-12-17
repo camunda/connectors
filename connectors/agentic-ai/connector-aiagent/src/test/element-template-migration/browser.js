@@ -35,7 +35,7 @@ window.migrate = async ({ xml, templates, elementId = 'Agent', repairLiteralProm
         source: `=${JSON.stringify(prompt.source.slice(1))}`
       });
     }
-    const saved = (await modeler.saveXML()).xml;
+    const saved = (await modeler.saveXML({ format: true })).xml;
     await modeler.importXML(saved);
     const reopenedElement = modeler.get('elementRegistry').get(elementId);
     const reopened = reopenedElement.businessObject;
