@@ -116,7 +116,7 @@ limitations under the License.</license.inlineheader>
          runtime by the <if> conditionals in logback-spring.xml, so it is pinned here. -->
     <version.janino>3.1.12</version.janino>
 
-    <version.aws-sdk2>2.61.1</version.aws-sdk2>
+    <version.aws-sdk2>2.61.2</version.aws-sdk2>
     <version.aws-lambda-java-events>3.17.0</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
 
@@ -132,9 +132,9 @@ limitations under the License.</license.inlineheader>
 
     <version.google-http-client>2.2.1</version.google-http-client>
 
-    <version.google-api-services-drive>v3-rev20261206-2.9.3</version.google-api-services-drive>
+    <version.google-api-services-drive>v3-rev20261211-2.9.4</version.google-api-services-drive>
     <version.google-oauth-client-jetty>1.40.0</version.google-oauth-client-jetty>
-    <version.google-auth-library-oauth2-http>1.60.0</version.google-auth-library-oauth2-http>
+    <version.google-auth-library-oauth2-http>1.61.0</version.google-auth-library-oauth2-http>
     <version.google-api-services-docs>v1-rev20261006-2.9.4</version.google-api-services-docs>
     <version.google-libraries-bom>26.96.0</version.google-libraries-bom>
     <version.google-api-services-sheets>v4-rev20261202-2.9.4</version.google-api-services-sheets>
@@ -149,7 +149,7 @@ limitations under the License.</license.inlineheader>
     <version.httpcore5>5.5.1</version.httpcore5>
     <!-- Held below 5.7: 5.7 stops reading http(s).proxyUser/proxyPassword system properties, so proxy auth
          configured only as JVM properties fails with 407. Lift with camunda/connectors#11540. -->
-    <version.httpclient5>5.6.5</version.httpclient5>
+    <version.httpclient5>5.6.6</version.httpclient5>
     <version.httpclient>4.5.14</version.httpclient>
     <version.ayza>10.1.2</version.ayza>
     <version.pdfbox>3.0.8</version.pdfbox>
@@ -172,7 +172,7 @@ limitations under the License.</license.inlineheader>
          Ref: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf -->
     <version.dd-plist>1.32.0</version.dd-plist>
 
-    <version.microsoft-graph>6.75.0</version.microsoft-graph>
+    <version.microsoft-graph>6.76.0</version.microsoft-graph>
     <version.microsoft-kiota-abstraction>1.11.1</version.microsoft-kiota-abstraction>
     <version.microsoft-graph-core>3.6.6</version.microsoft-graph-core>
     <version.azure-identity>1.19.1</version.azure-identity>
