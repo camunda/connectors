@@ -257,7 +257,7 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
 
     final var documents = new ArrayList<Document>();
     collectDocumentsFromResult(result, documents);
-    return documents;
+    return List.copyOf(documents);
   }
 
   private void collectDocumentsFromResult(A2aSendMessageResult result, List<Document> documents) {
