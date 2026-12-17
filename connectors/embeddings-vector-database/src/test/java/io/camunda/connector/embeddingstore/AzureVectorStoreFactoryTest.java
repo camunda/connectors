@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
@@ -21,11 +22,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+import com.azure.core.client.traits.HttpTrait;
 import com.azure.core.client.traits.KeyCredentialTrait;
 import com.azure.core.client.traits.TokenCredentialTrait;
 import com.azure.core.credential.AzureKeyCredential;
 import com.azure.core.credential.KeyCredential;
 import com.azure.core.credential.TokenCredential;
+import com.azure.core.http.HttpClient;
 import com.azure.cosmos.models.CosmosVectorDataType;
 import com.azure.cosmos.models.CosmosVectorDistanceFunction;
 import com.azure.cosmos.models.CosmosVectorEmbeddingPolicy;
@@ -50,6 +53,7 @@ import io.camunda.connector.model.embedding.vector.store.AzureCosmosDbNoSqlVecto
 import io.camunda.connector.model.operation.EmbedDocumentOperation;
 import io.camunda.connector.model.operation.RetrieveDocumentOperation;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -267,7 +271,32 @@ class AzureVectorStoreFactoryTest {
       }
     }
 
+    @Test
+    void passesTheProxyHttpClientToTheSearchAndIndexClientsForEveryAuthentication() {
+      final ProxyConfiguration proxyConfiguration =
+          scheme ->
+              Optional.of(
+                  new ProxyConfiguration.ProxyDetails(scheme, "127.0.0.1", 3128, null, null));
+
+      for (var authentication :
+          List.of(
+              new AzureAuthentication.AzureApiKeyAuthentication("api-key"),
+              new AzureAuthentication.AzureClientCredentialsAuthentication(
+                  "client-id", "client-secret", "tenant-id", null))) {
+        for (var builder :
+            retrieveStoreClientBuilders(
+                new AzureVectorStoreFactory(proxyConfiguration), authentication)) {
+          verify((HttpTrait<?>) builder).httpClient(notNull(HttpClient.class));
+        }
+      }
+    }
+
     private List<Object> retrieveStoreClientBuilders(AzureAuthentication authentication) {
+      return retrieveStoreClientBuilders(factory, authentication);
+    }
+
+    private List<Object> retrieveStoreClientBuilders(
+        AzureVectorStoreFactory factory, AzureAuthentication authentication) {
       try (var searchBuilders =
               mockConstruction(
                   SearchClientBuilder.class, withSettings().defaultAnswer(Answers.RETURNS_SELF));
