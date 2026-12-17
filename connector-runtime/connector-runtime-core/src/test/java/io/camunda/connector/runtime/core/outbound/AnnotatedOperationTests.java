@@ -22,6 +22,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.client.api.response.ActivatedJob;
+import io.camunda.connector.api.annotation.Operation;
 import io.camunda.connector.api.annotation.OutboundConnector;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.api.error.ConnectorRetryException;
@@ -57,6 +58,42 @@ public class AnnotatedOperationTests {
           "myObjectParam": {"name": "Test", "value": 42}
         }
       """;
+
+  @Test
+  void dispatchesByAliasUnlessAnExplicitOperationIdIsPresent() {
+    class ParentOperations {
+      @Operation("lookup")
+      public String find() {
+        return "found";
+      }
+    }
+
+    class Operations extends ParentOperations {
+      @Operation(id = "save", value = "lookup")
+      public String store() {
+        return "saved";
+      }
+    }
+
+    var function =
+        new OutboundConnectorOperationFunction(
+            ConnectorOperations.from(new Operations(), objectMapper, validationProvider));
+
+    assertEquals("found", function.execute(createMockContext("{}", "lookup")));
+    assertEquals("saved", function.execute(createMockContext("{}", "save")));
+  }
+
+  @Test
+  void rejectsAnOperationWithoutAnIdOrAlias() {
+    class MissingId {
+      @Operation
+      public void lookup() {}
+    }
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> ConnectorOperations.from(new MissingId(), objectMapper, validationProvider));
+  }
 
   @Test
   public void shouldInvokeAnnotatedOperation() throws Exception {
