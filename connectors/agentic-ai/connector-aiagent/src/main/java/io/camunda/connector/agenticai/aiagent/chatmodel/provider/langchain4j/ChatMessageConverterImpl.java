@@ -30,6 +30,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.util.AssistantMessageMetadata;
 import io.camunda.connector.agenticai.common.json.ObjectMapperConstants;
 import io.camunda.connector.api.error.ConnectorException;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -162,7 +163,7 @@ public class ChatMessageConverterImpl implements ChatMessageConverter {
       }
     }
 
-    return attributes;
+    return Collections.unmodifiableMap(attributes);
   }
 
   @Override
@@ -255,7 +256,7 @@ public class ChatMessageConverterImpl implements ChatMessageConverter {
       metadata.put("tokenUsage", tokenUsage);
     }
 
-    return metadata;
+    return Collections.unmodifiableMap(metadata);
   }
 
   protected Map<String, Object> serializedTokenUsage(TokenUsage tokenUsage) {
