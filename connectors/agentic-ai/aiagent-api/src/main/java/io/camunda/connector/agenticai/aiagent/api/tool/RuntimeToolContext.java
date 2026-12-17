@@ -24,9 +24,9 @@ import java.util.Optional;
 public interface RuntimeToolContext {
 
   /**
-   * The job of the agent: the process, element and tenant it runs in. The raw variables of the job
-   * are the job input, which includes the persisted state of the agent, and are not part of this
-   * contract.
+   * The job of the agent: the process, element and tenant it runs in, and its variables. The
+   * variables include the persisted state of the agent, whose shape, such as of the conversation,
+   * is not part of this contract.
    */
   JobContext jobContext();
 

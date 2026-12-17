@@ -41,10 +41,11 @@ The job context of the connector SDK, the key of the agent instance, the feature
 id, and the document factory of the job. A tool creates a document with the factory in the store of the physical tenant
 of the job, which a factory injected into a bean cannot do.
 
-### D2: The raw variables of the job stay reachable (accepted escape hatch)
+### D2: The job context stays whole
 
-The raw variables of the job context are the job input, which includes the persisted state of the agent. They stay
-reachable because the job context is how a tool knows its process. The Javadoc places them outside the contract.
+The job context stays whole, with its variables and custom headers: like a connector, a tool can depend on the
+process, the element, the tenant or a variable of its job. The variables are the job input and include the persisted
+state of the agent. The conversation in them has no supported shape: the Javadoc places it outside the contract.
 
 ### D3: No configuration and no other agent state
 
