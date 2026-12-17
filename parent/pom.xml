@@ -136,7 +136,7 @@ limitations under the License.</license.inlineheader>
     <version.google-oauth-client-jetty>1.39.0</version.google-oauth-client-jetty>
     <version.google-auth-library-oauth2-http>1.59.0</version.google-auth-library-oauth2-http>
     <version.google-api-services-docs>v1-rev20261006-2.9.3</version.google-api-services-docs>
-    <version.google-libraries-bom>26.95.0</version.google-libraries-bom>
+    <version.google-libraries-bom>26.96.0</version.google-libraries-bom>
     <version.google-api-services-sheets>v4-rev20261202-2.9.3</version.google-api-services-sheets>
     <!-- keep in sync with langchain4j-google-genai -->
     <version.google-genai>2.8.0</version.google-genai>
@@ -165,10 +165,6 @@ limitations under the License.</license.inlineheader>
          Ref: https://github.com/luben/zstd-jni/security/advisories -->
     <version.zstd-jni>1.6.0-2</version.zstd-jni>
 
-    <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4: conscrypt-openjdk-uber transitive override (pulled by google-cloud-* client
-         libraries) — remove once the Google libraries BOM / google-cloud-* libs ship conscrypt >= 2.10.0
-         Ref: https://github.com/advisories/GHSA-h3wp-2gww-26c4 -->
-    <version.conscrypt>2.10.0</version.conscrypt>
     <!-- GHSA-vqvm-6237-5phf: dd-plist transitive override (via Apache Tika in
          connectors/embeddings-vector-database) — remove once Tika ships dd-plist >= 1.31
          Ref: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf -->
@@ -1042,15 +1038,6 @@ limitations under the License.</license.inlineheader>
         <version>${version.zstd-jni}</version>
       </dependency>
 
-      <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4: override conscrypt-openjdk-uber transitive version brought in by
-           the google-cloud-* client libraries (2.5.2 / 2.8.0). Remove once the Google libraries BOM ships
-           conscrypt >= 2.10.0. -->
-      <dependency>
-        <groupId>org.conscrypt</groupId>
-        <artifactId>conscrypt-openjdk-uber</artifactId>
-        <version>${version.conscrypt}</version>
-      </dependency>
-
       <!-- GHSA-vqvm-6237-5phf: override dd-plist brought in transitively by Apache Tika
            (connectors/embeddings-vector-database). Remove once Tika ships dd-plist >= 1.31.
            Guarded by the version.apache-tika enforcer rule in
@@ -1461,23 +1448,6 @@ property and the zstd-jni dependencyManagement entry. Once both are gone, remove
 from parent/pom.xml.
 See: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv
      https://github.com/luben/zstd-jni/security/advisories
-                </regexMessage>
-              </requireProperty>
-              <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4 guard: fails if the Google libraries BOM is bumped, as a
-                   reminder to check whether the conscrypt override can be removed (see version.conscrypt). -->
-              <requireProperty>
-                <property>version.google-libraries-bom</property>
-                <!-- 26.95.0 checked against Maven Central: libraries-bom 26.95.0 still manages conscrypt-openjdk-uber 2.8.0
-                     (&lt; 2.10.0), so the override stays. 26.94.0 stays accepted until the BOM bump merges. -->
-                <regex>^26\.(94|95)\.0$</regex>
-                <regexMessage>
-version.google-libraries-bom was changed! Check if the conscrypt CVE-2026-132784 override can be removed.
-First temporarily remove the conscrypt-openjdk-uber dependencyManagement entry (the override masks the real
-resolved version), then run `mvn dependency:tree -Dincludes=org.conscrypt` on the saas bundle. If every path
-resolves org.conscrypt:conscrypt-openjdk-uber &gt;= 2.10.0, remove the version.conscrypt property, the
-conscrypt-openjdk-uber dependencyManagement entry, and this enforcer rule from parent/pom.xml. Otherwise
-restore the entry and update the regex of this rule to the new BOM version.
-See: https://github.com/advisories/GHSA-h3wp-2gww-26c4
                 </regexMessage>
               </requireProperty>
               <!-- LangChain4j community modules are built against one core release, so
