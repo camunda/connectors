@@ -67,10 +67,17 @@ public class McpClientHeadersSupplierFactory {
     public Map<String, String> get() {
       Map<String, String> combinedHeaders = new LinkedHashMap<>();
       for (var supplier : suppliers) {
-        combinedHeaders.putAll(supplier.get());
+        supplier.get().forEach((name, value) -> putIgnoringCase(combinedHeaders, name, value));
       }
 
       return combinedHeaders;
+    }
+
+    // HTTP header names are case-insensitive, so a later supplier (e.g. authentication) must
+    // replace an earlier header of the same name regardless of its casing.
+    private static void putIgnoringCase(Map<String, String> headers, String name, String value) {
+      headers.keySet().removeIf(existingName -> existingName.equalsIgnoreCase(name));
+      headers.put(name, value);
     }
   }
 }

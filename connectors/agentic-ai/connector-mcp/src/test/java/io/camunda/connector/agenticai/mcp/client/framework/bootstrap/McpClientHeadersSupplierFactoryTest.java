@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.MockedConstruction;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -101,6 +102,18 @@ class McpClientHeadersSupplierFactoryTest {
     void shouldOverwriteStaticAuthorizationHeader() {
       withMockedBasicAuthHeadersSupplier(() -> {
         final var transport = createTransport(Map.of("Authorization", "Static"), BASIC_AUTH_CONFIG);
+        final var headers = factory.createHttpHeadersSupplier(transport).get();
+
+        assertThat(headers).containsExactlyEntriesOf(Map.of("Authorization", "Basic constructed"));
+      });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"authorization", "AUTHORIZATION"})
+    void shouldOverwriteStaticAuthorizationHeaderWithDifferentCasing(String staticHeaderName) {
+      withMockedBasicAuthHeadersSupplier(() -> {
+        final var transport =
+            createTransport(Map.of(staticHeaderName, "Static"), BASIC_AUTH_CONFIG);
         final var headers = factory.createHttpHeadersSupplier(transport).get();
 
         assertThat(headers).containsExactlyEntriesOf(Map.of("Authorization", "Basic constructed"));
