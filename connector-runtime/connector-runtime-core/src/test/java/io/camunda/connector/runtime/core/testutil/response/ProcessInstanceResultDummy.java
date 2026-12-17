@@ -88,7 +88,6 @@ public class ProcessInstanceResultDummy implements ProcessInstanceResult {
     return null;
   }
 
-  @Override
   public String getProcessName() {
     return null;
   }

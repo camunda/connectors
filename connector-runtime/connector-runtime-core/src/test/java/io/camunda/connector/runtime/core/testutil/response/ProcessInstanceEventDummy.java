@@ -51,7 +51,6 @@ public class ProcessInstanceEventDummy implements ProcessInstanceEvent {
     return null;
   }
 
-  @Override
   public String getProcessName() {
     return null;
   }
