@@ -111,13 +111,12 @@ class McpClientHeadersSupplierFactoryTest {
     @ParameterizedTest
     @ValueSource(strings = {"authorization", "AUTHORIZATION"})
     void shouldOverwriteStaticAuthorizationHeaderWithDifferentCasing(String staticHeaderName) {
-      withMockedBasicAuthHeadersSupplier(() -> {
-        final var transport =
-            createTransport(Map.of(staticHeaderName, "Static"), BASIC_AUTH_CONFIG);
-        final var headers = factory.createHttpHeadersSupplier(transport).get();
+      final var transport = createTransport(Map.of(staticHeaderName, "Static"), BASIC_AUTH_CONFIG);
+      final var headers = factory.createHttpHeadersSupplier(transport).get();
 
-        assertThat(headers).containsExactlyEntriesOf(Map.of("Authorization", "Basic constructed"));
-      });
+      assertThat(headers)
+          .containsExactlyEntriesOf(
+              Map.of("Authorization", "Basic dGVzdC11c2VybmFtZTp0ZXN0LXBhc3N3b3Jk"));
     }
 
     @ParameterizedTest
