@@ -51,6 +51,8 @@ public class ProcessInstanceEventDummy implements ProcessInstanceEvent {
     return null;
   }
 
+  // No @Override: CI may compile this against a client snapshot from before the
+  // method existed, where the annotation is a compile error.
   public String getProcessName() {
     return null;
   }
