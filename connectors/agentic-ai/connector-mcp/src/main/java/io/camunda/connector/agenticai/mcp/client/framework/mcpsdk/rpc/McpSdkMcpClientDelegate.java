@@ -23,14 +23,19 @@ public class McpSdkMcpClientDelegate implements McpClientDelegate {
 
   private final String clientId;
 
-  private final McpSyncClient delegate;
+  private final McpSyncClientHolder clientHolder;
 
   private final ObjectMapper objectMapper;
 
   public McpSdkMcpClientDelegate(
       String clientId, McpSyncClient delegate, ObjectMapper objectMapper) {
+    this(clientId, McpSyncClientHolder.fixed(clientId, delegate), objectMapper);
+  }
+
+  public McpSdkMcpClientDelegate(
+      String clientId, McpSyncClientHolder clientHolder, ObjectMapper objectMapper) {
     this.clientId = clientId;
-    this.delegate = delegate;
+    this.clientHolder = clientHolder;
     this.objectMapper = objectMapper;
   }
 
@@ -41,46 +46,47 @@ public class McpSdkMcpClientDelegate implements McpClientDelegate {
 
   @Override
   public McpClientListToolsResult listTools(AllowDenyList filter, Map<String, Object> meta) {
-    return new ListToolsRequest(clientId).execute(delegate, filter, meta);
+    return new ListToolsRequest(clientId).execute(clientHolder.get(), filter, meta);
   }
 
   @Override
   public McpClientCallToolResult callTool(
       Map<String, Object> params, AllowDenyList filter, Map<String, Object> meta) {
-    return new ToolCallRequest(clientId, objectMapper).execute(delegate, filter, params, meta);
+    return new ToolCallRequest(clientId, objectMapper)
+        .execute(clientHolder.get(), filter, params, meta);
   }
 
   @Override
   public McpClientListResourcesResult listResources(
       AllowDenyList filter, Map<String, Object> meta) {
-    return new ListResourcesRequest(clientId).execute(delegate, filter, meta);
+    return new ListResourcesRequest(clientId).execute(clientHolder.get(), filter, meta);
   }
 
   @Override
   public McpClientListResourceTemplatesResult listResourceTemplates(
       AllowDenyList filter, Map<String, Object> meta) {
-    return new ListResourceTemplatesRequest(clientId).execute(delegate, filter, meta);
+    return new ListResourceTemplatesRequest(clientId).execute(clientHolder.get(), filter, meta);
   }
 
   @Override
   public McpClientReadResourceResult readResource(
       Map<String, Object> params, AllowDenyList filter, Map<String, Object> meta) {
-    return new ReadResourceRequest(clientId).execute(delegate, filter, params, meta);
+    return new ReadResourceRequest(clientId).execute(clientHolder.get(), filter, params, meta);
   }
 
   @Override
   public McpClientListPromptsResult listPrompts(AllowDenyList filter, Map<String, Object> meta) {
-    return new ListPromptsRequest(clientId).execute(delegate, filter, meta);
+    return new ListPromptsRequest(clientId).execute(clientHolder.get(), filter, meta);
   }
 
   @Override
   public McpClientGetPromptResult getPrompt(
       Map<String, Object> params, AllowDenyList filter, Map<String, Object> meta) {
-    return new GetPromptRequest(clientId).execute(delegate, filter, params, meta);
+    return new GetPromptRequest(clientId).execute(clientHolder.get(), filter, params, meta);
   }
 
   @Override
   public void close() throws Exception {
-    this.delegate.close();
+    this.clientHolder.close();
   }
 }
