@@ -56,6 +56,9 @@ mandatory.
 - **Mock only I/O collaborators.** These are SPIs, stores, clients and the engine. Build records
   and domain types for real, with their constructors or builders. Test a core decision without
   mocks. Example: `AgentConversationTest`. A build check can find a mock of a record or a domain type.
+- **Keep stubs strict.** When a test uses mocks, run it under `MockitoExtension`. Its strict stubs fail
+  the test on an unused stub. Stub only what the test uses. Use `lenient()` or `Strictness.LENIENT` only
+  when there is no other sensible way: an unused stub hides that the test does not check what it claims.
 - **Assert outcomes. Verify only interactions with I/O collaborators.** Assert the returned value or state.
   Use `verify` and `inOrder` only for calls to an external system, where domain rule 6 needs the
   number of calls.
