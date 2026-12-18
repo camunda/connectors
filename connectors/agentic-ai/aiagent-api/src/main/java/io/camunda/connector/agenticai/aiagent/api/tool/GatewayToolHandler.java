@@ -53,9 +53,11 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    * {@code properties} is dropped, and flags the result when it reads as true.
    *
    * <p>The agent finds every {@code Document} in the content that the handler sets, at any depth
-   * and also inside a typed record. The handler does not extract documents. An agent instance
-   * without the {@code documents} feature finds only the Camunda documents in the content of a
-   * result that a handler manages; a reference of another kind stays reference JSON in the result.
+   * and also inside a typed record, in every field that Jackson writes. A document in a field that
+   * Jackson skips, such as one marked {@code @JsonIgnore}, is not found. The handler does not
+   * extract documents. An agent instance without the {@code documents} feature finds only the
+   * Camunda documents in the content of a result that a handler manages; a reference of another
+   * kind stays reference JSON in the result.
    */
   @Override
   List<ToolCallResult> transformToolCallResults(

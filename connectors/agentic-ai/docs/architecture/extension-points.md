@@ -64,7 +64,8 @@ extensionProperties = {
 - Migration: `GatewayToolHandler#resolveUpdatedGatewayToolDefinitions` compares the gateway tool definitions
   with the ones stored on the agent context.
 - Documents: a handler extracts no documents. The agent finds every `Document` in the
-  content that `GatewayToolHandler#transformToolCallResults` sets, at any depth and also inside a typed record ([Document extraction from tool call results](#document-extraction-from-tool-call-results)).
+  content that `GatewayToolHandler#transformToolCallResults` sets, at any depth and also inside a typed record, in every
+  field that Jackson writes; a document in a field that Jackson skips, such as one marked `@JsonIgnore`, is not found ([Document extraction from tool call results](#document-extraction-from-tool-call-results)).
 - `GatewayToolCallTransformer#transformToolCalls` maps the tool calls of the LLM to the gateway element, and
   `GatewayToolCallTransformer#transformToolCallResults` maps the results back to the tool names of the LLM.
 
