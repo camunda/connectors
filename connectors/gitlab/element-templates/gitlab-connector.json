@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name": "GitLab Outbound Connector",
   "id": "io.camunda.connectors.GitLab.v1",
-  "version": 10,
+  "version": 11,
   "engines": {
     "camunda": "^8.11"
   },
@@ -1914,9 +1914,9 @@
         "name": "allowCollaboration"
       },
       "condition": {
-        "property": "reposOperation",
+        "property": "mergeOperation",
         "oneOf": [
-          "createRepositoryFile"
+          "createMergeRequest"
         ]
       }
     },
@@ -1981,7 +1981,7 @@
       "optional": true,
       "binding": {
         "type": "zeebe:input",
-        "name": "assigneeIds"
+        "name": "milestoneId"
       },
       "condition": {
         "property": "mergeOperation",
@@ -2110,7 +2110,7 @@
     },
     {
       "type": "Hidden",
-      "value": "={\"source_branch\": if sourceBranch = null then null else sourceBranch, \"target_branch\": if targetBranch = null then null else targetBranch, \"title\": if title = null then null else title, \"assignee_ids\": if assigneeIds = null then null else assigneeIds, \"description\": if description = null then null else description, \"labels\": if labels = null then null else labels, \"milestone_id\": if milestoneId = null then null else milestoneId, \"remove_source_branch\": if removeSourceBranch = null then null else removeSourceBranch, \"reviewer_ids\": if reviewerIds = null then null else reviewerIds, \"squash\": if squash = null then null else squash, \"target_project_id\": if targetProjectId = null then null else targetProjectId}",
+      "value": "={\"source_branch\": if sourceBranch = null then null else sourceBranch, \"target_branch\": if targetBranch = null then null else targetBranch, \"title\": if title = null then null else title, \"assignee_ids\": if assigneeIds = null then null else assigneeIds, \"description\": if description = null then null else description, \"labels\": if labels = null then null else labels, \"milestone_id\": if milestoneId = null then null else milestoneId, \"allow_collaboration\": if allowCollaboration = null then null else allowCollaboration, \"remove_source_branch\": if removeSourceBranch = null then null else removeSourceBranch, \"reviewer_ids\": if reviewerIds = null then null else reviewerIds, \"squash\": if squash = null then null else squash, \"target_project_id\": if targetProjectId = null then null else targetProjectId}",
       "binding": {
         "type": "zeebe:input",
         "name": "body"
@@ -2166,7 +2166,7 @@
       "id": "version",
       "label": "Version",
       "description": "Version of the element template",
-      "value": "10",
+      "value": "11",
       "group": "connector",
       "binding": {
         "key": "elementTemplateVersion",
