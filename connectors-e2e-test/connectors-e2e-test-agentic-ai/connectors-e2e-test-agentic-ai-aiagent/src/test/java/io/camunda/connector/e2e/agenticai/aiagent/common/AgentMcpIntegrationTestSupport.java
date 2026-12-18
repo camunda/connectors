@@ -146,6 +146,11 @@ public class AgentMcpIntegrationTestSupport {
           .decode(
               "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
 
+  /** The image of the {@code image} tool as the data URL that a model request carries. */
+  public String imageOfImageToolDataUrl() {
+    return "data:image/png;base64," + Base64.getEncoder().encodeToString(IMAGE_OF_IMAGE_TOOL);
+  }
+
   /** Asserts that the document holds the image of the {@code image} tool. */
   public void assertHoldsImageOfImageTool(AgentDocument document) {
     final byte[] stored;

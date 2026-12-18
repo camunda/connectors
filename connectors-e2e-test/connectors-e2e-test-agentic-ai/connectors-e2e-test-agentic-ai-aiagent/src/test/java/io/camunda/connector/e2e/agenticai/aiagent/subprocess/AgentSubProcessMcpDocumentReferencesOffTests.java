@@ -135,7 +135,7 @@ public class AgentSubProcessMcpDocumentReferencesOffTests extends BaseAgentSubPr
                 .toXml());
     assertThat(parts.get(2).path("type").asText()).isEqualTo("image_url");
     assertThat(parts.get(2).path("image_url").path("url").asText())
-        .startsWith("data:image/png;base64,");
+        .isEqualTo(mcpSupport.imageOfImageToolDataUrl());
 
     assertDone(zeebeTest, finalText);
   }
