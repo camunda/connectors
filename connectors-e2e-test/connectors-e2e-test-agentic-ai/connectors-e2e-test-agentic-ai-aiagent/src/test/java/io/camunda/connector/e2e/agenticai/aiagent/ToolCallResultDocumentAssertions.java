@@ -73,8 +73,8 @@ public final class ToolCallResultDocumentAssertions {
    * not a parameter: it is the hash of the identity of the document and comes from the document.
    *
    * @param fileName the expected file name, or {@code null} if the handle has none
-   * @param size the expected size, or {@code null} if the handle has none: the document store of
-   *     the e2e tests keeps no size in the metadata of a document
+   * @param size the expected size, or {@code null} if the handle has none: the in-memory document
+   *     store keeps no size in the metadata of a document
    */
   public static void assertHandleOf(
       AgentDocument registered,

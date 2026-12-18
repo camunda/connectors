@@ -92,6 +92,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiModel;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
+import io.camunda.connector.agenticai.tools.schema.processdefinition.ProcessDefinitionAdHocToolElementsResolver;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.document.DocumentLinkParameters;
@@ -114,8 +115,8 @@ import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeAsyncClient;
  * The guard that every chat model keeps the {@link AgentDocumentUnavailableException} in the cause
  * chain of its failure, so that the model call finds it also when a chat model wrapped it. Each
  * chat model runs its own request conversion, which reads the content of a document that is not in
- * its store; only the SDK client of the chat model is a mock, and it must not be reached. A chat
- * model that is new to the connector is added to {@link #chatModels()}.
+ * its store; the SDK client of the chat model is a mock that must not be reached. A chat model that
+ * is new to the connector is added to {@link #chatModels()}.
  */
 class UnavailableDocumentCauseChainTest {
 
@@ -177,17 +178,20 @@ class UnavailableDocumentCauseChainTest {
             null,
             null),
         TEST_CHAT_MODEL,
-        castToNonNull(null),
+        unreachable(ProcessDefinitionAdHocToolElementsResolver.class),
         List.of());
   }
 
-  /** An SDK client that the conversion of the request must not reach. */
-  private static <T> T unreachable(Class<T> clientType) {
+  /** A collaborator, such as an SDK client, that the conversion of the request must not reach. */
+  private static <T> T unreachable(Class<T> type) {
     return mock(
-        clientType,
+        type,
         invocation -> {
           throw new AssertionError(
-              "The chat model reached its SDK client: " + invocation.getMethod());
+              "The conversion of the request reached "
+                  + type.getSimpleName()
+                  + ": "
+                  + invocation.getMethod());
         });
   }
 
