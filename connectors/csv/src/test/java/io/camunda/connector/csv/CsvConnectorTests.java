@@ -164,11 +164,25 @@ public class CsvConnectorTests {
   @Test
   void headerlessObjectsRequireExplicitHeaders() {
     var request = new ReadCsvRequest(csv, new CsvFormat(",", false, null), RowType.Object);
-    assertThatRuntimeException()
+    assertThatIllegalArgumentException()
         .isThrownBy(() -> connector.readCsv(request, null))
-        .havingCause()
-        .isInstanceOf(IllegalArgumentException.class)
-        .withMessageContaining("'skipHeaderRecord' is false");
+        .withMessage(
+            "Headers must be defined when 'skipHeaderRecord' is false and row type is Object.");
+  }
+
+  @Test
+  void writingHeaderlessArraysPreservesEmptyHeaderRecord() {
+    var context = OutboundConnectorContextBuilder.create().build();
+    for (var headers : asList(null, List.<String>of())) {
+      for (boolean skipHeader : List.of(false, true)) {
+        var request =
+            new WriteCsvRequest(
+                List.of(List.of("one", "two")), false, new CsvFormat(",", skipHeader, headers));
+
+        var result = (WriteCsvResult.Value) connector.writeCsv(request, context);
+        assertThat(result.content()).isEqualTo((skipHeader ? "" : "\r\n") + "one,two\r\n");
+      }
+    }
   }
 
   @Test
