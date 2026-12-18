@@ -35,13 +35,15 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Writes and renders the stored form of the objects of an agent instance that tracks its documents.
- * {@link #mark} writes the stored form of an incoming object, with every document an {@link
- * AgentDocumentMarker} and every object with a reserved type a {@link ReservedTypeLiteral}. {@link
- * #render} turns the stored form into what the model and the agent instance history read, with
- * every marker the {@link AgentDocumentHandle} of its document. {@link #text} and {@link #tree}
- * render one handle. The shape of a marker belongs to {@link AgentDocumentMarker}, which the agent
- * also reads and writes without the codec.
+ * Writes and renders the stored form of the objects of an agent instance that tracks its documents,
+ * and finds the documents of an object. {@link #mark} writes the stored form of an incoming object,
+ * with every document an {@link AgentDocumentMarker} and every object with a reserved type a {@link
+ * ReservedTypeLiteral}. {@link #render} turns the stored form into what the model and the agent
+ * instance history read, with every marker the {@link AgentDocumentHandle} of its document. {@link
+ * #text} and {@link #tree} render one handle. {@link #documents} finds the documents the same way
+ * {@link #mark} does, for an agent instance that does not track its documents. The shape of a
+ * marker belongs to {@link AgentDocumentMarker}, which the agent also reads and writes without the
+ * codec.
  */
 public class DocumentMarkerCodec {
 
@@ -115,6 +117,21 @@ public class DocumentMarkerCodec {
     final var marking = new Marking(documents, delivery);
     final var marked = Objects.requireNonNull(marking.mark(tree));
     return marking.changed ? new Marked(marked, ingested) : new Marked(value, ingested);
+  }
+
+  /**
+   * The documents of an object at any depth, also inside a typed record, in order of appearance:
+   * the documents that {@link #mark} collects before it ingests them, of every kind (Camunda,
+   * external, inline). A document that occurs more than once is returned once per occurrence. It
+   * ingests nothing and rejects no document, so it serves an agent instance that does not track its
+   * documents.
+   *
+   * @param value the object as it arrived, such as the content of a tool call result or an event
+   */
+  public List<Document> documents(Object value) {
+    final var documents = new ArrayList<Document>();
+    plainTree(value, documents);
+    return List.copyOf(documents);
   }
 
   /**

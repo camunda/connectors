@@ -6,12 +6,10 @@
  */
 package io.camunda.connector.agenticai.aiagent.api.tool;
 
-import io.camunda.connector.agenticai.aiagent.api.document.ContentTreeDocumentWalker;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
-import io.camunda.connector.api.document.Document;
 import java.util.List;
 
 /**
@@ -53,6 +51,12 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    * input result, with one exception: the returned result is flagged when the handler or the input
    * result flags it, so a handler cannot clear the flag. A {@code toolCallError} entry in the
    * {@code properties} is dropped, and flags the result when it reads as true.
+   *
+   * <p>The agent serializes the content that the handler sets with the connectors {@code
+   * ObjectMapper} and finds every {@code Document} that this writes, at any depth and also inside a
+   * typed record. The handler does not extract documents. An agent instance without the {@code
+   * documents} feature finds only the Camunda documents in the content of a result that a handler
+   * manages; a reference of another kind stays reference JSON in the result.
    */
   @Override
   List<ToolCallResult> transformToolCallResults(
@@ -90,24 +94,4 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    */
   List<ToolDefinition> handleToolDiscoveryResults(
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
-
-  /**
-   * Extracts {@link Document} instances from a tool call result managed by this handler. The {@code
-   * toolCallResult.content()} is typically the shape that {@link #transformToolCallResults} returns
-   * (a typed domain object), but can be any other value, such as the text of a cancelled call.
-   *
-   * <p>Applies only to agent instances without the {@code documents} feature.
-   *
-   * <p>The default implementation delegates to {@link ContentTreeDocumentWalker}, which walks
-   * {@link java.util.Map}, {@link java.util.Collection}, {@code Object[]} and {@link Document}
-   * nodes. This is sufficient for handlers whose transformed content remains a raw tree.
-   *
-   * <p>Handlers that return typed records or POJOs as content must override this method and walk
-   * their own structure (typically via a sealed-type switch). For mixed shapes — typed wrappers
-   * around nested raw subtrees — call {@link
-   * ContentTreeDocumentWalker#extractDocumentsFromContent(Object)} on the raw parts.
-   */
-  default List<Document> extractDocuments(ToolCallResult toolCallResult) {
-    return ContentTreeDocumentWalker.extractDocumentsFromContent(toolCallResult.content());
-  }
 }

@@ -8,7 +8,6 @@ package io.camunda.connector.agenticai.testutil;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
-import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultDocumentExtractor;
 import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.DocumentMarkerCodec;
 import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
@@ -76,15 +75,14 @@ public final class TestDocuments {
   }
 
   /**
-   * The document handlings of the auto-configuration, with the gateway tool handlers that extract
-   * the documents of an agent instance that does not track its documents.
+   * The document handlings of the auto-configuration, with the gateway tool handlers that tell
+   * which results of an agent instance that does not track its documents hold only Camunda
+   * documents.
    */
   public static DocumentHandlingResolver documentHandlingResolver(
       GatewayToolHandlerRegistry gatewayToolHandlers) {
     return new DocumentHandlingResolver(
-        documentMarkerCodec(),
-        new ToolCallResultDocumentExtractor(gatewayToolHandlers),
-        documentExpander());
+        documentMarkerCodec(), gatewayToolHandlers, documentExpander());
   }
 
   /** The document handlings of the auto-configuration, without gateway tool handlers. */

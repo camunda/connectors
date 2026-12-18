@@ -25,7 +25,9 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
+import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.error.ConnectorException;
+import io.camunda.connector.document.jackson.DocumentReferenceModel.ExternalDocumentReferenceModel;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -76,15 +78,20 @@ class DocumentHandlingResolverTest {
   }
 
   @Test
-  void theHandlingOfAnUntrackedInstanceTakesTheDocumentsOfAGatewayToolResultFromItsHandler() {
+  void theHandlingOfAnUntrackedInstanceKeepsOnlyTheCamundaDocumentsOfAGatewayToolResult() {
     final var document = TestDocuments.createDocument("report", "report.txt");
+    final var external = mock(Document.class);
+    when(external.reference())
+        .thenReturn(new ExternalDocumentReferenceModel("https://example.com/report.txt", "report"));
     final var result =
-        ToolCallResult.builder().id("call-1").name("MCP_server").content("found it").build();
-    final var handler = mock(GatewayToolHandler.class);
-    when(handler.extractDocuments(result)).thenReturn(List.of(document));
+        ToolCallResult.builder()
+            .id("call-1")
+            .name("MCP_server")
+            .content(Map.of("report", document, "link", external))
+            .build();
     final var gatewayToolHandlers = mock(GatewayToolHandlerRegistry.class);
     when(gatewayToolHandlers.handlerForToolDefinition("MCP_server"))
-        .thenReturn(Optional.of(handler));
+        .thenReturn(Optional.of(mock(GatewayToolHandler.class)));
 
     final var arrived =
         TestDocuments.documentHandlingResolver(gatewayToolHandlers)
