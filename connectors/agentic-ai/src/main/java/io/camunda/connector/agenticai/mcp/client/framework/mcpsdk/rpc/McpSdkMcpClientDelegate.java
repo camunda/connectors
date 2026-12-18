@@ -18,19 +18,26 @@ import io.camunda.connector.agenticai.mcp.client.model.result.McpClientListTools
 import io.camunda.connector.agenticai.mcp.client.model.result.McpClientReadResourceResult;
 import io.modelcontextprotocol.client.McpSyncClient;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 public class McpSdkMcpClientDelegate implements McpClientDelegate {
 
   private final String clientId;
 
-  private final McpSyncClient delegate;
+  private final McpSyncClientHolder clientHolder;
 
   private final ObjectMapper objectMapper;
 
   public McpSdkMcpClientDelegate(
       String clientId, McpSyncClient delegate, ObjectMapper objectMapper) {
+    this(clientId, McpSyncClientHolder.fixed(clientId, delegate), objectMapper);
+  }
+
+  public McpSdkMcpClientDelegate(
+      String clientId, McpSyncClientHolder clientHolder, ObjectMapper objectMapper) {
     this.clientId = clientId;
-    this.delegate = delegate;
+    this.clientHolder = clientHolder;
     this.objectMapper = objectMapper;
   }
 
@@ -41,46 +48,81 @@ public class McpSdkMcpClientDelegate implements McpClientDelegate {
 
   @Override
   public McpClientListToolsResult listTools(AllowDenyList filter, Map<String, Object> meta) {
-    return new ListToolsRequest(clientId).execute(delegate, filter, meta);
+    return execute(client -> new ListToolsRequest(clientId).execute(client, filter, meta));
   }
 
   @Override
   public McpClientCallToolResult callTool(
       Map<String, Object> params, AllowDenyList filter, Map<String, Object> meta) {
-    return new ToolCallRequest(clientId, objectMapper).execute(delegate, filter, params, meta);
+    // the request turns every failure into an error result
+    return execute(
+        client -> new ToolCallRequest(clientId, objectMapper).execute(client, filter, params, meta),
+        result -> Boolean.TRUE.equals(result.isError()));
   }
 
   @Override
   public McpClientListResourcesResult listResources(
       AllowDenyList filter, Map<String, Object> meta) {
-    return new ListResourcesRequest(clientId).execute(delegate, filter, meta);
+    return execute(client -> new ListResourcesRequest(clientId).execute(client, filter, meta));
   }
 
   @Override
   public McpClientListResourceTemplatesResult listResourceTemplates(
       AllowDenyList filter, Map<String, Object> meta) {
-    return new ListResourceTemplatesRequest(clientId).execute(delegate, filter, meta);
+    return execute(
+        client -> new ListResourceTemplatesRequest(clientId).execute(client, filter, meta));
   }
 
   @Override
   public McpClientReadResourceResult readResource(
       Map<String, Object> params, AllowDenyList filter, Map<String, Object> meta) {
-    return new ReadResourceRequest(clientId).execute(delegate, filter, params, meta);
+    return execute(
+        client -> new ReadResourceRequest(clientId).execute(client, filter, params, meta));
   }
 
   @Override
   public McpClientListPromptsResult listPrompts(AllowDenyList filter, Map<String, Object> meta) {
-    return new ListPromptsRequest(clientId).execute(delegate, filter, meta);
+    return execute(client -> new ListPromptsRequest(clientId).execute(client, filter, meta));
   }
 
   @Override
   public McpClientGetPromptResult getPrompt(
       Map<String, Object> params, AllowDenyList filter, Map<String, Object> meta) {
-    return new GetPromptRequest(clientId).execute(delegate, filter, params, meta);
+    return execute(client -> new GetPromptRequest(clientId).execute(client, filter, params, meta));
+  }
+
+  private <T> T execute(Function<McpSyncClient, T> request) {
+    return execute(request, result -> false);
+  }
+
+  /**
+   * Runs the request on the client of the holder. When the server lost the session of the client
+   * and the request failed, it runs once more on the new client that the holder then provides. The
+   * server rejects the request that meets the lost session, so that request did not run. The holder
+   * tracks the lost session per client, not per request: a request that fails on the same client at
+   * the same time, for example because the restart closed its event stream, runs again too, and the
+   * server may have run it before.
+   *
+   * @param failed whether a result stands for a failed request, for a request that does not throw
+   */
+  private <T> T execute(Function<McpSyncClient, T> request, Predicate<T> failed) {
+    final var client = clientHolder.get();
+    try {
+      final var result = request.apply(client);
+      if (!failed.test(result) || !clientHolder.sessionLost(client)) {
+        return result;
+      }
+    } catch (RuntimeException e) {
+      if (!clientHolder.sessionLost(client)) {
+        throw e;
+      }
+    }
+
+    return request.apply(clientHolder.get());
   }
 
   @Override
   public void close() throws Exception {
-    this.delegate.close();
+    this.clientHolder.close();
   }
 }
