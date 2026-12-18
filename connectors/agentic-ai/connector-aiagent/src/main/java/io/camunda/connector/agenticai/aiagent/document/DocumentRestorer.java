@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.document;
 
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.api.document.Document;
@@ -36,5 +37,15 @@ public final class DocumentRestorer {
       return Optional.empty();
     }
     return Optional.of(agentDocument.get().toDocument(documentFactory));
+  }
+
+  /**
+   * The document of the agent document for a model call: reading its content answers an {@link
+   * AgentDocumentUnavailableException} when its store answers 404. Restoring reads nothing from the
+   * store.
+   */
+  public Document restoreForModel(AgentDocument agentDocument) {
+    return new UnavailableAwareDocument(
+        agentDocument.id(), agentDocument.toDocument(documentFactory));
   }
 }
