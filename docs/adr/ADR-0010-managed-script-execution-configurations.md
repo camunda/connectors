@@ -38,8 +38,8 @@ provider requires a file upload or a credential file mounted on the runtime.
 Follow the [standard connector chooser pattern](../credentials-in-element-templates.md).
 Modeler shows the picker first. For a one-off task, leave it empty and enter the settings
 inline. Selecting a configuration hides those fields and binds the configuration as one
-object. As in the AWS connectors, a nonblank task region overrides the configured region.
-Keep the provider, credentials, roles, project and deployment prefix together: they describe
+object. To deploy in another region, select a different execution environment.
+Keep the provider, region, credentials, roles, project and deployment prefix together: they describe
 the resources the deployer is authorized to manage. Keep both forms of configuration
 separate from script input. Never forward deployment credentials to the script.
 

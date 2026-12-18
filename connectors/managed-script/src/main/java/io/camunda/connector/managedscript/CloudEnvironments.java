@@ -60,13 +60,12 @@ final class CloudEnvironments implements AutoCloseable {
     if (factory == null) {
       throw new ConnectorException("INVALID_JOB", "The selected cloud provider is not installed");
     }
-    String region = request.region();
     // Credential rotation replaces the clients, not the deployed functions.
     String deployment =
         digest(
             physicalTenant,
             job.getTenantId(),
-            region,
+            config.region(),
             config.authentication(),
             config.executionRoleArn(),
             config.projectId(),
@@ -88,7 +87,7 @@ final class CloudEnvironments implements AutoCloseable {
     Entry entry = acquire(key, job.getRetries());
     try {
       return entry
-          .handler(factory, config, region, deployment)
+          .handler(factory, config, deployment)
           .handle(client, physicalTenant, job, request.scriptInput());
     } finally {
       synchronized (this) {
@@ -159,7 +158,7 @@ final class CloudEnvironments implements AutoCloseable {
 
     // Client construction can load workload identity. Do not block unrelated environments.
     synchronized ManagedScriptJobHandler handler(
-        CloudProviderFactory factory, ExecutionConfiguration c, String region, String deployment) {
+        CloudProviderFactory factory, ExecutionConfiguration c, String deployment) {
       if (handler == null) {
         try {
           var settings =
@@ -169,7 +168,7 @@ final class CloudEnvironments implements AutoCloseable {
           provider =
               factory.create(
                   settings,
-                  region,
+                  c.region(),
                   new CloudProviderFactory.Configuration(
                       c.authentication(),
                       c.accessKeyId(),

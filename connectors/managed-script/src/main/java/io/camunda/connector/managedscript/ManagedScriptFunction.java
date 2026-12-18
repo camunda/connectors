@@ -20,12 +20,7 @@ import io.camunda.connector.runtime.tenant.PhysicalTenantClientSelector;
  */
 @OutboundConnector(
     name = ManagedScriptFunction.NAME,
-    inputVariables = {
-      ManagedScriptFunction.INPUT_VARIABLE,
-      "configuration",
-      "inline",
-      "regionOverride"
-    },
+    inputVariables = {ManagedScriptFunction.INPUT_VARIABLE, "configuration", "inline"},
     type = ManagedScriptFunction.JOB_TYPE,
     withLease = true)
 @ElementTemplate(

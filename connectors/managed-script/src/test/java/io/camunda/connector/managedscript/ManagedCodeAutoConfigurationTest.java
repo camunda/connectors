@@ -151,7 +151,7 @@ class ManagedCodeAutoConfigurationTest {
           ConnectorConfigurationUtil.getOutboundConnectorConfiguration(ManagedScriptFunction.class);
       assertThat(configuration.type()).isEqualTo("io.camunda:managed-script:1");
       assertThat(configuration.inputVariables())
-          .containsExactly("scriptInput", "configuration", "inline", "regionOverride");
+          .containsExactly("scriptInput", "configuration", "inline");
     });
   }
 

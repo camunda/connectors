@@ -183,6 +183,10 @@ public record ExecutionConfiguration(
 
   String provider(boolean saas) {
     require(authentication, "authentication");
+    if (region == null || !region.matches("[a-z][a-z0-9-]{0,62}")) {
+      throw new ConnectorException(
+          "INVALID_JOB", "Provide a valid cloud region in the execution environment");
+    }
     require(deploymentNamePrefix, "deployment prefix");
     if (!deploymentNamePrefix.matches("[a-z][a-z0-9-]{0,34}")) {
       throw new ConnectorException(

@@ -42,14 +42,6 @@ public record ManagedScriptRequest(
                 @PropertyCondition(property = "configuration", isEmpty = NullableBoolean.TRUE))
         ExecutionConfiguration inline,
     @TemplateProperty(
-            group = "execution",
-            label = "Region",
-            optional = true,
-            tooltip = "Overrides the region in the selected configuration.",
-            condition =
-                @PropertyCondition(property = "configuration", isEmpty = NullableBoolean.FALSE))
-        String regionOverride,
-    @TemplateProperty(
             group = "input",
             label = "Script input",
             description = "Object passed to the script, for example ={a: order.amount, b: tax}",
@@ -68,17 +60,5 @@ public record ManagedScriptRequest(
           "INVALID_JOB", "Select a managed script configuration or provide inline settings");
     }
     return configuration != null ? configuration : inline;
-  }
-
-  String region() {
-    String region =
-        configuration != null && regionOverride != null && !regionOverride.isBlank()
-            ? regionOverride
-            : environment().region();
-    if (region == null || !region.matches("[a-z][a-z0-9-]{0,62}")) {
-      throw new ConnectorException(
-          "INVALID_JOB", "Provide a valid cloud region in the configuration or task");
-    }
-    return region;
   }
 }

@@ -64,8 +64,8 @@ class CloudEnvironmentsTest {
     try (var environments = new CloudEnvironments(Map.of(), properties, true)) {
       for (var request :
           List.of(
-              new ManagedScriptRequest(config, null, null, null),
-              new ManagedScriptRequest(null, config, null, null))) {
+              new ManagedScriptRequest(config, null, null),
+              new ManagedScriptRequest(null, config, null))) {
         assertThatThrownBy(() -> environments.handle(client, "cluster", job, request))
             .isInstanceOf(ConnectorException.class)
             .hasMessageContaining("not available on Camunda SaaS");
@@ -241,15 +241,20 @@ class CloudEnvironmentsTest {
           providers.add(provider);
           return provider;
         };
-    var request =
-        ConnectorsObjectMapperSupplier.getCopy()
-            .readValue(
-                """
-                {"configuration":{"authentication":"awsKeys","region":"us-east-1","deploymentNamePrefix":"test-",
-                 "accessKeyId":"example","secretAccessKey":"first","executionRoleArn":"role"},
-                 "inline":{"authentication":"gcpDefault"},"regionOverride":"eu-west-1","scriptInput":{"amount":42}}
-                """,
-                ManagedScriptRequest.class);
+    var mapper = ConnectorsObjectMapperSupplier.getCopy();
+    var input = mapper.createObjectNode().put("regionOverride", "eu-west-1");
+    var settings =
+        input
+            .putObject("configuration")
+            .put("authentication", "awsKeys")
+            .put("region", "us-east-1")
+            .put("deploymentNamePrefix", "test-")
+            .put("accessKeyId", "example")
+            .put("secretAccessKey", "first")
+            .put("executionRoleArn", "role");
+    input.putObject("inline").put("authentication", "gcpDefault").put("region", "eu-west-1");
+    input.putObject("scriptInput").put("amount", 42);
+    var request = mapper.treeToValue(input, ManagedScriptRequest.class);
     try (var environments =
         new CloudEnvironments(Map.of("managedScript.aws", factory), properties, true)) {
       for (int i = 0; i < 2; i++) {
@@ -262,31 +267,14 @@ class CloudEnvironmentsTest {
           .hasSize(2)
           .allSatisfy(call -> assertThat(call.request().variables()).containsOnlyKeys("amount"));
       var rotated =
-          new ExecutionConfiguration(
-              "awsKeys",
-              "eu-west-1",
-              "test-",
-              "example",
-              "second",
-              "role",
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null,
-              null);
-      environments.handle(
-          client, "cluster", job, new ManagedScriptRequest(null, rotated, null, null));
+          mapper.treeToValue(
+              settings.deepCopy().put("secretAccessKey", "second"), ExecutionConfiguration.class);
+      environments.handle(client, "cluster", job, new ManagedScriptRequest(null, rotated, null));
       environments.handle(client, "other", job, request);
+      settings.put("region", "eu-west-1");
       environments.handle(
-          client,
-          "cluster",
-          job,
-          new ManagedScriptRequest(request.configuration(), null, " ", null));
-      assertThat(regions).containsExactly("eu-west-1", "eu-west-1", "eu-west-1", "us-east-1");
+          client, "cluster", job, mapper.treeToValue(input, ManagedScriptRequest.class));
+      assertThat(regions).containsExactly("us-east-1", "us-east-1", "us-east-1", "eu-west-1");
       assertThat(prefixes.get(0))
           .isEqualTo(prefixes.get(1))
           .isNotEqualTo(prefixes.get(2))
@@ -328,7 +316,7 @@ class CloudEnvironmentsTest {
         new CloudEnvironments(Map.of("managedScript.aws", factory), properties, true)) {
       for (int i = 0; i < 33; i++) {
         environments.handle(
-            client, "cluster-" + i, job, new ManagedScriptRequest(config, null, null, null));
+            client, "cluster-" + i, job, new ManagedScriptRequest(config, null, null));
       }
       verify(clients.getFirst()).close();
     }
@@ -345,7 +333,7 @@ class CloudEnvironmentsTest {
         new CloudEnvironments(Map.of("managedScript.aws", factory), properties, false)) {
       assertThatThrownBy(() ->
               environments.handle(
-                  client, "cluster", job, new ManagedScriptRequest(null, null, null, null)))
+                  client, "cluster", job, new ManagedScriptRequest(null, null, null)))
           .hasMessageContaining("inline settings");
       var config =
           new ExecutionConfiguration(
@@ -366,7 +354,7 @@ class CloudEnvironmentsTest {
               null);
       assertThatThrownBy(() ->
               environments.handle(
-                  client, "cluster", job, new ManagedScriptRequest(null, config, null, null)))
+                  client, "cluster", job, new ManagedScriptRequest(null, config, null)))
           .isInstanceOf(ConnectorException.class)
           .hasMessageNotContaining("sensitive")
           .hasNoCause();

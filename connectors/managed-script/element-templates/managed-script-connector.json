@@ -409,23 +409,6 @@
     },
     "type" : "Number"
   }, {
-    "id" : "regionOverride",
-    "label" : "Region",
-    "optional" : true,
-    "feel" : "optional",
-    "group" : "execution",
-    "binding" : {
-      "name" : "regionOverride",
-      "type" : "zeebe:input"
-    },
-    "condition" : {
-      "property" : "configuration",
-      "isEmpty" : false,
-      "type" : "simple"
-    },
-    "tooltip" : "Overrides the region in the selected configuration.",
-    "type" : "String"
-  }, {
     "value" : "ManagedScript",
     "group" : "script",
     "binding" : {

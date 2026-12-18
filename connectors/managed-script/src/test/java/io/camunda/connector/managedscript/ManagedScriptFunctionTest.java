@@ -36,7 +36,7 @@ class ManagedScriptFunctionTest {
   {
     when(context.getJobContext()).thenReturn(job);
     when(context.bindVariables(ManagedScriptRequest.class))
-        .thenReturn(new ManagedScriptRequest(null, null, null, Map.of("a", 2)));
+        .thenReturn(new ManagedScriptRequest(null, null, Map.of("a", 2)));
     when(clients.forJob(job)).thenReturn(client);
   }
 

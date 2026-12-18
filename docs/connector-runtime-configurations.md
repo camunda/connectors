@@ -19,8 +19,8 @@ managed-code provider. See [ADR-0010](adr/ADR-0010-managed-script-execution-conf
 
 **Migrating from alpha:** remove `managed-code.provider=aws` or `gcp` and the runtime cloud
 settings. Update to template version 2, select a reusable execution environment or enter
-the settings inline, and redeploy. The task region overrides the reusable configuration's
-region when nonblank. Use secret references for keys. There is no implicit credential fallback.
+the settings inline, and redeploy. A reusable environment fixes the deployment region.
+Use a separate environment for each region. Use secret references for keys. There is no implicit credential fallback.
 Only Self-Managed and hybrid runtimes allow explicit selection of the SDK default credentials.
 
 The element template `managed-script-connector.json`, generated in
