@@ -219,6 +219,44 @@ class ToolCallRequestTest {
             });
   }
 
+  @ParameterizedTest
+  @MethodSource("toolErrorResults")
+  void returnsError_whenServerReportsToolError(ToolCallExpectation expectation) {
+    when(mcpClient.callTool(any(McpSchema.CallToolRequest.class))).thenReturn(expectation.result);
+
+    final var result =
+        testee.execute(
+            mcpClient,
+            EMPTY_FILTER,
+            Map.of("name", "a-name", "arguments", Map.of("arg1", "value1")),
+            Map.of());
+
+    assertThat(result).isEqualTo(expectation.domainResult);
+  }
+
+  @Test
+  void returnsSuccess_whenServerOmitsErrorFlag() {
+    when(mcpClient.callTool(any(McpSchema.CallToolRequest.class)))
+        .thenReturn(
+            new McpSchema.CallToolResult(
+                List.of(McpSchema.TextContent.builder("Tool execution result").build()),
+                null,
+                null,
+                null));
+
+    final var result =
+        testee.execute(
+            mcpClient,
+            EMPTY_FILTER,
+            Map.of("name", "a-name", "arguments", Map.of("arg1", "value1")),
+            Map.of());
+
+    assertThat(result)
+        .isEqualTo(
+            new McpClientCallToolResult(
+                "a-name", List.of(textContent("Tool execution result")), false));
+  }
+
   @Test
   void throwsException_whenToolNameIsNotPresent() {
     reset(mcpClient);
@@ -431,6 +469,45 @@ class ToolCallRequestTest {
                             "text/plain",
                             castToNonNull(null))),
                     false))));
+  }
+
+  private static Stream<Arguments> toolErrorResults() {
+    return Stream.of(
+        argumentSet(
+            "error with text content",
+            new ToolCallExpectation(
+                new McpSchema.CallToolResult(
+                    List.of(McpSchema.TextContent.builder("File not found").build()),
+                    true,
+                    null,
+                    null),
+                new McpClientCallToolResult(
+                    "a-name", List.of(textContent("File not found")), true))),
+        argumentSet(
+            "error with structured content",
+            new ToolCallExpectation(
+                new McpSchema.CallToolResult(List.of(), true, Map.of("code", "NOT_FOUND"), null),
+                new McpClientCallToolResult(
+                    "a-name",
+                    List.of(new McpObjectContent(Map.of("code", "NOT_FOUND"), null)),
+                    true))),
+        argumentSet(
+            "error without content",
+            new ToolCallExpectation(
+                new McpSchema.CallToolResult(List.of(), true, null, null),
+                new McpClientCallToolResult(
+                    "a-name",
+                    List.of(textContent("Tool execution failed, but returned no result.")),
+                    true))),
+        argumentSet(
+            "error with only blank text",
+            new ToolCallExpectation(
+                new McpSchema.CallToolResult(
+                    List.of(McpSchema.TextContent.builder(" ").build()), true, null, null),
+                new McpClientCallToolResult(
+                    "a-name",
+                    List.of(textContent("Tool execution failed, but returned no result.")),
+                    true))));
   }
 
   private static McpSchema.CallToolResult callToolResult(String resultText) {

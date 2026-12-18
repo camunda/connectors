@@ -92,9 +92,11 @@ Each operation is implemented by a package-private request class in the `rpc` su
   `McpSchema.CallToolRequest` built via `.meta(meta)`. Maps response
   content: `TextContent` → `McpTextContent`, `ImageContent`/`AudioContent` → `McpBlobContent` (Base64 decoded),
   `EmbeddedResource` → `McpEmbeddedResourceContent`, `ResourceLink` → `McpResourceLinkContent`,
-  `structuredContent` → `McpObjectContent`. Failures during the MCP call or response mapping are caught and returned as
-  `McpClientCallToolResult` with `isError = true`; earlier validation/argument parsing failures (e.g.,
-  `ConnectorException(MCP_CLIENT_INVALID_PARAMS)` or null tool name) propagate as exceptions to the caller.
+  `structuredContent` → `McpObjectContent`. The `isError` flag of the server's result is passed on, and the default
+  text of a result without content says whether the tool succeeded or failed. Failures during the MCP call or response
+  mapping are caught and returned as `McpClientCallToolResult` with `isError = true`; earlier validation/argument
+  parsing failures (e.g., `ConnectorException(MCP_CLIENT_INVALID_PARAMS)` or null tool name) propagate as exceptions
+  to the caller.
 
 The `meta` parameter is forwarded unmodified into the corresponding MCP SDK request object for every operation:
 `CallToolRequest.builder(...).meta(meta)`, `ReadResourceRequest(uri, meta)`, `GetPromptRequest(name, arguments, meta)`,
