@@ -95,19 +95,17 @@ class PagerDutyClient {
   /**
    * Whether repeating the operation after a lost response is safe. Reads and updates are. Create
    * incident is with an incident key: PagerDuty rejects a second open incident with the same key.
-   * Notes, status updates and responder requests would be posted twice.
+   * Notes, status updates and responder requests would be posted twice. Any other operation is
+   * treated as unsafe.
    */
   static boolean isRetrySafe(PagerDutyOperation operation) {
-    return switch (operation) {
-      case CreateIncident op -> blankToNull(op.incidentKey()) != null;
-      case AddIncidentNote op -> false;
-      case PostStatusUpdate op -> false;
-      case RequestResponders op -> false;
-      case GetIncident op -> true;
-      case ListIncidents op -> true;
-      case UpdateIncident op -> true;
-      case ListOnCalls op -> true;
-    };
+    if (operation instanceof CreateIncident create) {
+      return blankToNull(create.incidentKey()) != null;
+    }
+    return operation instanceof GetIncident
+        || operation instanceof ListIncidents
+        || operation instanceof UpdateIncident
+        || operation instanceof ListOnCalls;
   }
 
   static Call toCall(PagerDutyOperation operation) {

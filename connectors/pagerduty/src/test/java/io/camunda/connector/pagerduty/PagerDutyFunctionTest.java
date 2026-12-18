@@ -390,9 +390,9 @@ class PagerDutyFunctionTest {
     assertThatThrownBy(() ->
             run(
                 INLINE,
-                "{\"type\": \"createIncident\", \"fromEmail\": \"%s\", \"serviceId\":"
-                    + " \"PWIXJZS\", \"title\": \"Down\", \"incidentKey\": \"order-4711\"}"
-                        .formatted(FROM)))
+                ("{\"type\": \"createIncident\", \"fromEmail\": \"%s\", \"serviceId\":"
+                        + " \"PWIXJZS\", \"title\": \"Down\", \"incidentKey\": \"order-4711\"}")
+                    .formatted(FROM)))
         .isInstanceOf(ConnectorException.class)
         .isNotInstanceOf(ConnectorRetryException.class);
   }
