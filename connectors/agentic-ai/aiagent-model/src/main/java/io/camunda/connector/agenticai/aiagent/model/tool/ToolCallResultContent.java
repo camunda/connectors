@@ -29,7 +29,10 @@ import org.jspecify.annotations.Nullable;
  * it.
  *
  * <p>{@code error} marks a result as a tool call error. It is written to JSON as {@code
- * toolCallError}, only when it is true.
+ * toolCallError}, only when it is true. A {@code toolCallError} value, read from JSON or set as an
+ * entry of {@code properties}, flags the result when it reads as true (see {@link
+ * ToolCallResult#asToolCallErrorFlag}). The result never keeps it in {@code properties}: a value
+ * that does not read as a flag is dropped and logged at debug level.
  *
  * <p>In JSON, {@code content} is a list of {@link Content} blocks, and the entries of {@code
  * properties} are top-level fields.
@@ -49,6 +52,12 @@ public record ToolCallResultContent(
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter @JsonAnyGetter
         Map<String, Object> properties)
     implements ToolCallResultContentBuilder.With {
+
+  public ToolCallResultContent {
+    final var state = ToolCallResult.ErrorState.of(id, name, error, properties);
+    error = state.error();
+    properties = state.properties();
+  }
 
   public static ToolCallResultContentBuilder builder() {
     return ToolCallResultContentBuilder.builder();
@@ -75,9 +84,8 @@ public record ToolCallResultContent(
   }
 
   /**
-   * Forward normalization: lifts a live {@link ToolCallResult}'s untyped {@code content} into the
-   * structured {@link Content} list ({@link Content#blocksOf}), preserving every other field
-   * verbatim.
+   * Lifts the untyped {@code content} of a {@link ToolCallResult} into the structured {@link
+   * Content} list ({@link Content#blocksOf}) and keeps every other value unchanged.
    */
   public static ToolCallResultContent from(ToolCallResult result) {
     return builder()
@@ -95,7 +103,9 @@ public record ToolCallResultContent(
    * Jackson builder that collects unknown top-level fields, e.g. {@code interrupted: true}, into
    * {@code properties} via {@code @JsonAnySetter}. The generated builder cannot do this: Jackson
    * cannot add to the immutable copy that its {@code properties} getter returns. Behaves like
-   * {@link ToolCallResult.ToolCallResultJacksonProxyBuilder}. Keep the two aligned.
+   * {@link ToolCallResult.ToolCallResultJacksonProxyBuilder}. Keep the two aligned. It passes a
+   * {@code toolCallError} value on as an entry of {@code properties}, which the result reads as a
+   * flag or drops. A JSON null leaves the result unflagged.
    */
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultContentJacksonProxyBuilder
@@ -105,6 +115,13 @@ public record ToolCallResultContent(
     @JsonAnySetter
     public void set(String key, Object value) {
       unknownProperties.put(key, value);
+    }
+
+    @JsonProperty(ToolCallResult.PROPERTY_TOOL_CALL_ERROR)
+    private void toolCallError(@Nullable Object value) {
+      if (value != null) {
+        unknownProperties.put(ToolCallResult.PROPERTY_TOOL_CALL_ERROR, value);
+      }
     }
 
     @Override
