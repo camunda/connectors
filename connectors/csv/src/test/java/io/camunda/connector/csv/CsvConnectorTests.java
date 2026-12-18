@@ -144,9 +144,45 @@ public class CsvConnectorTests {
   }
 
   @Test
-  public void testReadCSVWithoutHeadersAndSkipHeaderRecord() {
+  void headerlessArraysKeepTheFirstRecordAndQuotedFields() {
+    var input = "\"one,two\",\"line 1\nline 2\"\nthree,four";
+    var request = new ReadCsvRequest(input, new CsvFormat(",", false, null), RowType.Array);
+
+    assertThat(connector.readCsv(request, null).records())
+        .isEqualTo(List.of(List.of("one,two", "line 1\nline 2"), List.of("three", "four")));
+  }
+
+  @Test
+  void headerlessObjectsUseExplicitHeadersWithoutDroppingTheOnlyRow() {
+    var format = new CsvFormat(",", false, List.of("name", "role"));
+    var request = new ReadCsvRequest("Simon,Manager", format, RowType.Object);
+
+    assertThat(connector.readCsv(request, null).records())
+        .isEqualTo(List.of(Map.of("name", "Simon", "role", "Manager")));
+  }
+
+  @Test
+  void headerlessObjectsRequireExplicitHeaders() {
     var request = new ReadCsvRequest(csv, new CsvFormat(",", false, null), RowType.Object);
-    assertThatRuntimeException().isThrownBy(() -> connector.readCsv(request, null));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> connector.readCsv(request, null))
+        .withMessage(
+            "Headers must be defined when 'skipHeaderRecord' is false and row type is Object.");
+  }
+
+  @Test
+  void writingHeaderlessArraysPreservesEmptyHeaderRecord() {
+    var context = OutboundConnectorContextBuilder.create().build();
+    for (var headers : asList(null, List.<String>of())) {
+      for (boolean skipHeader : List.of(false, true)) {
+        var request =
+            new WriteCsvRequest(
+                List.of(List.of("one", "two")), false, new CsvFormat(",", skipHeader, headers));
+
+        var result = (WriteCsvResult.Value) connector.writeCsv(request, context);
+        assertThat(result.content()).isEqualTo((skipHeader ? "" : "\r\n") + "one,two\r\n");
+      }
+    }
   }
 
   @Test
