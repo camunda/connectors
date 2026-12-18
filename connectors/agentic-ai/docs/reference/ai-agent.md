@@ -759,6 +759,9 @@ The current (and only) implementation uses LangChain4J:
 - Configured via `AgenticAiLangchain4JFrameworkConfiguration`
 - Supports multiple providers: Anthropic, OpenAI, AWS Bedrock, Google Vertex AI, Azure OpenAI, OpenAI Compatible
 - **Does NOT use LangChain4J's built-in tool execution** — tool calls are returned as data, execution happens via BPMN
+- The Google Vertex AI chat model does not follow redirects: neither in the model call nor in the
+  access token request of a service account key. Anthropic, OpenAI and OpenAI Compatible use the JDK
+  HTTP client, which does not follow redirects by default.
 
 ### Converter Chain Architecture
 
