@@ -8,6 +8,7 @@ package io.camunda.connector.pagerduty.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -110,16 +111,23 @@ public record PagerDutyRequest(
   private static final String TOKEN_PREFIX = "Token token=";
 
   /**
-   * Binds the inline authentication only from an object. With a credential chosen, the template
-   * does not map it, so the job may carry a process variable of the same name, which must not fail
-   * the task. Without a credential, the template always maps it as an object.
+   * Binds the inline authentication only from an object that binds. With a credential chosen, the
+   * template does not map it, so the job may carry a process variable of the same name, which must
+   * not fail the task. Without a credential, the template always maps it from its own fields.
    */
   static final class ObjectOnly extends JsonDeserializer<PagerDutyAuthentication> {
     @Override
     public PagerDutyAuthentication deserialize(JsonParser parser, DeserializationContext context)
         throws IOException {
       JsonNode node = context.readTree(parser);
-      return node.isObject() ? context.readTreeAsValue(node, PagerDutyAuthentication.class) : null;
+      if (!node.isObject()) {
+        return null;
+      }
+      try {
+        return context.readTreeAsValue(node, PagerDutyAuthentication.class);
+      } catch (JsonProcessingException e) {
+        return null;
+      }
     }
   }
 }

@@ -562,8 +562,11 @@ public sealed interface PagerDutyOperation
     @AssertTrue(message = "Set Users, Escalation policies, or both")
     @JsonIgnore
     public boolean isResponderPresent() {
-      return (userIds != null && !userIds.isEmpty())
-          || (escalationPolicyIds != null && !escalationPolicyIds.isEmpty());
+      return hasId(userIds) || hasId(escalationPolicyIds);
+    }
+
+    private static boolean hasId(List<String> ids) {
+      return ids != null && ids.stream().anyMatch(id -> id != null && !id.isBlank());
     }
   }
 

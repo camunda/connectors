@@ -8,6 +8,7 @@ package io.camunda.connector.pagerduty;
 
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.error.ConnectorExceptionBuilder;
+import io.camunda.connector.api.error.ConnectorRetryException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -32,6 +33,36 @@ final class PagerDutyErrors {
         .message("PagerDuty returned " + e.getErrorCode() + ": " + detail)
         .cause(e)
         .errorVariables(e.getErrorVariables())
+        .build();
+  }
+
+  /**
+   * Whether PagerDuty may have applied the request despite the error: a server error, a timeout or
+   * a lost connection. A client error other than 408 means PagerDuty rejected it.
+   */
+  static boolean mayHaveBeenApplied(ConnectorException e) {
+    try {
+      int status = Integer.parseInt(e.getErrorCode());
+      return status >= 500 || status == 408;
+    } catch (NumberFormatException notAnHttpStatus) {
+      return true;
+    }
+  }
+
+  /**
+   * Fails the job without retries, so a write that PagerDuty may have applied is not repeated. The
+   * incident shows the error, and the process can be retried once someone has checked PagerDuty.
+   */
+  static ConnectorRetryException notRetried(ConnectorException e) {
+    ConnectorException detailed = from(e);
+    return ConnectorRetryException.builder()
+        .errorCode(e.getErrorCode())
+        .message(
+            detailed.getMessage()
+                + ". Not retried: PagerDuty may have applied the request, so check PagerDuty"
+                + " before retrying.")
+        .retries(0)
+        .cause(e)
         .build();
   }
 

@@ -24,10 +24,12 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.error.ConnectorInputException;
+import io.camunda.connector.api.error.ConnectorRetryException;
 import io.camunda.connector.http.client.client.apache.CustomApacheHttpClient;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.pagerduty.model.PagerDutyRegion;
@@ -358,6 +360,57 @@ class PagerDutyFunctionTest {
   }
 
   @Test
+  void doesNotRetryAWriteThatPagerDutyMayHaveApplied() {
+    stubFor(post("/incidents/Q2/notes").willReturn(aResponse().withStatus(503)));
+    stubFor(
+        post("/incidents/Q2/status_updates")
+            .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+    stubFor(post("/incidents").willReturn(aResponse().withStatus(503)));
+
+    assertThatThrownBy(() ->
+            run(
+                INLINE,
+                "{\"type\": \"addIncidentNote\", \"incidentId\": \"Q2\", \"fromEmail\":"
+                    + " \"%s\", \"note\": \"Rollback started\"}".formatted(FROM)))
+        .isInstanceOfSatisfying(
+            ConnectorRetryException.class,
+            e -> {
+              assertThat(e.getRetries()).isZero();
+              assertThat(e.getErrorCode()).isEqualTo("503");
+              assertThat(e.getMessage()).contains("Not retried");
+            });
+    assertThatThrownBy(() ->
+            run(
+                INLINE,
+                "{\"type\": \"postStatusUpdate\", \"incidentId\": \"Q2\", \"fromEmail\":"
+                    + " \"%s\", \"message\": \"Rolling back\"}".formatted(FROM)))
+        .isInstanceOfSatisfying(
+            ConnectorRetryException.class, e -> assertThat(e.getRetries()).isZero());
+    // With an incident key, PagerDuty rejects a duplicate, so the runtime may retry.
+    assertThatThrownBy(() ->
+            run(
+                INLINE,
+                "{\"type\": \"createIncident\", \"fromEmail\": \"%s\", \"serviceId\":"
+                    + " \"PWIXJZS\", \"title\": \"Down\", \"incidentKey\": \"order-4711\"}"
+                        .formatted(FROM)))
+        .isInstanceOf(ConnectorException.class)
+        .isNotInstanceOf(ConnectorRetryException.class);
+  }
+
+  @Test
+  void retriesAWriteThatPagerDutyRejected() {
+    stubFor(post("/incidents/Q2/notes").willReturn(aResponse().withStatus(429)));
+
+    assertThatThrownBy(() ->
+            run(
+                INLINE,
+                "{\"type\": \"addIncidentNote\", \"incidentId\": \"Q2\", \"fromEmail\":"
+                    + " \"%s\", \"note\": \"Rollback started\"}".formatted(FROM)))
+        .isInstanceOf(ConnectorException.class)
+        .isNotInstanceOf(ConnectorRetryException.class);
+  }
+
+  @Test
   void keepsTheClientErrorWhenTheBodyIsNotPagerDutys() {
     stubFor(get(urlPathEqualTo("/oncalls")).willReturn(aResponse().withStatus(502)));
 
@@ -373,6 +426,13 @@ class PagerDutyFunctionTest {
                 INLINE,
                 "{\"type\": \"requestResponders\", \"incidentId\": \"Q2\", \"requesterId\":"
                     + " \"PL1JMK5\", \"message\": \"Help\", \"userIds\": []}"))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining("Set Users, Escalation policies, or both");
+    assertThatThrownBy(() ->
+            run(
+                INLINE,
+                "{\"type\": \"requestResponders\", \"incidentId\": \"Q2\", \"requesterId\":"
+                    + " \"PL1JMK5\", \"message\": \"Help\", \"userIds\": [null, \" \"]}"))
         .isInstanceOf(ConnectorInputException.class)
         .hasMessageContaining("Set Users, Escalation policies, or both");
     assertThatThrownBy(() -> run(INLINE, "{\"type\": \"listIncidents\", \"limit\": 101}"))

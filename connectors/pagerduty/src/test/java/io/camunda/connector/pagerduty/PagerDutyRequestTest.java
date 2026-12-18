@@ -47,6 +47,16 @@ class PagerDutyRequestTest {
   }
 
   @Test
+  void ignoresAnInlineAuthenticationThatDoesNotBindWhenACredentialIsBound() {
+    var request =
+        bind(
+            "\"pagerDutyCredential\": {\"apiKey\": \"credential-key\"},"
+                + " \"pagerDutyAuthentication\": {\"region\": \"APAC\"},");
+
+    assertThat(request.apiKey()).isEqualTo("credential-key");
+  }
+
+  @Test
   void usesTheInlineRegion() {
     var request =
         bind("\"pagerDutyAuthentication\": {\"apiKey\": \"inline-key\", \"region\": \"EU\"},");

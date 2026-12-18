@@ -84,9 +84,30 @@ class PagerDutyClient {
     try {
       response = httpClient.execute(request, ResponseMappers.asString()).entity();
     } catch (ConnectorException e) {
+      if (!isRetrySafe(operation) && PagerDutyErrors.mayHaveBeenApplied(e)) {
+        throw PagerDutyErrors.notRetried(e);
+      }
       throw PagerDutyErrors.from(e);
     }
     return parse(response);
+  }
+
+  /**
+   * Whether repeating the operation after a lost response is safe. Reads and updates are. Create
+   * incident is with an incident key: PagerDuty rejects a second open incident with the same key.
+   * Notes, status updates and responder requests would be posted twice.
+   */
+  static boolean isRetrySafe(PagerDutyOperation operation) {
+    return switch (operation) {
+      case CreateIncident op -> blankToNull(op.incidentKey()) != null;
+      case AddIncidentNote op -> false;
+      case PostStatusUpdate op -> false;
+      case RequestResponders op -> false;
+      case GetIncident op -> true;
+      case ListIncidents op -> true;
+      case UpdateIncident op -> true;
+      case ListOnCalls op -> true;
+    };
   }
 
   static Call toCall(PagerDutyOperation operation) {
