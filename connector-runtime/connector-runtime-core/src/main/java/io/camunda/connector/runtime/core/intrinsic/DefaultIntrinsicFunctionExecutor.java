@@ -19,6 +19,7 @@ package io.camunda.connector.runtime.core.intrinsic;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.document.jackson.IntrinsicFunctionExecutor;
 import io.camunda.connector.document.jackson.IntrinsicFunctionParams;
+import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
 
 /**
@@ -45,12 +46,30 @@ public class DefaultIntrinsicFunctionExecutor implements IntrinsicFunctionExecut
     try {
       return source.method().invoke(source.provider(), arguments);
     } catch (Exception e) {
+      // Reflection wraps whatever the function threw; report the function's own failure.
+      final Throwable failure =
+          e instanceof InvocationTargetException invocation
+                  && invocation.getTargetException() != null
+              ? invocation.getTargetException()
+              : e;
+      // The failure goes into the message, not only the cause chain: only the message is redacted
+      // of secrets and reported with the job failure, so it is the one place an operator can see
+      // why the function failed. The failure comes before the arguments, which can be long.
       throw new RuntimeException(
           "Failed to execute intrinsic function: "
               + functionName
-              + " with arguments: "
+              + ". Cause: "
+              + describe(failure)
+              + ". Arguments: "
               + Arrays.toString(arguments),
-          e);
+          failure);
     }
+  }
+
+  private static String describe(Throwable failure) {
+    final String message = failure.getMessage();
+    return message == null
+        ? failure.getClass().getName()
+        : failure.getClass().getName() + ": " + message;
   }
 }

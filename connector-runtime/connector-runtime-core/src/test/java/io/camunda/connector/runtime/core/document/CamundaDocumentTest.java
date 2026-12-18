@@ -56,6 +56,21 @@ class CamundaDocumentTest {
     assertThat(content.closed).isTrue();
   }
 
+  @Test
+  void toString_identifiesTheDocumentWithoutItsFileNameOrContent() {
+    var metadata = mock(DocumentMetadata.class);
+    when(metadata.getContentType()).thenReturn("text/plain");
+    when(metadata.getSize()).thenReturn(11L);
+    when(metadata.getFileName()).thenReturn("secret-plan.txt");
+    when(reference.getDocumentId()).thenReturn("doc-1");
+    when(reference.getStoreId()).thenReturn("store-1");
+    var described = new CamundaDocument(metadata, reference, documentStore);
+
+    assertThat(described.toString())
+        .contains("documentId=doc-1", "storeId=store-1", "contentType=text/plain", "size=11")
+        .doesNotContain("secret-plan.txt");
+  }
+
   private static class TrackingInputStream extends ByteArrayInputStream {
     private final boolean failOnRead;
     private boolean closed;
