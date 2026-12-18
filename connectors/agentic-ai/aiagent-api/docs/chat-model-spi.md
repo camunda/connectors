@@ -62,8 +62,8 @@ conversation memory.
 ## Failure to read document content
 
 A `ChatModel` that fails to read the content of a document keeps that failure as the cause of the exception it throws.
-`BaseAgentRequestHandler` finds a document whose content is no longer in its store in the cause chain and continues
-the agent without that content (see [ADR 029](../../docs/adr/029-unavailable-documents.md)).
+For an agent instance that tracks its documents, `BaseAgentRequestHandler` finds a document whose content is no longer
+in its store in the cause chain and continues the agent without that content (see [ADR 029](../../docs/adr/029-unavailable-documents.md)).
 
 ## Tool call arguments
 
