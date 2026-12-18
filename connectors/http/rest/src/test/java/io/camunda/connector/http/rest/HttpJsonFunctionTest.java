@@ -27,6 +27,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.github.tomakehurst.wiremock.admin.model.ServeEventQuery;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.api.secret.SecretContext;
 import io.camunda.connector.api.secret.SecretProvider;
@@ -36,9 +37,12 @@ import io.camunda.connector.http.rest.model.HttpJsonRequest;
 import io.camunda.connector.runtime.test.outbound.OutboundConnectorContextBuilder;
 import io.camunda.connector.validation.impl.DefaultValidationProvider;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.HttpHeaders;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -145,6 +149,58 @@ public class HttpJsonFunctionTest extends BaseTest {
     JsonNode jsonBody = objectMapper.readValue(body, JsonNode.class);
     assertThat(jsonBody.has("test")).isTrue();
     assertThat(jsonBody.has("second")).isTrue();
+  }
+
+  @Test
+  void execute_shouldSendMultipartTextFieldsAsUtf8() throws Exception {
+    String request =
+        """
+        {
+          "method": "post",
+          "url": "http://localhost:8086/http-endpoint",
+          "authentication": { "type": "noAuth" },
+          "headers": { "Content-Type": "multipart/form-data" },
+          "body": {
+            "language_code": "Grüße 日本",
+            "keyterms": ["Grüße 日本", "مرحبا 😀"]
+          }
+        }
+        """;
+
+    UUID uuid = UUID.randomUUID();
+    stubFor(
+        post(urlPathEqualTo("/http-endpoint"))
+            .willReturn(aResponse().withStatus(200))
+            .withId(uuid));
+
+    arrange(request);
+
+    List<ServeEvent> allServeEvents = getAllServeEvents(ServeEventQuery.forStubMapping(uuid));
+    assertThat(allServeEvents).hasSize(1);
+
+    LoggedRequest received = allServeEvents.getFirst().getRequest();
+    ContentType actualContentType = ContentType.parse(received.getHeader(HttpHeaders.CONTENT_TYPE));
+    String boundary = actualContentType.getParameter("boundary");
+    assertThat(actualContentType.getMimeType())
+        .isEqualTo(ContentType.MULTIPART_FORM_DATA.getMimeType());
+    assertThat(boundary).isNotBlank();
+    assertThat(actualContentType.getCharset()).isNull();
+
+    byte[] rawBody = received.getBody();
+    assertThat(rawBody)
+        .startsWith(("--" + boundary + "\r\n").getBytes(StandardCharsets.US_ASCII))
+        .endsWith(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII));
+
+    assertThat(received.getPart("language_code")).isNotNull();
+    assertThat(received.getPart("language_code").getBody().asBytes())
+        .isEqualTo("Grüße 日本".getBytes(StandardCharsets.UTF_8));
+
+    assertThat(received.getParts())
+        .filteredOn(part -> "keyterms".equals(part.getName()))
+        .extracting(part -> part.getBody().asBytes())
+        .containsExactly(
+            "Grüße 日本".getBytes(StandardCharsets.UTF_8),
+            "مرحبا 😀".getBytes(StandardCharsets.UTF_8));
   }
 
   @Test
