@@ -59,6 +59,12 @@ producing any content has none. `BaseAgentRequestHandler` catches the sealed typ
 [Error Codes](../../connector-aiagent/docs/error-codes.md)) before ingesting anything, so a rejected turn is never persisted to
 conversation memory.
 
+## Failure to read document content
+
+A `ChatModel` that fails to read the content of a document keeps that failure as the cause of the exception it throws.
+For an agent instance that tracks its documents, `BaseAgentRequestHandler` finds a document whose content is no longer
+in its store in the cause chain and continues the agent without that content (see [ADR 029](../../docs/adr/029-unavailable-documents.md)).
+
 ## Tool call arguments
 
 A `ChatModel` may set `ToolCall.rejection` on a call whose arguments the model sent as text that is not a JSON object. The

@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.aiagent.model.message.content.TextC
 
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
@@ -51,6 +52,12 @@ import java.util.UUID;
  * other message, right after its handle. A document the agent does not know gets the id-only handle
  * and no content.
  *
+ * <p>The content of a document that the agent marked unavailable ({@link
+ * AgentDocument#unavailable()}) is the fixed sentence {@value #UNAVAILABLE_CONTENT_TEXT} after its
+ * handle, in a user message and in the derived message; such a document is never read. The document
+ * blocks of the other documents read their content in a way that throws an {@link
+ * AgentDocumentUnavailableException} when the store answers 404.
+ *
  * <p>The expansion of a message depends only on the message and the agent documents, never on time,
  * call order or later messages, so it is stable across requests (prompt caching). Nothing that is
  * stored is changed.
@@ -60,6 +67,10 @@ public class DocumentExpander {
   /** The first block of the derived message with the content of the documents of tool results. */
   private static final String DERIVED_CONTENT_PREAMBLE =
       "Content of the documents from the tool results above (added by the system):";
+
+  /** The text that takes the place of the content of a document that is marked unavailable. */
+  static final String UNAVAILABLE_CONTENT_TEXT =
+      "The content of this document is no longer available.";
 
   private final DocumentMarkerCodec documentMarkerCodec;
 
@@ -150,9 +161,8 @@ public class DocumentExpander {
                           objectContent.metadata()))
                   .orElseGet(() -> new ObjectContent(rendered.tree(), objectContent.metadata())));
           contentNextToHandle(message, rendered.markers()).stream()
-              .map(id -> restorer.restore(documents, id))
+              .map(id -> documents.find(id).map(document -> contentOf(document, restorer)))
               .flatMap(Optional::stream)
-              .map(DocumentContent::documentContent)
               .forEach(expanded::add);
         }
         case TextContent textContent -> expanded.add(textContent);
@@ -162,6 +172,16 @@ public class DocumentExpander {
       }
     }
     return List.copyOf(expanded);
+  }
+
+  /**
+   * The content block of a document for the model: its content, or the fixed sentence for a
+   * document that is marked unavailable, which is never read.
+   */
+  private static Content contentOf(AgentDocument document, DocumentRestorer restorer) {
+    return document.unavailable()
+        ? textContent(UNAVAILABLE_CONTENT_TEXT)
+        : DocumentContent.documentContent(restorer.restoreForModel(document));
   }
 
   /**
