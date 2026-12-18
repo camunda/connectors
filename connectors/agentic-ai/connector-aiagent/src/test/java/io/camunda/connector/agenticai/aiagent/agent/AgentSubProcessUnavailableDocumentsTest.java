@@ -19,6 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -36,7 +37,9 @@ import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModelRegistry;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversation;
 import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnavailableException;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnreadableException;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
+import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistry;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationContext;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationStore;
@@ -76,6 +79,7 @@ import io.camunda.connector.api.document.DocumentMetadata;
 import io.camunda.connector.api.document.DocumentReference;
 import io.camunda.connector.api.error.ConnectorException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -87,6 +91,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -94,13 +100,21 @@ import org.mockito.junit.jupiter.MockitoExtension;
 /**
  * A document whose content is sent to the model and that is no longer in its store: the request
  * handler marks it and the documents of the window that are missing too, and calls the model once
- * more. The documents are the documents of a store double that answers a status per document, and
- * the model reads the content of every document of its request like a provider does.
+ * more. A document whose content type the model provider cannot read ({@code application/zip} for
+ * the model of this test): the request handler sends a note in place of its content for the rest of
+ * the model call and calls the model again, and marks nothing. The documents are the documents of a
+ * store double that answers a status per document, and the model reads the content of every
+ * document of its request like a provider does.
  */
 @ExtendWith(MockitoExtension.class)
 class AgentSubProcessUnavailableDocumentsTest {
 
   private static final String SENTENCE = "The content of this document is no longer available.";
+
+  private static final String UNREADABLE_SENTENCE =
+      "The model provider cannot read the content of this document (content type application/zip).";
+
+  private static final String UNREADABLE_CONTENT_TYPE = "application/zip";
 
   private static final AgentContext CONTEXT =
       AgentContext.builder()
@@ -432,7 +446,164 @@ class AgentSubProcessUnavailableDocumentsTest {
     verify(chatModel, times(1)).execute(any());
   }
 
+  @Test
+  void callsTheModelAgainWithTheNoteWhenTheProviderCannotReadADocumentOfThePrompt() {
+    final var z = zip("z");
+    givenAgent(CONTEXT, prompt(z), z);
+    givenModel(done());
+    givenResponseOfTheLastTurn();
+
+    final var response = requestHandler.handleRequest(agentExecutionContext);
+
+    verify(chatModel, times(2)).execute(any());
+    assertThat(documentBlocksOf(requests.get(0))).hasSize(1);
+    final var retried = promptContentOf(requests.get(1));
+    assertThat(retried).noneMatch(DocumentContent.class::isInstance);
+    assertSentenceFollowsHandleOf(retried, z, UNREADABLE_SENTENCE);
+
+    final var agentResponse = response.responseValue();
+    assertThat(agentResponse).isNotNull();
+    // nothing is marked or stored for a document that the provider cannot read
+    assertThat(agentResponse.context().documents().all())
+        .singleElement()
+        .satisfies(entry -> {
+          assertThat(entry.id()).isEqualTo(AgentDocumentId.of(z));
+          assertThat(entry.unavailable()).isFalse();
+        });
+    assertThat(agentResponse.context().metrics()).isEqualTo(METRICS);
+    verify(agentInstanceClient)
+        .applyTurnStart(eq(agentExecutionContext), any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void callsTheModelOnceMorePerDocumentThatTheProviderCannotRead() {
+    final var z1 = zip("z1");
+    final var z2 = zip("z2");
+    givenAgent(CONTEXT, prompt(z1, z2), z1, z2);
+    givenModel(done());
+    givenResponseOfTheLastTurn();
+
+    requestHandler.handleRequest(agentExecutionContext);
+
+    verify(chatModel, times(3)).execute(any());
+    final var last = promptContentOf(requests.get(2));
+    assertThat(last).noneMatch(DocumentContent.class::isInstance);
+    assertSentenceFollowsHandleOf(last, z1, UNREADABLE_SENTENCE);
+    assertSentenceFollowsHandleOf(last, z2, UNREADABLE_SENTENCE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void handlesADocumentTheProviderCannotReadAndAMissingDocumentInEitherOrder(
+      boolean unreadableFirst) {
+    final var z = zip("z");
+    final var a = document("a");
+    store.missing(a);
+    givenAgent(
+        CONTEXT,
+        unreadableFirst ? prompt(z, a) : prompt(a, z),
+        unreadableFirst ? z : a,
+        unreadableFirst ? a : z);
+    givenModel(done());
+    givenResponseOfTheLastTurn();
+
+    final var response = requestHandler.handleRequest(agentExecutionContext);
+
+    verify(chatModel, times(3)).execute(any());
+    final var last = promptContentOf(requests.get(2));
+    assertThat(last).noneMatch(DocumentContent.class::isInstance);
+    assertSentenceFollowsHandleOf(last, z, UNREADABLE_SENTENCE);
+    assertSentenceFollowsHandleOf(last, a, SENTENCE);
+    assertThat(response.responseValue()).isNotNull();
+    assertThat(response.responseValue().context().documents().all())
+        .extracting(AgentDocument::id, AgentDocument::unavailable)
+        .containsExactlyInAnyOrder(
+            tuple(AgentDocumentId.of(z), false), tuple(AgentDocumentId.of(a), true));
+  }
+
+  @Test
+  void answersADocumentThatAToolAsksToLoadAndTheProviderCannotReadWithTheNoteInTheDerivedMessage() {
+    final var z = zip("z");
+    documentToLoad = z;
+    final var known =
+        AgentDocuments.empty()
+            .register(
+                List.of(
+                    AgentDocument.of(
+                        z, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
+    givenAgent(CONTEXT.withDocuments(known), new TurnInput(List.of(userMessage("Load it"))));
+    givenModel(toolCall("call-1", "acme_load_document"), done());
+    givenResponseOfTheLastTurn();
+
+    final var response = requestHandler.handleRequest(agentExecutionContext);
+
+    // the second request has the derived message with the content, which the provider cannot read
+    verify(chatModel, times(3)).execute(any());
+    assertThat(documentBlocksOf(requests.get(1))).hasSize(1);
+    assertThat(documentBlocksOf(requests.get(2))).isEmpty();
+    final var derived = (UserMessage) requests.get(2).snapshot().messages().getLast();
+    assertSentenceFollowsHandleOf(derived.content(), z, UNREADABLE_SENTENCE);
+    assertThat(response.responseValue()).isNotNull();
+  }
+
+  @Test
+  void propagatesTheFailureWhenTheSameDocumentIsUnreadableAgain() {
+    final var z = zip("z");
+    givenAgent(CONTEXT, prompt(z), z);
+    final var failure =
+        new ConnectorException(
+            "FAILED_MODEL_CALL",
+            "Unsupported content type",
+            AgentDocumentUnreadableException.causeFor(
+                new DocumentRestorer(store)
+                    .restoreForModel(
+                        AgentDocument.of(
+                            z, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
+    doReturn(chatModel).when(chatModelRegistry).resolve(any());
+    doThrow(failure).when(chatModel).execute(any());
+
+    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext)).isSameAs(failure);
+
+    verify(chatModel, times(2)).execute(any());
+  }
+
+  @Test
+  void keepsFailingWithTheErrorOfTheConverterForAnAgentInstanceThatDoesNotTrackItsDocuments() {
+    final var z = zip("z");
+    final var history =
+        List.<Message>of(
+            userMessage(List.of(DocumentContent.documentContent(z))), assistantMessage("hello"));
+    final var untracked =
+        AgentContext.builder()
+            .state(AgentState.READY)
+            .toolDefinitions(TOOL_DEFINITIONS)
+            .conversation(InProcessConversationContext.builder("conv").messages(history).build())
+            .build();
+    givenAgent(untracked, new TurnInput(List.of(userMessage("Write a haiku about the sea"))));
+    givenModel(done());
+
+    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo("FAILED_MODEL_CALL");
+              assertThat(e.getMessage()).startsWith("Unsupported content type 'application/zip'");
+            });
+
+    verify(chatModel, times(1)).execute(any());
+  }
+
   // ---- fixtures
+
+  /** A document of a type that the model of this test cannot read. */
+  private static Document zip(String content) {
+    return TestDocuments.documentFactory()
+        .create(
+            DocumentCreationRequest.from(content.getBytes(StandardCharsets.UTF_8))
+                .contentType(UNREADABLE_CONTENT_TYPE)
+                .fileName(content + ".zip")
+                .build());
+  }
 
   private static Document document(String content) {
     return createDocument(content, content + ".txt");
@@ -527,6 +698,14 @@ class AgentSubProcessUnavailableDocumentsTest {
               requests.add(request);
               try {
                 for (final var block : documentBlocksOf(request)) {
+                  if (UNREADABLE_CONTENT_TYPE.equals(
+                      block.document().metadata().getContentType())) {
+                    throw new ConnectorException(
+                        "FAILED_MODEL_CALL",
+                        "Unsupported content type '%s' for document with reference '%s'"
+                            .formatted(UNREADABLE_CONTENT_TYPE, block.document().reference()),
+                        AgentDocumentUnreadableException.causeFor(block.document()));
+                  }
                   block.document().asByteArray();
                 }
               } catch (RuntimeException e) {
@@ -568,6 +747,11 @@ class AgentSubProcessUnavailableDocumentsTest {
   }
 
   private static void assertSentenceFollowsHandleOf(List<Content> contents, Document document) {
+    assertSentenceFollowsHandleOf(contents, document, SENTENCE);
+  }
+
+  private static void assertSentenceFollowsHandleOf(
+      List<Content> contents, Document document, String sentence) {
     final var id = AgentDocumentId.of(document).value();
     final var handleIndex = new ArrayList<Integer>();
     for (int i = 0; i < contents.size(); i++) {
@@ -577,7 +761,7 @@ class AgentSubProcessUnavailableDocumentsTest {
     }
     assertThat(handleIndex).as("the handle of the document").hasSize(1);
     assertThat(contents.get(handleIndex.getFirst() + 1))
-        .isEqualTo(TextContent.textContent(SENTENCE));
+        .isEqualTo(TextContent.textContent(sentence));
   }
 
   /** A document store whose documents answer what the test says, and count what is read. */

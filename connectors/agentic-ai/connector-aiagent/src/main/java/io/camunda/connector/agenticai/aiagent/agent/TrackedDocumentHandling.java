@@ -39,6 +39,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The document handling of an agent instance that tracks its documents: a document is stored as the
@@ -122,8 +123,11 @@ final class TrackedDocumentHandling implements DocumentHandling {
    */
   @Override
   public ConversationSnapshot forModel(
-      ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
-    return documentExpander.expand(window, agentContext, documentFactory);
+      ConversationSnapshot window,
+      AgentContext agentContext,
+      DocumentFactory documentFactory,
+      Set<AgentDocumentId> unreadable) {
+    return documentExpander.expand(window, agentContext, documentFactory, unreadable);
   }
 
   /**

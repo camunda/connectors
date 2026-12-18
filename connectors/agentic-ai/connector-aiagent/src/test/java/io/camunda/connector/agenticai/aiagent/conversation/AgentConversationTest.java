@@ -46,6 +46,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class AgentConversationTest {
@@ -186,7 +187,8 @@ class AgentConversationTest {
   private static List<Message> windowedForTheModel(AgentConversation conv, int size) {
     return TestDocuments.documentHandlingResolver()
         .resolve(conv.persistedContext())
-        .forModel(conv.window(size), conv.persistedContext(), TestDocuments.documentFactory())
+        .forModel(
+            conv.window(size), conv.persistedContext(), TestDocuments.documentFactory(), Set.of())
         .messages();
   }
 
