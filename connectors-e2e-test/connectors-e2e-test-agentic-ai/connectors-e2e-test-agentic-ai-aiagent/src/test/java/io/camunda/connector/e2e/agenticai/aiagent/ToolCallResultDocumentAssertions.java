@@ -187,8 +187,8 @@ public final class ToolCallResultDocumentAssertions {
    * Asserts that a wire-format content part (OpenAI JSON) is a text part holding exactly the handle
    * of a document that a process step downloaded from the test file ({@code test.<ext>} of the
    * served files): the content type of the file, no file name and no size (the download has no file
-   * name and the document store of the e2e tests keeps no size), and an id the agent derived. The
-   * id is not a parameter: it is the hash of the identity of the document.
+   * name and the in-memory document store keeps no size), and an id the agent derived. The id is
+   * not a parameter: it is the hash of the identity of the document.
    *
    * @return the handle the model read
    */

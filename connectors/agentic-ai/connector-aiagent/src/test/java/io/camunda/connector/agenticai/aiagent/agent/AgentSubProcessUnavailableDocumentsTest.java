@@ -221,7 +221,7 @@ class AgentSubProcessUnavailableDocumentsTest {
     final var c = document("c");
     store.missing(a);
     store.missing(b);
-    store.track(c);
+    store.stored(c);
     givenAgent(CONTEXT, prompt(a, b, a, c), a, b, c);
     givenModel(done());
     givenResponseOfTheLastTurn();
@@ -585,35 +585,31 @@ class AgentSubProcessUnavailableDocumentsTest {
 
     private final Map<AgentDocumentId, StoredDocument> tracked = new HashMap<>();
 
-    StoredDocument track(Document live) {
-      return tracked.computeIfAbsent(AgentDocumentId.of(live), id -> new StoredDocument(live));
-    }
-
     /** The document of the store: the one that the agent and the model read. */
     StoredDocument stored(Document live) {
-      return track(live);
+      return tracked.computeIfAbsent(AgentDocumentId.of(live), id -> new StoredDocument(live));
     }
 
     /** The store answers 404 for every read and for opening the content. */
     void missing(Document live) {
       final var failure = new ClientHttpException(404, "Not Found");
-      track(live).failReads(failure).failOpen(failure);
+      stored(live).failReads(failure).failOpen(failure);
     }
 
     /** The store opens the content, but reading it answers 404. */
     void missingOnRead(Document live) {
-      track(live).failReads(new ClientHttpException(404, "Not Found"));
+      stored(live).failReads(new ClientHttpException(404, "Not Found"));
     }
 
     /** The store answers the status for every read and for opening the content. */
     void failing(Document live, int status) {
       final var failure = new ClientHttpException(status, "Failed");
-      track(live).failReads(failure).failOpen(failure);
+      stored(live).failReads(failure).failOpen(failure);
     }
 
     /** The store answers the status when the content is opened; reading it is not affected. */
     void failingOnOpen(Document live, int status) {
-      track(live).failOpen(new ClientHttpException(status, "Failed"));
+      stored(live).failOpen(new ClientHttpException(status, "Failed"));
     }
 
     @Override
