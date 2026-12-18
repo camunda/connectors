@@ -144,15 +144,9 @@ public class CsvConnectorTests {
   }
 
   @Test
-<<<<<<< HEAD
-  public void testReadCSVWithoutHeadersAndSkipHeaderRecord() {
-    var request = new ReadCsvRequest(csv, new CsvFormat(",", false, null), RowType.Object);
-    assertThatRuntimeException().isThrownBy(() -> connector.readCsv(request, null));
-=======
   void headerlessArraysKeepTheFirstRecordAndQuotedFields() {
     var input = "\"one,two\",\"line 1\nline 2\"\nthree,four";
-    var request =
-        new ReadCsvRequest(null, doc(input), new CsvFormat(",", false, null), RowType.Array);
+    var request = new ReadCsvRequest(input, new CsvFormat(",", false, null), RowType.Array);
 
     assertThat(connector.readCsv(request, null).records())
         .isEqualTo(List.of(List.of("one,two", "line 1\nline 2"), List.of("three", "four")));
@@ -161,7 +155,7 @@ public class CsvConnectorTests {
   @Test
   void headerlessObjectsUseExplicitHeadersWithoutDroppingTheOnlyRow() {
     var format = new CsvFormat(",", false, List.of("name", "role"));
-    var request = new ReadCsvRequest(null, doc("Simon,Manager"), format, RowType.Object);
+    var request = new ReadCsvRequest("Simon,Manager", format, RowType.Object);
 
     assertThat(connector.readCsv(request, null).records())
         .isEqualTo(List.of(Map.of("name", "Simon", "role", "Manager")));
@@ -169,12 +163,12 @@ public class CsvConnectorTests {
 
   @Test
   void headerlessObjectsRequireExplicitHeaders() {
-    var request =
-        new ReadCsvRequest(null, doc(csv), new CsvFormat(",", false, null), RowType.Object);
-    assertThatIllegalArgumentException()
+    var request = new ReadCsvRequest(csv, new CsvFormat(",", false, null), RowType.Object);
+    assertThatRuntimeException()
         .isThrownBy(() -> connector.readCsv(request, null))
+        .havingCause()
+        .isInstanceOf(IllegalArgumentException.class)
         .withMessageContaining("'skipHeaderRecord' is false");
->>>>>>> 1da8759 (fix(csv): retain the first row of headerless array input (#11498))
   }
 
   @Test
