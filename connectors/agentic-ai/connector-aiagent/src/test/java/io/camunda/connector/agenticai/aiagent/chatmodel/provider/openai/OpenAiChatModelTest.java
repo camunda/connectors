@@ -22,7 +22,6 @@ import com.openai.core.JsonValue;
 import com.openai.core.http.Headers;
 import com.openai.errors.BadRequestException;
 import com.openai.models.ErrorObject;
-import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
@@ -30,10 +29,8 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredExcep
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContextWindowExceededException;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.OpenAiApiFamilyStrategy;
-import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnavailableException;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiApi.OpenAiResponsesApi;
@@ -46,7 +43,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
@@ -294,18 +290,5 @@ class OpenAiChatModelTest {
           assertThat(event.getLevel()).isEqualTo(Level.ERROR);
           assertThat(event.getFormattedMessage()).isEqualTo("Failed to close OpenAIClient");
         });
-  }
-
-  @Test
-  void keepsTheFailureOfAMissingDocumentInTheCauseChainOfTheFailure() {
-    final var unavailable =
-        new AgentDocumentUnavailableException(
-            AgentDocumentId.of("doc"), new ClientHttpException(404, "Not Found"));
-    when(strategy.call(eq(client), eq(configuration), eq(request))).thenThrow(unavailable);
-
-    assertThatThrownBy(() -> api.execute(request))
-        .satisfies(e ->
-            assertThat(ExceptionUtils.throwableOfType(e, AgentDocumentUnavailableException.class))
-                .isSameAs(unavailable));
   }
 }

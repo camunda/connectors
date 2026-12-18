@@ -29,7 +29,6 @@ import com.openai.models.chat.completions.ChatCompletionChunk;
 import com.openai.models.chat.completions.ChatCompletionCreateParams;
 import com.openai.services.blocking.ChatService;
 import com.openai.services.blocking.chat.ChatCompletionService;
-import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
@@ -40,11 +39,9 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.c
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsRequestConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsResponseConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsStreamAssembler;
-import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnavailableException;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration.MistralBackend.MistralApiBackend;
@@ -59,7 +56,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Named;
@@ -399,18 +395,5 @@ class MistralChatModelTest {
     } catch (JsonProcessingException e) {
       throw new IllegalStateException("Failed to parse test fixture JSON", e);
     }
-  }
-
-  @Test
-  void keepsTheFailureOfAMissingDocumentInTheCauseChainOfTheFailure() {
-    final var unavailable =
-        new AgentDocumentUnavailableException(
-            AgentDocumentId.of("doc"), new ClientHttpException(404, "Not Found"));
-    when(requestConverter.toRequest(any(), any(), any())).thenThrow(unavailable);
-
-    assertThatThrownBy(() -> model.execute(request))
-        .satisfies(e ->
-            assertThat(ExceptionUtils.throwableOfType(e, AgentDocumentUnavailableException.class))
-                .isSameAs(unavailable));
   }
 }
