@@ -5,8 +5,9 @@
 `ChatModel` (`aiagent/api/chatmodel/ChatModel.java`) is the provider SPI: an `AutoCloseable` exposing a
 single `ChatResult execute(ChatRequest request)`. `ChatRequest` bundles the `AgentExecutionContext` and
 the windowed `ConversationSnapshot` (`BaseAgentRequestHandler` builds the snapshot via
-`documentHandling.forModel(conversation.window(agentConfiguration.contextWindowSize()), agentContext, documentFactory)`
-with the document handling of the instance and the document factory of the job). `ChatResult` is a sealed `Completed |
+`documentHandling.forModel(conversation.window(agentConfiguration.contextWindowSize()), agentContext, documentFactory, unreadable)`
+with the document handling of the instance, the document factory of the job and the documents that the provider cannot read
+in this model call). `ChatResult` is a sealed `Completed |
 Continuation`, each carrying the produced `AssistantMessage` and `AgentMetrics` for that one round-trip:
 - **`Completed`** — the round-trip finished the agent's turn; no further model call is needed for it.
 - **`Continuation`** — the provider paused mid-turn (e.g. Anthropic's `pause_turn` stop reason) and
@@ -64,6 +65,12 @@ conversation memory.
 A `ChatModel` that fails to read the content of a document keeps that failure as the cause of the exception it throws.
 For an agent instance that tracks its documents, `BaseAgentRequestHandler` finds a document whose content is no longer
 in its store in the cause chain and continues the agent without that content (see [ADR 029](../../docs/adr/029-unavailable-documents.md)).
+
+A converter that cannot convert the content type of a document, or finds it unset, attaches an `AgentDocumentUnreadableException`
+for the document as the cause of the exception it throws, and keeps the type, the error code and the message of that exception.
+For an agent instance that tracks its documents, `BaseAgentRequestHandler` finds it in the cause chain and calls the model again
+with a note in place of the content of that document for the rest of the model call (see [ADR 031](../../docs/adr/031-unreadable-documents.md)).
+Any other failure of a provider, such as a document that the converter accepts and the API of the provider rejects, still fails the job.
 
 ## Tool call arguments
 
