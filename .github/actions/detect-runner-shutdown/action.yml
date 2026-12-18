@@ -72,13 +72,15 @@ runs:
         # A re-run always reuses the run's original commit. On a PR whose head moved on, the newer
         # push has its own run, so re-running this one is wasted. On a branch, a force-push makes
         # the commit unreachable and the re-run dies at startup with a generic "workflow file issue".
+        # API errors fail the step (set -e) rather than answering false: a caller may already have
+        # held back its alert on an earlier "true", and a failure here triggers the fallback alert.
         if [[ "${EVENT_NAME}" == pull_request* ]]; then
-          current=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq .head.sha 2>/dev/null || echo "unknown")
+          current=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq .head.sha)
           if [[ "${current}" != "${PR_HEAD_SHA}" ]]; then
             decide false "PR head moved from ${PR_HEAD_SHA} to ${current}"
           fi
         else
-          status=$(gh api "repos/${REPO}/compare/${SHA}...${BRANCH}" --jq .status 2>/dev/null || echo "unreachable")
+          status=$(gh api "repos/${REPO}/compare/${SHA}...${BRANCH}" --jq .status)
           if [[ "${status}" != "ahead" && "${status}" != "identical" ]]; then
             decide false "commit ${SHA} not reachable from ${BRANCH} (compare status: ${status})"
           fi
@@ -102,11 +104,11 @@ runs:
         while IFS=$'\t' read -r job_id job_name; do
           [[ -z "${job_id}" ]] && continue
           [[ -n "${JOB_NAME_PREFIX}" && "${job_name}" != "${JOB_NAME_PREFIX}"* ]] && continue
-          # Job logs carry ANSI colour codes; without the flag gh refuses to write them to a file,
-          # and every failure would look genuine.
-          if ! gh api --allow-escape-sequences "repos/${REPO}/actions/jobs/${job_id}/logs" > "${log_file}" 2>/dev/null; then
-            echo "Could not download log of job '${job_name}' (${job_id}), treating it as a genuine failure."
-            continue
+          # Job logs carry ANSI colour codes; without the flag gh refuses to write them to a file.
+          # A download error fails the step, for the same reason as the API checks above.
+          if ! gh api --allow-escape-sequences "repos/${REPO}/actions/jobs/${job_id}/logs" > "${log_file}"; then
+            echo "::error::Could not download log of job '${job_name}' (${job_id})"
+            exit 1
           fi
           if grep -qF "${grep_args[@]}" "${log_file}"; then
             decide true "runner shutdown message found in log of job '${job_name}' (${job_id})"
