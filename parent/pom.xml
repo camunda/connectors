@@ -178,6 +178,8 @@ limitations under the License.</license.inlineheader>
     <version.azure-identity>1.19.0</version.azure-identity>
     <version.azure-core>1.62.0</version.azure-core>
     <version.azure-cosmos>4.83.0</version.azure-cosmos>
+    <!-- keep at or above the version langchain4j-azure-ai-search depends on -->
+    <version.azure-search-documents>12.2.0</version.azure-search-documents>
 
     <!-- Independent properties: bcpkix-jdk18on and bcprov-jdk18on don't always ship
          new patch releases in lockstep (e.g. 1.85.2 exists only for bcprov-jdk18on),
