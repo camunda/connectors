@@ -20,8 +20,9 @@ import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.COMPLEX_TOOL;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.COMPLEX_TOOL_ARGUMENTS;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.COMPLEX_TOOL_CALL_ID;
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.servedFile;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentContentBlockJson;
-import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.parseDocumentHandle;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentHandlePart;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.e2e.ZeebeTest;
@@ -93,10 +94,8 @@ public class AgentSubProcessUnavailableDocumentsTests extends BaseAgentSubProces
     final var promptParts = firstRequest.messages().get(1).contentParts();
     assertThat(promptParts).as("prompt text + handle + content").hasSize(3);
     final var handlePart = promptParts.get(1);
-    assertThat(handlePart.path("type").asText()).isEqualTo("text");
     // the store of the cluster knows the size, unlike the in-memory store
-    assertThat(parseDocumentHandle(handlePart.path("text").asText()).id().value())
-        .matches("doc_[0-9a-f]{12}");
+    assertDocumentHandlePart(handlePart, filename, (long) servedFile(filename).length);
     assertDocumentContentBlockJson(promptParts.get(2), filename);
 
     deleteDownloadedDocument(zeebeTest);

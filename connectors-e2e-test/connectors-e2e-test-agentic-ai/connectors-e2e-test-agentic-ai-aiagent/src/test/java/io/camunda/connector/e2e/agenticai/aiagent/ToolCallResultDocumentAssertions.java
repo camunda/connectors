@@ -193,8 +193,22 @@ public final class ToolCallResultDocumentAssertions {
    * @return the handle the model read
    */
   public static ParsedDocumentHandle assertDocumentHandlePart(JsonNode part, String servedFile) {
+    return assertDocumentHandlePart(part, servedFile, null);
+  }
+
+  /**
+   * Asserts that a wire-format content part (OpenAI JSON) is a text part holding exactly the handle
+   * of a document that a process step downloaded from the test file, as {@link
+   * #assertDocumentHandlePart(JsonNode, String)} does, but with the size of the document: the
+   * document store of the cluster keeps the size in the metadata of a document.
+   *
+   * @param size the expected size, or {@code null} if the handle has none
+   * @return the handle the model read
+   */
+  public static ParsedDocumentHandle assertDocumentHandlePart(
+      JsonNode part, String servedFile, @Nullable Long size) {
     assertThat(part.path("type").asText()).as("document handle part type").isEqualTo("text");
-    return assertDocumentHandleText(part.path("text").asText(), servedFile);
+    return assertDocumentHandleText(part.path("text").asText(), servedFile, size);
   }
 
   /**
@@ -204,11 +218,16 @@ public final class ToolCallResultDocumentAssertions {
    * @return the handle the model read
    */
   public static ParsedDocumentHandle assertDocumentHandleText(String text, String servedFile) {
+    return assertDocumentHandleText(text, servedFile, null);
+  }
+
+  private static ParsedDocumentHandle assertDocumentHandleText(
+      String text, String servedFile, @Nullable Long size) {
     final var seen = parseDocumentHandle(text);
     assertThat(seen.id().value()).as("document id").matches("doc_[0-9a-f]{12}");
     assertThat(seen.text())
         .as("document handle text")
-        .isEqualTo(renderedHandle(seen.id().value(), servedFile));
+        .isEqualTo(renderedHandle(seen.id().value(), servedFile, size));
     assertThat(text.strip()).as("the text of the document handle part").isEqualTo(seen.text());
     return seen;
   }
@@ -220,13 +239,13 @@ public final class ToolCallResultDocumentAssertions {
    */
   public static String handleRegex(String servedFile) {
     final var placeholder = "doc_000000000000";
-    final var parts = renderedHandle(placeholder, servedFile).split(placeholder, -1);
+    final var parts = renderedHandle(placeholder, servedFile, null).split(placeholder, -1);
     return Pattern.quote(parts[0]) + "doc_[0-9a-f]{12}" + Pattern.quote(parts[1]);
   }
 
-  private static String renderedHandle(String id, String servedFile) {
+  private static String renderedHandle(String id, String servedFile, @Nullable Long size) {
     return HANDLE_RENDERER.text(
-        new AgentDocumentHandle(AgentDocumentHandle.TYPE, id, null, mimeType(servedFile), null));
+        new AgentDocumentHandle(AgentDocumentHandle.TYPE, id, null, mimeType(servedFile), size));
   }
 
   /**
