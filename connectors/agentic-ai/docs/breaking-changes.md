@@ -26,7 +26,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [MCP gateway tool property](#mcp-gateway-tool-property) | Runtimes that disable the MCP Client connectors as AI Agent tools |
 | [Server URL validation](#server-url-validation) | MCP and A2A server URLs that are not HTTP or HTTPS URLs |
 | [Turn input composer and response handler](#turn-input-composer-and-response-handler) | Custom `AgentConversationTurnInputComposer` and `AgentResponseHandler` |
-| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that overrides `extractDocuments` |
+| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that implements or calls `extractDocuments`, code that uses `ContentTreeDocumentWalker`, a custom `ToolCallResultDocumentExtractor` bean, and instances without the `documents` feature that receive MCP and A2A documents |
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
 | [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers or the AI Agent connector functions |
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
@@ -95,7 +95,7 @@ dependencies. A custom runtime that runs all agentic AI connectors, like the pre
 | `aiagent.chatmodel`: `ChatModel`, `ChatModelFactory`, `ChatRequest`, `ChatResult`, `ChatModelRejectedException`, `ContentFilteredException`, `ContextWindowExceededException`, `GuardrailInterventionException` | `aiagent.api.chatmodel.*` |
 | `aiagent.memory.conversation`: `ConversationStore`, `ConversationSession`, `ConversationLoadResult`, `ConversationStoreRequest`; `aiagent.memory`: `ConversationSnapshot` | `aiagent.api.conversation.*` |
 | `aiagent.systemprompt`: `SystemPromptContributor`                            | `aiagent.api.systemprompt.*`                   |
-| `aiagent.agent`: `ContentTreeDocumentWalker`                                 | `aiagent.api.document.*`                       |
+| `aiagent.agent`: `ContentTreeDocumentWalker`                                 | removed, see [Gateway tool handlers](#gateway-tool-handlers) |
 | `aiagent.chatmodel`: `ChatModelConfiguration`                                | `aiagent.model.chatmodel.*`                    |
 | `aiagent.memory.conversation`: `ConversationContext`                       | `aiagent.model.conversation.*`                 |
 | `adhoctoolsschema.model`: `AdHocToolElement`, `AdHocToolElementParameter`    | `aiagent.model.tool.*`                         |
@@ -243,11 +243,31 @@ implement the response handler interface directly, hand only the process tool ca
 
 ### Gateway tool handlers
 
-`GatewayToolHandler.extractDocuments(ToolCallResult)` is called only for agent instances without the `documents` feature.
-An instance with the feature finds the documents of a result the way it renders
-them as handles for the model, at any depth and also inside typed records, whatever handler manages the result.
+`GatewayToolHandler.extractDocuments(ToolCallResult)` is removed, and so is `ContentTreeDocumentWalker`, the class that
+served as its default and that gateway tool handlers could call for raw subtrees. Nothing replaces them: the agent finds
+the documents of a result itself ([ADR 030](adr/030-documents-of-gateway-tool-results-without-the-feature.md)). It
+serializes the content that `transformToolCallResults` sets with the connectors `ObjectMapper` and finds every
+`Document` that this writes, at any depth and also inside typed records. An instance with the `documents` feature already
+did so; an instance without it now does too, with the same traversal (`DocumentMarkerCodec.documents`).
 
-Migration: none for the handler of an instance without the feature. A handler whose typed content holds a
+The replaceable bean `aiAgentToolCallResultDocumentExtractor` (`ToolCallResultDocumentExtractor`) is removed. A custom bean
+of that type is no longer used and a replacement of `aiAgentToolCallResultDocumentExtractor` no longer takes effect.
+`DocumentHandlingResolver`, new in 8.11, takes the `GatewayToolHandlerRegistry` in its constructor instead of it.
+
+Behavior of an agent instance without the `documents` feature (created by a v1 connector, an element without document
+references, or before 8.11):
+
+- A document nested in MCP object content, in an A2A data part or in the typed content of a custom handler is found. A
+  Camunda document is sent to the model as content, as a nested document of a process tool result already is, without a
+  content check.
+- In the result of a tool that a gateway tool handler manages, only Camunda documents are found. A document with an
+  external or an inline reference there stays reference JSON in the result, with no tag, no content and no download.
+  Process tool results that no handler manages, runtime tool results and events keep accepting every kind of document.
+
+Migration: remove `extractDocuments` from a custom handler and set the documents in the content that
+`transformToolCallResults` returns, in a type that Jackson can serialize. Replace a call of
+`ContentTreeDocumentWalker.extractDocumentsFromContent` with your own traversal. A replacement of `DocumentMarkerCodec`
+keeps `documents` returning the documents that `mark` finds, in the same order. A handler whose typed content holds a
 `Document` needs no extra code for an instance with the feature, as long as Jackson can serialize the content.
 
 ### Agent instance client and mappers

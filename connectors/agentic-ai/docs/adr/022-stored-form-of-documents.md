@@ -6,7 +6,8 @@
 ## Status
 
 **Accepted**. Extends [ADR 021](021-document-handling-per-agent-instance.md) and [ADR 018](018-document-flow.md), which stay
-as they are.
+as they are. Extended by [ADR 030](030-documents-of-gateway-tool-results-without-the-feature.md), which ends the separate walk
+of an instance without the feature.
 
 ## Context and Problem Statement
 
