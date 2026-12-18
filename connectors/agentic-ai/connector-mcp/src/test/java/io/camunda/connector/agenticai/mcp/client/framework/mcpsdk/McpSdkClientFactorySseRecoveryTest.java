@@ -7,7 +7,6 @@
 package io.camunda.connector.agenticai.mcp.client.framework.mcpsdk;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -65,10 +64,7 @@ class McpSdkClientFactorySseRecoveryTest {
 
       server.forgetSessions();
 
-      // the request that meets the lost session fails, the client is replaced for the next one
-      assertThatThrownBy(() -> client.listTools(AllowDenyList.allowingEverything(), Map.of()))
-          .hasMessageContaining("404");
-
+      // the request that meets the lost session runs once more on a new client
       assertThat(client.listTools(AllowDenyList.allowingEverything(), Map.of()).toolDefinitions())
           .hasSize(1);
       assertThat(server.sessionsOpened()).isEqualTo(2);

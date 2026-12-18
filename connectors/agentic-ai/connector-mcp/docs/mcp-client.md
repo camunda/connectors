@@ -234,7 +234,7 @@ Jackson polymorphic on `type` property:
 - **STDIO**: `StdioClientTransport(ServerParameters.builder(command).args(args).build())`
 - **Streamable HTTP**: `HttpClientStreamableHttpTransport.builder(url)` with custom headers supplier
 - **SSE**: `HttpClientSseClientTransport.builder(url)` with custom headers supplier
-  - The SDK does not recover an SSE client after the server lost its session, for example after a restart: the client keeps posting to the old session endpoint and every request fails with `404`. `McpSdkClientFactory` wraps the transport (`SessionLostAwareTransport`), and `McpSyncClientHolder` replaces the SDK client with a new one when the server answers a send with `404`. The request that meets the lost session still fails, and the next request uses the new client. Other send failures leave the client in place.
+  - The SDK does not recover an SSE client after the server lost its session, for example after a restart: the client keeps posting to the old session endpoint and every request fails with `404`. `McpSdkClientFactory` wraps the transport (`SessionLostAwareTransport`), and `McpSyncClientHolder` replaces the SDK client with a new one when the server answers a send with `404`. `McpSdkMcpClientDelegate` runs the request that met the lost session once more on the new client. The server rejected that request, so it did not run it. A second failure is not retried. Other send failures leave the client in place.
 
 ### McpRemoteClientTransportConfiguration (sealed interface)
 
