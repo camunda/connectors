@@ -110,13 +110,14 @@ Discovery tool call IDs use a different format: `MCP_toolsList_<elementId>` — 
      List<McpContent> as the transformed ToolCallResult content
    - Returns ToolCallResult with name="MCP_MyFilesystem___readFile"
 7. Agent presents result to LLM with the original fully qualified tool name
-8. For an agent instance without the documents feature,
-   McpClientGatewayToolHandler.extractDocuments() walks the List<McpContent> via a sealed-type
-   switch and collects Camunda Documents from McpDocumentContent and
-   McpEmbeddedResourceContent.BlobDocumentResource entries — feeding the synthetic document
-   UserMessage produced by ToolCallResultDocumentExtractor (see extension-points.md "Document
-   Extraction from Tool Call Results"). An instance with the feature registers the documents the
-   model reads as handles instead and does not call extractDocuments().
+8. The handler extracts no documents. The agent finds every Document in the transformed content
+   itself, at any depth, including McpDocumentContent and
+   McpEmbeddedResourceContent.BlobDocumentResource entries and Documents inside object content.
+   An agent instance without the documents feature sends only the Camunda Documents of the result
+   of a handler-managed tool as tag and content pairs (see extension-points.md "Document
+   Extraction from Tool Call Results" and ADR 030); an external or inline reference stays
+   reference JSON. An instance with the feature registers the documents the model reads as
+   handles instead.
 ```
 
 ## McpClientAgenticToolAutoConfiguration

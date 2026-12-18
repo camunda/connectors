@@ -285,4 +285,98 @@ class DocumentMarkerCodecTest {
         .containsExactly("type", "id", "fileName", "contentType", "size");
     assertThat(tree.toString()).isEqualTo(codec.text(handle));
   }
+
+  @Test
+  void documentsOfARootLevelDocument() {
+    final var document = camundaDocument("one");
+
+    assertThat(codec.documents(document)).containsExactly(document);
+  }
+
+  @Test
+  void documentsOfAMapValue() {
+    final var document = camundaDocument("one");
+
+    assertThat(codec.documents(Map.of("file", document, "key", "value"))).containsExactly(document);
+  }
+
+  @Test
+  void documentsOfAList() {
+    final var document = camundaDocument("one");
+
+    assertThat(codec.documents(List.of("text", document, 42))).containsExactly(document);
+  }
+
+  @Test
+  void documentsOfDeeplyNestedMapsAndLists() {
+    final var document = camundaDocument("one");
+
+    assertThat(
+            codec.documents(Map.of("level1", Map.of("level2", List.of(Map.of("file", document))))))
+        .containsExactly(document);
+  }
+
+  @Test
+  void documentsInOrderOfAppearance() {
+    final var first = camundaDocument("one");
+    final var second = camundaDocument("two");
+
+    assertThat(codec.documents(ordered("text", first, "report", second)))
+        .containsExactly(first, second);
+  }
+
+  @Test
+  void documentsOfAnArray() {
+    final var document = camundaDocument("one");
+
+    assertThat(codec.documents(new Object[] {"text", document, 42})).containsExactly(document);
+    assertThat(codec.documents(Map.of("items", new Object[] {document}))).containsExactly(document);
+  }
+
+  @Test
+  void documentsIgnoreNullValuesInAMapAndAList() {
+    final var document = camundaDocument("one");
+    final var map = new java.util.LinkedHashMap<String, Object>();
+    map.put("file", document);
+    map.put("missing", null);
+    final var list = new java.util.ArrayList<>();
+    list.add(document);
+    list.add(null);
+    list.add("text");
+
+    assertThat(codec.documents(map)).containsExactly(document);
+    assertThat(codec.documents(list)).containsExactly(document);
+  }
+
+  @Test
+  void documentsAreEmptyForAnObjectWithoutDocumentsAndForScalars() {
+    assertThat(codec.documents(Map.of("key", "value", "list", List.of(1, 2, 3)))).isEmpty();
+    assertThat(codec.documents("text")).isEmpty();
+    assertThat(codec.documents(42)).isEmpty();
+    assertThat(codec.documents(true)).isEmpty();
+  }
+
+  @Test
+  void documentsAlsoInsideARecord() {
+    final var document = camundaDocument("one");
+
+    assertThat(codec.documents(new Part("text", Map.of("file", document))))
+        .containsExactly(document);
+  }
+
+  @Test
+  void documentsOfEveryKindWithoutIngestingOrRejecting() {
+    final var camunda = camundaDocument("one");
+    final var inline = new InlineDocument("two", "b.txt", "text/plain");
+
+    assertThat(codec.documents(List.of(camunda, inline))).containsExactly(camunda, inline);
+  }
+
+  @Test
+  void documentsOfADocumentThatAppearsSeveralTimesOncePerOccurrence() {
+    final var document = camundaDocument("one");
+
+    assertThat(codec.documents(List.of(document, Map.of("again", document))))
+        .containsExactly(document, document);
+  }
 }
