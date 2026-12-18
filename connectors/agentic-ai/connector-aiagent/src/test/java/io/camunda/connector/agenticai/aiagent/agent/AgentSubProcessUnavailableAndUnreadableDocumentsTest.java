@@ -89,6 +89,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -107,7 +108,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * document of its request like a provider does.
  */
 @ExtendWith(MockitoExtension.class)
-class AgentSubProcessUnavailableDocumentsTest {
+class AgentSubProcessUnavailableAndUnreadableDocumentsTest {
 
   private static final String SENTENCE = "The content of this document is no longer available.";
 
@@ -196,401 +197,415 @@ class AgentSubProcessUnavailableDocumentsTest {
     doReturn(store).when(agentExecutionContext).documentFactory();
   }
 
-  @Test
-  void callsTheModelAgainWithTheSentenceWhenADocumentOfThePromptIsMissing() {
-    final var a = document("a");
-    store.missing(a);
-    givenAgent(CONTEXT, prompt(a), a);
-    givenModel(done());
-    givenResponseOfTheLastTurn();
+  /** A document whose content is sent to the model and that is no longer in its store. */
+  @Nested
+  class UnavailableDocuments {
 
-    final var response = requestHandler.handleRequest(agentExecutionContext);
+    @Test
+    void callsTheModelAgainWithTheSentenceWhenADocumentOfThePromptIsMissing() {
+      final var a = document("a");
+      store.missing(a);
+      givenAgent(CONTEXT, prompt(a), a);
+      givenModel(done());
+      givenResponseOfTheLastTurn();
 
-    verify(chatModel, times(2)).execute(any());
-    assertThat(documentBlocksOf(requests.get(0))).hasSize(1);
-    final var retried = promptContentOf(requests.get(1));
-    assertThat(retried).noneMatch(DocumentContent.class::isInstance);
-    assertSentenceFollowsHandleOf(retried, a);
+      final var response = requestHandler.handleRequest(agentExecutionContext);
 
-    final var agentResponse = response.responseValue();
-    assertThat(agentResponse).isNotNull();
-    assertThat(agentResponse.context().documents().all())
-        .singleElement()
-        .satisfies(entry -> {
-          assertThat(entry.id()).isEqualTo(AgentDocumentId.of(a));
-          assertThat(entry.unavailable()).isTrue();
-        });
-    // the retry repeats no side effect of the turn
-    assertThat(agentResponse.context().metrics()).isEqualTo(METRICS);
-    verify(agentInstanceClient)
-        .applyTurnStart(eq(agentExecutionContext), any(), any(), any(), any(), any(), any());
-    verify(agentInstanceClient)
-        .applyTurnCompletion(eq(agentExecutionContext), any(), any(), any(), any());
+      verify(chatModel, times(2)).execute(any());
+      assertThat(documentBlocksOf(requests.get(0))).hasSize(1);
+      final var retried = promptContentOf(requests.get(1));
+      assertThat(retried).noneMatch(DocumentContent.class::isInstance);
+      assertSentenceFollowsHandleOf(retried, a);
+
+      final var agentResponse = response.responseValue();
+      assertThat(agentResponse).isNotNull();
+      assertThat(agentResponse.context().documents().all())
+          .singleElement()
+          .satisfies(entry -> {
+            assertThat(entry.id()).isEqualTo(AgentDocumentId.of(a));
+            assertThat(entry.unavailable()).isTrue();
+          });
+      // the retry repeats no side effect of the turn
+      assertThat(agentResponse.context().metrics()).isEqualTo(METRICS);
+      verify(agentInstanceClient)
+          .applyTurnStart(eq(agentExecutionContext), any(), any(), any(), any(), any(), any());
+      verify(agentInstanceClient)
+          .applyTurnCompletion(eq(agentExecutionContext), any(), any(), any(), any());
+    }
+
+    @Test
+    void marksEveryMissingDocumentOfTheWindowInOneRetryAndOpensTheOthersOnce() {
+      final var a = document("a");
+      final var b = document("b");
+      final var c = document("c");
+      store.missing(a);
+      store.missing(b);
+      store.stored(c);
+      givenAgent(CONTEXT, prompt(a, b, a, c), a, b, c);
+      givenModel(done());
+      givenResponseOfTheLastTurn();
+
+      final var response = requestHandler.handleRequest(agentExecutionContext);
+
+      verify(chatModel, times(2)).execute(any());
+      final var agentResponse = response.responseValue();
+      assertThat(agentResponse).isNotNull();
+      assertThat(agentResponse.context().documents().all())
+          .extracting(AgentDocument::id, AgentDocument::unavailable)
+          .containsExactlyInAnyOrder(
+              tuple(AgentDocumentId.of(a), true),
+              tuple(AgentDocumentId.of(b), true),
+              tuple(AgentDocumentId.of(c), false));
+      // the probe opens a document that the model call did not fail on once, and never the failed
+      // one
+      assertThat(store.stored(c).openings()).isEqualTo(1);
+      assertThat(store.stored(b).openings()).isEqualTo(1);
+      assertThat(store.stored(a).openings()).isZero();
+      // the retry sends the content of the document that is there, once
+      assertThat(store.stored(c).byteReads()).isEqualTo(1);
+      assertThat(documentBlocksOf(requests.get(1)))
+          .singleElement()
+          .satisfies(block ->
+              assertThat(AgentDocumentId.of(block.document())).isEqualTo(AgentDocumentId.of(c)));
+    }
+
+    @Test
+    void neverReadsADocumentThatIsMarkedAlreadyAndCallsTheModelOnce() {
+      final var a = document("a");
+      store.missing(a);
+      final var marked =
+          AgentDocuments.empty()
+              .register(
+                  List.of(
+                      AgentDocument.of(
+                          a, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))))
+              .markUnavailable(List.of(AgentDocumentId.of(a)));
+      givenAgent(CONTEXT.withDocuments(marked), prompt(a));
+      givenModel(done());
+      givenResponseOfTheLastTurn();
+
+      requestHandler.handleRequest(agentExecutionContext);
+
+      verify(chatModel, times(1)).execute(any());
+      assertSentenceFollowsHandleOf(promptContentOf(requests.get(0)), a);
+      assertThat(store.stored(a).byteReads()).isZero();
+      assertThat(store.stored(a).base64Reads()).isZero();
+      assertThat(store.stored(a).openings()).isZero();
+    }
+
+    @Test
+    void propagatesAFailureOfTheStoreThatIsNotMissingWithoutRetryAndMark() {
+      final var a = document("a");
+      store.failing(a, 500);
+      givenAgent(CONTEXT, prompt(a), a);
+      givenModel(done());
+
+      assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+          .isInstanceOfSatisfying(
+              ClientHttpException.class, e -> assertThat(e.code()).isEqualTo(500));
+
+      verify(chatModel, times(1)).execute(any());
+    }
+
+    @Test
+    void retriesWhenTheProviderWrapsTheFailureOfTheDocument() {
+      final var a = document("a");
+      store.missing(a);
+      providerWrapsFailures = true;
+      givenAgent(CONTEXT, prompt(a), a);
+      givenModel(done());
+      givenResponseOfTheLastTurn();
+
+      final var response = requestHandler.handleRequest(agentExecutionContext);
+
+      verify(chatModel, times(2)).execute(any());
+      assertThat(response.responseValue()).isNotNull();
+      assertThat(response.responseValue().context().documents().all())
+          .singleElement()
+          .satisfies(entry -> assertThat(entry.unavailable()).isTrue());
+    }
+
+    @Test
+    void propagatesAMissingDocumentOfTheSecondCallWithoutAThirdCall() {
+      final var a = document("a");
+      final var c = document("c");
+      store.missing(a);
+      // the probe opens the content of c, but reading it fails: it leaves the store after the probe
+      store.missingOnRead(c);
+      givenAgent(CONTEXT, prompt(a, c), a, c);
+      givenModel(done());
+
+      assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+          .isInstanceOfSatisfying(
+              AgentDocumentUnavailableException.class,
+              e -> assertThat(e.documentId()).isEqualTo(AgentDocumentId.of(c)));
+
+      verify(chatModel, times(2)).execute(any());
+    }
+
+    @Test
+    void propagatesAFailureOfTheProbeThatIsNotMissingWithoutAnotherModelCall() {
+      final var a = document("a");
+      final var b = document("b");
+      store.missing(a);
+      store.failingOnOpen(b, 503);
+      givenAgent(CONTEXT, prompt(a, b), a, b);
+      givenModel(done());
+
+      assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+          .isInstanceOfSatisfying(
+              ClientHttpException.class, e -> assertThat(e.code()).isEqualTo(503));
+
+      verify(chatModel, times(1)).execute(any());
+    }
+
+    @Test
+    void keepsTheMarkInTheLaterRoundsOfTheJobAndNeverReadsTheDocumentAgain() {
+      final var a = document("a");
+      store.missing(a);
+      givenAgent(CONTEXT, prompt(a), a);
+      // round 1 fails and is retried, answers with a call of a runtime tool, round 2 completes
+      givenModel(toolCall("call-1", "acme_lookup"), done());
+      givenResponseOfTheLastTurn();
+
+      final var response = requestHandler.handleRequest(agentExecutionContext);
+
+      verify(chatModel, times(3)).execute(any());
+      // only the first call of the job read the document
+      assertThat(store.stored(a).byteReads()).isEqualTo(1);
+      assertSentenceFollowsHandleOf(promptContentOf(requests.get(2)), a);
+      assertThat(response.responseValue()).isNotNull();
+      assertThat(response.responseValue().context().documents().all())
+          .singleElement()
+          .satisfies(entry -> assertThat(entry.unavailable()).isTrue());
+    }
+
+    @Test
+    void keepsTheMarkInTheContinuationRoundsOfTheJob() {
+      final var a = document("a");
+      store.missing(a);
+      givenAgent(CONTEXT, prompt(a), a);
+      givenModel(new ChatResult.Continuation(assistantMessage("partial"), METRICS), done());
+      givenResponseOfTheLastTurn();
+
+      final var response = requestHandler.handleRequest(agentExecutionContext);
+
+      verify(chatModel, times(3)).execute(any());
+      assertThat(store.stored(a).byteReads()).isEqualTo(1);
+      assertSentenceFollowsHandleOf(promptContentOf(requests.get(2)), a);
+      assertThat(response.responseValue()).isNotNull();
+      assertThat(response.responseValue().context().documents().all())
+          .singleElement()
+          .satisfies(entry -> assertThat(entry.unavailable()).isTrue());
+    }
+
+    @Test
+    void answersADocumentThatAToolAsksToLoadAndIsMissingWithTheSentenceInTheDerivedMessage() {
+      final var a = document("a");
+      store.missing(a);
+      documentToLoad = a;
+      final var known =
+          AgentDocuments.empty()
+              .register(
+                  List.of(
+                      AgentDocument.of(
+                          a, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
+      givenAgent(CONTEXT.withDocuments(known), new TurnInput(List.of(userMessage("Load it"))));
+      givenModel(toolCall("call-1", "acme_load_document"), done());
+      givenResponseOfTheLastTurn();
+
+      final var response = requestHandler.handleRequest(agentExecutionContext);
+
+      verify(chatModel, times(3)).execute(any());
+      // the second request has the derived message with the content, which is missing: the third
+      // request has the sentence after the handle in the derived message
+      assertThat(documentBlocksOf(requests.get(1))).hasSize(1);
+      final var derived = (UserMessage) requests.get(2).snapshot().messages().getLast();
+      assertThat(derived.content()).noneMatch(DocumentContent.class::isInstance);
+      assertSentenceFollowsHandleOf(derived.content(), a);
+      assertThat(response.responseValue()).isNotNull();
+      assertThat(response.responseValue().context().documents().all())
+          .singleElement()
+          .satisfies(entry -> assertThat(entry.unavailable()).isTrue());
+    }
+
+    @Test
+    void keepsFailingForAnAgentInstanceThatDoesNotTrackItsDocuments() {
+      final var historic = document("historic");
+      store.missing(historic);
+      final var history =
+          List.<Message>of(
+              userMessage(List.of(DocumentContent.documentContent(store.stored(historic)))),
+              assistantMessage("hello"));
+      final var untracked =
+          AgentContext.builder()
+              .state(AgentState.READY)
+              .toolDefinitions(TOOL_DEFINITIONS)
+              .conversation(InProcessConversationContext.builder("conv").messages(history).build())
+              .build();
+      givenAgent(untracked, new TurnInput(List.of(userMessage("Write a haiku about the sea"))));
+      givenModel(done());
+
+      assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+          .isInstanceOfSatisfying(
+              ClientHttpException.class, e -> assertThat(e.code()).isEqualTo(404));
+
+      verify(chatModel, times(1)).execute(any());
+    }
   }
 
-  @Test
-  void marksEveryMissingDocumentOfTheWindowInOneRetryAndOpensTheOthersOnce() {
-    final var a = document("a");
-    final var b = document("b");
-    final var c = document("c");
-    store.missing(a);
-    store.missing(b);
-    store.stored(c);
-    givenAgent(CONTEXT, prompt(a, b, a, c), a, b, c);
-    givenModel(done());
-    givenResponseOfTheLastTurn();
+  /** A document whose content type the model provider cannot read. */
+  @Nested
+  class UnreadableDocuments {
 
-    final var response = requestHandler.handleRequest(agentExecutionContext);
+    @Test
+    void callsTheModelAgainWithTheNoteWhenTheProviderCannotReadADocumentOfThePrompt() {
+      final var z = zip("z");
+      givenAgent(CONTEXT, prompt(z), z);
+      givenModel(done());
+      givenResponseOfTheLastTurn();
 
-    verify(chatModel, times(2)).execute(any());
-    final var agentResponse = response.responseValue();
-    assertThat(agentResponse).isNotNull();
-    assertThat(agentResponse.context().documents().all())
-        .extracting(AgentDocument::id, AgentDocument::unavailable)
-        .containsExactlyInAnyOrder(
-            tuple(AgentDocumentId.of(a), true),
-            tuple(AgentDocumentId.of(b), true),
-            tuple(AgentDocumentId.of(c), false));
-    // the probe opens a document that the model call did not fail on once, and never the failed one
-    assertThat(store.stored(c).openings()).isEqualTo(1);
-    assertThat(store.stored(b).openings()).isEqualTo(1);
-    assertThat(store.stored(a).openings()).isZero();
-    // the retry sends the content of the document that is there, once
-    assertThat(store.stored(c).byteReads()).isEqualTo(1);
-    assertThat(documentBlocksOf(requests.get(1)))
-        .singleElement()
-        .satisfies(block ->
-            assertThat(AgentDocumentId.of(block.document())).isEqualTo(AgentDocumentId.of(c)));
-  }
+      final var response = requestHandler.handleRequest(agentExecutionContext);
 
-  @Test
-  void neverReadsADocumentThatIsMarkedAlreadyAndCallsTheModelOnce() {
-    final var a = document("a");
-    store.missing(a);
-    final var marked =
-        AgentDocuments.empty()
-            .register(
-                List.of(
-                    AgentDocument.of(a, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))))
-            .markUnavailable(List.of(AgentDocumentId.of(a)));
-    givenAgent(CONTEXT.withDocuments(marked), prompt(a));
-    givenModel(done());
-    givenResponseOfTheLastTurn();
+      verify(chatModel, times(2)).execute(any());
+      assertThat(documentBlocksOf(requests.get(0))).hasSize(1);
+      final var retried = promptContentOf(requests.get(1));
+      assertThat(retried).noneMatch(DocumentContent.class::isInstance);
+      assertSentenceFollowsHandleOf(retried, z, UNREADABLE_SENTENCE);
 
-    requestHandler.handleRequest(agentExecutionContext);
+      final var agentResponse = response.responseValue();
+      assertThat(agentResponse).isNotNull();
+      // nothing is marked or stored for a document that the provider cannot read
+      assertThat(agentResponse.context().documents().all())
+          .singleElement()
+          .satisfies(entry -> {
+            assertThat(entry.id()).isEqualTo(AgentDocumentId.of(z));
+            assertThat(entry.unavailable()).isFalse();
+          });
+      assertThat(agentResponse.context().metrics()).isEqualTo(METRICS);
+      verify(agentInstanceClient)
+          .applyTurnStart(eq(agentExecutionContext), any(), any(), any(), any(), any(), any());
+    }
 
-    verify(chatModel, times(1)).execute(any());
-    assertSentenceFollowsHandleOf(promptContentOf(requests.get(0)), a);
-    assertThat(store.stored(a).byteReads()).isZero();
-    assertThat(store.stored(a).base64Reads()).isZero();
-    assertThat(store.stored(a).openings()).isZero();
-  }
+    @Test
+    void callsTheModelOnceMorePerDocumentThatTheProviderCannotRead() {
+      final var z1 = zip("z1");
+      final var z2 = zip("z2");
+      givenAgent(CONTEXT, prompt(z1, z2), z1, z2);
+      givenModel(done());
+      givenResponseOfTheLastTurn();
 
-  @Test
-  void propagatesAFailureOfTheStoreThatIsNotMissingWithoutRetryAndMark() {
-    final var a = document("a");
-    store.failing(a, 500);
-    givenAgent(CONTEXT, prompt(a), a);
-    givenModel(done());
+      requestHandler.handleRequest(agentExecutionContext);
 
-    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
-        .isInstanceOfSatisfying(
-            ClientHttpException.class, e -> assertThat(e.code()).isEqualTo(500));
+      verify(chatModel, times(3)).execute(any());
+      final var last = promptContentOf(requests.get(2));
+      assertThat(last).noneMatch(DocumentContent.class::isInstance);
+      assertSentenceFollowsHandleOf(last, z1, UNREADABLE_SENTENCE);
+      assertSentenceFollowsHandleOf(last, z2, UNREADABLE_SENTENCE);
+    }
 
-    verify(chatModel, times(1)).execute(any());
-  }
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void handlesADocumentTheProviderCannotReadAndAMissingDocumentInEitherOrder(
+        boolean unreadableFirst) {
+      final var z = zip("z");
+      final var a = document("a");
+      store.missing(a);
+      givenAgent(
+          CONTEXT,
+          unreadableFirst ? prompt(z, a) : prompt(a, z),
+          unreadableFirst ? z : a,
+          unreadableFirst ? a : z);
+      givenModel(done());
+      givenResponseOfTheLastTurn();
 
-  @Test
-  void retriesWhenTheProviderWrapsTheFailureOfTheDocument() {
-    final var a = document("a");
-    store.missing(a);
-    providerWrapsFailures = true;
-    givenAgent(CONTEXT, prompt(a), a);
-    givenModel(done());
-    givenResponseOfTheLastTurn();
+      final var response = requestHandler.handleRequest(agentExecutionContext);
 
-    final var response = requestHandler.handleRequest(agentExecutionContext);
+      verify(chatModel, times(3)).execute(any());
+      final var last = promptContentOf(requests.get(2));
+      assertThat(last).noneMatch(DocumentContent.class::isInstance);
+      assertSentenceFollowsHandleOf(last, z, UNREADABLE_SENTENCE);
+      assertSentenceFollowsHandleOf(last, a, SENTENCE);
+      assertThat(response.responseValue()).isNotNull();
+      assertThat(response.responseValue().context().documents().all())
+          .extracting(AgentDocument::id, AgentDocument::unavailable)
+          .containsExactlyInAnyOrder(
+              tuple(AgentDocumentId.of(z), false), tuple(AgentDocumentId.of(a), true));
+    }
 
-    verify(chatModel, times(2)).execute(any());
-    assertThat(response.responseValue()).isNotNull();
-    assertThat(response.responseValue().context().documents().all())
-        .singleElement()
-        .satisfies(entry -> assertThat(entry.unavailable()).isTrue());
-  }
+    @Test
+    void
+        answersADocumentThatAToolAsksToLoadAndTheProviderCannotReadWithTheNoteInTheDerivedMessage() {
+      final var z = zip("z");
+      documentToLoad = z;
+      final var known =
+          AgentDocuments.empty()
+              .register(
+                  List.of(
+                      AgentDocument.of(
+                          z, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
+      givenAgent(CONTEXT.withDocuments(known), new TurnInput(List.of(userMessage("Load it"))));
+      givenModel(toolCall("call-1", "acme_load_document"), done());
+      givenResponseOfTheLastTurn();
 
-  @Test
-  void propagatesAMissingDocumentOfTheSecondCallWithoutAThirdCall() {
-    final var a = document("a");
-    final var c = document("c");
-    store.missing(a);
-    // the probe opens the content of c, but reading it fails: it leaves the store after the probe
-    store.missingOnRead(c);
-    givenAgent(CONTEXT, prompt(a, c), a, c);
-    givenModel(done());
+      final var response = requestHandler.handleRequest(agentExecutionContext);
 
-    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
-        .isInstanceOfSatisfying(
-            AgentDocumentUnavailableException.class,
-            e -> assertThat(e.documentId()).isEqualTo(AgentDocumentId.of(c)));
+      // the second request has the derived message with the content, which the provider cannot read
+      verify(chatModel, times(3)).execute(any());
+      assertThat(documentBlocksOf(requests.get(1))).hasSize(1);
+      assertThat(documentBlocksOf(requests.get(2))).isEmpty();
+      final var derived = (UserMessage) requests.get(2).snapshot().messages().getLast();
+      assertSentenceFollowsHandleOf(derived.content(), z, UNREADABLE_SENTENCE);
+      assertThat(response.responseValue()).isNotNull();
+    }
 
-    verify(chatModel, times(2)).execute(any());
-  }
+    @Test
+    void propagatesTheFailureWhenTheSameDocumentIsUnreadableAgain() {
+      final var z = zip("z");
+      givenAgent(CONTEXT, prompt(z), z);
+      final var failure =
+          new ConnectorException(
+              "FAILED_MODEL_CALL",
+              "Unsupported content type",
+              new AgentDocumentUnreadableException(
+                  new DocumentRestorer(store)
+                      .restoreForModel(
+                          AgentDocument.of(
+                              z, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
+      doReturn(chatModel).when(chatModelRegistry).resolve(any());
+      doThrow(failure).when(chatModel).execute(any());
 
-  @Test
-  void propagatesAFailureOfTheProbeThatIsNotMissingWithoutAnotherModelCall() {
-    final var a = document("a");
-    final var b = document("b");
-    store.missing(a);
-    store.failingOnOpen(b, 503);
-    givenAgent(CONTEXT, prompt(a, b), a, b);
-    givenModel(done());
+      assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+          .isSameAs(failure);
 
-    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
-        .isInstanceOfSatisfying(
-            ClientHttpException.class, e -> assertThat(e.code()).isEqualTo(503));
+      verify(chatModel, times(2)).execute(any());
+    }
 
-    verify(chatModel, times(1)).execute(any());
-  }
+    @Test
+    void keepsFailingWithTheErrorOfTheConverterForAnAgentInstanceThatDoesNotTrackItsDocuments() {
+      final var z = zip("z");
+      final var history =
+          List.<Message>of(
+              userMessage(List.of(DocumentContent.documentContent(z))), assistantMessage("hello"));
+      final var untracked =
+          AgentContext.builder()
+              .state(AgentState.READY)
+              .toolDefinitions(TOOL_DEFINITIONS)
+              .conversation(InProcessConversationContext.builder("conv").messages(history).build())
+              .build();
+      givenAgent(untracked, new TurnInput(List.of(userMessage("Write a haiku about the sea"))));
+      givenModel(done());
 
-  @Test
-  void keepsTheMarkInTheLaterRoundsOfTheJobAndNeverReadsTheDocumentAgain() {
-    final var a = document("a");
-    store.missing(a);
-    givenAgent(CONTEXT, prompt(a), a);
-    // round 1 fails and is retried, answers with a call of a runtime tool, round 2 completes
-    givenModel(toolCall("call-1", "acme_lookup"), done());
-    givenResponseOfTheLastTurn();
+      assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e -> {
+                assertThat(e.getErrorCode()).isEqualTo("FAILED_MODEL_CALL");
+                assertThat(e.getMessage()).startsWith("Unsupported content type 'application/zip'");
+              });
 
-    final var response = requestHandler.handleRequest(agentExecutionContext);
-
-    verify(chatModel, times(3)).execute(any());
-    // only the first call of the job read the document
-    assertThat(store.stored(a).byteReads()).isEqualTo(1);
-    assertSentenceFollowsHandleOf(promptContentOf(requests.get(2)), a);
-    assertThat(response.responseValue()).isNotNull();
-    assertThat(response.responseValue().context().documents().all())
-        .singleElement()
-        .satisfies(entry -> assertThat(entry.unavailable()).isTrue());
-  }
-
-  @Test
-  void keepsTheMarkInTheContinuationRoundsOfTheJob() {
-    final var a = document("a");
-    store.missing(a);
-    givenAgent(CONTEXT, prompt(a), a);
-    givenModel(new ChatResult.Continuation(assistantMessage("partial"), METRICS), done());
-    givenResponseOfTheLastTurn();
-
-    final var response = requestHandler.handleRequest(agentExecutionContext);
-
-    verify(chatModel, times(3)).execute(any());
-    assertThat(store.stored(a).byteReads()).isEqualTo(1);
-    assertSentenceFollowsHandleOf(promptContentOf(requests.get(2)), a);
-    assertThat(response.responseValue()).isNotNull();
-    assertThat(response.responseValue().context().documents().all())
-        .singleElement()
-        .satisfies(entry -> assertThat(entry.unavailable()).isTrue());
-  }
-
-  @Test
-  void answersADocumentThatAToolAsksToLoadAndIsMissingWithTheSentenceInTheDerivedMessage() {
-    final var a = document("a");
-    store.missing(a);
-    documentToLoad = a;
-    final var known =
-        AgentDocuments.empty()
-            .register(
-                List.of(
-                    AgentDocument.of(
-                        a, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
-    givenAgent(CONTEXT.withDocuments(known), new TurnInput(List.of(userMessage("Load it"))));
-    givenModel(toolCall("call-1", "acme_load_document"), done());
-    givenResponseOfTheLastTurn();
-
-    final var response = requestHandler.handleRequest(agentExecutionContext);
-
-    verify(chatModel, times(3)).execute(any());
-    // the second request has the derived message with the content, which is missing: the third
-    // request has the sentence after the handle in the derived message
-    assertThat(documentBlocksOf(requests.get(1))).hasSize(1);
-    final var derived = (UserMessage) requests.get(2).snapshot().messages().getLast();
-    assertThat(derived.content()).noneMatch(DocumentContent.class::isInstance);
-    assertSentenceFollowsHandleOf(derived.content(), a);
-    assertThat(response.responseValue()).isNotNull();
-    assertThat(response.responseValue().context().documents().all())
-        .singleElement()
-        .satisfies(entry -> assertThat(entry.unavailable()).isTrue());
-  }
-
-  @Test
-  void keepsFailingForAnAgentInstanceThatDoesNotTrackItsDocuments() {
-    final var historic = document("historic");
-    store.missing(historic);
-    final var history =
-        List.<Message>of(
-            userMessage(List.of(DocumentContent.documentContent(store.stored(historic)))),
-            assistantMessage("hello"));
-    final var untracked =
-        AgentContext.builder()
-            .state(AgentState.READY)
-            .toolDefinitions(TOOL_DEFINITIONS)
-            .conversation(InProcessConversationContext.builder("conv").messages(history).build())
-            .build();
-    givenAgent(untracked, new TurnInput(List.of(userMessage("Write a haiku about the sea"))));
-    givenModel(done());
-
-    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
-        .isInstanceOfSatisfying(
-            ClientHttpException.class, e -> assertThat(e.code()).isEqualTo(404));
-
-    verify(chatModel, times(1)).execute(any());
-  }
-
-  @Test
-  void callsTheModelAgainWithTheNoteWhenTheProviderCannotReadADocumentOfThePrompt() {
-    final var z = zip("z");
-    givenAgent(CONTEXT, prompt(z), z);
-    givenModel(done());
-    givenResponseOfTheLastTurn();
-
-    final var response = requestHandler.handleRequest(agentExecutionContext);
-
-    verify(chatModel, times(2)).execute(any());
-    assertThat(documentBlocksOf(requests.get(0))).hasSize(1);
-    final var retried = promptContentOf(requests.get(1));
-    assertThat(retried).noneMatch(DocumentContent.class::isInstance);
-    assertSentenceFollowsHandleOf(retried, z, UNREADABLE_SENTENCE);
-
-    final var agentResponse = response.responseValue();
-    assertThat(agentResponse).isNotNull();
-    // nothing is marked or stored for a document that the provider cannot read
-    assertThat(agentResponse.context().documents().all())
-        .singleElement()
-        .satisfies(entry -> {
-          assertThat(entry.id()).isEqualTo(AgentDocumentId.of(z));
-          assertThat(entry.unavailable()).isFalse();
-        });
-    assertThat(agentResponse.context().metrics()).isEqualTo(METRICS);
-    verify(agentInstanceClient)
-        .applyTurnStart(eq(agentExecutionContext), any(), any(), any(), any(), any(), any());
-  }
-
-  @Test
-  void callsTheModelOnceMorePerDocumentThatTheProviderCannotRead() {
-    final var z1 = zip("z1");
-    final var z2 = zip("z2");
-    givenAgent(CONTEXT, prompt(z1, z2), z1, z2);
-    givenModel(done());
-    givenResponseOfTheLastTurn();
-
-    requestHandler.handleRequest(agentExecutionContext);
-
-    verify(chatModel, times(3)).execute(any());
-    final var last = promptContentOf(requests.get(2));
-    assertThat(last).noneMatch(DocumentContent.class::isInstance);
-    assertSentenceFollowsHandleOf(last, z1, UNREADABLE_SENTENCE);
-    assertSentenceFollowsHandleOf(last, z2, UNREADABLE_SENTENCE);
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void handlesADocumentTheProviderCannotReadAndAMissingDocumentInEitherOrder(
-      boolean unreadableFirst) {
-    final var z = zip("z");
-    final var a = document("a");
-    store.missing(a);
-    givenAgent(
-        CONTEXT,
-        unreadableFirst ? prompt(z, a) : prompt(a, z),
-        unreadableFirst ? z : a,
-        unreadableFirst ? a : z);
-    givenModel(done());
-    givenResponseOfTheLastTurn();
-
-    final var response = requestHandler.handleRequest(agentExecutionContext);
-
-    verify(chatModel, times(3)).execute(any());
-    final var last = promptContentOf(requests.get(2));
-    assertThat(last).noneMatch(DocumentContent.class::isInstance);
-    assertSentenceFollowsHandleOf(last, z, UNREADABLE_SENTENCE);
-    assertSentenceFollowsHandleOf(last, a, SENTENCE);
-    assertThat(response.responseValue()).isNotNull();
-    assertThat(response.responseValue().context().documents().all())
-        .extracting(AgentDocument::id, AgentDocument::unavailable)
-        .containsExactlyInAnyOrder(
-            tuple(AgentDocumentId.of(z), false), tuple(AgentDocumentId.of(a), true));
-  }
-
-  @Test
-  void answersADocumentThatAToolAsksToLoadAndTheProviderCannotReadWithTheNoteInTheDerivedMessage() {
-    final var z = zip("z");
-    documentToLoad = z;
-    final var known =
-        AgentDocuments.empty()
-            .register(
-                List.of(
-                    AgentDocument.of(
-                        z, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
-    givenAgent(CONTEXT.withDocuments(known), new TurnInput(List.of(userMessage("Load it"))));
-    givenModel(toolCall("call-1", "acme_load_document"), done());
-    givenResponseOfTheLastTurn();
-
-    final var response = requestHandler.handleRequest(agentExecutionContext);
-
-    // the second request has the derived message with the content, which the provider cannot read
-    verify(chatModel, times(3)).execute(any());
-    assertThat(documentBlocksOf(requests.get(1))).hasSize(1);
-    assertThat(documentBlocksOf(requests.get(2))).isEmpty();
-    final var derived = (UserMessage) requests.get(2).snapshot().messages().getLast();
-    assertSentenceFollowsHandleOf(derived.content(), z, UNREADABLE_SENTENCE);
-    assertThat(response.responseValue()).isNotNull();
-  }
-
-  @Test
-  void propagatesTheFailureWhenTheSameDocumentIsUnreadableAgain() {
-    final var z = zip("z");
-    givenAgent(CONTEXT, prompt(z), z);
-    final var failure =
-        new ConnectorException(
-            "FAILED_MODEL_CALL",
-            "Unsupported content type",
-            new AgentDocumentUnreadableException(
-                new DocumentRestorer(store)
-                    .restoreForModel(
-                        AgentDocument.of(
-                            z, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))));
-    doReturn(chatModel).when(chatModelRegistry).resolve(any());
-    doThrow(failure).when(chatModel).execute(any());
-
-    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext)).isSameAs(failure);
-
-    verify(chatModel, times(2)).execute(any());
-  }
-
-  @Test
-  void keepsFailingWithTheErrorOfTheConverterForAnAgentInstanceThatDoesNotTrackItsDocuments() {
-    final var z = zip("z");
-    final var history =
-        List.<Message>of(
-            userMessage(List.of(DocumentContent.documentContent(z))), assistantMessage("hello"));
-    final var untracked =
-        AgentContext.builder()
-            .state(AgentState.READY)
-            .toolDefinitions(TOOL_DEFINITIONS)
-            .conversation(InProcessConversationContext.builder("conv").messages(history).build())
-            .build();
-    givenAgent(untracked, new TurnInput(List.of(userMessage("Write a haiku about the sea"))));
-    givenModel(done());
-
-    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
-        .isInstanceOfSatisfying(
-            ConnectorException.class,
-            e -> {
-              assertThat(e.getErrorCode()).isEqualTo("FAILED_MODEL_CALL");
-              assertThat(e.getMessage()).startsWith("Unsupported content type 'application/zip'");
-            });
-
-    verify(chatModel, times(1)).execute(any());
+      verify(chatModel, times(1)).execute(any());
+    }
   }
 
   // ---- fixtures
