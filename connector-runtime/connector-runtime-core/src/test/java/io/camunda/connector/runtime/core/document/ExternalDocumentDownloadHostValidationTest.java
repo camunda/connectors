@@ -30,6 +30,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import io.camunda.connector.api.document.DocumentReference.ExternalDocumentReference;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.document.jackson.JacksonModuleDocumentDeserializer;
 import io.camunda.connector.document.jackson.JacksonModuleDocumentDeserializer.DocumentModuleSettings;
@@ -81,21 +82,98 @@ class ExternalDocumentDownloadHostValidationTest {
 
   @Test
   void redirectsAreNotFollowed() {
+    String redirectTarget = baseUrl + "/secret";
     stubFor(
         get("/redirect")
-            .willReturn(aResponse().withStatus(302).withHeader("Location", baseUrl + "/secret")));
+            .willReturn(aResponse().withStatus(302).withHeader("Location", redirectTarget)));
     var factory =
         new DocumentFactoryImpl(
             InMemoryDocumentStore.INSTANCE, new ExternalDocumentHostPolicy(true, true));
     var document = factory.resolve(new ExternalReference(baseUrl + "/redirect"));
 
-    try {
-      document.asByteArray();
-    } catch (RuntimeException ignored) {
-      // only whether the redirect target was requested matters here
-    }
+    assertThatThrownBy(document::asByteArray)
+        .isInstanceOf(ConnectorException.class)
+        .satisfies(ex -> {
+          ConnectorException ce = (ConnectorException) ex;
+          assertThat(ce.getErrorCode()).isEqualTo("302");
+          assertThat(ce.getMessage()).contains("302").contains(redirectTarget);
+        });
 
     verify(1, getRequestedFor(urlEqualTo("/redirect")));
+    verify(0, getRequestedFor(urlEqualTo("/secret")));
+  }
+
+  @Test
+  void redirectWithHtmlBodyFailsInsteadOfStoringRedirectPage() {
+    String redirectTarget = baseUrl + "/secret";
+    stubFor(
+        get("/redirect-html")
+            .willReturn(
+                aResponse()
+                    .withStatus(302)
+                    .withHeader("Location", redirectTarget)
+                    .withHeader("Content-Type", "text/html")
+                    .withBody("<html><body>Moved</body></html>")));
+    var factory =
+        new DocumentFactoryImpl(
+            InMemoryDocumentStore.INSTANCE, new ExternalDocumentHostPolicy(true, true));
+    var document = factory.resolve(new ExternalReference(baseUrl + "/redirect-html"));
+
+    assertThatThrownBy(document::asByteArray)
+        .isInstanceOf(ConnectorException.class)
+        .satisfies(ex -> {
+          ConnectorException ce = (ConnectorException) ex;
+          assertThat(ce.getErrorCode()).isEqualTo("302");
+          assertThat(ce.getMessage()).contains("302").contains(redirectTarget);
+        });
+
+    verify(1, getRequestedFor(urlEqualTo("/redirect-html")));
+    verify(0, getRequestedFor(urlEqualTo("/secret")));
+  }
+
+  @Test
+  void notModified304FailsWithStatusInsteadOfNullPointerException() {
+    stubFor(get("/not-modified").willReturn(aResponse().withStatus(304)));
+    var factory =
+        new DocumentFactoryImpl(
+            InMemoryDocumentStore.INSTANCE, new ExternalDocumentHostPolicy(true, true));
+    var document = factory.resolve(new ExternalReference(baseUrl + "/not-modified"));
+
+    assertThatThrownBy(document::asByteArray)
+        .isInstanceOf(ConnectorException.class)
+        .satisfies(ex -> {
+          ConnectorException ce = (ConnectorException) ex;
+          assertThat(ce.getErrorCode()).isEqualTo("304");
+          assertThat(ce.getMessage()).contains("304");
+        });
+  }
+
+  @Test
+  void chunkedRedirect302FailsInsteadOfStoringRedirectPage() {
+    String redirectTarget = baseUrl + "/secret";
+    stubFor(
+        get("/redirect-chunked")
+            .willReturn(
+                aResponse()
+                    .withStatus(302)
+                    .withHeader("Location", redirectTarget)
+                    .withHeader("Content-Type", "text/html")
+                    .withChunkedDribbleDelay(2, 10)
+                    .withBody("<html><body>Moved chunked</body></html>")));
+    var factory =
+        new DocumentFactoryImpl(
+            InMemoryDocumentStore.INSTANCE, new ExternalDocumentHostPolicy(true, true));
+    var document = factory.resolve(new ExternalReference(baseUrl + "/redirect-chunked"));
+
+    assertThatThrownBy(document::asByteArray)
+        .isInstanceOf(ConnectorException.class)
+        .satisfies(ex -> {
+          ConnectorException ce = (ConnectorException) ex;
+          assertThat(ce.getErrorCode()).isEqualTo("302");
+          assertThat(ce.getMessage()).contains("302").contains(redirectTarget);
+        });
+
+    verify(1, getRequestedFor(urlEqualTo("/redirect-chunked")));
     verify(0, getRequestedFor(urlEqualTo("/secret")));
   }
 

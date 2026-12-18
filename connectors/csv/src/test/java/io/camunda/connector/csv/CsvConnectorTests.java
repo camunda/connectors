@@ -156,10 +156,31 @@ public class CsvConnectorTests {
   }
 
   @Test
-  public void testReadCSVWithoutHeadersAndSkipHeaderRecord() {
+  void headerlessArraysKeepTheFirstRecordAndQuotedFields() {
+    var input = "\"one,two\",\"line 1\nline 2\"\nthree,four";
+    var request =
+        new ReadCsvRequest(null, doc(input), new CsvFormat(",", false, null), RowType.Array);
+
+    assertThat(connector.readCsv(request, null).records())
+        .isEqualTo(List.of(List.of("one,two", "line 1\nline 2"), List.of("three", "four")));
+  }
+
+  @Test
+  void headerlessObjectsUseExplicitHeadersWithoutDroppingTheOnlyRow() {
+    var format = new CsvFormat(",", false, List.of("name", "role"));
+    var request = new ReadCsvRequest(null, doc("Simon,Manager"), format, RowType.Object);
+
+    assertThat(connector.readCsv(request, null).records())
+        .isEqualTo(List.of(Map.of("name", "Simon", "role", "Manager")));
+  }
+
+  @Test
+  void headerlessObjectsRequireExplicitHeaders() {
     var request =
         new ReadCsvRequest(null, doc(csv), new CsvFormat(",", false, null), RowType.Object);
-    assertThatRuntimeException().isThrownBy(() -> connector.readCsv(request, null));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> connector.readCsv(request, null))
+        .withMessageContaining("'skipHeaderRecord' is false");
   }
 
   @Test

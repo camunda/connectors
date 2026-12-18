@@ -89,12 +89,11 @@ public class CsvUtils {
     if (headersDefined(format)) {
       String[] headers = format.headers().toArray(new String[0]);
       builder.setHeader(headers);
-    } else {
-      if (isObjectTypeRow(rowType) && !format.skipHeaderRecord()) {
-        throw new IllegalArgumentException(
-            "Headers must be defined when 'skipHeaderRecord' is true and row type is Object.");
-      }
+    } else if (format.skipHeaderRecord()) {
       builder.setHeader();
+    } else if (isObjectTypeRow(rowType)) {
+      throw new IllegalArgumentException(
+          "Headers must be defined when 'skipHeaderRecord' is false and row type is Object.");
     }
     return builder.get();
   }

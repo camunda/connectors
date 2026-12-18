@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.aiagent.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
@@ -93,15 +92,6 @@ public record AgentContext(
 
   public @Nullable AgentInstanceKey agentInstanceKey() {
     return metadata != null ? metadata.agentInstanceKey() : null;
-  }
-
-  /**
-   * Whether the agent instance tracks its documents. This is fixed when the instance is created,
-   * with the {@link AgentFeatures#DOCUMENTS} feature.
-   */
-  @JsonIgnore
-  public boolean tracksDocuments() {
-    return supports(AgentFeatures.DOCUMENTS);
   }
 
   /** The tool definition with the given name, or empty if the agent context has none. */

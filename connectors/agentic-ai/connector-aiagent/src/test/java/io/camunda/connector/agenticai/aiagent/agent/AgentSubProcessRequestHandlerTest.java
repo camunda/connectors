@@ -106,10 +106,12 @@ import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.document.DocumentReference;
 import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.runtime.core.document.ExternalDocument;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -182,8 +184,22 @@ class AgentSubProcessRequestHandlerTest {
   private final DocumentHandlingResolver documentHandlingResolver =
       TestDocuments.documentHandlingResolver();
 
+  /**
+   * The creation request of the document that a runtime tool of the test creates with the document
+   * factory of the job. The document has a fixed id, so the tool and the test get the same
+   * document.
+   */
+  private static DocumentCreationRequest newReportRequest() {
+    return DocumentCreationRequest.from("new report".getBytes(StandardCharsets.UTF_8))
+        .contentType("text/plain")
+        .fileName("new-report.txt")
+        .documentId("new-report")
+        .build();
+  }
+
   /** The document a runtime tool of the test returns without the agent knowing it before. */
-  private static final Document NEW_REPORT = createDocument("new report", "new-report.txt");
+  private static final Document NEW_REPORT =
+      TestDocuments.documentFactory().create(newReportRequest());
 
   private static final RuntimeTool CREATE_REPORT_TOOL =
       StubRuntimeTool.of(
@@ -194,15 +210,17 @@ class AgentSubProcessRequestHandlerTest {
                   : RuntimeToolResult.success(
                       List.of(
                           TextContent.textContent("Created the report."),
-                          DocumentContent.documentContent(NEW_REPORT))));
+                          DocumentContent.documentContent(
+                              context.documentFactory().create(newReportRequest())))));
 
-  /** A tool that tells how many documents the agent knows when the call starts. */
-  private static final RuntimeTool COUNT_DOCUMENTS_TOOL =
+  /** A tool that tells whether the agent knows the new report when the call starts. */
+  private static final RuntimeTool FIND_NEW_REPORT_TOOL =
       StubRuntimeTool.of(
-          "acme_count_documents",
+          "acme_find_new_report",
           (context, call) ->
               RuntimeToolResult.success(
-                  "documents: " + context.agentContext().documents().all().size()));
+                  "new report known: "
+                      + context.document(AgentDocumentId.of(NEW_REPORT)).isPresent()));
 
   /** A document the agent knows before the job starts, whose content a tool can load. */
   private static final Document KNOWN_DOCUMENT = createDocument("known content", "known.txt");
@@ -274,7 +292,7 @@ class AgentSubProcessRequestHandlerTest {
               TOGGLE_TOOL,
               CREATE_REPORT_TOOL,
               UPLOAD_RUNTIME_TOOL,
-              COUNT_DOCUMENTS_TOOL,
+              FIND_NEW_REPORT_TOOL,
               LOAD_DOCUMENT_TOOL,
               SELECT_DOCUMENT_TOOL,
               new ReturnDocumentTool(),
@@ -1986,7 +2004,7 @@ class AgentSubProcessRequestHandlerTest {
             "acme_lookup",
             "acme_toggle",
             "acme_create_report",
-            "acme_count_documents",
+            "acme_find_new_report",
             "acme_load_document",
             "acme_select_document",
             ReturnDocumentTool.NAME,
@@ -2376,13 +2394,13 @@ class AgentSubProcessRequestHandlerTest {
                     .toolCalls(
                         List.of(
                             new ToolCall("call-1", "acme_create_report", Map.of()),
-                            new ToolCall("call-2", "acme_count_documents", Map.of())))
+                            new ToolCall("call-2", "acme_find_new_report", Map.of())))
                     .build(),
                 metrics))
         .doReturn(
             new ChatResult.Completed(
                 AssistantMessage.builder()
-                    .toolCalls(List.of(new ToolCall("call-3", "acme_count_documents", Map.of())))
+                    .toolCalls(List.of(new ToolCall("call-3", "acme_find_new_report", Map.of())))
                     .build(),
                 metrics))
         .doReturn(new ChatResult.Completed(assistantMessage("done"), metrics))
@@ -2393,20 +2411,20 @@ class AgentSubProcessRequestHandlerTest {
     requestHandler.handleRequest(agentExecutionContext);
 
     final var requests = chatModelRequestCaptor.getAllValues();
-    // the call that counts does not see the document the call before it returned
+    // the call that looks for the new report does not see it: the call before it returned it
     assertThat(
             ((ToolCallResultMessage) requests.get(1).snapshot().messages().getLast())
                 .results()
                 .get(1)
                 .content())
-        .containsExactly(TextContent.textContent("documents: 0"));
+        .containsExactly(TextContent.textContent("new report known: false"));
     // the next round knows it
     assertThat(
             ((ToolCallResultMessage) requests.get(2).snapshot().messages().getLast())
                 .results()
                 .getFirst()
                 .content())
-        .containsExactly(TextContent.textContent("documents: 1"));
+        .containsExactly(TextContent.textContent("new report known: true"));
   }
 
   private List<ToolDefinition> toolDefinitionsOfTheAgentInstanceHistory() {
@@ -2752,7 +2770,7 @@ class AgentSubProcessRequestHandlerTest {
                             LOOKUP_TOOL,
                             TOGGLE_TOOL,
                             CREATE_REPORT_TOOL,
-                            COUNT_DOCUMENTS_TOOL,
+                            FIND_NEW_REPORT_TOOL,
                             LOAD_DOCUMENT_TOOL,
                             SELECT_DOCUMENT_TOOL,
                             new ReturnDocumentTool(),
@@ -2937,7 +2955,7 @@ class AgentSubProcessRequestHandlerTest {
             "acme_lookup",
             "acme_toggle",
             "acme_create_report",
-            "acme_count_documents",
+            "acme_find_new_report",
             "acme_load_document",
             "acme_select_document",
             ReturnDocumentTool.NAME,

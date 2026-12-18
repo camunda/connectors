@@ -571,3 +571,22 @@ jobs:
         uses: camunda/infra-global-github-actions/submit-build-status@25d228468383a1d73dfe3a261a6d0c6b0296fa45 # submit-build-status-1.3.4
         with:
           build_status: ${{ job.status }}
+
+  # Re-run jobs killed by a preempted gcp-*-default runner. Not on merge_group: a failed check
+  # drops the PR from the queue and deletes its ref, so a re-run cannot help. Not on forks or
+  # alwaysgreen branches, which run on GitHub-hosted runners without Vault access.
+  rerun-on-runner-shutdown:
+    needs: [ run-tests, check-format, check-api-compatibility ]
+    if: |
+      failure() && fromJSON(github.run_attempt) < 3
+      && github.repository_owner == 'camunda'
+      && github.event_name != 'merge_group'
+      && !startsWith(github.event.pull_request.head.ref || github.ref_name, 'fix/alwaysgreen-')
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false)
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      pull-requests: read
+    uses: ./.github/workflows/RERUN_ON_RUNNER_SHUTDOWN.yml
+    secrets: inherit

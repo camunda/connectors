@@ -202,9 +202,9 @@ High-frequency traps (detail behind each link):
 - **Events have `id = null`**: tool-call results without an id are event results.
   [`agentic-loop.md`](docs/architecture/agentic-loop.md#event-handling).
 - **Agent instance features gate behavior per instance**: never add one to an existing context. Whether an instance
-  tracks its documents (`AgentContext.tracksDocuments()`) is fixed when it is created. The request handler resolves the
-  `DocumentHandling` of the instance once per job (`DocumentHandlingResolver`), and the steps call it instead of reading
-  the fact. The agent instance history gets the history view that the handling renders (`DocumentHandling.historyView`)
+  tracks its documents (`AgentContext.supports(AgentFeatures.DOCUMENTS)`) is fixed when it is created. The request
+  handler resolves the `DocumentHandling` of the instance once per job (`DocumentHandlingResolver`), and the steps call
+  it instead of reading the fact. The agent instance history gets the history view that the handling renders (`DocumentHandling.historyView`)
   and never reads the fact. Gate a new public format or persisted state on an agent instance feature and keep the legacy path
   covered by `LegacyDocumentConversationTest`; tool call admission is the one exception.
   [`data-model.md`](aiagent-model/docs/data-model.md), [ADR 016](docs/adr/016-runtime-tools.md),

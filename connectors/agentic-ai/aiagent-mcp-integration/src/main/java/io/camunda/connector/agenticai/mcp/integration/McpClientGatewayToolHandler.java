@@ -312,7 +312,7 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
         }
       }
     }
-    return documents;
+    return List.copyOf(documents);
   }
 
   private static void addIfNotNull(List<Document> documents, Document document) {
