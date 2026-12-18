@@ -20,12 +20,12 @@ import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.COMPLEX_TOOL;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.COMPLEX_TOOL_ARGUMENTS;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.COMPLEX_TOOL_CALL_ID;
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.deleteDownloadedDocument;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.servedFile;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentContentBlockJson;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentHandlePart;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.camunda.connector.e2e.ZeebeTest;
 import io.camunda.connector.e2e.agenticai.CamundaDocumentTestConfiguration;
 import io.camunda.connector.e2e.agenticai.aiagent.fixtures.DocumentSetup;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs;
@@ -39,7 +39,6 @@ import io.camunda.process.test.api.CamundaProcessTestContext;
 import io.camunda.process.test.api.assertions.JobSelectors;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ActiveProfiles;
@@ -100,7 +99,7 @@ public class AgentTaskUnavailableDocumentsTests extends BaseAgentTaskTest {
     assertDocumentHandlePart(handlePart, filename, (long) servedFile(filename).length);
     assertDocumentContentBlockJson(promptParts.get(2), filename);
 
-    deleteDownloadedDocument(zeebeTest);
+    deleteDownloadedDocument(camundaClient, zeebeTest);
     processTestContext.completeJob(
         JobSelectors.byElementId(COMPLEX_TOOL)
             .and(JobSelectors.byProcessInstanceKey(processInstance.getProcessInstanceKey())),
@@ -141,23 +140,5 @@ public class AgentTaskUnavailableDocumentsTests extends BaseAgentTaskTest {
                 .join()
                 .items())
         .isEmpty();
-  }
-
-  /** Deletes the document that the process downloaded from the store that holds it. */
-  private void deleteDownloadedDocument(ZeebeTest zeebeTest) {
-    final var reference = new AtomicReference<Map<?, ?>>();
-    CamundaAssert.assertThat(zeebeTest.getProcessInstanceEvent())
-        .hasVariableSatisfies(
-            "downloadedFiles",
-            List.class,
-            files -> {
-              assertThat(files).hasSize(1);
-              reference.set((Map<?, ?>) files.get(0));
-            });
-    camundaClient
-        .newDeleteDocumentCommand(String.valueOf(reference.get().get("documentId")))
-        .storeId(String.valueOf(reference.get().get("storeId")))
-        .send()
-        .join();
   }
 }
