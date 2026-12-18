@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
 
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnreadableException;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
@@ -34,14 +35,18 @@ public final class DocumentMimeTypes {
 
   private DocumentMimeTypes() {}
 
-  /** A document's content type. Throws a {@link ConnectorException} if it's unset or blank. */
+  /**
+   * A document's content type. Throws a {@link ConnectorException} if it's unset or blank, with an
+   * {@link AgentDocumentUnreadableException} for the document as its cause.
+   */
   public static String requireContentType(Document document) {
     final var metadata = document.metadata();
     final var type = metadata != null ? metadata.getContentType() : null;
     if (type == null || type.isBlank()) {
       throw new ConnectorException(
           ERROR_CODE_FAILED_MODEL_CALL,
-          "Content type is unset for document with reference '%s'".formatted(document.reference()));
+          "Content type is unset for document with reference '%s'".formatted(document.reference()),
+          new AgentDocumentUnreadableException(document));
     }
     return type;
   }

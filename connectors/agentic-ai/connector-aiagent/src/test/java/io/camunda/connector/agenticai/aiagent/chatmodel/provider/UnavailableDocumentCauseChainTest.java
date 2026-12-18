@@ -8,10 +8,12 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
 import static io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration.MISTRAL_ID;
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.mock;
 
 import com.anthropic.client.AnthropicClient;
@@ -39,6 +41,7 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.Cha
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.CloseableChatModel;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ContentConverterImpl;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.LangChain4JChatModel;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.document.DocumentConversionException;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.document.DocumentToContentConverterImpl;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.jsonschema.JsonSchemaConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.tool.ToolCallConverterImpl;
@@ -56,8 +59,12 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.r
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses.OpenAiResponsesStrategy;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses.OpenAiResponsesStreamAssembler;
 import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnavailableException;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnreadableException;
+import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.request.DocumentsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
@@ -98,25 +105,32 @@ import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.document.DocumentLinkParameters;
 import io.camunda.connector.api.document.DocumentMetadata;
 import io.camunda.connector.api.document.DocumentReference;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.runtime.test.outbound.TestJobContext;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.assertj.core.api.InstanceOfAssertFactories;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeAsyncClient;
 
 /**
- * The guard that every chat model keeps the {@link AgentDocumentUnavailableException} in the cause
- * chain of its failure, so that the model call finds it also when a chat model wrapped it. Each
- * chat model runs its own request conversion, which reads the content of a document that is not in
- * its store; the SDK client of the chat model is a mock that must not be reached. A chat model that
- * is new to the connector is added to {@link #chatModels()}.
+ * The guard that every chat model keeps the {@link AgentDocumentUnavailableException} and the
+ * {@link AgentDocumentUnreadableException} in the cause chain of its failure, so that the model
+ * call finds them also when a chat model wrapped them. Each chat model runs its own request
+ * conversion: it reads the content of a document that is not in its store, and it converts a
+ * document whose content type it cannot read, which fails with its own exception that keeps its
+ * type, code and message. The SDK client of the chat model is a mock that must not be reached. A
+ * chat model that is new to the connector is added to {@link #chatModels()}.
  */
 class UnavailableDocumentCauseChainTest {
 
@@ -152,6 +166,54 @@ class UnavailableDocumentCauseChainTest {
                 .isSameAs(unavailable)
                 .extracting(AgentDocumentUnavailableException::documentId)
                 .isEqualTo(AgentDocumentId.of(stored)));
+  }
+
+  @ParameterizedTest(name = "{0}, content type {1}")
+  @MethodSource("chatModelsAndUnreadableContentTypes")
+  void keepsTheDocumentThatItCannotReadInTheCauseChainOfTheFailure(
+      Supplier<ChatModel> chatModel, @Nullable String contentType) {
+    final var factory = TestDocuments.documentFactory();
+    final var agentDocument =
+        AgentDocument.of(
+            factory.create(
+                DocumentCreationRequest.from("PK".getBytes(StandardCharsets.UTF_8))
+                    .contentType(contentType)
+                    .fileName("archive")
+                    .build()),
+            AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
+    final var request =
+        new ChatRequest(
+            executionContext(),
+            new ConversationSnapshot(
+                List.of(
+                    userMessage(
+                        List.of(
+                            DocumentContent.documentContent(
+                                new DocumentRestorer(factory).restoreForModel(agentDocument))))),
+                List.of()));
+
+    final var failure = catchThrowable(() -> chatModel.get().execute(request));
+
+    assertThat(failure)
+        .hasMessageMatching(
+            "(Unsupported content type '.*'|Content type is unset) for document with reference '.*'")
+        .satisfiesAnyOf(
+            e ->
+                assertThat(e)
+                    .asInstanceOf(InstanceOfAssertFactories.type(ConnectorException.class))
+                    .extracting(ConnectorException::getErrorCode)
+                    .isEqualTo(ERROR_CODE_FAILED_MODEL_CALL),
+            e -> assertThat(e).isInstanceOf(DocumentConversionException.class));
+    assertThat(ExceptionUtils.throwableOfType(failure, AgentDocumentUnreadableException.class))
+        .isNotNull()
+        .extracting(AgentDocumentUnreadableException::documentId)
+        .isEqualTo(Optional.of(agentDocument.id()));
+  }
+
+  static Stream<Arguments> chatModelsAndUnreadableContentTypes() {
+    return chatModels()
+        .flatMap(chatModel ->
+            Stream.of("application/zip", null).map(type -> Arguments.of(chatModel, type)));
   }
 
   static Stream<Named<Supplier<ChatModel>>> chatModels() {

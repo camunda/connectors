@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai;
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL;
 
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.DocumentMimeTypes;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnreadableException;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.error.ConnectorException;
@@ -69,6 +70,7 @@ public final class OpenAiDocumentParts {
     return new ConnectorException(
         ERROR_CODE_FAILED_MODEL_CALL,
         "Unsupported content type '%s' for document with reference '%s'"
-            .formatted(contentType, doc.document().reference()));
+            .formatted(contentType, doc.document().reference()),
+        new AgentDocumentUnreadableException(doc.document()));
   }
 }

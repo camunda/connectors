@@ -12,6 +12,7 @@ import static io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseC
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.DocumentMimeTypes;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnreadableException;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -178,7 +179,8 @@ public class BedrockConverseContentConverter {
           throw new ConnectorException(
               ERROR_CODE_FAILED_MODEL_CALL,
               "Unsupported content type '%s' for document with reference '%s'"
-                  .formatted(rawContentType, document.reference()));
+                  .formatted(rawContentType, document.reference()),
+              new AgentDocumentUnreadableException(document));
     };
   }
 
