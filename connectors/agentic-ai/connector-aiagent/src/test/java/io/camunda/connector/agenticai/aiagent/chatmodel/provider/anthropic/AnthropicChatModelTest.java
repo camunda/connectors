@@ -27,14 +27,17 @@ import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.RawMessageStreamEvent;
 import com.anthropic.services.blocking.MessageService;
+import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnavailableException;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration;
@@ -44,6 +47,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfi
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Map;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -248,5 +252,18 @@ class AnthropicChatModelTest {
           assertThat(event.getLevel()).isEqualTo(Level.ERROR);
           assertThat(event.getFormattedMessage()).isEqualTo("Failed to close AnthropicClient");
         });
+  }
+
+  @Test
+  void keepsTheFailureOfAMissingDocumentInTheCauseChainOfTheFailure() {
+    final var unavailable =
+        new AgentDocumentUnavailableException(
+            AgentDocumentId.of("doc"), new ClientHttpException(404, "Not Found"));
+    when(requestConverter.toMessageCreateParams(any(), any(), any())).thenThrow(unavailable);
+
+    assertThatThrownBy(() -> api.execute(request))
+        .satisfies(e ->
+            assertThat(ExceptionUtils.throwableOfType(e, AgentDocumentUnavailableException.class))
+                .isSameAs(unavailable));
   }
 }

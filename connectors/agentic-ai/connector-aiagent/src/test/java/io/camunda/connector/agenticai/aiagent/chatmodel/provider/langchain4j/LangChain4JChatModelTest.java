@@ -31,16 +31,19 @@ import dev.langchain4j.model.chat.request.ResponseFormatType;
 import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
+import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.jsonschema.JsonSchemaConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.tool.ToolSpecificationConverter;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnavailableException;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
@@ -53,6 +56,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.CustomProviderConfigura
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Map;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -442,5 +446,20 @@ class LangChain4JChatModelTest {
 
       assertThat(result.metrics().tokenUsage()).isEqualTo(new AgentMetrics.TokenUsage(5, 6));
     }
+  }
+
+  @Test
+  void keepsTheFailureOfAMissingDocumentInTheCauseChainOfTheFailure() {
+    final var unavailable =
+        new AgentDocumentUnavailableException(
+            AgentDocumentId.of("doc"), new ClientHttpException(404, "Not Found"));
+    when(chatMessageConverter.map(INPUT_MESSAGES, PROVIDER, TOOL_CALL_METADATA_CODEC))
+        .thenThrow(unavailable);
+
+    assertThatThrownBy(
+            () -> api.execute(new ChatRequest(mock(AgentExecutionContext.class), SNAPSHOT)))
+        .satisfies(e ->
+            assertThat(ExceptionUtils.throwableOfType(e, AgentDocumentUnavailableException.class))
+                .isSameAs(unavailable));
   }
 }

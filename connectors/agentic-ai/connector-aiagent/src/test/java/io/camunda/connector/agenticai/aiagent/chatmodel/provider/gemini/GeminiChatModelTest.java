@@ -27,14 +27,17 @@ import com.google.genai.errors.ClientException;
 import com.google.genai.types.Content;
 import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.GenerateContentResponse;
+import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContextWindowExceededException;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnavailableException;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration;
@@ -44,6 +47,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiModel;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -234,5 +238,18 @@ class GeminiChatModelTest {
           assertThat(event.getLevel()).isEqualTo(Level.ERROR);
           assertThat(event.getFormattedMessage()).isEqualTo("Failed to close Gemini Client");
         });
+  }
+
+  @Test
+  void keepsTheFailureOfAMissingDocumentInTheCauseChainOfTheFailure() {
+    final var unavailable =
+        new AgentDocumentUnavailableException(
+            AgentDocumentId.of("doc"), new ClientHttpException(404, "Not Found"));
+    when(requestConverter.toContents(any())).thenThrow(unavailable);
+
+    assertThatThrownBy(() -> api.execute(request))
+        .satisfies(e ->
+            assertThat(ExceptionUtils.throwableOfType(e, AgentDocumentUnavailableException.class))
+                .isSameAs(unavailable));
   }
 }
