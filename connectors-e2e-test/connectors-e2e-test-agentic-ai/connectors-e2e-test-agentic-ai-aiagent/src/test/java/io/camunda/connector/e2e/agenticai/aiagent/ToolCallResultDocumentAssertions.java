@@ -303,6 +303,7 @@ public final class ToolCallResultDocumentAssertions {
       case "test.webp" -> "image/webp";
       case "test.xml" -> "application/xml";
       case "test.yaml" -> "application/yaml";
+      case "unsupported.zip" -> "application/zip";
       default -> throw new IllegalArgumentException("Unknown file: " + filename);
     };
   }
