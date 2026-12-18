@@ -19,8 +19,9 @@ import org.slf4j.LoggerFactory;
  * <p>The client factory gets the callback that the transport of the new client calls then. Only the
  * SSE transport reports a lost session, the other transports never call the callback. The
  * replacement is lazy: the next request that asks for the client gets a new one. A lost session
- * fails every request that is still running on the client, so closing the replaced client cannot
- * break a request that would have succeeded.
+ * fails the requests that are still running on the client, but a request that the server already
+ * ran may have its response still in transit. Closing the replaced client discards that response,
+ * so such a request fails although the server ran it.
  */
 public final class McpSyncClientHolder implements AutoCloseable {
 

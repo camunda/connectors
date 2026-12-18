@@ -53,7 +53,9 @@ class McpSdkMcpClientDelegateSessionLossTest {
     assertThat(testee.listTools(EVERYTHING, Map.of()).toolDefinitions()).isEmpty();
 
     assertThat(clients).hasSize(2);
+    verify(clients.get(0)).listTools();
     verify(clients.get(0)).close();
+    verify(clients.get(1)).listTools();
   }
 
   @Test
@@ -69,6 +71,8 @@ class McpSdkMcpClientDelegateSessionLossTest {
         .isEqualTo(new McpClientCallToolResult("tool", List.of(textContent("done")), false));
 
     assertThat(clients).hasSize(2);
+    verify(clients.get(0)).callTool(any(McpSchema.CallToolRequest.class));
+    verify(clients.get(1)).callTool(any(McpSchema.CallToolRequest.class));
   }
 
   @Test
@@ -82,6 +86,7 @@ class McpSdkMcpClientDelegateSessionLossTest {
         .hasMessage("busy");
 
     assertThat(clients).hasSize(1);
+    verify(clients.get(0)).listTools();
   }
 
   @Test
@@ -95,6 +100,7 @@ class McpSdkMcpClientDelegateSessionLossTest {
 
     assertThat(result.isError()).isTrue();
     assertThat(clients).hasSize(1);
+    verify(clients.get(0)).callTool(any(McpSchema.CallToolRequest.class));
   }
 
   @Test
@@ -108,6 +114,8 @@ class McpSdkMcpClientDelegateSessionLossTest {
         .isInstanceOf(McpTransportException.class);
 
     assertThat(clients).hasSize(2);
+    verify(clients.get(0)).listTools();
+    verify(clients.get(1)).listTools();
   }
 
   private McpSdkMcpClientDelegate delegate(ClientBehavior... behaviors) {

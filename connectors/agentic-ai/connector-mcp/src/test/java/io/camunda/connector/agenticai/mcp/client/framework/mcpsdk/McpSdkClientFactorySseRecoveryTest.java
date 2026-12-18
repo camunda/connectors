@@ -34,6 +34,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,6 +100,7 @@ class McpSdkClientFactorySseRecoveryTest {
   /** An MCP server on the legacy SSE transport, with a single tool. */
   private static final class StubSseServer {
     private final HttpServer httpServer;
+    private final ExecutorService executor = Executors.newCachedThreadPool();
     private final Set<String> sessions = ConcurrentHashMap.newKeySet();
     private final Map<String, OutputStream> streams = new ConcurrentHashMap<>();
     private final AtomicInteger sessionsOpened = new AtomicInteger();
@@ -106,7 +109,7 @@ class McpSdkClientFactorySseRecoveryTest {
       httpServer = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
       httpServer.createContext("/sse", this::openSession);
       httpServer.createContext("/message", this::receiveMessage);
-      httpServer.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
+      httpServer.setExecutor(executor);
       httpServer.start();
     }
 
@@ -127,6 +130,7 @@ class McpSdkClientFactorySseRecoveryTest {
 
     void stop() {
       httpServer.stop(0);
+      executor.shutdownNow();
     }
 
     private void openSession(HttpExchange exchange) throws IOException {
