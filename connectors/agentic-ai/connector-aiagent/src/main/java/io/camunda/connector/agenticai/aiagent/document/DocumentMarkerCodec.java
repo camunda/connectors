@@ -130,7 +130,13 @@ public class DocumentMarkerCodec {
    */
   public List<Document> documents(Object value) {
     final var documents = new ArrayList<Document>();
-    plainTree(value, documents);
+    try (var buffer = new TokenBuffer(markingMapper, false)) {
+      writeSlotted(buffer, value, documents);
+    } catch (JsonProcessingException e) {
+      throw new IllegalArgumentException("Failed to read the documents of the object", e);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
     return List.copyOf(documents);
   }
 
@@ -177,16 +183,22 @@ public class DocumentMarkerCodec {
    */
   private Object plainTree(Object value, List<Document> documents) {
     try (var buffer = new TokenBuffer(markingMapper, false)) {
-      markingMapper
-          .writer()
-          .withAttribute(COLLECTED_DOCUMENTS, documents)
-          .writeValue(buffer, value);
+      writeSlotted(buffer, value, documents);
       return PLAIN_READER.readValue(buffer.asParser(), Object.class);
     } catch (JsonProcessingException e) {
       throw new IllegalArgumentException("Failed to read the documents of the object", e);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  /**
+   * Writes the value to {@code buffer} with a {@link DocumentSlot} at the place of every document,
+   * and adds the documents to {@code documents} in order of appearance.
+   */
+  private void writeSlotted(TokenBuffer buffer, Object value, List<Document> documents)
+      throws IOException {
+    markingMapper.writer().withAttribute(COLLECTED_DOCUMENTS, documents).writeValue(buffer, value);
   }
 
   /** The place of a document in a plain tree, by its index in the documents of the tree. */
