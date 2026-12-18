@@ -16,18 +16,36 @@
  */
 package io.camunda.connector.e2e.agenticai;
 
+import io.camunda.client.CamundaClient;
 import io.camunda.connector.runtime.core.document.store.CamundaDocumentStore;
+import io.camunda.connector.runtime.core.document.store.CamundaDocumentStoreImpl;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Profile;
 
+/**
+ * The document store of the tests: the in-memory store, or with the profile {@value
+ * #CLUSTER_DOCUMENT_STORE_PROFILE} the document store of the cluster, which answers 404 for a
+ * document that was deleted or has expired.
+ */
 @TestConfiguration
 public class CamundaDocumentTestConfiguration {
 
+  public static final String CLUSTER_DOCUMENT_STORE_PROFILE = "cluster-document-store";
+
   @Bean
   @Primary
+  @Profile("!" + CLUSTER_DOCUMENT_STORE_PROFILE)
   public CamundaDocumentStore camundaDocumentStore() {
     return InMemoryDocumentStore.INSTANCE;
+  }
+
+  @Bean
+  @Primary
+  @Profile(CLUSTER_DOCUMENT_STORE_PROFILE)
+  public CamundaDocumentStore clusterDocumentStore(CamundaClient camundaClient) {
+    return new CamundaDocumentStoreImpl(camundaClient);
   }
 }
