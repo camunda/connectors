@@ -246,8 +246,7 @@ implement the response handler interface directly, hand only the process tool ca
 `GatewayToolHandler.extractDocuments(ToolCallResult)` is removed, and so is `ContentTreeDocumentWalker`, the class that
 served as its default and that gateway tool handlers could call for raw subtrees. Nothing replaces them: the agent finds
 the documents of a result itself ([ADR 030](adr/030-documents-of-gateway-tool-results-without-the-feature.md)). It
-serializes the content that `transformToolCallResults` sets with the connectors `ObjectMapper` and finds every
-`Document` that this writes, at any depth and also inside typed records. An instance with the `documents` feature already
+finds every `Document` in the content that `transformToolCallResults` sets, at any depth and also inside typed records. An instance with the `documents` feature already
 did so; an instance without it now does too, with the same traversal (`DocumentMarkerCodec.documents`).
 
 The replaceable bean `aiAgentToolCallResultDocumentExtractor` (`ToolCallResultDocumentExtractor`) is removed. A custom bean

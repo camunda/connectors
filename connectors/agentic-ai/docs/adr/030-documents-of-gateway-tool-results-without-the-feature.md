@@ -88,6 +88,10 @@ documents guards the downloads.
   the model as content, the same as a nested Camunda document of a process tool result already is. The content is not
   checked, as for every document of this path.
 * A custom handler that returned documents with `extractDocuments` returns them in the content that it sets.
+* Content that cannot be serialized as JSON, for example the result of a custom handler with a cyclic object graph or a
+  getter that throws, fails the job when the documents are found, with the message "Failed to read the documents of the
+  object" that an instance with the feature gives. The old walk skipped such a value, and the job failed later at the
+  model conversion.
 * The replacement contract of `DocumentMarkerCodec` ([ADR 022](022-stored-form-of-documents.md)) gets one entry:
   `documents` returns the documents that `mark` finds, in the same order.
 

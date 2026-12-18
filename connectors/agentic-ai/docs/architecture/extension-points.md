@@ -63,9 +63,8 @@ extensionProperties = {
   match the results, and `GatewayToolHandler#handleToolDiscoveryResults` turns them into tool definitions.
 - Migration: `GatewayToolHandler#resolveUpdatedGatewayToolDefinitions` compares the gateway tool definitions
   with the ones stored on the agent context.
-- Documents: a handler extracts no documents. The agent serializes the content that
-  `GatewayToolHandler#transformToolCallResults` sets and finds every `Document` it writes, at any depth and also inside a
-  typed record ([Document extraction from tool call results](#document-extraction-from-tool-call-results)).
+- Documents: a handler extracts no documents. The agent finds every `Document` in the
+  content that `GatewayToolHandler#transformToolCallResults` sets, at any depth and also inside a typed record ([Document extraction from tool call results](#document-extraction-from-tool-call-results)).
 - `GatewayToolCallTransformer#transformToolCalls` maps the tool calls of the LLM to the gateway element, and
   `GatewayToolCallTransformer#transformToolCallResults` maps the results back to the tool names of the LLM.
 

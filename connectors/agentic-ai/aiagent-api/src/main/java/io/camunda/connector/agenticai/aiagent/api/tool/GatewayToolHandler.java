@@ -52,11 +52,10 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    * result flags it, so a handler cannot clear the flag. A {@code toolCallError} entry in the
    * {@code properties} is dropped, and flags the result when it reads as true.
    *
-   * <p>The agent serializes the content that the handler sets with the connectors {@code
-   * ObjectMapper} and finds every {@code Document} that this writes, at any depth and also inside a
-   * typed record. The handler does not extract documents. An agent instance without the {@code
-   * documents} feature finds only the Camunda documents in the content of a result that a handler
-   * manages; a reference of another kind stays reference JSON in the result.
+   * <p>The agent finds every {@code Document} in the content that the handler sets, at any depth
+   * and also inside a typed record. The handler does not extract documents. An agent instance
+   * without the {@code documents} feature finds only the Camunda documents in the content of a
+   * result that a handler manages; a reference of another kind stays reference JSON in the result.
    */
   @Override
   List<ToolCallResult> transformToolCallResults(
