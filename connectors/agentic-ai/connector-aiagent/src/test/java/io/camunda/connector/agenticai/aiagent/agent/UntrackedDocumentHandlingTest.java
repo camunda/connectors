@@ -113,7 +113,7 @@ class UntrackedDocumentHandlingTest {
   }
 
   @Test
-  void aProcessResultIsLiftedAndPairsTheDocumentsItsExtractorFinds() {
+  void aProcessResultIsLiftedAndPairsTheDocumentsOfItsContent() {
     var document = document("attachment");
     var result =
         ToolCallResult.builder()

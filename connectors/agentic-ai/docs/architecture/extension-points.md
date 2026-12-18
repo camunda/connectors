@@ -266,7 +266,8 @@ document. The reason is in [ADR 018](../adr/018-document-flow.md).
 instance no feature) keeps the document handling of Camunda 8.10:
 
 - A user prompt document is a bare `DocumentContent`. The documents of tool results and events go into a synthetic
-  user message with a preamble (also for an external or an inline document), then per document the tag in the older attribute format
+  user message with a preamble (also for an external or an inline document, except in the result of a tool that a
+  gateway tool handler manages, see below), then per document the tag in the older attribute format
   (`DocumentReferenceXmlTag`: `toolName`, `toolCallId`, `documentId`, `storeId`, `contentType`, `fileName`, or `url`
   and `name` for an external document) and the `DocumentContent`, as in ADR-004. Nothing is registered.
 - `documents` and `responseDocuments` stay empty and the response has no `responseDocuments`; the expander expands nothing, and a `Document` in a tool result renders as its reference JSON.

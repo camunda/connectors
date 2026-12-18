@@ -48,7 +48,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * An agent instance with the documents feature accepts Camunda documents only, wherever a document
- * enters the conversation; an agent instance without it keeps every document.
+ * enters the conversation; an agent instance without it keeps every document of a result that no
+ * gateway tool handler manages.
  */
 class NonCamundaDocumentsConversationTest {
 
