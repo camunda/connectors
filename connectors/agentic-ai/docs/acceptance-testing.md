@@ -56,6 +56,9 @@ mandatory.
 - **Mock only I/O collaborators.** These are SPIs, stores, clients and the engine. Build records
   and domain types for real, with their constructors or builders. Test a core decision without
   mocks. Example: `AgentConversationTest`. A build check can find a mock of a record or a domain type.
+  Mock a collaborator that does no I/O only in these two cases: building it for real needs I/O or
+  setup that does not belong to the behavior under test, or the test needs a failure that the real
+  collaborator cannot produce. State the case in a short comment in the test.
 - **Keep stubs strict.** When a test uses mocks, run it under `MockitoExtension`. Its strict stubs fail
   the test on an unused stub. Stub only what the test uses. Use `lenient()` or `Strictness.LENIENT` only
   when there is no other sensible way: an unused stub hides that the test does not check what it claims.
