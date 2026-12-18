@@ -15,19 +15,13 @@ import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocume
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
-import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.withSettings;
 
 import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.ReadyToConverse;
@@ -77,8 +71,11 @@ import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.document.DocumentFactory;
+import io.camunda.connector.api.document.DocumentLinkParameters;
+import io.camunda.connector.api.document.DocumentMetadata;
 import io.camunda.connector.api.document.DocumentReference;
 import io.camunda.connector.api.error.ConnectorException;
+import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -171,8 +168,7 @@ class AgentSubProcessUnavailableDocumentsTest {
     doReturn(conversationStore)
         .when(conversationStoreRegistry)
         .getConversationStore(eq(agentExecutionContext), any(AgentContext.class));
-    lenient()
-        .doReturn(
+    doReturn(
             new AgentConfiguration(
                 TEST_CHAT_MODEL,
                 TEST_SYSTEM_PROMPT,
@@ -183,8 +179,7 @@ class AgentSubProcessUnavailableDocumentsTest {
                 null))
         .when(agentExecutionContext)
         .configuration();
-    lenient().doReturn(null).when(agentExecutionContext).userPrompt();
-    lenient().doReturn(store).when(agentExecutionContext).documentFactory();
+    doReturn(store).when(agentExecutionContext).documentFactory();
   }
 
   @Test
@@ -193,6 +188,7 @@ class AgentSubProcessUnavailableDocumentsTest {
     store.missing(a);
     givenAgent(CONTEXT, prompt(a), a);
     givenModel(done());
+    givenResponseOfTheLastTurn();
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
@@ -228,6 +224,7 @@ class AgentSubProcessUnavailableDocumentsTest {
     store.track(c);
     givenAgent(CONTEXT, prompt(a, b, a, c), a, b, c);
     givenModel(done());
+    givenResponseOfTheLastTurn();
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
@@ -241,11 +238,11 @@ class AgentSubProcessUnavailableDocumentsTest {
             tuple(AgentDocumentId.of(b), true),
             tuple(AgentDocumentId.of(c), false));
     // the probe opens a document that the model call did not fail on once, and never the failed one
-    verify(store.stored(c), times(1)).asInputStream();
-    verify(store.stored(b), times(1)).asInputStream();
-    verify(store.stored(a), never()).asInputStream();
+    assertThat(store.stored(c).openings()).isEqualTo(1);
+    assertThat(store.stored(b).openings()).isEqualTo(1);
+    assertThat(store.stored(a).openings()).isZero();
     // the retry sends the content of the document that is there, once
-    verify(store.stored(c), times(1)).asByteArray();
+    assertThat(store.stored(c).byteReads()).isEqualTo(1);
     assertThat(documentBlocksOf(requests.get(1)))
         .singleElement()
         .satisfies(block ->
@@ -264,14 +261,15 @@ class AgentSubProcessUnavailableDocumentsTest {
             .markUnavailable(List.of(AgentDocumentId.of(a)));
     givenAgent(CONTEXT.withDocuments(marked), prompt(a));
     givenModel(done());
+    givenResponseOfTheLastTurn();
 
     requestHandler.handleRequest(agentExecutionContext);
 
     verify(chatModel, times(1)).execute(any());
     assertSentenceFollowsHandleOf(promptContentOf(requests.get(0)), a);
-    verify(store.stored(a), never()).asByteArray();
-    verify(store.stored(a), never()).asBase64();
-    verify(store.stored(a), never()).asInputStream();
+    assertThat(store.stored(a).byteReads()).isZero();
+    assertThat(store.stored(a).base64Reads()).isZero();
+    assertThat(store.stored(a).openings()).isZero();
   }
 
   @Test
@@ -295,6 +293,7 @@ class AgentSubProcessUnavailableDocumentsTest {
     providerWrapsFailures = true;
     givenAgent(CONTEXT, prompt(a), a);
     givenModel(done());
+    givenResponseOfTheLastTurn();
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
@@ -346,12 +345,13 @@ class AgentSubProcessUnavailableDocumentsTest {
     givenAgent(CONTEXT, prompt(a), a);
     // round 1 fails and is retried, answers with a call of a runtime tool, round 2 completes
     givenModel(toolCall("call-1", "acme_lookup"), done());
+    givenResponseOfTheLastTurn();
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     verify(chatModel, times(3)).execute(any());
     // only the first call of the job read the document
-    verify(store.stored(a), times(1)).asByteArray();
+    assertThat(store.stored(a).byteReads()).isEqualTo(1);
     assertSentenceFollowsHandleOf(promptContentOf(requests.get(2)), a);
     assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().documents().all())
@@ -365,11 +365,12 @@ class AgentSubProcessUnavailableDocumentsTest {
     store.missing(a);
     givenAgent(CONTEXT, prompt(a), a);
     givenModel(new ChatResult.Continuation(assistantMessage("partial"), METRICS), done());
+    givenResponseOfTheLastTurn();
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     verify(chatModel, times(3)).execute(any());
-    verify(store.stored(a), times(1)).asByteArray();
+    assertThat(store.stored(a).byteReads()).isEqualTo(1);
     assertSentenceFollowsHandleOf(promptContentOf(requests.get(2)), a);
     assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().documents().all())
@@ -390,6 +391,7 @@ class AgentSubProcessUnavailableDocumentsTest {
                         a, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
     givenAgent(CONTEXT.withDocuments(known), new TurnInput(List.of(userMessage("Load it"))));
     givenModel(toolCall("call-1", "acme_load_document"), done());
+    givenResponseOfTheLastTurn();
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
@@ -468,24 +470,26 @@ class AgentSubProcessUnavailableDocumentsTest {
                 ToolCallBatch.of(List.of())))
         .when(agentInputComposer)
         .resolve(any(), any(), any(), any(), any());
-    lenient()
-        .doAnswer(invocation -> {
-          final var ready = invocation.getArgument(0, CompositionResult.Ready.class);
-          return ready.toolCallBatch().toolCalls().isEmpty()
-              ? firstTurnInput
-              : new ToolCallResultsInputBuilder()
-                  .toolCallResultsInput(
-                      ready.agentContext().documents(),
-                      ready.toolCallBatch(),
-                      ready.documentHandling());
-        })
+    doAnswer(
+            invocation -> {
+              final var ready = invocation.getArgument(0, CompositionResult.Ready.class);
+              return ready.toolCallBatch().toolCalls().isEmpty()
+                  ? firstTurnInput
+                  : new ToolCallResultsInputBuilder()
+                      .toolCallResultsInput(
+                          ready.agentContext().documents(),
+                          ready.toolCallBatch(),
+                          ready.documentHandling());
+            })
         .when(agentInputComposer)
         .assemble(any());
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(context, List.of()));
-    // a run that fails before its end never creates the response
-    lenient()
-        .when(responseHandler.createResponse(any(AgentConversation.class)))
+  }
+
+  /** The response of the end of a run; a run that fails before its end never creates it. */
+  private void givenResponseOfTheLastTurn() {
+    when(responseHandler.createResponse(any(AgentConversation.class)))
         .thenAnswer(i -> {
           final var conversation = i.getArgument(0, AgentConversation.class);
           final var lastTurn = conversation.lastTurn().orElseThrow();
@@ -579,61 +583,131 @@ class AgentSubProcessUnavailableDocumentsTest {
   /** A document store whose documents answer what the test says, and count what is read. */
   private static final class StoreDouble implements DocumentFactory {
 
-    private final Map<AgentDocumentId, Document> stored = new HashMap<>();
+    private final Map<AgentDocumentId, StoredDocument> tracked = new HashMap<>();
 
-    Document track(Document live) {
-      return stored.computeIfAbsent(
-          AgentDocumentId.of(live),
-          id -> mock(Document.class, withSettings().defaultAnswer(delegatesTo(live)).lenient()));
+    StoredDocument track(Document live) {
+      return tracked.computeIfAbsent(AgentDocumentId.of(live), id -> new StoredDocument(live));
     }
 
     /** The document of the store: the one that the agent and the model read. */
-    Document stored(Document live) {
+    StoredDocument stored(Document live) {
       return track(live);
     }
 
     /** The store answers 404 for every read and for opening the content. */
     void missing(Document live) {
-      final var document = track(live);
       final var failure = new ClientHttpException(404, "Not Found");
-      doThrow(failure).when(document).asByteArray();
-      doThrow(failure).when(document).asBase64();
-      doThrow(failure).when(document).asInputStream();
+      track(live).failReads(failure).failOpen(failure);
     }
 
     /** The store opens the content, but reading it answers 404. */
     void missingOnRead(Document live) {
-      final var document = track(live);
-      final var failure = new ClientHttpException(404, "Not Found");
-      doThrow(failure).when(document).asByteArray();
-      doThrow(failure).when(document).asBase64();
+      track(live).failReads(new ClientHttpException(404, "Not Found"));
     }
 
     /** The store answers the status for every read and for opening the content. */
     void failing(Document live, int status) {
-      final var document = track(live);
       final var failure = new ClientHttpException(status, "Failed");
-      doThrow(failure).when(document).asByteArray();
-      doThrow(failure).when(document).asBase64();
-      doThrow(failure).when(document).asInputStream();
+      track(live).failReads(failure).failOpen(failure);
     }
 
     /** The store answers the status when the content is opened; reading it is not affected. */
     void failingOnOpen(Document live, int status) {
-      final var document = track(live);
-      final var failure = new ClientHttpException(status, "Failed");
-      doThrow(failure).when(document).asInputStream();
+      track(live).failOpen(new ClientHttpException(status, "Failed"));
     }
 
     @Override
     public Document resolve(DocumentReference reference) {
       final var live = TestDocuments.documentFactory().resolve(reference);
-      return stored.getOrDefault(AgentDocumentId.of(live), live);
+      final Document stored = tracked.get(AgentDocumentId.of(live));
+      return stored != null ? stored : live;
     }
 
     @Override
     public Document create(DocumentCreationRequest request) {
       throw new UnsupportedOperationException();
+    }
+  }
+
+  /**
+   * A document of the store: it answers like the live document, unless the test makes a read or
+   * opening the content fail, and it counts the reads and the openings, also the failed ones.
+   */
+  private static final class StoredDocument implements Document {
+
+    private final Document live;
+    private @Nullable RuntimeException readFailure;
+    private @Nullable RuntimeException openFailure;
+    private int byteReads;
+    private int base64Reads;
+    private int openings;
+
+    StoredDocument(Document live) {
+      this.live = live;
+    }
+
+    StoredDocument failReads(RuntimeException failure) {
+      readFailure = failure;
+      return this;
+    }
+
+    StoredDocument failOpen(RuntimeException failure) {
+      openFailure = failure;
+      return this;
+    }
+
+    int byteReads() {
+      return byteReads;
+    }
+
+    int base64Reads() {
+      return base64Reads;
+    }
+
+    int openings() {
+      return openings;
+    }
+
+    @Override
+    public DocumentMetadata metadata() {
+      return live.metadata();
+    }
+
+    @Override
+    public String asBase64() {
+      base64Reads++;
+      if (readFailure != null) {
+        throw readFailure;
+      }
+      return live.asBase64();
+    }
+
+    @Override
+    public InputStream asInputStream() {
+      openings++;
+      if (openFailure != null) {
+        throw openFailure;
+      }
+      return live.asInputStream();
+    }
+
+    @Override
+    public byte[] asByteArray() {
+      byteReads++;
+      if (readFailure != null) {
+        throw readFailure;
+      }
+      return live.asByteArray();
+    }
+
+    @Override
+    public DocumentReference reference() {
+      return live.reference();
+    }
+
+    @Override
+    public String generateLink(DocumentLinkParameters parameters) {
+      return live.generateLink(parameters);
     }
   }
 }
