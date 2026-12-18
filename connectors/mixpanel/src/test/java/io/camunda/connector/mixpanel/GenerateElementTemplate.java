@@ -104,10 +104,16 @@ public class GenerateElementTemplate {
       OPERATIONS.stream().map(Operation::id).collect(Collectors.toCollection(LinkedHashSet::new));
 
   static final String TEMPLATE_ID = "io.camunda.connectors.Mixpanel.v1";
-  static final long TEMPLATE_VERSION = 1L;
+  static final long TEMPLATE_VERSION = 2L;
 
   static final String CREDENTIAL_ID = "io.camunda.connectors:mixpanel-authentication:1";
   static final String CREDENTIAL_CHOOSER_ID = "serviceAuthenticationConfiguration";
+
+  /**
+   * The REST connector's own credential input. Mapped to null, so that a process variable of that
+   * name cannot supply a credential.
+   */
+  static final String REST_CREDENTIAL_INPUT = "authenticationConfiguration";
 
   /**
    * The event time in epoch milliseconds, taken once when the task starts. Input mappings are not
@@ -375,7 +381,10 @@ public class GenerateElementTemplate {
             .tooltip(
                 "Choose a reusable Mixpanel credential, or configure the one-time service account"
                     + " below.")
-            .optional(true)
+            // Not optional: an empty optional chooser creates no input mapping, so a process
+            // variable named serviceAuthenticationConfiguration would replace the inline service
+            // account. A non-optional chooser always maps its input, to null when none is chosen.
+            .optional(false)
             .group("authentication")
             .binding(new ZeebeInput(CREDENTIAL_CHOOSER_ID))
             .build(),
@@ -406,6 +415,15 @@ public class GenerateElementTemplate {
             .constraints(required())
             .secret(true)
             .condition(noCredential)
+            .build(),
+        // The REST connector's own credential input wins over the Mixpanel credential and the
+        // inline service account. Map it to null, so a process variable of that name cannot send
+        // another credential.
+        HiddenProperty.builder()
+            .id(REST_CREDENTIAL_INPUT)
+            .group("authentication")
+            .value("=null")
+            .binding(new ZeebeInput(REST_CREDENTIAL_INPUT))
             .build());
   }
 

@@ -12,7 +12,7 @@
     "report"
   ],
   "documentationRef" : "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/mixpanel/",
-  "version" : 1,
+  "version" : 2,
   "category" : {
     "id" : "connectors",
     "name" : "Connectors"
@@ -85,7 +85,7 @@
     {
       "id" : "serviceAuthenticationConfiguration",
       "label" : "Authentication credential",
-      "optional" : true,
+      "optional" : false,
       "group" : "authentication",
       "binding" : {
         "name" : "serviceAuthenticationConfiguration",
@@ -150,6 +150,16 @@
       "tooltip" : "Secret of the Mixpanel service account.",
       "type" : "String",
       "secret" : true
+    },
+    {
+      "id" : "authenticationConfiguration",
+      "value" : "=null",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden"
     },
     {
       "id" : "projectId",

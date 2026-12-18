@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name": "Twilio Outbound Connector",
   "id": "io.camunda.connectors.Twilio.v1",
-  "version": 9,
+  "version": 10,
   "engines": {
     "camunda": "^8.11"
   },
@@ -132,7 +132,6 @@
       "id": "serviceAuthenticationConfiguration",
       "label": "Authentication credential",
       "tooltip": "Choose a reusable Twilio credential, or configure the one-time authentication below.",
-      "optional": true,
       "group": "authentication",
       "binding": {
         "name": "serviceAuthenticationConfiguration",
@@ -140,6 +139,31 @@
       },
       "type": "Configuration",
       "configurationTemplate": "io.camunda.connectors:twilio-authentication:1"
+    },
+    {
+      "id": "authenticationConfiguration",
+      "value": "=null",
+      "group": "authentication",
+      "binding": {
+        "name": "authenticationConfiguration",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden"
+    },
+    {
+      "id": "urlWhenCredentialBound",
+      "value": "=null",
+      "group": "authentication",
+      "binding": {
+        "name": "url",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden",
+      "condition": {
+        "property": "serviceAuthenticationConfiguration",
+        "isEmpty": false,
+        "type": "simple"
+      }
     },
     {
       "id": "authType",
@@ -895,7 +919,7 @@
       "id": "version",
       "label": "Version",
       "description": "Version of the element template",
-      "value": "9",
+      "value": "10",
       "group": "connector",
       "binding": {
         "key": "elementTemplateVersion",

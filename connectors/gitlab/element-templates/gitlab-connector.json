@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name": "GitLab Outbound Connector",
   "id": "io.camunda.connectors.GitLab.v1",
-  "version": 10,
+  "version": 11,
   "engines": {
     "camunda": "^8.11"
   },
@@ -76,7 +76,6 @@
       "id": "serviceAuthenticationConfiguration",
       "label": "Authentication credential",
       "tooltip": "Choose a reusable GitLab credential, or configure the one-time authentication below.",
-      "optional": true,
       "group": "endpoint",
       "binding": {
         "name": "serviceAuthenticationConfiguration",
@@ -84,6 +83,31 @@
       },
       "type": "Configuration",
       "configurationTemplate": "io.camunda.connectors:gitlab-authentication:1"
+    },
+    {
+      "id": "authenticationConfiguration",
+      "value": "=null",
+      "group": "endpoint",
+      "binding": {
+        "name": "authenticationConfiguration",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden"
+    },
+    {
+      "id": "urlWhenCredentialBound",
+      "value": "=null",
+      "group": "endpoint",
+      "binding": {
+        "name": "url",
+        "type": "zeebe:input"
+      },
+      "type": "Hidden",
+      "condition": {
+        "property": "serviceAuthenticationConfiguration",
+        "isEmpty": false,
+        "type": "simple"
+      }
     },
     {
       "type": "Hidden",
@@ -2166,7 +2190,7 @@
       "id": "version",
       "label": "Version",
       "description": "Version of the element template",
-      "value": "10",
+      "value": "11",
       "group": "connector",
       "binding": {
         "key": "elementTemplateVersion",

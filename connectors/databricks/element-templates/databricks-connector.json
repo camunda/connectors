@@ -2,7 +2,7 @@
   "$schema" : "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name" : "Databricks",
   "id" : "io.camunda.connectors.databricks.rest.v1",
-  "version" : 2,
+  "version" : 3,
   "description" : "Call the Databricks SQL Statement Execution, SQL Warehouses, Jobs, Model Serving, and Vector Search REST APIs from a BPMN process.",
   "keywords" : [
     "databricks",
@@ -103,7 +103,6 @@
       "id" : "serviceAuthenticationConfiguration",
       "label" : "Authentication credential",
       "tooltip" : "Choose a reusable Databricks credential, or configure the one-time authentication below.",
-      "optional" : true,
       "group" : "workspace",
       "binding" : {
         "name" : "serviceAuthenticationConfiguration",
@@ -111,6 +110,31 @@
       },
       "type" : "Configuration",
       "configurationTemplate" : "io.camunda.connectors:databricks-authentication:1"
+    },
+    {
+      "id" : "authenticationConfiguration",
+      "value" : "=null",
+      "group" : "workspace",
+      "binding" : {
+        "name" : "authenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "urlWhenCredentialBound",
+      "value" : "=null",
+      "group" : "workspace",
+      "binding" : {
+        "name" : "url",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden",
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      }
     },
     {
       "id" : "databricksHost",
@@ -1453,7 +1477,7 @@
     {
       "id" : "elementTemplateVersion",
       "label" : "Version",
-      "value" : "2",
+      "value" : "3",
       "binding" : {
         "key" : "elementTemplateVersion",
         "type" : "zeebe:taskHeader"
