@@ -164,7 +164,8 @@ document as its marker (`AgentDocumentMarker`, `{"type":"camunda.agenticai.docum
 in the data, and the agent documents hold the references ([ADR 022](../adr/022-stored-form-of-documents.md)). One walk
 writes the stored form, `DocumentMarkerCodec.mark`: the document handling of the instance (`TrackedDocumentHandling`)
 calls it once per item when it arrives, and it finds every document at any depth and also inside a typed record,
-whatever gateway tool handler manages the result. The same holds for the result of a runtime tool and for the content of
+whatever gateway tool handler manages the result. It finds the documents in the fields that Jackson writes: a document in
+a field that Jackson skips, such as one marked `@JsonIgnore`, is not found. The same holds for the result of a runtime tool and for the content of
 an event. `mark` ingests the documents in one step, `AgentDocument.ingest`, before it writes a marker: the step rejects a
 document that is not a Camunda document and gives the agent documents to register, with their origin. An incoming object
 whose `type` is reserved (`camunda.agenticai.documentMarker` or `camunda.agenticai.literal`) is wrapped in a literal
