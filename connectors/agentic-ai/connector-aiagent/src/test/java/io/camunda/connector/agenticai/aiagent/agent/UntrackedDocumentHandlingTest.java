@@ -23,8 +23,6 @@ import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
-import io.camunda.connector.api.document.DocumentReference;
-import io.camunda.connector.document.jackson.DocumentReferenceModel.ExternalDocumentReferenceModel;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
@@ -48,18 +46,6 @@ class UntrackedDocumentHandlingTest {
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
     handling =
         new UntrackedDocumentHandling(TestDocuments.documentMarkerCodec(), gatewayToolHandlers);
-  }
-
-  /** A document of the given reference, which is not a Camunda document. */
-  private static Document documentOf(DocumentReference reference) {
-    var document = mock(Document.class);
-    when(document.reference()).thenReturn(reference);
-    return document;
-  }
-
-  private static Document externalDocument() {
-    return documentOf(
-        new ExternalDocumentReferenceModel("https://example.com/report.pdf", "report"));
   }
 
   private void manageByAGatewayToolHandler(String toolName) {
@@ -209,7 +195,10 @@ class UntrackedDocumentHandlingTest {
         ToolCallResult.builder()
             .id("first")
             .name("MCP_server")
-            .content(List.of(Map.of("file", camundaDocument), Map.of("link", externalDocument())))
+            .content(
+                List.of(
+                    Map.of("file", camundaDocument),
+                    Map.of("link", TestDocuments.externalDocument())))
             .build();
     manageByAGatewayToolHandler("MCP_server");
 
@@ -229,7 +218,7 @@ class UntrackedDocumentHandlingTest {
         ToolCallResult.builder()
             .id("first")
             .name("MCP_server")
-            .content(Map.of("link", externalDocument()))
+            .content(Map.of("link", TestDocuments.externalDocument()))
             .build();
     manageByAGatewayToolHandler("MCP_server");
 
@@ -241,7 +230,7 @@ class UntrackedDocumentHandlingTest {
 
   @Test
   void aProcessResultOfNoGatewayToolPairsAnExternalReference() {
-    var external = externalDocument();
+    var external = TestDocuments.externalDocument();
     var result =
         ToolCallResult.builder()
             .id("first")
@@ -257,7 +246,7 @@ class UntrackedDocumentHandlingTest {
 
   @Test
   void aProcessResultWithoutANameIsNoGatewayToolResult() {
-    var external = externalDocument();
+    var external = TestDocuments.externalDocument();
     var result = ToolCallResult.builder().id("first").content(Map.of("link", external)).build();
 
     var arrived = handling.processToolCallEntry(result);

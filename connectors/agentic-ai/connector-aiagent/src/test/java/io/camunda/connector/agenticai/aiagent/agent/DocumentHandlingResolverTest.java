@@ -25,9 +25,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
-import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.error.ConnectorException;
-import io.camunda.connector.document.jackson.DocumentReferenceModel.ExternalDocumentReferenceModel;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -80,9 +78,7 @@ class DocumentHandlingResolverTest {
   @Test
   void theHandlingOfAnUntrackedInstanceKeepsOnlyTheCamundaDocumentsOfAGatewayToolResult() {
     final var document = TestDocuments.createDocument("report", "report.txt");
-    final var external = mock(Document.class);
-    when(external.reference())
-        .thenReturn(new ExternalDocumentReferenceModel("https://example.com/report.txt", "report"));
+    final var external = TestDocuments.externalDocument();
     final var result =
         ToolCallResult.builder()
             .id("call-1")

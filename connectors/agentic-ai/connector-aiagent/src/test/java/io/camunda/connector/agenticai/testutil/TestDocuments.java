@@ -35,6 +35,7 @@ import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentReferenceModel;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
+import io.camunda.connector.runtime.core.document.ExternalDocument;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -123,6 +124,11 @@ public final class TestDocuments {
                 .contentType("text/plain")
                 .fileName(fileName)
                 .build());
+  }
+
+  /** An external document, not a Camunda document. Its content loader returns no content. */
+  public static Document externalDocument() {
+    return new ExternalDocument("https://example.com/report.pdf", "report", url -> null);
   }
 
   /** The Camunda document reference of a new {@code text/plain} document in the in-memory store. */
