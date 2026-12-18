@@ -152,6 +152,6 @@ class McpSdkMcpClientDelegateSessionLossTest {
   }
 
   private static McpSchema.ListToolsResult noTools() {
-    return new McpSchema.ListToolsResult(Collections.emptyList(), null);
+    return McpSchema.ListToolsResult.builder(Collections.emptyList()).build();
   }
 }
