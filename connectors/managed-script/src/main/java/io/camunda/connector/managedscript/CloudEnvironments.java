@@ -32,6 +32,7 @@ final class CloudEnvironments implements AutoCloseable {
   private final ScriptResources resources = new ScriptResources(256);
   private final TenantLimiter tenants;
   private final Map<String, Entry> entries = new LinkedHashMap<>(CAPACITY, 0.75f, true);
+  private final LinkedHashMap<String, ExecutorReadiness.History> evicted = new LinkedHashMap<>();
 
   CloudEnvironments(
       Map<String, CloudProviderFactory> factories, ManagedCodeProperties properties, boolean saas) {
@@ -100,7 +101,7 @@ final class CloudEnvironments implements AutoCloseable {
       if (entries.size() >= CAPACITY) {
         var oldest =
             entries.entrySet().stream()
-                .filter(e -> e.getValue().users == 0)
+                .filter(e -> e.getValue().idle())
                 .findFirst()
                 .orElseThrow(() ->
                     ConnectorRetryException.builder()
@@ -109,9 +110,14 @@ final class CloudEnvironments implements AutoCloseable {
                         .message("All managed script execution environments are busy")
                         .backoffDuration(properties.provisioningRetryBackoff())
                         .build());
-        entries.remove(oldest.getKey()).close();
+        var removed = entries.remove(oldest.getKey());
+        removed.close();
+        evicted.put(oldest.getKey(), removed.history);
+        if (evicted.size() > 256) {
+          evicted.pollFirstEntry();
+        }
       }
-      entry = new Entry();
+      entry = new Entry(evicted.remove(key));
       entries.put(key, entry);
     }
     entry.users++;
@@ -122,13 +128,23 @@ final class CloudEnvironments implements AutoCloseable {
   public synchronized void close() {
     entries.values().forEach(Entry::close);
     entries.clear();
+    evicted.clear();
   }
 
   private final class Entry {
+    private final ExecutorReadiness.History history;
     private int users;
     private ManagedCodeProvider provider;
     private ExecutorReadiness readiness;
     private ManagedScriptJobHandler handler;
+
+    Entry(ExecutorReadiness.History previous) {
+      history = previous == null ? new ExecutorReadiness.History() : previous;
+    }
+
+    boolean idle() {
+      return users == 0 && (readiness == null || !readiness.provisioning());
+    }
 
     // Client construction can load workload identity. Do not block unrelated environments.
     synchronized ManagedScriptJobHandler handler(
@@ -167,7 +183,10 @@ final class CloudEnvironments implements AutoCloseable {
             new ExecutorReadiness(
                 provider,
                 properties.provisioningRetryBackoff(),
-                properties.grantPropagationWindow());
+                properties.grantPropagationWindow(),
+                System::nanoTime,
+                history,
+                properties.provisioningTimeout().multipliedBy(2));
         handler =
             new ManagedScriptJobHandler(
                 provider,

@@ -21,9 +21,12 @@ import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.outbound.JobContext;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.managedscript.api.CloudProviderFactory;
+import io.camunda.connector.managedscript.api.ScriptLanguage;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -69,7 +72,60 @@ class CloudEnvironmentsTest {
   }
 
   @Test
-  void reusesOnlyMatchingClientsAndPassesOnlyScriptInput() throws Exception {
+  void keepsProvisioningAfterJobTimeoutWhileOtherClientsAreEvicted() throws Exception {
+    stubScript();
+    var started = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    var slow =
+        new FakeProvider() {
+          @Override
+          public void ensureExecutors(ScriptLanguage language) {
+            started.countDown();
+            try {
+              release.await();
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+          }
+        };
+    var created = new ArrayList<FakeProvider>();
+    CloudProviderFactory factory =
+        (settings, region, config) -> {
+          var provider = created.isEmpty() ? slow : new FakeProvider();
+          created.add(provider);
+          return provider;
+        };
+    var shortWait =
+        new ManagedCodeProperties(
+            true, null, null, null, Duration.ofMillis(100), null, null, null, null);
+    var request =
+        ConnectorsObjectMapperSupplier.getCopy()
+            .readValue(
+                """
+                {"inline":{"authentication":"awsDefault","region":"us-east-1","deploymentNamePrefix":"test-","executionRoleArn":"role"}}
+                """,
+                ManagedScriptRequest.class);
+    try (var environments =
+        new CloudEnvironments(Map.of("managedScript.aws", factory), shortWait, false)) {
+      var outcome = environments.handle(client, "first", job, request);
+      assertThat(outcome)
+          .isInstanceOfSatisfying(
+              ManagedScriptJobHandler.Outcome.Failed.class,
+              failed -> assertThat(failed.code()).isEqualTo("PROVISIONING_PENDING"));
+      assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+      for (int i = 0; i < 32; i++) {
+        environments.handle(client, "other-" + i, job, request);
+      }
+      release.countDown();
+      assertThat(environments.handle(client, "first", job, request))
+          .isInstanceOf(ManagedScriptJobHandler.Outcome.Completed.class);
+      assertThat(slow.calls).hasSize(1);
+    } finally {
+      release.countDown();
+    }
+  }
+
+  private void stubScript() throws Exception {
     var metadata = mock(Resource.class);
     when(metadata.getResourceName()).thenReturn("sum.py");
     when(metadata.getTenantId()).thenReturn("tenant");
@@ -83,6 +139,11 @@ class CloudEnvironmentsTest {
             Map.of(
                 "linkedResources",
                 "[{\"resourceKey\":\"7\",\"resourceType\":\"ManagedScript\",\"linkName\":\"script\"}]"));
+  }
+
+  @Test
+  void reusesOnlyMatchingClientsAndPassesOnlyScriptInput() throws Exception {
+    stubScript();
     var prefixes = new ArrayList<String>();
     var regions = new ArrayList<String>();
     var providers = new ArrayList<FakeProvider>();
