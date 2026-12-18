@@ -181,6 +181,8 @@ limitations under the License.</license.inlineheader>
     <version.azure-identity>1.19.0</version.azure-identity>
     <version.azure-core>1.62.0</version.azure-core>
     <version.azure-cosmos>4.83.0</version.azure-cosmos>
+    <!-- keep at or above the version langchain4j-azure-ai-search depends on -->
+    <version.azure-search-documents>12.2.0</version.azure-search-documents>
 
     <version.bouncycastle>1.87</version.bouncycastle>
     <version.box-sdk>4.16.4</version.box-sdk>

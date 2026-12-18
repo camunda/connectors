@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.embeddingstore;
 
+import com.azure.core.credential.AzureKeyCredential;
 import com.azure.cosmos.models.CosmosVectorDataType;
 import com.azure.cosmos.models.CosmosVectorDistanceFunction;
 import com.azure.cosmos.models.CosmosVectorEmbedding;
@@ -21,7 +22,6 @@ import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.azure.cosmos.nosql.AzureCosmosDBSearchQueryType;
 import dev.langchain4j.store.embedding.azure.cosmos.nosql.AzureCosmosDbNoSqlEmbeddingStore;
-import dev.langchain4j.store.embedding.azure.search.AzureAiSearchEmbeddingStore;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.model.embedding.vector.store.AzureAiSearchVectorStore;
 import io.camunda.connector.model.embedding.vector.store.AzureAuthentication;
@@ -48,21 +48,28 @@ public class AzureVectorStoreFactory {
       EmbeddingModel model,
       VectorDatabaseConnectorOperation operation) {
     final var aiSearch = azureAiSearchVectorStore.aiSearch();
-    final var embeddingStoreBuilder =
-        AzureAiSearchEmbeddingStore.builder()
-            .endpoint(aiSearch.endpoint())
-            .indexName(aiSearch.indexName())
-            .dimensions(model.dimension())
-            .createOrUpdateIndex(operation instanceof EmbedDocumentOperation);
-
-    switch (aiSearch.authentication()) {
-      case AzureAuthentication.AzureApiKeyAuthentication apiKey ->
-          embeddingStoreBuilder.apiKey(apiKey.apiKey());
-      case AzureAuthentication.AzureClientCredentialsAuthentication auth ->
-          embeddingStoreBuilder.tokenCredential(buildClientSecretCredential(auth));
+    final var httpClient = ProxyUtil.createAzureHttpClient(proxyConfig).orElse(null);
+    final var embeddingStore =
+        switch (aiSearch.authentication()) {
+          case AzureAuthentication.AzureApiKeyAuthentication apiKey ->
+              new AzureAiSearchHttpClientEmbeddingStore(
+                  aiSearch.endpoint(),
+                  new AzureKeyCredential(apiKey.apiKey()),
+                  null,
+                  httpClient,
+                  aiSearch.indexName());
+          case AzureAuthentication.AzureClientCredentialsAuthentication auth ->
+              new AzureAiSearchHttpClientEmbeddingStore(
+                  aiSearch.endpoint(),
+                  null,
+                  buildClientSecretCredential(auth),
+                  httpClient,
+                  aiSearch.indexName());
+        };
+    if (operation instanceof EmbedDocumentOperation) {
+      embeddingStore.createOrUpdateIndex(model.dimension());
     }
-
-    return ClosableEmbeddingStore.wrap(embeddingStoreBuilder.build());
+    return ClosableEmbeddingStore.wrap(embeddingStore);
   }
 
   public ClosableEmbeddingStore<TextSegment> createCosmosDbNoSqlVectorStore(
@@ -118,7 +125,7 @@ public class AzureVectorStoreFactory {
     if (StringUtils.isNotBlank(auth.authorityHost())) {
       clientSecretCredentialBuilder.authorityHost(auth.authorityHost());
     }
-    ProxyUtil.createAzureTokenHttpClient(proxyConfig)
+    ProxyUtil.createAzureHttpClient(proxyConfig)
         .ifPresent(clientSecretCredentialBuilder::httpClient);
     return clientSecretCredentialBuilder.build();
   }
