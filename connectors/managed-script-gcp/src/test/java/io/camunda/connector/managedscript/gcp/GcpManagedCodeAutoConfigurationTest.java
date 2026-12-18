@@ -8,6 +8,7 @@ package io.camunda.connector.managedscript.gcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mockStatic;
 
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.IdTokenProvider;
@@ -23,6 +24,7 @@ import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -106,38 +108,65 @@ class GcpManagedCodeAutoConfigurationTest {
                 })
         .run(context -> {
           var factory = context.getBean(CloudProviderFactory.class);
-          var pem =
-              java.util.Base64.getEncoder()
-                  .encodeToString(
-                      ((ServiceAccountCredentials) serviceAccount()).getPrivateKey().getEncoded());
-          var json =
-              """
-              {"type":"service_account","client_id":"123","client_email":"%s","private_key_id":"key",
-               "private_key":"-----BEGIN PRIVATE KEY-----\\n%s\\n-----END PRIVATE KEY-----\\n",
-               "token_uri":"https://oauth2.googleapis.com/token"}
-              """
-                  .formatted(DEPLOYER_SA, pem);
-          var config =
-              new CloudProviderFactory.Configuration(
-                  "gcpKey",
-                  null,
-                  null,
-                  null,
-                  "camunda-p",
-                  json,
-                  FUNCTION_SA,
-                  BUILD_SA,
-                  null,
-                  null,
-                  null,
-                  null,
-                  null);
+          var config = keyConfiguration("\"token_uri\":\"https://oauth2.googleapis.com/token\"");
           try (var provider =
               (GcpCloudRunManagedCodeProvider)
                   factory.create(new ManagedCodeSettings("test-", null), "europe-west1", config)) {
             assertThat(provider.name()).isEqualTo("gcp");
           }
         });
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "https://example.invalid/token|googleapis.com",
+        "https://oauth2.googleapis.com/token|example.invalid"
+      })
+  void rejectsNonstandardKeysBeforeCreatingClients(String tokenUri, String universeDomain) {
+    configured.run(context -> {
+      var factory = context.getBean(CloudProviderFactory.class);
+      var config =
+          keyConfiguration(
+              "\"token_uri\":\"%s\",\"universe_domain\":\"%s\""
+                  .formatted(tokenUri, universeDomain));
+      try (var clients = mockStatic(GcpClients.class)) {
+        assertThatThrownBy(() ->
+                factory.create(new ManagedCodeSettings("test-", null), "europe-west1", config))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Use a standard Google service account key");
+        clients.verifyNoInteractions();
+      }
+    });
+  }
+
+  private static CloudProviderFactory.Configuration keyConfiguration(String endpoints) {
+    var pem =
+        java.util.Base64.getEncoder()
+            .encodeToString(
+                ((ServiceAccountCredentials) serviceAccount()).getPrivateKey().getEncoded());
+    var json =
+        """
+        {"type":"service_account","client_id":"123","client_email":"%s","private_key_id":"key",
+         "private_key":"-----BEGIN PRIVATE KEY-----\\n%s\\n-----END PRIVATE KEY-----\\n",
+         %s}
+        """
+            .formatted(DEPLOYER_SA, pem, endpoints);
+    return new CloudProviderFactory.Configuration(
+        "gcpKey",
+        null,
+        null,
+        null,
+        "camunda-p",
+        json,
+        FUNCTION_SA,
+        BUILD_SA,
+        null,
+        null,
+        null,
+        null,
+        null);
   }
 
   @Test
