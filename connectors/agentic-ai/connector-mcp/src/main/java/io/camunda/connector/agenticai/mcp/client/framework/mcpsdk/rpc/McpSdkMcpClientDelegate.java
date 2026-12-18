@@ -98,7 +98,10 @@ public class McpSdkMcpClientDelegate implements McpClientDelegate {
   /**
    * Runs the request on the client of the holder. When the server lost the session of the client
    * and the request failed, it runs once more on the new client that the holder then provides. The
-   * server rejected the request because of the lost session, so it did not run the request.
+   * server rejects the request that meets the lost session, so that request did not run. The holder
+   * tracks the lost session per client, not per request: a request that fails on the same client at
+   * the same time, for example because the restart closed its event stream, runs again too, and the
+   * server may have run it before.
    *
    * @param failed whether a result stands for a failed request, for a request that does not throw
    */

@@ -61,7 +61,7 @@ public final class McpSyncClientHolder implements AutoCloseable {
    * Whether the server lost the session of the given client, which the holder got from {@link
    * #get()}. A client that the holder has already replaced counts as lost.
    */
-  public synchronized boolean sessionLost(McpSyncClient client) {
+  synchronized boolean sessionLost(McpSyncClient client) {
     return !current.client.equals(client) || current.failed.get();
   }
 

@@ -73,6 +73,19 @@ class McpSyncClientHolderTest {
   }
 
   @Test
+  void reportsTheSessionOfAReplacedClientAsLost() {
+    final var first = holder.get();
+    assertThat(holder.sessionLost(first)).isFalse();
+
+    failureCallbacks.getFirst().run();
+    assertThat(holder.sessionLost(first)).isTrue();
+
+    final var second = holder.get();
+    assertThat(holder.sessionLost(first)).isTrue();
+    assertThat(holder.sessionLost(second)).isFalse();
+  }
+
+  @Test
   void closesTheCurrentClient() {
     holder.get();
     failureCallbacks.getFirst().run();
