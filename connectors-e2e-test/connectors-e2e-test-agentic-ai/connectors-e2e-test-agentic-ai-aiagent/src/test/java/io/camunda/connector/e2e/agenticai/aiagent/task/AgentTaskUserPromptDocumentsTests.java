@@ -21,6 +21,7 @@ import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.FI
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.GET_CALL_ID;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.finalTurn;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.getDocumentTurn;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.DOCUMENT_CONTENT_PREAMBLE;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentContentBlockJson;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentContentUserMessage;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentHandlePart;
@@ -46,6 +47,9 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 @SlowTest
 public class AgentTaskUserPromptDocumentsTests extends BaseAgentTaskTest {
+
+  private static final String UNREADABLE_SENTENCE =
+      "The model provider cannot read the content of this document (content type application/zip).";
 
   @Test
   void handlesMultipleDocuments() throws Exception {
@@ -262,17 +266,64 @@ public class AgentTaskUserPromptDocumentsTests extends BaseAgentTaskTest {
   }
 
   /**
-   * Without a user prompt delivery the content of every prompt document goes out with the prompt,
-   * so a document of a type the model provider cannot read fails the model call and raises an
-   * incident.
+   * Without a user prompt delivery the content of every prompt document goes out with the prompt.
+   * The model provider cannot read a document of the type {@code application/zip}: the agent sends
+   * the handle of the document and a note in place of its content, and continues. The note is not
+   * stored, so the document is not marked unavailable.
    */
   @Test
-  void raisesIncidentWhenDocumentTypeIsNotSupportedWithoutADelivery() throws Exception {
+  void continuesWithANoteWhenTheModelProviderCannotReadTheDocumentType() throws Exception {
+    final var initialUserPrompt = "Summarize the following document";
+    final var responseText = "I cannot read the document.";
+
+    OpenAiCompletionsChatModelStubs.stubConversation(Turn.text(responseText, 10, 20));
+    enqueueUserFeedback(userSatisfiedFeedback());
+
     final var zeebeTest =
-        awaitActiveIncidents(
+        awaitProcessCompletion(
             createProcessInstance(
                 elementTemplate ->
                     elementTemplate.withoutProperty("data.documents.userPromptDelivery"),
+                Map.of(
+                    "userPrompt",
+                    initialUserPrompt,
+                    "downloadUrls",
+                    List.of(wireMock.getHttpBaseUrl() + "/unsupported.zip"))));
+
+    final var recorded = OpenAiCompletionsRecordedConversation.recorded();
+    assertNoDocumentInternalsInLlmRequests(recorded.providerNeutralRequests());
+    assertThat(recorded.modelCallCount()).isEqualTo(1);
+    final var parts = recorded.lastRequest().messages().get(1).contentParts();
+    assertThat(parts).as("prompt text + handle + note").hasSize(3);
+    assertThat(parts.get(0).path("text").asText()).isEqualTo(initialUserPrompt);
+    assertDocumentHandlePart(parts.get(1), "unsupported.zip");
+    assertThat(parts.get(2).path("type").asText()).isEqualTo("text");
+    assertThat(parts.get(2).path("text").asText()).isEqualTo(UNREADABLE_SENTENCE);
+
+    assertAgentResponse(
+        zeebeTest,
+        agentResponse ->
+            AgentResponseAssert.assertThat(agentResponse)
+                .isReady()
+                .hasResponseText(responseText)
+                .hasOnlyAgentDocumentSatisfying(document ->
+                    assertThat(document.unavailable())
+                        .as("the agent document in agent.context is not marked")
+                        .isFalse()));
+  }
+
+  /**
+   * Without document references the agent does not track its documents and the model gets the
+   * content of every document. A document of a type that the model provider cannot read fails the
+   * model call and raises an incident.
+   */
+  @Test
+  void raisesIncidentWhenTheModelProviderCannotReadTheDocumentTypeWithoutDocumentReferences()
+      throws Exception {
+    final var zeebeTest =
+        awaitActiveIncidents(
+            createProcessInstance(
+                DocumentSetup.REFERENCES_OFF,
                 Map.of(
                     "userPrompt",
                     "Summarize the following document",
@@ -286,5 +337,64 @@ public class AgentTaskUserPromptDocumentsTests extends BaseAgentTaskTest {
           assertThat(incident.getErrorMessage())
               .startsWith("Unsupported content type 'application/zip' for document with reference");
         });
+  }
+
+  /**
+   * The model loads a prompt document of a type that the model provider cannot read with {@code
+   * c8__load_document}. The result says that the content follows, and the message after it holds
+   * the handle and a note in place of the content. The agent calls the model again and continues.
+   */
+  @Test
+  void continuesWithANoteWhenTheModelLoadsADocumentOfATypeTheProviderCannotRead() throws Exception {
+    final var initialUserPrompt = "Summarize the following document";
+
+    OpenAiCompletionsChatModelStubs.stubConversation(getDocumentTurn(), finalTurn());
+    enqueueUserFeedback(userSatisfiedFeedback());
+
+    final var zeebeTest =
+        awaitProcessCompletion(
+            createProcessInstance(
+                Map.of(
+                    "userPrompt",
+                    initialUserPrompt,
+                    "downloadUrls",
+                    List.of(wireMock.getHttpBaseUrl() + "/unsupported.zip"))));
+
+    final var recorded = OpenAiCompletionsRecordedConversation.recorded();
+    assertNoDocumentInternalsInLlmRequests(recorded.providerNeutralRequests());
+    assertThat(recorded.modelCallCount()).isEqualTo(2);
+
+    // the first request: the prompt and the handle of the document
+    final var firstMessages = recorded.requests().get(0).messages();
+    assertThat(firstMessages).extracting(m -> m.role()).containsExactly("system", "user");
+    final var promptParts = firstMessages.get(1).contentParts();
+    assertThat(promptParts).as("prompt text + handle").hasSize(2);
+    final var handle = assertDocumentHandlePart(promptParts.get(1), "unsupported.zip");
+
+    // the second request: the call, its result and the note in place of the content
+    final var secondMessages = recorded.requests().get(1).messages();
+    assertThat(secondMessages)
+        .extracting(m -> m.role())
+        .containsExactly("system", "user", "assistant", "tool", "user");
+    assertThat(secondMessages.get(3).toolCallId()).isEqualTo(GET_CALL_ID);
+    assertThat(secondMessages.get(3).content())
+        .isEqualTo("The content of the document follows.\n" + handle.text());
+    final var derivedParts = secondMessages.get(4).contentParts();
+    assertThat(derivedParts).as("preamble + handle + note").hasSize(3);
+    assertThat(derivedParts.get(0).path("text").asText()).isEqualTo(DOCUMENT_CONTENT_PREAMBLE);
+    assertThat(derivedParts.get(1).path("text").asText()).isEqualTo(handle.text());
+    assertThat(derivedParts.get(2).path("type").asText()).isEqualTo("text");
+    assertThat(derivedParts.get(2).path("text").asText()).isEqualTo(UNREADABLE_SENTENCE);
+
+    assertAgentResponse(
+        zeebeTest,
+        agentResponse ->
+            AgentResponseAssert.assertThat(agentResponse)
+                .isReady()
+                .hasResponseText(FINAL_TEXT)
+                .hasOnlyAgentDocumentSatisfying(document ->
+                    assertThat(document.unavailable())
+                        .as("the agent document in agent.context is not marked")
+                        .isFalse()));
   }
 }

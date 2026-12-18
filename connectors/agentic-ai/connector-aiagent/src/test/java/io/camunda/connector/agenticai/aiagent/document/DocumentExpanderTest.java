@@ -37,10 +37,14 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.api.document.DocumentFactory;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class DocumentExpanderTest {
@@ -77,7 +81,8 @@ class DocumentExpanderTest {
   }
 
   private List<Message> expand(AgentDocuments documents, Message... messages) {
-    return expander.expandMessages(List.of(messages), documents, TestDocuments.documentFactory());
+    return expander.expandMessages(
+        List.of(messages), documents, TestDocuments.documentFactory(), Set.of());
   }
 
   private static String json(Object value) {
@@ -333,7 +338,8 @@ class DocumentExpanderTest {
         expander.expand(
             snapshot,
             AgentContext.empty().withDocuments(documentsOf(document)),
-            TestDocuments.documentFactory());
+            TestDocuments.documentFactory(),
+            Set.of());
 
     assertThat(((UserMessage) expanded.messages().getFirst()).content())
         .containsExactly(textContent(TestDocuments.handleText(document)));
@@ -365,7 +371,8 @@ class DocumentExpanderTest {
                         List.of(textContent("see"), marker(document, DocumentDelivery.CONTENT)))
                     .build()),
             unavailable(documentsOf(document), document),
-            documentFactory);
+            documentFactory,
+            Set.of());
 
     assertThat(((UserMessage) expanded.getFirst()).content())
         .containsExactly(
@@ -419,6 +426,108 @@ class DocumentExpanderTest {
     assertDocumentOf(derived.get(4), present);
   }
 
+  private static final String UNREADABLE_NOTE_PREFIX =
+      "The model provider cannot read the content of this document";
+
+  private static Document createDocument(@Nullable String contentType) {
+    final var request = DocumentCreationRequest.from("PK".getBytes(StandardCharsets.UTF_8));
+    if (contentType != null) {
+      request.contentType(contentType);
+    }
+    return TestDocuments.documentFactory().create(request.fileName("archive").build());
+  }
+
+  @Test
+  void aUserPromptDocumentTheProviderCannotReadHasTheNoteWithItsContentTypeAfterItsHandle() {
+    final var document = createDocument("application/zip");
+    final var documentFactory = untouchedDocumentFactory();
+
+    final var expanded =
+        expander.expandMessages(
+            List.of(
+                UserMessage.builder()
+                    .content(
+                        List.of(textContent("see"), marker(document, DocumentDelivery.CONTENT)))
+                    .build()),
+            documentsOf(document),
+            documentFactory,
+            Set.of(AgentDocumentId.of(document)));
+
+    assertThat(((UserMessage) expanded.getFirst()).content())
+        .containsExactly(
+            textContent("see"),
+            textContent(TestDocuments.handleText(document)),
+            textContent(UNREADABLE_NOTE_PREFIX + " (content type application/zip)."));
+    verifyNoInteractions(documentFactory);
+  }
+
+  @Test
+  void aLoadedDocumentTheProviderCannotReadHasTheNoteAfterItsHandleInTheDerivedMessage() {
+    final var unreadable = createDocument("application/zip");
+    final var present = TestDocuments.createDocument("present", "present.txt");
+    final var results =
+        resultMessage(
+            result(
+                "c1",
+                marker(unreadable, DocumentDelivery.CONTENT),
+                marker(present, DocumentDelivery.CONTENT)));
+
+    final var expanded =
+        expander.expandMessages(
+            List.of(results),
+            documentsOf(unreadable, present),
+            TestDocuments.documentFactory(),
+            Set.of(AgentDocumentId.of(unreadable)));
+
+    final var derived = ((UserMessage) expanded.get(1)).content();
+    assertThat(derived).hasSize(5);
+    assertThat(derived.get(0)).isEqualTo(textContent(DERIVED_CONTENT_PREAMBLE));
+    assertThat(derived.get(1)).isEqualTo(textContent(TestDocuments.handleText(unreadable)));
+    assertThat(derived.get(2))
+        .isEqualTo(textContent(UNREADABLE_NOTE_PREFIX + " (content type application/zip)."));
+    assertThat(derived.get(3)).isEqualTo(textContent(TestDocuments.handleText(present)));
+    assertDocumentOf(derived.get(4), present);
+  }
+
+  @Test
+  void aDocumentWithoutContentTypeTheProviderCannotReadHasTheNoteWithoutContentType() {
+    final var document = createDocument(null);
+
+    final var expanded =
+        expander.expandMessages(
+            List.of(
+                UserMessage.builder()
+                    .content(List.of(marker(document, DocumentDelivery.CONTENT)))
+                    .build()),
+            documentsOf(document),
+            untouchedDocumentFactory(),
+            Set.of(AgentDocumentId.of(document)));
+
+    assertThat(((UserMessage) expanded.getFirst()).content())
+        .containsExactly(
+            textContent(TestDocuments.handleText(document)),
+            textContent(UNREADABLE_NOTE_PREFIX + " (no content type)."));
+  }
+
+  @Test
+  void aDocumentThatIsUnavailableAndUnreadableHasTheUnavailableSentence() {
+    final var document = createDocument("application/zip");
+
+    final var expanded =
+        expander.expandMessages(
+            List.of(
+                UserMessage.builder()
+                    .content(List.of(marker(document, DocumentDelivery.CONTENT)))
+                    .build()),
+            unavailable(documentsOf(document), document),
+            untouchedDocumentFactory(),
+            Set.of(AgentDocumentId.of(document)));
+
+    assertThat(((UserMessage) expanded.getFirst()).content())
+        .containsExactly(
+            textContent(TestDocuments.handleText(document)), textContent(UNAVAILABLE_SENTENCE));
+  }
+
   @Test
   void theExpansionIsPureAndTheSameInputsGiveEqualOutput() {
     final var missing = TestDocuments.createDocument("missing", "missing.txt");
@@ -434,8 +543,10 @@ class DocumentExpanderTest {
                 .build(),
             resultMessage(result("c1", marker(present, DocumentDelivery.CONTENT))));
 
-    final var first = expander.expandMessages(messages, documents, TestDocuments.documentFactory());
-    final var again = expander.expandMessages(messages, documents, TestDocuments.documentFactory());
+    final var first =
+        expander.expandMessages(messages, documents, TestDocuments.documentFactory(), Set.of());
+    final var again =
+        expander.expandMessages(messages, documents, TestDocuments.documentFactory(), Set.of());
 
     assertThat(again).isEqualTo(first);
     assertThat(((UserMessage) first.getFirst()).content())
@@ -457,7 +568,8 @@ class DocumentExpanderTest {
                     .content(List.of(marker(document, DocumentDelivery.CONTENT)))
                     .build()),
             documentsOf(document),
-            documentFactory);
+            documentFactory,
+            Set.of());
 
     final var content = ((UserMessage) expanded.getFirst()).content().get(1);
     assertThat(content)

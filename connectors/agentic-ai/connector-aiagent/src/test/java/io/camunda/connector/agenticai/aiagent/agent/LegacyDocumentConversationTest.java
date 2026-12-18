@@ -52,6 +52,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -257,7 +258,8 @@ class LegacyDocumentConversationTest {
             .forModel(
                 conversation.window(100),
                 conversation.persistedContext(),
-                TestDocuments.documentFactory())
+                TestDocuments.documentFactory(),
+                Set.of())
             .messages();
 
     // no tag is inserted or rewritten: the window holds the stored messages and the new input as
@@ -304,7 +306,8 @@ class LegacyDocumentConversationTest {
             .forModel(
                 conversation.window(100),
                 conversation.persistedContext(),
-                TestDocuments.documentFactory())
+                TestDocuments.documentFactory(),
+                Set.of())
             .messages();
 
     final var toolResult =
