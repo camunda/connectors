@@ -29,7 +29,7 @@ So the walk stays, and the question is who owns it. The hook has three problems:
   calls it.
 * `GatewayToolHandler` becomes an official extension point, and the hook would keep a legacy mode in it with no end date.
 * It adds little. The traversal that the agent uses for an instance with the feature (`DocumentMarkerCodec`) finds
-  every document that the connectors object mapper writes, also inside typed records. The MCP and A2A overrides differ
+  every document at any depth, also inside typed records. The MCP and A2A overrides differ
   only in that they leave out the documents nested in MCP object content and in A2A data parts, which was incidental, not
   a safety decision.
 
@@ -64,8 +64,8 @@ code to the legacy path, and a Self-Managed installation does not report.
 routed results to it are removed. The document handling of an instance without the feature finds the documents of a
 process tool result, a runtime tool result and an event with `DocumentMarkerCodec`, in the same traversal that writes the
 stored form for an instance with the feature (`mark`): at any depth, also inside a typed record, in order of appearance,
-of every kind. The handler sets the content of a result with `transformToolCallResults`, and every `Document` that the
-connectors object mapper writes for it is found. A document that occurs more than once in a result counts once.
+of every kind. The handler sets the content of a result with `transformToolCallResults`, and every `Document` in it is
+found. A document that occurs more than once in a result counts once.
 
 ### Camunda documents only for the result of a gateway tool
 
