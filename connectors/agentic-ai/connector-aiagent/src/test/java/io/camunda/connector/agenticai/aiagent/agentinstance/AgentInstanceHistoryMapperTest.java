@@ -55,6 +55,7 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -1339,7 +1340,8 @@ class AgentInstanceHistoryMapperTest {
                   .expand(
                       new ConversationSnapshot(stored.messages(), List.of()),
                       stored.agentContext(),
-                      TestDocuments.documentFactory())
+                      TestDocuments.documentFactory(),
+                      Set.of())
                   .messages()
                   .getFirst();
       assertThat(modelFacing.results().getFirst().content())
