@@ -1,30 +1,68 @@
 ---
 # Keycloak for the C8SM Connectors preview environment.
-#
-# Preview-only throwaway credentials (fixed).
-apiVersion: v1
-kind: Secret
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
 metadata:
   name: {{ .Release.Name }}-kc-db
   namespace: keycloak-operator
   labels: {{ include "commonLabels" $ | nindent 4 }}
   annotations: {{ include "commonAnnotations" $ | nindent 4 }}
-type: kubernetes.io/basic-auth
-stringData:
-  username: keycloak
-  password: keycloak
+spec:
+  length: 32
+  symbols: 0
 ---
-apiVersion: v1
-kind: Secret
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ .Release.Name }}-kc-db
+  namespace: keycloak-operator
+  labels: {{ include "commonLabels" $ | nindent 4 }}
+  annotations: {{ include "commonAnnotations" $ | nindent 4 }}
+spec:
+  refreshPolicy: CreatedOnce
+
+  target:
+    name: {{ .Release.Name }}-kc-db
+    template:
+      type: kubernetes.io/basic-auth
+      data:
+        username: keycloak
+        password: "{{ "{{ .password }}" }}"
+
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: Password
+        name: {{ .Release.Name }}-kc-db
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
   name: {{ .Release.Name }}-kc-admin
   namespace: keycloak-operator
   labels: {{ include "commonLabels" $ | nindent 4 }}
   annotations: {{ include "commonAnnotations" $ | nindent 4 }}
-type: kubernetes.io/basic-auth
-stringData:
-  username: admin
-  password: admin
+spec:
+  refreshPolicy: CreatedOnce
+
+  secretStoreRef:
+    name: connectors-vault-backend
+    kind: ClusterSecretStore
+
+  target:
+    name: {{ .Release.Name }}-kc-admin
+    template:
+      type: kubernetes.io/basic-auth
+      data:
+        username: admin
+        password: "{{ "{{ .password }}" }}"
+
+  data:
+  - secretKey: password
+    remoteRef:
+      key: secret/data/products/connectors/ci/preview-environments
+      property: KEYCLOAK_ADMIN_PASSWORD
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
