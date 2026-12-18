@@ -67,6 +67,7 @@ import io.camunda.connector.managedscript.api.ScriptLanguage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -916,7 +917,8 @@ class GcpCloudRunManagedCodeProviderTest {
   private GcpCloudRunManagedCodeProvider provider(Duration activationTimeout) {
     return new GcpCloudRunManagedCodeProvider(
         functions,
-        GcpClients.http(),
+        // Avoid flaky cleartext HTTP/2 upgrades against WireMock (#11539).
+        HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(),
         idTokenProvider,
         new ObjectMapper(),
         PREFIX,
