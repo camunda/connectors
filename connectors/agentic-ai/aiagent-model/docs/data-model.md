@@ -13,7 +13,7 @@ features of its execution when its context is created at its first job (`AgentIn
 `AgentExecutionContext.newInstanceFeatures()`). The v2 connectors give `runtimeTools`, and `documents` when the element has `data.documents.references` set to `true`, which the v2 templates do in a hidden property. The
 deprecated v1 connectors give no feature. The features are `runtimeTools` (`AgentFeatures.RUNTIME_TOOLS`, the runtime tool
 facility) and `documents` (`AgentFeatures.DOCUMENTS`, the agent documents); a feature is read with
-`AgentContext.supports(String)`, and whether the instance tracks its documents with `AgentContext.tracksDocuments()`.
+`AgentContext.supports(String)`, and `supports(AgentFeatures.DOCUMENTS)` tells whether the instance tracks its documents.
 A context that exists without `features` belongs to an instance created before the features, or by a v1 connector, and
 never gets features added later, so its behavior stays as it was created. The reasons are in [ADR 016](../../docs/adr/016-runtime-tools.md)
 and [ADR 018](../../docs/adr/018-document-flow.md); in short, an instance without
@@ -64,8 +64,8 @@ of a document is an `AgentDocumentId` (`aiagent.model.document`, persisted as a 
 connector runtime rejects (see the schema versions under
 [ToolCallResultContent](#toolcallresultcontent-persisted-tool-call-result-content)).
 
-**Document handling.** `AgentContext.tracksDocuments()` tells whether the agent instance tracks its documents. It
-is derived from the `documents` feature and not persisted. The request handler resolves the `DocumentHandling` of the
+**Document handling.** The `documents` feature (`AgentContext.supports(AgentFeatures.DOCUMENTS)`) tells whether the
+agent instance tracks its documents. The request handler resolves the `DocumentHandling` of the
 instance once per job (`DocumentHandlingResolver.resolve` in `connector-aiagent`). The handling checks the tools offered
 in the job: an instance that does not track its documents takes no document, so the job fails for an offered tool with
 a document parameter. The composer, the local tool call executor, the input of the tool call results, the expansion
