@@ -6,6 +6,11 @@
  */
 package io.camunda.connector.managedscript;
 
+import static io.camunda.connector.managedscript.api.CloudProviderFactory.DEFAULT_LOG_RETENTION_DAYS;
+import static io.camunda.connector.managedscript.api.CloudProviderFactory.DEFAULT_MAX_INSTANCE_COUNT;
+import static io.camunda.connector.managedscript.api.CloudProviderFactory.DEFAULT_MEMORY_MB;
+import static java.util.Objects.requireNonNullElse;
+
 import io.camunda.connector.api.annotation.Configuration;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
@@ -149,6 +154,32 @@ public record ExecutionConfiguration(
                     property = "cloudAuthentication",
                     oneOf = {"gcpKey", "gcpDefault"}))
         Integer maxInstanceCount) {
+
+  // Client and deployment keys must describe the effective settings, not hidden Modeler fields.
+  public ExecutionConfiguration {
+    boolean aws = "awsKeys".equals(authentication) || "awsDefault".equals(authentication);
+    memoryMb = requireNonNullElse(memoryMb, DEFAULT_MEMORY_MB);
+    if (!"awsKeys".equals(authentication)) {
+      accessKeyId = null;
+      secretAccessKey = null;
+    }
+    executionRoleArn = aws ? normalized(executionRoleArn) : null;
+    logRetentionDays =
+        aws ? requireNonNullElse(logRetentionDays, DEFAULT_LOG_RETENTION_DAYS) : null;
+    reservedConcurrency = aws ? reservedConcurrency : null;
+    projectId = aws ? null : normalized(projectId);
+    functionServiceAccount = aws ? null : normalized(functionServiceAccount);
+    buildServiceAccount = aws ? null : normalized(buildServiceAccount);
+    deployerServiceAccount =
+        "gcpDefault".equals(authentication) ? normalized(deployerServiceAccount) : null;
+    serviceAccountKey = "gcpKey".equals(authentication) ? serviceAccountKey : null;
+    maxInstanceCount =
+        aws ? null : requireNonNullElse(maxInstanceCount, DEFAULT_MAX_INSTANCE_COUNT);
+  }
+
+  private static String normalized(String value) {
+    return value == null || value.isBlank() ? null : value.strip();
+  }
 
   String provider(boolean saas) {
     require(authentication, "authentication");

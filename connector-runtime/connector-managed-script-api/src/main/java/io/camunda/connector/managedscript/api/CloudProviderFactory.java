@@ -21,6 +21,10 @@ import java.io.IOException;
 /** Creates a provider for one execution environment, not for the whole runtime. */
 @FunctionalInterface
 public interface CloudProviderFactory {
+  int DEFAULT_MEMORY_MB = 512;
+  int DEFAULT_LOG_RETENTION_DAYS = 30;
+  int DEFAULT_MAX_INSTANCE_COUNT = 1000;
+
   ManagedCodeProvider create(
       ManagedCodeSettings settings, String region, Configuration configuration) throws IOException;
 

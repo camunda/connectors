@@ -52,6 +52,7 @@ final class ExecutorReadiness implements AutoCloseable {
   static final class History {
     private Long firstAttemptNanos;
     private final Map<ScriptLanguage, Long> failingSince = new EnumMap<>(ScriptLanguage.class);
+    private final Map<ScriptLanguage, Long> throttledSince = new EnumMap<>(ScriptLanguage.class);
   }
 
   private final History history;
@@ -170,6 +171,15 @@ final class ExecutorReadiness implements AutoCloseable {
 
   synchronized boolean provisioning() {
     return languages.values().stream().anyMatch(a -> a.ready != null && !a.ready.isDone());
+  }
+
+  synchronized void clearThrottle(ScriptLanguage language) {
+    history.throttledSince.remove(language);
+  }
+
+  synchronized boolean throttlingLasts(ScriptLanguage language, Duration limit) {
+    long now = nanoTime.getAsLong();
+    return now - history.throttledSince.computeIfAbsent(language, ignored -> now) > limit.toNanos();
   }
 
   /** Completes the attempts that are still running, so that no job waits for them. */

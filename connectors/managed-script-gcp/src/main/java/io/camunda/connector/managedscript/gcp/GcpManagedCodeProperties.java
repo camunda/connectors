@@ -6,6 +6,9 @@
  */
 package io.camunda.connector.managedscript.gcp;
 
+import static io.camunda.connector.managedscript.api.CloudProviderFactory.DEFAULT_MAX_INSTANCE_COUNT;
+import static io.camunda.connector.managedscript.api.CloudProviderFactory.DEFAULT_MEMORY_MB;
+
 import java.util.regex.Pattern;
 
 /**
@@ -35,10 +38,8 @@ public record GcpManagedCodeProperties(
     Integer memoryMb,
     Integer maxInstanceCount) {
 
-  private static final int DEFAULT_MEMORY_MB = 512;
   private static final int MIN_MEMORY_MB = 128;
   private static final int MAX_MEMORY_MB = 32 * 1024;
-  private static final int DEFAULT_MAX_INSTANCE_COUNT = 1000;
   private static final long MIB = 1024L * 1024;
 
   /** What the Cloud Functions API may answer for a memory: a quantity with a binary or SI unit. */

@@ -6,6 +6,9 @@
  */
 package io.camunda.connector.managedscript.aws;
 
+import static io.camunda.connector.managedscript.api.CloudProviderFactory.DEFAULT_LOG_RETENTION_DAYS;
+import static io.camunda.connector.managedscript.api.CloudProviderFactory.DEFAULT_MEMORY_MB;
+
 import java.util.Set;
 
 /**
@@ -29,10 +32,8 @@ public record AwsManagedCodeProperties(
     Integer logRetentionDays,
     Integer reservedConcurrency) {
 
-  private static final int DEFAULT_MEMORY_MB = 512;
   private static final int MIN_MEMORY_MB = 128;
   private static final int MAX_MEMORY_MB = 10_240;
-  private static final int DEFAULT_LOG_RETENTION_DAYS = 30;
 
   /** The values {@code PutRetentionPolicy} accepts. */
   private static final Set<Integer> LOG_RETENTION_DAYS =

@@ -21,6 +21,8 @@ import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.outbound.JobContext;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.managedscript.api.CloudProviderFactory;
+import io.camunda.connector.managedscript.api.ErrorCode;
+import io.camunda.connector.managedscript.api.ExecutionResponse;
 import io.camunda.connector.managedscript.api.ScriptLanguage;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -28,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -139,6 +142,89 @@ class CloudEnvironmentsTest {
             Map.of(
                 "linkedResources",
                 "[{\"resourceKey\":\"7\",\"resourceType\":\"ManagedScript\",\"linkName\":\"script\"}]"));
+  }
+
+  @Test
+  void consumesARetryForPersistentInvocationThrottlingAcrossEviction() throws Exception {
+    stubScript();
+    when(job.getRetries()).thenReturn(3);
+    var clock = new AtomicLong();
+    var throttled = ExecutionResponse.failed(ErrorCode.PLATFORM_THROTTLED, "busy");
+    CloudProviderFactory factory =
+        (settings, region, config) -> new FakeProvider().respond(throttled);
+    var request =
+        ConnectorsObjectMapperSupplier.getCopy()
+            .readValue(
+                """
+                {"inline":{"authentication":"awsDefault","region":"us-east-1","deploymentNamePrefix":"test-","executionRoleArn":"role"}}
+                """,
+                ManagedScriptRequest.class);
+    try (var environments =
+        new CloudEnvironments(
+            Map.of("managedScript.aws", factory), properties, false, clock::get)) {
+      for (int i = 0; i < 33; i++) {
+        var result =
+            (ManagedScriptJobHandler.Outcome.Failed)
+                environments.handle(client, "cluster-" + i, job, request);
+        assertThat(result.retries()).isEqualTo(3);
+      }
+      clock.addAndGet(properties.provisioningTimeout().multipliedBy(2).toNanos() + 1);
+      var retry =
+          (ManagedScriptJobHandler.Outcome.Failed)
+              environments.handle(client, "cluster-0", job, request);
+      assertThat(retry.code()).isEqualTo("PLATFORM_THROTTLED");
+      assertThat(retry.retries()).isNull();
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"awsDefault", "gcpDefault"})
+  void equivalentSettingsReuseTheSameExecutor(String authentication) throws Exception {
+    stubScript();
+    var prefixes = new ArrayList<String>();
+    CloudProviderFactory factory =
+        (settings, region, config) -> {
+          prefixes.add(settings.deploymentNamePrefix());
+          return new FakeProvider();
+        };
+    var mapper = ConnectorsObjectMapperSupplier.getCopy();
+    var settings =
+        mapper
+            .createObjectNode()
+            .put("authentication", authentication)
+            .put("deploymentNamePrefix", "test-")
+            .put("region", "us-east-1");
+    if ("awsDefault".equals(authentication)) {
+      settings.put("executionRoleArn", "role");
+    } else {
+      settings
+          .put("projectId", "project")
+          .put("functionServiceAccount", "function")
+          .put("buildServiceAccount", "build");
+    }
+    try (var environments =
+        new CloudEnvironments(
+            Map.of("managedScript.aws", factory, "managedScript.gcp", factory),
+            properties,
+            false)) {
+      var input = mapper.createObjectNode();
+      input.set("inline", settings);
+      environments.handle(
+          client, "cluster", job, mapper.treeToValue(input, ManagedScriptRequest.class));
+      settings
+          .put("memoryMb", 512)
+          .put("executionRoleArn", "role")
+          .put("projectId", "project")
+          .put("logRetentionDays", 30)
+          .put("maxInstanceCount", 1000);
+      environments.handle(
+          client, "cluster", job, mapper.treeToValue(input, ManagedScriptRequest.class));
+      assertThat(prefixes).hasSize(1);
+      settings.put("memoryMb", 1024);
+      environments.handle(
+          client, "cluster", job, mapper.treeToValue(input, ManagedScriptRequest.class));
+      assertThat(prefixes).hasSize(2).doesNotHaveDuplicates();
+    }
   }
 
   @Test

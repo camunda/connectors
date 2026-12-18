@@ -25,7 +25,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -72,9 +71,6 @@ final class ManagedScriptJobHandler {
   private final Duration executionTimeout;
   private final Duration retryBackoff;
   private final TenantLimiter tenants;
-
-  /** Since when the executor of each language has been throttled, without a call in between. */
-  private final Map<ScriptLanguage, Long> throttledSinceNanos = new ConcurrentHashMap<>();
 
   ManagedScriptJobHandler(
       ManagedCodeProvider provider,
@@ -217,11 +213,11 @@ final class ManagedScriptJobHandler {
     try {
       response = provider.execute(language, request);
     } catch (RuntimeException e) {
-      throttledSinceNanos.remove(language);
+      readiness.clearThrottle(language);
       throw e;
     }
     if (!isThrottled(response)) {
-      throttledSinceNanos.remove(language);
+      readiness.clearThrottle(language);
     }
     return response;
   }
@@ -295,21 +291,10 @@ final class ManagedScriptJobHandler {
           null,
           language);
     }
-    if (throttled && !throttlingLasts(language)) {
+    if (throttled && !readiness.throttlingLasts(language, provisioningTimeout.multipliedBy(2))) {
       return failed(job, code.get(), error.message(), null, language, Retries.UNCHANGED);
     }
     return failed(job, code.get(), error.message(), error.stackTrace(), language);
-  }
-
-  /**
-   * Whether the executor of the language has been throttled for longer than twice the provisioning
-   * timeout, with no call answered otherwise in between. A cap reached under a burst frees up as
-   * scripts end; one reached for that long is too low for the load.
-   */
-  private boolean throttlingLasts(ScriptLanguage language) {
-    final long now = System.nanoTime();
-    final long since = throttledSinceNanos.computeIfAbsent(language, key -> now);
-    return now - since > provisioningTimeout.multipliedBy(2).toNanos();
   }
 
   /** Fails the job with the retries that the error code calls for. */

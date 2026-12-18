@@ -21,6 +21,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.LongSupplier;
 import org.slf4j.LoggerFactory;
 
 final class CloudEnvironments implements AutoCloseable {
@@ -28,6 +29,7 @@ final class CloudEnvironments implements AutoCloseable {
   private final Map<String, CloudProviderFactory> factories;
   private final ManagedCodeProperties properties;
   private final boolean saas;
+  private final LongSupplier nanoTime;
   private final ObjectMapper mapper = ConnectorsObjectMapperSupplier.getCopy();
   private final ScriptResources resources = new ScriptResources(256);
   private final TenantLimiter tenants;
@@ -36,6 +38,15 @@ final class CloudEnvironments implements AutoCloseable {
 
   CloudEnvironments(
       Map<String, CloudProviderFactory> factories, ManagedCodeProperties properties, boolean saas) {
+    this(factories, properties, saas, System::nanoTime);
+  }
+
+  CloudEnvironments(
+      Map<String, CloudProviderFactory> factories,
+      ManagedCodeProperties properties,
+      boolean saas,
+      LongSupplier nanoTime) {
+    this.nanoTime = nanoTime;
     this.factories = factories;
     this.properties = properties;
     this.saas = saas;
@@ -184,7 +195,7 @@ final class CloudEnvironments implements AutoCloseable {
                 provider,
                 properties.provisioningRetryBackoff(),
                 properties.grantPropagationWindow(),
-                System::nanoTime,
+                nanoTime,
                 history,
                 properties.provisioningTimeout().multipliedBy(2));
         handler =
