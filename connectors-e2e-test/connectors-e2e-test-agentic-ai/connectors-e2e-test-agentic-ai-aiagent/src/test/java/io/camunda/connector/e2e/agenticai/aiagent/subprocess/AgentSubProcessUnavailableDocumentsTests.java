@@ -125,12 +125,11 @@ public class AgentSubProcessUnavailableDocumentsTests extends BaseAgentSubProces
         agentResponse -> {
           AgentSubProcessResponseAssert.assertThat(agentResponse)
               .isReady()
-              .hasResponseText(responseText);
-          final var documents = objectMapper.valueToTree(agentResponse.context().documents());
-          assertThat(documents).hasSize(1);
-          assertThat(documents.get(0).path("unavailable").asBoolean())
-              .as("the persisted agent document is marked")
-              .isTrue();
+              .hasResponseText(responseText)
+              .hasOnlyAgentDocumentSatisfying(document ->
+                  assertThat(document.unavailable())
+                      .as("the persisted agent document is marked")
+                      .isTrue());
         });
     assertThat(
             camundaClient
