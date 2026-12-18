@@ -6,45 +6,63 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider;
 
+import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CHAT_MODEL;
+import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.aiagent.request.v2.MistralChatModelConfiguration.MISTRAL_ID;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.anthropic.client.AnthropicClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.genai.Client;
 import com.openai.client.OpenAIClient;
 import io.camunda.client.api.command.ClientHttpException;
+import io.camunda.connector.agenticai.aiagent.agent.AgentTaskExecutionContext;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicChatModel;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicMessageRequestConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic.AnthropicMessageResponseConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseChatModel;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseRequestConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock.BedrockConverseResponseConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiChatModel;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentRequestConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini.GeminiContentResponseConverter;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ChatMessageConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ChatMessageConverterImpl;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.CloseableChatModel;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.ContentConverterImpl;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.LangChain4JChatModel;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.document.DocumentToContentConverterImpl;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.jsonschema.JsonSchemaConverter;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.tool.ToolSpecificationConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.tool.ToolCallConverterImpl;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.tool.ToolSpecificationConverterImpl;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.mistral.MistralChatModel;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.mistral.MistralCompletionsStreamAssembler;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.mistral.MistralDocumentUrlContentChunkStrategy;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.mistral.MistralReasoningContentDialect;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.OpenAiChatModel;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.OpenAiApiFamilyStrategy;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.OpenAiContentConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsRequestConverter;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsResponseConverter;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.completions.OpenAiCompletionsStreamAssembler;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses.OpenAiResponsesRequestConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses.OpenAiResponsesResponseConverter;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses.OpenAiResponsesStrategy;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.responses.OpenAiResponsesStreamAssembler;
 import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnavailableException;
-import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
+import io.camunda.connector.agenticai.aiagent.model.request.DocumentsConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
+import io.camunda.connector.agenticai.aiagent.request.AgentTaskRequestData;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicBackend.AnthropicApiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicConnection;
@@ -72,9 +90,19 @@ import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiBackend.OpenAiApiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiBackend.OpenAiApiBackend.OpenAiApiConnection;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiModel;
+import io.camunda.connector.agenticai.testutil.TestDocuments;
+import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
+import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentCreationRequest;
+import io.camunda.connector.api.document.DocumentLinkParameters;
+import io.camunda.connector.api.document.DocumentMetadata;
+import io.camunda.connector.api.document.DocumentReference;
+import io.camunda.connector.runtime.test.outbound.TestJobContext;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.jupiter.api.Named;
@@ -84,17 +112,48 @@ import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeAsyncClient;
 
 /**
  * The guard that every chat model keeps the {@link AgentDocumentUnavailableException} in the cause
- * chain of its failure, so that the model call finds it also when a chat model wrapped it. A chat
- * model that is new to the connector is added to {@link #chatModelsFailingWith()}.
+ * chain of its failure, so that the model call finds it also when a chat model wrapped it. Each
+ * chat model runs its own request conversion, which reads the content of a document that is not in
+ * its store; only the SDK client of the chat model is a mock, and it must not be reached. A chat
+ * model that is new to the connector is added to {@link #chatModels()}.
  */
 class UnavailableDocumentCauseChainTest {
 
-  private static final AgentExecutionContext EXECUTION_CONTEXT = executionContext();
+  private static final ObjectMapper OBJECT_MAPPER = TestObjectMapperSupplier.INSTANCE;
 
-  private static final ChatRequest REQUEST =
-      new ChatRequest(EXECUTION_CONTEXT, new ConversationSnapshot(List.of(), List.of()));
+  @ParameterizedTest
+  @MethodSource("chatModels")
+  void keepsTheFailureOfAMissingDocumentInTheCauseChainOfTheFailure(Supplier<ChatModel> chatModel) {
+    final var stored =
+        TestDocuments.documentFactory()
+            .create(
+                DocumentCreationRequest.from("%PDF-1.4".getBytes(StandardCharsets.UTF_8))
+                    .contentType("application/pdf")
+                    .fileName("report.pdf")
+                    .build());
+    final var unavailable =
+        new AgentDocumentUnavailableException(
+            AgentDocumentId.of(stored), new ClientHttpException(404, "Not Found"));
+    final var request =
+        new ChatRequest(
+            executionContext(),
+            new ConversationSnapshot(
+                List.of(
+                    userMessage(
+                        List.of(
+                            DocumentContent.documentContent(
+                                new MissingDocument(stored, unavailable))))),
+                List.of()));
 
-  static Stream<Named<Function<RuntimeException, ChatModel>>> chatModelsFailingWith() {
+    assertThatThrownBy(() -> chatModel.get().execute(request))
+        .satisfies(e ->
+            assertThat(ExceptionUtils.throwableOfType(e, AgentDocumentUnavailableException.class))
+                .isSameAs(unavailable)
+                .extracting(AgentDocumentUnavailableException::documentId)
+                .isEqualTo(AgentDocumentId.of(stored)));
+  }
+
+  static Stream<Named<Supplier<ChatModel>>> chatModels() {
     return Stream.of(
         Named.of("anthropic", UnavailableDocumentCauseChainTest::anthropic),
         Named.of("bedrock converse", UnavailableDocumentCauseChainTest::bedrockConverse),
@@ -104,47 +163,50 @@ class UnavailableDocumentCauseChainTest {
         Named.of("openai", UnavailableDocumentCauseChainTest::openAi));
   }
 
-  @ParameterizedTest
-  @MethodSource("chatModelsFailingWith")
-  void keepsTheFailureOfAMissingDocumentInTheCauseChainOfTheFailure(
-      Function<RuntimeException, ChatModel> chatModelFailingWith) {
-    final var unavailable =
-        new AgentDocumentUnavailableException(
-            AgentDocumentId.of("doc"), new ClientHttpException(404, "Not Found"));
-    final var chatModel = chatModelFailingWith.apply(unavailable);
-
-    assertThatThrownBy(() -> chatModel.execute(REQUEST))
-        .satisfies(e ->
-            assertThat(ExceptionUtils.throwableOfType(e, AgentDocumentUnavailableException.class))
-                .isSameAs(unavailable));
-  }
-
   private static AgentExecutionContext executionContext() {
-    final var executionContext = mock(AgentExecutionContext.class);
-    when(executionContext.configuration()).thenReturn(mock(AgentConfiguration.class));
-    return executionContext;
+    return new AgentTaskExecutionContext(
+        new TestJobContext(Map::of, () -> ""),
+        TestDocuments.documentFactory(),
+        new AgentTaskRequestData(
+            castToNonNull(null),
+            new SystemPromptConfiguration("system prompt"),
+            new UserPromptConfiguration("user prompt", null),
+            null,
+            DocumentsConfiguration.REFERENCES_OFF,
+            null,
+            null,
+            null),
+        TEST_CHAT_MODEL,
+        castToNonNull(null),
+        List.of());
   }
 
-  private static ChatModel anthropic(RuntimeException failure) {
-    final var requestConverter = mock(AnthropicMessageRequestConverter.class);
-    when(requestConverter.toMessageCreateParams(any(), any(), any())).thenThrow(failure);
+  /** An SDK client that the conversion of the request must not reach. */
+  private static <T> T unreachable(Class<T> clientType) {
+    return mock(
+        clientType,
+        invocation -> {
+          throw new AssertionError(
+              "The chat model reached its SDK client: " + invocation.getMethod());
+        });
+  }
+
+  private static ChatModel anthropic() {
     return new AnthropicChatModel(
-        mock(AnthropicClient.class),
+        unreachable(AnthropicClient.class),
         new AnthropicChatModelConfiguration(
             new AnthropicConnection(
                 new AnthropicApiBackend(
                     new AnthropicApiBackend.AnthropicApi("sk-ant-test", null, null, null, null)),
                 new AnthropicModel("claude-sonnet-4-6", null),
                 null)),
-        requestConverter,
-        mock(AnthropicMessageResponseConverter.class));
+        new AnthropicMessageRequestConverter(new AnthropicContentConverter(OBJECT_MAPPER)),
+        new AnthropicMessageResponseConverter(OBJECT_MAPPER));
   }
 
-  private static ChatModel bedrockConverse(RuntimeException failure) {
-    final var requestConverter = mock(BedrockConverseRequestConverter.class);
-    when(requestConverter.toConverseStreamRequest(any(), any(), any())).thenThrow(failure);
+  private static ChatModel bedrockConverse() {
     return new BedrockConverseChatModel(
-        mock(BedrockRuntimeAsyncClient.class),
+        unreachable(BedrockRuntimeAsyncClient.class),
         new BedrockConverseChatModelConfiguration(
             new BedrockConverseConnection(
                 "eu-central-1",
@@ -155,41 +217,40 @@ class UnavailableDocumentCauseChainTest {
                 null,
                 null,
                 new BedrockConverseModel("us.amazon.nova-2-lite-v1:0", null))),
-        requestConverter,
-        mock(BedrockConverseResponseConverter.class),
-        new ObjectMapper());
+        new BedrockConverseRequestConverter(
+            new BedrockConverseContentConverter(OBJECT_MAPPER), OBJECT_MAPPER),
+        new BedrockConverseResponseConverter(),
+        OBJECT_MAPPER);
   }
 
-  private static ChatModel gemini(RuntimeException failure) {
-    final var requestConverter = mock(GeminiContentRequestConverter.class);
-    when(requestConverter.toContents(any())).thenThrow(failure);
+  private static ChatModel gemini() {
     return new GeminiChatModel(
-        mock(Client.class),
+        unreachable(Client.class),
         new GeminiChatModelConfiguration(
             new GeminiConnection(
                 new GeminiApiBackend(new GoogleGeminiApi("gm-test", null)),
                 new GeminiModel("gemini-3-pro-preview", null),
                 null)),
-        requestConverter,
-        mock(GeminiContentResponseConverter.class));
+        new GeminiContentRequestConverter(new GeminiContentConverter(OBJECT_MAPPER)),
+        new GeminiContentResponseConverter());
   }
 
-  private static ChatModel langChain4j(RuntimeException failure) {
-    final var chatMessageConverter = mock(ChatMessageConverter.class);
-    when(chatMessageConverter.map(anyList(), any(), any())).thenThrow(failure);
+  private static ChatModel langChain4j() {
+    final var jsonSchemaConverter = new JsonSchemaConverter(OBJECT_MAPPER);
     return new LangChain4JChatModel(
-        mock(CloseableChatModel.class),
+        unreachable(CloseableChatModel.class),
         new CustomProviderConfiguration("test-provider", "test-model", Map.of()),
-        chatMessageConverter,
-        mock(ToolSpecificationConverter.class),
-        mock(JsonSchemaConverter.class));
+        new ChatMessageConverterImpl(
+            new ContentConverterImpl(OBJECT_MAPPER, new DocumentToContentConverterImpl()),
+            new ToolCallConverterImpl(OBJECT_MAPPER),
+            OBJECT_MAPPER),
+        new ToolSpecificationConverterImpl(jsonSchemaConverter),
+        jsonSchemaConverter);
   }
 
-  private static ChatModel mistral(RuntimeException failure) {
-    final var requestConverter = mock(OpenAiCompletionsRequestConverter.class);
-    when(requestConverter.toRequest(any(), any(), any())).thenThrow(failure);
+  private static ChatModel mistral() {
     return new MistralChatModel(
-        mock(OpenAIClient.class),
+        unreachable(OpenAIClient.class),
         new MistralChatModelConfiguration(
             new MistralConnection(
                 new MistralApiBackend(
@@ -197,16 +258,19 @@ class UnavailableDocumentCauseChainTest {
                 new MistralModel("mistral-medium-latest"),
                 new MistralParameters(512, MistralEffort.HIGH, 0.5, 0.9),
                 null)),
-        requestConverter,
-        mock(OpenAiCompletionsResponseConverter.class),
-        mock(OpenAiCompletionsStreamAssembler.class));
+        new OpenAiCompletionsRequestConverter(
+            MISTRAL_ID,
+            new OpenAiContentConverter(OBJECT_MAPPER),
+            new MistralDocumentUrlContentChunkStrategy(OBJECT_MAPPER),
+            OBJECT_MAPPER,
+            new MistralReasoningContentDialect()),
+        new OpenAiCompletionsResponseConverter(MISTRAL_ID, new MistralReasoningContentDialect()),
+        new MistralCompletionsStreamAssembler());
   }
 
-  private static ChatModel openAi(RuntimeException failure) {
-    final var strategy = mock(OpenAiApiFamilyStrategy.class);
-    when(strategy.call(any(), any(), any())).thenThrow(failure);
+  private static ChatModel openAi() {
     return new OpenAiChatModel(
-        mock(OpenAIClient.class),
+        unreachable(OpenAIClient.class),
         new OpenAiChatModelConfiguration(
             new OpenAiChatModelConfiguration.OpenAiConnection(
                 new OpenAiResponsesApi(new ResponsesParameters(null, null, null, null)),
@@ -214,6 +278,55 @@ class UnavailableDocumentCauseChainTest {
                     new OpenAiApiConnection("sk-openai-test", null, null, null, null, null, null)),
                 new OpenAiModel("gpt-5.5"),
                 null)),
-        strategy);
+        new OpenAiResponsesStrategy(
+            new OpenAiResponsesRequestConverter(
+                new OpenAiContentConverter(OBJECT_MAPPER), OBJECT_MAPPER),
+            new OpenAiResponsesResponseConverter(),
+            OpenAiResponsesStreamAssembler.accumulating()));
+  }
+
+  /**
+   * A document that answers its metadata and reference like the stored document, but whose content
+   * is not in the store: every read of the content fails with the given exception.
+   */
+  private static final class MissingDocument implements Document {
+
+    private final Document stored;
+    private final AgentDocumentUnavailableException unavailable;
+
+    MissingDocument(Document stored, AgentDocumentUnavailableException unavailable) {
+      this.stored = stored;
+      this.unavailable = unavailable;
+    }
+
+    @Override
+    public DocumentMetadata metadata() {
+      return stored.metadata();
+    }
+
+    @Override
+    public String asBase64() {
+      throw unavailable;
+    }
+
+    @Override
+    public InputStream asInputStream() {
+      throw unavailable;
+    }
+
+    @Override
+    public byte[] asByteArray() {
+      throw unavailable;
+    }
+
+    @Override
+    public DocumentReference reference() {
+      return stored.reference();
+    }
+
+    @Override
+    public String generateLink(DocumentLinkParameters parameters) {
+      return stored.generateLink(parameters);
+    }
   }
 }
