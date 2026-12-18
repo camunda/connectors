@@ -125,12 +125,13 @@ public class AgentTaskUnavailableDocumentsTests extends BaseAgentTaskTest {
     assertAgentResponse(
         zeebeTest,
         agentResponse -> {
-          AgentResponseAssert.assertThat(agentResponse).isReady().hasResponseText(responseText);
-          final var documents = objectMapper.valueToTree(agentResponse.context().documents());
-          assertThat(documents).hasSize(1);
-          assertThat(documents.get(0).path("unavailable").asBoolean())
-              .as("the agent document in agent.context is marked")
-              .isTrue();
+          AgentResponseAssert.assertThat(agentResponse)
+              .isReady()
+              .hasResponseText(responseText)
+              .hasOnlyAgentDocumentSatisfying(document ->
+                  assertThat(document.unavailable())
+                      .as("the agent document in agent.context is marked")
+                      .isTrue());
         });
     assertThat(
             camundaClient
