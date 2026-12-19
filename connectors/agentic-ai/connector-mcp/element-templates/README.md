@@ -12,11 +12,10 @@ Camunda minor version that the connector supports. The newest template lives dir
 Templates for older Camunda minor versions live in [`versioned/`](./versioned/).
 
 Pick the row with the highest minimum Camunda version that is not higher than the Camunda version you
-run. A template also works on later Camunda minor versions: the `engines.camunda` field `^8.9` means
-"Camunda 8.9 or later".
+run. A template also works on later Camunda minor versions: the `engines.camunda` field `^8.8` means
+"Camunda 8.8 or later".
 
-For example, on Camunda 8.8 use the MCP Client template version `0`. On Camunda 8.9 and 8.10 use the
-MCP Client template version `3`.
+For example, on Camunda 8.8, 8.9 and 8.10 use the MCP Client template version `3`.
 
 ## MCP Client connectors
 
@@ -24,10 +23,8 @@ See the [MCP Client connector documentation](https://docs.camunda.io/docs/next/c
 
 | Connector         | Minimum Camunda version | Template version | File |
 | --- | --- | --- | --- |
-| MCP Client        | 8.9 | 3 | [`agenticai-mcp-client-outbound-connector.json`](./agenticai-mcp-client-outbound-connector.json) |
-| MCP Client        | 8.8 | 0 | [`versioned/agenticai-mcp-client-outbound-connector-0.json`](./versioned/agenticai-mcp-client-outbound-connector-0.json) |
-| MCP Remote Client | 8.9 | 3 | [`agenticai-mcp-remote-client-outbound-connector.json`](./agenticai-mcp-remote-client-outbound-connector.json) |
-| MCP Remote Client | 8.8 | 0 | [`versioned/agenticai-mcp-remote-client-outbound-connector-0.json`](./versioned/agenticai-mcp-remote-client-outbound-connector-0.json) |
+| MCP Client        | 8.8 | 3 | [`agenticai-mcp-client-outbound-connector.json`](./agenticai-mcp-client-outbound-connector.json) |
+| MCP Remote Client | 8.8 | 3 | [`agenticai-mcp-remote-client-outbound-connector.json`](./agenticai-mcp-remote-client-outbound-connector.json) |
 
 ## Maintaining this index
 
