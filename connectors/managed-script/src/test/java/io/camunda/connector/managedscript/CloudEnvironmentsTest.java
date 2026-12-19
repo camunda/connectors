@@ -173,6 +173,45 @@ class CloudEnvironmentsTest {
   }
 
   @Test
+  void reportsAnUnseenPermanentFailureAfterCloudClientEviction() throws Exception {
+    stubScript();
+    var clock = new AtomicLong();
+    var failedProvider =
+        new FakeProvider()
+            .failEnsure(new ProvisioningException(ErrorCode.PLATFORM_REJECTED, "provider detail"));
+    var providers = new ArrayList<FakeProvider>();
+    CloudProviderFactory factory =
+        (settings, region, config) -> {
+          var provider = providers.isEmpty() ? failedProvider : new FakeProvider();
+          providers.add(provider);
+          return provider;
+        };
+    var request = awsRequest();
+    try (var environments =
+        new CloudEnvironments(
+            Map.of("managedScript.aws", factory), properties, false, clock::get)) {
+      assertThat(notPending(environments.handle(client, "first", job, request))).isFalse();
+      await().until(() -> failedProvider.ensureCalls() == 1);
+      for (int i = 0; i < 32; i++) {
+        afterProvisioning(environments, "other-" + i, request);
+      }
+      clock.addAndGet(properties.provisioningRetryBackoff().toNanos());
+      var failure = environments.handle(client, "first", job, request);
+      assertThat(providers).hasSize(34);
+      assertThat(failure)
+          .isInstanceOfSatisfying(
+              Outcome.Failed.class,
+              failed -> {
+                assertThat(failed.code()).isEqualTo("PLATFORM_REJECTED");
+                assertThat(failed.retries()).isZero();
+                assertThat(failed.message()).doesNotContain("provider detail");
+              });
+      assertThat(afterProvisioning(environments, "first", request))
+          .isInstanceOf(Outcome.Completed.class);
+    }
+  }
+
+  @Test
   void retriesMissingDeploymentOnceWithoutConsumingARetry() throws Exception {
     stubScript();
     var missing = ExecutionResponse.failed(ErrorCode.DEPLOYMENT_MISSING, "missing");

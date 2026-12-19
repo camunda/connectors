@@ -12,6 +12,7 @@ import io.camunda.connector.managedscript.api.ProvisioningException;
 import io.camunda.connector.managedscript.api.ScriptLanguage;
 import java.time.Duration;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -48,12 +49,17 @@ final class ExecutorReadiness implements AutoCloseable {
   private final ScheduledExecutorService scheduler;
   private final Map<ScriptLanguage, Attempts> languages = new EnumMap<>(ScriptLanguage.class);
 
-  // Only timestamps survive client eviction, never SDK exceptions, clients or credentials.
+  // Never retain provider messages, exceptions, clients or credentials across eviction.
   static final class History {
     private Long firstAttemptNanos;
     private final Map<ScriptLanguage, Long> failingSince = new EnumMap<>(ScriptLanguage.class);
     private final Map<ScriptLanguage, Long> throttledSince = new EnumMap<>(ScriptLanguage.class);
+    private final Map<ScriptLanguage, TerminalFailure> failures =
+        new EnumMap<>(ScriptLanguage.class);
+    private final EnumSet<ScriptLanguage> recovering = EnumSet.noneOf(ScriptLanguage.class);
   }
+
+  private record TerminalFailure(ErrorCode code, long atNanos, boolean reported) {}
 
   private final History history;
   private final Duration cloudRetryLimit;
@@ -118,6 +124,21 @@ final class ExecutorReadiness implements AutoCloseable {
   }
 
   synchronized CompletableFuture<Void> startForJob(ScriptLanguage language) {
+    // The first job after eviction may arrive after the backoff and must still see the failure.
+    var failure = history.failures.get(language);
+    if (failure != null) {
+      if (!failure.reported()
+          || nanoTime.getAsLong() - failure.atNanos() < retryBackoff.toNanos()) {
+        history.failures.put(
+            language, new TerminalFailure(failure.code(), failure.atNanos(), true));
+        var ready = languages.get(language).ready;
+        if (ready != null) {
+          return ready;
+        }
+        throw new ProvisioningException(failure.code(), "Cloud executor provisioning failed");
+      }
+      history.failures.remove(language);
+    }
     var ready = start(language);
     if (isCloudEnvironment() && !ready.isDone()) {
       throw lastingFailure(language, cloudRetryLimit).orElseGet(ExecutorReadiness::pending);
@@ -139,16 +160,12 @@ final class ExecutorReadiness implements AutoCloseable {
    */
   synchronized CompletableFuture<Void> start(ScriptLanguage language) {
     final var attempts = languages.get(language);
-    if (attempts.ready != null && attempts.ready.isCompletedExceptionally()) {
-      // A cloud job may first see the failure after the backoff. Report it before restarting.
-      if (isCloudEnvironment() && !attempts.failureReported) {
-        attempts.failureReported = true;
-      } else if (nanoTime.getAsLong() - attempts.failedAtNanos >= retryBackoff.toNanos()) {
-        attempts.ready = null;
-      }
+    if (attempts.ready != null
+        && attempts.ready.isCompletedExceptionally()
+        && nanoTime.getAsLong() - attempts.failedAtNanos >= retryBackoff.toNanos()) {
+      attempts.ready = null;
     }
     if (attempts.ready == null) {
-      attempts.failureReported = false;
       attempts.ready = new CompletableFuture<>();
       if (history.firstAttemptNanos == null) {
         history.firstAttemptNanos = nanoTime.getAsLong();
@@ -168,13 +185,13 @@ final class ExecutorReadiness implements AutoCloseable {
       }
       return;
     }
-    boolean recovering = attempts.recovering;
-    attempts.recovering = missing;
     if (missing) {
       restart(language, invoked);
-      if (!recovering) {
+      if (history.recovering.add(language)) {
         throw pending();
       }
+    } else {
+      history.recovering.remove(language);
     }
   }
 
@@ -320,6 +337,10 @@ final class ExecutorReadiness implements AutoCloseable {
       ScriptLanguage language, CompletableFuture<Void> ready, ProvisioningException failure) {
     final var attempts = languages.get(language);
     attempts.failedAtNanos = nanoTime.getAsLong();
+    if (isCloudEnvironment()) {
+      history.failures.put(
+          language, new TerminalFailure(failure.code(), attempts.failedAtNanos, false));
+    }
     attempts.lastFailure = null;
     ready.completeExceptionally(failure);
   }
@@ -351,8 +372,6 @@ final class ExecutorReadiness implements AutoCloseable {
   private static final class Attempts {
     private CompletableFuture<Void> ready;
     private long failedAtNanos;
-    private boolean failureReported;
-    private boolean recovering;
     private ProvisioningException lastFailure;
   }
 }
