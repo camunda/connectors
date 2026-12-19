@@ -6,13 +6,13 @@
  */
 package io.camunda.connector.managedscript.gcp;
 
+import static io.camunda.connector.managedscript.api.CloudProviderFactory.DEFAULT_MAX_INSTANCE_COUNT;
+import static io.camunda.connector.managedscript.api.CloudProviderFactory.DEFAULT_MEMORY_MB;
+
 import java.util.regex.Pattern;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Settings of the {@code gcp} managed-code provider. The prefix of the executor names and the
- * execution timeout are the shared ones of {@code camunda.connector.managed-code}. Credentials come
- * from the application default credentials only.
+ * Deployment settings of one Google Cloud execution environment.
  *
  * @param projectId project of the executors
  * @param region region of the executors, such as {@code europe-west1}
@@ -29,7 +29,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param maxInstanceCount most instances of an executor, hence most scripts of a language running
  *     at once (default 1000, the most Cloud Run allows without a quota increase)
  */
-@ConfigurationProperties(prefix = "camunda.connector.managed-code.gcp")
 public record GcpManagedCodeProperties(
     String projectId,
     String region,
@@ -39,10 +38,8 @@ public record GcpManagedCodeProperties(
     Integer memoryMb,
     Integer maxInstanceCount) {
 
-  private static final int DEFAULT_MEMORY_MB = 512;
   private static final int MIN_MEMORY_MB = 128;
   private static final int MAX_MEMORY_MB = 32 * 1024;
-  private static final int DEFAULT_MAX_INSTANCE_COUNT = 1000;
   private static final long MIB = 1024L * 1024;
 
   /** What the Cloud Functions API may answer for a memory: a quantity with a binary or SI unit. */

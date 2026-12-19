@@ -6,9 +6,13 @@
  */
 package io.camunda.connector.managedscript;
 
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.generator.java.annotation.FeelMode;
+import io.camunda.connector.generator.java.annotation.NestedProperties;
 import io.camunda.connector.generator.java.annotation.TemplateLinkedResource;
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
+import io.camunda.connector.generator.java.annotation.TemplateProperty.NullableBoolean;
+import io.camunda.connector.generator.java.annotation.TemplateProperty.PropertyCondition;
 import io.camunda.connector.generator.java.annotation.TemplateProperty.PropertyType;
 import java.util.Map;
 
@@ -16,8 +20,7 @@ import java.util.Map;
  * Input of a managed-script task. The script is linked, not passed as input: the engine resolves
  * the link and hands its resource key over in the {@code linkedResources} job header.
  *
- * @param scriptInput the object passed to the script, built by one FEEL expression; the only
- *     variable the runtime fetches for the job
+ * @param scriptInput the only input passed to the script
  */
 @TemplateLinkedResource(
     linkName = LinkedResources.SCRIPT_LINK,
@@ -27,6 +30,17 @@ import java.util.Map;
     resourceIdDescription = "File name of the .py or .js script, deployed as a resource",
     bindingTypeLabel = "Script binding")
 public record ManagedScriptRequest(
+    @TemplateProperty(
+            group = "execution",
+            label = "Configuration",
+            type = PropertyType.Configuration,
+            optional = true,
+            tooltip = "Choose a reusable execution environment or configure one below.")
+        ExecutionConfiguration configuration,
+    @NestedProperties(
+            condition =
+                @PropertyCondition(property = "configuration", isEmpty = NullableBoolean.TRUE))
+        ExecutionConfiguration inline,
     @TemplateProperty(
             group = "input",
             label = "Script input",
@@ -39,4 +53,12 @@ public record ManagedScriptRequest(
             type = PropertyType.Text,
             feel = FeelMode.required,
             optional = true)
-        Map<String, Object> scriptInput) {}
+        Map<String, Object> scriptInput) {
+  ExecutionConfiguration environment() {
+    if (configuration == null && inline == null) {
+      throw new ConnectorException(
+          "INVALID_JOB", "Select a managed script configuration or provide inline settings");
+    }
+    return configuration != null ? configuration : inline;
+  }
+}
