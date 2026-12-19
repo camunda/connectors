@@ -58,6 +58,12 @@ Isolate resource names and readiness state across environments, even in the same
 clients to the tenant and effective credentials so rotation cannot keep an old identity in use.
 Retain the wrapper verification and versioning rules from ADR-0008.
 
+For these cloud environments, replace ADR-0008's wait on the worker with a delayed job retry.
+While the executor is being provisioned or recreated, return `PROVISIONING_PENDING` with
+unchanged retries. Other connectors can then use the same worker thread. Keep provisioning
+in the background and report terminal failures even if the job returns after the backoff.
+Providers configured at runtime retain ADR-0008's bounded wait.
+
 ## Consequences
 
 ### Positive
@@ -71,7 +77,8 @@ Retain the wrapper verification and versioning rules from ADR-0008.
 - Customers still provision IAM permissions, pay for execution and own cleanup of obsolete
   functions and logs. SaaS Controller cleanup cannot assume access to customer accounts,
   especially after a configuration is deleted.
-- First use can incur provisioning latency. Each additional environment consumes cloud quota
+- First use can incur provisioning latency plus the delay until the next job retry. Each
+  additional environment consumes cloud quota
   and requires independent readiness tracking, bounded client caching and credential rotation.
 - The SaaS runtime must handle customer deployment credentials. Unlike a single provider chosen
   at startup, it must isolate failures and permissions across configurations.

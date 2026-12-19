@@ -60,14 +60,15 @@ camunda.connector.managed-code.max-concurrent-scripts-per-tenant=<scripts>
   such as `ce-` followed by 24 hexadecimal characters and `-`.
 - `execution-timeout` is the deadline of a script, enforced by the executor, which reports
   `TIMEOUT`.
-- `provisioning-timeout` is how long a job waits for the executor of its language, including to
-  make it ready again once when the provider reports it missing. The job then fails with
-  `PROVISIONING_PENDING`, its retries unchanged. The first job for a language in each cloud
-  environment starts provisioning. A transient failure is tried
+- The first job for a language in each cloud environment starts provisioning in the background.
+  While provisioning or recovering a missing executor, the job releases the worker immediately
+  with `PROVISIONING_PENDING` and unchanged retries. It runs again after `provisioning-retry-backoff`.
+  A ready executor needs no additional retry. Only a provider configured at runtime waits on
+  the worker for up to `provisioning-timeout`. A transient provisioning failure is tried
   again with a backoff that doubles up to 1 minute. When it has lasted longer than twice
   `provisioning-timeout`, waiting jobs fail with it and consume their retries, so that a lasting
   failure ends in an incident. A permanent failure fails waiting jobs without retries, and the
-  first job after `provisioning-retry-backoff` tries again.
+  next job after `provisioning-retry-backoff` can try again once the failure has been reported.
 - `grant-propagation-window` is how long after the first attempt of the runtime a permission denial
   is taken for the grants of a new cluster that still propagate (IAM grants took 66 to 98 seconds,
   measured once): it is tried again, and waiting jobs fail with `PROVISIONING_PENDING`. After the
@@ -395,8 +396,9 @@ Set **Deployer service account**, and grant the federated principal, such as
 `principal://iam.googleapis.com/projects/<project number>/locations/global/workloadIdentityPools/<pool>/subject/<subject>`,
 `roles/iam.serviceAccountTokenCreator` on the deployer service account.
 
-The job timeout of a managed-script task must cover `provisioning-timeout` and `execution-timeout`,
-plus a few seconds for the call, so that a script still running does not get its job activated
+The job timeout of a managed-script task must cover `execution-timeout` plus a few seconds for
+the call. For a provider configured at runtime, also allow for `provisioning-timeout`.
+This prevents a script still running from having its job activated
 again. The job worker's default job timeout (5 minutes, `camunda.client.worker.defaults.timeout`)
 covers the defaults; set the job timeout of the task when you raise either.
 

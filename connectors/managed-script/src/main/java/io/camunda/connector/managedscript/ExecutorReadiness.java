@@ -56,7 +56,7 @@ final class ExecutorReadiness implements AutoCloseable {
   }
 
   private final History history;
-  private final Duration retryLimit;
+  private final Duration cloudRetryLimit;
 
   private volatile boolean closed;
 
@@ -83,9 +83,9 @@ final class ExecutorReadiness implements AutoCloseable {
       Duration grantPropagationWindow,
       LongSupplier nanoTime,
       History history,
-      Duration retryLimit) {
+      Duration cloudRetryLimit) {
     this.history = history;
-    this.retryLimit = retryLimit;
+    this.cloudRetryLimit = cloudRetryLimit;
     this.provider = provider;
     this.retryBackoff = retryBackoff;
     this.grantPropagationWindow = grantPropagationWindow;
@@ -113,6 +113,23 @@ final class ExecutorReadiness implements AutoCloseable {
     }
   }
 
+  boolean isCloudEnvironment() {
+    return cloudRetryLimit != null;
+  }
+
+  synchronized CompletableFuture<Void> startForJob(ScriptLanguage language) {
+    var ready = start(language);
+    if (isCloudEnvironment() && !ready.isDone()) {
+      throw lastingFailure(language, cloudRetryLimit).orElseGet(ExecutorReadiness::pending);
+    }
+    return ready;
+  }
+
+  private static ProvisioningException pending() {
+    return new ProvisioningException(
+        ErrorCode.PROVISIONING_PENDING, "provisioning in progress; the job will be retried");
+  }
+
   /**
    * Starts making the executor of the language ready, unless that is running or done. An attempt
    * that failed permanently is started again once the backoff has passed.
@@ -122,12 +139,16 @@ final class ExecutorReadiness implements AutoCloseable {
    */
   synchronized CompletableFuture<Void> start(ScriptLanguage language) {
     final var attempts = languages.get(language);
-    if (attempts.ready != null
-        && attempts.ready.isCompletedExceptionally()
-        && nanoTime.getAsLong() - attempts.failedAtNanos >= retryBackoff.toNanos()) {
-      attempts.ready = null;
+    if (attempts.ready != null && attempts.ready.isCompletedExceptionally()) {
+      // A cloud job may first see the failure after the backoff. Report it before restarting.
+      if (isCloudEnvironment() && !attempts.failureReported) {
+        attempts.failureReported = true;
+      } else if (nanoTime.getAsLong() - attempts.failedAtNanos >= retryBackoff.toNanos()) {
+        attempts.ready = null;
+      }
     }
     if (attempts.ready == null) {
+      attempts.failureReported = false;
       attempts.ready = new CompletableFuture<>();
       if (history.firstAttemptNanos == null) {
         history.firstAttemptNanos = nanoTime.getAsLong();
@@ -135,6 +156,26 @@ final class ExecutorReadiness implements AutoCloseable {
       schedule(language, attempts.ready, Duration.ZERO, retryBackoff);
     }
     return attempts.ready;
+  }
+
+  /** Cloud recovery spans activations. A second missing deployment must cost a retry. */
+  synchronized void recordCloudInvocation(
+      ScriptLanguage language, CompletableFuture<Void> invoked, boolean missing) {
+    var attempts = languages.get(language);
+    if (attempts.ready != invoked) {
+      if (missing) {
+        throw pending();
+      }
+      return;
+    }
+    boolean recovering = attempts.recovering;
+    attempts.recovering = missing;
+    if (missing) {
+      restart(language, invoked);
+      if (!recovering) {
+        throw pending();
+      }
+    }
   }
 
   /**
@@ -261,7 +302,7 @@ final class ExecutorReadiness implements AutoCloseable {
       return false;
     }
     // A permanently unavailable cloud must not occupy a cache slot indefinitely.
-    return retryLimit == null || nanoTime.getAsLong() - since <= retryLimit.toNanos();
+    return cloudRetryLimit == null || nanoTime.getAsLong() - since <= cloudRetryLimit.toNanos();
   }
 
   private synchronized void succeeded(ScriptLanguage language, CompletableFuture<Void> ready) {
@@ -310,6 +351,8 @@ final class ExecutorReadiness implements AutoCloseable {
   private static final class Attempts {
     private CompletableFuture<Void> ready;
     private long failedAtNanos;
+    private boolean failureReported;
+    private boolean recovering;
     private ProvisioningException lastFailure;
   }
 }

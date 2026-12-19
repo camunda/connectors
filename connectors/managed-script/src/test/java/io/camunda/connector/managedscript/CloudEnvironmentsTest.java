@@ -8,6 +8,7 @@ package io.camunda.connector.managedscript;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
@@ -20,15 +21,18 @@ import io.camunda.client.api.response.Resource;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.outbound.JobContext;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
+import io.camunda.connector.managedscript.ManagedScriptJobHandler.Outcome;
 import io.camunda.connector.managedscript.api.CloudProviderFactory;
 import io.camunda.connector.managedscript.api.ErrorCode;
 import io.camunda.connector.managedscript.api.ExecutionResponse;
+import io.camunda.connector.managedscript.api.ProvisioningException;
 import io.camunda.connector.managedscript.api.ScriptLanguage;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
@@ -75,8 +79,9 @@ class CloudEnvironmentsTest {
   }
 
   @Test
-  void keepsProvisioningAfterJobTimeoutWhileOtherClientsAreEvicted() throws Exception {
+  void releasesTheOnlyWorkerWhileProvisioningAndKeepsTheAttemptAcrossEviction() throws Exception {
     stubScript();
+    when(job.getRetries()).thenReturn(3);
     var started = new CountDownLatch(1);
     var release = new CountDownLatch(1);
     var slow =
@@ -98,34 +103,120 @@ class CloudEnvironmentsTest {
           created.add(provider);
           return provider;
         };
-    var shortWait =
-        new ManagedCodeProperties(
-            true, null, null, null, Duration.ofMillis(100), null, null, null, null);
-    var request =
-        ConnectorsObjectMapperSupplier.getCopy()
-            .readValue(
-                """
-                {"inline":{"authentication":"awsDefault","region":"us-east-1","deploymentNamePrefix":"test-","executionRoleArn":"role"}}
-                """,
-                ManagedScriptRequest.class);
+    var request = awsRequest();
     try (var environments =
-        new CloudEnvironments(Map.of("managedScript.aws", factory), shortWait, false)) {
-      var outcome = environments.handle(client, "first", job, request);
-      assertThat(outcome)
-          .isInstanceOfSatisfying(
-              ManagedScriptJobHandler.Outcome.Failed.class,
-              failed -> assertThat(failed.code()).isEqualTo("PROVISIONING_PENDING"));
-      assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
-      for (int i = 0; i < 32; i++) {
-        environments.handle(client, "other-" + i, job, request);
+            new CloudEnvironments(Map.of("managedScript.aws", factory), properties, false);
+        var worker = Executors.newSingleThreadExecutor()) {
+      try {
+        var pending = worker.submit(() -> environments.handle(client, "first", job, request));
+        assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(
+                worker
+                    .submit(() -> afterProvisioning(environments, "healthy", request))
+                    .get(5, TimeUnit.SECONDS))
+            .isInstanceOf(Outcome.Completed.class);
+        assertThat(pending.get())
+            .isInstanceOfSatisfying(
+                Outcome.Failed.class,
+                failed -> {
+                  assertThat(failed.code()).isEqualTo("PROVISIONING_PENDING");
+                  assertThat(failed.retries()).isEqualTo(3);
+                  assertThat(failed.backoff()).isEqualTo(properties.provisioningRetryBackoff());
+                });
+        for (int i = 0; i < 32; i++) {
+          assertThat(afterProvisioning(environments, "other-" + i, request))
+              .isInstanceOf(Outcome.Completed.class);
+        }
+      } finally {
+        release.countDown();
       }
-      release.countDown();
-      assertThat(environments.handle(client, "first", job, request))
-          .isInstanceOf(ManagedScriptJobHandler.Outcome.Completed.class);
+      assertThat(afterProvisioning(environments, "first", request))
+          .isInstanceOf(Outcome.Completed.class);
       assertThat(slow.calls).hasSize(1);
-    } finally {
-      release.countDown();
     }
+  }
+
+  @Test
+  void reportsPermanentFailureEvenWhenTheNextJobArrivesAfterBackoff() throws Exception {
+    stubScript();
+    var clock = new AtomicLong();
+    var provider =
+        new FakeProvider()
+            .failEnsure(new ProvisioningException(ErrorCode.PLATFORM_REJECTED, "invalid settings"));
+    CloudProviderFactory factory = (settings, region, config) -> provider;
+    var request = awsRequest();
+    try (var environments =
+        new CloudEnvironments(
+            Map.of("managedScript.aws", factory), properties, false, clock::get)) {
+      var failure =
+          await()
+              .pollInSameThread()
+              .pollInterval(Duration.ofMillis(5))
+              .until(
+                  () -> {
+                    clock.addAndGet(properties.provisioningRetryBackoff().toNanos());
+                    return environments.handle(client, "cluster", job, request);
+                  },
+                  CloudEnvironmentsTest::notPending);
+      assertThat(failure)
+          .isInstanceOfSatisfying(
+              Outcome.Failed.class,
+              failed -> {
+                assertThat(failed.code()).isEqualTo("PLATFORM_REJECTED");
+                assertThat(failed.retries()).isZero();
+              });
+      assertThat(provider.calls).isEmpty();
+      clock.addAndGet(properties.provisioningRetryBackoff().toNanos());
+      assertThat(afterProvisioning(environments, "cluster", request))
+          .isInstanceOf(Outcome.Completed.class);
+    }
+  }
+
+  @Test
+  void retriesMissingDeploymentOnceWithoutConsumingARetry() throws Exception {
+    stubScript();
+    var missing = ExecutionResponse.failed(ErrorCode.DEPLOYMENT_MISSING, "missing");
+    var provider = new FakeProvider().respond(missing, missing);
+    CloudProviderFactory factory = (settings, region, config) -> provider;
+    var request = awsRequest();
+    try (var environments =
+        new CloudEnvironments(Map.of("managedScript.aws", factory), properties, false)) {
+      assertThat(afterProvisioning(environments, "cluster", request))
+          .isInstanceOfSatisfying(
+              Outcome.Failed.class,
+              failed -> {
+                assertThat(failed.code()).isEqualTo("DEPLOYMENT_MISSING");
+                assertThat(failed.retries()).isNull();
+              });
+      assertThat(provider.calls).hasSize(2);
+      assertThat(afterProvisioning(environments, "cluster", request))
+          .isInstanceOf(Outcome.Completed.class);
+    }
+  }
+
+  private static ManagedScriptRequest awsRequest() throws Exception {
+    return ConnectorsObjectMapperSupplier.getCopy()
+        .readValue(
+            """
+            {"inline":{"authentication":"awsDefault","region":"us-east-1","deploymentNamePrefix":"test-","executionRoleArn":"role"}}
+            """,
+            ManagedScriptRequest.class);
+  }
+
+  private Outcome afterProvisioning(
+      CloudEnvironments environments, String cluster, ManagedScriptRequest request) {
+    return await()
+        .pollInSameThread()
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(5))
+        .until(
+            () -> environments.handle(client, cluster, job, request),
+            CloudEnvironmentsTest::notPending);
+  }
+
+  private static boolean notPending(Outcome outcome) {
+    return !(outcome instanceof Outcome.Failed failure
+        && failure.code().equals("PROVISIONING_PENDING"));
   }
 
   private void stubScript() throws Exception {
@@ -152,26 +243,20 @@ class CloudEnvironmentsTest {
     var throttled = ExecutionResponse.failed(ErrorCode.PLATFORM_THROTTLED, "busy");
     CloudProviderFactory factory =
         (settings, region, config) -> new FakeProvider().respond(throttled);
-    var request =
-        ConnectorsObjectMapperSupplier.getCopy()
-            .readValue(
-                """
-                {"inline":{"authentication":"awsDefault","region":"us-east-1","deploymentNamePrefix":"test-","executionRoleArn":"role"}}
-                """,
-                ManagedScriptRequest.class);
+    var request = awsRequest();
     try (var environments =
         new CloudEnvironments(
             Map.of("managedScript.aws", factory), properties, false, clock::get)) {
       for (int i = 0; i < 33; i++) {
         var result =
             (ManagedScriptJobHandler.Outcome.Failed)
-                environments.handle(client, "cluster-" + i, job, request);
+                afterProvisioning(environments, "cluster-" + i, request);
         assertThat(result.retries()).isEqualTo(3);
       }
       clock.addAndGet(properties.provisioningTimeout().multipliedBy(2).toNanos() + 1);
       var retry =
           (ManagedScriptJobHandler.Outcome.Failed)
-              environments.handle(client, "cluster-0", job, request);
+              afterProvisioning(environments, "cluster-0", request);
       assertThat(retry.code()).isEqualTo("PLATFORM_THROTTLED");
       assertThat(retry.retries()).isNull();
     }
@@ -257,10 +342,10 @@ class CloudEnvironmentsTest {
     var request = mapper.treeToValue(input, ManagedScriptRequest.class);
     try (var environments =
         new CloudEnvironments(Map.of("managedScript.aws", factory), properties, true)) {
-      for (int i = 0; i < 2; i++) {
-        assertThat(environments.handle(client, "cluster", job, request))
-            .isInstanceOf(ManagedScriptJobHandler.Outcome.Completed.class);
-      }
+      assertThat(afterProvisioning(environments, "cluster", request))
+          .isInstanceOf(Outcome.Completed.class);
+      assertThat(environments.handle(client, "cluster", job, request))
+          .isInstanceOf(Outcome.Completed.class);
       assertThat(providers).hasSize(1);
       assertThat(providers.getFirst().ensureCalls()).isOne();
       assertThat(providers.getFirst().calls)

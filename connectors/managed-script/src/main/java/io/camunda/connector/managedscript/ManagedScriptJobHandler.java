@@ -36,9 +36,9 @@ import org.slf4j.LoggerFactory;
  * executor of its language. Returns the job outcome instead of completing or failing the job, which
  * the connector runtime does.
  *
- * <p>A job waits for the executor of its language up to the provisioning timeout, which also covers
- * making it ready again once after it was reported missing. Logs never contain the script, its
- * input or its output, nor failure messages, which can quote them.
+ * <p>Cloud jobs retry while provisioning runs. For a runtime provider the job waits up to the
+ * provisioning timeout, including recovery of a missing executor. Logs never contain the script,
+ * its input or its output, nor failure messages, which can quote them.
  *
  * <p>A job beyond the scripts its tenant may run at once fails with {@code CONCURRENCY_LIMITED},
  * and a job whose executor is throttled with {@code PLATFORM_THROTTLED}; both keep their retries,
@@ -195,10 +195,13 @@ final class ManagedScriptJobHandler {
             executionTimeout.toMillis());
     // One budget for the job, so that a missing executor does not double its wait.
     final long deadline = System.nanoTime() + provisioningTimeout.toNanos();
-    var ready = readiness.start(language);
+    var ready = readiness.startForJob(language);
     awaitExecutor(language, ready, deadline);
     var response = invoke(language, request);
-    if (response != null && response.isDeploymentMissing()) {
+    boolean missing = response != null && response.isDeploymentMissing();
+    if (readiness.isCloudEnvironment()) {
+      readiness.recordCloudInvocation(language, ready, missing);
+    } else if (missing) {
       // Made ready again once within the job; missing again, it consumes a retry.
       ready = readiness.restart(language, ready);
       awaitExecutor(language, ready, deadline);
