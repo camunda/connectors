@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 import io.camunda.client.CamundaClient;
 import io.camunda.client.api.response.Resource;
 import io.camunda.connector.api.error.ConnectorException;
+import io.camunda.connector.api.error.ConnectorRetryException;
 import io.camunda.connector.api.outbound.JobContext;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.managedscript.ManagedScriptJobHandler.Outcome;
@@ -169,6 +170,46 @@ class CloudEnvironmentsTest {
       clock.addAndGet(properties.provisioningRetryBackoff().toNanos());
       assertThat(afterProvisioning(environments, "cluster", request))
           .isInstanceOf(Outcome.Completed.class);
+    }
+  }
+
+  @Test
+  void givesReadyEnvironmentsAnInvocationBeforeEvictionInRoundRobinOrder() throws Exception {
+    stubScript();
+    when(job.getRetries()).thenReturn(3);
+    var clock = new AtomicLong();
+    var providers = new ArrayList<FakeProvider>();
+    CloudProviderFactory factory =
+        (settings, region, config) -> {
+          var provider = new FakeProvider();
+          providers.add(provider);
+          return provider;
+        };
+    var request = awsRequest();
+    try (var environments =
+        new CloudEnvironments(
+            Map.of("managedScript.aws", factory), properties, false, clock::get)) {
+      for (int i = 0; i < 32; i++) {
+        assertThat(notPending(environments.handle(client, "cluster-" + i, job, request))).isFalse();
+      }
+      await().until(() -> providers.stream().allMatch(provider -> provider.ensureCalls() == 1));
+      clock.addAndGet(properties.provisioningRetryBackoff().toNanos());
+      assertThatThrownBy(() -> environments.handle(client, "cluster-32", job, request))
+          .isInstanceOfSatisfying(
+              ConnectorRetryException.class,
+              retry -> {
+                assertThat(retry.getErrorCode()).isEqualTo("CONCURRENCY_LIMITED");
+                assertThat(retry.getRetries()).isEqualTo(3);
+                assertThat(retry.getBackoffDuration())
+                    .isEqualTo(properties.provisioningRetryBackoff());
+              });
+      for (int i = 0; i < 33; i++) {
+        assertThat(afterProvisioning(environments, "cluster-" + i, request))
+            .isInstanceOf(Outcome.Completed.class);
+      }
+      assertThat(providers)
+          .hasSize(33)
+          .allSatisfy(provider -> assertThat(provider.calls).hasSize(1));
     }
   }
 

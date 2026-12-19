@@ -77,6 +77,10 @@ camunda.connector.managed-code.max-concurrent-scripts-per-tenant=<scripts>
   keeps its retries (`PROVISIONING_PENDING`, `CONCURRENCY_LIMITED`, `PLATFORM_INTERRUPTED`, and
   `PLATFORM_THROTTLED` until it lasts), whatever the task's `retryBackoff` header says. A failure
   that consumes a retry uses the task's `retryBackoff`.
+- Each runtime caches up to 32 cloud environments. A newly provisioned executor keeps its
+  environment in the cache until the first job claims it or twice `provisioning-retry-backoff`
+  has elapsed. If all slots are busy or reserved, jobs for new environments retry with
+  `CONCURRENCY_LIMITED` without consuming a retry.
 - `max-jobs-active` is the most managed-script jobs a worker holds at once, hence the most scripts
   it runs at once. Jobs beyond it stay with the broker, their retries untouched, until a slot frees
   up. Unset, the worker takes `camunda.client.worker.defaults.max-jobs-active` (32 by default), as

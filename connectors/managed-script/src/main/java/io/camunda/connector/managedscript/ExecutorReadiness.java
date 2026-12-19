@@ -143,6 +143,7 @@ final class ExecutorReadiness implements AutoCloseable {
     if (isCloudEnvironment() && !ready.isDone()) {
       throw lastingFailure(language, cloudRetryLimit).orElseGet(ExecutorReadiness::pending);
     }
+    languages.get(language).unclaimedSince = null;
     return ready;
   }
 
@@ -227,8 +228,19 @@ final class ExecutorReadiness implements AutoCloseable {
     return Optional.of(failure);
   }
 
-  synchronized boolean provisioning() {
-    return languages.values().stream().anyMatch(a -> a.ready != null && !a.ready.isDone());
+  synchronized boolean canEvict() {
+    long now = nanoTime.getAsLong();
+    // Allow a delayed activation to claim the executor, but don't pin abandoned jobs forever.
+    long grace = retryBackoff.multipliedBy(2).toNanos();
+    for (var attempt : languages.values()) {
+      if (attempt.ready != null && !attempt.ready.isDone()) {
+        return false;
+      }
+      if (attempt.unclaimedSince != null && now - attempt.unclaimedSince < grace) {
+        return false;
+      }
+    }
+    return true;
   }
 
   synchronized void clearThrottle(ScriptLanguage language) {
@@ -326,6 +338,9 @@ final class ExecutorReadiness implements AutoCloseable {
     final var attempts = languages.get(language);
     history.failingSince.remove(language);
     attempts.lastFailure = null;
+    if (isCloudEnvironment()) {
+      attempts.unclaimedSince = nanoTime.getAsLong();
+    }
     LOG.info(
         "The managed-code executor of {} is ready on provider '{}'",
         language.language(),
@@ -371,6 +386,7 @@ final class ExecutorReadiness implements AutoCloseable {
   /** The current attempt of a language and its failures. */
   private static final class Attempts {
     private CompletableFuture<Void> ready;
+    private Long unclaimedSince;
     private long failedAtNanos;
     private ProvisioningException lastFailure;
   }

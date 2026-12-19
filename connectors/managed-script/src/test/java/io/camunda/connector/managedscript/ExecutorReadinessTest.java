@@ -104,13 +104,25 @@ class ExecutorReadinessTest {
       awaitCalls(provider, 2);
       now.addAndGet(WINDOW.plusSeconds(1).toNanos());
       assertThat(failureOf(attempt)).isSameAs(failure);
-      assertThat(first.provisioning()).isFalse();
+      assertThat(first.canEvict()).isTrue();
     }
     var replacement = new FakeProvider().failEnsure(failure);
     readiness = new ExecutorReadiness(replacement, BACKOFF, WINDOW, now::get, history, WINDOW);
     assertThat(failureOf(readiness.start(ScriptLanguage.PYTHON))).isSameAs(failure);
     assertThat(readiness.withinGrantPropagationWindow()).isFalse();
     assertThat(replacement.ensureCalls()).isOne();
+  }
+
+  @Test
+  void releasesAnUnclaimedCloudExecutorAfterTwoBackoffs() throws Exception {
+    readiness =
+        new ExecutorReadiness(
+            new FakeProvider(), BACKOFF, WINDOW, now::get, new ExecutorReadiness.History(), WINDOW);
+    readiness.start(ScriptLanguage.PYTHON).get(5, TimeUnit.SECONDS);
+    now.addAndGet(BACKOFF.toNanos());
+    assertThat(readiness.canEvict()).isFalse();
+    now.addAndGet(BACKOFF.toNanos());
+    assertThat(readiness.canEvict()).isTrue();
   }
 
   @Test

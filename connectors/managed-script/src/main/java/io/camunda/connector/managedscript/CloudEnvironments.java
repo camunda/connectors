@@ -153,7 +153,7 @@ final class CloudEnvironments implements AutoCloseable {
     }
 
     boolean idle() {
-      return users == 0 && (readiness == null || !readiness.provisioning());
+      return users == 0 && (readiness == null || readiness.canEvict());
     }
 
     // Client construction can load workload identity. Do not block unrelated environments.
