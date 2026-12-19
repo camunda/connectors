@@ -9,30 +9,56 @@ package io.camunda.connector.agenticai.mcp.client;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Scheduler;
-import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties;
+import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.AuthenticationConfiguration;
+import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.AuthenticationConfiguration.AuthenticationType;
 import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.McpClientConfiguration;
+import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.McpClientConfiguration.McpClientType;
+import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.SseHttpMcpClientTransportConfiguration;
+import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigurationProperties.StreamableHttpMcpClientTransportConfiguration;
 import io.camunda.connector.agenticai.mcp.client.configuration.McpRemoteClientConfigurationProperties.ClientConfiguration;
 import io.camunda.connector.agenticai.mcp.client.configuration.McpRemoteClientConfigurationProperties.ClientConfiguration.ClientCacheConfiguration;
-import io.camunda.connector.agenticai.mcp.client.model.McpRemoteClientRequest.McpRemoteClientRequestData.HttpConnectionConfiguration;
+import io.camunda.connector.agenticai.mcp.client.execution.McpClientDelegate;
+import io.camunda.connector.agenticai.mcp.client.model.McpRemoteClientTransportConfiguration;
+import io.camunda.connector.agenticai.mcp.client.model.McpRemoteClientTransportConfiguration.SseHttpMcpRemoteClientTransportConfiguration;
+import io.camunda.connector.agenticai.mcp.client.model.McpRemoteClientTransportConfiguration.StreamableHttpMcpRemoteClientTransportConfiguration;
+import io.camunda.connector.agenticai.mcp.client.model.auth.Authentication;
+import io.camunda.connector.agenticai.mcp.client.model.auth.BasicAuthentication;
+import io.camunda.connector.agenticai.mcp.client.model.auth.BearerAuthentication;
+import io.camunda.connector.agenticai.mcp.client.model.auth.NoAuthentication;
+import io.camunda.connector.agenticai.mcp.client.model.auth.OAuthAuthentication;
 import io.camunda.connector.api.outbound.OutboundConnectorContext;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class McpRemoteClientRegistry<C extends AutoCloseable> implements AutoCloseable {
+public class McpRemoteClientRegistry implements AutoCloseable {
   private static final Logger LOGGER = LoggerFactory.getLogger(McpRemoteClientRegistry.class);
 
-  private final ClientConfiguration clientConfig;
-  private final Cache<McpRemoteClientIdentifier, C> cache;
-  private final McpClientFactory<C> clientFactory;
+  private final Cache<@NonNull McpRemoteClientIdentifier, McpClientDelegate> cache;
+  private final boolean cachingEnabled;
+  private final McpClientFactory clientFactory;
 
-  public McpRemoteClientRegistry(
-      ClientConfiguration clientConfig, McpClientFactory<C> clientFactory) {
-    this.clientConfig = clientConfig;
+  public McpRemoteClientRegistry(ClientConfiguration clientConfig, McpClientFactory clientFactory) {
     this.cache = createCache(clientConfig.cache());
+    this.cachingEnabled = clientConfig.cache().enabled() && clientConfig.cache().maximumSize() > 0;
     this.clientFactory = clientFactory;
   }
 
-  private Cache<McpRemoteClientIdentifier, C> createCache(ClientCacheConfiguration cacheConfig) {
+  /**
+   * Whether {@link #getClient} caches a client that is requested with the given {@code cacheable}
+   * flag. A client that is not cached is created anew each time, and its caller must close it.
+   *
+   * <p>This is {@code false} for every request when the cache is disabled or has a maximum size of
+   * 0. A cache that cannot hold an entry is no substitute: Caffeine evicts such an entry
+   * asynchronously, and the eviction listener then closes a client that its caller may still be
+   * using.
+   */
+  public boolean shouldCache(boolean cacheable) {
+    return cacheable && cachingEnabled;
+  }
+
+  private Cache<@NonNull McpRemoteClientIdentifier, McpClientDelegate> createCache(
+      ClientCacheConfiguration cacheConfig) {
     final var maximumSize = cacheConfig.enabled() ? cacheConfig.maximumSize() : 0;
 
     return Caffeine.newBuilder()
@@ -47,26 +73,96 @@ public class McpRemoteClientRegistry<C extends AutoCloseable> implements AutoClo
         .build();
   }
 
-  public C getClient(McpRemoteClientIdentifier clientId, HttpConnectionConfiguration connection) {
-    return this.cache.get(
-        clientId,
-        key -> {
-          LOGGER.info("MCP({}): Creating remote HTTP client", clientId);
-          return this.clientFactory.createClient(
-              clientId.toString(), createClientConfiguration(connection));
-        });
+  /**
+   * Gets or creates an MCP client for the given identifier and transport configuration.
+   *
+   * <p><strong>Important:</strong> When {@code cacheable=false}, the caller is responsible for
+   * closing the returned client to prevent resource leaks. Non-cached clients are NOT tracked by
+   * the registry and will NOT be automatically closed when the registry is closed.
+   *
+   * <p>Use {@code cacheable=false} when authentication credentials are process-specific and should
+   * not be shared across invocations.
+   *
+   * <p>The same holds when the registry does not cache at all (see {@link #shouldCache}): the
+   * client is then not cached, even for {@code cacheable=true}.
+   *
+   * @param clientId The unique identifier for the client
+   * @param transport The transport configuration
+   * @param cacheable If true and the registry caches, the client will be cached and reused;
+   *     otherwise a new client is created each time and the caller must close it
+   * @return The MCP client instance
+   */
+  public McpClientDelegate getClient(
+      McpRemoteClientIdentifier clientId,
+      McpRemoteClientTransportConfiguration transport,
+      boolean cacheable) {
+    if (shouldCache(cacheable)) {
+      return this.cache.get(clientId, key -> this.createClient(clientId, transport));
+    } else {
+      LOGGER.debug("MCP({}): Creating non-cached remote HTTP client", clientId);
+      return this.createClient(clientId, transport);
+    }
   }
 
-  private McpClientConfiguration createClientConfiguration(HttpConnectionConfiguration connection) {
-    final var sseTransportConfiguration =
-        new McpClientConfigurationProperties.SseHttpMcpClientTransportConfiguration(
-            connection.sseUrl(),
-            connection.headers(),
-            connection.timeout(),
-            clientConfig.logRequests(),
-            clientConfig.logResponses());
+  private McpClientDelegate createClient(
+      McpRemoteClientIdentifier clientId, McpRemoteClientTransportConfiguration transport) {
+    LOGGER.info("MCP({}): Creating remote HTTP client", clientId);
+    return this.clientFactory.createClient(
+        clientId.toString(), createClientConfiguration(transport));
+  }
 
-    return new McpClientConfiguration(true, null, sseTransportConfiguration, null, null, null);
+  private McpClientConfiguration createClientConfiguration(
+      McpRemoteClientTransportConfiguration transport) {
+    final var builder = McpClientConfiguration.builder().enabled(true);
+
+    switch (transport) {
+      case StreamableHttpMcpRemoteClientTransportConfiguration httpConfig -> {
+        final var httpConnectionConfig = httpConfig.http();
+        builder.type(McpClientType.HTTP);
+        builder.initializationTimeout(httpConnectionConfig.timeout());
+        builder.toolExecutionTimeout(httpConnectionConfig.timeout());
+        builder.http(
+            new StreamableHttpMcpClientTransportConfiguration(
+                httpConnectionConfig.url(),
+                httpConnectionConfig.headers(),
+                resolveAuthentication(httpConnectionConfig.authentication()),
+                httpConnectionConfig.timeout()));
+      }
+
+      case SseHttpMcpRemoteClientTransportConfiguration sseConfig -> {
+        final var sseConnectionConfig = sseConfig.sse();
+        builder.type(McpClientType.SSE);
+        builder.initializationTimeout(sseConnectionConfig.timeout());
+        builder.toolExecutionTimeout(sseConnectionConfig.timeout());
+        builder.sse(
+            new SseHttpMcpClientTransportConfiguration(
+                sseConnectionConfig.url(),
+                sseConnectionConfig.headers(),
+                resolveAuthentication(sseConnectionConfig.authentication()),
+                sseConnectionConfig.timeout()));
+      }
+    }
+
+    return builder.build();
+  }
+
+  private AuthenticationConfiguration resolveAuthentication(Authentication authentication) {
+    if (authentication == null) {
+      return AuthenticationConfiguration.builder().type(AuthenticationType.NONE).build();
+    }
+
+    final var builder = AuthenticationConfiguration.builder();
+    switch (authentication) {
+      case NoAuthentication ignored -> builder.type(AuthenticationType.NONE);
+      case BasicAuthentication basicAuthentication ->
+          builder.type(AuthenticationType.BASIC).basic(basicAuthentication);
+      case BearerAuthentication bearerAuthentication ->
+          builder.type(AuthenticationType.BEARER).bearer(bearerAuthentication);
+      case OAuthAuthentication oAuthAuthentication ->
+          builder.type(AuthenticationType.OAUTH).oauth(oAuthAuthentication);
+    }
+
+    return builder.build();
   }
 
   @Override
@@ -74,7 +170,7 @@ public class McpRemoteClientRegistry<C extends AutoCloseable> implements AutoClo
     this.cache.asMap().forEach(this::closeClient);
   }
 
-  private void closeClient(Object clientId, Object client) {
+  public void closeClient(Object clientId, Object client) {
     LOGGER.info("MCP({}): Closing remote HTTP client", clientId);
     if (client instanceof AutoCloseable autoCloseable) {
       try {
