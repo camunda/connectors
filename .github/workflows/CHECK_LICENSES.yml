@@ -83,7 +83,7 @@ jobs:
           }]
         mirrors: '[{"url": "https://repository.nexus.camunda.cloud/content/groups/internal/", "id": "camunda-nexus", "mirrorOf": "*,!confluent,!shibboleth", "name": "camunda Nexus"}]'
     - name: Setup fossa-cli
-      uses: camunda/infra-global-github-actions/fossa/setup@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
+      uses: camunda/infra-global-github-actions/fossa/setup@f8f96d13db0451c586331a2224e5d38344c77aaf # main
     - name: Adjust pom.xml files for FOSSA
       run: |
         # The parent/pom.xml must be the actual root, otherwise, FOSSA won't detect the hierarchy correctly
@@ -95,7 +95,7 @@ jobs:
           'del(.project.modules.module[] | select(. == "parent"))' \
           pom.xml
     - name: Analyze project
-      uses: camunda/infra-global-github-actions/fossa/analyze@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
+      uses: camunda/infra-global-github-actions/fossa/analyze@f8f96d13db0451c586331a2224e5d38344c77aaf # main
       with:
         api-key: ${{ steps.secrets.outputs.FOSSA_API_KEY }}
         branch: ${{ github.ref_name }}
