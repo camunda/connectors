@@ -20,6 +20,7 @@ import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.DO
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.FINAL_TEXT;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.GET_AGAIN_CALL_ID;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.GET_CALL_ID;
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.RETURN_CALL_ID;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.UPLOAD_CALL_ID;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentContentUserMessage;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.parseDocumentHandle;
@@ -29,11 +30,16 @@ import static org.awaitility.Awaitility.await;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.client.CamundaClient;
+import io.camunda.client.api.command.AgentInstanceDocumentHandle;
 import io.camunda.client.api.command.AgentInstanceHistoryContent;
+import io.camunda.client.api.command.AgentInstanceHistoryToolCall;
+import io.camunda.client.api.search.enums.AgentInstanceDocumentDelivery;
 import io.camunda.client.api.search.enums.AgentInstanceHistoryRole;
 import io.camunda.client.api.search.response.AgentInstanceHistory;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.DocumentWithContent;
+import io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.ParsedDocumentHandle;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsRecordedConversation;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.spi.RecordedChatRequest;
 import io.camunda.connector.e2e.agenticai.assertj.AgentInstanceEngineVerifier;
@@ -167,16 +173,170 @@ public final class DocumentFlowAssertions {
               final JsonNode reported = OBJECT_MAPPER.valueToTree(object.getObject());
               assertThat(reported).isEqualTo(resultTheModelRead);
             });
-    // The document block is checked by its identity only: it must be the document whose handle the
-    // model
-    // read.
-    // The history mapper builds the whole document block, and its unit tests compare the full
-    // shape.
+    // The document block is the document whose handle the model read, with the delivery reference
     final var handle = parseDocumentHandle(messagesAfter(requests, DOWNLOAD).getLast().content());
-    assertThat(downloaded.getContent().get(1))
-        .isInstanceOfSatisfying(
-            AgentInstanceHistoryContent.DocumentContent.class,
-            documentBlock -> assertThat(agentDocumentIdOf(documentBlock)).isEqualTo(handle.id()));
+    assertDocumentBlock(
+        downloaded.getContent().get(1), handle, AgentInstanceDocumentDelivery.REFERENCE);
+  }
+
+  /**
+   * Asserts the typed document blocks and the argument documents of the committed history of the
+   * load flow (download, {@code c8__load_document}, {@code c8__load_document} again, upload): the
+   * result of the download and of each load show the document with the delivery {@code REFERENCE},
+   * the content that each load adds is a derived user item with the delivery {@code CONTENT}, and
+   * the calls that took the handle in their arguments (each load and the upload) list the document
+   * as an argument document, in the assistant item and in their result item. The result of the
+   * upload shows only what the tool returned. Every handle has the type and the id of the handle
+   * that the model read.
+   */
+  public static void assertDocumentBlocksOfTheLoadFlowInHistory(
+      CamundaClient client,
+      long agentInstanceKey,
+      List<OpenAiCompletionsRecordedConversation.RecordedChatRequest> requests)
+      throws Exception {
+    final var history = awaitCommittedHistory(client, agentInstanceKey, FINAL_TEXT);
+    final var handle = parseDocumentHandle(messagesAfter(requests, DOWNLOAD).getLast().content());
+
+    final var download = toolResultOf(history, DOWNLOAD_CALL_ID);
+    assertThat(blockKinds(download.getContent())).containsExactly("object", "document");
+    assertDocumentBlock(
+        download.getContent().get(1), handle, AgentInstanceDocumentDelivery.REFERENCE);
+    assertNoArgumentDocuments(download.getToolCalls().getFirst());
+    assertNoArgumentDocuments(toolCallOfAssistant(history, DOWNLOAD_CALL_ID));
+
+    for (final var loadCallId : List.of(GET_CALL_ID, GET_AGAIN_CALL_ID)) {
+      final var load = toolResultOf(history, loadCallId);
+      assertThat(blockKinds(load.getContent())).containsExactly("text", "object", "document");
+      assertDocumentBlock(
+          load.getContent().get(2), handle, AgentInstanceDocumentDelivery.REFERENCE);
+      assertArgumentDocument(load.getToolCalls().getFirst(), handle);
+      assertArgumentDocument(toolCallOfAssistant(history, loadCallId), handle);
+    }
+
+    final var upload = toolResultOf(history, UPLOAD_CALL_ID);
+    assertThat(blockKinds(upload.getContent())).containsExactly("object");
+    assertArgumentDocument(upload.getToolCalls().getFirst(), handle);
+    assertArgumentDocument(toolCallOfAssistant(history, UPLOAD_CALL_ID), handle);
+
+    // the content that each load added: one derived user item with the preamble, the handle and the
+    // document with the delivery content
+    final var derived =
+        history.stream()
+            .filter(item -> item.getRole() == AgentInstanceHistoryRole.USER)
+            .filter(item -> blockKinds(item.getContent()).contains("document"))
+            .toList();
+    assertThat(derived).hasSize(2);
+    for (final var item : derived) {
+      assertThat(blockKinds(item.getContent())).containsExactly("text", "object", "document");
+      assertDocumentBlock(item.getContent().get(2), handle, AgentInstanceDocumentDelivery.CONTENT);
+    }
+  }
+
+  /**
+   * Asserts the typed document blocks and the argument documents of the committed history of the
+   * round trip (download, upload, {@code c8__return_document}): the result of the download shows
+   * the document with the delivery {@code REFERENCE}, and the upload and the return, which took the
+   * handle in their arguments, list the document as an argument document, in the assistant item and
+   * in their result item, and have no document block in their result.
+   */
+  public static void assertDocumentBlocksOfTheRoundTripInHistory(
+      CamundaClient client, long agentInstanceKey, ParsedDocumentHandle handle) throws Exception {
+    final var history = awaitCommittedHistory(client, agentInstanceKey, FINAL_TEXT);
+
+    final var download = toolResultOf(history, DOWNLOAD_CALL_ID);
+    assertThat(blockKinds(download.getContent())).containsExactly("object", "document");
+    assertDocumentBlock(
+        download.getContent().get(1), handle, AgentInstanceDocumentDelivery.REFERENCE);
+    assertNoArgumentDocuments(download.getToolCalls().getFirst());
+
+    final var upload = toolResultOf(history, UPLOAD_CALL_ID);
+    assertThat(blockKinds(upload.getContent())).containsExactly("object");
+    assertArgumentDocument(upload.getToolCalls().getFirst(), handle);
+    assertArgumentDocument(toolCallOfAssistant(history, UPLOAD_CALL_ID), handle);
+
+    final var returned = toolResultOf(history, RETURN_CALL_ID);
+    assertThat(blockKinds(returned.getContent())).containsExactly("text");
+    assertArgumentDocument(returned.getToolCalls().getFirst(), handle);
+    assertArgumentDocument(toolCallOfAssistant(history, RETURN_CALL_ID), handle);
+  }
+
+  private static AgentInstanceHistory toolResultOf(
+      List<AgentInstanceHistory> history, String toolCallId) {
+    return history.stream()
+        .filter(item -> item.getRole() == AgentInstanceHistoryRole.TOOL_RESULT)
+        .filter(item -> toolCallId.equals(item.getToolCalls().getFirst().getToolCallId()))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("no committed tool result of call " + toolCallId));
+  }
+
+  /** The entry of the call in the assistant item that issued it. */
+  private static AgentInstanceHistoryToolCall toolCallOfAssistant(
+      List<AgentInstanceHistory> history, String toolCallId) {
+    return history.stream()
+        .filter(item -> item.getRole() == AgentInstanceHistoryRole.ASSISTANT)
+        .filter(item -> item.getToolCalls() != null)
+        .flatMap(item -> item.getToolCalls().stream())
+        .filter(toolCall -> toolCallId.equals(toolCall.getToolCallId()))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("no committed assistant call " + toolCallId));
+  }
+
+  /** The kind of each block: {@code text}, {@code object} or {@code document}. */
+  private static List<String> blockKinds(List<AgentInstanceHistoryContent> content) {
+    return content.stream()
+        .map(block ->
+            switch (block) {
+              case AgentInstanceHistoryContent.TextContent ignored -> "text";
+              case AgentInstanceHistoryContent.ObjectContent ignored -> "object";
+              case AgentInstanceHistoryContent.DocumentContent ignored -> "document";
+              default -> block.getContentType();
+            })
+        .toList();
+  }
+
+  /**
+   * Asserts that the block is the document of the handle that the model read, with the delivery and
+   * with the type and the id of that handle.
+   */
+  private static void assertDocumentBlock(
+      AgentInstanceHistoryContent block,
+      ParsedDocumentHandle handle,
+      AgentInstanceDocumentDelivery delivery) {
+    assertThat(block).isInstanceOf(AgentInstanceHistoryContent.DocumentContent.class);
+    final var documentBlock = (AgentInstanceHistoryContent.DocumentContent) block;
+    assertThat(agentDocumentIdOf(documentBlock)).isEqualTo(handle.id());
+    assertThat(documentBlock.getDelivery()).isEqualTo(delivery);
+    assertHandle(documentBlock.getHandle(), handle);
+  }
+
+  /** Asserts that the call has the one argument document of the handle that the model read. */
+  private static void assertArgumentDocument(
+      AgentInstanceHistoryToolCall toolCall, ParsedDocumentHandle handle) {
+    assertThat(toolCall.getArgumentDocuments())
+        .singleElement()
+        .satisfies(argumentDocument -> {
+          assertHandle(argumentDocument.getHandle(), handle);
+          final var reference = argumentDocument.getDocumentReference();
+          assertThat(
+                  AgentDocumentId.of(
+                      new CamundaDocumentReferenceImpl(
+                          reference.getStoreId(),
+                          reference.getDocumentId(),
+                          reference.getContentHash(),
+                          null)))
+              .isEqualTo(handle.id());
+        });
+  }
+
+  private static void assertNoArgumentDocuments(AgentInstanceHistoryToolCall toolCall) {
+    final var argumentDocuments = toolCall.getArgumentDocuments();
+    assertThat(argumentDocuments == null ? List.of() : argumentDocuments).isEmpty();
+  }
+
+  private static void assertHandle(
+      AgentInstanceDocumentHandle historyHandle, ParsedDocumentHandle handle) {
+    assertThat(historyHandle.getType()).isEqualTo(AgentDocumentHandle.TYPE);
+    assertThat(historyHandle.getId()).isEqualTo(handle.id().value());
   }
 
   /** The id the agent gives the document of a history document block. */
