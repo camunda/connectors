@@ -17,6 +17,7 @@ import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.error.ConnectorRetryException;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -57,6 +58,9 @@ public interface AgentInstanceClient {
    *
    * @param inputHistoryView the history view of the input messages of {@code turn}, the content the
    *     history shows for each of them, in order; the client writes it as it is
+   * @param previousTurnArgumentDocuments the argument documents of the tool calls of {@code
+   *     previousTurn} by tool call id; each tool call result item gets the argument documents of
+   *     the call it answers
    * @throws ConnectorException with code {@code AGENT_INSTANCE_UPDATE_FAILED} when retries are
    *     exhausted or a non-retryable error occurs
    * @throws ConnectorRetryException with code {@code AGENT_INSTANCE_SUPERSEDED} and zero retries
@@ -67,6 +71,7 @@ public interface AgentInstanceClient {
       AgentConfiguration configuration,
       @Nullable AgentInstanceKey agentInstanceKey,
       List<Message> inputHistoryView,
+      Map<String, List<ToolCallArgumentDocument>> previousTurnArgumentDocuments,
       AgentConversationTurn turn,
       Optional<AgentConversationTurn> previousTurn,
       OffsetDateTime turnIngestionTimestamp);
@@ -77,6 +82,8 @@ public interface AgentInstanceClient {
    * tool-call metrics — to the conversation history. Silently skips when {@code agentInstanceKey}
    * is {@code null}.
    *
+   * @param argumentDocuments the argument documents of the tool calls of {@code turn} by tool call
+   *     id
    * @param producedAt when the assistant response was produced
    * @throws ConnectorException with code {@code AGENT_INSTANCE_UPDATE_FAILED} when retries are
    *     exhausted or a non-retryable error occurs
@@ -87,6 +94,7 @@ public interface AgentInstanceClient {
       AgentExecutionContext executionContext,
       @Nullable AgentInstanceKey agentInstanceKey,
       AgentConversationTurn turn,
+      Map<String, List<ToolCallArgumentDocument>> argumentDocuments,
       OffsetDateTime producedAt,
       AgentInstanceUpdateStatus status);
 
@@ -97,6 +105,9 @@ public interface AgentInstanceClient {
    *
    * @param historyView the history view of the tool call results, the content the history shows for
    *     each of them; the client writes it as it is
+   * @param previousTurnArgumentDocuments the argument documents of the tool calls of {@code
+   *     previousTurn} by tool call id; each result gets the argument documents of the call it
+   *     answers
    * @throws ConnectorException with code {@code AGENT_INSTANCE_UPDATE_FAILED} when retries are
    *     exhausted or a non-retryable error occurs
    * @throws ConnectorRetryException with code {@code AGENT_INSTANCE_SUPERSEDED} and zero retries
@@ -106,5 +117,6 @@ public interface AgentInstanceClient {
       AgentExecutionContext executionContext,
       @Nullable AgentInstanceKey agentInstanceKey,
       List<ToolCallResultContent> historyView,
+      Map<String, List<ToolCallArgumentDocument>> previousTurnArgumentDocuments,
       AgentConversationTurn previousTurn);
 }

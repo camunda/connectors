@@ -104,7 +104,7 @@ class DocumentHistoryViewTest {
             TestDocuments.documentFactory());
     return mapper
         .inputHistoryItems(
-            ToolCallResultMessage.builder().results(view).build(), CALLS, COMPLETED_AT)
+            ToolCallResultMessage.builder().results(view).build(), CALLS, Map.of(), COMPLETED_AT)
         .getFirst();
   }
 
@@ -125,7 +125,8 @@ class DocumentHistoryViewTest {
             input.agentContextWithDocuments(context),
             TestDocuments.documentFactory());
     final var items = new ArrayList<InputHistoryItem>();
-    view.forEach(message -> items.addAll(mapper.inputHistoryItems(message, CALLS, COMPLETED_AT)));
+    view.forEach(
+        message -> items.addAll(mapper.inputHistoryItems(message, CALLS, Map.of(), COMPLETED_AT)));
     return items;
   }
 
@@ -240,7 +241,8 @@ class DocumentHistoryViewTest {
         handling.historyView(turn.messages(), turn.registered(), TestDocuments.documentFactory());
 
     final var items = new ArrayList<InputHistoryItem>();
-    view.forEach(message -> items.addAll(mapper.inputHistoryItems(message, CALLS, COMPLETED_AT)));
+    view.forEach(
+        message -> items.addAll(mapper.inputHistoryItems(message, CALLS, Map.of(), COMPLETED_AT)));
     // the user prompt, the event, the tool result and the derived message with the content
     assertThat(items).hasSize(4);
     final var markerShaped = new ArrayList<JsonNode>();

@@ -219,6 +219,81 @@ class AgentDocumentHandleTest {
         Arguments.of(List.of(Map.of("type", AgentDocumentHandle.TYPE, "id", ID))));
   }
 
+  private static Map<String, Object> handleObject(String id) {
+    return Map.of("type", AgentDocumentHandle.TYPE, "id", id);
+  }
+
+  private static String handleText(String id) {
+    return "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"" + id + "\"}";
+  }
+
+  @Test
+  void theIdsInAValueAreTheIdsOfItsHandlesAtAnyDepthEachOnceInTheOrderOfTheirFirstHandle() {
+    final var arguments = new LinkedHashMap<String, Object>();
+    arguments.put("first", handleObject("doc_000000000001"));
+    arguments.put(
+        "nested",
+        List.of(
+            "plain text",
+            Map.of("deeper", List.of(handleObject("doc_000000000002"))),
+            handleObject("doc_000000000001")));
+    arguments.put("textual", handleText("doc_000000000003"));
+    arguments.put("number", 7);
+    arguments.put("nothing", null);
+
+    assertThat(AgentDocumentHandle.idsIn(arguments))
+        .containsExactly(
+            AgentDocumentId.of("doc_000000000001"),
+            AgentDocumentId.of("doc_000000000002"),
+            AgentDocumentId.of("doc_000000000003"));
+  }
+
+  @Test
+  void theIdsInAStringThatHoldsJsonAreTheIdsOfTheHandlesInTheObject() {
+    final var text =
+        "{\"files\":[" + handleText("doc_000000000001") + "],\"note\":\"x\",\"n\":{\"k\":null}}";
+
+    assertThat(AgentDocumentHandle.idsIn(text))
+        .containsExactly(AgentDocumentId.of("doc_000000000001"));
+    assertThat(AgentDocumentHandle.idsIn(Map.of("payload", text)))
+        .containsExactly(AgentDocumentId.of("doc_000000000001"));
+  }
+
+  @Test
+  void theWalkStopsAtAHandleAndDoesNotReadItsOtherFields() {
+    final var handle = new LinkedHashMap<String, Object>(handleObject("doc_000000000001"));
+    handle.put("inner", handleObject("doc_000000000002"));
+
+    assertThat(AgentDocumentHandle.idsIn(List.of(handle)))
+        .containsExactly(AgentDocumentId.of("doc_000000000001"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("valuesThatHoldNoHandle")
+  void aValueThatHoldsNoHandleHasNoIdsAndTheWalkDoesNotThrow(@Nullable Object value) {
+    assertThat(AgentDocumentHandle.idsIn(value)).isEmpty();
+  }
+
+  static Stream<Arguments> valuesThatHoldNoHandle() {
+    final var cycle = new LinkedHashMap<String, Object>();
+    cycle.put("self", cycle);
+    Object deep = "end";
+    for (int i = 0; i < 100_000; i++) {
+      deep = List.of(deep);
+    }
+    return Stream.of(
+        Arguments.of((Object) null),
+        Arguments.of(Map.of()),
+        Arguments.of(List.of()),
+        Arguments.of("{not json"),
+        Arguments.of("{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\" \"}"),
+        Arguments.of(Map.of("type", AgentDocumentHandle.TYPE, "id", 7)),
+        Arguments.of(Map.of("other", Map.of("type", "other", "id", "doc_000000000001"))),
+        Arguments.of(42),
+        Arguments.of(cycle),
+        Arguments.of(deep));
+  }
+
   private static Map<String, Object> expectedSchema(@Nullable String description) {
     final var expected = new LinkedHashMap<String, Object>();
     expected.put("type", "object");

@@ -25,10 +25,12 @@ import com.fasterxml.jackson.databind.ObjectReader;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 
@@ -72,6 +74,11 @@ public record AgentDocumentHandle(
 
   /** The JSON field of the {@link #id()}. */
   public static final String FIELD_ID = "id";
+
+  /**
+   * How many levels {@link #idsIn} reads, so that a value the model sent cannot exhaust the stack.
+   */
+  private static final int MAX_WALK_DEPTH = 64;
 
   /** A handle as the model passes it to a tool: the {@code type} and the {@code id}. */
   public static final String EXAMPLE = "{\"type\":\"" + TYPE + "\",\"id\":\"doc_…\"}";
@@ -162,6 +169,37 @@ public record AgentDocumentHandle(
             && !id.isBlank()
         ? Optional.of(AgentDocumentId.of(id))
         : Optional.empty();
+  }
+
+  /**
+   * The ids of the handles in a value the model passed to a tool, each once, in the order of their
+   * first handle. The walk goes through maps, lists and the JSON object that a string holds, and
+   * stops at a handle ({@link #idOf}): the other fields of a handle are not read. It never throws:
+   * a value that is no handle, and a value nested deeper than the walk reads, holds none.
+   *
+   * @return the ids; empty for a value without a handle
+   */
+  public static List<AgentDocumentId> idsIn(@Nullable Object value) {
+    final var ids = new LinkedHashSet<AgentDocumentId>();
+    collectIds(value, ids, 0);
+    return List.copyOf(ids);
+  }
+
+  private static void collectIds(@Nullable Object value, Set<AgentDocumentId> ids, int depth) {
+    if (depth > MAX_WALK_DEPTH) {
+      return;
+    }
+    final var object = value instanceof String text ? parseObject(text) : value;
+    if (object instanceof Map<?, ?> map) {
+      final var id = idOf(map);
+      if (id.isPresent()) {
+        ids.add(id.get());
+      } else {
+        map.values().forEach(child -> collectIds(child, ids, depth + 1));
+      }
+    } else if (object instanceof List<?> list) {
+      list.forEach(child -> collectIds(child, ids, depth + 1));
+    }
   }
 
   /** The JSON object that a string holds as a whole, or {@code null} for any other string. */

@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.agentinstance;
 
 import static java.util.Objects.requireNonNullElse;
 
+import io.camunda.client.api.command.AgentInstanceDocumentEntry;
 import io.camunda.client.api.command.AgentInstanceDocumentHandle;
 import io.camunda.client.api.command.AgentInstanceHistoryContent;
 import io.camunda.client.api.command.AgentInstanceHistoryMetrics;
@@ -80,6 +81,8 @@ public class AgentInstanceHistoryMapper {
    *     UserMessage}). Tool-call results use their own resolved {@link
    *     ToolCallResult#completedAt()} instead (see ADR 008).
    * @param historyView the history view of the message, with the content the history shows
+   * @param argumentDocuments the argument documents of the tool calls of the previous turn by tool
+   *     call id; a result is reported with the argument documents of the call it answers
    * @param toolCallsById the tool calls of the previous turn by id; a result of a local tool call
    *     is reported without a BPMN element
    * @throws IllegalArgumentException for a {@code historyView} or a tool call result that this
@@ -89,6 +92,7 @@ public class AgentInstanceHistoryMapper {
   public List<InputHistoryItem> inputHistoryItems(
       Message historyView,
       Map<String, ToolCall> toolCallsById,
+      Map<String, List<ToolCallArgumentDocument>> argumentDocuments,
       OffsetDateTime turnIngestionTimestamp) {
     return switch (historyView) {
       case UserMessage userMessage ->
@@ -101,7 +105,7 @@ public class AgentInstanceHistoryMapper {
                   AgentInstanceHistoryItemIds.forMessage(userMessage)));
       case ToolCallResultMessage toolCallResultMessage ->
           toolCallResultMessage.results().stream()
-              .map(result -> toolResultHistoryItem(result, toolCallsById))
+              .map(result -> toolResultHistoryItem(result, toolCallsById, argumentDocuments))
               .toList();
       default ->
           throw new IllegalArgumentException(
@@ -111,22 +115,26 @@ public class AgentInstanceHistoryMapper {
   }
 
   private InputHistoryItem toolResultHistoryItem(
-      ToolCallResultContent result, Map<String, ToolCall> toolCallsById) {
+      ToolCallResultContent result,
+      Map<String, ToolCall> toolCallsById,
+      Map<String, List<ToolCallArgumentDocument>> argumentDocuments) {
     // tool-call result id/name are nullable on the model (and partial/malformed results may omit
     // them); default to empty strings, which the client model accepts
     return new InputHistoryItem(
         AgentInstanceHistoryRole.TOOL_RESULT,
         contentBlocks(result.content()),
         List.of(
-            new AgentInstanceHistoryToolCall()
-                .toolCallId(StringUtils.defaultString(result.id()))
-                .toolName(StringUtils.defaultString(result.name()))
-                .elementId(
-                    elementIdFor(
-                        result.elementId(),
-                        result.name(),
-                        result.id() == null ? null : toolCallsById.get(result.id())))
-                .arguments(argumentsForResult(result, toolCallsById))),
+            toolCallEntry(
+                new AgentInstanceHistoryToolCall()
+                    .toolCallId(StringUtils.defaultString(result.id()))
+                    .toolName(StringUtils.defaultString(result.name()))
+                    .elementId(
+                        elementIdFor(
+                            result.elementId(),
+                            result.name(),
+                            result.id() == null ? null : toolCallsById.get(result.id())))
+                    .arguments(argumentsForResult(result, toolCallsById)),
+                argumentDocuments.getOrDefault(StringUtils.defaultString(result.id()), List.of()))),
         requireCompletedAt(result),
         AgentInstanceHistoryItemIds.forToolCallResult(result));
   }
@@ -170,20 +178,51 @@ public class AgentInstanceHistoryMapper {
     return contentBlocks(assistantMessage.content());
   }
 
+  /**
+   * The tool calls of an assistant message, each with its arguments and the documents that it got
+   * in them.
+   *
+   * @param argumentDocuments the argument documents of the tool calls by tool call id
+   */
   public @Nullable List<AgentInstanceHistoryToolCall> assistantToolCalls(
-      AssistantMessage assistantMessage) {
+      AssistantMessage assistantMessage,
+      Map<String, List<ToolCallArgumentDocument>> argumentDocuments) {
     final List<ToolCall> toolCalls = assistantMessage.toolCalls();
     if (toolCalls == null || toolCalls.isEmpty()) {
       return null;
     }
     return toolCalls.stream()
         .map(toolCall ->
-            new AgentInstanceHistoryToolCall()
-                .toolCallId(toolCall.id())
-                .toolName(toolCall.name())
-                .elementId(elementIdFor(null, toolCall.name(), toolCall))
-                .arguments(toolCall.arguments()))
+            toolCallEntry(
+                new AgentInstanceHistoryToolCall()
+                    .toolCallId(toolCall.id())
+                    .toolName(toolCall.name())
+                    .elementId(elementIdFor(null, toolCall.name(), toolCall))
+                    .arguments(toolCall.arguments()),
+                argumentDocuments.getOrDefault(toolCall.id(), List.of())))
         .toList();
+  }
+
+  /** The entry with its argument documents; an entry without them has none. */
+  private AgentInstanceHistoryToolCall toolCallEntry(
+      AgentInstanceHistoryToolCall entry, List<ToolCallArgumentDocument> argumentDocuments) {
+    return argumentDocuments.isEmpty()
+        ? entry
+        : entry.argumentDocuments(argumentDocuments.stream().map(this::toDocumentEntry).toList());
+  }
+
+  private AgentInstanceDocumentEntry toDocumentEntry(ToolCallArgumentDocument argumentDocument) {
+    final var document = argumentDocument.document();
+    if (!(document.reference() instanceof CamundaDocumentReference ref)) {
+      throw new IllegalArgumentException(
+          "Unsupported document reference type for a tool call argument document: "
+              + (document.reference() == null
+                  ? "null"
+                  : document.reference().getClass().getSimpleName()));
+    }
+    return new AgentInstanceDocumentEntry(
+        toClientHandle(argumentDocument.handle()),
+        toDocumentReferenceResponse(ref, document.metadata()));
   }
 
   /**

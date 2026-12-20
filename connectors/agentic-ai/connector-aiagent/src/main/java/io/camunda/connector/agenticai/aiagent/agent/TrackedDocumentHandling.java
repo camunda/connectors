@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import io.camunda.connector.agenticai.aiagent.agentinstance.HistoryDocumentBlock;
+import io.camunda.connector.agenticai.aiagent.agentinstance.ToolCallArgumentDocument;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
@@ -31,14 +32,17 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectConten
 import io.camunda.connector.agenticai.aiagent.model.message.content.ProviderContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ReasoningContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.api.document.DocumentFactory;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -234,6 +238,37 @@ final class TrackedDocumentHandling implements DocumentHandling {
       }
     }
     return List.copyOf(view);
+  }
+
+  /**
+   * The documents that the arguments of each admitted call name by handle, see {@link
+   * AgentDocumentHandle#idsIn}.
+   */
+  @Override
+  public Map<String, List<ToolCallArgumentDocument>> argumentDocuments(
+      List<ToolCall> toolCalls, AgentContext agentContext, DocumentFactory documentFactory) {
+    final var restorer = new DocumentRestorer(documentFactory);
+    final var documents = agentContext.documents();
+    final var argumentDocuments = new LinkedHashMap<String, List<ToolCallArgumentDocument>>();
+    for (final var toolCall : toolCalls) {
+      if (toolCall.rejection() != null) {
+        continue;
+      }
+      final var forCall =
+          AgentDocumentHandle.idsIn(toolCall.arguments()).stream()
+              .flatMap(id ->
+                  restorer
+                      .restore(documents, id)
+                      .map(document ->
+                          new ToolCallArgumentDocument(
+                              AgentDocumentHandle.of(documents, id), document))
+                      .stream())
+              .toList();
+      if (!forCall.isEmpty()) {
+        argumentDocuments.putIfAbsent(toolCall.id(), forCall);
+      }
+    }
+    return Map.copyOf(argumentDocuments);
   }
 
   /**
