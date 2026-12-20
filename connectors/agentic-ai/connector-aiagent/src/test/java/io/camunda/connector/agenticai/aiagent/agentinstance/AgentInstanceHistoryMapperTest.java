@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.client.api.command.AgentInstanceHistoryContent;
 import io.camunda.client.api.command.AgentInstanceHistoryToolCall;
+import io.camunda.client.api.search.enums.AgentInstanceDocumentDelivery;
 import io.camunda.client.api.search.enums.AgentInstanceHistoryRole;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -138,6 +139,15 @@ class AgentInstanceHistoryMapperTest {
         .toString();
   }
 
+  private static String handleJson(AgentInstanceHistoryContent.DocumentContent block) {
+    return TestObjectMapperSupplier.INSTANCE.valueToTree(block.getHandle()).toString();
+  }
+
+  /** The handle of the history: the type and the id of the handle that the model read. */
+  private static String typeAndId(AgentDocumentId id) {
+    return "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"%s\"}".formatted(id.value());
+  }
+
   private static List<String> texts(List<AgentInstanceHistoryContent> content) {
     return content.stream()
         .filter(AgentInstanceHistoryContent.TextContent.class::isInstance)
@@ -187,9 +197,13 @@ class AgentInstanceHistoryMapperTest {
           assertThat(item.content().get(2))
               .isInstanceOfSatisfying(
                   AgentInstanceHistoryContent.DocumentContent.class,
-                  documentBlock ->
-                      assertThat(documentBlock.getDocumentReference().getMetadata().getFileName())
-                          .isEqualTo("report.txt"));
+                  documentBlock -> {
+                    assertThat(documentBlock.getDocumentReference().getMetadata().getFileName())
+                        .isEqualTo("report.txt");
+                    assertThat(documentBlock.getDelivery())
+                        .isEqualTo(AgentInstanceDocumentDelivery.REFERENCE);
+                    assertThat(handleJson(documentBlock)).isEqualTo(typeAndId(markerId(block)));
+                  });
         });
   }
 
@@ -229,7 +243,13 @@ class AgentInstanceHistoryMapperTest {
           assertThat(objectJson(item.content().get(1)))
               .isEqualTo(TestDocuments.handleText(agentDocuments, markerId(tag)));
           assertThat(item.content().get(2))
-              .isInstanceOf(AgentInstanceHistoryContent.DocumentContent.class);
+              .isInstanceOfSatisfying(
+                  AgentInstanceHistoryContent.DocumentContent.class,
+                  documentBlock -> {
+                    assertThat(documentBlock.getDelivery())
+                        .isEqualTo(AgentInstanceDocumentDelivery.CONTENT);
+                    assertThat(handleJson(documentBlock)).isEqualTo(typeAndId(markerId(tag)));
+                  });
         });
   }
 
@@ -1205,9 +1225,13 @@ class AgentInstanceHistoryMapperTest {
           .singleElement()
           .isInstanceOfSatisfying(
               AgentInstanceHistoryContent.DocumentContent.class,
-              documentBlock ->
-                  assertThat(documentBlock.getDocumentReference().getMetadata().getFileName())
-                      .isEqualTo(unnamed.metadata().getFileName()));
+              documentBlock -> {
+                assertThat(documentBlock.getDocumentReference().getMetadata().getFileName())
+                    .isEqualTo(unnamed.metadata().getFileName());
+                assertThat(documentBlock.getDelivery())
+                    .isEqualTo(AgentInstanceDocumentDelivery.CONTENT);
+                assertThat(documentBlock.getHandle()).isNull();
+              });
     }
 
     @Test

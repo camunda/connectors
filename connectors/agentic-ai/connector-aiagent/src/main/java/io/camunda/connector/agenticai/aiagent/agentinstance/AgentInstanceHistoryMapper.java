@@ -8,15 +8,18 @@ package io.camunda.connector.agenticai.aiagent.agentinstance;
 
 import static java.util.Objects.requireNonNullElse;
 
+import io.camunda.client.api.command.AgentInstanceDocumentHandle;
 import io.camunda.client.api.command.AgentInstanceHistoryContent;
 import io.camunda.client.api.command.AgentInstanceHistoryMetrics;
 import io.camunda.client.api.command.AgentInstanceHistoryToolCall;
+import io.camunda.client.api.search.enums.AgentInstanceDocumentDelivery;
 import io.camunda.client.api.search.enums.AgentInstanceHistoryRole;
 import io.camunda.client.impl.response.DocumentReferenceResponseImpl;
 import io.camunda.client.protocol.rest.DocumentMetadataResponse;
 import io.camunda.client.protocol.rest.DocumentReference;
 import io.camunda.client.protocol.rest.DocumentReference.CamundaDocumentTypeEnum;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -31,7 +34,6 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
-import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentMetadata;
 import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
 import io.camunda.connector.api.document.DocumentReference.ExternalDocumentReference;
@@ -227,7 +229,7 @@ public class AgentInstanceHistoryMapper {
   private AgentInstanceHistoryContent toHistoryContent(Content content) {
     return switch (content) {
       case TextContent textContent -> AgentInstanceHistoryContent.text(textContent.text());
-      case DocumentContent documentContent -> documentHistoryContent(documentContent.document());
+      case DocumentContent documentContent -> documentHistoryContent(documentContent);
       case ObjectContent objectContent -> objectHistoryContent(objectContent.content());
       case ReasoningContent reasoningContent -> reasoningHistoryContent(reasoningContent);
       case ProviderContent providerContent -> providerHistoryContent(providerContent);
@@ -255,11 +257,16 @@ public class AgentInstanceHistoryMapper {
     return AgentInstanceHistoryContent.object(value);
   }
 
-  private AgentInstanceHistoryContent documentHistoryContent(Document document) {
+  private AgentInstanceHistoryContent documentHistoryContent(DocumentContent block) {
+    final var document = block.document();
     return switch (document.reference()) {
       case CamundaDocumentReference ref ->
           AgentInstanceHistoryContent.document(
-              toDocumentReferenceResponse(ref, document.metadata()));
+              toDocumentReferenceResponse(ref, document.metadata()),
+              HistoryDocumentBlock.handleOf(block)
+                  .map(AgentInstanceHistoryMapper::toClientHandle)
+                  .orElse(null),
+              toClientDelivery(HistoryDocumentBlock.deliveryOf(block)));
       // External document references are not yet representable as a document content block on the
       // engine; fall back to an object reference block (follow-up: team decision).
       case ExternalDocumentReference ref -> externalDocumentReferenceContent(ref);
@@ -270,6 +277,20 @@ public class AgentInstanceHistoryMapper {
                       ? "null"
                       : document.reference().getClass().getSimpleName()));
     };
+  }
+
+  /** A block without a delivery is a document that the agent does not track: the content. */
+  private static AgentInstanceDocumentDelivery toClientDelivery(
+      Optional<HistoryDocumentBlock.Delivery> delivery) {
+    return switch (delivery.orElse(HistoryDocumentBlock.Delivery.CONTENT)) {
+      case CONTENT -> AgentInstanceDocumentDelivery.CONTENT;
+      case REFERENCE -> AgentInstanceDocumentDelivery.REFERENCE;
+    };
+  }
+
+  /** The handle of the history carries the {@code type} and the {@code id} only. */
+  private static AgentInstanceDocumentHandle toClientHandle(AgentDocumentHandle handle) {
+    return new AgentInstanceDocumentHandle(handle.type(), handle.id());
   }
 
   private AgentInstanceHistoryContent externalDocumentReferenceContent(
