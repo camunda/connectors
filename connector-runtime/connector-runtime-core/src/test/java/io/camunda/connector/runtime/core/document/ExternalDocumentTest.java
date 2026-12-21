@@ -22,6 +22,7 @@ import static org.mockito.Mockito.*;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentMetadata;
 import io.camunda.connector.api.document.DocumentReference;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.client.apache.CustomApacheHttpClient;
 import io.camunda.connector.http.client.mapper.HttpResponse;
 import io.camunda.connector.http.client.mapper.ResponseMapper;
@@ -185,5 +186,57 @@ class ExternalDocumentTest {
   @Test
   void generateLink_shouldReturnUrl() {
     assertThat(document.generateLink(null)).isEqualTo(URL);
+  }
+
+  @Test
+  void asInputStream_with3xxRedirectWithLocation_shouldThrowConnectorException() {
+    when(httpClientService.execute(any(HttpClientRequest.class), any(ResponseMapper.class)))
+        .thenReturn(httpClientResult);
+    when(httpClientResult.status()).thenReturn(302);
+    when(httpClientResult.headers())
+        .thenReturn(Map.of("Location", List.of("https://example.org/final")));
+    when(httpClientResult.entity())
+        .thenReturn("<html>Moved</html>".getBytes(StandardCharsets.UTF_8));
+
+    assertThatThrownBy(() -> document.asInputStream())
+        .isInstanceOf(ConnectorException.class)
+        .satisfies(ex -> {
+          ConnectorException ce = (ConnectorException) ex;
+          assertThat(ce.getErrorCode()).isEqualTo("302");
+          assertThat(ce.getMessage()).contains("302").contains("https://example.org/final");
+        });
+  }
+
+  @Test
+  void asInputStream_with304NoBody_shouldThrowConnectorExceptionNotNpe() {
+    when(httpClientService.execute(any(HttpClientRequest.class), any(ResponseMapper.class)))
+        .thenReturn(httpClientResult);
+    when(httpClientResult.status()).thenReturn(304);
+    when(httpClientResult.headers()).thenReturn(Map.of());
+    when(httpClientResult.entity()).thenReturn(null);
+
+    assertThatThrownBy(() -> document.asInputStream())
+        .isInstanceOf(ConnectorException.class)
+        .satisfies(ex -> {
+          ConnectorException ce = (ConnectorException) ex;
+          assertThat(ce.getErrorCode()).isEqualTo("304");
+          assertThat(ce.getMessage()).contains("304");
+        });
+  }
+
+  @Test
+  void asInputStream_withNullBody_shouldThrowConnectorExceptionNotNpe() {
+    when(httpClientService.execute(any(HttpClientRequest.class), any(ResponseMapper.class)))
+        .thenReturn(httpClientResult);
+    when(httpClientResult.status()).thenReturn(204);
+    when(httpClientResult.entity()).thenReturn(null);
+
+    assertThatThrownBy(() -> document.asInputStream())
+        .isInstanceOf(ConnectorException.class)
+        .satisfies(ex -> {
+          ConnectorException ce = (ConnectorException) ex;
+          assertThat(ce.getErrorCode()).isEqualTo("204");
+          assertThat(ce.getMessage()).contains("no response body").contains("204");
+        });
   }
 }

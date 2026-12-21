@@ -42,8 +42,8 @@ import org.slf4j.LoggerFactory;
  * the mapper's provider-neutral {@link CompletionsRequestSpec} rather than routing through {@code
  * OpenAiCompletionsStrategy}, which is typed to the OpenAI provider's own configuration.
  *
- * <p>The {@link OpenAIClient} is built once by the factory and owned for the lifetime of this
- * instance (one agent request, across all continuation rounds); {@link #close()} closes it once.
+ * <p>This instance owns the given {@link OpenAIClient}: {@link #close()} closes it and logs any
+ * exception instead of throwing it.
  */
 public class MistralChatModel implements ChatModel {
 

@@ -90,6 +90,11 @@ public class CreateCommandDummy
     return this;
   }
 
+  @Override
+  public CreateProcessInstanceCommandStep3 stubCallActivities(String... elementIds) {
+    return this;
+  }
+
   public CreateProcessInstanceWithResultCommandStep1 withResult() {
     return new WithResultCommandDummy(variables);
   }

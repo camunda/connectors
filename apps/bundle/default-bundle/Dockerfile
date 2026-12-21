@@ -3,11 +3,11 @@
 # (camunda/connectors#10102); the exploded layout gives every library its own JarFile.
 # The jar is only ever treated as data here (unzip), never executed: the PR image workflow builds
 # this Dockerfile on a privileged runner with PR-supplied jars. Platform-independent, so run natively.
-FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS extract
+FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS extract
 COPY target/*-with-dependencies.jar /tmp/runtime.jar
 RUN unzip -q /tmp/runtime.jar -d /tmp/runtime
 
-FROM reg.mini.dev/1212/openjre-base:v25.0.5-dev@sha256:f8d0c515248d56b9986098b2eb56b2684fed6b596c76ca8193a17910761263e3
+FROM reg.mini.dev/1212/openjre-base:v25.0.5-dev@sha256:2452b706e78bfae086ee4edb6d866111914eeec8335bb42047b65d6e42617bab
 
 # If you don't have access to Minimus hardened base images, you can use public
 # base images like this instead on your own risk:

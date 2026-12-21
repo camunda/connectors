@@ -10,7 +10,6 @@ import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR
 import static io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OPENAI_ID;
 
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openai.core.ObjectMappers;
 import com.openai.models.ResponsesModel;
 import com.openai.models.responses.Response;
@@ -25,7 +24,7 @@ import com.openai.models.responses.ResponseUsage;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException.PartialResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
-import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.OpenAiToolCallArguments;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.ToolCallArguments;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
@@ -69,12 +68,6 @@ public class OpenAiResponsesResponseConverter {
 
   /** Phase of the answer text; only stamped for phased output, so unphased history stays as is. */
   static final String METADATA_PHASE = "phase";
-
-  private final ObjectMapper objectMapper;
-
-  public OpenAiResponsesResponseConverter(ObjectMapper objectMapper) {
-    this.objectMapper = objectMapper;
-  }
 
   public ChatResult toResult(Response response, Duration executionTime) {
     checkForFailure(response);
@@ -233,11 +226,8 @@ public class OpenAiResponsesResponseConverter {
   }
 
   private ToolCall toToolCall(ResponseFunctionToolCall functionCall) {
-    return ToolCall.builder()
-        .id(functionCall.callIdOrThrow())
-        .name(functionCall.nameOrThrow())
-        .arguments(OpenAiToolCallArguments.parse(objectMapper, functionCall.argumentsOrThrow()))
-        .build();
+    return ToolCallArguments.toolCall(
+        functionCall.callIdOrThrow(), functionCall.nameOrThrow(), functionCall.argumentsOrThrow());
   }
 
   /**
@@ -298,14 +288,14 @@ public class OpenAiResponsesResponseConverter {
   }
 
   /**
-   * Builds the {@link ReasoningContent} for a reasoning output item. The human-readable summary
-   * text is always lifted out of {@code summary} into {@link ReasoningContent#text()}. Whether
+   * Builds the {@link ReasoningContent} for a reasoning output item. Non-blank human-readable
+   * summary text is lifted out of {@code summary} into {@link ReasoningContent#text()}. Whether
    * {@code summary} is also stripped from {@code payload} depends on {@link
-   * #canReconstructSummaryFromText}: when it holds, {@code text()} is the sole copy and {@link
-   * OpenAiResponsesRequestConverter#mergeReasoningText} rebuilds {@code summary} from it before
-   * replay; otherwise {@code summary} is left untouched in {@code payload} -- deliberately
-   * duplicated with {@code text()} -- since reconstructing it from a single joined string would be
-   * lossy (multiple entries, or an entry carrying fields this domain model doesn't model).
+   * #canReconstructSummaryFromText}: when it holds, {@code text()} is the sole copy and {@code
+   * summary} can be rebuilt from it byte-identically; otherwise {@code summary} is left untouched
+   * in {@code payload} -- deliberately duplicated with {@code text()} -- since reconstructing it
+   * from a single joined string would be lossy (multiple entries, or an entry carrying fields this
+   * domain model doesn't model).
    */
   private ReasoningContent toReasoningContent(ResponseOutputItem item) {
     final Map<String, Object> raw = new LinkedHashMap<>(toRawMap(item));
@@ -342,11 +332,10 @@ public class OpenAiResponsesResponseConverter {
   }
 
   /**
-   * Uses the SDK's own {@link ObjectMappers#jsonMapper()} rather than the injected app {@link
-   * ObjectMapper}: only it knows how to serialize the raw item's {@code JsonValue}/{@code
-   * JsonField} internals faithfully (e.g. omitting genuinely-absent optional fields instead of
-   * materializing them as explicit {@code null}, and not leaking the Kotlin-generated {@code
-   * isValid()} property as a spurious {@code valid} key).
+   * Uses the SDK's own {@link ObjectMappers#jsonMapper()}: only it knows how to serialize the raw
+   * item's {@code JsonValue}/{@code JsonField} internals faithfully (e.g. omitting genuinely-absent
+   * optional fields instead of materializing them as explicit {@code null}, and not leaking the
+   * Kotlin-generated {@code isValid()} property as a spurious {@code valid} key).
    */
   private Map<String, Object> toRawMap(ResponseOutputItem item) {
     return ObjectMappers.jsonMapper()

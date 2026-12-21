@@ -50,4 +50,9 @@ public class ProcessInstanceEventDummy implements ProcessInstanceEvent {
   public String getBusinessId() {
     return null;
   }
+
+  @Override
+  public String getProcessName() {
+    return null;
+  }
 }

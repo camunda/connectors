@@ -11,11 +11,8 @@ import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A {@link ChatModel} recognized a known, unrecoverable-for-now condition while producing a result
- * for a turn and could not return a normal {@link ChatResult}. Thrown directly by whichever
- * provider detects it, at the point of detection, instead of being carried as {@link
- * io.camunda.connector.agenticai.aiagent.model.message.StopReason} data for a caller to inspect
- * afterwards.
+ * A {@link ChatModel} throws it when it recognizes a known, unrecoverable condition while producing
+ * a result for a turn and cannot return a normal {@link ChatResult}.
  *
  * <p>Sealed so callers can catch this by its concrete subtype and {@code switch} over it
  * exhaustively, rather than inspecting an error code or stop reason string.
