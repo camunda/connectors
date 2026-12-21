@@ -34,7 +34,7 @@ import software.amazon.awssdk.services.context.ContextClient;
     },
     type = "io.camunda:aws-context:1")
 @ElementTemplate(
-    engineVersion = "^8.10",
+    engineVersion = "^8.11",
     id = "io.camunda.connectors.aws.context.v1",
     name = "AWS Context Connector",
     description =
