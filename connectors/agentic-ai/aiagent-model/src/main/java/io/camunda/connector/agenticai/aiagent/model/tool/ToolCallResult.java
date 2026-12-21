@@ -55,7 +55,7 @@ public record ToolCallResult(
         OffsetDateTime completedAt,
     @JsonProperty("toolCallError") @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean error,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter @JsonAnyGetter
-        Map<String, Object> properties)
+        Map<String, @Nullable Object> properties)
     implements ToolCallResultBuilder.With {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(ToolCallResult.class);
@@ -108,7 +108,7 @@ public record ToolCallResult(
    * immutable copy of the generated wither rejects.
    */
   @Override
-  public ToolCallResult withProperties(Map<String, Object> properties) {
+  public ToolCallResult withProperties(Map<String, @Nullable Object> properties) {
     return new ToolCallResult(id, name, elementId, content, completedAt, error, properties);
   }
 
@@ -170,8 +170,8 @@ public record ToolCallResult(
    */
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultJacksonProxyBuilder extends ToolCallResultBuilder {
-    private final Map<String, Object> unknownProperties = new LinkedHashMap<>();
-    private @Nullable Map<String, Object> explicitProperties;
+    private final Map<String, @Nullable Object> unknownProperties = new LinkedHashMap<>();
+    private @Nullable Map<String, @Nullable Object> explicitProperties;
 
     @JsonAnySetter
     public void set(String key, @Nullable Object value) {
@@ -186,13 +186,13 @@ public record ToolCallResult(
     }
 
     @Override
-    public ToolCallResultBuilder properties(@Nullable Map<String, Object> properties) {
+    public ToolCallResultBuilder properties(@Nullable Map<String, @Nullable Object> properties) {
       explicitProperties = properties == null ? null : new LinkedHashMap<>(properties);
       return this;
     }
 
     @Override
-    public Map<String, Object> properties() {
+    public Map<String, @Nullable Object> properties() {
       final var merged = new LinkedHashMap<>(unknownProperties);
       if (explicitProperties != null) {
         merged.putAll(explicitProperties);
@@ -211,10 +211,13 @@ public record ToolCallResult(
    * entry is removed, and flags the result when it reads as true. An entry that does not read as a
    * flag is logged as dropped, with the id and the name of the result but not the value.
    */
-  record ErrorState(boolean error, Map<String, Object> properties) {
+  record ErrorState(boolean error, Map<String, @Nullable Object> properties) {
 
     static ErrorState of(
-        @Nullable String id, @Nullable String name, boolean error, Map<String, Object> properties) {
+        @Nullable String id,
+        @Nullable String name,
+        boolean error,
+        Map<String, @Nullable Object> properties) {
       if (!properties.containsKey(PROPERTY_TOOL_CALL_ERROR)) {
         return new ErrorState(error, Collections.unmodifiableMap(new LinkedHashMap<>(properties)));
       }

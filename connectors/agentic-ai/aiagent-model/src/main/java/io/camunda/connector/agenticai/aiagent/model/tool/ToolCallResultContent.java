@@ -51,7 +51,7 @@ public record ToolCallResultContent(
         OffsetDateTime completedAt,
     @JsonProperty("toolCallError") @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean error,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter @JsonAnyGetter
-        Map<String, Object> properties)
+        Map<String, @Nullable Object> properties)
     implements ToolCallResultContentBuilder.With {
 
   public ToolCallResultContent {
@@ -85,7 +85,7 @@ public record ToolCallResultContent(
    * immutable copy of the generated wither rejects.
    */
   @Override
-  public ToolCallResultContent withProperties(Map<String, Object> properties) {
+  public ToolCallResultContent withProperties(Map<String, @Nullable Object> properties) {
     return new ToolCallResultContent(id, name, content, elementId, completedAt, error, properties);
   }
 
@@ -143,8 +143,8 @@ public record ToolCallResultContent(
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultContentJacksonProxyBuilder
       extends ToolCallResultContentBuilder {
-    private final Map<String, Object> unknownProperties = new LinkedHashMap<>();
-    private @Nullable Map<String, Object> explicitProperties;
+    private final Map<String, @Nullable Object> unknownProperties = new LinkedHashMap<>();
+    private @Nullable Map<String, @Nullable Object> explicitProperties;
 
     @JsonAnySetter
     public void set(String key, @Nullable Object value) {
@@ -159,13 +159,14 @@ public record ToolCallResultContent(
     }
 
     @Override
-    public ToolCallResultContentBuilder properties(@Nullable Map<String, Object> properties) {
+    public ToolCallResultContentBuilder properties(
+        @Nullable Map<String, @Nullable Object> properties) {
       explicitProperties = properties == null ? null : new LinkedHashMap<>(properties);
       return this;
     }
 
     @Override
-    public Map<String, Object> properties() {
+    public Map<String, @Nullable Object> properties() {
       final var merged = new LinkedHashMap<>(unknownProperties);
       if (explicitProperties != null) {
         merged.putAll(explicitProperties);
