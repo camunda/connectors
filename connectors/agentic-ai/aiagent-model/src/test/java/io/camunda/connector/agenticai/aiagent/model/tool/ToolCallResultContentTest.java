@@ -265,6 +265,22 @@ class ToolCallResultContentTest {
     }
 
     @Test
+    void aNullValueIsKeptNextToOtherUnknownKeys() throws Exception {
+      ToolCallResultContent result =
+          objectMapper.readValue(
+              """
+              {"id": "call-1", "content": [], "extra": null, "interrupted": true, "custom": "value"}
+              """,
+              ToolCallResultContent.class);
+
+      assertThat(result.properties())
+          .containsOnlyKeys("extra", "interrupted", "custom")
+          .containsEntry("extra", null)
+          .containsEntry("interrupted", true)
+          .containsEntry("custom", "value");
+    }
+
+    @Test
     void aNullValueIsKeptNextToAToolCallError() throws Exception {
       ToolCallResultContent result =
           objectMapper.readValue(

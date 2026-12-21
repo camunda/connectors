@@ -108,7 +108,9 @@ public record ToolCallResult(
    * immutable copy of the generated wither rejects.
    */
   @Override
-  public ToolCallResult withProperties(Map<String, @Nullable Object> properties) {
+  public ToolCallResult withProperties(
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter
+          Map<String, @Nullable Object> properties) {
     return new ToolCallResult(id, name, elementId, content, completedAt, error, properties);
   }
 
@@ -186,12 +188,17 @@ public record ToolCallResult(
     }
 
     @Override
-    public ToolCallResultBuilder properties(@Nullable Map<String, @Nullable Object> properties) {
+    public ToolCallResultBuilder properties(
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter
+            @Nullable Map<String, @Nullable Object> properties) {
       explicitProperties = properties == null ? null : new LinkedHashMap<>(properties);
       return this;
     }
 
     @Override
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    @JsonAnySetter
+    @JsonAnyGetter
     public Map<String, @Nullable Object> properties() {
       final var merged = new LinkedHashMap<>(unknownProperties);
       if (explicitProperties != null) {

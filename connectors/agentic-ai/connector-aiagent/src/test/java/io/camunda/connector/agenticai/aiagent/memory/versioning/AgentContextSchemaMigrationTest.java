@@ -36,6 +36,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -394,14 +395,16 @@ class AgentContextSchemaMigrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"\"schemaVersion\": 2,", "\"schemaVersion\": 1,", ""})
-    void aStoredResultKeepsAKeyWithANullValueOfAnySchemaVersion(String schemaVersion)
-        throws Exception {
+    @CsvSource(
+        delimiter = '|',
+        value = {"\"schemaVersion\": 2,|true", "\"schemaVersion\": 1,|false", "''|false"})
+    void aStoredResultKeepsAKeyWithANullValueOfAnySchemaVersion(
+        String schemaVersion, boolean expectedError) throws Exception {
       ToolCallResultContent result =
           storedResult(schemaVersion, "\"toolCallError\": true, \"extra\": null");
 
       assertThat(result.properties()).containsOnlyKeys("extra").containsEntry("extra", null);
-      assertThat(result.error()).isEqualTo(schemaVersion.contains("2"));
+      assertThat(result.error()).isEqualTo(expectedError);
     }
 
     @Test
