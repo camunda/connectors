@@ -45,7 +45,6 @@ public final class DocumentRestorer {
    * store.
    */
   public Document restoreForModel(AgentDocument agentDocument) {
-    return new UnavailableAwareDocument(
-        agentDocument.id(), agentDocument.toDocument(documentFactory));
+    return new RestoredDocument(agentDocument.id(), agentDocument.toDocument(documentFactory));
   }
 }

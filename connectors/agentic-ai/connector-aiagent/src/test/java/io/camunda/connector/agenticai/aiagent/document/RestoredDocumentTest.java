@@ -29,12 +29,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class UnavailableAwareDocumentTest {
+class RestoredDocumentTest {
 
   private static final AgentDocumentId ID = AgentDocumentId.of("doc_000000000001");
 
   private final Document delegate = mock(Document.class);
-  private final UnavailableAwareDocument document = new UnavailableAwareDocument(ID, delegate);
+  private final RestoredDocument document = new RestoredDocument(ID, delegate);
 
   private static ClientHttpException notFound() {
     return new ClientHttpException(404, "Not Found");
@@ -151,12 +151,12 @@ class UnavailableAwareDocumentTest {
     when(delegate.reference()).thenReturn(reference);
     when(other.reference()).thenReturn(reference);
 
-    assertThat(document).isEqualTo(new UnavailableAwareDocument(ID, other));
-    assertThat(document).hasSameHashCodeAs(new UnavailableAwareDocument(ID, other));
+    assertThat(document).isEqualTo(new RestoredDocument(ID, other));
+    assertThat(document).hasSameHashCodeAs(new RestoredDocument(ID, other));
     assertThat(document)
-        .isNotEqualTo(new UnavailableAwareDocument(AgentDocumentId.of("doc_000000000002"), other));
+        .isNotEqualTo(new RestoredDocument(AgentDocumentId.of("doc_000000000002"), other));
     when(other.reference()).thenReturn(mock(DocumentReference.class));
-    assertThat(document).isNotEqualTo(new UnavailableAwareDocument(ID, other));
+    assertThat(document).isNotEqualTo(new RestoredDocument(ID, other));
     verifyNoInteractionsWithTheContent();
   }
 
@@ -166,11 +166,11 @@ class UnavailableAwareDocumentTest {
   }
 
   private void readWith(String read) {
-    final Consumer<UnavailableAwareDocument> reader =
+    final Consumer<RestoredDocument> reader =
         switch (read) {
-          case "asByteArray" -> UnavailableAwareDocument::asByteArray;
-          case "asBase64" -> UnavailableAwareDocument::asBase64;
-          default -> UnavailableAwareDocument::asInputStream;
+          case "asByteArray" -> RestoredDocument::asByteArray;
+          case "asBase64" -> RestoredDocument::asBase64;
+          default -> RestoredDocument::asInputStream;
         };
     reader.accept(document);
   }

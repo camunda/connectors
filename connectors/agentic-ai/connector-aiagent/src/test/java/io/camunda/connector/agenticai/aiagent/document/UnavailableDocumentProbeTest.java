@@ -48,7 +48,7 @@ class UnavailableDocumentProbeTest {
   }
 
   private static Content content(AgentDocumentId id, Document document) {
-    return DocumentContent.documentContent(new UnavailableAwareDocument(id, document));
+    return DocumentContent.documentContent(new RestoredDocument(id, document));
   }
 
   private static UserMessage user(Content... content) {

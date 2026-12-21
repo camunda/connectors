@@ -72,7 +72,7 @@ class DocumentRestorerTest {
 
     final var restored = new DocumentRestorer(storedFactory).restoreForModel(agentDocument);
 
-    assertThat(restored).isInstanceOf(UnavailableAwareDocument.class);
+    assertThat(restored).isInstanceOf(RestoredDocument.class);
     verify(stored, never()).asByteArray();
     verify(stored, never()).asInputStream();
     verify(stored, never()).asBase64();

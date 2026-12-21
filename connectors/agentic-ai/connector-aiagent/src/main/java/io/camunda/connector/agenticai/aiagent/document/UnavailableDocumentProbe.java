@@ -37,11 +37,11 @@ public final class UnavailableDocumentProbe {
    *     found then
    */
   public static Set<AgentDocumentId> find(ConversationSnapshot snapshot, AgentDocumentId failedId) {
-    final var toProbe = new LinkedHashMap<AgentDocumentId, UnavailableAwareDocument>();
+    final var toProbe = new LinkedHashMap<AgentDocumentId, RestoredDocument>();
     for (final var message : snapshot.messages()) {
       for (final var content : contentOf(message)) {
         if (content instanceof DocumentContent documentContent
-            && documentContent.document() instanceof UnavailableAwareDocument document
+            && documentContent.document() instanceof RestoredDocument document
             && !failedId.equals(document.id())) {
           toProbe.putIfAbsent(document.id(), document);
         }

@@ -20,22 +20,22 @@ import java.util.function.Supplier;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 
 /**
- * The document of an agent document that the model reads. It reads the content from the delegate
- * and turns a failure whose cause chain holds a {@link ClientHttpException} with the status 404
- * into an {@link AgentDocumentUnavailableException} that names the agent document. It rethrows
- * every other failure unchanged. The reference and the metadata are those of the delegate, and
- * reading them never touches the store.
+ * The document of an agent document that the model reads. It knows the id of its agent document. It
+ * reads the content from the delegate and turns a failure whose cause chain holds a {@link
+ * ClientHttpException} with the status 404 into an {@link AgentDocumentUnavailableException} that
+ * names the agent document. It rethrows every other failure unchanged. The reference and the
+ * metadata are those of the delegate, and reading them never touches the store.
  *
  * <p>Two documents are equal when they have the same agent document id and the same reference.
  */
-final class UnavailableAwareDocument implements Document {
+final class RestoredDocument implements Document {
 
   private static final int NOT_FOUND = 404;
 
   private final AgentDocumentId id;
   private final Document delegate;
 
-  UnavailableAwareDocument(AgentDocumentId id, Document delegate) {
+  RestoredDocument(AgentDocumentId id, Document delegate) {
     this.id = id;
     this.delegate = delegate;
   }
@@ -102,7 +102,7 @@ final class UnavailableAwareDocument implements Document {
 
   @Override
   public boolean equals(Object other) {
-    return other instanceof UnavailableAwareDocument that
+    return other instanceof RestoredDocument that
         && id.equals(that.id)
         && Objects.equals(reference(), that.reference());
   }
@@ -114,6 +114,6 @@ final class UnavailableAwareDocument implements Document {
 
   @Override
   public String toString() {
-    return "UnavailableAwareDocument[" + id.value() + "]";
+    return "RestoredDocument[" + id.value() + "]";
   }
 }
