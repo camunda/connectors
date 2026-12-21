@@ -51,7 +51,6 @@ import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
@@ -189,16 +188,15 @@ public abstract class BaseAgentRequestHandler<
   }
 
   /**
-   * The definitions of the tools offered to the model in this job: the tools of the process and the
-   * enabled runtime tools. The check of the schema limits runs before the check of the runtime tool
-   * names and the check of the document parameters.
+   * The definitions of the tools offered to the model in this job: the tools of the process, the
+   * tools of the gateways and the enabled runtime tools. The check of the schema limits runs before
+   * the check of the tool names and the check of the document parameters.
    *
    * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} if the input schema of a
    *     tool is over the limits of {@link ToolInputSchemaLimits#requireWithinLimits}, with code
-   *     {@code RUNTIME_TOOL_NAME_CONFLICT} if a tool of the process has the name of an enabled
-   *     runtime tool, or if the document handling of the agent instance does not support a document
-   *     parameter of an offered tool (see {@link
-   *     DocumentHandling#requireSupportedDocumentParameters})
+   *     {@code TOOL_NAME_CONFLICT} if two of the tools have the same name, or if the document
+   *     handling of the agent instance does not support a document parameter of an offered tool
+   *     (see {@link DocumentHandling#requireSupportedDocumentParameters})
    */
   private List<ToolDefinition> toolDefinitions(
       AgentExecutionContext executionContext,
@@ -210,18 +208,7 @@ public abstract class BaseAgentRequestHandler<
     final var toolDefinitions =
         Stream.concat(processToolDefinitions.stream(), runtimeToolDefinitions.stream()).toList();
     requireToolInputSchemasWithinLimits(toolDefinitions);
-    final var runtimeToolNames =
-        runtimeToolDefinitions.stream().map(ToolDefinition::name).collect(Collectors.toSet());
-    processToolDefinitions.stream()
-        .map(ToolDefinition::name)
-        .filter(runtimeToolNames::contains)
-        .findFirst()
-        .ifPresent(name -> {
-          throw new ConnectorException(
-              AgentErrorCodes.ERROR_CODE_RUNTIME_TOOL_NAME_CONFLICT,
-              "Tool name conflict: the tool '%s' of the process has the name of a runtime tool of the AI Agent. Rename the tool in the process."
-                  .formatted(name));
-        });
+    UniqueToolNames.requireUnique(toolDefinitions);
     documentHandling.requireSupportedDocumentParameters(toolDefinitions);
     return toolDefinitions;
   }

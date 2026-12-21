@@ -424,7 +424,7 @@ module of the AI Agent is a small example.
 **To add a tool**
 
 1. Pick a name with a vendor prefix such as `acme_`; `c8__` is the prefix of the built-in tools. A tool of the process must
-   not have the name while the tool is enabled: the agent job fails with `ERROR_CODE_RUNTIME_TOOL_NAME_CONFLICT`. No prefix
+   not have the name while the tool is enabled: the agent job fails with `ERROR_CODE_TOOL_NAME_CONFLICT`. No prefix
    is checked or reserved, only the exact name.
 2. Build the definition with `ToolDefinition.runtime(...)` and `LinkedHashMap`s for the schema: the order of a map such
    as `Map.of` differs between JVMs, and the order of the parameters is part of the configuration fingerprint.

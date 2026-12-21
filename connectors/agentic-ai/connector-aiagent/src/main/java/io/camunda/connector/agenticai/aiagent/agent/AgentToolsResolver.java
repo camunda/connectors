@@ -17,6 +17,12 @@ public interface AgentToolsResolver {
   /**
    * Updates tool definitions after the agent detected a process definition migration, potentially
    * introducing changes in tools.
+   *
+   * @throws io.camunda.connector.api.error.ConnectorException with code {@code
+   *     MIGRATION_GATEWAY_TOOL_DEFINITIONS_CHANGED} if a gateway tool was added or removed, with
+   *     code {@code MIGRATION_MISSING_TOOLS} if a tool of the process was removed or renamed, or
+   *     with code {@code TOOL_NAME_CONFLICT} if a new tool has the name of a stored gateway tool or
+   *     of another new tool
    */
   AgentContext updateToolDefinitions(
       AgentExecutionContext executionContext, AgentContext agentContext);

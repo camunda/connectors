@@ -135,7 +135,7 @@ development tool deviates from.
 | Agent instance API (status, metrics, history reporting) | [`agent-instance.md`](connector-aiagent/docs/agent-instance.md) |
 | Key entry points (connector functions of both flavors, shared orchestrator, Spring wiring) | [key types of `connector-aiagent`](connector-aiagent/README.md#key-types) |
 | **Architectural invariants (what you must not break)** | [`design-guidelines.md`](docs/design-guidelines.md#architectural-invariants) |
-| **Extension points**: add an LLM provider, a `SystemPromptContributor`, a `ConversationStore`, a gateway tool (the MCP/A2A extensibility mechanism) or a runtime tool by implementing the SPI and registering a Spring bean. A process tool must not have the name of a runtime tool that is enabled. | SPI and reference implementation per type: [`extension-points.md`](docs/architecture/extension-points.md#extension-points); gateway tools: [Gateway Tool Pattern](docs/architecture/extension-points.md#gateway-tool-pattern); runtime tools: [Add a runtime tool](docs/architecture/extension-points.md#add-a-runtime-tool), [ADR 016](docs/adr/016-runtime-tools.md) |
+| **Extension points**: add an LLM provider, a `SystemPromptContributor`, a `ConversationStore`, a gateway tool (the MCP/A2A extensibility mechanism) or a runtime tool by implementing the SPI and registering a Spring bean. No two tools that the agent offers can have the same name, whatever owns them (process, gateway or runtime). | SPI and reference implementation per type: [`extension-points.md`](docs/architecture/extension-points.md#extension-points); gateway tools: [Gateway Tool Pattern](docs/architecture/extension-points.md#gateway-tool-pattern); runtime tools: [Add a runtime tool](docs/architecture/extension-points.md#add-a-runtime-tool), [ADR 016](docs/adr/016-runtime-tools.md) |
 
 ## Mental model
 
@@ -195,7 +195,8 @@ High-frequency traps (detail behind each link):
   [`conversation-store-spi.md`](aiagent-api/docs/conversation-store-spi.md#storage-contract).
 - **Sub-process config frozen at AHSP entry**: config and migration changes don't reach a running instance (the Task
   flavor re-evaluates per iteration). [`process-instance-migration.md`](connector-aiagent/docs/process-instance-migration.md).
-- **Migration blocked cases**: removing or renaming tools and adding or removing gateway tools fails.
+- **Migration blocked cases**: removing or renaming tools, adding or removing gateway tools and adding a tool
+  with the name of a gateway tool fails.
   [`process-instance-migration.md`](connector-aiagent/docs/process-instance-migration.md).
 - **`toolCallResult = ""` scoping trick**: the empty default keeps the variable local to the tool element.
   [`agentic-loop.md`](docs/architecture/agentic-loop.md#job-completion--the-heart-of-the-distributed-loop).

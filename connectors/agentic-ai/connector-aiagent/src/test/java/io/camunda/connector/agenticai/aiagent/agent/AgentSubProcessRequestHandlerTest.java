@@ -1630,10 +1630,43 @@ class AgentSubProcessRequestHandlerTest {
         .isInstanceOfSatisfying(
             ConnectorException.class,
             e -> {
-              assertThat(e.getErrorCode())
-                  .isEqualTo(AgentErrorCodes.ERROR_CODE_RUNTIME_TOOL_NAME_CONFLICT);
-              assertThat(e.getMessage())
-                  .contains("conflict", "'" + name + "'", "runtime tool", "Rename the tool");
+              assertThat(e.getErrorCode()).isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_NAME_CONFLICT);
+              assertThat(e.getMessage()).contains("conflict", "'" + name + "'", "Rename the tool");
+            });
+
+    verifyNoInteractions(chatModelRegistry, chatModel, agentInputComposer);
+  }
+
+  @Test
+  void failsWhenAToolOfTheProcessHasTheNameOfAGatewayTool() {
+    final var gatewayTool =
+        ToolDefinition.builder()
+            .name("sandbox_exec")
+            .description("A tool of a gateway")
+            .inputSchema(Map.of())
+            .build()
+            .withGateway("fakeGateway", "sandbox1");
+    final var conflicting =
+        INITIAL_AGENT_CONTEXT.withToolDefinitions(
+            Stream.concat(
+                    TOOL_DEFINITIONS.stream(),
+                    Stream.of(
+                        gatewayTool,
+                        ToolDefinition.builder()
+                            .name("sandbox_exec")
+                            .description("A tool of the process")
+                            .inputSchema(Map.of())
+                            .build()))
+                .toList());
+    when(agentInitializer.initializeAgent(agentExecutionContext))
+        .thenReturn(new ReadyToConverse(conflicting, List.of()));
+
+    assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_NAME_CONFLICT);
+              assertThat(e.getMessage()).contains("'sandbox_exec'");
             });
 
     verifyNoInteractions(chatModelRegistry, chatModel, agentInputComposer);

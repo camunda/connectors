@@ -20,6 +20,7 @@ instance itself, so its key is invariant.
 
 - **Removing/renaming tools**: `ERROR_CODE_MIGRATION_MISSING_TOOLS`
 - **Adding/removing gateway tools (MCP/A2A)**: `ERROR_CODE_MIGRATION_GATEWAY_TOOL_DEFINITIONS_CHANGED`
+- **Adding a tool with the name of a gateway tool**: `ERROR_CODE_TOOL_NAME_CONFLICT`
 
 ## Task vs Sub-process Migration Difference
 

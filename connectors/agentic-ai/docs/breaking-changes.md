@@ -344,12 +344,15 @@ builder.
 - Agent instances created by a v2 connector from 8.11 on have the `runtimeTools` feature. Those with the
   `documents` feature are also offered the built-in runtime tools `c8__load_document` and
   `c8__return_document`, which the agent runs itself. An
-  agent job fails with the error code `RUNTIME_TOOL_NAME_CONFLICT` when a tool of the process has the name of an
-  enabled runtime tool; a runtime tool that is not enabled reserves no name. Give the runtime tools of your own runtime
+  agent job fails with the error code `TOOL_NAME_CONFLICT` when two of its tools have the same name, for example a tool
+  of the process and an enabled runtime tool; a runtime tool that is not enabled reserves no name. The same check runs
+  when a process instance migration merges the tools. Give the runtime tools of your own runtime
   a name with a prefix of your own. The prefix `c8__` is for the tools the connector ships; no prefix is checked or
   reserved, only the exact name. Agent instances without the `documents` feature are offered neither built-in
   tool, so the two names stay free in their processes. Agent instances created before, and new instances of the
-  deprecated v1 connectors, keep their behavior: they are offered no runtime tool and no name is checked.
+  deprecated v1 connectors, keep their behavior: they are offered no runtime tool, so no runtime tool name conflicts.
+  An agent instance whose stored tools already had a duplicate name, for example a process element named like an MCP
+  tool, now fails with this code. Such a state already misrouted calls before.
 - Behavior change for every agent instance, with or without the `runtimeTools` feature, in both flavors: every tool call
   is matched against the tools offered in the job. A call of a tool name that is not offered, for example a name the model
   invented, no longer reaches the process. The agent rejects it once, when the model response arrives, and adds the tool
