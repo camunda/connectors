@@ -4,8 +4,13 @@
   "id" : "io.camunda.connectors.Slack.v1-hybrid",
   "description" : "Create a channel or send a message to a channel or user",
   "keywords" : [ "post message", "create channel", "invite to channel", "add reaction", "pin message", "unpin message", "send message", "channel", "messaging", "chat", "notification" ],
+<<<<<<< HEAD
   "documentationRef" : "https://docs.camunda.io/docs/components/connectors/out-of-the-box-connectors/slack/?slack=outbound",
   "version" : 14,
+=======
+  "documentationRef" : "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/slack/?slack=outbound",
+  "version" : 15,
+>>>>>>> fac472b (feat(slack): add a notification text for "Message block" messages (#11299))
   "category" : {
     "id" : "connectors",
     "name" : "Connectors"
@@ -217,6 +222,29 @@
       } ]
     },
     "tooltip" : "An array of rich message content blocks. See the <a href=\"https://api.slack.com/reference/surfaces/formatting#stack_of_blocks\" target=\"_blank\">Slack Block Kit reference</a>",
+    "type" : "String"
+  }, {
+    "id" : "data.notificationText",
+    "label" : "Notification text",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "message",
+    "binding" : {
+      "name" : "data.notificationText",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "data.messageType",
+        "equals" : "messageBlock",
+        "type" : "simple"
+      }, {
+        "property" : "method",
+        "equals" : "chat.postMessage",
+        "type" : "simple"
+      } ]
+    },
+    "tooltip" : "Text that Slack shows in notifications and to screen readers in place of the blocks. It is not shown in the message itself.",
     "type" : "String"
   }, {
     "id" : "data_documents_documentMode",
@@ -808,7 +836,7 @@
     "id" : "version",
     "label" : "Version",
     "description" : "Version of the element template",
-    "value" : "14",
+    "value" : "15",
     "group" : "connector",
     "binding" : {
       "key" : "elementTemplateVersion",
