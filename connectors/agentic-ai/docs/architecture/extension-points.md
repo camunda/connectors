@@ -58,9 +58,20 @@ extensionProperties = {
   Every definition that `GatewayToolHandler#handleToolDiscoveryResults` returns names its gateway in the tool
   definition metadata: `ToolDefinition#withGateway` writes `metadata.gateway` with the gateway type and the BPMN
   element id, and `ToolDefinition#gateway` reads it. The registry resolves the handler and the element of a tool from
-  that metadata. `GatewayToolHandler#isGatewayManaged` and `GatewayToolHandler#resolveElementId` serve only a tool
-  definition that an agent stored without the metadata: they tell whether a namespaced tool name belongs to this
-  handler and return the BPMN element id from it.
+  that metadata only: a tool name says nothing about its owner, and a tool of the process that is named like a gateway
+  tool stays a tool of the process. A handler also finds its own calls in `GatewayToolCallTransformer#transformToolCalls`
+  with the metadata of `AgentContext#toolDefinition`. No lookup calls `GatewayToolHandler#isGatewayManaged` or
+  `GatewayToolHandler#resolveElementId`.
+- Upgrade path: `GatewayToolHandler#elementIdOfLegacyToolName` returns no element id by default. Agents started before
+  8.11 stored the tool definitions of a gateway without the metadata. On every job, right after the agent loads its stored
+  context, `GatewayToolHandlerRegistry#upgradeStoredToolDefinitions` asks each handler about each stored definition that
+  has no `metadata.gateway` and whose name is not the element id of a tool of the process, and writes the metadata of the
+  one handler that returns an element id. The built-in MCP and A2A handlers implement it with their name prefixes. A custom
+  handler implements it only when agents started before 8.11 use it. The agent fails the job with
+  `GATEWAY_TOOL_OWNER_NOT_FOUND` when more than one handler returns an element id for a stored definition, or when no
+  handler does and the job runs on the stored process definition. On a job of another process definition (a process
+  instance migration), a definition that no handler claims stays as it is, and the migration check reports the missing
+  tool. No lookup calls the method, and a context without such definitions calls no handler.
 - Discovery: `GatewayToolHandler#initiateToolDiscovery` returns a `GatewayToolDiscoveryInitiationResult` with the
   updated `AgentContext` and the discovery tool calls,
   `GatewayToolHandler#allToolDiscoveryResultsPresent` and `GatewayToolHandler#handlesToolDiscoveryResult`
@@ -81,14 +92,15 @@ input results must be unique. For each returned result whose `id` matches an inp
 that the handlers left out (`ToolCallResult#withMissingValuesFrom`): the `completedAt` of the input result when the
 returned result has none, the `error` flag when the input result is flagged, and the `properties` of the input
 result, with the entries of the returned result winning on the same key. The
-registry fills a missing `elementId` from the gateway metadata of the tool definition of the `name`. For a definition
-stored without metadata it uses the element id that the handler claiming the name derives from it, and the `name`
+registry fills a missing `elementId` from the gateway metadata of the tool definition of the `name`, and with the `name`
 itself when no gateway manages the tool.
 
 ### Gateway Tool Handler Registry
 
 `GatewayToolHandlerRegistryImpl` wraps multiple `GatewayToolHandler` instances and distributes operations:
 
+- **Upgrade of stored tool definitions**: Writes `metadata.gateway` into the stored definitions of agents started before
+  8.11, from the one handler that claims the tool name; no other operation asks a handler by tool name
 - **Discovery initiation**: Iterates all handlers, collects discovery tool calls, merges agent context updates
 - **Discovery result check**: All handlers must report all results present
 - **Discovery result processing**: Groups results by handler type, merges discovered tool definitions into agent context

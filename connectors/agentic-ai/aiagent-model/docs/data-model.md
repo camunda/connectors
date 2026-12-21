@@ -104,6 +104,13 @@ definitions keep their shape. A gateway tool handler writes `metadata.gateway`, 
 `elementId`, into each definition that it creates (`ToolDefinition.withGateway`); `ToolDefinition.gateway()` reads it as
 a `GatewayToolMetadata`. The metadata is not part of the configuration fingerprint.
 
+The gateway definitions that an agent started before 8.11 stored have no metadata. The agent writes it on every job,
+right after it loads the stored agent context, into each stored definition that has no `metadata.gateway` and whose
+name is not the element id of a tool of the process, from the gateway tool handler that claims the name
+(`GatewayToolHandler.elementIdOfLegacyToolName`). The upgrade stores no marker and does not change the schema version
+of the agent context: a context that has the metadata everywhere is returned unchanged, and a job that does not persist
+the context repeats the same upgrade. The owner of a tool is never derived from its name after that.
+
 ## ToolCallResultContent (persisted tool-call-result content)
 
 `ToolCallResult` (the transient tool-return DTO a BPMN element hands back, with an untyped `Object

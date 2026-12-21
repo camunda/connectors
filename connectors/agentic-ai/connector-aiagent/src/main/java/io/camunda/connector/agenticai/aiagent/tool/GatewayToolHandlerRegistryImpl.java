@@ -62,13 +62,7 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
 
   @Override
   public Optional<GatewayToolHandler> handlerForToolDefinition(ToolDefinition toolDefinition) {
-    return toolDefinition
-        .gateway()
-        .map(gateway -> Optional.ofNullable(handlers.get(gateway.type())))
-        .orElseGet(() ->
-            handlers.values().stream()
-                .filter(handler -> handler.isGatewayManaged(toolDefinition.name()))
-                .findFirst());
+    return toolDefinition.gateway().map(gateway -> handlers.get(gateway.type()));
   }
 
   @Override

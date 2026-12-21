@@ -26,7 +26,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [MCP gateway tool property](#mcp-gateway-tool-property) | Runtimes that disable the MCP Client connectors as AI Agent tools |
 | [Server URL validation](#server-url-validation) | MCP and A2A server URLs that are not HTTP or HTTPS URLs |
 | [Turn input composer and response handler](#turn-input-composer-and-response-handler) | Custom `AgentConversationTurnInputComposer` and `AgentResponseHandler` |
-| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that implements or calls `extractDocuments`, code that uses `ContentTreeDocumentWalker`, a custom `ToolCallResultDocumentExtractor` bean, and instances without the `documents` feature that receive MCP and A2A documents |
+| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that implements or calls `extractDocuments`, code that uses `ContentTreeDocumentWalker`, a custom `ToolCallResultDocumentExtractor` bean, instances without the `documents` feature that receive MCP and A2A documents, and a custom `GatewayToolHandler` that discovers tools |
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
 | [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers or the AI Agent connector functions |
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
@@ -268,6 +268,29 @@ Migration: remove `extractDocuments` from a custom handler and set the documents
 `ContentTreeDocumentWalker.extractDocumentsFromContent` with your own traversal. A replacement of `DocumentMarkerCodec`
 keeps `documents` returning the documents that `mark` finds, in the same order. A handler whose typed content holds a
 `Document` needs no extra code for an instance with the feature, as long as Jackson can serialize the content.
+
+The registry has no name-based fallback anymore. The owner of a tool is the `metadata.gateway` of its stored
+`ToolDefinition` now ([ADR 032](adr/032-gateway-tool-ownership-in-tool-definition-metadata.md)), and every lookup reads
+only that metadata. A tool definition without it is a tool of the process, whatever its name. No lookup calls
+`GatewayToolHandler.isGatewayManaged(String)` or `GatewayToolHandler.resolveElementId(String)`.
+
+Migration:
+
+- Set the metadata in `handleToolDiscoveryResults`: build each gateway tool definition with
+  `ToolDefinition.withGateway(type(), elementId)`. A handler that forgets it gets a tool that the agent treats as a tool
+  of the process.
+- Find the owner of a tool call in `transformToolCalls` with the `metadata.gateway` of the tool definition in the agent
+  context (`AgentContext.toolDefinition(name)`), not with the name.
+- A new default method, `elementIdOfLegacyToolName(String)`, returns empty. Implement it only if agents that were started
+  before 8.11 use the handler: it returns the element ID that the handler's tool name carries, or empty when the name is
+  not one of its names. The agent calls it once per stored tool definition without metadata, when it loads the stored
+  agent context, and writes the result into the metadata. The agent context stays unchanged otherwise: no schema version
+  change and no stored marker.
+- A stored tool definition without metadata whose name is not the element ID of a tool of the process, and that no
+  handler claims or that more than one handler claims, raises the incident `GATEWAY_TOOL_OWNER_NOT_FOUND`. Restore the
+  tool element in the process, or implement `elementIdOfLegacyToolName` in the custom handler that provided the tool.
+  On a job after a process instance migration, a name that no handler claims is left to the migration check, which
+  reports `MIGRATION_MISSING_TOOLS` as before.
 
 ### Agent instance client and mappers
 

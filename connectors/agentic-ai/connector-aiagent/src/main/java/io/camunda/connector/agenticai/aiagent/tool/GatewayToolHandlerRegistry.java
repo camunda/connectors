@@ -38,23 +38,6 @@ public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
   }
 
   /**
-   * Resolves the BPMN element id of a gateway-managed tool definition: the element id of its
-   * gateway metadata, or for a definition stored without metadata, the element id that the managing
-   * handler derives from the (namespaced) tool name.
-   *
-   * @param toolDefinition the tool definition
-   * @return the resolved element id, or empty if the tool is not gateway-managed
-   */
-  default Optional<String> resolveElementId(ToolDefinition toolDefinition) {
-    return handlerForToolDefinition(toolDefinition)
-        .map(handler ->
-            toolDefinition
-                .gateway()
-                .map(GatewayToolMetadata::elementId)
-                .orElseGet(() -> handler.resolveElementId(toolDefinition.name())));
-  }
-
-  /**
    * The BPMN element id of the tool called {@code toolName}: the element of its definition among
    * the given tool definitions if a gateway manages it, otherwise the tool name itself, which is
    * the element id of an ad-hoc tool.
@@ -71,19 +54,22 @@ public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
   }
 
   /**
-   * The BPMN element id of a tool definition: the element that the gateway manages it for, or the
-   * tool name itself, which is the element id of an ad-hoc tool.
+   * The BPMN element id of a tool definition: the element that the gateway metadata names if a
+   * registered handler manages the tool, or the tool name itself, which is the element id of an
+   * ad-hoc tool.
    */
   default String elementIdOf(ToolDefinition toolDefinition) {
-    return resolveElementId(toolDefinition).orElse(toolDefinition.name());
+    return handlerForToolDefinition(toolDefinition)
+        .flatMap(handler -> toolDefinition.gateway())
+        .map(GatewayToolMetadata::elementId)
+        .orElse(toolDefinition.name());
   }
 
   /**
-   * The handler of the gateway that the metadata of the tool definition names. A tool definition
-   * stored without gateway metadata belongs to the handler that claims its tool name.
+   * The handler of the gateway that the metadata of the tool definition names.
    *
-   * @return the handler, or empty if no handler is registered for the type that the metadata names,
-   *     or if the definition has no metadata and no handler claims its name
+   * @return the handler, or empty if the definition has no gateway metadata or no handler is
+   *     registered for the type that the metadata names
    */
   Optional<GatewayToolHandler> handlerForToolDefinition(ToolDefinition toolDefinition);
 

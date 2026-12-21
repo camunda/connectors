@@ -99,7 +99,10 @@ Discovery tool call IDs use a different format: `MCP_toolsList_<elementId>` — 
 ```
 1. LLM requests tool call: "MCP_MyFilesystem___readFile" with args {path: "/foo"}
 2. McpClientGatewayToolHandler.transformToolCalls():
-   - Parses McpToolCallIdentifier: elementName="MyFilesystem", mcpToolName="readFile"
+   - Finds the tool definition with the name of the call in the agent context and reads its
+     `metadata.gateway` (type `mcpClient`, elementId="MyFilesystem"). A call whose tool definition has no
+     such metadata is not an MCP call and passes through unchanged
+   - Parses McpToolCallIdentifier only for the MCP tool name: mcpToolName="readFile"
    - Transforms to: ToolCall(id=<original>, name="MyFilesystem",
      args={method: "tools/call", params: {name: "readFile", arguments: {path: "/foo"}}})
 3. Agent completes job with activateElement("MyFilesystem")

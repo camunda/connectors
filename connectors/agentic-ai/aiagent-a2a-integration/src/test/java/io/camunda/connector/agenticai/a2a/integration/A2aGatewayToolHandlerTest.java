@@ -436,9 +436,18 @@ class A2aGatewayToolHandlerTest {
   @Nested
   class ToolCallTransformation {
 
+    private ToolDefinition tool(String name) {
+      return new ToolDefinition(name, null, Map.of("type", "object"));
+    }
+
     @Test
     void transformsA2aToolCalls_toA2aClientOperations() {
-      var agentContext = AgentContext.empty();
+      var agentContext =
+          AgentContext.empty()
+              .withToolDefinitions(
+                  List.of(
+                      tool("A2A_a2a1").withGateway(A2A_CLIENT_GATEWAY_TYPE, "a2a1"),
+                      tool("regular_tool")));
       var toolCalls =
           List.of(
               new ToolCall("call1", "A2A_a2a1", Map.of("message", "hello")),
@@ -462,6 +471,28 @@ class A2aGatewayToolHandlerTest {
                 assertThat(toolCall.name()).isEqualTo("regular_tool");
                 assertThat(toolCall.arguments()).containsEntry("arg", "value");
               });
+    }
+
+    @Test
+    void doesNotTransform_aToolOfTheProcessThatIsNamedLikeAnA2aTool() {
+      var agentContext = AgentContext.empty().withToolDefinitions(List.of(tool("A2A_a2a1")));
+      var toolCalls = List.of(new ToolCall("call1", "A2A_a2a1", Map.of("message", "hello")));
+
+      var result = handler.transformToolCalls(agentContext, toolCalls);
+
+      assertThat(result).isEqualTo(toolCalls);
+    }
+
+    @Test
+    void doesNotTransform_aToolOfAnotherGateway() {
+      var agentContext =
+          AgentContext.empty()
+              .withToolDefinitions(List.of(tool("A2A_a2a1").withGateway("otherGateway", "a2a1")));
+      var toolCalls = List.of(new ToolCall("call1", "A2A_a2a1", Map.of("message", "hello")));
+
+      var result = handler.transformToolCalls(agentContext, toolCalls);
+
+      assertThat(result).isEqualTo(toolCalls);
     }
 
     @Test

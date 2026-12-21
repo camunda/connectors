@@ -20,6 +20,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryIniti
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -178,19 +179,18 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
   }
 
   /**
-   * Transforms tool calls with the fully qualified tool call identifier to route to the A2A client
-   * activity without the prefix.
+   * Transforms the calls of the tools that this gateway defines to route to the A2A client activity
+   * named in the gateway metadata of the tool definition.
    */
   @Override
   public List<ToolCall> transformToolCalls(AgentContext agentContext, List<ToolCall> toolCalls) {
     return toolCalls.stream()
         .map(toolCall -> {
-          String toolCallName = toolCall.name();
-          if (isGatewayManaged(toolCallName)) {
-            final var toolCallIdentifier = A2aToolCallIdentifier.fromToolCallName(toolCallName);
+          final var elementId = elementIdOfA2aTool(agentContext, toolCall.name());
+          if (elementId.isPresent()) {
             return new ToolCall(
                 toolCall.id(),
-                toolCallIdentifier.elementId(),
+                elementId.get(),
                 Map.of(
                     "operation",
                     A2aStandaloneOperationConfiguration.SendMessageOperationConfiguration
@@ -202,6 +202,14 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
           return toolCall;
         })
         .toList();
+  }
+
+  private Optional<String> elementIdOfA2aTool(AgentContext agentContext, String toolName) {
+    return agentContext
+        .toolDefinition(toolName)
+        .flatMap(ToolDefinition::gateway)
+        .filter(gateway -> A2A_GATEWAY_TYPE.equals(gateway.type()))
+        .map(GatewayToolMetadata::elementId);
   }
 
   @Override

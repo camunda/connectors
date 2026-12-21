@@ -415,9 +415,18 @@ class McpClientGatewayToolHandlerTest {
   @Nested
   class ToolCallTransformation {
 
+    private ToolDefinition tool(String name) {
+      return new ToolDefinition(name, null, Map.of("type", "object"));
+    }
+
     @Test
     void transformsMcpToolCalls_toMcpClientOperations() {
-      var agentContext = AgentContext.empty();
+      var agentContext =
+          AgentContext.empty()
+              .withToolDefinitions(
+                  List.of(
+                      tool("MCP_mcp1___tool1").withGateway("mcpClient", "mcp1"),
+                      tool("regular_tool")));
       var toolCalls =
           List.of(
               new ToolCall("call1", "MCP_mcp1___tool1", Map.of("arg1", "value1")),
@@ -450,6 +459,30 @@ class McpClientGatewayToolHandlerTest {
           List.of(
               new ToolCall("call1", "regular_tool1", Map.of("arg1", "value1")),
               new ToolCall("call2", "regular_tool2", Map.of("arg2", "value2")));
+
+      var result = handler.transformToolCalls(agentContext, toolCalls);
+
+      assertThat(result).isEqualTo(toolCalls);
+    }
+
+    @Test
+    void doesNotTransform_aToolOfTheProcessThatIsNamedLikeAnMcpTool() {
+      var agentContext =
+          AgentContext.empty().withToolDefinitions(List.of(tool("MCP_mcp1___tool1")));
+      var toolCalls = List.of(new ToolCall("call1", "MCP_mcp1___tool1", Map.of("arg1", "value1")));
+
+      var result = handler.transformToolCalls(agentContext, toolCalls);
+
+      assertThat(result).isEqualTo(toolCalls);
+    }
+
+    @Test
+    void doesNotTransform_aToolOfAnotherGateway() {
+      var agentContext =
+          AgentContext.empty()
+              .withToolDefinitions(
+                  List.of(tool("MCP_mcp1___tool1").withGateway("otherGateway", "mcp1")));
+      var toolCalls = List.of(new ToolCall("call1", "MCP_mcp1___tool1", Map.of("arg1", "value1")));
 
       var result = handler.transformToolCalls(agentContext, toolCalls);
 

@@ -208,14 +208,21 @@ class GatewayToolDocumentParametersTest {
               .name(UPLOAD_TOOL)
               .description("Uploads a file")
               .inputSchema(upload)
-              .build());
+              .build()
+              .withGateway(type(), "files"));
     }
 
     @Override
     public List<ToolCall> transformToolCalls(AgentContext agentContext, List<ToolCall> toolCalls) {
       return toolCalls.stream()
           .map(toolCall -> {
-            if (!isGatewayManaged(toolCall.name())) {
+            final var ownedByThisGateway =
+                agentContext
+                    .toolDefinition(toolCall.name())
+                    .flatMap(ToolDefinition::gateway)
+                    .filter(gateway -> type().equals(gateway.type()))
+                    .isPresent();
+            if (!ownedByThisGateway) {
               return toolCall;
             }
             receivedCalls.add(toolCall);

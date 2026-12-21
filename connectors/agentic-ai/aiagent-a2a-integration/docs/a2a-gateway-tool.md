@@ -76,7 +76,9 @@ Simpler than MCP because there's only one "tool" per A2A element (the agent itse
 ```
 1. LLM requests: "A2A_WeatherAgent" with args {text: "What's the weather?"}
 2. A2aGatewayToolHandler.transformToolCalls():
-   - Parses A2aToolCallIdentifier: elementName="WeatherAgent"
+   - Finds the tool definition with the name of the call in the agent context and reads its
+     `metadata.gateway` (type `a2aClient`, elementId="WeatherAgent"). A call whose tool definition has no
+     such metadata is not an A2A call and passes through unchanged
    - Transforms to: ToolCall(name="WeatherAgent",
      args={operation: "sendMessage", params: {text: "What's the weather?"}})
 3. Agent completes job with activateElement("WeatherAgent")

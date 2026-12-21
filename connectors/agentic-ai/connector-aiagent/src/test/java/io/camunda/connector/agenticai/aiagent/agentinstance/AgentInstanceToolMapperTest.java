@@ -77,11 +77,9 @@ class AgentInstanceToolMapperTest {
   }
 
   @Test
-  void gatewayToolStoredWithoutMetadataResolvesElementIdFromTheHandlerOfItsName() {
+  void toolWithoutMetadataIsAToolOfTheProcessWhateverItsName() {
     final var handler = mock(GatewayToolHandler.class);
     when(handler.type()).thenReturn("fakeGateway");
-    when(handler.isGatewayManaged("MCP_McpTest___greet")).thenReturn(true);
-    when(handler.resolveElementId("MCP_McpTest___greet")).thenReturn("McpTest");
     final var mapper =
         new AgentInstanceToolMapper(new GatewayToolHandlerRegistryImpl(List.of(handler)));
     final var tool =
@@ -97,7 +95,7 @@ class AgentInstanceToolMapperTest {
         .satisfies(agentTool -> {
           assertThat(agentTool.getName()).isEqualTo("MCP_McpTest___greet");
           assertThat(agentTool.getDescription()).isEqualTo("Greet someone");
-          assertThat(agentTool.getElementId()).isEqualTo("McpTest");
+          assertThat(agentTool.getElementId()).isEqualTo("MCP_McpTest___greet");
         });
   }
 

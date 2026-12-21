@@ -743,44 +743,33 @@ class GatewayToolHandlerRegistryTest {
 
         assertThat(registry.handlerForToolDefinition(tool)).containsSame(handlerB);
         assertThat(registry.isGatewayManaged(tool)).isTrue();
-        assertThat(registry.resolveElementId(tool)).contains("sandbox1");
+        assertThat(registry.elementIdOf(tool)).isEqualTo("sandbox1");
       }
 
       @Test
-      void theGatewayMetadataWinsOverTheClaimOfAHandlerByName() {
-        lenient().when(handlerA.isGatewayManaged("sandbox_exec")).thenReturn(true);
-        final var tool =
-            new ToolDefinition("sandbox_exec", null, Map.of()).withGateway("handlerB", "sandbox1");
-
-        assertThat(registry.handlerForToolDefinition(tool)).containsSame(handlerB);
-      }
-
-      @Test
-      void aToolWithoutGatewayMetadataThatNoHandlerClaimsIsNoGatewayTool() {
-        final var tool = new ToolDefinition("sandbox_exec", null, Map.of());
-        when(handlerA.isGatewayManaged("sandbox_exec")).thenReturn(false);
-        when(handlerB.isGatewayManaged("sandbox_exec")).thenReturn(false);
-
-        assertThat(registry.isGatewayManaged(tool)).isFalse();
-        assertThat(registry.resolveElementId(tool)).isEmpty();
-      }
-
-      @Test
-      void resolvesElementIdViaManagingHandler_whenTheDefinitionHasNoGatewayMetadata() {
+      void aToolWithoutGatewayMetadataIsNoGatewayToolWhateverItsNameAndNoHandlerIsAsked() {
         final var tool = new ToolDefinition("GW_myElement", null, Map.of());
-        when(handlerA.isGatewayManaged("GW_myElement")).thenReturn(true);
-        when(handlerA.resolveElementId("GW_myElement")).thenReturn("myElement");
+        lenient()
+            .when(handlerA.elementIdOfLegacyToolName("GW_myElement"))
+            .thenReturn(Optional.of("myElement"));
 
-        assertThat(registry.resolveElementId(tool)).contains("myElement");
+        assertThat(registry.handlerForToolDefinition(tool)).isEmpty();
+        assertThat(registry.isGatewayManaged(tool)).isFalse();
+        assertThat(registry.elementIdOf(tool)).isEqualTo("GW_myElement");
+        assertThat(registry.elementIdOfTool(List.of(tool), "GW_myElement"))
+            .isEqualTo("GW_myElement");
+        verify(handlerA, never()).elementIdOfLegacyToolName(any());
+        verify(handlerB, never()).elementIdOfLegacyToolName(any());
       }
 
       @Test
-      void returnsEmpty_whenNotGatewayManaged() {
-        final var tool = new ToolDefinition("plainTool", null, Map.of());
-        when(handlerA.isGatewayManaged("plainTool")).thenReturn(false);
-        when(handlerB.isGatewayManaged("plainTool")).thenReturn(false);
+      void aToolWhoseMetadataNamesAnUnregisteredGatewayIsNoGatewayTool() {
+        final var tool =
+            new ToolDefinition("sandbox_exec", null, Map.of()).withGateway("unknown", "sandbox1");
 
-        assertThat(registry.resolveElementId(tool)).isEmpty();
+        assertThat(registry.handlerForToolDefinition(tool)).isEmpty();
+        assertThat(registry.isGatewayManaged(tool)).isFalse();
+        assertThat(registry.elementIdOf(tool)).isEqualTo("sandbox_exec");
       }
 
       @Test
