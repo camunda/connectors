@@ -297,10 +297,10 @@ instance no feature) keeps the document handling of Camunda 8.10:
 
 `LegacyDocumentConversationTest` pins this behavior with a conversation persisted by Camunda 8.10.
 
-**Limits.** A document that expires in its store is not noticed by the agent. Documents named only in the content of an
-evicted assistant message are not tracked, and handles the model writes in the final text are not interpreted. A
-content type is not sniffed from the bytes for documents of unknown type. The follow-ups that close these limits are
-listed in [ADR 018](../adr/018-document-flow.md).
+**Limits.** The agent notices a document that expires in its store only when a model call reads its content. Documents
+named only in the content of an evicted assistant message are not tracked, and handles the model writes in the final text
+are not interpreted. A content type is not sniffed from the bytes for documents of unknown type. The follow-ups that
+close these limits are listed in [ADR 018](../adr/018-document-flow.md).
 
 Only for an instance without the `documents` feature, `ToolCallResultDocumentExtractor` is the entrypoint, called by
 the document handling of the instance (`UntrackedDocumentHandling`) for each process tool call result, also a cancelled one, and
