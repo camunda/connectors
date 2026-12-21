@@ -18,7 +18,8 @@ import io.camunda.connector.agenticai.common.annotation.AgenticAiRecord;
 import io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeDeserializer;
 import io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeSerializer;
 import java.time.OffsetDateTime;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -60,7 +61,32 @@ public record ToolCallResultContent(
   }
 
   public static ToolCallResultContentBuilder builder() {
-    return ToolCallResultContentBuilder.builder();
+    return new ToolCallResultContentJacksonProxyBuilder();
+  }
+
+  /**
+   * A builder with the values of this result. It keeps a {@code null} value in the properties,
+   * which the immutable copy of the generated builder rejects.
+   */
+  @Override
+  public ToolCallResultContentBuilder with() {
+    return builder()
+        .id(id)
+        .name(name)
+        .content(content)
+        .elementId(elementId)
+        .completedAt(completedAt)
+        .error(error)
+        .properties(properties);
+  }
+
+  /**
+   * The result with the given properties. Keeps a {@code null} value in the properties, which the
+   * immutable copy of the generated wither rejects.
+   */
+  @Override
+  public ToolCallResultContent withProperties(Map<String, Object> properties) {
+    return new ToolCallResultContent(id, name, content, elementId, completedAt, error, properties);
   }
 
   /**
@@ -100,20 +126,28 @@ public record ToolCallResultContent(
   }
 
   /**
-   * Jackson builder that collects unknown top-level fields, e.g. {@code interrupted: true}, into
-   * {@code properties} via {@code @JsonAnySetter}. The generated builder cannot do this: Jackson
-   * cannot add to the immutable copy that its {@code properties} getter returns. Behaves like
-   * {@link ToolCallResult.ToolCallResultJacksonProxyBuilder}. Keep the two aligned. It passes a
-   * {@code toolCallError} value on as an entry of {@code properties}, which the result reads as a
-   * flag or drops. A JSON null leaves the result unflagged.
+   * The builder of {@link ToolCallResultContent#builder()} and of a result that is read from JSON.
+   * It collects the unknown top-level fields of the JSON, for example {@code interrupted: true},
+   * into {@code properties} with {@code @JsonAnySetter}, together with the properties that the
+   * caller sets. The generated builder cannot do this: Jackson cannot add to the immutable copy
+   * that its {@code properties} getter returns.
+   *
+   * <p>The properties keep a {@code null} value, which the immutable copy of the generated builder
+   * rejects. A non-null {@code toolCallError} value is passed on as an entry of {@code properties},
+   * which the result reads as a flag or drops. A JSON {@code null} for {@code toolCallError} leaves
+   * the result unflagged and is not kept.
+   *
+   * <p>This builder has the same logic as {@link ToolCallResult.ToolCallResultJacksonProxyBuilder}.
+   * Keep the two aligned.
    */
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultContentJacksonProxyBuilder
       extends ToolCallResultContentBuilder {
-    private final Map<String, Object> unknownProperties = new HashMap<>();
+    private final Map<String, Object> unknownProperties = new LinkedHashMap<>();
+    private @Nullable Map<String, Object> explicitProperties;
 
     @JsonAnySetter
-    public void set(String key, Object value) {
+    public void set(String key, @Nullable Object value) {
       unknownProperties.put(key, value);
     }
 
@@ -125,16 +159,23 @@ public record ToolCallResultContent(
     }
 
     @Override
-    public ToolCallResultContent build() {
-      if (!unknownProperties.isEmpty()) {
-        Map<String, Object> merged = new HashMap<>(unknownProperties);
-        Map<String, Object> explicit = super.properties();
-        if (explicit != null && !explicit.isEmpty()) {
-          merged.putAll(explicit);
-        }
-        super.properties(merged);
+    public ToolCallResultContentBuilder properties(@Nullable Map<String, Object> properties) {
+      explicitProperties = properties == null ? null : new LinkedHashMap<>(properties);
+      return this;
+    }
+
+    @Override
+    public Map<String, Object> properties() {
+      final var merged = new LinkedHashMap<>(unknownProperties);
+      if (explicitProperties != null) {
+        merged.putAll(explicitProperties);
       }
-      return super.build();
+      return Collections.unmodifiableMap(merged);
+    }
+
+    @Override
+    public ToolCallResultContent build() {
+      return super.build().withProperties(properties());
     }
   }
 }

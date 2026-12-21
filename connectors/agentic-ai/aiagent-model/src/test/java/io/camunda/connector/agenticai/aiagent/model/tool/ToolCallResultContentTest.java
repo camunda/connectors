@@ -11,10 +11,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
+import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
@@ -241,6 +244,175 @@ class ToolCallResultContentTest {
           + "\"toolCallError\":"
           + value
           + "}";
+    }
+  }
+
+  @Nested
+  class NullValues {
+
+    private final List<Content> content = List.of(TextContent.textContent("x"));
+
+    @Test
+    void aTopLevelKeyWithANullValueIsKeptInTheProperties() throws Exception {
+      ToolCallResultContent result =
+          objectMapper.readValue(
+              """
+              {"id": "call-1", "content": [{"type": "text", "text": "x"}], "extra": null}
+              """,
+              ToolCallResultContent.class);
+
+      assertThat(result.properties()).containsOnlyKeys("extra").containsEntry("extra", null);
+    }
+
+    @Test
+    void aNullValueIsKeptNextToAToolCallError() throws Exception {
+      ToolCallResultContent result =
+          objectMapper.readValue(
+              """
+              {"id": "call-1", "content": [], "toolCallError": true, "extra": null}
+              """,
+              ToolCallResultContent.class);
+
+      assertThat(result.error()).isTrue();
+      assertThat(result.properties()).containsOnlyKeys("extra").containsEntry("extra", null);
+    }
+
+    @Test
+    void aNullValueIsKeptNextToAToolCallErrorThatIsNoFlag() throws Exception {
+      ToolCallResultContent result =
+          objectMapper.readValue(
+              """
+              {"id": "call-1", "content": [], "toolCallError": "boom", "extra": null}
+              """,
+              ToolCallResultContent.class);
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).containsOnlyKeys("extra").containsEntry("extra", null);
+    }
+
+    @Test
+    void aNullToolCallErrorLeavesTheResultUnflaggedAndIsNotKept() throws Exception {
+      ToolCallResultContent result =
+          objectMapper.readValue(
+              """
+              {"id": "call-1", "content": [], "toolCallError": null, "extra": null}
+              """,
+              ToolCallResultContent.class);
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).containsOnlyKeys("extra").containsEntry("extra", null);
+    }
+
+    @Test
+    void theBuilderKeepsANullValueInTheProperties() {
+      var builder = ToolCallResultContent.builder().id("call-1").content(content);
+
+      ToolCallResultContent result = builder.properties(nullEntry("extra")).build();
+
+      assertThat(result.properties()).containsOnlyKeys("extra").containsEntry("extra", null);
+      assertThat(builder.properties()).containsOnlyKeys("extra").containsEntry("extra", null);
+    }
+
+    @Test
+    void aBuiltToolCallErrorEntryWithANullEntryKeepsTheNullEntry() {
+      var properties = new HashMap<String, Object>();
+      properties.put("toolCallError", true);
+      properties.put("extra", null);
+
+      ToolCallResultContent result =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(content)
+              .properties(properties)
+              .build();
+
+      assertThat(result.error()).isTrue();
+      assertThat(result.properties()).containsOnlyKeys("extra").containsEntry("extra", null);
+    }
+
+    @Test
+    void theWithMethodsKeepANullValueInTheProperties() {
+      ToolCallResultContent result =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(content)
+              .properties(nullEntry("extra"))
+              .build();
+
+      assertThat(result.withName("search").properties()).containsEntry("extra", null);
+      assertThat(result.withError(true).properties()).containsEntry("extra", null);
+      assertThat(result.with().build()).isEqualTo(result);
+      assertThat(result.with(builder -> builder.name("search")).properties())
+          .containsEntry("extra", null);
+      assertThat(
+              ToolCallResultContent.builder()
+                  .id("call-1")
+                  .content(content)
+                  .build()
+                  .withProperties(nullEntry("extra"))
+                  .properties())
+          .containsOnlyKeys("extra")
+          .containsEntry("extra", null);
+    }
+
+    @Test
+    void fromKeepsANullValueOfTheResult() {
+      ToolCallResult toolCallResult =
+          ToolCallResult.builder().id("call-1").content("x").properties(nullEntry("extra")).build();
+
+      ToolCallResultContent result = ToolCallResultContent.from(toolCallResult);
+
+      assertThat(result.properties()).containsOnlyKeys("extra").containsEntry("extra", null);
+    }
+
+    @Test
+    void thePropertiesStayUnmodifiable() {
+      ToolCallResultContent result =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(content)
+              .properties(nullEntry("extra"))
+              .build();
+
+      assertThatThrownBy(() -> result.properties().put("other", "value"))
+          .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void aNullValueRoundTripsToTheSameResult() throws Exception {
+      ToolCallResultContent original =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(content)
+              .properties(nullEntry("extra"))
+              .build();
+
+      ToolCallResultContent roundTripped =
+          objectMapper.readValue(
+              objectMapper.writeValueAsString(original), ToolCallResultContent.class);
+
+      assertThat(roundTripped).isEqualTo(original);
+    }
+
+    @Test
+    void aNullValueIsWrittenAsANullField() throws Exception {
+      ToolCallResultContent result =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(content)
+              .properties(nullEntry("extra"))
+              .build();
+
+      JSONAssert.assertEquals(
+          """
+          {"id": "call-1", "content": [{"type": "text", "text": "x"}], "extra": null}
+          """,
+          objectMapper.writeValueAsString(result),
+          JSONCompareMode.STRICT);
+    }
+
+    private static Map<String, Object> nullEntry(String key) {
+      return Collections.singletonMap(key, null);
     }
   }
 
