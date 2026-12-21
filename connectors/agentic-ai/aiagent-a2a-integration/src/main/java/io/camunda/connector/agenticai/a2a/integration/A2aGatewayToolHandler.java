@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -63,6 +64,14 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
   @Override
   public String resolveElementId(String toolName) {
     return A2aToolCallIdentifier.fromToolCallName(toolName).elementId();
+  }
+
+  /** Agents started before 8.11 named an A2A tool {@code A2A_<element id>}. */
+  @Override
+  public Optional<String> elementIdOfLegacyToolName(String toolName) {
+    return A2aToolCallIdentifier.isA2aToolCallIdentifier(toolName)
+        ? Optional.of(A2aToolCallIdentifier.fromToolCallName(toolName).elementId())
+        : Optional.empty();
   }
 
   @Override

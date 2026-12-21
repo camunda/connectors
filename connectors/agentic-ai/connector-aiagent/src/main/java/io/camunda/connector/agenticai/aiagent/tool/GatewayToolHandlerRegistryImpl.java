@@ -22,11 +22,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistry {
+  private static final Logger LOGGER =
+      LoggerFactory.getLogger(GatewayToolHandlerRegistryImpl.class);
+
   private static final String DEFAULT_TYPE = "_default";
 
   private final Map<String, GatewayToolHandler> handlers = new LinkedHashMap<>();
@@ -62,6 +69,51 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
             handlers.values().stream()
                 .filter(handler -> handler.isGatewayManaged(toolDefinition.name()))
                 .findFirst());
+  }
+
+  @Override
+  public AgentContext upgradeStoredToolDefinitions(
+      AgentContext agentContext,
+      Set<String> processToolElementIds,
+      boolean processDefinitionChanged) {
+    final Predicate<ToolDefinition> needsUpgrade =
+        toolDefinition ->
+            toolDefinition.gateway().isEmpty()
+                && !processToolElementIds.contains(toolDefinition.name());
+    if (agentContext.toolDefinitions().stream().noneMatch(needsUpgrade)) {
+      return agentContext;
+    }
+
+    return agentContext.withToolDefinitions(
+        agentContext.toolDefinitions().stream()
+            .map(toolDefinition ->
+                needsUpgrade.test(toolDefinition)
+                    ? withClaimedGateway(toolDefinition, processDefinitionChanged)
+                    : toolDefinition)
+            .toList());
+  }
+
+  private ToolDefinition withClaimedGateway(
+      ToolDefinition toolDefinition, boolean processDefinitionChanged) {
+    final var claims =
+        handlers.values().stream()
+            .flatMap(handler ->
+                handler.elementIdOfLegacyToolName(toolDefinition.name()).stream()
+                    .map(elementId -> Map.entry(handler.type(), elementId)))
+            .toList();
+    if (claims.isEmpty() && processDefinitionChanged) {
+      return toolDefinition;
+    }
+    if (claims.size() != 1) {
+      LOGGER.warn(
+          "The stored tool '{}' has no gateway metadata and is not a tool of the process, and {} gateway tool handlers claim its name with elementIdOfLegacyToolName. Restore the tool element in the process if it was removed. For a tool of a custom gateway, implement elementIdOfLegacyToolName in its handler. Two handlers must not claim the same name.",
+          toolDefinition.name(),
+          claims.size());
+      throw new GatewayToolOwnerNotFoundException(toolDefinition.name());
+    }
+
+    final var claim = claims.getFirst();
+    return toolDefinition.withGateway(claim.getKey(), claim.getValue());
   }
 
   @Override

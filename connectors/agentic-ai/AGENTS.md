@@ -56,7 +56,7 @@ The module is split into Maven modules with a fixed dependency direction
 | `connector-a2a` | `a2a.client` | A2A client connectors | common |
 | `aiagent-a2a-integration` | `a2a.integration` | A2A client as AI Agent gateway tool | connector-a2a, api, model, common |
 | `connector-aiagent` | `aiagent` (except `model` and `api`) | AI Agent connectors, providers, stores, agent instance client | tools-schema, api, model, common |
-| `agentic-ai-bundle` | none (`pom` packaging) | All connectors and gateway tool integrations, for runtimes | aiagent, ad-hoc tools schema, MCP and A2A connectors and integrations |
+| `agentic-ai-bundle` | none (`pom` packaging; tests only) | All connectors and gateway tool integrations, for runtimes | aiagent, ad-hoc tools schema, MCP and A2A connectors and integrations |
 | `agentic-ai-archunit-tests` | none (test-only) | Architecture tests for the modules above, not shipped | all modules, in test scope |
 | `agentic-ai-docs-lint` | `docslint` | Checks that keep the docs in step with the modules and the code, not shipped | none |
 | `agentic-ai-test-support` | `testsupport` | Test helpers for the tests of the modules above, not shipped | none |

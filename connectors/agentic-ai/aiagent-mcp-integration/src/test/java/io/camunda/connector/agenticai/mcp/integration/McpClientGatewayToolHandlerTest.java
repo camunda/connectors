@@ -17,6 +17,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.common.json.ObjectMapperConstants;
 import io.camunda.connector.agenticai.mcp.client.model.McpToolDefinition;
 import io.camunda.connector.agenticai.mcp.client.model.McpToolDefinitionBuilder;
@@ -59,6 +60,75 @@ class McpClientGatewayToolHandlerTest {
     @Test
     void resolvesElementIdFromNamespacedToolName() {
       assertThat(handler.resolveElementId("MCP_myElement___myTool")).isEqualTo("myElement");
+    }
+  }
+
+  @Nested
+  class LegacyToolNames {
+
+    @Test
+    void claimsTheNameOfAnMcpToolAndReturnsItsElementId() {
+      assertThat(handler.elementIdOfLegacyToolName("MCP_myElement___myTool")).contains("myElement");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"regular_tool", "MCP_noSeparator", "A2A_myElement", "MCP_myElement___"})
+    void claimsNoOtherName(String toolName) {
+      assertThat(handler.elementIdOfLegacyToolName(toolName)).isEmpty();
+    }
+  }
+
+  @Nested
+  class AgentStartedBeforeTheGatewayMetadata {
+
+    private final ToolDefinition storedTool =
+        new ToolDefinition("MCP_mcp1___tool1", "Tool 1", Map.of("type", "object"));
+
+    /**
+     * The context as the agent holds it after it wrote the gateway metadata of the claimed tool.
+     */
+    private AgentContext upgradedContext() {
+      final var elementId = handler.elementIdOfLegacyToolName(storedTool.name()).orElseThrow();
+      return AgentContext.empty()
+          .withToolDefinitions(List.of(storedTool.withGateway(handler.type(), elementId)))
+          .withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1"));
+    }
+
+    @Test
+    void routesAToolCallOfTheStoredDefinitionToItsMcpClientElement() {
+      var result =
+          handler.transformToolCalls(
+              upgradedContext(),
+              List.of(new ToolCall("call1", "MCP_mcp1___tool1", Map.of("arg1", "value1"))));
+
+      assertThat(result)
+          .singleElement()
+          .satisfies(toolCall -> {
+            assertThat(toolCall.name()).isEqualTo("mcp1");
+            assertThat(toolCall.arguments())
+                .containsEntry("method", "tools/call")
+                .containsEntry(
+                    "params", Map.of("name", "tool1", "arguments", Map.of("arg1", "value1")));
+          });
+    }
+
+    @Test
+    void mapsTheResultOfTheMcpClientElementBackToTheStoredToolName() {
+      var mcpCallToolResult =
+          new McpClientCallToolResult(
+              "tool1", List.of(McpTextContent.textContent("Tool result")), false);
+
+      var result =
+          handler.transformToolCallResults(
+              upgradedContext(),
+              List.of(createToolCallResultWithContent("call1", "mcp1", mcpCallToolResult)));
+
+      assertThat(result)
+          .singleElement()
+          .satisfies(toolCallResult -> {
+            assertThat(toolCallResult.name()).isEqualTo("MCP_mcp1___tool1");
+            assertThat(toolCallResult.content()).isEqualTo("Tool result");
+          });
     }
   }
 

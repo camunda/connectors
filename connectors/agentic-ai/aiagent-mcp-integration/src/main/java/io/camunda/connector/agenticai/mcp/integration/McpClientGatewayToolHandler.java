@@ -29,6 +29,7 @@ import io.camunda.connector.agenticai.mcp.client.model.result.McpClientListTools
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -64,6 +65,14 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
   @Override
   public String resolveElementId(String toolName) {
     return McpToolCallIdentifier.fromToolCallName(toolName).elementId();
+  }
+
+  /** Agents started before 8.11 named an MCP tool {@code MCP_<element id>___<tool name>}. */
+  @Override
+  public Optional<String> elementIdOfLegacyToolName(String toolName) {
+    return McpToolCallIdentifier.isMcpToolCallIdentifier(toolName)
+        ? Optional.of(McpToolCallIdentifier.fromToolCallName(toolName).elementId())
+        : Optional.empty();
   }
 
   @Override

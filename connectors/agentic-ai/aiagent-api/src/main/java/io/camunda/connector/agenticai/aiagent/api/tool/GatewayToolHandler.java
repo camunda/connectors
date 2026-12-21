@@ -11,6 +11,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * A specific gateway tool handler, implementing all the logic necessary to handle gateway tools for
@@ -40,6 +41,31 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    * @return the BPMN element id (e.g. {@code myElement})
    */
   String resolveElementId(String toolName);
+
+  /**
+   * Upgrade path for agents started before 8.11, which stored the tool definitions of a gateway
+   * without the gateway metadata. Returns the BPMN element id for the name of such a stored tool
+   * definition when this handler named the tool that way, and empty otherwise. The default returns
+   * empty.
+   *
+   * <p>The agent asks each handler for each stored tool definition that has no gateway metadata and
+   * is not a tool of the process. If exactly one handler returns an element id, the agent writes
+   * the gateway metadata into the stored definition with {@link ToolDefinition#withGateway};
+   * otherwise it fails the job with an incident that names the tool. The exception is a job that
+   * runs on another process definition than the stored one: a name that no handler claims stays
+   * unchanged then, and the check of the tool definitions after a process instance migration
+   * reports it.
+   *
+   * <p>This method only serves agent contexts stored before 8.11, and no lookup calls it. A custom
+   * handler implements it only when agents started before 8.11 use the handler.
+   *
+   * @param toolName the name of a stored tool definition without gateway metadata
+   * @return the BPMN element id that the tool belongs to, or empty if this handler did not name the
+   *     tool
+   */
+  default Optional<String> elementIdOfLegacyToolName(String toolName) {
+    return Optional.empty();
+  }
 
   /**
    * Maps the tool call results of the gateway elements of this handler back to the tool names of

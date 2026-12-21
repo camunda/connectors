@@ -19,6 +19,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Wrapper around multiple tool handlers, implementing distributing and merging gateway operations
@@ -85,6 +86,31 @@ public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
    *     or if the definition has no metadata and no handler claims its name
    */
   Optional<GatewayToolHandler> handlerForToolDefinition(ToolDefinition toolDefinition);
+
+  /**
+   * Writes the gateway metadata into each stored tool definition of an agent started before 8.11,
+   * which has none. It leaves a tool definition that has the gateway metadata and a tool of the
+   * process unchanged, and returns the given agent context when nothing needs the upgrade.
+   *
+   * <p>The owner of a definition is the handler that claims the tool name with {@link
+   * GatewayToolHandler#elementIdOfLegacyToolName}. Running the upgrade again changes nothing, and
+   * no lookup of this registry calls the handlers by tool name.
+   *
+   * @param agentContext the agent context as stored
+   * @param processToolElementIds the ids of the tool elements of the process, which name the tools
+   *     of the process
+   * @param processDefinitionChanged whether the job runs on another process definition than the one
+   *     that the agent context was stored for. A name that no handler claims is then most likely a
+   *     tool that the new process definition removed, and stays unchanged for the check of the tool
+   *     definitions to report.
+   * @throws GatewayToolOwnerNotFoundException if more than one handler claims the name of a stored
+   *     tool definition that has no gateway metadata and is not a tool of the process, or if no
+   *     handler claims it and the process definition has not changed
+   */
+  AgentContext upgradeStoredToolDefinitions(
+      AgentContext agentContext,
+      Set<String> processToolElementIds,
+      boolean processDefinitionChanged);
 
   /**
    * Passes the tool call results through each registered handler in turn.

@@ -14,8 +14,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
@@ -30,6 +34,8 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -795,6 +801,161 @@ class GatewayToolHandlerRegistryTest {
                     ToolCallResult.builder().id("c1").name("sandbox_exec").content("out").build()));
 
         assertThat(transformed).extracting(ToolCallResult::elementId).containsExactly("sandbox1");
+      }
+    }
+
+    @Nested
+    class UpgradeStoredToolDefinitions {
+
+      private static final ToolDefinition PROCESS_TOOL =
+          new ToolDefinition("processTool", "A process tool", Map.of("type", "object"));
+      private static final ToolDefinition LEGACY_A_TOOL =
+          new ToolDefinition("GWA_elementA", "A tool of gateway A", Map.of("type", "object"));
+      private static final ToolDefinition LEGACY_B_TOOL =
+          new ToolDefinition("GWB_elementB", "A tool of gateway B", Map.of("type", "object"));
+
+      @BeforeEach
+      void claimTheLegacyNamesOfTheGateways() {
+        lenient()
+            .when(handlerA.elementIdOfLegacyToolName(any()))
+            .thenAnswer(i ->
+                i.getArgument(0, String.class).startsWith("GWA_")
+                    ? Optional.of(i.getArgument(0, String.class).substring("GWA_".length()))
+                    : Optional.empty());
+        lenient()
+            .when(handlerB.elementIdOfLegacyToolName(any()))
+            .thenAnswer(i ->
+                i.getArgument(0, String.class).startsWith("GWB_")
+                    ? Optional.of(i.getArgument(0, String.class).substring("GWB_".length()))
+                    : Optional.empty());
+      }
+
+      @Test
+      void writesTheMetadataOfTheClaimingHandlerAndKeepsTheOrderAndEverythingElse() {
+        final var stored =
+            AgentContext.empty()
+                .withToolDefinitions(List.of(LEGACY_B_TOOL, PROCESS_TOOL, LEGACY_A_TOOL))
+                .withProperty("some", "property");
+
+        final var upgraded =
+            registry.upgradeStoredToolDefinitions(stored, Set.of("processTool"), false);
+
+        assertThat(upgraded.toolDefinitions())
+            .containsExactly(
+                LEGACY_B_TOOL.withGateway("handlerB", "elementB"),
+                PROCESS_TOOL,
+                LEGACY_A_TOOL.withGateway("handlerA", "elementA"));
+        // only the metadata changes, and the fingerprint of the configuration does not read it
+        assertThat(upgraded.withToolDefinitions(stored.toolDefinitions())).isEqualTo(stored);
+        assertThat(upgraded.toolDefinitions())
+            .extracting(tool -> tool.withMetadata(null))
+            .containsExactlyElementsOf(stored.toolDefinitions());
+      }
+
+      @Test
+      void aSecondRunChangesNothingAndAsksNoHandler() {
+        final var stored =
+            AgentContext.empty().withToolDefinitions(List.of(PROCESS_TOOL, LEGACY_A_TOOL));
+        final var upgraded =
+            registry.upgradeStoredToolDefinitions(stored, Set.of("processTool"), false);
+        clearInvocations(handlerA, handlerB);
+
+        final var again =
+            registry.upgradeStoredToolDefinitions(upgraded, Set.of("processTool"), false);
+
+        assertThat(again).isSameAs(upgraded);
+        verify(handlerA, never()).elementIdOfLegacyToolName(any());
+        verify(handlerB, never()).elementIdOfLegacyToolName(any());
+      }
+
+      @Test
+      void aContextWhoseGatewayDefinitionsAllHaveTheMetadataAsksNoHandler() {
+        final var stored =
+            AgentContext.empty()
+                .withToolDefinitions(
+                    List.of(PROCESS_TOOL, LEGACY_A_TOOL.withGateway("handlerA", "elementA")));
+
+        final var result =
+            registry.upgradeStoredToolDefinitions(stored, Set.of("processTool"), false);
+
+        assertThat(result).isSameAs(stored);
+        verify(handlerA, never()).elementIdOfLegacyToolName(any());
+        verify(handlerB, never()).elementIdOfLegacyToolName(any());
+      }
+
+      @Test
+      void aToolOfTheProcessWhoseElementIdLooksLikeAGatewayToolNameStaysAProcessTool() {
+        final var stored = AgentContext.empty().withToolDefinitions(List.of(LEGACY_A_TOOL));
+
+        final var result =
+            registry.upgradeStoredToolDefinitions(stored, Set.of("GWA_elementA"), false);
+
+        assertThat(result).isSameAs(stored);
+        assertThat(result.toolDefinitions().getFirst().gateway()).isEmpty();
+        verify(handlerA, never()).elementIdOfLegacyToolName(any());
+      }
+
+      @Test
+      void failsNamingTheToolWhenNoHandlerClaimsAStoredDefinitionWithoutMetadata() {
+        final var stored =
+            AgentContext.empty()
+                .withToolDefinitions(
+                    List.of(LEGACY_A_TOOL, new ToolDefinition("unclaimedTool", null, Map.of())));
+
+        assertThatThrownBy(() -> registry.upgradeStoredToolDefinitions(stored, Set.of(), false))
+            .isInstanceOfSatisfying(
+                GatewayToolOwnerNotFoundException.class,
+                e -> {
+                  assertThat(e.getErrorCode()).isEqualTo("GATEWAY_TOOL_OWNER_NOT_FOUND");
+                  assertThat(e.getMessage()).contains("unclaimedTool");
+                });
+      }
+
+      @Test
+      void
+          whenTheProcessDefinitionChangedItUpgradesTheClaimedDefinitionsAndLeavesTheUnclaimedOne() {
+        final var unclaimed = new ToolDefinition("unclaimedTool", null, Map.of());
+        final var stored =
+            AgentContext.empty().withToolDefinitions(List.of(LEGACY_A_TOOL, unclaimed));
+
+        final var result = registry.upgradeStoredToolDefinitions(stored, Set.of(), true);
+
+        assertThat(result.toolDefinitions())
+            .containsExactly(LEGACY_A_TOOL.withGateway("handlerA", "elementA"), unclaimed);
+      }
+
+      @Test
+      void whenTheProcessDefinitionChangedTwoClaimsStillFail() {
+        lenient()
+            .when(handlerB.elementIdOfLegacyToolName("GWA_elementA"))
+            .thenReturn(Optional.of("other"));
+        final var stored = AgentContext.empty().withToolDefinitions(List.of(LEGACY_A_TOOL));
+
+        assertThatThrownBy(() -> registry.upgradeStoredToolDefinitions(stored, Set.of(), true))
+            .isInstanceOf(GatewayToolOwnerNotFoundException.class);
+      }
+
+      @Test
+      void failsNamingTheToolWhenTwoHandlersClaimAStoredDefinitionWithoutMetadata() {
+        lenient()
+            .when(handlerB.elementIdOfLegacyToolName("GWA_elementA"))
+            .thenReturn(Optional.of("other"));
+        final var stored = AgentContext.empty().withToolDefinitions(List.of(LEGACY_A_TOOL));
+
+        assertThatThrownBy(() -> registry.upgradeStoredToolDefinitions(stored, Set.of(), false))
+            .isInstanceOfSatisfying(
+                GatewayToolOwnerNotFoundException.class,
+                e -> {
+                  assertThat(e.getErrorCode()).isEqualTo("GATEWAY_TOOL_OWNER_NOT_FOUND");
+                  assertThat(e.getMessage()).contains("GWA_elementA");
+                });
+      }
+
+      @Test
+      void theDefaultOfTheHandlerClaimsNoName() {
+        final var handler = mock(GatewayToolHandler.class, CALLS_REAL_METHODS);
+
+        assertThat(handler.elementIdOfLegacyToolName("GWA_elementA")).isEmpty();
       }
     }
   }

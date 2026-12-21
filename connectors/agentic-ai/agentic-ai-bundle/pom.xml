@@ -15,7 +15,6 @@
   <name>agentic-ai-bundle</name>
   <description>All agentic AI connectors with their AI Agent gateway tool integrations</description>
   <inceptionYear>2026</inceptionYear>
-  <!-- pom packaging: the bundle holds no code, only the dependencies. Depend on it with <type>pom</type>. -->
   <packaging>pom</packaging>
 
   <licenses>
@@ -62,4 +61,37 @@
       <version>${project.version}</version>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- The pom packaging runs no test phases by itself. The bundle has one test, which needs the connectors and
+           the integrations together on its classpath. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>compile-bundle-tests</id>
+            <phase>test-compile</phase>
+            <goals>
+              <goal>testCompile</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>run-bundle-tests</id>
+            <phase>test</phase>
+            <goals>
+              <goal>test</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>
