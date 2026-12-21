@@ -11,9 +11,11 @@ import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpda
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallRejection;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.List;
@@ -116,6 +118,18 @@ public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
   @Override
   List<ToolCallResult> transformToolCallResults(
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
+
+  /**
+   * Asks the handler of each gateway that owns at least one of the given calls to admit them, with
+   * {@link GatewayToolHandler#admitTurnToolCalls}. The owner of a call is the handler that the
+   * gateway metadata of the tool definition of the call names. A call of no gateway has no owner,
+   * and a handler cannot reject the call of another handler.
+   *
+   * @param agentContext the agent context the calls are answered with
+   * @param toolCalls the calls of one assistant message that are not rejected, in call order
+   * @return the rejection of each call that a handler rejected; empty when every call is admitted
+   */
+  List<ToolCallRejection> admitTurnToolCalls(AgentContext agentContext, List<ToolCall> toolCalls);
 
   GatewayToolDiscoveryInitiationResult initiateToolDiscovery(
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions);

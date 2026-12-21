@@ -119,7 +119,7 @@ The loop operates as a distributed state machine between the connector runtime a
      `execute(ChatRequest)` with the windowed `ConversationSnapshot` after `DocumentHandling.forModel`; `ingest` the assistant response
      into the turn. Before the ingest, `ToolCallAdmission` admits the tool calls of the assistant message: each gets the kind
      of its tool, or a rejection when the tool is not offered, its arguments were not a JSON object, its arguments do not
-     match the input schema of the tool, or a document parameter is not a known document
+     match the input schema of the tool, a document parameter is not a known document, or the gateway handler of the tool rejects it
      (see [What Happens When Tools Complete](#what-happens-when-tools-complete) and [Document parameters](../../connector-aiagent/docs/document-parameters.md)). If the result is a `ChatResult.Continuation`
      rather than `Completed`, the handler loops — persisting the round as its own turn and re-calling the model with no new
      input — until a `Completed` result ends the turn (see [`chat-model.md`](../../connector-aiagent/docs/chat-model.md#turn-based-continuation-loop)). The same happens when every
@@ -331,7 +331,10 @@ zero fraction counts as an integer, and `format` is not checked. The check leave
 parameter, which accepts any value but `null`, and the document check rejects a wrong value. The stored arguments do not
 change. The property
 `camunda.connector.agenticai.aiagent.tool-argument-validation.enabled` turns the check off
-([ADR 020](../adr/020-validate-tool-arguments-with-networknt.md)). A call whose arguments the model sent as text that is not one JSON object comes from the `ChatModel` with the arguments `{}` and a rejection that quotes at most 200 code points of the text, the window around the error, and at most 200 code points of the parser message (`ToolCallArguments.toolCall`, used by the response converters of the providers that receive the arguments as text). The admission keeps that rejection, sets the kind of an offered tool and makes no other check; a call of a tool that is not offered gets the rejection for the missing tool instead. The stored and replayed arguments of such a call are `{}`. A rejection can apply to a call of any kind. The agent admits the calls once, between the model result and
+([ADR 020](../adr/020-validate-tool-arguments-with-networknt.md)). A call whose arguments the model sent as text that is not one JSON object comes from the `ChatModel` with the arguments `{}` and a rejection that quotes at most 200 code points of the text, the window around the error, and at most 200 code points of the parser message (`ToolCallArguments.toolCall`, used by the response converters of the providers that receive the arguments as text). The admission keeps that rejection, sets the kind of an offered tool and makes no other check; a call of a tool that is not offered gets the rejection for the missing tool instead. The stored and replayed arguments of such a call are `{}`. A rejection can apply to a call of any kind. After these checks of each call, the gateway tool handlers can reject calls of their own tools that
+break a rule across the calls of the message (`GatewayToolHandler#admitTurnToolCalls`, see [Gateway Tool Handler Interface](extension-points.md#gateway-tool-handler-interface)):
+a handler gets the calls of its tools that have no rejection yet, so the rejection of another check stays, and the
+rejection that it returns is the `rejection` of the call, like the others. The agent admits the calls once, between the model result and
 `AgentConversation.ingest`, for every agent instance, with or without the `runtimeTools` feature, persists
 them with the message and never computes them again, so they may appear in the state of any agent instance. The JSON of a
 tool call holds `kind` (`"runtime"`) only for `RUNTIME` and `rejection` only when set; a missing `kind` reads as `PROCESS`

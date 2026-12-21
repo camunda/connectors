@@ -295,6 +295,11 @@ Migration:
   On a job after a process instance migration, a name that no handler claims is left to the migration check, which
   reports `MIGRATION_MISSING_TOOLS` as before.
 
+A new default method, `GatewayToolHandler.admitTurnToolCalls`, admits every call, so a custom handler needs no change
+([Gateway Tool Handler Interface](architecture/extension-points.md#gateway-tool-handler-interface)). The
+`GatewayToolHandlerRegistry` interface gains the matching method, so a replacement of `aiAgentGatewayToolHandlerRegistry`
+that does not extend `GatewayToolHandlerRegistryImpl` implements it too.
+
 ### Agent instance client and mappers
 
 - `AgentInstanceClient.applyTurnStart` takes the history view of the input messages of the turn, a `List<Message>`,
@@ -321,6 +326,8 @@ extensions should keep `CamundaAgentInstanceClient` and the mappers and decorate
 
 The constructors of `AgentTaskRequestHandler` and `AgentSubProcessRequestHandler` (and `BaseAgentRequestHandler`) take
 `RuntimeTools`, `ToolCallAdmission`, `LocalToolCallExecutor` and `DocumentHandlingResolver`. The constructor of
+`ToolCallAdmission` takes the `DocumentParameterResolver`, the `GatewayToolHandlerRegistry` and whether to check the
+arguments of a call against the input schema of its tool. The constructor of
 `LocalToolCallExecutor` takes `RuntimeTools`. The runtime tools restore documents with the document factory of the job (`AgentExecutionContext.documentFactory()`),
 never with a `DocumentFactory` bean. The
 auto-configuration provides these beans and the two built-in runtime tools, each `@ConditionalOnMissingBean`. A custom bean

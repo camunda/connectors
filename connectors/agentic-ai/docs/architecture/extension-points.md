@@ -78,6 +78,15 @@ extensionProperties = {
   match the results, and `GatewayToolHandler#handleToolDiscoveryResults` turns them into discovered tools.
 - Migration: `GatewayToolHandler#resolveUpdatedGatewayToolDefinitions` compares the gateway tool definitions
   with the ones stored on the agent context.
+- Turn admission: `GatewayToolHandler#admitTurnToolCalls` rejects calls of the tools of the handler for a reason that
+  only shows across the calls of one assistant message, such as two calls that must not run together. It returns a
+  `ToolCallRejection` (call id and reason) for each call to reject, and an empty list, the default, admits every call.
+  The agent asks right after it has admitted each call of the
+  message on its own (`ToolCallAdmission`), and asks a handler only when the message has a call of its tools that has no
+  rejection yet; the handler gets exactly these calls, in call order, and never sees a call that another check
+  rejected, so it cannot replace that rejection. An entry for a call that the handler did not get is ignored. The
+  rejection is stored with the call like the other rejections: the call is never carried out, and the text is its
+  tool call result for the model. The decision is made once, when the model answers.
 - Documents: a handler extracts no documents. The agent finds every `Document` in the
   content that `GatewayToolHandler#transformToolCallResults` sets, at any depth and also inside a typed record, in every
   field that Jackson writes; a document in a field that Jackson skips, such as one marked `@JsonIgnore`, is not found ([Document extraction from tool call results](#document-extraction-from-tool-call-results)).
@@ -105,6 +114,9 @@ itself when no gateway manages the tool.
 - **Discovery result check**: All handlers must report all results present
 - **Discovery result processing**: Groups results by handler type, writes the gateway metadata of the handler into each
   discovered tool definition and merges the definitions into the agent context
+- **Turn admission**: Groups the calls of an assistant message by the handler that the gateway metadata of the tool
+  definition of the call names, and asks each handler that owns at least one call with the calls it owns; keeps only the
+  rejections for these calls
 - **Tool call transformation**: Chains through all handlers (each transforms its own tool calls, passes others through)
 - **Tool call result transformation**: Same chaining for results, then fills the `completedAt` and the `properties`
   that the handlers left out from the input result, and fills a missing `elementId`

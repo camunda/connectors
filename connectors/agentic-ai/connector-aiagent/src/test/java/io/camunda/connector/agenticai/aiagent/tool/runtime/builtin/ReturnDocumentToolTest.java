@@ -36,6 +36,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeTools;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
@@ -266,7 +267,7 @@ class ReturnDocumentToolTest {
             .build();
 
     final var admitted =
-        new ToolCallAdmission(resolver, true)
+        new ToolCallAdmission(resolver, new GatewayToolHandlerRegistryImpl(), true)
             .admit(agentContext, List.of(tool.definition()), message)
             .toolCalls();
     // the batch answers a rejected call with its rejection, so nothing is left to execute

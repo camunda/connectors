@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.api.tool;
 
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import java.util.List;
 import java.util.Optional;
@@ -44,6 +45,32 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    */
   default Optional<String> elementIdFromToolName(String toolName) {
     return Optional.empty();
+  }
+
+  /**
+   * Admits the tool calls of one turn that this handler owns, and rejects the ones that break a
+   * rule that only the handler sees across the calls of the turn, such as two calls that must not
+   * run together.
+   *
+   * <p>The agent asks after it has admitted each call of an assistant message on its own, with the
+   * calls of this handler that it did not reject yet, in call order. It does not ask when the
+   * message has no such call. A call that this handler did not get, or that another handler owns,
+   * cannot be rejected here: the agent ignores such an entry.
+   *
+   * <p>A rejected call is never carried out. Its rejection text is its tool call result for the
+   * model, and the agent stores it with the call like the other rejections. The text names the
+   * problem and how the model can call the tool again, but no value of the arguments. The agent
+   * decides once, when the model answers, and never asks again for the same message.
+   *
+   * <p>The default admits every call.
+   *
+   * @param agentContext the agent context the message is answered with
+   * @param toolCalls the calls of this handler that the agent did not reject, in call order
+   * @return the rejection of each call to reject; an empty list admits every call
+   */
+  default List<ToolCallRejection> admitTurnToolCalls(
+      AgentContext agentContext, List<ToolCall> toolCalls) {
+    return List.of();
   }
 
   /**

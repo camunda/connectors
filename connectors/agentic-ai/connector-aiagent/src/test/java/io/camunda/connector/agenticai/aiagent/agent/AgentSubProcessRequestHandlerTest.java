@@ -98,6 +98,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
 import io.camunda.connector.agenticai.aiagent.systemprompt.SystemPromptComposer;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
 import io.camunda.connector.agenticai.aiagent.tool.ToolCallProcessVariable;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeTools;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.StubRuntimeTool;
@@ -322,7 +323,9 @@ class AgentSubProcessRequestHandlerTest {
             agentInstanceClient,
             runtimeTools,
             new ToolCallAdmission(
-                new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE), true),
+                new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+                new GatewayToolHandlerRegistryImpl(),
+                true),
             new LocalToolCallExecutor(runtimeTools),
             documentHandlingResolver);
     TOGGLE_ENABLED.set(true);
