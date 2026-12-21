@@ -504,6 +504,24 @@ class AgentSubProcessUnavailableAndUnreadableDocumentsTest {
       assertSentenceFollowsHandleOf(last, z2, UNREADABLE_SENTENCE);
     }
 
+    @Test
+    void sendsTheContentAgainInTheNextModelCallOfTheJob() {
+      final var z = zip("z");
+      givenAgent(CONTEXT, prompt(z), z);
+      // each model call first sends the content, fails and is retried with the note
+      givenModel(toolCall("call-1", "acme_lookup"), done());
+      givenResponseOfTheLastTurn();
+
+      final var response = requestHandler.handleRequest(agentExecutionContext);
+
+      verify(chatModel, times(4)).execute(any());
+      assertThat(documentBlocksOf(requests.get(0))).hasSize(1);
+      assertSentenceFollowsHandleOf(promptContentOf(requests.get(1)), z, UNREADABLE_SENTENCE);
+      assertThat(documentBlocksOf(requests.get(2))).hasSize(1);
+      assertSentenceFollowsHandleOf(promptContentOf(requests.get(3)), z, UNREADABLE_SENTENCE);
+      assertThat(response.responseValue()).isNotNull();
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void handlesADocumentTheProviderCannotReadAndAMissingDocumentInEitherOrder(
