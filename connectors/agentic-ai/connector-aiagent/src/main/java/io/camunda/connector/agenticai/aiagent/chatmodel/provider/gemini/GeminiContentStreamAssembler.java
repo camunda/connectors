@@ -11,11 +11,10 @@ import com.google.genai.types.GenerateContentResponse;
 
 /**
  * Collapses a streamed Gemini response into the single {@link GenerateContentResponse} a
- * non-streaming {@code generateContent()} call would have returned, so the response converter only
- * ever deals with one response shape.
+ * non-streaming {@code generateContent()} call would have returned.
  *
- * <p>Unlike the Anthropic SDK, {@code com.google.genai} ships no chunk accumulator, so the merge is
- * hand-written: see {@link GeminiContentStreamAssemblerImpl}.
+ * <p>{@code com.google.genai} ships no chunk accumulator, so the merge is hand-written: see {@link
+ * GeminiContentStreamAssemblerImpl}.
  *
  * <p>Implementations iterate the stream but never close it — the caller owns the stream (and closes
  * it via try-with-resources).

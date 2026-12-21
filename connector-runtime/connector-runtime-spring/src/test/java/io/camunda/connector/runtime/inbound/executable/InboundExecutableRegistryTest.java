@@ -135,6 +135,52 @@ public class InboundExecutableRegistryTest {
   }
 
   @Test
+  void retriesFailedHotSwapOnNextSnapshotWithoutRestartingTheListener() throws Exception {
+    var properties =
+        Map.of(
+            Keywords.INBOUND_TYPE_KEYWORD,
+            "type1",
+            Keywords.DEDUPLICATION_MODE_KEYWORD,
+            "MANUAL",
+            Keywords.DEDUPLICATION_ID_KEYWORD,
+            "shared-listener");
+    var first =
+        new InboundConnectorElement(
+            properties,
+            new StartEventCorrelationPoint("id", 1, 1),
+            new ProcessElementWithRuntimeData("id", 1, 1, "start", "tenant"));
+    var second =
+        new InboundConnectorElement(
+            properties,
+            new StartEventCorrelationPoint("id", 2, 2),
+            new ProcessElementWithRuntimeData("id", 2, 2, "start", "tenant"));
+    var executable = mock(InboundConnectorExecutable.class);
+    var context = mock(InboundConnectorContextImpl.class);
+    when(factory.getInstance(any())).thenReturn(executable);
+    when(contextFactory.createContext(any(), any(), any(), any())).thenReturn(context);
+    when(context.connectorElements()).thenReturn(List.of(first));
+    doThrow(new IllegalStateException("Temporary failure"))
+        .doNothing()
+        .when(context)
+        .updateConnectorDetails(any());
+    var tenant = ProcessElementWithRuntimeData.DEFAULT_PHYSICAL_TENANT_ID;
+    var original = new ProcessStateChanged(tenant, "id", "tenant", Map.of(1L, List.of(first)));
+    var updated = new ProcessStateChanged(tenant, "id", "tenant", Map.of(2L, List.of(second)));
+
+    registry.handleEvent(original);
+    registry.handleEvent(original);
+    verify(context, never()).updateConnectorDetails(any());
+    registry.handleEvent(updated);
+    registry.handleEvent(updated);
+
+    verify(context, times(2))
+        .updateConnectorDetails(
+            argThat(details -> details.connectorElements().equals(List.of(second))));
+    verify(executable).activate(context);
+    verify(executable, never()).deactivate();
+  }
+
+  @Test
   public void validScenario_shouldActivateNormally() throws Exception {
     // given
     var elementId = "elementId";

@@ -32,6 +32,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
 | [Tool call error flag](#tool-call-error-flag) | Processes on the Anthropic provider whose model reads a rejected call, a runtime tool error or a flagged process tool result |
 | [Runtime tools and tool names](#runtime-tools-and-tool-names)                | Processes with a tool element named like a runtime tool        |
+| [Tool call argument check](#tool-call-argument-check)                        | Processes whose tools receive arguments that break their input schema |
 | [Model classes](#model-classes)                                              | Code that constructs or pattern-matches the model records (`AgentContext`, `ToolCall`), switches over `Content` |
 | [Persisted data](#persisted-data-8-11)                                       | Custom `ConversationStore` implementations, code reading stored messages, the agent context, stored tool calls or the `CONFIGURATION` items of the agent instance history, rollbacks, output mappings that set `toolCallError` |
 | [V1 provider configuration](#v1-provider-configuration) | Runtimes that set the switch `rewrite-v1-provider-config-to-v2`, and custom LangChain4j factories |
@@ -308,8 +309,8 @@ Anthropic provider (all its backends) sends these results with `is_error: true` 
 result with the top-level key `toolCallError: true` is sent the same way. Other
 providers send the text as before. Before, no result carried `is_error`.
 
-Migration: none needed, unless an output mapping sets the top-level key `toolCallError` to a value that is not a
-boolean (see [Persisted data](#persisted-data-8-11)). A model may now treat these results as errors more clearly than
+Migration: none needed, unless an output mapping sets the top-level key `toolCallError` to a value that reads as a
+flag (see [Persisted data](#persisted-data-8-11)). A model may now treat these results as errors more clearly than
 before. The flag is stored as the key `toolCallError` of the tool call result, and an older runtime ignores it.
 
 `ToolCallResult` and `ToolCallResultContent` have the record component `error` before `properties`, `false` by
@@ -337,9 +338,11 @@ builder.
   This is a deliberate exception to gating a change of the persisted shape on the feature.
 - To add a tool of your own, implement `RuntimeTool` (`definition`, `isEnabled(RuntimeToolContext)`,
   `call(RuntimeToolContext, RuntimeToolCall)`) and expose it as a Spring bean (see
-  [Add a runtime tool](architecture/extension-points.md#add-a-runtime-tool)). `RuntimeToolContext.document(AgentDocumentId)` gives the `Document` of the connector SDK for a
-  document the agent knows when the batch of calls starts; a tool can return documents in its result, which the agent registers after all calls of the
-  message ran. Use a vendor-specific name prefix. `RuntimeToolResult` is sealed (`Success` and `Error`); a `Success` can
+  [Add a runtime tool](architecture/extension-points.md#add-a-runtime-tool)). The `RuntimeToolContext` holds the job
+  (`jobContext()`), the agent instance key (`agentInstanceKey()`), the features of the instance (`supports(String)`), the `Document` of the connector SDK for a document the agent knows when the batch of calls starts
+  (`document(AgentDocumentId)`) and the document factory of the job (`documentFactory()`), see
+  [ADR 027](adr/027-runtime-tool-context.md). A tool can return documents in its result, which an agent instance with the `documents`
+  feature registers after all calls of the message ran. Use a vendor-specific name prefix. `RuntimeToolResult` is sealed (`Success` and `Error`); a `Success` can
   ask the agent to add the content of a known document to the request that follows the tool results
   (`ToolCallEffect.addDocumentContent(AgentDocumentId)`) or to select a known document for the final
   response (`ToolCallEffect.selectResponseDocument(key, AgentDocumentId, description)`); `withEffect` adds such a variant of the sealed
@@ -354,6 +357,29 @@ builder.
   executed gets an error result from `RuntimeTools`; neither goes to the process.
 - The tool list of the `CONFIGURATION` agent instance history item holds the process tools and the enabled runtime
   tools.
+
+### Tool call argument check
+
+The agent checks the arguments of each tool call against the input schema of the tool, for tools of the process,
+runtime tools and gateway tools (MCP, A2A), also in agent instances that started before the upgrade. A `fromAi` schema is
+enforced in full, including `required`, `enum`, `pattern` and `minimum`. A call that breaks the schema is rejected, the
+model reads the rejection as the result of the call and can call the tool again, and the tool does not run. A `fromAi`
+parameter without a type has the type `string`, so a number or a boolean for it is rejected. A `null` for an optional
+parameter passes, a number with a zero fraction passes an integer schema, and `format` is not checked.
+
+When the model calls a tool whose input schema does not compile, such as a schema with an invalid `pattern`, a `$ref`
+to a resource outside the schema or an unknown `$schema`, the job fails with `TOOL_INPUT_SCHEMA_INVALID`.
+
+Migration: fix the schema of the tool (the `fromAi` definition, the MCP server or the runtime tool). Running instances
+keep the tool definitions stored in their agent context, so a fixed schema reaches them only through a process instance
+migration (process tool); for a gateway tool schema that does not compile, the way out is to turn the check off. To turn
+the check off for a runtime, set `camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false`; the
+runtime then logs a warning at startup.
+
+A call whose arguments the model sent as text that is not one JSON object is also rejected, in every agent instance. This
+includes text that earlier versions accepted: an array with one object, and text after the object. The call does not
+run, and the model reads the rejection as the result of the call. This rejection is not part of the check above, so the
+property does not turn it off.
 
 ### Model classes
 
@@ -384,7 +410,8 @@ builder.
   by default, and `rejection`, an optional error text, none by default; the canonical constructor has the six components
   `id`, `name`, `arguments`, `metadata`, `kind` and `rejection`) and `ToolDefinition` (`kind`, `PROCESS` by default; a
   runtime tool declares `RUNTIME`, for example with `ToolDefinition.runtime(...)`). The agent sets the kind and the
-  rejection of the tool calls of an assistant message once, when it receives the message. `ToolCall.resultSource()`
+  rejection of the tool calls of an assistant message once, when it receives the message. A chat model can set the
+  rejection of a call before, for arguments that are not a JSON object, and the agent keeps it for an offered tool. `ToolCall.resultSource()`
   (`PROCESS`, `RUNTIME` or `REJECTED`) and `ToolCall.isLocal()` derive who produces the tool call result; neither is
   written to JSON.
 - For an agent instance with the `documents` feature, documents reach a chat model provider differently. A user prompt
@@ -438,12 +465,17 @@ builder.
   state written by 8.10 loads unchanged. The agent never computes them again, so a custom `ConversationStore` must keep
   them: a store that drops them turns a runtime tool call or a rejected call into a process tool call that never gets a
   result. Serializing the `ToolCall` record with Jackson keeps them.
-- A tool call result reads its top-level key `toolCallError` as a boolean, for a new process tool result and for a
-  result that 8.10 stored. Values that Jackson reads as a boolean, such as the strings `"true"` and `"false"` or an
-  integer, count, and `null` reads as not flagged. Other values, such as an object, a decimal number or the string
-  `"boom"`, fail the job. 8.10 kept any value of this key in `properties`. Only a custom `outputElement` of the ad-hoc
-  sub-process that holds the tools can set the key, for example with an AI Agent Task. Migration: rename the key in the
-  `outputElement`. A conversation that 8.10 stored with such a value still fails to load after the rename.
+- A new process tool result reads its top-level key `toolCallError` as a flag when the value reads as one. A JSON
+  boolean, an integer (`true` when not zero) and the strings `true` and `false` (in lower, title or upper case, after
+  trimming) read as a flag, and `null` reads as not flagged. Any other value, such as an object, a decimal number or the
+  string `"boom"`, is dropped and logged at debug level. 8.10 kept any value of this key in `properties`. A tool call result that
+  8.10 stored is never flagged: its `toolCallError` is dropped on read, in the in-process, Camunda document and AWS
+  AgentCore stores. Only a custom `outputElement` of the ad-hoc sub-process that holds the tools can set the key, for
+  example with an AI Agent Task. Migration: none needed for a value that is no flag. A process that sets the key to a string such as `"true"` or to an integer now gets a flagged
+  result, also in an instance that started on 8.10, so rename the key to avoid it. A custom `ConversationStore` that
+  stored such a value with 8.10 now reads it as a flag. To avoid it, drop the `toolCallError` key of the tool call
+  results that the store holds from 8.10. See
+  [ADR 026](adr/026-drop-tool-call-error-values-that-are-no-flag.md).
 - The conversation of an agent instance with the `documents` feature stores each document as a document marker, a plain
   JSON object `{"type":"camunda.agenticai.documentMarker","id":"doc_…"}` (with `"delivery":"content"` for a document
   whose content goes to the model) inside the object content of a message, at the place of the document, and an

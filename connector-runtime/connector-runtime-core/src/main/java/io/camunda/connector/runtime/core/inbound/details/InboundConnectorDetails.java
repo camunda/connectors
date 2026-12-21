@@ -21,10 +21,10 @@ import com.google.common.collect.MapDifference;
 import com.google.common.collect.Maps;
 import io.camunda.connector.runtime.core.inbound.ExecutableId;
 import io.camunda.connector.runtime.core.inbound.InboundConnectorElement;
+import io.camunda.connector.util.Either;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /** Group of inbound connector elements that share the same deduplication ID. */
 public sealed interface InboundConnectorDetails {
@@ -85,8 +85,11 @@ public sealed interface InboundConnectorDetails {
      * are related to the same process definition, AND have the same properties. They can have
      * different connector elements. This is useful to know if we can update an existing inbound
      * connector if it has not been changed when a new process version is deployed.
+     *
+     * @return {@code other} as a right if compatible, or the list of mismatches as a left
      */
-    public Optional<List<String>> checkCompatibility(ValidInboundConnectorDetails other) {
+    public Either<List<String>, ValidInboundConnectorDetails> checkCompatibility(
+        ValidInboundConnectorDetails other) {
       List<String> validationErrors = new ArrayList<>();
       if (!this.type().equals(other.type())) {
         validationErrors.add("type mismatch");
@@ -105,7 +108,7 @@ public sealed interface InboundConnectorDetails {
       if (!diff.areEqual()) {
         validationErrors.add("properties mismatch: " + diff);
       }
-      return validationErrors.isEmpty() ? Optional.empty() : Optional.of(validationErrors);
+      return validationErrors.isEmpty() ? Either.right(other) : Either.left(validationErrors);
     }
   }
 }

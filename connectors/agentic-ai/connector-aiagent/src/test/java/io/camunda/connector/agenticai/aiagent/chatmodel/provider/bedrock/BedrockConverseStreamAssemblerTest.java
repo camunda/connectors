@@ -9,10 +9,13 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.api.error.ConnectorException;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.core.SdkBytes;
+import software.amazon.awssdk.core.document.Document;
 import software.amazon.awssdk.services.bedrockruntime.model.CitationsDelta;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlockDelta;
@@ -44,8 +47,7 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolUseType;
  */
 class BedrockConverseStreamAssemblerTest {
 
-  private final BedrockConverseStreamAssembler assembler =
-      new BedrockConverseStreamAssembler(new ObjectMapper());
+  private final BedrockConverseStreamAssembler assembler = new BedrockConverseStreamAssembler();
 
   private static ContentBlockStartEvent contentBlockStart(int index) {
     return ContentBlockStartEvent.builder().contentBlockIndex(index).build();
@@ -162,7 +164,7 @@ class BedrockConverseStreamAssemblerTest {
   }
 
   @Test
-  void assemblesToolUseInputArrivingAsThreeFragments() {
+  void assemblesToolUseInputArrivingAsThreeFragmentsAsTheirText() {
     assembler.visitMessageStart(
         MessageStartEvent.builder().role(ConversationRole.ASSISTANT).build());
     assembler.visitContentBlockStart(toolUseContentBlockStart(0, "tooluse_1", "get_weather"));
@@ -178,14 +180,7 @@ class BedrockConverseStreamAssemblerTest {
     final var toolUse = response.output().message().content().get(0).toolUse();
     assertThat(toolUse.toolUseId()).isEqualTo("tooluse_1");
     assertThat(toolUse.name()).isEqualTo("get_weather");
-    assertThat(toolUse.input().asMap().get("city"))
-        .isNotNull()
-        .extracting(city -> city.asString())
-        .isEqualTo("Berlin");
-    assertThat(toolUse.input().asMap().get("days"))
-        .isNotNull()
-        .extracting(days -> days.asNumber().stringValue())
-        .isEqualTo("3");
+    assertThat(toolUse.input()).isEqualTo(Document.fromString("{\"city\":\"Berlin\",\"days\":3}"));
   }
 
   @Test
@@ -200,6 +195,37 @@ class BedrockConverseStreamAssemblerTest {
 
     final var toolUse = response.output().message().content().get(0).toolUse();
     assertThat(toolUse.input().asMap()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{\"city\":", "[1]", "42", "true", "\"Berlin\"", "{\"a\":1}junk"})
+  void keepsAnyNonBlankToolUseInputAsText(String input) {
+    assembler.visitMessageStart(
+        MessageStartEvent.builder().role(ConversationRole.ASSISTANT).build());
+    assembler.visitContentBlockStart(toolUseContentBlockStart(0, "tooluse_1", "get_weather"));
+    assembler.visitContentBlockDelta(toolUseInputDelta(0, input));
+    assembler.visitContentBlockStop(contentBlockStop(0));
+    assembler.visitMessageStop(MessageStopEvent.builder().stopReason(StopReason.TOOL_USE).build());
+
+    final var response = assembler.converseResponse();
+
+    final var toolUse = response.output().message().content().get(0).toolUse();
+    assertThat(toolUse.input()).isEqualTo(Document.fromString(input));
+  }
+
+  @Test
+  void assemblesToolUseWithBlankInputAsEmptyDocument() {
+    assembler.visitMessageStart(
+        MessageStartEvent.builder().role(ConversationRole.ASSISTANT).build());
+    assembler.visitContentBlockStart(toolUseContentBlockStart(0, "tooluse_now", "now"));
+    assembler.visitContentBlockDelta(toolUseInputDelta(0, "  "));
+    assembler.visitContentBlockStop(contentBlockStop(0));
+    assembler.visitMessageStop(MessageStopEvent.builder().stopReason(StopReason.TOOL_USE).build());
+
+    final var response = assembler.converseResponse();
+
+    final var toolUse = response.output().message().content().get(0).toolUse();
+    assertThat(toolUse.input()).isEqualTo(Document.fromMap(Map.of()));
   }
 
   @Test

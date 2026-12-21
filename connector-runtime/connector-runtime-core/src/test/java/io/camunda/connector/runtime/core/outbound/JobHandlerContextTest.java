@@ -372,6 +372,46 @@ class JobHandlerContextTest {
     assertThat(thrown.getMessage()).isEqualTo("Json object contains an invalid field: invalid");
   }
 
+  record ListItem(boolean flag, Integer count) {}
+
+  record ListInput(List<ListItem> items, List<Integer> numbers, Map<String, ListItem> byName) {}
+
+  @Test
+  void bindVariables_invalidFormatInListItem() {
+    stubVariables("{ \"items\": [{ \"flag\": true }, { \"flag\": \"boom\" }] }");
+
+    var thrown =
+        assertThrows(
+            ConnectorInputException.class, () -> jobHandlerContext.bindVariables(ListInput.class));
+
+    assertThat(thrown.getMessage())
+        .isEqualTo("Json object contains an invalid field: items[1].flag. It Must be `boolean`");
+  }
+
+  @Test
+  void bindVariables_invalidFormatOfListElement() {
+    stubVariables("{ \"numbers\": [1, \"x\"] }");
+
+    var thrown =
+        assertThrows(
+            ConnectorInputException.class, () -> jobHandlerContext.bindVariables(ListInput.class));
+
+    assertThat(thrown.getMessage())
+        .isEqualTo("Json object contains an invalid field: numbers[1]. It Must be `Integer`");
+  }
+
+  @Test
+  void bindVariables_invalidFormatInMapOfListItems() {
+    stubVariables("{ \"byName\": { \"a\": { \"count\": \"x\" } } }");
+
+    var thrown =
+        assertThrows(
+            ConnectorInputException.class, () -> jobHandlerContext.bindVariables(ListInput.class));
+
+    assertThat(thrown.getMessage())
+        .isEqualTo("Json object contains an invalid field: byName.a.count. It Must be `Integer`");
+  }
+
   @Test
   void bindVariables_invalidParsing() {
     String json = "{ \"integer\" hello\"}";

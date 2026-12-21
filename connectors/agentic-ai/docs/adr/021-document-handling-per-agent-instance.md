@@ -8,6 +8,9 @@
 **Accepted**. Extends [ADR 018](018-document-flow.md), which stays as it is. Extended by
 [ADR 022](022-stored-form-of-documents.md), which decides the stored form of documents.
 
+Note: [ADR 027](027-runtime-tool-context.md#d5-the-features-are-the-one-gate) removes `AgentContext.tracksDocuments()`.
+The fact is the `documents` feature, read with `AgentContext.supports(AgentFeatures.DOCUMENTS)`.
+
 ## Context and Problem Statement
 
 [ADR 018](018-document-flow.md) gives each agent instance a document setting, the `documents` feature: an instance
