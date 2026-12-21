@@ -65,6 +65,8 @@ import io.camunda.connector.runtime.outbound.SecretFilterFactoryConfiguration;
 import io.camunda.connector.runtime.outbound.job.OutboundConnectorExceptionHandler;
 import io.camunda.zeebe.feel.tagged.impl.TaggedParameterExtractor;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -85,6 +87,26 @@ import org.springframework.core.env.Environment;
   SecretFilterFactoryConfiguration.class
 })
 public class AgenticAiConnectorsAutoConfiguration {
+
+  private static final Logger LOGGER =
+      LoggerFactory.getLogger(AgenticAiConnectorsAutoConfiguration.class);
+
+  private static final List<String> REMOVED_MCP_FRAMEWORK_PROPERTIES =
+      List.of(
+          "camunda.connector.agenticai.mcp.client.framework",
+          "camunda.connector.agenticai.mcp.remote-client.framework");
+
+  public AgenticAiConnectorsAutoConfiguration(Environment environment) {
+    final var langchain4jProperties =
+        REMOVED_MCP_FRAMEWORK_PROPERTIES.stream()
+            .filter(property -> "langchain4j".equals(environment.getProperty(property)))
+            .toList();
+    if (!langchain4jProperties.isEmpty()) {
+      LOGGER.warn(
+          "The MCP client framework 'langchain4j' was removed, the MCP SDK is used instead. Remove the properties {}.",
+          langchain4jProperties);
+    }
+  }
 
   @Bean
   @ConditionalOnMissingBean
