@@ -13,19 +13,13 @@ import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
  * document is not in its store. The model call catches it, also when a provider wrapped it in
  * another exception.
  */
-public class AgentDocumentUnavailableException extends RuntimeException {
-
-  private final AgentDocumentId documentId;
+public class AgentDocumentUnavailableException extends AgentDocumentContentException {
 
   public AgentDocumentUnavailableException(AgentDocumentId documentId, Throwable cause) {
     super(
+        documentId,
         "The content of document '%s' is not available in its document store."
             .formatted(documentId.value()),
         cause);
-    this.documentId = documentId;
-  }
-
-  public AgentDocumentId documentId() {
-    return documentId;
   }
 }
