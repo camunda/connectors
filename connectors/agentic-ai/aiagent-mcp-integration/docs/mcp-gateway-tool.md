@@ -89,6 +89,7 @@ Discovery tool call IDs use a different format: `MCP_toolsList_<elementId>` — 
    - Converts each McpToolDefinition → ToolDefinition
    - Name: MCP_<elementId>___<mcpToolName>
    - Schema: inputSchema from MCP server
+   - Metadata: metadata.gateway = {type: "mcpClient", elementId: <elementId>}
 9. Tools merged into agentContext.toolDefinitions
 10. State → READY, tools available to LLM
 ```

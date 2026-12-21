@@ -206,6 +206,23 @@ class AgentConfigurationTest {
     }
 
     @Test
+    void gatewayMetadataOfToolsDoesNotChangeFingerprint() {
+      final var tool =
+          ToolDefinition.builder()
+              .name("MCP_files___read")
+              .description("Reads a file")
+              .inputSchema(Map.of("type", "object"))
+              .build();
+
+      final var without = configuration("gpt-4o", "Be nice.", null, List.of(tool)).fingerprint();
+      final var with =
+          configuration("gpt-4o", "Be nice.", null, List.of(tool.withGateway("mcpClient", "files")))
+              .fingerprint();
+
+      assertThat(with).isEqualTo(without);
+    }
+
+    @Test
     void changedBackendYieldsDifferentFingerprintEvenWithSameProviderModelAndPrompt() {
       final var apiBackend =
           new OpenAiApiBackend(

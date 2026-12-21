@@ -66,12 +66,13 @@ public interface AgentToolSpecifications {
   // passed through from the server without modification.
 
   private static ToolDefinition mcpTool(
-      String prefixedName,
+      String gatewayElementId,
+      String toolName,
       String description,
       Map<String, Object> properties,
       List<String> required) {
     return ToolDefinition.builder()
-        .name(prefixedName)
+        .name("MCP_%s___%s".formatted(gatewayElementId, toolName))
         .description(description)
         .inputSchema(
             Map.of(
@@ -83,12 +84,14 @@ public interface AgentToolSpecifications {
                 properties,
                 "required",
                 required))
-        .build();
+        .build()
+        .withGateway("mcpClient", gatewayElementId);
   }
 
   private static ToolDefinition mcpEchoMetaTool(String gatewayElementId) {
     return mcpTool(
-        "MCP_%s___echoMeta".formatted(gatewayElementId),
+        gatewayElementId,
+        "echoMeta",
         "Echo the MCP _meta data provided with the tool call request",
         Map.of(),
         List.of());
@@ -96,22 +99,25 @@ public interface AgentToolSpecifications {
 
   private static ToolDefinition mcpEchoHeadersTool(String gatewayElementId) {
     return mcpTool(
-        "MCP_%s___echoHeaders".formatted(gatewayElementId),
+        gatewayElementId,
+        "echoHeaders",
         "Echo the HTTP request headers provided with the tool call request",
         Map.of(),
         List.of());
   }
 
-  List<ToolDefinition> EXPECTED_MCP_TOOL_SPECIFICATIONS =
+  /** The tool definitions that the agent stores for the MCP gateways, with their metadata. */
+  List<ToolDefinition> EXPECTED_MCP_STORED_TOOL_DEFINITIONS =
       List.of(
           EXPECTED_TOOL_SPECIFICATIONS_BY_NAME.get(GET_DATE_AND_TIME_TOOL_NAME),
           EXPECTED_TOOL_SPECIFICATIONS_BY_NAME.get(SUPERFLUX_PRODUCT_TOOL_NAME),
           EXPECTED_TOOL_SPECIFICATIONS_BY_NAME.get(SEARCH_THE_WEB_TOOL_NAME),
           EXPECTED_TOOL_SPECIFICATIONS_BY_NAME.get(DOWNLOAD_A_FILE_TOOL_NAME),
           mcpEchoMetaTool("A_MCP_Client"),
-          mcpTool("MCP_A_MCP_Client___image", "Return a small PNG image", Map.of(), List.of()),
+          mcpTool("A_MCP_Client", "image", "Return a small PNG image", Map.of(), List.of()),
           mcpTool(
-              "MCP_A_HTTP_MCP_Client___add",
+              "A_HTTP_MCP_Client",
+              "add",
               "Add two numbers",
               Map.of(
                   "a", Map.of("type", "integer", "format", "int32"),
@@ -121,11 +127,18 @@ public interface AgentToolSpecifications {
           mcpEchoHeadersTool("A_HTTP_Remote_MCP_Client"),
           mcpEchoHeadersTool("A_SSE_Remote_MCP_Client"),
           mcpTool(
-              "MCP_Filesystem_MCP_Flow___uppercase",
+              "Filesystem_MCP_Flow",
+              "uppercase",
               "Uppercase the provided message",
               Map.of(
                   "message", Map.of("type", "string", "description", "The message to uppercase")),
               List.of("message")));
+
+  /** The tools as the model receives them: without the metadata of their definitions. */
+  List<ToolDefinition> EXPECTED_MCP_TOOL_SPECIFICATIONS =
+      EXPECTED_MCP_STORED_TOOL_DEFINITIONS.stream()
+          .map(toolDefinition -> toolDefinition.withMetadata(null))
+          .toList();
 
   // ── A2A tools ───────────────────────────────────────────────────────────────
   // A2A tool input schema is loaded from a2a/tool-input-schema.json in the connector resources.

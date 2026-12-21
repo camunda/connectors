@@ -158,15 +158,14 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
           "Tool call result content for A2A client tool discovery is not a map.");
     }
 
-    String toolName =
-        new A2aToolCallIdentifier(
-                Objects.requireNonNull(toolCallResult.name(), "Tool call result name is required"))
-            .fullyQualifiedName();
+    final var elementId =
+        Objects.requireNonNull(toolCallResult.name(), "Tool call result name is required");
     return ToolDefinition.builder()
-        .name(toolName)
+        .name(new A2aToolCallIdentifier(elementId).fullyQualifiedName())
         .description(createToolDefinitionDescription(toolCallResult))
         .inputSchema(toolInputSchema)
-        .build();
+        .build()
+        .withGateway(A2A_GATEWAY_TYPE, elementId);
   }
 
   /**

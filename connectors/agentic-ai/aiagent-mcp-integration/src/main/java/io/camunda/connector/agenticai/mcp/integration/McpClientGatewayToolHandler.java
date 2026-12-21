@@ -23,7 +23,6 @@ import io.camunda.connector.agenticai.common.util.CollectionUtils;
 import io.camunda.connector.agenticai.mcp.client.McpClientConstants;
 import io.camunda.connector.agenticai.mcp.client.model.McpClientOperation;
 import io.camunda.connector.agenticai.mcp.client.model.McpClientOperationDefinitions;
-import io.camunda.connector.agenticai.mcp.client.model.McpToolDefinition;
 import io.camunda.connector.agenticai.mcp.client.model.content.McpTextContent;
 import io.camunda.connector.agenticai.mcp.client.model.result.McpClientCallToolResult;
 import io.camunda.connector.agenticai.mcp.client.model.result.McpClientListToolsResult;
@@ -180,23 +179,26 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
     final var listToolsResult =
         objectMapper.convertValue(toolCallResult.content(), McpClientListToolsResult.class);
     return listToolsResult.toolDefinitions().stream()
-        .map(toolDefinition ->
-            ToolDefinition.builder()
-                .name(fullyQualifiedToolName(toolCallResult, toolDefinition))
-                .description(toolDefinition.description())
-                .inputSchema(toolDefinition.inputSchema())
-                .build())
+        .map(toolDefinition -> {
+          final var elementId = elementId(toolCallResult);
+          return ToolDefinition.builder()
+              .name(
+                  new McpToolCallIdentifier(elementId, toolDefinition.name()).fullyQualifiedName())
+              .description(toolDefinition.description())
+              .inputSchema(toolDefinition.inputSchema())
+              .build()
+              .withGateway(GATEWAY_TYPE, elementId);
+        })
         .toList();
   }
 
-  private String fullyQualifiedToolName(
-      ToolCallResult toolCallResult, McpToolDefinition toolDefinition) {
+  private String elementId(ToolCallResult toolCallResult) {
     final var name = toolCallResult.name();
     if (name == null) {
       throw new ConnectorException(
           ERROR_CODE_MCP_GATEWAY_INVALID_TOOL_DEFINITIONS, "Tool call result is missing name");
     }
-    return new McpToolCallIdentifier(name, toolDefinition.name()).fullyQualifiedName();
+    return name;
   }
 
   /**

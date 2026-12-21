@@ -55,8 +55,12 @@ extensionProperties = {
 `GatewayToolHandler` is the core interface that each gateway type implements:
 
 - `GatewayToolHandler#type` names the gateway type (for example `mcpClient` or `a2aClient`).
-  `GatewayToolHandler#isGatewayManaged` tells whether a tool name belongs to this handler, and
-  `GatewayToolHandler#resolveElementId` returns the BPMN element id from a namespaced tool name.
+  Every definition that `GatewayToolHandler#handleToolDiscoveryResults` returns names its gateway in the tool
+  definition metadata: `ToolDefinition#withGateway` writes `metadata.gateway` with the gateway type and the BPMN
+  element id, and `ToolDefinition#gateway` reads it. The registry resolves the handler and the element of a tool from
+  that metadata. `GatewayToolHandler#isGatewayManaged` and `GatewayToolHandler#resolveElementId` serve only a tool
+  definition that an agent stored without the metadata: they tell whether a namespaced tool name belongs to this
+  handler and return the BPMN element id from it.
 - Discovery: `GatewayToolHandler#initiateToolDiscovery` returns a `GatewayToolDiscoveryInitiationResult` with the
   updated `AgentContext` and the discovery tool calls,
   `GatewayToolHandler#allToolDiscoveryResultsPresent` and `GatewayToolHandler#handlesToolDiscoveryResult`
@@ -77,7 +81,9 @@ input results must be unique. For each returned result whose `id` matches an inp
 that the handlers left out (`ToolCallResult#withMissingValuesFrom`): the `completedAt` of the input result when the
 returned result has none, the `error` flag when the input result is flagged, and the `properties` of the input
 result, with the entries of the returned result winning on the same key. The
-registry fills a missing `elementId` from the `name`.
+registry fills a missing `elementId` from the gateway metadata of the tool definition of the `name`. For a definition
+stored without metadata it uses the element id that the handler claiming the name derives from it, and the `name`
+itself when no gateway manages the tool.
 
 ### Gateway Tool Handler Registry
 
@@ -302,7 +308,7 @@ reference, at its first occurrence. A `DocumentMarkerCodec` replacement therefor
 documents that `mark` finds, in the same order ([ADR 030](../adr/030-documents-of-gateway-tool-results-without-the-feature.md)).
 
 For the result of a tool that a gateway tool handler manages
-(`GatewayToolHandlerRegistry.handlerForToolDefinition` finds a handler for the tool name), the instance keeps only the
+(`GatewayToolHandlerRegistry.handlerForToolDefinition` finds the handler of the tool definition), the instance keeps only the
 Camunda documents. A document with an external or an inline reference stays reference JSON in the result, without a
 tag, without content and without a download: a remote server names it, not the process. The process tool results that no
 handler manages, the runtime tool results and the events keep every kind. The Camunda documents that a remote server

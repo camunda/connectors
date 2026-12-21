@@ -26,6 +26,7 @@ import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import java.io.IOException;
@@ -257,6 +258,20 @@ class A2aGatewayToolHandlerTest {
                       .containsOnlyKeys("text", "contextId", "taskId", "referenceTaskIds");
                 });
           });
+    }
+
+    @Test
+    void writesTheGatewayMetadataIntoTheToolDefinition() {
+      var toolDiscoveryResults =
+          List.of(
+              createToolCallResultWithContent(
+                  "A2A_fetchAgentCard_a2a1", "a2a1", Map.of("title", "Desc 1")));
+
+      var result = handler.handleToolDiscoveryResults(AgentContext.empty(), toolDiscoveryResults);
+
+      assertThat(result)
+          .extracting(toolDefinition -> toolDefinition.gateway().orElseThrow())
+          .containsExactly(new GatewayToolMetadata("a2aClient", "a2a1"));
     }
 
     @Test

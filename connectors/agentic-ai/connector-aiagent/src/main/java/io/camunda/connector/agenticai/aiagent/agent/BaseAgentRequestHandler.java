@@ -158,6 +158,7 @@ public abstract class BaseAgentRequestHandler<
           LOGGER.debug("No input ready to add, completing job without agent response");
           reportArrivedToolCallResults(
               executionContext,
+              configuration,
               agentContext,
               documentHandling,
               arrivedEntries,
@@ -237,6 +238,7 @@ public abstract class BaseAgentRequestHandler<
    */
   private void reportArrivedToolCallResults(
       C executionContext,
+      AgentConfiguration configuration,
       AgentContext agentContext,
       DocumentHandling documentHandling,
       List<ToolCallBatch.Entry> arrivedEntries,
@@ -246,6 +248,7 @@ public abstract class BaseAgentRequestHandler<
     }
     agentInstanceClient.applyToolCallResults(
         executionContext,
+        configuration,
         agentContext.agentInstanceKey(),
         documentHandling.historyViewOfArrivedResults(
             arrivedEntries.stream().map(ToolCallBatch.Entry::result).toList(),
@@ -353,7 +356,11 @@ public abstract class BaseAgentRequestHandler<
       nextStep = nextStep(response.chatResult(), currentTurn);
 
       reportTurnCompletion(
-          executionContext, agentInstanceKey, workingConversation, nextStep != NextStep.STOP);
+          executionContext,
+          agentConfiguration,
+          agentInstanceKey,
+          workingConversation,
+          nextStep != NextStep.STOP);
 
       switch (nextStep) {
         case CONTINUE -> {
@@ -424,6 +431,7 @@ public abstract class BaseAgentRequestHandler<
    */
   private void reportTurnCompletion(
       C executionContext,
+      AgentConfiguration agentConfiguration,
       @Nullable AgentInstanceKey agentInstanceKey,
       AgentConversation conversation,
       boolean anotherRoundFollows) {
@@ -433,6 +441,7 @@ public abstract class BaseAgentRequestHandler<
             : nextAgentInstanceState(conversation.currentTurnMetrics().toolCalls());
     agentInstanceClient.applyTurnCompletion(
         executionContext,
+        agentConfiguration,
         agentInstanceKey,
         conversation.currentTurn(),
         OffsetDateTime.now(ZoneId.systemDefault()),

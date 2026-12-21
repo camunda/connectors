@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -730,19 +731,70 @@ class GatewayToolHandlerRegistryTest {
     class ResolveElementId {
 
       @Test
-      void resolvesElementIdViaManagingHandler() {
+      void resolvesHandlerAndElementIdFromTheGatewayMetadata() {
+        final var tool =
+            new ToolDefinition("sandbox_exec", null, Map.of()).withGateway("handlerB", "sandbox1");
+
+        assertThat(registry.handlerForToolDefinition(tool)).containsSame(handlerB);
+        assertThat(registry.isGatewayManaged(tool)).isTrue();
+        assertThat(registry.resolveElementId(tool)).contains("sandbox1");
+      }
+
+      @Test
+      void theGatewayMetadataWinsOverTheClaimOfAHandlerByName() {
+        lenient().when(handlerA.isGatewayManaged("sandbox_exec")).thenReturn(true);
+        final var tool =
+            new ToolDefinition("sandbox_exec", null, Map.of()).withGateway("handlerB", "sandbox1");
+
+        assertThat(registry.handlerForToolDefinition(tool)).containsSame(handlerB);
+      }
+
+      @Test
+      void aToolWithoutGatewayMetadataThatNoHandlerClaimsIsNoGatewayTool() {
+        final var tool = new ToolDefinition("sandbox_exec", null, Map.of());
+        when(handlerA.isGatewayManaged("sandbox_exec")).thenReturn(false);
+        when(handlerB.isGatewayManaged("sandbox_exec")).thenReturn(false);
+
+        assertThat(registry.isGatewayManaged(tool)).isFalse();
+        assertThat(registry.resolveElementId(tool)).isEmpty();
+      }
+
+      @Test
+      void resolvesElementIdViaManagingHandler_whenTheDefinitionHasNoGatewayMetadata() {
+        final var tool = new ToolDefinition("GW_myElement", null, Map.of());
         when(handlerA.isGatewayManaged("GW_myElement")).thenReturn(true);
         when(handlerA.resolveElementId("GW_myElement")).thenReturn("myElement");
 
-        assertThat(registry.resolveElementId("GW_myElement")).contains("myElement");
+        assertThat(registry.resolveElementId(tool)).contains("myElement");
       }
 
       @Test
       void returnsEmpty_whenNotGatewayManaged() {
+        final var tool = new ToolDefinition("plainTool", null, Map.of());
         when(handlerA.isGatewayManaged("plainTool")).thenReturn(false);
         when(handlerB.isGatewayManaged("plainTool")).thenReturn(false);
 
-        assertThat(registry.resolveElementId("plainTool")).isEmpty();
+        assertThat(registry.resolveElementId(tool)).isEmpty();
+      }
+
+      @Test
+      void resultOfAGatewayToolGetsTheElementIdOfItsDefinitionInTheAgentContext() {
+        final var context =
+            AgentContext.empty()
+                .withToolDefinitions(
+                    List.of(
+                        new ToolDefinition("sandbox_exec", null, Map.of())
+                            .withGateway("handlerB", "sandbox1")));
+        when(handlerA.transformToolCallResults(any(), anyList())).thenAnswer(i -> i.getArgument(1));
+        when(handlerB.transformToolCallResults(any(), anyList())).thenAnswer(i -> i.getArgument(1));
+
+        final var transformed =
+            registry.transformToolCallResults(
+                context,
+                List.of(
+                    ToolCallResult.builder().id("c1").name("sandbox_exec").content("out").build()));
+
+        assertThat(transformed).extracting(ToolCallResult::elementId).containsExactly("sandbox1");
       }
     }
   }

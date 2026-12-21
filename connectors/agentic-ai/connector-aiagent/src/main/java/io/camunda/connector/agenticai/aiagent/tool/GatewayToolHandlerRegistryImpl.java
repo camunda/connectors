@@ -54,10 +54,14 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
   }
 
   @Override
-  public Optional<GatewayToolHandler> handlerForToolDefinition(String toolName) {
-    return handlers.values().stream()
-        .filter(handler -> handler.isGatewayManaged(toolName))
-        .findFirst();
+  public Optional<GatewayToolHandler> handlerForToolDefinition(ToolDefinition toolDefinition) {
+    return toolDefinition
+        .gateway()
+        .map(gateway -> Optional.ofNullable(handlers.get(gateway.type())))
+        .orElseGet(() ->
+            handlers.values().stream()
+                .filter(handler -> handler.isGatewayManaged(toolDefinition.name()))
+                .findFirst());
   }
 
   @Override
@@ -176,14 +180,14 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
           final var input = inputsById.get(result.id());
           return input == null ? result : result.withMissingValuesFrom(input);
         })
-        .map(this::withElementId)
+        .map(result -> withElementId(agentContext, result))
         .toList();
   }
 
-  private ToolCallResult withElementId(ToolCallResult result) {
+  private ToolCallResult withElementId(AgentContext agentContext, ToolCallResult result) {
     if (result.elementId() != null || result.name() == null) {
       return result;
     }
-    return result.withElementId(resolveElementId(result.name()).orElse(result.name()));
+    return result.withElementId(elementIdOfTool(agentContext.toolDefinitions(), result.name()));
   }
 }

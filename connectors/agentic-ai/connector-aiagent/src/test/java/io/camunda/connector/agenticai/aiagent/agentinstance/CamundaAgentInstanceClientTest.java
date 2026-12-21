@@ -79,6 +79,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiBackend.OpenAiCustomBackend.CustomBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiCustomEndpointAuthentication.ApiKeyAuthentication;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
 import io.camunda.connector.agenticai.common.retry.RetriesProperties;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
@@ -129,6 +130,18 @@ class CamundaAgentInstanceClientTest {
 
   private static final String DEFAULT_LEASE_TOKEN = "lease-token-default";
 
+  private static AgentConfiguration configurationWithoutTools() {
+    return new AgentConfiguration(
+            openAiChatModel("gpt-4o"),
+            new PromptConfiguration.SystemPromptConfiguration("Be nice."),
+            castToNonNull(null),
+            null,
+            null,
+            null,
+            null)
+        .withToolDefinitions(List.of());
+  }
+
   private static OpenAiChatModelConfiguration openAiChatModel(String model) {
     return new OpenAiChatModelConfiguration(
         new OpenAiChatModelConfiguration.OpenAiConnection(
@@ -161,7 +174,8 @@ class CamundaAgentInstanceClientTest {
   @Mock(answer = Answers.RETURNS_SELF)
   private UpdateAgentInstanceCommandStep4 updateCommandStep4;
 
-  @Mock private GatewayToolHandlerRegistry gatewayToolHandlers;
+  private final GatewayToolHandlerRegistry gatewayToolHandlers =
+      new GatewayToolHandlerRegistryImpl(List.of());
 
   private List<Duration> recordedSleeps;
   private CamundaAgentInstanceClient client;
@@ -1197,6 +1211,7 @@ class CamundaAgentInstanceClientTest {
 
       client.applyTurnCompletion(
           TestAgentExecutionContext.withLimits(),
+          configurationWithoutTools(),
           null,
           turn,
           PRODUCED_AT,
@@ -1225,6 +1240,7 @@ class CamundaAgentInstanceClientTest {
 
       client.applyTurnCompletion(
           TestAgentExecutionContext.withLimits(),
+          configurationWithoutTools(),
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           turn,
           PRODUCED_AT,
@@ -1263,6 +1279,7 @@ class CamundaAgentInstanceClientTest {
       assertThatThrownBy(() ->
               client.applyTurnCompletion(
                   TestAgentExecutionContext.withLimits(),
+                  configurationWithoutTools(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
                   turn,
                   PRODUCED_AT,
@@ -1300,6 +1317,7 @@ class CamundaAgentInstanceClientTest {
 
       client.applyToolCallResults(
           TestAgentExecutionContext.withLimits(),
+          configurationWithoutTools(),
           null,
           historyView(
               List.of(
@@ -1340,6 +1358,7 @@ class CamundaAgentInstanceClientTest {
 
       client.applyToolCallResults(
           TestAgentExecutionContext.withLimits(),
+          configurationWithoutTools(),
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           historyView(List.of(ToolCallResultContent.from(arrivedResult)), NEW_INSTANCE),
           previousTurn);
@@ -1414,6 +1433,7 @@ class CamundaAgentInstanceClientTest {
       // one write carries the result of the runtime tool on its own
       client.applyToolCallResults(
           TestAgentExecutionContext.withLimits(),
+          configurationWithoutTools(),
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           historyView(List.of(runtimeResult), NEW_INSTANCE),
           assistantTurn);
@@ -1503,12 +1523,14 @@ class CamundaAgentInstanceClientTest {
 
       client.applyTurnCompletion(
           TestAgentExecutionContext.withLimits(),
+          configurationWithoutTools(),
           key,
           assistantTurn,
           OffsetDateTime.parse("2026-07-02T09:59:30Z"),
           AgentInstanceUpdateStatus.TOOL_CALLING);
       client.applyToolCallResults(
           TestAgentExecutionContext.withLimits(),
+          configurationWithoutTools(),
           key,
           historyView(List.of(runtimeResult), first),
           assistantTurn);
@@ -1578,6 +1600,7 @@ class CamundaAgentInstanceClientTest {
       assertThatThrownBy(() ->
               client.applyToolCallResults(
                   TestAgentExecutionContext.withLimits(),
+                  configurationWithoutTools(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
                   historyView(
                       List.of(
@@ -1660,6 +1683,7 @@ class CamundaAgentInstanceClientTest {
       assertThatThrownBy(() ->
               client.applyTurnCompletion(
                   TestAgentExecutionContext.withLimits(),
+                  configurationWithoutTools(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
                   turn,
                   TURN_INGESTION_TIMESTAMP,
@@ -1685,6 +1709,7 @@ class CamundaAgentInstanceClientTest {
       assertThatThrownBy(() ->
               client.applyToolCallResults(
                   TestAgentExecutionContext.withLimits(),
+                  configurationWithoutTools(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
                   historyView(
                       List.of(

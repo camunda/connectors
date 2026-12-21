@@ -14,6 +14,7 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.common.json.ObjectMapperConstants;
@@ -287,6 +288,27 @@ class McpClientGatewayToolHandlerTest {
                 assertThat(toolDefinition.name()).isEqualTo("MCP_mcp1___tool2");
                 assertThat(toolDefinition.description()).isEqualTo("Tool 2 description");
               });
+    }
+
+    @Test
+    void writesTheGatewayMetadataIntoEachToolDefinition() {
+      var agentContext = AgentContext.empty();
+      var mcpListToolsResult =
+          new McpClientListToolsResult(
+              List.of(
+                  createMcpToolDefinition("tool1", "Tool 1"),
+                  createMcpToolDefinition("tool2", "Tool 2")));
+      var toolDiscoveryResults =
+          List.of(
+              createToolCallResultWithContent("MCP_toolsList_mcp1", "mcp1", mcpListToolsResult));
+
+      var result = handler.handleToolDiscoveryResults(agentContext, toolDiscoveryResults);
+
+      assertThat(result)
+          .extracting(toolDefinition -> toolDefinition.gateway().orElseThrow())
+          .containsExactly(
+              new GatewayToolMetadata("mcpClient", "mcp1"),
+              new GatewayToolMetadata("mcpClient", "mcp1"));
     }
 
     @Test

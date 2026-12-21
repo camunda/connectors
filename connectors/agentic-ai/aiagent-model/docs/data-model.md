@@ -94,10 +94,15 @@ response settings that shape the turn. Authoritative definition:
 
 ## ToolDefinition (a tool offered to the model)
 
-`ToolDefinition` holds the `name`, the `description`, the JSON `inputSchema` and the `kind` (`ToolKind`: a BPMN element of
-the process or a runtime tool) of one tool. `ToolDefinition.documentParameters()` lists the document parameters of the
-input schema (`DocumentParameter`); see
+`ToolDefinition` holds the `name`, the `description`, the JSON `inputSchema`, the `kind` (`ToolKind`: a BPMN element of
+the process or a runtime tool) and the `metadata` of one tool. `ToolDefinition.documentParameters()` lists the document
+parameters of the input schema (`DocumentParameter`); see
 [Document parameters](../../connector-aiagent/docs/document-parameters.md).
+
+The `metadata` is empty for the tools of the process and for runtime tools, and the JSON omits it then, so their stored
+definitions keep their shape. A gateway tool handler writes `metadata.gateway`, the gateway `type` and the BPMN
+`elementId`, into each definition that it creates (`ToolDefinition.withGateway`); `ToolDefinition.gateway()` reads it as
+a `GatewayToolMetadata`. The metadata is not part of the configuration fingerprint.
 
 ## ToolCallResultContent (persisted tool-call-result content)
 

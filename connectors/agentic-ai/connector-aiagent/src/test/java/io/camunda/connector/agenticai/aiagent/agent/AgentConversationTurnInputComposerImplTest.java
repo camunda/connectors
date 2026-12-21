@@ -53,6 +53,7 @@ import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeToolExecution;
@@ -684,7 +685,8 @@ class AgentConversationTurnInputComposerImplTest {
   record GatewayPart(Map<String, Object> data) {}
 
   private ToolCallResult gatewayResultWithNestedDocument(Document document) {
-    when(gatewayToolHandlers.handlerForToolDefinition("getWeather"))
+    when(gatewayToolHandlers.handlerForToolDefinition(
+            eq(new ToolDefinition("getWeather", null, Map.of()))))
         .thenReturn(java.util.Optional.of(mock(GatewayToolHandler.class)));
     return ToolCallResult.builder()
         .id("abcdef")
@@ -727,6 +729,7 @@ class AgentConversationTurnInputComposerImplTest {
     var legacyContext =
         AgentContext.builder()
             .state(AgentState.READY)
+            .toolDefinitions(List.of(new ToolDefinition("getWeather", null, Map.of())))
             .conversation(InProcessConversationContext.builder("conv").build())
             .build();
     var input =

@@ -652,8 +652,8 @@
         {
           "code": "java.method.numberOfParametersChanged",
           "old": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::ToolDefinition(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>) @ io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition.ToolDefinitionJacksonProxyBuilder",
-          "new": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::ToolDefinition(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, io.camunda.connector.agenticai.aiagent.model.tool.ToolKind) @ io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition.ToolDefinitionJacksonProxyBuilder",
-          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind). The constructors with three or four arguments for ToolCall and three for ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+          "new": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::ToolDefinition(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, io.camunda.connector.agenticai.aiagent.model.tool.ToolKind, java.util.Map<java.lang.String, java.lang.Object>) @ io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition.ToolDefinitionJacksonProxyBuilder",
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind, metadata). The constructors with three or four arguments for ToolCall and ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
         },
         {
           "code": "java.annotation.removed",
@@ -1174,19 +1174,24 @@
         {
           "code": "java.method.addedToInterface",
           "new": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolKind io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder.With::kind()",
-          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind). The constructors with three or four arguments for ToolCall and three for ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind, metadata). The constructors with three or four arguments for ToolCall and ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+        },
+        {
+          "code": "java.method.addedToInterface",
+          "new": "method java.util.Map<java.lang.String, java.lang.Object> io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder.With::metadata()",
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind, metadata). The constructors with three or four arguments for ToolCall and ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
         },
         {
           "code": "java.method.numberOfParametersChanged",
           "old": "method void io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::<init>(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>)",
-          "new": "method void io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::<init>(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, io.camunda.connector.agenticai.aiagent.model.tool.ToolKind)",
-          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind). The constructors with three or four arguments for ToolCall and three for ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+          "new": "method void io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::<init>(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, io.camunda.connector.agenticai.aiagent.model.tool.ToolKind, java.util.Map<java.lang.String, java.lang.Object>)",
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind, metadata). The constructors with three or four arguments for ToolCall and ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
         },
         {
           "code": "java.method.numberOfParametersChanged",
           "old": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::ToolDefinition(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>)",
-          "new": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::ToolDefinition(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, io.camunda.connector.agenticai.aiagent.model.tool.ToolKind)",
-          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind). The constructors with three or four arguments for ToolCall and three for ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
+          "new": "method io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinitionBuilder::ToolDefinition(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.Object>, io.camunda.connector.agenticai.aiagent.model.tool.ToolKind, java.util.Map<java.lang.String, java.lang.Object>)",
+          "justification": "New record components of ToolCall (kind, rejection) and ToolDefinition (kind, metadata). The constructors with three or four arguments for ToolCall and ToolDefinition remain. See connectors/agentic-ai/docs/breaking-changes.md#model-classes"
         }
       ]
     }

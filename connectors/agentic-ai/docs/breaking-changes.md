@@ -278,12 +278,15 @@ keeps `documents` returning the documents that `mark` finds, in the same order. 
   document setting and renders no document.
 - `AgentInstanceClient.applyToolCallResults` takes the history view of the results, a `List<ToolCallResultContent>`,
   instead of `List<ToolCallResult>`, rendered the same way.
-- `AgentInstanceToolMapper` and `AgentInstanceHistoryMapper` keep their API. A runtime tool, decided by
-  `ToolDefinition.kind()`, and a local tool call and its result, decided by `ToolCall.isLocal()` (a runtime tool call or
-  a rejected call), are reported without an element id.
-  `AgentInstanceHistoryMapper.inputHistoryItems` maps the history view of a message.
+- `AgentInstanceClient.applyTurnCompletion` and `applyToolCallResults` take the `AgentConfiguration` right after the
+  execution context. Its tool definitions name the BPMN element of each call.
+- `AgentInstanceHistoryMapper.inputHistoryItems` and `assistantToolCalls` take the tool definitions of the agent, for
+  the same reason; `inputHistoryItems` maps the history view of a message. `AgentInstanceToolMapper` keeps its API.
+  A runtime tool, decided by `ToolDefinition.kind()`, and a local tool call and its result, decided by
+  `ToolCall.isLocal()` (a runtime tool call or a rejected call), are reported without an element id.
 
-Migration: if you implement or decorate `AgentInstanceClient.applyTurnStart` or `applyToolCallResults`, write the
+Migration: if you implement or decorate `AgentInstanceClient.applyTurnCompletion` or `applyToolCallResults`, take the
+`AgentConfiguration` too. If you implement or decorate `applyTurnStart` or `applyToolCallResults`, write the
 history view you get; to build one yourself, call `DocumentHandling.historyView` with the messages, or convert a
 `ToolCallResult` with `ToolCallResultContent.from(result)` for an agent instance that does not track its documents. Most
 extensions should keep `CamundaAgentInstanceClient` and the mappers and decorate them instead.
@@ -422,13 +425,15 @@ property does not turn it off.
 - `AgentToolsResolver.loadAdHocToolsSchema` takes only the `AgentExecutionContext`; the `AgentContext` argument is
   removed. Migration: drop the argument.
 - New record components, so a canonical constructor call or a record deconstruction pattern no longer compiles. Use the
-  builder, or for `ToolCall` the constructors with three or four arguments and for `ToolDefinition` the constructor with
-  three arguments: `AgentContext` (`documents`, the `AgentDocuments`, `features`, a list, and, as its last component,
+  builder, or for `ToolCall` the constructors with three or four arguments and for `ToolDefinition` the constructors with
+  three or four arguments: `AgentContext` (`documents`, the `AgentDocuments`, `features`, a list, and, as its last component,
   `responseDocuments`, a list of selections with a `key`), `AgentResponse` and `AgentSubProcessResponse` (`responseDocuments`, a map by key; the order of its
   entries is not specified), `ToolCall` (`kind`, a `ToolKind`: `PROCESS` or `RUNTIME`, `PROCESS`
   by default, and `rejection`, an optional error text, none by default; the canonical constructor has the six components
   `id`, `name`, `arguments`, `metadata`, `kind` and `rejection`) and `ToolDefinition` (`kind`, `PROCESS` by default; a
-  runtime tool declares `RUNTIME`, for example with `ToolDefinition.runtime(...)`). The agent sets the kind and the
+  runtime tool declares `RUNTIME`, for example with `ToolDefinition.runtime(...)`; and, as its last component,
+  `metadata`, a map that is `null` for a tool of the process and for a runtime tool, and holds the `gateway` of a tool
+  that a gateway tool handler defines). The agent sets the kind and the
   rejection of the tool calls of an assistant message once, when it receives the message. A chat model can set the
   rejection of a call before, for arguments that are not a JSON object, and the agent keeps it for an offered tool. `ToolCall.resultSource()`
   (`PROCESS`, `RUNTIME` or `REJECTED`) and `ToolCall.isLocal()` derive who produces the tool call result; neither is

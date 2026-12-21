@@ -137,7 +137,7 @@ public class AgentToolsResolverImpl implements AgentToolsResolver {
         agentContext.toolDefinitions().stream().collect(ORDERED_MAP_COLLECTOR);
     final var existingNonGatewayToolDefinitions =
         agentContext.toolDefinitions().stream()
-            .filter(toolDefinition -> !gatewayToolHandlers.isGatewayManaged(toolDefinition.name()))
+            .filter(toolDefinition -> !gatewayToolHandlers.isGatewayManaged(toolDefinition))
             .collect(ORDERED_MAP_COLLECTOR);
     final var newToolDefinitions =
         adHocToolsSchema.toolDefinitions().stream().collect(ORDERED_MAP_COLLECTOR);
