@@ -110,7 +110,7 @@ class AgentInitializerTest {
   @BeforeEach
   void stubTheUpgradeOfStoredToolDefinitionsAsIdentity() {
     lenient()
-        .when(gatewayToolHandlers.upgradeStoredToolDefinitions(any(), any(), anyBoolean()))
+        .when(gatewayToolHandlers.withMissingGatewayMetadata(any(), any(), anyBoolean()))
         .thenAnswer(invocation -> invocation.getArgument(0));
     lenient().when(executionContext.jobContext()).thenReturn(jobContext);
     lenient().when(jobContext.getProcessDefinitionKey()).thenReturn(1L);
@@ -699,10 +699,10 @@ class AgentInitializerTest {
     private static final long MIGRATED_PROCESS_DEFINITION_KEY = 222222222L;
     private static final long PROCESS_INSTANCE_KEY = 987654321L;
 
-    private final ToolDefinition legacyTool =
+    private final ToolDefinition storedTool =
         new ToolDefinition("MCP_files___read", "Reads a file", Map.of("type", "object"));
     private final ToolDefinition upgradedTool =
-        legacyTool.withMetadata(new GatewayToolMetadata("mcpClient", "files").toToolMetadata());
+        storedTool.withMetadata(new GatewayToolMetadata("mcpClient", "files").toToolMetadata());
 
     @Test
     void usesTheUpgradedAgentContextForTheToolUpdateOfAMigration() {
@@ -712,7 +712,7 @@ class AgentInitializerTest {
               .withMetadata(
                   new AgentMetadata(
                       ORIGINAL_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY, null, null))
-              .withToolDefinitions(List.of(legacyTool));
+              .withToolDefinitions(List.of(storedTool));
       final var upgradedContext = storedContext.withToolDefinitions(List.of(upgradedTool));
       final var migratedContext = upgradedContext.withProperty("migrated", true);
       when(executionContext.initialAgentContext()).thenReturn(storedContext);
@@ -720,9 +720,9 @@ class AgentInitializerTest {
           .thenReturn(
               List.of(new AdHocToolElement("processTool", null, null, Map.of(), List.of())));
       mockJobContextMetadata(MIGRATED_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY);
-      when(gatewayToolHandlers.upgradeStoredToolDefinitions(
-              storedContext, Set.of("processTool"), true))
-          .thenReturn(upgradedContext);
+      when(gatewayToolHandlers.withMissingGatewayMetadata(
+              storedContext.toolDefinitions(), Set.of("processTool"), true))
+          .thenReturn(upgradedContext.toolDefinitions());
       when(toolsResolver.updateToolDefinitions(executionContext, upgradedContext))
           .thenReturn(migratedContext);
 
@@ -736,7 +736,7 @@ class AgentInitializerTest {
                 assertThat(res.agentContext().properties()).containsEntry("migrated", true);
               });
       final var inOrder = inOrder(gatewayToolHandlers, toolsResolver);
-      inOrder.verify(gatewayToolHandlers).upgradeStoredToolDefinitions(any(), any(), anyBoolean());
+      inOrder.verify(gatewayToolHandlers).withMissingGatewayMetadata(any(), any(), anyBoolean());
       inOrder.verify(toolsResolver).updateToolDefinitions(executionContext, upgradedContext);
     }
 
@@ -753,7 +753,8 @@ class AgentInitializerTest {
 
       agentInitializer.initializeAgent(executionContext);
 
-      verify(gatewayToolHandlers).upgradeStoredToolDefinitions(storedContext, Set.of(), false);
+      verify(gatewayToolHandlers)
+          .withMissingGatewayMetadata(storedContext.toolDefinitions(), Set.of(), false);
     }
 
     @Test
@@ -766,7 +767,27 @@ class AgentInitializerTest {
 
       agentInitializer.initializeAgent(executionContext);
 
-      verify(gatewayToolHandlers).upgradeStoredToolDefinitions(storedContext, Set.of(), true);
+      verify(gatewayToolHandlers)
+          .withMissingGatewayMetadata(storedContext.toolDefinitions(), Set.of(), true);
+    }
+
+    @Test
+    void keepsTheStoredAgentContextWhenTheUpgradeChangesNothing() {
+      final var storedContext =
+          AgentContext.empty()
+              .withState(AgentState.READY)
+              .withMetadata(
+                  new AgentMetadata(
+                      ORIGINAL_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY, null, null))
+              .withToolDefinitions(List.of(upgradedTool));
+      when(executionContext.initialAgentContext()).thenReturn(storedContext);
+      mockJobContextMetadata(ORIGINAL_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY);
+
+      final var result = agentInitializer.initializeAgent(executionContext);
+
+      assertThat(result)
+          .isInstanceOfSatisfying(
+              ReadyToConverse.class, res -> assertThat(res.agentContext()).isSameAs(storedContext));
     }
 
     @Test
@@ -774,11 +795,11 @@ class AgentInitializerTest {
       final var storedContext =
           AgentContext.empty()
               .withState(AgentState.TOOL_DISCOVERY)
-              .withToolDefinitions(List.of(legacyTool));
+              .withToolDefinitions(List.of(storedTool));
       final var upgradedContext = storedContext.withToolDefinitions(List.of(upgradedTool));
       when(executionContext.initialAgentContext()).thenReturn(storedContext);
-      when(gatewayToolHandlers.upgradeStoredToolDefinitions(any(), any(), anyBoolean()))
-          .thenReturn(upgradedContext);
+      when(gatewayToolHandlers.withMissingGatewayMetadata(any(), any(), anyBoolean()))
+          .thenReturn(upgradedContext.toolDefinitions());
       when(gatewayToolHandlers.allToolDiscoveryResultsPresent(eq(upgradedContext), any()))
           .thenReturn(true);
       when(gatewayToolHandlers.handleToolDiscoveryResults(eq(upgradedContext), any()))
@@ -797,9 +818,9 @@ class AgentInitializerTest {
     @Test
     void failsTheJobAndReadsNoToolDefinitionsWhenNoHandlerClaimsAStoredTool() {
       final var storedContext =
-          AgentContext.empty().withState(AgentState.READY).withToolDefinitions(List.of(legacyTool));
+          AgentContext.empty().withState(AgentState.READY).withToolDefinitions(List.of(storedTool));
       when(executionContext.initialAgentContext()).thenReturn(storedContext);
-      when(gatewayToolHandlers.upgradeStoredToolDefinitions(any(), any(), anyBoolean()))
+      when(gatewayToolHandlers.withMissingGatewayMetadata(any(), any(), anyBoolean()))
           .thenThrow(new GatewayToolOwnerNotFoundException("MCP_files___read"));
 
       assertThatThrownBy(() -> agentInitializer.initializeAgent(executionContext))
@@ -818,7 +839,7 @@ class AgentInitializerTest {
 
       agentInitializer.initializeAgent(executionContext);
 
-      verify(gatewayToolHandlers, never()).upgradeStoredToolDefinitions(any(), any(), anyBoolean());
+      verify(gatewayToolHandlers, never()).withMissingGatewayMetadata(any(), any(), anyBoolean());
     }
   }
 
@@ -981,7 +1002,7 @@ class AgentInitializerTest {
   }
 
   private void verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry() {
-    verify(gatewayToolHandlers).upgradeStoredToolDefinitions(any(), any(), anyBoolean());
+    verify(gatewayToolHandlers).withMissingGatewayMetadata(any(), any(), anyBoolean());
     verifyNoMoreInteractions(gatewayToolHandlers);
   }
 

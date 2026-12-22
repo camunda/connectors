@@ -43,7 +43,7 @@ import org.junit.jupiter.api.Test;
  * initializer gives its stored gateway definitions the metadata, with the real registry and the
  * real tool update of a process instance migration.
  */
-class LegacyGatewayToolUpgradeTest {
+class StoredGatewayToolUpgradeTest {
 
   private static final long ORIGINAL_PROCESS_DEFINITION_KEY = 111L;
   private static final long MIGRATED_PROCESS_DEFINITION_KEY = 222L;
@@ -51,7 +51,7 @@ class LegacyGatewayToolUpgradeTest {
 
   private static final ToolDefinition PROCESS_TOOL =
       new ToolDefinition("processTool", "A process tool", Map.of("type", "object"));
-  private static final ToolDefinition LEGACY_GATEWAY_TOOL =
+  private static final ToolDefinition STORED_GATEWAY_TOOL =
       new ToolDefinition("GW_gateway1___read", "Reads", Map.of("type", "object"));
 
   private final GatewayToolHandler handler = mock(GatewayToolHandler.class);
@@ -69,7 +69,7 @@ class LegacyGatewayToolUpgradeTest {
     when(handler.type()).thenReturn("gateway");
     // the handler named its tools GW_<element id>___<tool name> before 8.11
     lenient()
-        .when(handler.elementIdOfLegacyToolName(any()))
+        .when(handler.elementIdFromToolName(any()))
         .thenAnswer(i -> {
           final var name = i.getArgument(0, String.class);
           return name.startsWith("GW_")
@@ -107,14 +107,14 @@ class LegacyGatewayToolUpgradeTest {
   @Test
   void writesTheGatewayMetadataOnceAndTheLookupsReadIt() {
     when(executionContext.initialAgentContext())
-        .thenReturn(storedContext(PROCESS_TOOL, LEGACY_GATEWAY_TOOL));
+        .thenReturn(storedContext(PROCESS_TOOL, STORED_GATEWAY_TOOL));
 
     final var upgraded = initialize();
 
     assertThat(upgraded.toolDefinitions())
         .containsExactly(
             PROCESS_TOOL,
-            LEGACY_GATEWAY_TOOL.withMetadata(
+            STORED_GATEWAY_TOOL.withMetadata(
                 new GatewayToolMetadata("gateway", "gateway1").toToolMetadata()));
     assertThat(registry.elementIdOfTool(upgraded.toolDefinitions(), "GW_gateway1___read"))
         .isEqualTo("gateway1");
@@ -126,13 +126,13 @@ class LegacyGatewayToolUpgradeTest {
     when(executionContext.initialAgentContext()).thenReturn(upgraded);
 
     assertThat(initialize()).isEqualTo(upgraded);
-    verify(handler, never()).elementIdOfLegacyToolName(any());
+    verify(handler, never()).elementIdFromToolName(any());
   }
 
   @Test
   void aProcessInstanceMigrationOfTheUpgradedAgentKeepsItsGatewayTools() {
     when(executionContext.initialAgentContext())
-        .thenReturn(storedContext(PROCESS_TOOL, LEGACY_GATEWAY_TOOL));
+        .thenReturn(storedContext(PROCESS_TOOL, STORED_GATEWAY_TOOL));
     when(jobContext.getProcessDefinitionKey()).thenReturn(MIGRATED_PROCESS_DEFINITION_KEY);
     when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
         .thenReturn(new AdHocToolsSchemaResponse(List.of(PROCESS_TOOL), List.of()));
@@ -142,7 +142,7 @@ class LegacyGatewayToolUpgradeTest {
     assertThat(migrated.toolDefinitions())
         .containsExactly(
             PROCESS_TOOL,
-            LEGACY_GATEWAY_TOOL.withMetadata(
+            STORED_GATEWAY_TOOL.withMetadata(
                 new GatewayToolMetadata("gateway", "gateway1").toToolMetadata()));
     assertThat(migrated.metadata())
         .extracting(AgentMetadata::processDefinitionKey)
@@ -156,7 +156,7 @@ class LegacyGatewayToolUpgradeTest {
             storedContext(
                 PROCESS_TOOL,
                 new ToolDefinition("removedTool", null, Map.of()),
-                LEGACY_GATEWAY_TOOL));
+                STORED_GATEWAY_TOOL));
     when(jobContext.getProcessDefinitionKey()).thenReturn(MIGRATED_PROCESS_DEFINITION_KEY);
     when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
         .thenReturn(new AdHocToolsSchemaResponse(List.of(PROCESS_TOOL), List.of()));

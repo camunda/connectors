@@ -67,25 +67,24 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
   }
 
   @Override
-  public AgentContext upgradeStoredToolDefinitions(
-      AgentContext agentContext,
+  public List<ToolDefinition> withMissingGatewayMetadata(
+      List<ToolDefinition> toolDefinitions,
       Set<String> processToolElementIds,
       boolean processDefinitionChanged) {
-    final Predicate<ToolDefinition> needsUpgrade =
+    final Predicate<ToolDefinition> needsMetadata =
         toolDefinition ->
             toolDefinition.gateway().isEmpty()
                 && !processToolElementIds.contains(toolDefinition.name());
-    if (agentContext.toolDefinitions().stream().noneMatch(needsUpgrade)) {
-      return agentContext;
+    if (toolDefinitions.stream().noneMatch(needsMetadata)) {
+      return toolDefinitions;
     }
 
-    return agentContext.withToolDefinitions(
-        agentContext.toolDefinitions().stream()
-            .map(toolDefinition ->
-                needsUpgrade.test(toolDefinition)
-                    ? withClaimedGateway(toolDefinition, processDefinitionChanged)
-                    : toolDefinition)
-            .toList());
+    return toolDefinitions.stream()
+        .map(toolDefinition ->
+            needsMetadata.test(toolDefinition)
+                ? withClaimedGateway(toolDefinition, processDefinitionChanged)
+                : toolDefinition)
+        .toList();
   }
 
   private ToolDefinition withClaimedGateway(
@@ -93,7 +92,7 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
     final var claims =
         handlers.values().stream()
             .flatMap(handler ->
-                handler.elementIdOfLegacyToolName(toolDefinition.name()).stream()
+                handler.elementIdFromToolName(toolDefinition.name()).stream()
                     .map(elementId -> Map.entry(handler.type(), elementId)))
             .toList();
     if (claims.isEmpty() && processDefinitionChanged) {
@@ -101,7 +100,7 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
     }
     if (claims.size() != 1) {
       LOGGER.warn(
-          "The stored tool '{}' has no gateway metadata and is not a tool of the process, and {} gateway tool handlers claim its name with elementIdOfLegacyToolName. Restore the tool element in the process if it was removed. For a tool of a custom gateway, implement elementIdOfLegacyToolName in its handler. Two handlers must not claim the same name.",
+          "The stored tool '{}' has no gateway metadata and is not a tool of the process, and {} gateway tool handlers claim its name with elementIdFromToolName. Restore the tool element in the process if it was removed. For a tool of a custom gateway, implement elementIdFromToolName in its handler. Two handlers must not claim the same name.",
           toolDefinition.name(),
           claims.size());
       throw new GatewayToolOwnerNotFoundException(toolDefinition.name());

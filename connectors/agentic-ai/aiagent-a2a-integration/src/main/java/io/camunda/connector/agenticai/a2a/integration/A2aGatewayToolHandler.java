@@ -70,7 +70,7 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
 
   /** Agents started before 8.11 named an A2A tool {@code A2A_<element id>}. */
   @Override
-  public Optional<String> elementIdOfLegacyToolName(String toolName) {
+  public Optional<String> elementIdFromToolName(String toolName) {
     return A2aToolCallIdentifier.isA2aToolCallIdentifier(toolName)
         ? Optional.of(A2aToolCallIdentifier.fromToolCallName(toolName).elementId())
         : Optional.empty();

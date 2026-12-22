@@ -71,7 +71,7 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
 
   /** Agents started before 8.11 named an MCP tool {@code MCP_<element id>___<tool name>}. */
   @Override
-  public Optional<String> elementIdOfLegacyToolName(String toolName) {
+  public Optional<String> elementIdFromToolName(String toolName) {
     return McpToolCallIdentifier.isMcpToolCallIdentifier(toolName)
         ? Optional.of(McpToolCallIdentifier.fromToolCallName(toolName).elementId())
         : Optional.empty();

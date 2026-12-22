@@ -65,7 +65,7 @@ The registry has no name fallback anymore, and no lookup calls `GatewayToolHandl
 A stored definition of an agent that started before 8.11 has no metadata. The agent upgrades the stored context on every
 job, right after it loads it and before any other step: for each stored definition without `metadata.gateway` whose name
 is not the element ID of a tool of the process, exactly one gateway tool handler must claim the name. The claim is a new
-default method of the handler, `elementIdOfLegacyToolName`, that returns the element ID or empty. MCP and A2A implement
+default method of the handler, `elementIdFromToolName`, that returns the element ID or empty. MCP and A2A implement
 it with their old prefix parsing. A custom handler implements it only when agents started before 8.11 use it. The agent
 writes the type of the claiming handler and the element ID into the definition. If more than one handler claims the name,
 the job raises the incident `GATEWAY_TOOL_OWNER_NOT_FOUND`. So does a name that no handler claims, with one exception.

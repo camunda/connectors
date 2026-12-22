@@ -107,7 +107,7 @@ definitions keep their shape. The agent writes `metadata.gateway`, the gateway `
 The gateway definitions that an agent started before 8.11 stored have no metadata. The agent writes it on every job,
 right after it loads the stored agent context, into each stored definition that has no `metadata.gateway` and whose
 name is not the element id of a tool of the process, from the gateway tool handler that claims the name
-(`GatewayToolHandler.elementIdOfLegacyToolName`). The upgrade stores no marker and does not change the schema version
+(`GatewayToolHandler.elementIdFromToolName`). The upgrade stores no marker and does not change the schema version
 of the agent context: a context that has the metadata everywhere is returned unchanged, and a job that does not persist
 the context repeats the same upgrade. The owner of a tool is never derived from its name after that.
 

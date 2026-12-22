@@ -63,9 +63,9 @@ extensionProperties = {
   tool stays a tool of the process. A handler also finds its own calls in `GatewayToolCallTransformer#transformToolCalls`
   with the metadata of `AgentContext#toolDefinition`. No lookup calls `GatewayToolHandler#isGatewayManaged` or
   `GatewayToolHandler#resolveElementId`.
-- Upgrade path: `GatewayToolHandler#elementIdOfLegacyToolName` returns no element id by default. Agents started before
-  8.11 stored the tool definitions of a gateway without the metadata. On every job, right after the agent loads its stored
-  context, `GatewayToolHandlerRegistry#upgradeStoredToolDefinitions` asks each handler about each stored definition that
+- Name to element id: `GatewayToolHandler#elementIdFromToolName` returns no element id by default. Agents started
+  before 8.11 stored the tool definitions of a gateway without the metadata. On every job, right after the agent loads its
+  stored context, `GatewayToolHandlerRegistry#withMissingGatewayMetadata` asks each handler about each stored definition that
   has no `metadata.gateway` and whose name is not the element id of a tool of the process, and writes the metadata of the
   one handler that returns an element id. The built-in MCP and A2A handlers implement it with their name prefixes. A custom
   handler implements it only when agents started before 8.11 use it. The agent fails the job with
@@ -100,7 +100,7 @@ itself when no gateway manages the tool.
 
 `GatewayToolHandlerRegistryImpl` wraps multiple `GatewayToolHandler` instances and distributes operations:
 
-- **Upgrade of stored tool definitions**: Writes `metadata.gateway` into the stored definitions of agents started before
+- **Missing gateway metadata**: Writes `metadata.gateway` into the stored definitions of agents started before
   8.11, from the one handler that claims the tool name; no other operation asks a handler by tool name
 - **Discovery initiation**: Iterates all handlers, collects discovery tool calls, merges agent context updates
 - **Discovery result check**: All handlers must report all results present

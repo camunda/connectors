@@ -42,26 +42,26 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
   String resolveElementId(String toolName);
 
   /**
-   * Upgrade path for agents started before 8.11, which stored the tool definitions of a gateway
-   * without the gateway metadata. Returns the BPMN element id for the name of such a stored tool
-   * definition when this handler named the tool that way, and empty otherwise. The default returns
-   * empty.
+   * Derives the BPMN element id from the name of a tool that this handler named, or returns empty
+   * for any other name. The default returns empty.
    *
-   * <p>The agent asks each handler for each stored tool definition that has no gateway metadata and
-   * is not a tool of the process. If exactly one handler returns an element id, the agent writes
-   * the gateway metadata into the stored definition; otherwise it fails the job with an incident
-   * that names the tool. The exception is a job that runs on another process definition than the
-   * stored one: a name that no handler claims stays unchanged then, and the check of the tool
-   * definitions after a process instance migration reports it.
+   * <p>Agents started before 8.11 stored the tool definitions of a gateway without the gateway
+   * metadata. The agent calls this method only for a stored tool definition without gateway
+   * metadata that is not a tool of the process, before anything reads the tool definitions. If
+   * exactly one handler returns an element id, the agent writes the gateway metadata into the
+   * stored definition; otherwise it fails the job with an incident that names the tool. The
+   * exception is a job that runs on another process definition than the stored one: a name that no
+   * handler claims stays unchanged then, and the check of the tool definitions after a process
+   * instance migration reports it.
    *
-   * <p>This method only serves agent contexts stored before 8.11, and no lookup calls it. A custom
-   * handler implements it only when agents started before 8.11 use the handler.
+   * <p>No lookup calls this method. A custom handler implements it only when agents started before
+   * 8.11 use the handler.
    *
    * @param toolName the name of a stored tool definition without gateway metadata
    * @return the BPMN element id that the tool belongs to, or empty if this handler did not name the
    *     tool
    */
-  default Optional<String> elementIdOfLegacyToolName(String toolName) {
+  default Optional<String> elementIdFromToolName(String toolName) {
     return Optional.empty();
   }
 

@@ -282,14 +282,14 @@ Migration:
   stored definition, and replaces a `gateway` entry that the definition carries. Other metadata stays.
 - Find the owner of a tool call in `transformToolCalls` with the `metadata.gateway` of the tool definition in the agent
   context (`AgentContext.toolDefinition(name)`), not with the name.
-- A new default method, `elementIdOfLegacyToolName(String)`, returns empty. Implement it only if agents that were started
+- A new default method, `elementIdFromToolName(String)`, returns empty. Implement it only if agents that were started
   before 8.11 use the handler: it returns the element ID that the handler's tool name carries, or empty when the name is
   not one of its names. The agent calls it once per stored tool definition without metadata, when it loads the stored
-  agent context, and writes the result into the metadata. The agent context stays unchanged otherwise: no schema version
+  agent context, and writes the result into the metadata. No lookup calls it. The agent context stays unchanged otherwise: no schema version
   change and no stored marker.
 - A stored tool definition without metadata whose name is not the element ID of a tool of the process, and that no
   handler claims or that more than one handler claims, raises the incident `GATEWAY_TOOL_OWNER_NOT_FOUND`. Restore the
-  tool element in the process, or implement `elementIdOfLegacyToolName` in the custom handler that provided the tool.
+  tool element in the process, or implement `elementIdFromToolName` in the custom handler that provided the tool.
   On a job after a process instance migration, a name that no handler claims is left to the migration check, which
   reports `MIGRATION_MISSING_TOOLS` as before.
 

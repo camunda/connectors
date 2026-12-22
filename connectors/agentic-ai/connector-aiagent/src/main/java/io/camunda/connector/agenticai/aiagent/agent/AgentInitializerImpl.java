@@ -79,6 +79,11 @@ public class AgentInitializerImpl implements AgentInitializer {
    * Gives the stored tool definitions of an agent started before 8.11 their gateway metadata. It
    * runs on every job before anything else reads the tool definitions, and changes nothing for an
    * agent context that has no such definition.
+   *
+   * <p>It is not a step of the schema migration of the stored state ({@code
+   * AgentContextSchemaMigration}): that migration changes the shape of the stored JSON while it is
+   * deserialized, and this upgrade needs the gateway handlers and the process tools of the job,
+   * which exist only when the job runs.
    */
   private AgentContext upgradeStoredAgentContext(
       AgentExecutionContext executionContext, AgentContext storedAgentContext) {
@@ -86,23 +91,15 @@ public class AgentInitializerImpl implements AgentInitializer {
         executionContext.toolElements().stream()
             .map(AdHocToolElement::elementId)
             .collect(Collectors.toSet());
-    return gatewayToolHandlers.upgradeStoredToolDefinitions(
-        storedAgentContext,
-        processToolElementIds,
-        isProcessDefinitionChanged(executionContext, storedAgentContext));
-  }
-
-  /**
-   * Whether the job runs on another process definition than the one that the agent context was
-   * stored for, for example after a process instance migration.
-   */
-  private boolean isProcessDefinitionChanged(
-      AgentExecutionContext executionContext, AgentContext agentContext) {
-    final var agentMetadata = agentContext.metadata();
-    return agentMetadata == null
-        || !AgentMetadata.of(executionContext.jobContext())
-            .processDefinitionKey()
-            .equals(agentMetadata.processDefinitionKey());
+    final var storedToolDefinitions = storedAgentContext.toolDefinitions();
+    final var toolDefinitions =
+        gatewayToolHandlers.withMissingGatewayMetadata(
+            storedToolDefinitions,
+            processToolElementIds,
+            isProcessDefinitionChanged(executionContext, storedAgentContext));
+    return toolDefinitions.equals(storedToolDefinitions)
+        ? storedAgentContext
+        : storedAgentContext.withToolDefinitions(toolDefinitions);
   }
 
   /**
@@ -166,6 +163,19 @@ public class AgentInitializerImpl implements AgentInitializer {
     }
 
     return new ReadyToConverse(agentContext, initialToolCallResults);
+  }
+
+  /**
+   * Whether the job runs on another process definition than the one that the agent context was
+   * stored for, for example after a process instance migration.
+   */
+  private boolean isProcessDefinitionChanged(
+      AgentExecutionContext executionContext, AgentContext agentContext) {
+    final var agentMetadata = agentContext.metadata();
+    return agentMetadata == null
+        || !AgentMetadata.of(executionContext.jobContext())
+            .processDefinitionKey()
+            .equals(agentMetadata.processDefinitionKey());
   }
 
   private AgentInitializationResult beginToolDiscovery(

@@ -17,7 +17,7 @@ TOOL_DISCOVERY ──(all results present)────────────�
 
 **`AgentInitializerImpl.initializeAgent()`** is the entry point. On every job, right after it loads the stored agent
 context and before the state decides anything, it gives the stored tool definitions of an agent started before 8.11 their
-`metadata.gateway` (`GatewayToolHandlerRegistry#upgradeStoredToolDefinitions`, see [Gateway Tool Handler
+`metadata.gateway` (`GatewayToolHandlerRegistry#withMissingGatewayMetadata`, see [Gateway Tool Handler
 Interface](../../docs/architecture/extension-points.md#gateway-tool-handler-interface)); a context without such a
 definition is returned unchanged. Then, by state:
 

@@ -72,17 +72,17 @@ class A2aGatewayToolHandlerTest {
   }
 
   @Nested
-  class LegacyToolNames {
+  class ElementIdFromToolName {
 
     @Test
     void claimsTheNameOfAnA2aToolAndReturnsItsElementId() {
-      assertThat(handler.elementIdOfLegacyToolName("A2A_myElement")).contains("myElement");
+      assertThat(handler.elementIdFromToolName("A2A_myElement")).contains("myElement");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"regular_tool", "A2A_", "MCP_myElement___myTool"})
     void claimsNoOtherName(String toolName) {
-      assertThat(handler.elementIdOfLegacyToolName(toolName)).isEmpty();
+      assertThat(handler.elementIdFromToolName(toolName)).isEmpty();
     }
   }
 
@@ -96,7 +96,7 @@ class A2aGatewayToolHandlerTest {
      * The context as the agent holds it after it wrote the gateway metadata of the claimed tool.
      */
     private AgentContext upgradedContext() {
-      final var elementId = handler.elementIdOfLegacyToolName(storedTool.name()).orElseThrow();
+      final var elementId = handler.elementIdFromToolName(storedTool.name()).orElseThrow();
       return AgentContext.empty()
           .withToolDefinitions(
               List.of(
