@@ -23,25 +23,6 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
   String type();
 
   /**
-   * Determines whether a tool is managed by this gateway handler. The agent asks only for a tool
-   * definition that it stored without gateway metadata, see {@link #handleToolDiscoveryResults}.
-   *
-   * @param toolName The name of the tool to check
-   * @return true if this handler manages the tool definition, false otherwise
-   */
-  boolean isGatewayManaged(String toolName);
-
-  /**
-   * Resolves the BPMN element id handling the given gateway tool from its (namespaced) tool name.
-   * The agent asks only for a tool definition that it stored without gateway metadata, see {@link
-   * #handleToolDiscoveryResults}.
-   *
-   * @param toolName the namespaced gateway tool name (e.g. {@code MCP_myElement___myTool})
-   * @return the BPMN element id (e.g. {@code myElement})
-   */
-  String resolveElementId(String toolName);
-
-  /**
    * Derives the BPMN element id from the name of a tool that this handler named, or returns empty
    * for any other name. The default returns empty.
    *

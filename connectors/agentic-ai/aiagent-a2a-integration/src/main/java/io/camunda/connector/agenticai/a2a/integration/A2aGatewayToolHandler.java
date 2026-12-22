@@ -58,16 +58,6 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
     return A2A_GATEWAY_TYPE;
   }
 
-  @Override
-  public boolean isGatewayManaged(String toolName) {
-    return A2aToolCallIdentifier.isA2aToolCallIdentifier(toolName);
-  }
-
-  @Override
-  public String resolveElementId(String toolName) {
-    return A2aToolCallIdentifier.fromToolCallName(toolName).elementId();
-  }
-
   /** Agents started before 8.11 named an A2A tool {@code A2A_<element id>}. */
   @Override
   public Optional<String> elementIdFromToolName(String toolName) {
