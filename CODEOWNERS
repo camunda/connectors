@@ -27,6 +27,7 @@
 /connectors/aws/aws-bedrock-knowledgebase @camunda/connectors-agentic-ai
 /connectors/aws/aws-bedrock-agentcore-runtime @camunda/connectors-agentic-ai
 /connectors/aws/aws-bedrock-agentcore-long-term-memory @camunda/connectors-agentic-ai
+/connectors/aws/aws-context @camunda/connectors-agentic-ai
 
 # Custom rule for IDP collaborators
 /connectors/idp-extraction @camunda/connectors-idp

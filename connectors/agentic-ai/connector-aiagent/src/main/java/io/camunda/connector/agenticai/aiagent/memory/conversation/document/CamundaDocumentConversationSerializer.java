@@ -10,6 +10,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.document.CamundaDocumentConversationContext.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.memory.versioning.AgentContextSchemaMigration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -29,8 +30,9 @@ public class CamundaDocumentConversationSerializer {
    * Reads the conversation document content, migrating it step by step when the payload's own
    * {@code schemaVersion} predates {@link AgentContext#CURRENT_SCHEMA_VERSION}: an unversioned
    * payload (tool-call results with a flat {@code content} field) has its {@code messages} upcast
-   * in place, a version 1 payload is bound unchanged. The version is the {@code schemaVersion}
-   * field of the document payload; a payload without it is unversioned.
+   * in place, a version 1 payload has the {@code toolCallError} key of its tool call results
+   * dropped. The version is the {@code schemaVersion} field of the document payload; a payload
+   * without it is unversioned.
    *
    * @throws IllegalStateException if the payload's {@code schemaVersion} is newer than {@link
    *     AgentContext#CURRENT_SCHEMA_VERSION}
@@ -59,7 +61,15 @@ public class CamundaDocumentConversationSerializer {
             tree.get("messages"), objectMapper);
         yield 1;
       }
-      case 1 -> 2;
+      case 1 -> {
+        if (tree instanceof ObjectNode treeObject && treeObject.hasNonNull("messages")) {
+          treeObject.set(
+              "messages",
+              AgentContextSchemaMigration.ToolCallResultUpcaster.withoutToolCallErrors(
+                  treeObject.get("messages")));
+        }
+        yield 2;
+      }
       default ->
           throw new IllegalStateException(
               "No migration registered from schema version %d".formatted(fromVersion));

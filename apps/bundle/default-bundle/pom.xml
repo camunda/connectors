@@ -134,6 +134,11 @@
     </dependency>
     <dependency>
       <groupId>io.camunda.connector</groupId>
+      <artifactId>connector-aws-context</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.camunda.connector</groupId>
       <artifactId>connector-aws-bedrock-agentcore-runtime</artifactId>
       <scope>runtime</scope>
     </dependency>
