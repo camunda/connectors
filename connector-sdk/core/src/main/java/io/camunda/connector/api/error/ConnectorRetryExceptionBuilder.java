@@ -17,6 +17,7 @@
 package io.camunda.connector.api.error;
 
 import java.time.Duration;
+import java.util.Map;
 
 /** Builder for creating a {@link ConnectorRetryException}. */
 public class ConnectorRetryExceptionBuilder {
@@ -25,6 +26,8 @@ public class ConnectorRetryExceptionBuilder {
   private String errorCode;
 
   private Throwable cause;
+
+  private Map<String, Object> errorVariables;
 
   private Integer retries;
 
@@ -45,6 +48,11 @@ public class ConnectorRetryExceptionBuilder {
     return this;
   }
 
+  public ConnectorRetryExceptionBuilder errorVariables(Map<String, Object> errorVariables) {
+    this.errorVariables = errorVariables;
+    return this;
+  }
+
   public ConnectorRetryExceptionBuilder retries(Integer retries) {
     this.retries = retries;
     return this;
@@ -56,6 +64,7 @@ public class ConnectorRetryExceptionBuilder {
   }
 
   public ConnectorRetryException build() throws IllegalArgumentException {
-    return new ConnectorRetryException(errorCode, message, cause, retries, backoffDuration);
+    return new ConnectorRetryException(
+        errorCode, message, cause, errorVariables, retries, backoffDuration);
   }
 }
