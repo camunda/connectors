@@ -84,7 +84,7 @@ limitations under the License.</license.inlineheader>
     <version.grpc>1.86.0</version.grpc>
 
     <!-- Protobuf version has to be equal or greater than the one from the Camunda client -->
-    <version.protobuf>4.37.0</version.protobuf>
+    <version.protobuf>4.37.1</version.protobuf>
 
     <version.jakarta-validation>3.1.1</version.jakarta-validation>
     <version.mockito>5.25.0</version.mockito>
@@ -103,20 +103,20 @@ limitations under the License.</license.inlineheader>
     <version.hibernate-validator>9.2.0.Final</version.hibernate-validator>
     <version.jsonassert>1.5.3</version.jsonassert>
     <version.greenmail>2.1.18</version.greenmail>
-    <version.xmlunit>2.14.0</version.xmlunit>
+    <version.xmlunit>2.14.1</version.xmlunit>
     <version.json>20261213</version.json>
     <version.failsafe>3.3.2</version.failsafe>
     <version.hamcrest>3.0</version.hamcrest>
 
-    <version.spring-boot>4.2.0</version.spring-boot>
+    <version.spring-boot>4.2.1</version.spring-boot>
     <version.netty>4.2.22.Final</version.netty>
     <version.spring-cloud-gcp-starter-logging>9.0.0</version.spring-cloud-gcp-starter-logging>
-    <version.logback>1.6.8</version.logback>
+    <version.logback>1.6.10</version.logback>
     <!-- Spring Boot 4.2 no longer manages org.codehaus.janino:janino (4.1.x managed 3.1.12). It is required at
          runtime by the <if> conditionals in logback-spring.xml, so it is pinned here. -->
     <version.janino>3.1.12</version.janino>
 
-    <version.aws-sdk2>2.61.2</version.aws-sdk2>
+    <version.aws-sdk2>2.61.3</version.aws-sdk2>
     <version.aws-lambda-java-events>3.17.0</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
 
@@ -136,10 +136,10 @@ limitations under the License.</license.inlineheader>
     <version.google-oauth-client-jetty>1.40.0</version.google-oauth-client-jetty>
     <version.google-auth-library-oauth2-http>1.61.0</version.google-auth-library-oauth2-http>
     <version.google-api-services-docs>v1-rev20261006-2.9.4</version.google-api-services-docs>
-    <version.google-libraries-bom>26.96.0</version.google-libraries-bom>
+    <version.google-libraries-bom>26.97.0</version.google-libraries-bom>
     <version.google-api-services-sheets>v4-rev20261202-2.9.4</version.google-api-services-sheets>
     <!-- keep in sync with langchain4j-google-genai -->
-    <version.google-genai>2.10.0</version.google-genai>
+    <version.google-genai>2.12.0</version.google-genai>
     <!-- overrides the Google libraries BOM for the whole Vertex AI family -->
     <version.google-cloud-vertexai>1.52.0</version.google-cloud-vertexai>
     <version.jsr305>3.0.2</version.jsr305>
@@ -180,7 +180,7 @@ limitations under the License.</license.inlineheader>
     <version.msal4j>1.26.1</version.msal4j>
     <version.azure-cosmos>4.83.0</version.azure-cosmos>
     <!-- keep at or above the version langchain4j-azure-ai-search depends on -->
-    <version.azure-search-documents>12.2.0</version.azure-search-documents>
+    <version.azure-search-documents>12.2.1</version.azure-search-documents>
 
     <!-- Independent properties: bcpkix-jdk18on and bcprov-jdk18on don't always ship
          new patch releases in lockstep (e.g. 1.85.2 exists only for bcprov-jdk18on),
@@ -196,10 +196,10 @@ limitations under the License.</license.inlineheader>
     <version.wss4j>4.0.3</version.wss4j>
     <version.xmlsec>4.0.4</version.xmlsec>
 
-    <version.slack>1.60.0</version.slack>
+    <version.slack>1.61.0</version.slack>
 
     <version.testcontainers>2.0.5</version.testcontainers>
-    <version.awaitility>4.4.0</version.awaitility>
+    <version.awaitility>4.4.1</version.awaitility>
     <version.json-path>3.0.0</version.json-path>
 
     <version.snappy-java>1.1.10.12</version.snappy-java>
@@ -211,7 +211,7 @@ limitations under the License.</license.inlineheader>
     <version.system-stubs>2.1.8</version.system-stubs>
 
     <version.auth0.jwt>4.6.2</version.auth0.jwt>
-    <version.auth0.jwks>0.24.2</version.auth0.jwks>
+    <version.auth0.jwks>0.24.3</version.auth0.jwks>
 
     <version.langchain4j>1.25.0</version.langchain4j>
     <!-- community releases are built against one core release: keep the prefix equal to version.langchain4j -->
