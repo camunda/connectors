@@ -160,16 +160,6 @@ class GatewayToolDocumentParametersTest {
     }
 
     @Override
-    public boolean isGatewayManaged(String toolName) {
-      return toolName.startsWith("FILES_");
-    }
-
-    @Override
-    public String resolveElementId(String toolName) {
-      return "files";
-    }
-
-    @Override
     public GatewayToolDiscoveryInitiationResult initiateToolDiscovery(
         AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions) {
       return new GatewayToolDiscoveryInitiationResult(agentContext, List.of());

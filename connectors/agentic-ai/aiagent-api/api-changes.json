@@ -112,7 +112,7 @@
         {
           "code": "java.class.removed",
           "old": "interface io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandler",
-          "justification": "8.10 type moved to aiagent.api.tool.GatewayToolHandler. Its other public members are unchanged. It redeclares transformToolCallResults of GatewayToolCallTransformer, with no new obligation. The extractDocuments method is removed, and handleToolDiscoveryResults returns List<DiscoveredGatewayTool> instead of List<ToolDefinition>, see connectors/agentic-ai/docs/breaking-changes.md#gateway-tool-handlers. See also connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+          "justification": "8.10 type moved to aiagent.api.tool.GatewayToolHandler. Its other public members are unchanged. It redeclares transformToolCallResults of GatewayToolCallTransformer, with no new obligation. The extractDocuments, isGatewayManaged and resolveElementId methods are removed, and handleToolDiscoveryResults returns List<DiscoveredGatewayTool> instead of List<ToolDefinition>, see connectors/agentic-ai/docs/breaking-changes.md#gateway-tool-handlers. See also connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
         }
       ]
     }
