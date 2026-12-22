@@ -9,15 +9,26 @@ package io.camunda.connector.embeddingstore;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
+import com.azure.core.client.traits.HttpTrait;
+import com.azure.core.client.traits.KeyCredentialTrait;
+import com.azure.core.client.traits.TokenCredentialTrait;
+import com.azure.core.credential.AzureKeyCredential;
+import com.azure.core.credential.KeyCredential;
 import com.azure.core.credential.TokenCredential;
+import com.azure.core.http.HttpClient;
 import com.azure.cosmos.models.CosmosVectorDataType;
 import com.azure.cosmos.models.CosmosVectorDistanceFunction;
 import com.azure.cosmos.models.CosmosVectorEmbeddingPolicy;
@@ -25,6 +36,11 @@ import com.azure.cosmos.models.CosmosVectorIndexType;
 import com.azure.cosmos.models.IncludedPath;
 import com.azure.cosmos.models.IndexingMode;
 import com.azure.cosmos.models.IndexingPolicy;
+import com.azure.identity.ClientSecretCredential;
+import com.azure.search.documents.SearchClientBuilder;
+import com.azure.search.documents.indexes.SearchIndexClient;
+import com.azure.search.documents.indexes.SearchIndexClientBuilder;
+import com.azure.search.documents.indexes.models.SearchIndex;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.azure.cosmos.nosql.AzureCosmosDbNoSqlEmbeddingStore;
@@ -34,8 +50,10 @@ import io.camunda.connector.model.embedding.vector.store.AzureAiSearchVectorStor
 import io.camunda.connector.model.embedding.vector.store.AzureAuthentication;
 import io.camunda.connector.model.embedding.vector.store.AzureCosmosDbNoSqlVectorStore;
 import io.camunda.connector.model.operation.EmbedDocumentOperation;
-import io.camunda.connector.model.operation.VectorDatabaseConnectorOperation;
-import org.junit.jupiter.api.BeforeEach;
+import io.camunda.connector.model.operation.RetrieveDocumentOperation;
+import io.camunda.connector.testsupport.FakeProxyServer;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,6 +64,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 class AzureVectorStoreFactoryTest {
+
+  private static final String AI_SEARCH_ENDPOINT = "https://your-search-service.search.windows.net";
 
   AzureVectorStoreFactory factory = new AzureVectorStoreFactory(ProxyConfiguration.NONE);
 
@@ -163,78 +183,139 @@ class AzureVectorStoreFactoryTest {
 
   @Nested
   class AzureAiSearchVectorStoreTests {
-    private final AzureAiSearchVectorStore azureAiSearchVectorStore =
-        new AzureAiSearchVectorStore(
-            new AzureAiSearchVectorStore.Configuration(
-                "https://your-search-service.search.windows.net",
-                new AzureAuthentication.AzureApiKeyAuthentication("api-key"),
-                "searchindex"));
 
     private final EmbeddingModel model = mock(EmbeddingModel.class);
 
-    @BeforeEach
-    void setUp() {
-      when(model.dimension()).thenReturn(512);
-    }
-
     @Test
-    void createsAzureAiSearchVectorStoreForEmbedDocument() {
-      testAzureAiSearchEmbeddingStoreCreation(
-          azureAiSearchVectorStore, model, mock(EmbedDocumentOperation.class));
-    }
+    void createsAzureAiSearchVectorStoreWithoutConnectorProxy() {
+      final var store =
+          factory.createAiSearchVectorStore(
+              aiSearchVectorStore(new AzureAuthentication.AzureApiKeyAuthentication("api-key")),
+              model,
+              mock(RetrieveDocumentOperation.class));
 
-    @Test
-    void createsAzureAiSearchVectorStoreForRetrieveDocument() {
-      testAzureAiSearchEmbeddingStoreCreation(
-          azureAiSearchVectorStore, model, mock(EmbedDocumentOperation.class));
+      assertThat(store.getEmbeddingStore())
+          .isInstanceOf(AzureAiSearchHttpClientEmbeddingStore.class);
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"https://login.microsoft.com/"})
-    void createsAzureAiSearchVectorStoreWithClientCredentials(String authorityHost) {
-      AzureAiSearchVectorStore azureAiSearchVectorStore =
-          new AzureAiSearchVectorStore(
-              new AzureAiSearchVectorStore.Configuration(
-                  "https://your-search-service.search.windows.net",
-                  new AzureAuthentication.AzureClientCredentialsAuthentication(
-                      "client-id", "client-secret", "tenant-id", authorityHost),
-                  "searchindex"));
-      testAzureAiSearchEmbeddingStoreCreation(
-          azureAiSearchVectorStore, model, mock(EmbedDocumentOperation.class));
+    void createsAzureAiSearchVectorStoreWithClientCredentialsWithoutIndexRequest(
+        String authorityHost) throws Exception {
+      try (var proxy = new FakeProxyServer(null, null, "")) {
+        final var store =
+            new AzureVectorStoreFactory(proxy.toProxyConfiguration())
+                .createAiSearchVectorStore(
+                    aiSearchVectorStore(
+                        new AzureAuthentication.AzureClientCredentialsAuthentication(
+                            "client-id", "client-secret", "tenant-id", authorityHost)),
+                    model,
+                    mock(RetrieveDocumentOperation.class));
+
+        assertThat(store.getEmbeddingStore())
+            .isInstanceOf(AzureAiSearchHttpClientEmbeddingStore.class);
+        assertThat(proxy.lastRequestLine()).isNull();
+      }
     }
 
-    private void testAzureAiSearchEmbeddingStoreCreation(
-        AzureAiSearchVectorStore azureAiSearchVectorStore,
-        EmbeddingModel mockModel,
-        VectorDatabaseConnectorOperation operation) {
-      var builder = spy(AzureAiSearchEmbeddingStore.builder());
-      try (var mockStore =
-          mockStatic(AzureAiSearchEmbeddingStore.class, Answers.CALLS_REAL_METHODS)) {
-        mockStore.when(AzureAiSearchEmbeddingStore::builder).thenReturn(builder);
-
-        doReturn(mock(AzureAiSearchEmbeddingStore.class)).when(builder).build();
-
+    @Test
+    void embedCreatesTheLangChain4jIndexDefinition() throws Exception {
+      when(model.dimension()).thenReturn(512);
+      final var indexClient = mock(SearchIndexClient.class);
+      try (var ignored =
+          mockConstruction(
+              SearchIndexClientBuilder.class,
+              withSettings().defaultAnswer(Answers.RETURNS_SELF),
+              (builder, context) -> when(builder.buildClient()).thenReturn(indexClient))) {
+        AzureAiSearchEmbeddingStore.builder()
+            .endpoint(AI_SEARCH_ENDPOINT)
+            .apiKey("api-key")
+            .indexName("searchindex")
+            .dimensions(512)
+            .build();
         factory.createAiSearchVectorStore(
-            azureAiSearchVectorStore, mockModel, mock(EmbedDocumentOperation.class));
-        verify(builder).build();
+            aiSearchVectorStore(new AzureAuthentication.AzureApiKeyAuthentication("api-key")),
+            model,
+            mock(EmbedDocumentOperation.class));
+      }
 
-        verify(builder).endpoint(azureAiSearchVectorStore.aiSearch().endpoint());
-        verify(builder).indexName(azureAiSearchVectorStore.aiSearch().indexName());
-        verify(builder).dimensions(mockModel.dimension());
-        verify(builder).createOrUpdateIndex(operation instanceof EmbedDocumentOperation);
+      final var indexes = ArgumentCaptor.forClass(SearchIndex.class);
+      verify(indexClient, times(2)).createOrUpdateIndex(indexes.capture());
+      assertThat(indexes.getAllValues().get(1).toJsonString())
+          .isEqualTo(indexes.getAllValues().get(0).toJsonString());
+    }
 
-        switch (azureAiSearchVectorStore.aiSearch().authentication()) {
-          case AzureAuthentication.AzureApiKeyAuthentication(String apiKey) -> {
-            verify(builder).apiKey(apiKey);
-            verify(builder, never()).tokenCredential(any(TokenCredential.class));
-          }
-          case AzureAuthentication.AzureClientCredentialsAuthentication ignored -> {
-            verify(builder).tokenCredential(any(TokenCredential.class));
-            verify(builder, never()).apiKey(anyString());
-          }
+    @Test
+    void passesTheApiKeyToTheSearchAndIndexClients() {
+      for (var builder :
+          retrieveStoreClientBuilders(
+              new AzureAuthentication.AzureApiKeyAuthentication("api-key"))) {
+        verify((KeyCredentialTrait<?>) builder)
+            .credential(
+                argThat((KeyCredential key) ->
+                    key instanceof AzureKeyCredential azureKey
+                        && azureKey.getKey().equals("api-key")));
+        verify((TokenCredentialTrait<?>) builder, never()).credential(any(TokenCredential.class));
+      }
+    }
+
+    @Test
+    void passesTheTokenCredentialToTheSearchAndIndexClients() {
+      for (var builder :
+          retrieveStoreClientBuilders(
+              new AzureAuthentication.AzureClientCredentialsAuthentication(
+                  "client-id", "client-secret", "tenant-id", null))) {
+        verify((TokenCredentialTrait<?>) builder).credential(any(ClientSecretCredential.class));
+        verify((KeyCredentialTrait<?>) builder, never()).credential(any(KeyCredential.class));
+      }
+    }
+
+    @Test
+    void passesTheProxyHttpClientToTheSearchAndIndexClientsForEveryAuthentication() {
+      final ProxyConfiguration proxyConfiguration =
+          scheme ->
+              Optional.of(
+                  new ProxyConfiguration.ProxyDetails(scheme, "127.0.0.1", 3128, null, null));
+
+      for (var authentication :
+          List.of(
+              new AzureAuthentication.AzureApiKeyAuthentication("api-key"),
+              new AzureAuthentication.AzureClientCredentialsAuthentication(
+                  "client-id", "client-secret", "tenant-id", null))) {
+        for (var builder :
+            retrieveStoreClientBuilders(
+                new AzureVectorStoreFactory(proxyConfiguration), authentication)) {
+          verify((HttpTrait<?>) builder).httpClient(notNull(HttpClient.class));
         }
       }
+    }
+
+    private List<Object> retrieveStoreClientBuilders(AzureAuthentication authentication) {
+      return retrieveStoreClientBuilders(factory, authentication);
+    }
+
+    private List<Object> retrieveStoreClientBuilders(
+        AzureVectorStoreFactory factory, AzureAuthentication authentication) {
+      try (var searchBuilders =
+              mockConstruction(
+                  SearchClientBuilder.class, withSettings().defaultAnswer(Answers.RETURNS_SELF));
+          var indexBuilders =
+              mockConstruction(
+                  SearchIndexClientBuilder.class,
+                  withSettings().defaultAnswer(Answers.RETURNS_SELF))) {
+        factory.createAiSearchVectorStore(
+            aiSearchVectorStore(authentication), model, mock(RetrieveDocumentOperation.class));
+        return List.of(
+            searchBuilders.constructed().getLast(), indexBuilders.constructed().getLast());
+      }
+    }
+
+    private static AzureAiSearchVectorStore aiSearchVectorStore(
+        AzureAuthentication authentication) {
+      return new AzureAiSearchVectorStore(
+          new AzureAiSearchVectorStore.Configuration(
+              AI_SEARCH_ENDPOINT, authentication, "searchindex"));
     }
   }
 }
