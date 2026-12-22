@@ -6,6 +6,8 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
+import io.camunda.connector.agenticai.aiagent.agentinstance.HistoryDocumentBlock;
+import io.camunda.connector.agenticai.aiagent.agentinstance.ToolCallArgumentDocument;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
@@ -30,15 +32,19 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectConten
 import io.camunda.connector.agenticai.aiagent.model.message.content.ProviderContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ReasoningContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.api.document.DocumentFactory;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The document handling of an agent instance that tracks its documents: a document is stored as the
@@ -135,11 +141,17 @@ final class TrackedDocumentHandling implements DocumentHandling {
    * the view writes for a marker is followed by a document block: a handle in incoming data, such
    * as a handle that the model puts in a tool argument that is not a document parameter and that
    * the tool returns, is data and shows as it arrived, without a document block, also when the
-   * agent knows its id. The view of a stored message does not depend on where the expansion puts
-   * the content of a document: a document block is the card of its document, also where the model
-   * reads only the handle. The derived messages of the expansion ({@link
-   * DocumentExpander#withDerivedMessages}) follow their tool call result message, with their own
-   * view, and show the content that the model reads after the tool results.
+   * agent knows its id.
+   *
+   * <p>A document block is a {@link HistoryDocumentBlock}: it carries the handle that the model
+   * read and what the model got of the document in its message. The content of a document goes next
+   * to its handle, or after the tool results, as the expansion for the model decides ({@link
+   * DocumentExpander#contentNextToHandle}). A document that the model got as a handle only has the
+   * delivery {@code REFERENCE}, also where the content follows in a derived message. The view of a
+   * stored message does not depend on where the expansion puts the content: a document block is the
+   * card of its document, also where the model reads only the handle. The derived messages of the
+   * expansion ({@link DocumentExpander#withDerivedMessages}) follow their tool call result message,
+   * with their own view, and show the content that the model reads after the tool results.
    */
   @Override
   public List<Message> historyView(
@@ -154,12 +166,13 @@ final class TrackedDocumentHandling implements DocumentHandling {
       Message message, AgentDocuments documents, DocumentRestorer restorer) {
     return switch (message) {
       case UserMessage userMessage ->
-          userMessage.withContent(historyView(userMessage.content(), documents, restorer));
+          userMessage.withContent(historyView(message, userMessage.content(), documents, restorer));
       case ToolCallResultMessage resultMessage ->
           resultMessage.withResults(
               resultMessage.results().stream()
                   .map(result ->
-                      result.withContent(historyView(result.content(), documents, restorer)))
+                      result.withContent(
+                          historyView(message, result.content(), documents, restorer)))
                   .toList());
       default -> message;
     };
@@ -171,9 +184,23 @@ final class TrackedDocumentHandling implements DocumentHandling {
    * markers is the object with the handle objects in place, followed by the document blocks of the
    * documents the agent knows, one per document, in the order of their first handle in the object.
    * Text is shown as it is, also when it holds a handle.
+   *
+   * @param message the message that holds the item, which decides where the content goes
    */
   private List<Content> historyView(
-      List<Content> contents, AgentDocuments documents, DocumentRestorer restorer) {
+      Message message,
+      List<Content> contents,
+      AgentDocuments documents,
+      DocumentRestorer restorer) {
+    final var markers = new ArrayList<AgentDocumentMarker>();
+    contents.stream()
+        .filter(ObjectContent.class::isInstance)
+        .forEach(content ->
+            markers.addAll(
+                documentMarkerCodec
+                    .render(((ObjectContent) content).content(), documents)
+                    .markers()));
+    final var withContent = Set.copyOf(DocumentExpander.contentNextToHandle(message, markers));
     final var view = new ArrayList<Content>();
     for (final var content : contents) {
       switch (content) {
@@ -195,7 +222,13 @@ final class TrackedDocumentHandling implements DocumentHandling {
           shownIds.forEach(id ->
               restorer
                   .restore(documents, id)
-                  .map(DocumentContent::documentContent)
+                  .map(document ->
+                      HistoryDocumentBlock.documentBlock(
+                          document,
+                          AgentDocumentHandle.of(documents, id),
+                          withContent.contains(id)
+                              ? HistoryDocumentBlock.Delivery.CONTENT
+                              : HistoryDocumentBlock.Delivery.REFERENCE))
                   .ifPresent(view::add));
         }
         case DocumentContent documentContent -> view.add(documentContent);
@@ -205,6 +238,37 @@ final class TrackedDocumentHandling implements DocumentHandling {
       }
     }
     return List.copyOf(view);
+  }
+
+  /**
+   * The documents that the arguments of each admitted call name by handle, see {@link
+   * AgentDocumentHandle#idsIn}.
+   */
+  @Override
+  public Map<String, List<ToolCallArgumentDocument>> argumentDocuments(
+      List<ToolCall> toolCalls, AgentContext agentContext, DocumentFactory documentFactory) {
+    final var restorer = new DocumentRestorer(documentFactory);
+    final var documents = agentContext.documents();
+    final var argumentDocuments = new LinkedHashMap<String, List<ToolCallArgumentDocument>>();
+    for (final var toolCall : toolCalls) {
+      if (toolCall.rejection() != null) {
+        continue;
+      }
+      final var forCall =
+          AgentDocumentHandle.idsIn(toolCall.arguments()).stream()
+              .flatMap(id ->
+                  restorer
+                      .restore(documents, id)
+                      .map(document ->
+                          new ToolCallArgumentDocument(
+                              AgentDocumentHandle.of(documents, id), document))
+                      .stream())
+              .toList();
+      if (!forCall.isEmpty()) {
+        argumentDocuments.putIfAbsent(toolCall.id(), forCall);
+      }
+    }
+    return Map.copyOf(argumentDocuments);
   }
 
   /**

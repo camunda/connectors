@@ -259,15 +259,24 @@ Migration: none for the handler of an instance without the feature. A handler wh
   document setting and renders no document.
 - `AgentInstanceClient.applyToolCallResults` takes the history view of the results, a `List<ToolCallResultContent>`,
   instead of `List<ToolCallResult>`, rendered the same way.
-- `AgentInstanceToolMapper` and `AgentInstanceHistoryMapper` keep their API. A runtime tool, decided by
-  `ToolDefinition.kind()`, and a local tool call and its result, decided by `ToolCall.isLocal()` (a runtime tool call or
-  a rejected call), are reported without an element id.
-  `AgentInstanceHistoryMapper.inputHistoryItems` maps the history view of a message.
+- `AgentInstanceClient.applyTurnStart`, `applyTurnCompletion` and `applyToolCallResults` take the argument documents of
+  the tool calls, a `Map<String, List<ToolCallArgumentDocument>>` by tool call id, which the request handler gets from
+  `DocumentHandling.argumentDocuments`: after the history view for `applyTurnStart` and `applyToolCallResults` (the
+  documents of the calls of the previous turn, which the results answer), after the turn for `applyTurnCompletion` (the
+  documents of the calls of the turn). The client writes them with the tool call entries.
+- `AgentInstanceToolMapper` and `AgentInstanceHistoryMapper` keep their API, except for the argument documents. A
+  runtime tool, decided by `ToolDefinition.kind()`, and a local tool call and its result, decided by
+  `ToolCall.isLocal()` (a runtime tool call or a rejected call), are reported without an element id.
+  `AgentInstanceHistoryMapper.inputHistoryItems` maps the history view of a message, and it and `assistantToolCalls`
+  take the argument documents of the tool calls, after the tool calls of the previous turn by id and after the
+  assistant message.
 
-Migration: if you implement or decorate `AgentInstanceClient.applyTurnStart` or `applyToolCallResults`, write the
-history view you get; to build one yourself, call `DocumentHandling.historyView` with the messages, or convert a
-`ToolCallResult` with `ToolCallResultContent.from(result)` for an agent instance that does not track its documents. Most
-extensions should keep `CamundaAgentInstanceClient` and the mappers and decorate them instead.
+Migration: if you implement or decorate `AgentInstanceClient.applyTurnStart`, `applyTurnCompletion` or
+`applyToolCallResults`, write the history view you get and pass the argument documents on. To build them yourself, call
+`DocumentHandling.historyView` with the messages and `DocumentHandling.argumentDocuments` with the tool calls, or
+convert a `ToolCallResult` with `ToolCallResultContent.from(result)` and pass an empty map for an agent instance that does
+not track its documents. Most extensions should keep `CamundaAgentInstanceClient` and the mappers and decorate them
+instead.
 
 ### Replaceable bean constructors
 

@@ -44,6 +44,7 @@ import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.De
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.DiscoverTools;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.ReadyToConverse;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceClient;
+import io.camunda.connector.agenticai.aiagent.agentinstance.ToolCallArgumentDocument;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelRejectedException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
@@ -635,8 +636,71 @@ class AgentSubProcessRequestHandlerTest {
     final ArgumentCaptor<List<ToolCallResultContent>> resultsCaptor =
         ArgumentCaptor.forClass(List.class);
     verify(agentInstanceClient)
-        .applyToolCallResults(eq(agentExecutionContext), any(), resultsCaptor.capture(), any());
+        .applyToolCallResults(
+            eq(agentExecutionContext), any(), resultsCaptor.capture(), any(), any());
     assertThat(resultsCaptor.getValue()).containsExactly(ToolCallResultContent.from(arrivedResult));
+  }
+
+  @Test
+  void reportsTheArgumentDocumentsOfThePreviousTurnCallsWithTheArrivedResultsOnDeferredNoOp() {
+    reset(conversationStoreRegistry);
+    ConversationStore conversationStore = spy(new InProcessConversationStore());
+    doReturn(conversationStore)
+        .when(conversationStoreRegistry)
+        .getConversationStore(eq(agentExecutionContext), any(AgentContext.class));
+
+    // given: the previous turn called a tool with the handle of a document that the agent knows
+    final var previousCall =
+        new ToolCall(
+            "abcdef",
+            "getWeather",
+            Map.of(
+                "file",
+                Map.of(
+                    "type",
+                    AgentDocumentHandle.TYPE,
+                    "id",
+                    AgentDocumentId.of(KNOWN_DOCUMENT).value())));
+    final var priorAssistantMessage =
+        AssistantMessage.builder().toolCalls(List.of(previousCall)).build();
+    final var agentContextWithHistory =
+        CONTEXT_KNOWING_A_DOCUMENT.withConversation(
+            InProcessConversationContext.builder("conv-1")
+                .messages(List.of(USER_MESSAGE, priorAssistantMessage))
+                .build());
+    final var arrivedResult =
+        ToolCallResult.builder().id("abcdef").name("getWeather").content("Sunny").build();
+
+    when(agentInitializer.initializeAgent(agentExecutionContext))
+        .thenReturn(new ReadyToConverse(agentContextWithHistory, List.of(arrivedResult)));
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
+        .thenReturn(
+            new CompositionResult.Deferred(
+                List.of(
+                    new ToolCallBatch.Entry(
+                        ToolCallResultContent.from(arrivedResult),
+                        ArrivedResultDocuments.none(),
+                        List.of()))));
+
+    // when
+    requestHandler.handleRequest(agentExecutionContext);
+
+    // then: the call of the previous turn is reported with the document of its arguments
+    @SuppressWarnings("unchecked")
+    final ArgumentCaptor<Map<String, List<ToolCallArgumentDocument>>> argumentDocumentsCaptor =
+        ArgumentCaptor.forClass(Map.class);
+    verify(agentInstanceClient)
+        .applyToolCallResults(
+            eq(agentExecutionContext), any(), any(), argumentDocumentsCaptor.capture(), any());
+    assertThat(argumentDocumentsCaptor.getValue()).containsOnlyKeys("abcdef");
+    assertThat(argumentDocumentsCaptor.getValue().get("abcdef"))
+        .singleElement()
+        .satisfies(argumentDocument -> {
+          assertThat(argumentDocument.handle().id())
+              .isEqualTo(AgentDocumentId.of(KNOWN_DOCUMENT).value());
+          assertThat(AgentDocumentId.of(argumentDocument.document()))
+              .isEqualTo(AgentDocumentId.of(KNOWN_DOCUMENT));
+        });
   }
 
   @Test
@@ -790,7 +854,8 @@ class AgentSubProcessRequestHandlerTest {
     // the provider throws before ingest / history write: the turn-start batch (THINKING status +
     // input messages) is sent before the model call, but the turn-completion write and response
     // handling never happen
-    verify(agentInstanceClient, never()).applyTurnCompletion(any(), any(), any(), any(), any());
+    verify(agentInstanceClient, never())
+        .applyTurnCompletion(any(), any(), any(), any(), any(), any());
     verifyNoInteractions(responseHandler);
   }
 
@@ -814,7 +879,8 @@ class AgentSubProcessRequestHandlerTest {
               assertThat(e.getErrorVariables()).isEmpty();
             });
 
-    verify(agentInstanceClient, never()).applyTurnCompletion(any(), any(), any(), any(), any());
+    verify(agentInstanceClient, never())
+        .applyTurnCompletion(any(), any(), any(), any(), any(), any());
     verifyNoInteractions(responseHandler);
   }
 
@@ -896,7 +962,8 @@ class AgentSubProcessRequestHandlerTest {
               assertThat(e.getErrorVariables()).isEmpty();
             });
 
-    verify(agentInstanceClient, never()).applyTurnCompletion(any(), any(), any(), any(), any());
+    verify(agentInstanceClient, never())
+        .applyTurnCompletion(any(), any(), any(), any(), any(), any());
     verifyNoInteractions(responseHandler);
   }
 
@@ -937,14 +1004,19 @@ class AgentSubProcessRequestHandlerTest {
     // applyTurnStart is only called once, at the top of proceed() — continuation rounds carry no
     // new input and don't restart the turn
     verify(agentInstanceClient)
-        .applyTurnStart(eq(agentExecutionContext), any(), any(), any(), any(), any(), any());
+        .applyTurnStart(eq(agentExecutionContext), any(), any(), any(), any(), any(), any(), any());
 
     // one applyTurnCompletion call per round: the continuation round re-asserts THINKING with its
     // own metrics, the final round sends the terminal status with its own metrics -- no summing
     final var statusCaptor = ArgumentCaptor.forClass(AgentInstanceUpdateStatus.class);
     verify(agentInstanceClient, times(2))
         .applyTurnCompletion(
-            eq(agentExecutionContext), any(), turnCaptor.capture(), any(), statusCaptor.capture());
+            eq(agentExecutionContext),
+            any(),
+            turnCaptor.capture(),
+            any(),
+            any(),
+            statusCaptor.capture());
     assertThat(turnCaptor.getAllValues())
         .extracting(AgentConversationTurn::assistantMessage)
         .containsExactly(partialMessage, doneMessage);
@@ -1069,7 +1141,14 @@ class AgentSubProcessRequestHandlerTest {
     inOrder
         .verify(agentInstanceClient)
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), any(), turnCaptor.capture(), any(), any());
+            eq(agentExecutionContext),
+            any(),
+            any(),
+            any(),
+            any(),
+            turnCaptor.capture(),
+            any(),
+            any());
     inOrder
         .verify(agentInstanceClient)
         .applyTurnCompletion(
@@ -1077,12 +1156,14 @@ class AgentSubProcessRequestHandlerTest {
             any(),
             turnCaptor.capture(),
             any(),
+            any(),
             eq(AgentInstanceUpdateStatus.THINKING));
     final var previousTurnCaptor = ArgumentCaptor.forClass(Optional.class);
     inOrder
         .verify(agentInstanceClient)
         .applyTurnStart(
             eq(agentExecutionContext),
+            any(),
             any(),
             any(),
             any(),
@@ -1095,6 +1176,7 @@ class AgentSubProcessRequestHandlerTest {
             eq(agentExecutionContext),
             any(),
             turnCaptor.capture(),
+            any(),
             any(),
             eq(AgentInstanceUpdateStatus.IDLE));
     inOrder.verifyNoMoreInteractions();
@@ -1197,13 +1279,14 @@ class AgentSubProcessRequestHandlerTest {
     final var inOrder = inOrder(agentInstanceClient);
     inOrder
         .verify(agentInstanceClient)
-        .applyTurnStart(eq(agentExecutionContext), any(), any(), any(), any(), any(), any());
+        .applyTurnStart(eq(agentExecutionContext), any(), any(), any(), any(), any(), any(), any());
     inOrder
         .verify(agentInstanceClient)
         .applyTurnCompletion(
             eq(agentExecutionContext),
             any(),
             turnCaptor.capture(),
+            any(),
             any(),
             eq(AgentInstanceUpdateStatus.TOOL_CALLING));
     inOrder.verifyNoMoreInteractions();
@@ -1248,7 +1331,7 @@ class AgentSubProcessRequestHandlerTest {
     verify(chatModel, times(1)).execute(any());
     // no further round was started
     verify(agentInstanceClient, times(1))
-        .applyTurnStart(any(), any(), any(), any(), any(), any(), any());
+        .applyTurnStart(any(), any(), any(), any(), any(), any(), any(), any());
   }
 
   @Test
@@ -1271,7 +1354,8 @@ class AgentSubProcessRequestHandlerTest {
     final var tagged =
         List.of(lookupCall.withKind(ToolKind.RUNTIME), rejectedAsUnknown(hiddenCall), processCall);
     verify(agentInstanceClient)
-        .applyTurnCompletion(eq(agentExecutionContext), any(), turnCaptor.capture(), any(), any());
+        .applyTurnCompletion(
+            eq(agentExecutionContext), any(), turnCaptor.capture(), any(), any(), any());
     assertThat(turnCaptor.getValue().toolCalls()).isEqualTo(tagged);
     assertThat(response.responseValue()).isNotNull();
     assertThat(response.responseValue().context().conversation())
@@ -1540,7 +1624,7 @@ class AgentSubProcessRequestHandlerTest {
     final var statusCaptor = ArgumentCaptor.forClass(AgentInstanceUpdateStatus.class);
     verify(agentInstanceClient, times(3))
         .applyTurnCompletion(
-            eq(agentExecutionContext), any(), any(), any(), statusCaptor.capture());
+            eq(agentExecutionContext), any(), any(), any(), any(), statusCaptor.capture());
     assertThat(statusCaptor.getAllValues())
         .containsExactly(
             AgentInstanceUpdateStatus.THINKING,
@@ -1810,7 +1894,8 @@ class AgentSubProcessRequestHandlerTest {
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     verify(agentInstanceClient)
-        .applyTurnCompletion(eq(agentExecutionContext), any(), turnCaptor.capture(), any(), any());
+        .applyTurnCompletion(
+            eq(agentExecutionContext), any(), turnCaptor.capture(), any(), any(), any());
     assertThat(turnCaptor.getValue().toolCalls())
         .containsExactly(
             lookupCall.withKind(ToolKind.RUNTIME),
@@ -2089,7 +2174,14 @@ class AgentSubProcessRequestHandlerTest {
     final ArgumentCaptor<List<Message>> startView = ArgumentCaptor.forClass(List.class);
     verify(agentInstanceClient)
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), startView.capture(), any(), any(), any());
+            eq(agentExecutionContext),
+            any(),
+            any(),
+            startView.capture(),
+            any(),
+            any(),
+            any(),
+            any());
     assertThat(((UserMessage) startView.getValue().getFirst()).content())
         .filteredOn(DocumentContent.class::isInstance)
         .singleElement()
@@ -2220,7 +2312,14 @@ class AgentSubProcessRequestHandlerTest {
     final ArgumentCaptor<List<Message>> startViews = ArgumentCaptor.forClass(List.class);
     verify(agentInstanceClient, times(2))
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), startViews.capture(), any(), any(), any());
+            eq(agentExecutionContext),
+            any(),
+            any(),
+            startViews.capture(),
+            any(),
+            any(),
+            any(),
+            any());
     assertThat(startViews.getAllValues().get(0)).containsExactly(USER_MESSAGE);
     assertThat(
             ((ToolCallResultMessage) startViews.getAllValues().get(1).getFirst())
@@ -2430,7 +2529,8 @@ class AgentSubProcessRequestHandlerTest {
   private List<ToolDefinition> toolDefinitionsOfTheAgentInstanceHistory() {
     final var configurationCaptor = ArgumentCaptor.forClass(AgentConfiguration.class);
     verify(agentInstanceClient)
-        .applyTurnStart(any(), configurationCaptor.capture(), any(), any(), any(), any(), any());
+        .applyTurnStart(
+            any(), configurationCaptor.capture(), any(), any(), any(), any(), any(), any());
     return configurationCaptor.getValue().toolDefinitions();
   }
 
@@ -2516,7 +2616,8 @@ class AgentSubProcessRequestHandlerTest {
     final var response = requestHandler.handleRequest(agentExecutionContext);
 
     verify(agentInstanceClient)
-        .applyTurnCompletion(eq(agentExecutionContext), any(), turnCaptor.capture(), any(), any());
+        .applyTurnCompletion(
+            eq(agentExecutionContext), any(), turnCaptor.capture(), any(), any(), any());
     assertThat(turnCaptor.getValue().toolCalls())
         .containsExactly(rejectedAsUnknown(unknownCall), processCall.withKind(ToolKind.PROCESS));
     // only the call of the process goes to the process
@@ -2586,7 +2687,14 @@ class AgentSubProcessRequestHandlerTest {
     inOrder
         .verify(agentInstanceClient)
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), any(), turnCaptor.capture(), any(), any());
+            eq(agentExecutionContext),
+            any(),
+            any(),
+            any(),
+            any(),
+            turnCaptor.capture(),
+            any(),
+            any());
     inOrder
         .verify(agentInstanceClient)
         .applyTurnCompletion(
@@ -2594,12 +2702,14 @@ class AgentSubProcessRequestHandlerTest {
             any(),
             turnCaptor.capture(),
             any(),
+            any(),
             eq(AgentInstanceUpdateStatus.THINKING));
     final var previousTurnCaptor = ArgumentCaptor.forClass(Optional.class);
     inOrder
         .verify(agentInstanceClient)
         .applyTurnStart(
             eq(agentExecutionContext),
+            any(),
             any(),
             any(),
             any(),
@@ -2612,6 +2722,7 @@ class AgentSubProcessRequestHandlerTest {
             eq(agentExecutionContext),
             any(),
             turnCaptor.capture(),
+            any(),
             any(),
             eq(AgentInstanceUpdateStatus.TOOL_CALLING));
     inOrder.verifyNoMoreInteractions();
@@ -2674,9 +2785,9 @@ class AgentSubProcessRequestHandlerTest {
         BOGUS_DOCUMENT);
 
     verify(agentInstanceClient, times(2))
-        .applyTurnStart(any(), any(), any(), any(), any(), any(), any());
+        .applyTurnStart(any(), any(), any(), any(), any(), any(), any(), any());
     verify(agentInstanceClient, times(2))
-        .applyTurnCompletion(any(), any(), turnCaptor.capture(), any(), any());
+        .applyTurnCompletion(any(), any(), turnCaptor.capture(), any(), any(), any());
     assertThat(turnCaptor.getAllValues().getFirst().toolCalls()).containsExactly(rejectedCall);
   }
 
@@ -2729,7 +2840,7 @@ class AgentSubProcessRequestHandlerTest {
 
     // the history shows the same call
     verify(agentInstanceClient, times(2))
-        .applyTurnCompletion(any(), any(), turnCaptor.capture(), any(), any());
+        .applyTurnCompletion(any(), any(), turnCaptor.capture(), any(), any(), any());
     assertThat(turnCaptor.getAllValues().getFirst().toolCalls()).containsExactly(rejectedCall);
   }
 
@@ -2825,6 +2936,7 @@ class AgentSubProcessRequestHandlerTest {
             any(),
             any(),
             viewCaptor.capture(),
+            any(),
             turnCaptor.capture(),
             any(),
             any());
@@ -3162,13 +3274,14 @@ class AgentSubProcessRequestHandlerTest {
     final var inOrder = inOrder(agentInstanceClient);
     inOrder
         .verify(agentInstanceClient)
-        .applyTurnStart(eq(agentExecutionContext), any(), any(), any(), any(), any(), any());
+        .applyTurnStart(eq(agentExecutionContext), any(), any(), any(), any(), any(), any(), any());
     inOrder
         .verify(agentInstanceClient)
         .applyTurnCompletion(
             eq(agentExecutionContext),
             any(),
             turnCaptor.capture(),
+            any(),
             any(),
             eq(AgentInstanceUpdateStatus.TOOL_CALLING));
     inOrder.verifyNoMoreInteractions();
@@ -3245,7 +3358,7 @@ class AgentSubProcessRequestHandlerTest {
     verify(runtimeTools, never()).execute(any(), any(), anyList());
     // no further round was started
     verify(agentInstanceClient, times(1))
-        .applyTurnStart(any(), any(), any(), any(), any(), any(), any());
+        .applyTurnStart(any(), any(), any(), any(), any(), any(), any(), any());
   }
 
   /**
@@ -3453,12 +3566,24 @@ class AgentSubProcessRequestHandlerTest {
       AgentMetrics expectedMetrics) {
     verify(agentInstanceClient)
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), any(), turnCaptor.capture(), any(), any());
+            eq(agentExecutionContext),
+            any(),
+            any(),
+            any(),
+            any(),
+            turnCaptor.capture(),
+            any(),
+            any());
     assertThat(turnCaptor.getValue().inputMessages()).containsExactly(USER_MESSAGE);
 
     verify(agentInstanceClient)
         .applyTurnCompletion(
-            eq(agentExecutionContext), any(), turnCaptor.capture(), any(), eq(expectedFinalStatus));
+            eq(agentExecutionContext),
+            any(),
+            turnCaptor.capture(),
+            any(),
+            any(),
+            eq(expectedFinalStatus));
     assertThat(turnCaptor.getValue().assistantMessage()).isEqualTo(expectedAssistantMessage);
     assertThat(turnCaptor.getValue().metrics().withExecutionTime(null)).isEqualTo(expectedMetrics);
   }
@@ -3633,7 +3758,14 @@ class AgentSubProcessRequestHandlerTest {
     inOrder
         .verify(agentInstanceClient)
         .applyTurnStart(
-            eq(agentExecutionContext), any(), any(), any(), turnCaptor.capture(), any(), any());
+            eq(agentExecutionContext),
+            any(),
+            any(),
+            any(),
+            any(),
+            turnCaptor.capture(),
+            any(),
+            any());
     inOrder
         .verify(agentInstanceClient)
         .applyTurnCompletion(
@@ -3641,12 +3773,14 @@ class AgentSubProcessRequestHandlerTest {
             any(),
             turnCaptor.capture(),
             any(),
+            any(),
             eq(AgentInstanceUpdateStatus.THINKING));
     final var previousTurnCaptor = ArgumentCaptor.forClass(Optional.class);
     inOrder
         .verify(agentInstanceClient)
         .applyTurnStart(
             eq(agentExecutionContext),
+            any(),
             any(),
             any(),
             any(),
@@ -3659,6 +3793,7 @@ class AgentSubProcessRequestHandlerTest {
             eq(agentExecutionContext),
             any(),
             turnCaptor.capture(),
+            any(),
             any(),
             eq(AgentInstanceUpdateStatus.IDLE));
     inOrder.verifyNoMoreInteractions();

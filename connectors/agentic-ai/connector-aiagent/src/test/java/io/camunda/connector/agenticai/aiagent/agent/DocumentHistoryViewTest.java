@@ -13,6 +13,7 @@ import static org.mockito.Mockito.mock;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceHistoryMapper;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceHistoryMapper.InputHistoryItem;
+import io.camunda.connector.agenticai.aiagent.agentinstance.HistoryDocumentBlock;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
@@ -29,6 +30,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
@@ -47,6 +49,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -62,6 +65,7 @@ class DocumentHistoryViewTest {
       Map.of(FIRST_CALL.id(), FIRST_CALL, SECOND_CALL.id(), SECOND_CALL);
 
   private final Document known = TestDocuments.createDocument("known", "known.txt");
+  private final Document prompt = TestDocuments.createDocument("prompt", "prompt.txt");
   private final Document event = TestDocuments.createDocument("event", "event.txt");
   private final Document otherEvent = TestDocuments.createDocument("other", "other.txt");
   private final AgentContext context =
@@ -100,7 +104,7 @@ class DocumentHistoryViewTest {
             TestDocuments.documentFactory());
     return mapper
         .inputHistoryItems(
-            ToolCallResultMessage.builder().results(view).build(), CALLS, COMPLETED_AT)
+            ToolCallResultMessage.builder().results(view).build(), CALLS, Map.of(), COMPLETED_AT)
         .getFirst();
   }
 
@@ -121,7 +125,8 @@ class DocumentHistoryViewTest {
             input.agentContextWithDocuments(context),
             TestDocuments.documentFactory());
     final var items = new ArrayList<InputHistoryItem>();
-    view.forEach(message -> items.addAll(mapper.inputHistoryItems(message, CALLS, COMPLETED_AT)));
+    view.forEach(
+        message -> items.addAll(mapper.inputHistoryItems(message, CALLS, Map.of(), COMPLETED_AT)));
     return items;
   }
 
@@ -183,7 +188,6 @@ class DocumentHistoryViewTest {
    * asks for the content of a known document.
    */
   private Turn turnWithDocuments() {
-    final var prompt = TestDocuments.createDocument("prompt", "prompt.txt");
     final var promptContent =
         handling.userPromptDocuments(
             new UserPrompt("see", List.of(prompt, prompt), DocumentDelivery.CONTENT),
@@ -237,7 +241,8 @@ class DocumentHistoryViewTest {
         handling.historyView(turn.messages(), turn.registered(), TestDocuments.documentFactory());
 
     final var items = new ArrayList<InputHistoryItem>();
-    view.forEach(message -> items.addAll(mapper.inputHistoryItems(message, CALLS, COMPLETED_AT)));
+    view.forEach(
+        message -> items.addAll(mapper.inputHistoryItems(message, CALLS, Map.of(), COMPLETED_AT)));
     // the user prompt, the event, the tool result and the derived message with the content
     assertThat(items).hasSize(4);
     final var markerShaped = new ArrayList<JsonNode>();
@@ -348,6 +353,184 @@ class DocumentHistoryViewTest {
                 handles.stream().map(handle -> handle.get("id").asText()).distinct().toList());
       }
     }
+  }
+
+  // ---- the typed document blocks: handle and delivery of each block
+
+  private static String idOf(Document document) {
+    return AgentDocumentId.of(document).value();
+  }
+
+  /**
+   * The blocks as the view shows them: {@code object} and {@code text} for a block of that kind,
+   * and {@code document <id> <delivery>} for a document block. The handle of each document block is
+   * the handle of its document.
+   */
+  private static List<String> blocksOf(List<Content> content) {
+    final var blocks = new ArrayList<String>();
+    for (final var block : content) {
+      switch (block) {
+        case DocumentContent document -> {
+          final var id = idOf(document.document());
+          assertThat(HistoryDocumentBlock.handleOf(document))
+              .hasValueSatisfying(handle -> assertThat(handle.id()).isEqualTo(id));
+          blocks.add(
+              "document %s %s"
+                  .formatted(
+                      id, HistoryDocumentBlock.deliveryOf(document).map(Enum::name).orElse("-")));
+        }
+        case ObjectContent ignored -> blocks.add("object");
+        case TextContent ignored -> blocks.add("text");
+        default -> blocks.add("other");
+      }
+    }
+    return blocks;
+  }
+
+  private static String documentBlock(Document document, HistoryDocumentBlock.Delivery delivery) {
+    return "document %s %s".formatted(idOf(document), delivery.name());
+  }
+
+  private static List<Content> contentOf(Message message) {
+    return switch (message) {
+      case UserMessage userMessage -> userMessage.content();
+      case ToolCallResultMessage resultMessage ->
+          resultMessage.results().stream().flatMap(result -> result.content().stream()).toList();
+      default -> throw new IllegalArgumentException("No content: " + message);
+    };
+  }
+
+  /** The history view of the results of {@code calls} at the start of the turn that follows. */
+  private List<ToolCallResultContent> turnStartView(
+      List<ToolCall> calls, ToolCallResult... arrived) {
+    final var batch =
+        ToolCallBatch.of(calls)
+            .withEntries(
+                List.of(arrived).stream()
+                    .map(result -> handling.processToolCallEntry(result))
+                    .toList());
+    final var input =
+        new ToolCallResultsInputBuilder()
+            .toolCallResultsInput(context.documents(), batch, handling);
+    return handling
+        .historyView(
+            input.messages(),
+            input.agentContextWithDocuments(context),
+            TestDocuments.documentFactory())
+        .stream()
+        .filter(ToolCallResultMessage.class::isInstance)
+        .flatMap(message -> ((ToolCallResultMessage) message).results().stream())
+        .toList();
+  }
+
+  /** The history view of the same results, written when they arrive in a deferred completion. */
+  private List<ToolCallResultContent> arrivedView(ToolCallResult... arrived) {
+    final var entries =
+        List.of(arrived).stream().map(result -> handling.processToolCallEntry(result)).toList();
+    return handling.historyViewOfArrivedResults(
+        entries.stream().map(ToolCallBatch.Entry::result).toList(),
+        entries.stream().flatMap(entry -> entry.documents().documents().stream()).toList(),
+        context,
+        TestDocuments.documentFactory());
+  }
+
+  @Test
+  void aDocumentOfAResultIsABlockWithTheHandleAndTheDeliveryReference() {
+    final var fresh = TestDocuments.createDocument("fresh", "fresh.txt");
+
+    final var view = turnStartView(List.of(FIRST_CALL), raw(FIRST_CALL, Map.of("created", fresh)));
+
+    assertThat(blocksOf(view.getFirst().content()))
+        .containsExactly("object", documentBlock(fresh, HistoryDocumentBlock.Delivery.REFERENCE));
+  }
+
+  @Test
+  void aDocumentInTwoBlocksOfAUserMessageHasTheDeliveryContentIfAnyMarkerHasIt() {
+    final var reference =
+        new AgentDocumentMarker(AgentDocumentId.of(known), DocumentDelivery.REFERENCE);
+    final var content =
+        new AgentDocumentMarker(AgentDocumentId.of(known), DocumentDelivery.CONTENT);
+    final var message =
+        UserMessage.builder()
+            .content(
+                List.of(
+                    ObjectContent.objectContent(reference.toMap()),
+                    textContent("between"),
+                    ObjectContent.objectContent(content.toMap())))
+            .build();
+
+    final var view =
+        handling.historyView(List.of(message), context, TestDocuments.documentFactory());
+
+    assertThat(blocksOf(contentOf(view.getFirst())))
+        .containsExactly(
+            "object",
+            documentBlock(known, HistoryDocumentBlock.Delivery.CONTENT),
+            "text",
+            "object",
+            documentBlock(known, HistoryDocumentBlock.Delivery.CONTENT));
+  }
+
+  @Test
+  void theDeliveryOfEachTouchpointIsWhatTheModelGot() {
+    final var turn = turnWithDocuments();
+
+    final var view =
+        handling.historyView(turn.messages(), turn.registered(), TestDocuments.documentFactory());
+
+    // the user prompt asked for the content, the event holds references only
+    assertThat(blocksOf(contentOf(view.get(0))))
+        .containsExactly("object", documentBlock(prompt, HistoryDocumentBlock.Delivery.CONTENT));
+    assertThat(blocksOf(contentOf(view.get(1))))
+        .containsExactly(
+            "object",
+            documentBlock(event, HistoryDocumentBlock.Delivery.REFERENCE),
+            documentBlock(otherEvent, HistoryDocumentBlock.Delivery.REFERENCE));
+    // the call that loads a document: its result holds the reference, the derived message the
+    // content, where the model reads it
+    assertThat(blocksOf(contentOf(view.get(2))))
+        .containsExactly(
+            "text", "object", documentBlock(known, HistoryDocumentBlock.Delivery.REFERENCE));
+    assertThat(blocksOf(contentOf(view.get(3))))
+        .containsExactly(
+            "text", "object", documentBlock(known, HistoryDocumentBlock.Delivery.CONTENT));
+  }
+
+  @Test
+  void theResultsThatArriveInADeferredCompletionHaveTheBlocksOfTheTurnStart() {
+    final var fresh = TestDocuments.createDocument("fresh", "fresh.txt");
+    final var firstResult = raw(FIRST_CALL, Map.of("created", fresh));
+    final var secondResult = raw(SECOND_CALL, "done");
+
+    final var atTurnStart =
+        turnStartView(List.of(FIRST_CALL, SECOND_CALL), firstResult, secondResult);
+
+    for (final var arrived : List.of(firstResult, secondResult)) {
+      final var deferred = arrivedView(arrived).getFirst();
+      final var expected =
+          atTurnStart.stream()
+              .filter(result -> Objects.equals(result.id(), arrived.id()))
+              .findFirst();
+      assertThat(expected).isPresent();
+      assertThat(blocksOf(deferred.content())).isEqualTo(blocksOf(expected.get().content()));
+    }
+    assertThat(blocksOf(atTurnStart.get(1).content())).containsExactly("text");
+  }
+
+  @Test
+  void aJsonBlockKeepsItsHandleAndItsDocumentBlockCarriesTheSameHandle() {
+    final var view = turnStartView(List.of(FIRST_CALL), raw(FIRST_CALL, Map.of("file", known)));
+
+    final var content = view.getFirst().content();
+    final var json = ((ObjectContent) content.get(0)).content();
+    final var documentBlock = (DocumentContent) content.get(1);
+    assertThat(json).isInstanceOf(Map.class);
+    final JsonNode handle =
+        TestObjectMapperSupplier.INSTANCE.valueToTree(((Map<?, ?>) json).get("file"));
+    final JsonNode blockHandle =
+        TestObjectMapperSupplier.INSTANCE.valueToTree(
+            HistoryDocumentBlock.handleOf(documentBlock).orElseThrow());
+    assertThat(blockHandle).isEqualTo(handle);
   }
 
   private static void collectMarkerShaped(JsonNode node, List<JsonNode> markers) {

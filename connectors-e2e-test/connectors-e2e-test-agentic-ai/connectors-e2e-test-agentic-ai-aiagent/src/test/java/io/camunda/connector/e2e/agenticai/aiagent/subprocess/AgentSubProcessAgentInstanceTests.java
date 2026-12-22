@@ -81,6 +81,7 @@ class AgentSubProcessAgentInstanceTests extends BaseAgentSubProcessTest {
             any(AgentInstanceKey.class),
             argThat((List<ToolCallResultContent> results) ->
                 results.size() == 1 && fastToolCallId.equals(results.getFirst().id())),
+            any(),
             any(AgentConversationTurn.class));
     CamundaAssert.assertThat(zeebeTest.getProcessInstanceEvent()).hasActiveElements(SLOW_TOOL_ID);
   }

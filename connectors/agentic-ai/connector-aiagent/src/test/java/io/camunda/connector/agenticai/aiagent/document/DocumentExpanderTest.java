@@ -91,6 +91,35 @@ class DocumentExpanderTest {
   }
 
   @Test
+  void
+      theContentGoesNextToTheHandleOfAMarkerWithTheDeliveryContentOnceInTheOrderOfItsFirstMarker() {
+    final var first = TestDocuments.createDocument("first", "first.txt");
+    final var second = TestDocuments.createDocument("second", "second.txt");
+    final var referenced = TestDocuments.createDocument("referenced", "referenced.txt");
+    final var markers =
+        List.of(
+            new AgentDocumentMarker(AgentDocumentId.of(second), DocumentDelivery.CONTENT),
+            new AgentDocumentMarker(AgentDocumentId.of(referenced), DocumentDelivery.REFERENCE),
+            new AgentDocumentMarker(AgentDocumentId.of(first), DocumentDelivery.CONTENT),
+            new AgentDocumentMarker(AgentDocumentId.of(second), DocumentDelivery.CONTENT));
+
+    assertThat(DocumentExpander.contentNextToHandle(UserMessage.builder().build(), markers))
+        .containsExactly(AgentDocumentId.of(second), AgentDocumentId.of(first));
+  }
+
+  @Test
+  void noContentGoesNextToTheHandleInAToolCallResultMessage() {
+    final var document = TestDocuments.createDocument("data", "data.txt");
+    final var markers =
+        List.of(new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.CONTENT));
+
+    assertThat(
+            DocumentExpander.contentNextToHandle(
+                ToolCallResultMessage.builder().results(List.of()).build(), markers))
+        .isEmpty();
+  }
+
+  @Test
   void aUserPromptDocumentWithTheDeliveryReferenceIsItsExactHandleText() {
     final var document = TestDocuments.createDocument("data", "r \"1\".pdf");
 

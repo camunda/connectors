@@ -214,6 +214,7 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
       AgentConfiguration configuration,
       @Nullable AgentInstanceKey agentInstanceKey,
       List<Message> inputHistoryView,
+      Map<String, List<ToolCallArgumentDocument>> previousTurnArgumentDocuments,
       AgentConversationTurn turn,
       Optional<AgentConversationTurn> previousTurn,
       OffsetDateTime turnIngestionTimestamp) {
@@ -229,7 +230,11 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
     }
     historyItems.addAll(
         inputHistoryItems(
-            inputHistoryView, previousTurn, turnIngestionTimestamp, turn.iterationKey()));
+            inputHistoryView,
+            previousTurn,
+            previousTurnArgumentDocuments,
+            turnIngestionTimestamp,
+            turn.iterationKey()));
 
     applyBatchedUpdate(
         executionContext,
@@ -265,6 +270,7 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
   private List<AgentInstanceHistoryItem> inputHistoryItems(
       List<Message> inputHistoryView,
       Optional<AgentConversationTurn> previousTurn,
+      Map<String, List<ToolCallArgumentDocument>> previousTurnArgumentDocuments,
       OffsetDateTime turnIngestionTimestamp,
       int iterationKey) {
     final Map<String, ToolCall> toolCallsById =
@@ -272,7 +278,8 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
     final List<AgentInstanceHistoryItem> items = new ArrayList<>();
     for (final Message message : inputHistoryView) {
       for (final var item :
-          historyMapper.inputHistoryItems(message, toolCallsById, turnIngestionTimestamp)) {
+          historyMapper.inputHistoryItems(
+              message, toolCallsById, previousTurnArgumentDocuments, turnIngestionTimestamp)) {
         items.add(toHistoryItem(item, iterationKey));
       }
     }
@@ -295,6 +302,7 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
       AgentExecutionContext executionContext,
       @Nullable AgentInstanceKey agentInstanceKey,
       AgentConversationTurn turn,
+      Map<String, List<ToolCallArgumentDocument>> argumentDocuments,
       OffsetDateTime producedAt,
       AgentInstanceUpdateStatus status) {
     if (agentInstanceKey == null) {
@@ -308,7 +316,7 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
           "Cannot create assistant history item for a turn without an assistant message");
     }
     final var content = historyMapper.assistantContent(assistantMessage);
-    final var toolCalls = historyMapper.assistantToolCalls(assistantMessage);
+    final var toolCalls = historyMapper.assistantToolCalls(assistantMessage, argumentDocuments);
     if (content.isEmpty() && (toolCalls == null || toolCalls.isEmpty())) {
       throw new IllegalArgumentException(
           "Cannot create assistant history item with neither content nor tool calls");
@@ -332,6 +340,7 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
       AgentExecutionContext executionContext,
       @Nullable AgentInstanceKey agentInstanceKey,
       List<ToolCallResultContent> historyView,
+      Map<String, List<ToolCallArgumentDocument>> previousTurnArgumentDocuments,
       AgentConversationTurn previousTurn) {
     if (agentInstanceKey == null) {
       LOGGER.debug("Skipping agent instance tool call results: no agent instance key");
@@ -347,7 +356,10 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
     // completedAt
     for (final var item :
         historyMapper.inputHistoryItems(
-            syntheticMessage, toolCallsById, OffsetDateTime.now(ZoneId.systemDefault()))) {
+            syntheticMessage,
+            toolCallsById,
+            previousTurnArgumentDocuments,
+            OffsetDateTime.now(ZoneId.systemDefault()))) {
       items.add(toHistoryItem(item, iteration));
     }
 

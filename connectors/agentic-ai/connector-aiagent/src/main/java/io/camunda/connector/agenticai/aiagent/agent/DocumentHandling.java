@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.agent;
 
+import io.camunda.connector.agenticai.aiagent.agentinstance.ToolCallArgumentDocument;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
@@ -18,12 +19,14 @@ import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -171,4 +174,20 @@ public sealed interface DocumentHandling
    */
   List<Message> historyView(
       List<Message> messages, AgentContext agentContext, DocumentFactory documentFactory);
+
+  /**
+   * The documents that tool calls got in their arguments, for the agent instance history: for each
+   * call that is not rejected, the documents that the agent knows and whose handles the arguments
+   * hold, at any depth, each once, in the order of their first handle. A call without such a
+   * document has no entry. A handle with an id that the agent does not know names no document. A
+   * handling that accepts no documents returns no entry for any call.
+   *
+   * @param toolCalls the tool calls, with their rejection if the call was rejected
+   * @param agentContext the agent context with the documents that the arguments name
+   * @param documentFactory the document factory of the job, which restores the documents in the
+   *     document store of the physical tenant of the job
+   * @return the argument documents by the id of the tool call
+   */
+  Map<String, List<ToolCallArgumentDocument>> argumentDocuments(
+      List<ToolCall> toolCalls, AgentContext agentContext, DocumentFactory documentFactory);
 }

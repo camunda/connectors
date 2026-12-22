@@ -166,9 +166,15 @@ public class DocumentExpander {
 
   /**
    * The documents of the markers with the delivery content whose content goes next to their handle,
-   * each once: none in a tool call result message, whose content goes into its derived message.
+   * each once, in the order of their first marker: none in a tool call result message, whose
+   * content goes into its derived message ({@link #withDerivedMessages}). This is the one rule that
+   * says where the content of a document goes. The expansion for the model and the history view
+   * both read it, so a history block cannot disagree with the model request.
+   *
+   * @param message the message that holds the markers
+   * @param markers the markers of {@code message} to decide on, in order
    */
-  private static List<AgentDocumentId> contentNextToHandle(
+  public static List<AgentDocumentId> contentNextToHandle(
       Message message, List<AgentDocumentMarker> markers) {
     if (message instanceof ToolCallResultMessage) {
       return List.of();
