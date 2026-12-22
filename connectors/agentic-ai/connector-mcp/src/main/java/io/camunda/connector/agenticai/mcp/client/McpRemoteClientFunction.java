@@ -28,7 +28,7 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
     description = "MCP (Model Context Protocol) client, operating on temporary remote connections.",
     documentationRef =
         "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/agentic-ai-mcp-remote-client-connector/",
-    engineVersion = "^8.9",
+    engineVersion = "^8.8",
     version = 3,
     category = @ElementTemplate.Category(id = "aiTools", name = "AI Tools"),
     inputDataClass = McpRemoteClientRequest.class,
