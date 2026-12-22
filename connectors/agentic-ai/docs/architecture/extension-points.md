@@ -78,6 +78,32 @@ extensionProperties = {
   match the results, and `GatewayToolHandler#handleToolDiscoveryResults` turns them into discovered tools.
 - Migration: `GatewayToolHandler#resolveUpdatedGatewayToolDefinitions` compares the gateway tool definitions
   with the ones stored on the agent context.
+- Turn admission: `GatewayToolHandler#admitTurnToolCalls` rejects calls of the tools of the handler for a reason that
+  only shows across the calls of one assistant message, such as two calls that must not run together. It returns a
+  `ToolCallRejection` (call id and reason) for each call to reject, and an empty list, the default, admits every call.
+  The agent asks right after it has admitted each call of the
+  message on its own (`ToolCallAdmission`), and asks a handler only when the message has a call of its tools that has no
+  rejection yet; the handler gets exactly these calls, in call order, and never sees a call that another check
+  rejected, so it cannot replace that rejection. An entry for a call that the handler did not get is ignored. The
+  rejection is stored with the call like the other rejections: the call is never carried out, and the text is its
+  tool call result for the model. The decision is made once, when the model answers.
+- Turn state: `GatewayToolHandler#updatedStateAfterTurn` returns the whole new value of the entry `properties[type()]`
+  in `AgentContext#properties`, a map, the key being the `GatewayToolHandler#type` of the handler, or empty to keep the
+  entry; it changes nothing by default. The agent replaces the entry with the returned map and never merges it, so a
+  handler that changes one field starts from its current entry (`agentContext.properties().get(type())`) and returns it
+  with the change. A handler touches only this entry: the registry writes the value under that key and
+  nothing else. The keys `mcpClients` and `a2aClients` ([Agent Context Properties](#agent-context-properties)) hold the
+  discovery-time state of the MCP and A2A handlers, which this hook does not touch. The agent
+  asks when the process results of a turn are complete, or the missing ones are cancelled because an event interrupts
+  the turn, and only when at least one result belongs to the handler. The handler gets the results of its own tools,
+  after `transformToolCallResults`, in the order of the tool calls, without cancelled results, without the results of
+  rejected calls and without runtime tool results. The agent writes the new value together with the documents of the
+  results (`TurnInput#agentContextWithDocuments`), nothing is written before, and a job that only waits for more results
+  changes nothing. The inputs are the stored agent context, which holds the state before the turn, and the results,
+  which come from the job variables, so a job that runs again for the same turn (after a failure or a retry) asks again
+  with the same inputs. A handler gives the same answer then only if the method is a function of its arguments: it reads
+  no clock, counter or other state outside them. The `completedAt` of a result that the engine did not time-stamp is the
+  time when the job reads it, so a state derived from it differs between two jobs.
 - Documents: a handler extracts no documents. The agent finds every `Document` in the
   content that `GatewayToolHandler#transformToolCallResults` sets, at any depth and also inside a typed record, in every
   field that Jackson writes; a document in a field that Jackson skips, such as one marked `@JsonIgnore`, is not found ([Document extraction from tool call results](#document-extraction-from-tool-call-results)).
@@ -105,6 +131,12 @@ itself when no gateway manages the tool.
 - **Discovery result check**: All handlers must report all results present
 - **Discovery result processing**: Groups results by handler type, writes the gateway metadata of the handler into each
   discovered tool definition and merges the definitions into the agent context
+- **Turn admission**: Groups the calls of an assistant message by the handler that the gateway metadata of the tool
+  definition of the call names, and asks each handler that owns at least one call with the calls it owns; keeps only the
+  rejections for these calls
+- **Turn state**: Groups the arrived process results of a turn the same way, asks each handler that owns at least one
+  result with the results it owns, and returns the whole new entries by the `type` of the handler, which is the only key
+  a handler can change
 - **Tool call transformation**: Chains through all handlers (each transforms its own tool calls, passes others through)
 - **Tool call result transformation**: Same chaining for results, then fills the `completedAt` and the `properties`
   that the handlers left out from the input result, and fills a missing `elementId`
@@ -156,7 +188,9 @@ Gateway handlers store per-handler state in `AgentContext.properties`:
 - MCP: `properties.mcpClients = ["elementId1", "elementId2"]` — list of MCP client element IDs
 - A2A: `properties.a2aClients = ["elementId1", "elementId2"]` — list of A2A client element IDs
 
-These are used during discovery checking and tool call result transformation.
+These are used during discovery checking and tool call result transformation. They are discovery-time state of the MCP
+and A2A handlers, written when the discovery starts. The entry that the turn state hook (`GatewayToolHandler#updatedStateAfterTurn`)
+can set is a different one, `properties[type()]`, the key being the `type` of the handler ([Gateway Tool Handler Interface](#gateway-tool-handler-interface)).
 
 ### Documents and Gateway Tools
 

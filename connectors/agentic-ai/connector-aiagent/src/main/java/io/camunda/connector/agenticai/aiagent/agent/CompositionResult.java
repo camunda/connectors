@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import java.util.List;
+import java.util.Map;
 
 /** Whether the next turn can be composed, and the input to compose it from. */
 public sealed interface CompositionResult {
@@ -45,13 +46,18 @@ public sealed interface CompositionResult {
    *     results
    * @param userPrompt the input of the user prompt of a turn without tool call results
    * @param events the input of the events, added after the other input
+   * @param propertyChanges the new value of the agent context {@code properties} entries that the
+   *     gateway tool handlers return for the arrived process results, by key; each value replaces
+   *     the whole entry. {@link AgentConversationTurnInputComposer#assemble} puts them in the input
+   *     of the turn, and nothing is applied before
    */
   record Ready(
       AgentContext agentContext,
       DocumentHandling documentHandling,
       ToolCallBatch toolCallBatch,
       TurnInput userPrompt,
-      TurnInput events)
+      TurnInput events,
+      Map<String, Map<String, Object>> propertyChanges)
       implements CompositionResult {
 
     public Ready {
@@ -59,6 +65,17 @@ public sealed interface CompositionResult {
         throw new IllegalArgumentException(
             "The next turn has either tool call results or a user prompt, not both");
       }
+      propertyChanges = Map.copyOf(propertyChanges);
+    }
+
+    /** A next turn that changes no property of the agent context. */
+    public Ready(
+        AgentContext agentContext,
+        DocumentHandling documentHandling,
+        ToolCallBatch toolCallBatch,
+        TurnInput userPrompt,
+        TurnInput events) {
+      this(agentContext, documentHandling, toolCallBatch, userPrompt, events, Map.of());
     }
 
     /** The next turn that answers the calls of the batch only. */
@@ -74,7 +91,12 @@ public sealed interface CompositionResult {
 
     public Ready withResults(List<ToolCallBatch.Entry> entries) {
       return new Ready(
-          agentContext, documentHandling, toolCallBatch.withEntries(entries), userPrompt, events);
+          agentContext,
+          documentHandling,
+          toolCallBatch.withEntries(entries),
+          userPrompt,
+          events,
+          propertyChanges);
     }
   }
 }

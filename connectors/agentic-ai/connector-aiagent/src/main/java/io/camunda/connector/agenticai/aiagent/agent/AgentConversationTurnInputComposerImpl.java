@@ -107,6 +107,10 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
         return new CompositionResult.Deferred(processEntries);
       }
 
+      // the handlers see the results that arrived, before the cancelled results are added
+      final var propertyChanges =
+          gatewayToolHandlers.updatedStatesAfterTurn(agentContext, processResults.arrivedResults());
+
       var batch = ToolCallBatch.of(previousTurn.toolCalls()).withEntries(processEntries);
       if (interruptMissingToolCalls) {
         // every call without a result is cancelled: the missing process calls and the runtime
@@ -118,7 +122,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
                     .toList());
       }
       return new CompositionResult.Ready(
-          agentContext, documentHandling, batch, TurnInput.empty(), events);
+          agentContext, documentHandling, batch, TurnInput.empty(), events, propertyChanges);
     }
 
     final var userPrompt = userPromptInput(agentInput.userPrompt(), documentHandling);
@@ -137,7 +141,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
             ? ready.userPrompt()
             : toolCallResultsInputBuilder.toolCallResultsInput(
                 ready.agentContext().documents(), ready.toolCallBatch(), ready.documentHandling());
-    return input.followedBy(ready.events());
+    return input.followedBy(ready.events()).withProperties(ready.propertyChanges());
   }
 
   /** The user message of the user prompt and its documents, empty without user content. */

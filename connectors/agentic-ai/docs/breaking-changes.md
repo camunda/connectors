@@ -218,8 +218,8 @@ client in its properties does not start.
   rejected calls) and adds them to the `Ready`. The composer executes no tool.
 - `CompositionResult` has the variants `Deferred`, `NoInput` and `Ready`. `NextTurn` is removed; its messages are in
   `TurnInput`, with the documents that enter the conversation with it and the response documents the runtime tool results
-  select; the request handler adds its documents to the agent context it persists (`TurnInput.agentContextWithDocuments`). `Ready` holds the agent context, the `DocumentHandling` that `resolve` was called with, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
-  of a turn without tool call results, and the event messages. `Deferred.arrivedEntries` holds only the entries of the
+  select, and the `properties` entries that the gateway tool handlers changed (`TurnInput.properties`); the request handler adds its documents and sets these entries in the agent context it persists (`TurnInput.agentContextWithDocuments`). `Ready` holds the agent context, the `DocumentHandling` that `resolve` was called with, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
+  of a turn without tool call results, the event messages, and the changes of the `properties` entries (`propertyChanges`). `Deferred.arrivedEntries` holds only the entries of the
   results that arrived from the process, in their stored form and with their documents.
 
 `AgentResponseHandler.createResponse(AgentConversation)` keeps its signature. The tool calls of the response must be the
@@ -295,6 +295,13 @@ Migration:
   On a job after a process instance migration, a name that no handler claims is left to the migration check, which
   reports `MIGRATION_MISSING_TOOLS` as before.
 
+Two new default methods, `GatewayToolHandler.admitTurnToolCalls` and `GatewayToolHandler.updatedStateAfterTurn`, admit
+every call and change no state, so a custom handler needs no change
+([Gateway Tool Handler Interface](architecture/extension-points.md#gateway-tool-handler-interface)). The
+`GatewayToolHandlerRegistry` interface gains the matching methods, `admitTurnToolCalls` and `updatedStatesAfterTurn`, so
+a replacement of `aiAgentGatewayToolHandlerRegistry` that does not extend `GatewayToolHandlerRegistryImpl` implements
+them too.
+
 ### Agent instance client and mappers
 
 - `AgentInstanceClient.applyTurnStart` takes the history view of the input messages of the turn, a `List<Message>`,
@@ -321,6 +328,8 @@ extensions should keep `CamundaAgentInstanceClient` and the mappers and decorate
 
 The constructors of `AgentTaskRequestHandler` and `AgentSubProcessRequestHandler` (and `BaseAgentRequestHandler`) take
 `RuntimeTools`, `ToolCallAdmission`, `LocalToolCallExecutor` and `DocumentHandlingResolver`. The constructor of
+`ToolCallAdmission` takes the `DocumentParameterResolver`, the `GatewayToolHandlerRegistry` and whether to check the
+arguments of a call against the input schema of its tool. The constructor of
 `LocalToolCallExecutor` takes `RuntimeTools`. The runtime tools restore documents with the document factory of the job (`AgentExecutionContext.documentFactory()`),
 never with a `DocumentFactory` bean. The
 auto-configuration provides these beans and the two built-in runtime tools, each `@ConditionalOnMissingBean`. A custom bean

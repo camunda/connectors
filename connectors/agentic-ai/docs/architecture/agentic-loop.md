@@ -108,18 +108,23 @@ The loop operates as a distributed state machine between the connector runtime a
    - Resolve the next turn (`AgentConversationTurnInputComposer.resolve`) → `CompositionResult` (`Deferred` / `NoInput` /
      `Ready`). The composer resolves the results of the process tool calls only. When they are complete (or the calls
      without a result are cancelled by an interrupting event), `Ready` holds the tool calls of the previous turn and the process
-     results as a `ToolCallBatch`; a rejected call has its rejection as its result from the start. On `Ready`, the
+     results as a `ToolCallBatch`; a rejected call has its rejection as its result from the start. At that point, before the
+     cancelled results are added, the composer asks the gateway tool handlers for the updated state of their own entry of the
+     agent context `properties` with the process results that arrived (`GatewayToolHandler#updatedStateAfterTurn`, see
+     [Gateway Tool Handler Interface](extension-points.md#gateway-tool-handler-interface)); `Ready` carries the changes
+     (`propertyChanges`), a `Deferred` carries none. On `Ready`, the
      handler first checks the model-call limit, so a job at the limit executes no runtime tool. Then it executes
      the unanswered calls, the calls of runtime tools (`LocalToolCallExecutor`), adds their results to the batch and
      assembles the input (`AgentConversationTurnInputComposer.assemble` → `TurnInput`), with all results in call order
    - Add the documents of the input to the agent context (`TurnInput.agentContextWithDocuments`): add the response documents the runtime
-     tool results selected and register the documents of the turn in the agent documents (agent instances that track their documents),
+     tool results selected, register the documents of the turn in the agent documents (agent instances that track their documents)
+     and set the `properties` entries that the gateway tool handlers changed (`TurnInput.properties`),
      compose the system message and `AgentConversation.rehydrate` into a pending turn
    - Resolve a `ChatModel` for the configured provider via `ChatModelRegistry` and call
      `execute(ChatRequest)` with the windowed `ConversationSnapshot` after `DocumentHandling.forModel`; `ingest` the assistant response
      into the turn. Before the ingest, `ToolCallAdmission` admits the tool calls of the assistant message: each gets the kind
      of its tool, or a rejection when the tool is not offered, its arguments were not a JSON object, its arguments do not
-     match the input schema of the tool, or a document parameter is not a known document
+     match the input schema of the tool, a document parameter is not a known document, or the gateway handler of the tool rejects it
      (see [What Happens When Tools Complete](#what-happens-when-tools-complete) and [Document parameters](../../connector-aiagent/docs/document-parameters.md)). If the result is a `ChatResult.Continuation`
      rather than `Completed`, the handler loops — persisting the round as its own turn and re-calling the model with no new
      input — until a `Completed` result ends the turn (see [`chat-model.md`](../../connector-aiagent/docs/chat-model.md#turn-based-continuation-loop)). The same happens when every
@@ -331,7 +336,10 @@ zero fraction counts as an integer, and `format` is not checked. The check leave
 parameter, which accepts any value but `null`, and the document check rejects a wrong value. The stored arguments do not
 change. The property
 `camunda.connector.agenticai.aiagent.tool-argument-validation.enabled` turns the check off
-([ADR 020](../adr/020-validate-tool-arguments-with-networknt.md)). A call whose arguments the model sent as text that is not one JSON object comes from the `ChatModel` with the arguments `{}` and a rejection that quotes at most 200 code points of the text, the window around the error, and at most 200 code points of the parser message (`ToolCallArguments.toolCall`, used by the response converters of the providers that receive the arguments as text). The admission keeps that rejection, sets the kind of an offered tool and makes no other check; a call of a tool that is not offered gets the rejection for the missing tool instead. The stored and replayed arguments of such a call are `{}`. A rejection can apply to a call of any kind. The agent admits the calls once, between the model result and
+([ADR 020](../adr/020-validate-tool-arguments-with-networknt.md)). A call whose arguments the model sent as text that is not one JSON object comes from the `ChatModel` with the arguments `{}` and a rejection that quotes at most 200 code points of the text, the window around the error, and at most 200 code points of the parser message (`ToolCallArguments.toolCall`, used by the response converters of the providers that receive the arguments as text). The admission keeps that rejection, sets the kind of an offered tool and makes no other check; a call of a tool that is not offered gets the rejection for the missing tool instead. The stored and replayed arguments of such a call are `{}`. A rejection can apply to a call of any kind. After these checks of each call, the gateway tool handlers can reject calls of their own tools that
+break a rule across the calls of the message (`GatewayToolHandler#admitTurnToolCalls`, see [Gateway Tool Handler Interface](extension-points.md#gateway-tool-handler-interface)):
+a handler gets the calls of its tools that have no rejection yet, so the rejection of another check stays, and the
+rejection that it returns is the `rejection` of the call, like the others. The agent admits the calls once, between the model result and
 `AgentConversation.ingest`, for every agent instance, with or without the `runtimeTools` feature, persists
 them with the message and never computes them again, so they may appear in the state of any agent instance. The JSON of a
 tool call holds `kind` (`"runtime"`) only for `RUNTIME` and `rejection` only when set; a missing `kind` reads as `PROCESS`
@@ -383,7 +391,8 @@ jobs apart from the `kind` and the `rejection` of the calls and the response doc
 
 `CompositionResult.Deferred` reports the arrived results (ADR 011) and completes the job with `handleNoOp`.
 `CompositionResult.NoInput` calls `handleNoInput`. `CompositionResult.Ready` has the handler produce the tool call
-results of the local tool calls (`answerLocalToolCalls`), assemble the input, register the documents and call the LLM.
+results of the local tool calls (`answerLocalToolCalls`), assemble the input (`Ready.propertyChanges` becomes
+`TurnInput.properties`), register the documents, set the changed `properties` entries and call the LLM.
 
 This is the key gate: when tool results were incomplete the composer returns `CompositionResult.Deferred`,
 and `handleNoOp` completes the job as a no-op (the job worker waits for the next job, which will have
