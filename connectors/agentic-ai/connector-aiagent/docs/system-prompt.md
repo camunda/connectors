@@ -12,9 +12,9 @@ For the `SystemPromptContributor` SPI, see
 
 ## Known Implementations
 
-| Implementation               | Order | Activation Condition                                  |
-|------------------------------|-------|-------------------------------------------------------|
-| `A2aSystemPromptContributor` | 100   | `agentContext.properties["a2aClients"]` is non-empty  |
+| Implementation               | Order | Activation Condition                                              |
+|------------------------------|-------|-------------------------------------------------------------------|
+| `A2aSystemPromptContributor` | 100   | `agentContext.properties["a2aClient"]["elementIds"]` is non-empty |
 
 The architecture supports adding more contributors by creating a Spring bean implementing the interface — the composer picks them up automatically.
 

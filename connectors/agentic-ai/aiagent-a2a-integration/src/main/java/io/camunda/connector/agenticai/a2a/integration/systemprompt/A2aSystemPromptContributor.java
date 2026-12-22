@@ -6,7 +6,8 @@
  */
 package io.camunda.connector.agenticai.a2a.integration.systemprompt;
 
-import static io.camunda.connector.agenticai.a2a.client.common.A2aConstants.PROPERTY_A2A_CLIENTS;
+import static io.camunda.connector.agenticai.a2a.client.common.A2aConstants.A2A_GATEWAY_TYPE;
+import static io.camunda.connector.agenticai.a2a.integration.A2aGatewayToolHandler.STATE_ELEMENT_IDS;
 
 import io.camunda.connector.agenticai.aiagent.api.systemprompt.SystemPromptContributor;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -14,6 +15,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,8 +46,8 @@ public class A2aSystemPromptContributor implements SystemPromptContributor {
 
     // Only contribute if A2A tools are present in the agent context
     boolean hasA2aTools =
-        agentContext.properties().getOrDefault(PROPERTY_A2A_CLIENTS, List.of())
-                instanceof List<?> a2aClients
+        agentContext.properties().get(A2A_GATEWAY_TYPE) instanceof Map<?, ?> a2aState
+            && a2aState.get(STATE_ELEMENT_IDS) instanceof List<?> a2aClients
             && !a2aClients.isEmpty();
 
     if (hasA2aTools) {

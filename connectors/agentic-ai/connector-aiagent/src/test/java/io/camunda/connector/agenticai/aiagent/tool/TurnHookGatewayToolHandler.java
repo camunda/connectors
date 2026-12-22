@@ -98,7 +98,7 @@ public class TurnHookGatewayToolHandler implements GatewayToolHandler {
   @Override
   public GatewayToolDiscoveryInitiationResult initiateToolDiscovery(
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions) {
-    return new GatewayToolDiscoveryInitiationResult(agentContext, List.of());
+    return new GatewayToolDiscoveryInitiationResult(null, List.of());
   }
 
   @Override
