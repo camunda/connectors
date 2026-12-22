@@ -49,6 +49,7 @@ public class ProxyAwareHttpClient implements Closeable {
   private final CloseableHttpClient client;
   private final boolean followRedirects;
   private final SSLContext sslContext;
+  private final boolean automaticRetriesDisabled;
 
   public record TimeoutConfiguration(int connectionTimeoutInSeconds, int readTimeoutInSeconds) {}
 
@@ -66,10 +67,20 @@ public class ProxyAwareHttpClient implements Closeable {
       ProxyContext proxyContext,
       boolean followRedirects,
       SSLContext sslContext) {
+    this(timeoutConfiguration, proxyContext, followRedirects, sslContext, false);
+  }
+
+  public ProxyAwareHttpClient(
+      TimeoutConfiguration timeoutConfiguration,
+      ProxyContext proxyContext,
+      boolean followRedirects,
+      SSLContext sslContext,
+      boolean automaticRetriesDisabled) {
     this.timeoutConfiguration = timeoutConfiguration;
     this.proxyContext = proxyContext;
     this.followRedirects = followRedirects;
     this.sslContext = sslContext;
+    this.automaticRetriesDisabled = automaticRetriesDisabled;
     this.client = createClient();
   }
 
@@ -106,6 +117,9 @@ public class ProxyAwareHttpClient implements Closeable {
       builder.disableRedirectHandling();
     } else {
       builder.setRedirectStrategy(DefaultRedirectStrategy.INSTANCE);
+    }
+    if (automaticRetriesDisabled) {
+      builder.disableAutomaticRetries();
     }
     return builder.build();
   }

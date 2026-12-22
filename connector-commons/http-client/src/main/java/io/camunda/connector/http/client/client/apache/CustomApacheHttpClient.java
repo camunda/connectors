@@ -179,7 +179,8 @@ public class CustomApacheHttpClient implements HttpClient {
             request.getConnectionTimeoutInSeconds(), request.getReadTimeoutInSeconds()),
         new ProxyAwareHttpClient.ProxyContext(scheme, host),
         request.isFollowRedirects(),
-        sslContext);
+        sslContext,
+        request.isAutomaticRetriesDisabled());
   }
 
   private static Map<String, List<String>> formatHeaders(Header[] headersArray) {
