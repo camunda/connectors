@@ -61,6 +61,7 @@ final class PagerDutyErrors {
             detailed.getMessage()
                 + ". Not retried: PagerDuty may have applied the request, so check PagerDuty"
                 + " before retrying.")
+        .errorVariables(e.getErrorVariables())
         .retries(0)
         .cause(e)
         .build();

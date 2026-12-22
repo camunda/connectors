@@ -74,6 +74,8 @@ class PagerDutyClient {
     request.setUrl(stripTrailingSlash(baseUrl) + call.path() + query(call.query()));
     // The URL is already encoded, see query() and segment().
     request.setSkipEncoding("true");
+    // The HTTP client would otherwise repeat any request once after a 429 or 503.
+    request.setAutomaticRetriesDisabled(!isRetrySafe(operation));
     if (call.body() != null) {
       headers.put("Content-Type", CONTENT_TYPE);
       request.setBody(serialize(call.body()));

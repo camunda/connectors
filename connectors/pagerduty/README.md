@@ -47,9 +47,10 @@ valid key may call, on the credential's region.
   `{incidents: [...], more: false}`.
 - A failed call raises an error with the HTTP status as its code, such as `404`, PagerDuty's error
   message, and the response in `error.variables.response`.
-- Creating incidents, notes, status updates and responder requests is not idempotent, and the
-  template retries 3 times by default. Set an **Incident key** on Create incident: while an
-  incident with the same key is open on the service, PagerDuty rejects a second one.
+- Notes, status updates, responder requests and incidents without an **Incident key** are not
+  retried after a 5xx, a 408 or a lost connection, because PagerDuty may have applied them. The job
+  fails with an incident instead. Set an **Incident key** on Create incident to allow retries: while
+  an incident with the same key is open on the service, PagerDuty rejects a second one.
 - Left out on purpose: the Events API v2 (`/v2/enqueue`, `/v2/change/enqueue`). It authenticates
   with a per-service routing key, not the REST API key.
 

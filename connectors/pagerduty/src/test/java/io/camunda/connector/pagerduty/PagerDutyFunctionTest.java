@@ -361,7 +361,10 @@ class PagerDutyFunctionTest {
 
   @Test
   void doesNotRetryAWriteThatPagerDutyMayHaveApplied() {
-    stubFor(post("/incidents/Q2/notes").willReturn(aResponse().withStatus(503)));
+    stubFor(
+        post("/incidents/Q2/notes")
+            .willReturn(
+                okJson("{\"error\": {\"message\": \"Service Unavailable\"}}").withStatus(503)));
     stubFor(
         post("/incidents/Q2/status_updates")
             .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
@@ -377,8 +380,13 @@ class PagerDutyFunctionTest {
             e -> {
               assertThat(e.getRetries()).isZero();
               assertThat(e.getErrorCode()).isEqualTo("503");
-              assertThat(e.getMessage()).contains("Not retried");
+              assertThat(e.getMessage()).contains("Service Unavailable").contains("Not retried");
+              assertThat(e.getErrorVariables())
+                  .extractingByKey("response")
+                  .extracting("body")
+                  .isEqualTo(Map.of("error", Map.of("message", "Service Unavailable")));
             });
+    verify(1, postRequestedFor(urlEqualTo("/incidents/Q2/notes")));
     assertThatThrownBy(() ->
             run(
                 INLINE,
@@ -386,6 +394,7 @@ class PagerDutyFunctionTest {
                     + " \"%s\", \"message\": \"Rolling back\"}".formatted(FROM)))
         .isInstanceOfSatisfying(
             ConnectorRetryException.class, e -> assertThat(e.getRetries()).isZero());
+    verify(1, postRequestedFor(urlEqualTo("/incidents/Q2/status_updates")));
     // With an incident key, PagerDuty rejects a duplicate, so the runtime may retry.
     assertThatThrownBy(() ->
             run(
