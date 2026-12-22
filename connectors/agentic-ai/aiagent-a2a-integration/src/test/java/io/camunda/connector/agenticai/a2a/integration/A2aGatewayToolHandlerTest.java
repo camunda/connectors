@@ -24,15 +24,19 @@ import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aArtifact
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
+import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -40,6 +44,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class A2aGatewayToolHandlerTest {
 
@@ -63,6 +68,80 @@ class A2aGatewayToolHandlerTest {
     @Test
     void resolvesElementIdFromNamespacedToolName() {
       assertThat(handler.resolveElementId("A2A_myElement")).isEqualTo("myElement");
+    }
+  }
+
+  @Nested
+  class ElementIdFromToolName {
+
+    @Test
+    void claimsTheNameOfAnA2aToolAndReturnsItsElementId() {
+      assertThat(handler.elementIdFromToolName("A2A_myElement")).contains("myElement");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"regular_tool", "A2A_", "MCP_myElement___myTool"})
+    void claimsNoOtherName(String toolName) {
+      assertThat(handler.elementIdFromToolName(toolName)).isEmpty();
+    }
+  }
+
+  @Nested
+  class AgentStartedBeforeTheGatewayMetadata {
+
+    private final ToolDefinition storedTool =
+        new ToolDefinition("A2A_a2a1", "A2A agent", Map.of("type", "object"));
+
+    /**
+     * The context as the agent holds it after it wrote the gateway metadata of the claimed tool.
+     */
+    private AgentContext upgradedContext() {
+      final var elementId = handler.elementIdFromToolName(storedTool.name()).orElseThrow();
+      return AgentContext.empty()
+          .withToolDefinitions(
+              List.of(
+                  storedTool.withMetadata(
+                      new GatewayToolMetadata(handler.type(), elementId).toToolMetadata())))
+          .withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1"));
+    }
+
+    @Test
+    void routesAToolCallOfTheStoredDefinitionToItsA2aClientElement() {
+      var result =
+          handler.transformToolCalls(
+              upgradedContext(), List.of(new ToolCall("call1", "A2A_a2a1", Map.of("m", "hello"))));
+
+      assertThat(result)
+          .singleElement()
+          .satisfies(toolCall -> {
+            assertThat(toolCall.name()).isEqualTo("a2a1");
+            assertThat(toolCall.arguments())
+                .containsEntry("operation", "sendMessage")
+                .containsEntry("params", Map.of("m", "hello"));
+          });
+    }
+
+    @Test
+    void mapsTheResultOfTheA2aClientElementBackToTheStoredToolName() {
+      var a2aMessage =
+          A2aMessage.builder()
+              .role(A2aMessage.Role.AGENT)
+              .messageId("message-1")
+              .contextId("context-1")
+              .contents(List.of(A2aTextPart.textPart("Agent response")))
+              .build();
+
+      var result =
+          handler.transformToolCallResults(
+              upgradedContext(),
+              List.of(createToolCallResultWithContent("call1", "a2a1", a2aMessage)));
+
+      assertThat(result)
+          .singleElement()
+          .satisfies(toolCallResult -> {
+            assertThat(toolCallResult.name()).isEqualTo("A2A_a2a1");
+            assertThat(toolCallResult.content()).isEqualTo(a2aMessage);
+          });
     }
   }
 
@@ -242,6 +321,7 @@ class A2aGatewayToolHandlerTest {
 
       assertThat(result).hasSize(1);
       assertThat(result)
+          .extracting(DiscoveredGatewayTool::definition)
           .satisfiesExactly(toolDefinition -> {
             assertThat(toolDefinition.name()).isEqualTo("A2A_a2a1");
             // description contains JSON string of the map; parse and compare
@@ -260,6 +340,21 @@ class A2aGatewayToolHandlerTest {
     }
 
     @Test
+    void returnsTheElementIdOfEachToolAndNoGatewayMetadata() {
+      var toolDiscoveryResults =
+          List.of(
+              createToolCallResultWithContent(
+                  "A2A_fetchAgentCard_a2a1", "a2a1", Map.of("title", "Desc 1")));
+
+      var result = handler.handleToolDiscoveryResults(AgentContext.empty(), toolDiscoveryResults);
+
+      assertThat(result).extracting(DiscoveredGatewayTool::elementId).containsExactly("a2a1");
+      assertThat(result)
+          .extracting(tool -> tool.definition().gateway())
+          .containsExactly(Optional.empty());
+    }
+
+    @Test
     void handlesMultipleDiscoveryResults() {
       Map<String, Object> content1 = Map.of("title", "Desc 1");
       Map<String, Object> content2 = Map.of("title", "Desc 2");
@@ -273,6 +368,7 @@ class A2aGatewayToolHandlerTest {
 
       assertThat(result).hasSize(2);
       assertThat(result)
+          .extracting(DiscoveredGatewayTool::definition)
           .satisfiesExactly(
               td -> {
                 assertThat(td.name()).isEqualTo("A2A_a2a1");
@@ -348,9 +444,21 @@ class A2aGatewayToolHandlerTest {
   @Nested
   class ToolCallTransformation {
 
+    private ToolDefinition tool(String name) {
+      return new ToolDefinition(name, null, Map.of("type", "object"));
+    }
+
     @Test
     void transformsA2aToolCalls_toA2aClientOperations() {
-      var agentContext = AgentContext.empty();
+      var agentContext =
+          AgentContext.empty()
+              .withToolDefinitions(
+                  List.of(
+                      tool("A2A_a2a1")
+                          .withMetadata(
+                              new GatewayToolMetadata(A2A_CLIENT_GATEWAY_TYPE, "a2a1")
+                                  .toToolMetadata()),
+                      tool("regular_tool")));
       var toolCalls =
           List.of(
               new ToolCall("call1", "A2A_a2a1", Map.of("message", "hello")),
@@ -374,6 +482,32 @@ class A2aGatewayToolHandlerTest {
                 assertThat(toolCall.name()).isEqualTo("regular_tool");
                 assertThat(toolCall.arguments()).containsEntry("arg", "value");
               });
+    }
+
+    @Test
+    void doesNotTransform_aToolOfTheProcessThatIsNamedLikeAnA2aTool() {
+      var agentContext = AgentContext.empty().withToolDefinitions(List.of(tool("A2A_a2a1")));
+      var toolCalls = List.of(new ToolCall("call1", "A2A_a2a1", Map.of("message", "hello")));
+
+      var result = handler.transformToolCalls(agentContext, toolCalls);
+
+      assertThat(result).isEqualTo(toolCalls);
+    }
+
+    @Test
+    void doesNotTransform_aToolOfAnotherGateway() {
+      var agentContext =
+          AgentContext.empty()
+              .withToolDefinitions(
+                  List.of(
+                      tool("A2A_a2a1")
+                          .withMetadata(
+                              new GatewayToolMetadata("otherGateway", "a2a1").toToolMetadata())));
+      var toolCalls = List.of(new ToolCall("call1", "A2A_a2a1", Map.of("message", "hello")));
+
+      var result = handler.transformToolCalls(agentContext, toolCalls);
+
+      assertThat(result).isEqualTo(toolCalls);
     }
 
     @Test

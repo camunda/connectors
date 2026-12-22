@@ -15,6 +15,7 @@ import io.camunda.client.api.command.AgentInstanceHistoryContent;
 import io.camunda.client.api.command.AgentInstanceHistoryToolCall;
 import io.camunda.client.api.search.enums.AgentInstanceHistoryRole;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
+import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
@@ -35,10 +36,12 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectConten
 import io.camunda.connector.agenticai.aiagent.model.message.content.ProviderContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ReasoningContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
-import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
@@ -75,7 +78,7 @@ class AgentInstanceHistoryMapperTest {
       OffsetDateTime.parse("2026-07-02T09:59:55Z");
 
   private final AgentInstanceHistoryMapper mapper =
-      new AgentInstanceHistoryMapper(Mockito.mock(GatewayToolHandlerRegistry.class));
+      new AgentInstanceHistoryMapper(new GatewayToolHandlerRegistryImpl(List.of()));
 
   private static AgentInstanceHistoryToolCall historyToolCall(
       String id, String name, @Nullable String elementId, Map<String, Object> arguments) {
@@ -114,7 +117,8 @@ class AgentInstanceHistoryMapperTest {
         TestDocuments.documentHandlingResolver()
             .resolve(agentContext)
             .historyView(stored.messages(), stored.agentContext(), TestDocuments.documentFactory());
-    return mapper.inputHistoryItems(historyView.getFirst(), toolCallsById, turnIngestionTimestamp);
+    return mapper.inputHistoryItems(
+        historyView.getFirst(), List.of(), toolCallsById, turnIngestionTimestamp);
   }
 
   @Test
@@ -605,7 +609,8 @@ class AgentInstanceHistoryMapperTest {
             .build();
 
     final var assistantCalls =
-        mapper.assistantToolCalls(AssistantMessage.builder().toolCalls(List.of(toolCall)).build());
+        mapper.assistantToolCalls(
+            AssistantMessage.builder().toolCalls(List.of(toolCall)).build(), List.of());
     final var items =
         inputHistoryItems(
             ToolCallResultMessage.builder().results(List.of(result)).build(),
@@ -640,12 +645,35 @@ class AgentInstanceHistoryMapperTest {
   }
 
   @Test
+  void aCallOfAGatewayToolHasTheElementIdOfTheGatewayMetadataOfItsDefinition() {
+    final var handler = Mockito.mock(GatewayToolHandler.class);
+    Mockito.when(handler.type()).thenReturn("fakeGateway");
+    final var metadataMapper =
+        new AgentInstanceHistoryMapper(new GatewayToolHandlerRegistryImpl(List.of(handler)));
+    final var definition =
+        new ToolDefinition("sandbox_exec", null, Map.of())
+            .withMetadata(new GatewayToolMetadata("fakeGateway", "sandbox1").toToolMetadata());
+
+    final var assistantCalls =
+        metadataMapper.assistantToolCalls(
+            AssistantMessage.builder()
+                .toolCalls(List.of(ToolCall.builder().id("call-1").name("sandbox_exec").build()))
+                .build(),
+            List.of(definition));
+
+    assertThat(assistantCalls)
+        .singleElement()
+        .satisfies(call -> assertThat(call.getElementId()).isEqualTo("sandbox1"));
+  }
+
+  @Test
   void aCallOfAProcessToolKeepsItsElementIdWhateverItsName() {
     final var assistantCalls =
         mapper.assistantToolCalls(
             AssistantMessage.builder()
                 .toolCalls(List.of(ToolCall.builder().id("call-1").name("acme_lookup").build()))
-                .build());
+                .build(),
+            List.of());
 
     assertThat(assistantCalls)
         .singleElement()
@@ -868,7 +896,7 @@ class AgentInstanceHistoryMapperTest {
     void assistantToolCallShowsTheArgumentsAsTheModelSentThem() {
       final var calls =
           mapper.assistantToolCalls(
-              AssistantMessage.builder().toolCalls(List.of(uploadCall)).build());
+              AssistantMessage.builder().toolCalls(List.of(uploadCall)).build(), List.of());
 
       assertThat(calls)
           .usingRecursiveComparison()
@@ -912,7 +940,8 @@ class AgentInstanceHistoryMapperTest {
               .build();
 
       final var calls =
-          mapper.assistantToolCalls(AssistantMessage.builder().toolCalls(List.of(call)).build());
+          mapper.assistantToolCalls(
+              AssistantMessage.builder().toolCalls(List.of(call)).build(), List.of());
 
       assertThat(calls)
           .usingRecursiveComparison()
@@ -941,7 +970,7 @@ class AgentInstanceHistoryMapperTest {
 
       final var calls =
           mapper.assistantToolCalls(
-              AssistantMessage.builder().toolCalls(List.of(rejected)).build());
+              AssistantMessage.builder().toolCalls(List.of(rejected)).build(), List.of());
       final var items =
           inputHistoryItems(
               ToolCallResultMessage.builder().results(List.of(result)).build(),

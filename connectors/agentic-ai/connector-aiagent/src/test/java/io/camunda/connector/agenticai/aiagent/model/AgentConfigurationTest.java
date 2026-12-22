@@ -14,6 +14,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import io.camunda.connector.agenticai.aiagent.model.request.LimitsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiApi.OpenAiCompletionsApi;
@@ -203,6 +204,29 @@ class AgentConfigurationTest {
       final var second = configuration("gpt-4o", "Be nice.", null, toolsB).fingerprint();
 
       assertThat(first).isNotEqualTo(second);
+    }
+
+    @Test
+    void gatewayMetadataOfToolsDoesNotChangeFingerprint() {
+      final var tool =
+          ToolDefinition.builder()
+              .name("MCP_files___read")
+              .description("Reads a file")
+              .inputSchema(Map.of("type", "object"))
+              .build();
+
+      final var without = configuration("gpt-4o", "Be nice.", null, List.of(tool)).fingerprint();
+      final var with =
+          configuration(
+                  "gpt-4o",
+                  "Be nice.",
+                  null,
+                  List.of(
+                      tool.withMetadata(
+                          new GatewayToolMetadata("mcpClient", "files").toToolMetadata())))
+              .fingerprint();
+
+      assertThat(with).isEqualTo(without);
     }
 
     @Test

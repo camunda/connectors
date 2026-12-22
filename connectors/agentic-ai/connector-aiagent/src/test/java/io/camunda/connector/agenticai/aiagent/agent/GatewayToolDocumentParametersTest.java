@@ -15,6 +15,7 @@ import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocume
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
@@ -192,7 +193,7 @@ class GatewayToolDocumentParametersTest {
     }
 
     @Override
-    public List<ToolDefinition> handleToolDiscoveryResults(
+    public List<DiscoveredGatewayTool> handleToolDiscoveryResults(
         AgentContext agentContext, List<ToolCallResult> toolCallResults) {
       final var upload = new LinkedHashMap<String, Object>();
       upload.put("type", "object");
@@ -204,18 +205,26 @@ class GatewayToolDocumentParametersTest {
               "folder",
               Map.of("type", "string")));
       return List.of(
-          ToolDefinition.builder()
-              .name(UPLOAD_TOOL)
-              .description("Uploads a file")
-              .inputSchema(upload)
-              .build());
+          new DiscoveredGatewayTool(
+              "files",
+              ToolDefinition.builder()
+                  .name(UPLOAD_TOOL)
+                  .description("Uploads a file")
+                  .inputSchema(upload)
+                  .build()));
     }
 
     @Override
     public List<ToolCall> transformToolCalls(AgentContext agentContext, List<ToolCall> toolCalls) {
       return toolCalls.stream()
           .map(toolCall -> {
-            if (!isGatewayManaged(toolCall.name())) {
+            final var ownedByThisGateway =
+                agentContext
+                    .toolDefinition(toolCall.name())
+                    .flatMap(ToolDefinition::gateway)
+                    .filter(gateway -> type().equals(gateway.type()))
+                    .isPresent();
+            if (!ownedByThisGateway) {
               return toolCall;
             }
             receivedCalls.add(toolCall);

@@ -13,12 +13,15 @@ import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.DeferConversation;
@@ -33,11 +36,14 @@ import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetadata;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
+import io.camunda.connector.agenticai.aiagent.model.tool.AdHocToolElement;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolOwnerNotFoundException;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.tools.schema.model.AdHocToolsSchemaResponse;
 import io.camunda.connector.api.error.ConnectorException;
@@ -48,6 +54,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -99,6 +106,17 @@ class AgentInitializerTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
   }
 
+  /** The tests of the upgrade itself are in {@link StoredToolDefinitionsUpgrade}. */
+  @BeforeEach
+  void stubTheUpgradeOfStoredToolDefinitionsAsIdentity() {
+    lenient()
+        .when(gatewayToolHandlers.withMissingGatewayMetadata(any(), any(), anyBoolean()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+    lenient().when(executionContext.jobContext()).thenReturn(jobContext);
+    lenient().when(jobContext.getProcessDefinitionKey()).thenReturn(1L);
+    lenient().when(jobContext.getProcessInstanceKey()).thenReturn(2L);
+  }
+
   @Nested
   class WithAlreadyInitializedState {
 
@@ -136,7 +154,8 @@ class AgentInitializerTest {
                 assertThat(res.toolCallResults()).isEqualTo(TOOL_CALL_RESULTS);
               });
 
-      verifyNoInteractions(toolsResolver, gatewayToolHandlers);
+      verifyNoInteractions(toolsResolver);
+      verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry();
     }
 
     @Test
@@ -245,7 +264,8 @@ class AgentInitializerTest {
                 assertThat(res.toolCallResults()).isEmpty();
               });
 
-      verifyNoInteractions(toolsResolver, gatewayToolHandlers);
+      verifyNoInteractions(toolsResolver);
+      verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry();
     }
   }
 
@@ -280,7 +300,7 @@ class AgentInitializerTest {
                 assertThat(res.toolCallResults()).isEmpty();
               });
 
-      verifyNoInteractions(gatewayToolHandlers);
+      verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry();
     }
 
     @ParameterizedTest
@@ -305,7 +325,7 @@ class AgentInitializerTest {
                 assertThat(res.toolCallResults()).isEmpty();
               });
 
-      verifyNoInteractions(gatewayToolHandlers);
+      verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry();
     }
 
     @ParameterizedTest
@@ -667,7 +687,159 @@ class AgentInitializerTest {
                 assertThat(res.toolCallResults()).isEqualTo(TOOL_CALL_RESULTS);
               });
 
-      verifyNoInteractions(toolsResolver, gatewayToolHandlers);
+      verifyNoInteractions(toolsResolver);
+      verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry();
+    }
+  }
+
+  @Nested
+  class StoredToolDefinitionsUpgrade {
+
+    private static final long ORIGINAL_PROCESS_DEFINITION_KEY = 111111111L;
+    private static final long MIGRATED_PROCESS_DEFINITION_KEY = 222222222L;
+    private static final long PROCESS_INSTANCE_KEY = 987654321L;
+
+    private final ToolDefinition storedTool =
+        new ToolDefinition("MCP_files___read", "Reads a file", Map.of("type", "object"));
+    private final ToolDefinition upgradedTool =
+        storedTool.withMetadata(new GatewayToolMetadata("mcpClient", "files").toToolMetadata());
+
+    @Test
+    void usesTheUpgradedAgentContextForTheToolUpdateOfAMigration() {
+      final var storedContext =
+          AgentContext.empty()
+              .withState(AgentState.READY)
+              .withMetadata(
+                  new AgentMetadata(
+                      ORIGINAL_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY, null, null))
+              .withToolDefinitions(List.of(storedTool));
+      final var upgradedContext = storedContext.withToolDefinitions(List.of(upgradedTool));
+      final var migratedContext = upgradedContext.withProperty("migrated", true);
+      when(executionContext.initialAgentContext()).thenReturn(storedContext);
+      when(executionContext.toolElements())
+          .thenReturn(
+              List.of(new AdHocToolElement("processTool", null, null, Map.of(), List.of())));
+      mockJobContextMetadata(MIGRATED_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY);
+      when(gatewayToolHandlers.withMissingGatewayMetadata(
+              storedContext.toolDefinitions(), Set.of("processTool"), true))
+          .thenReturn(upgradedContext.toolDefinitions());
+      when(toolsResolver.updateToolDefinitions(executionContext, upgradedContext))
+          .thenReturn(migratedContext);
+
+      final var result = agentInitializer.initializeAgent(executionContext);
+
+      assertThat(result)
+          .isInstanceOfSatisfying(
+              ReadyToConverse.class,
+              res -> {
+                assertThat(res.agentContext().toolDefinitions()).containsExactly(upgradedTool);
+                assertThat(res.agentContext().properties()).containsEntry("migrated", true);
+              });
+      final var inOrder = inOrder(gatewayToolHandlers, toolsResolver);
+      inOrder.verify(gatewayToolHandlers).withMissingGatewayMetadata(any(), any(), anyBoolean());
+      inOrder.verify(toolsResolver).updateToolDefinitions(executionContext, upgradedContext);
+    }
+
+    @Test
+    void tellsTheUpgradeWhetherTheProcessDefinitionOfTheJobIsTheStoredOne() {
+      final var storedContext =
+          AgentContext.empty()
+              .withState(AgentState.READY)
+              .withMetadata(
+                  new AgentMetadata(
+                      ORIGINAL_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY, null, null));
+      when(executionContext.initialAgentContext()).thenReturn(storedContext);
+      mockJobContextMetadata(ORIGINAL_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY);
+
+      agentInitializer.initializeAgent(executionContext);
+
+      verify(gatewayToolHandlers)
+          .withMissingGatewayMetadata(storedContext.toolDefinitions(), Set.of(), false);
+    }
+
+    @Test
+    void tellsTheUpgradeThatTheProcessDefinitionChangedWhenTheStoredContextHasNoMetadata() {
+      final var storedContext = AgentContext.empty().withState(AgentState.READY);
+      when(executionContext.initialAgentContext()).thenReturn(storedContext);
+      when(toolsResolver.updateToolDefinitions(executionContext, storedContext))
+          .thenReturn(storedContext);
+      mockJobContextMetadata(ORIGINAL_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY);
+
+      agentInitializer.initializeAgent(executionContext);
+
+      verify(gatewayToolHandlers)
+          .withMissingGatewayMetadata(storedContext.toolDefinitions(), Set.of(), true);
+    }
+
+    @Test
+    void keepsTheStoredAgentContextWhenTheUpgradeChangesNothing() {
+      final var storedContext =
+          AgentContext.empty()
+              .withState(AgentState.READY)
+              .withMetadata(
+                  new AgentMetadata(
+                      ORIGINAL_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY, null, null))
+              .withToolDefinitions(List.of(upgradedTool));
+      when(executionContext.initialAgentContext()).thenReturn(storedContext);
+      mockJobContextMetadata(ORIGINAL_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY);
+
+      final var result = agentInitializer.initializeAgent(executionContext);
+
+      assertThat(result)
+          .isInstanceOfSatisfying(
+              ReadyToConverse.class, res -> assertThat(res.agentContext()).isSameAs(storedContext));
+    }
+
+    @Test
+    void usesTheUpgradedAgentContextWhenTheToolDiscoveryCompletes() {
+      final var storedContext =
+          AgentContext.empty()
+              .withState(AgentState.TOOL_DISCOVERY)
+              .withToolDefinitions(List.of(storedTool));
+      final var upgradedContext = storedContext.withToolDefinitions(List.of(upgradedTool));
+      when(executionContext.initialAgentContext()).thenReturn(storedContext);
+      when(gatewayToolHandlers.withMissingGatewayMetadata(any(), any(), anyBoolean()))
+          .thenReturn(upgradedContext.toolDefinitions());
+      when(gatewayToolHandlers.allToolDiscoveryResultsPresent(eq(upgradedContext), any()))
+          .thenReturn(true);
+      when(gatewayToolHandlers.handleToolDiscoveryResults(eq(upgradedContext), any()))
+          .thenAnswer(args ->
+              new GatewayToolDiscoveryResult(args.getArgument(0, AgentContext.class), List.of()));
+
+      final var result = agentInitializer.initializeAgent(executionContext);
+
+      assertThat(result)
+          .isInstanceOfSatisfying(
+              ReadyToConverse.class,
+              res ->
+                  assertThat(res.agentContext().toolDefinitions()).containsExactly(upgradedTool));
+    }
+
+    @Test
+    void failsTheJobAndReadsNoToolDefinitionsWhenNoHandlerClaimsAStoredTool() {
+      final var storedContext =
+          AgentContext.empty().withState(AgentState.READY).withToolDefinitions(List.of(storedTool));
+      when(executionContext.initialAgentContext()).thenReturn(storedContext);
+      when(gatewayToolHandlers.withMissingGatewayMetadata(any(), any(), anyBoolean()))
+          .thenThrow(new GatewayToolOwnerNotFoundException("MCP_files___read"));
+
+      assertThatThrownBy(() -> agentInitializer.initializeAgent(executionContext))
+          .isInstanceOf(GatewayToolOwnerNotFoundException.class);
+
+      verifyNoInteractions(toolsResolver);
+    }
+
+    @Test
+    void doesNotUpgradeTheContextOfANewAgent() {
+      when(executionContext.jobContext()).thenReturn(jobContext);
+      when(jobContext.getProcessDefinitionKey()).thenReturn(MIGRATED_PROCESS_DEFINITION_KEY);
+      when(jobContext.getProcessInstanceKey()).thenReturn(PROCESS_INSTANCE_KEY);
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(), castToNonNull(null)));
+
+      agentInitializer.initializeAgent(executionContext);
+
+      verify(gatewayToolHandlers, never()).withMissingGatewayMetadata(any(), any(), anyBoolean());
     }
   }
 
@@ -827,6 +999,11 @@ class AgentInitializerTest {
               });
       verify(completedAtResolver).resolve(TOOL_CALL_RESULTS);
     }
+  }
+
+  private void verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry() {
+    verify(gatewayToolHandlers).withMissingGatewayMetadata(any(), any(), anyBoolean());
+    verifyNoMoreInteractions(gatewayToolHandlers);
   }
 
   private void mockJobContextMetadata(long processDefinitionKey, long processInstanceKey) {

@@ -9,8 +9,8 @@ package io.camunda.connector.agenticai.aiagent.api.tool;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
-import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * A specific gateway tool handler, implementing all the logic necessary to handle gateway tools for
@@ -23,7 +23,8 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
   String type();
 
   /**
-   * Determines whether a tool is managed by this gateway handler.
+   * Determines whether a tool is managed by this gateway handler. The agent asks only for a tool
+   * definition that it stored without gateway metadata, see {@link #handleToolDiscoveryResults}.
    *
    * @param toolName The name of the tool to check
    * @return true if this handler manages the tool definition, false otherwise
@@ -32,11 +33,37 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
 
   /**
    * Resolves the BPMN element id handling the given gateway tool from its (namespaced) tool name.
+   * The agent asks only for a tool definition that it stored without gateway metadata, see {@link
+   * #handleToolDiscoveryResults}.
    *
    * @param toolName the namespaced gateway tool name (e.g. {@code MCP_myElement___myTool})
    * @return the BPMN element id (e.g. {@code myElement})
    */
   String resolveElementId(String toolName);
+
+  /**
+   * Derives the BPMN element id from the name of a tool that this handler named, or returns empty
+   * for any other name. The default returns empty.
+   *
+   * <p>Agents started before 8.11 stored the tool definitions of a gateway without the gateway
+   * metadata. The agent calls this method only for a stored tool definition without gateway
+   * metadata that is not a tool of the process, before anything reads the tool definitions. If
+   * exactly one handler returns an element id, the agent writes the gateway metadata into the
+   * stored definition; otherwise it fails the job with an incident that names the tool. The
+   * exception is a job that runs on another process definition than the stored one: a name that no
+   * handler claims stays unchanged then, and the check of the tool definitions after a process
+   * instance migration reports it.
+   *
+   * <p>No lookup calls this method. A custom handler implements it only when agents started before
+   * 8.11 use the handler.
+   *
+   * @param toolName the name of a stored tool definition without gateway metadata
+   * @return the BPMN element id that the tool belongs to, or empty if this handler did not name the
+   *     tool
+   */
+  default Optional<String> elementIdFromToolName(String toolName) {
+    return Optional.empty();
+  }
 
   /**
    * Maps the tool call results of the gateway elements of this handler back to the tool names of
@@ -87,12 +114,17 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
   /**
    * Handles tool discovery results matching the handlesToolDiscoveryResult() predicate.
    *
+   * <p>Returns each tool with the BPMN element id that it comes from. The agent stores each tool
+   * definition with {@code metadata.gateway}, which names the {@link #type()} of this handler and
+   * the element id, and reads it to find the handler and the element of a tool. It replaces a
+   * {@code gateway} entry that a returned definition carries and keeps the other metadata.
+   *
    * <p>The input schema of each returned definition must be valid.
    *
    * <p>By default, the agent checks the arguments of each call of a returned tool against its input
    * schema before the call reaches the handler, and a handler cannot skip the check. A call that
    * breaks the schema is rejected with an error result for the model.
    */
-  List<ToolDefinition> handleToolDiscoveryResults(
+  List<DiscoveredGatewayTool> handleToolDiscoveryResults(
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
 }

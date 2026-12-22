@@ -9,16 +9,20 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
+import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
 import io.camunda.connector.agenticai.tools.schema.AdHocToolsSchemaResolver;
 import io.camunda.connector.agenticai.tools.schema.model.AdHocToolsSchemaResponse;
 import io.camunda.connector.api.error.ConnectorException;
@@ -483,8 +487,8 @@ class AgentToolsResolverTest {
           .thenReturn(new AdHocToolsSchemaResponse(newTools, List.of()));
       when(gatewayToolHandlers.resolveUpdatedGatewayToolDefinitions(any(), any()))
           .thenReturn(Map.of());
-      when(gatewayToolHandlers.isGatewayManaged("tool1")).thenReturn(false);
-      when(gatewayToolHandlers.isGatewayManaged("MCP_mcpClient___remoteTool")).thenReturn(true);
+      when(gatewayToolHandlers.isGatewayManaged(TOOL_1)).thenReturn(false);
+      when(gatewayToolHandlers.isGatewayManaged(MCP_MANAGED_TOOL)).thenReturn(true);
 
       final var result = agentToolsResolver.updateToolDefinitions(executionContext, agentContext);
 
@@ -493,6 +497,50 @@ class AgentToolsResolverTest {
       assertThat(result.toolDefinitions())
           .extracting(ToolDefinition::name)
           .containsExactly("tool1", "MCP_mcpClient___remoteTool", "tool2");
+    }
+
+    private AgentToolsResolverImpl resolverWithAFakeGateway() {
+      final var handler = mock(GatewayToolHandler.class);
+      when(handler.type()).thenReturn("fakeGateway");
+      when(handler.resolveUpdatedGatewayToolDefinitions(any(), any()))
+          .thenReturn(GatewayToolDefinitionUpdates.empty());
+      return new AgentToolsResolverImpl(
+          toolsSchemaResolver, new GatewayToolHandlerRegistryImpl(List.of(handler)));
+    }
+
+    @Test
+    void aMigrationThatKeepsAGatewayElementKeepsItsToolDefinitionsOfAnyName() {
+      final var resolver = resolverWithAFakeGateway();
+      final var gatewayTool =
+          TOOL_3.withMetadata(new GatewayToolMetadata("fakeGateway", "sandbox1").toToolMetadata());
+      final var agentContext =
+          AgentContext.empty().withToolDefinitions(List.of(TOOL_1, gatewayTool));
+      when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(TOOL_1, TOOL_2), List.of()));
+
+      final var result = resolver.updateToolDefinitions(executionContext, agentContext);
+
+      assertThat(result.toolDefinitions()).containsExactly(TOOL_1, gatewayTool, TOOL_2);
+    }
+
+    @Test
+    void aMigrationThatAddsAToolWithTheNameOfAGatewayToolFails() {
+      final var resolver = resolverWithAFakeGateway();
+      final var gatewayTool =
+          TOOL_3.withMetadata(new GatewayToolMetadata("fakeGateway", "sandbox1").toToolMetadata());
+      final var agentContext =
+          AgentContext.empty().withToolDefinitions(List.of(TOOL_1, gatewayTool));
+      when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(TOOL_1, TOOL_3), List.of()));
+
+      assertThatThrownBy(() -> resolver.updateToolDefinitions(executionContext, agentContext))
+          .isInstanceOfSatisfying(
+              ConnectorException.class,
+              e -> {
+                assertThat(e.getErrorCode())
+                    .isEqualTo(AgentErrorCodes.ERROR_CODE_TOOL_NAME_CONFLICT);
+                assertThat(e.getMessage()).contains("'tool3'");
+              });
     }
 
     @Test

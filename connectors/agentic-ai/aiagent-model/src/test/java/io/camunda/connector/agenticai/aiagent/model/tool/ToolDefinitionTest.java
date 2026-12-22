@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.aiagent.model.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
@@ -38,6 +39,66 @@ class ToolDefinitionTest {
 
     assertThat(json).contains("\"kind\":\"runtime\"");
     assertThat(objectMapper.readValue(json, ToolDefinition.class)).isEqualTo(definition);
+  }
+
+  @Test
+  void aGatewayDefinitionIsSerializedWithItsGatewayAndRoundTrips() throws Exception {
+    final var definition =
+        new ToolDefinition("MCP_files___read", null, Map.of("type", "object"))
+            .withMetadata(new GatewayToolMetadata("mcpClient", "files").toToolMetadata());
+
+    final var json = objectMapper.writeValueAsString(definition);
+    final var restored = objectMapper.readValue(json, ToolDefinition.class);
+
+    assertThat(json)
+        .isEqualTo(
+            "{\"name\":\"MCP_files___read\",\"inputSchema\":{\"type\":\"object\"},\"metadata\":{\"gateway\":{\"type\":\"mcpClient\",\"elementId\":\"files\"}}}");
+    assertThat(restored).isEqualTo(definition);
+    assertThat(restored.gateway()).contains(new GatewayToolMetadata("mcpClient", "files"));
+  }
+
+  @Test
+  void aDefinitionWithoutMetadataHasEmptyMetadataAndKeepsItsJson() throws Exception {
+    final var withoutMetadata = new ToolDefinition("lookup", null, Map.of());
+    final var withEmptyMetadata = withoutMetadata.withMetadata(Map.of());
+    final var withUnsetMetadata =
+        ToolDefinition.builder().name("lookup").inputSchema(Map.of()).build();
+
+    final var json = "{\"name\":\"lookup\",\"inputSchema\":{}}";
+    assertThat(objectMapper.writeValueAsString(withoutMetadata)).isEqualTo(json);
+    assertThat(objectMapper.writeValueAsString(withEmptyMetadata)).isEqualTo(json);
+    assertThat(objectMapper.writeValueAsString(withUnsetMetadata)).isEqualTo(json);
+    final var restored = objectMapper.readValue(json, ToolDefinition.class);
+    assertThat(restored).isEqualTo(withoutMetadata).isEqualTo(withUnsetMetadata);
+    assertThat(restored.metadata()).isEmpty();
+    assertThat(restored.gateway()).isEmpty();
+  }
+
+  @Test
+  void theGatewayMetadataIsReadBackByGateway() {
+    final var gateway = new GatewayToolMetadata("mcpClient", "files");
+    final var definition =
+        new ToolDefinition("lookup", null, Map.of()).withMetadata(gateway.toToolMetadata());
+
+    assertThat(definition.gateway()).contains(gateway);
+  }
+
+  @Test
+  void malformedGatewayMetadataFailsWithAMessageNamingTheToolAndTheField() {
+    final var notAnObject =
+        new ToolDefinition("lookup", null, Map.of()).withMetadata(Map.of("gateway", "files"));
+    final var noElementId =
+        new ToolDefinition("lookup", null, Map.of())
+            .withMetadata(Map.of("gateway", Map.of("type", "mcpClient")));
+
+    assertThatThrownBy(notAnObject::gateway)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("'lookup'")
+        .hasMessageContaining("not an object");
+    assertThatThrownBy(noElementId::gateway)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("'lookup'")
+        .hasMessageContaining("'elementId'");
   }
 
   @Test

@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentIdCollisionException;
 import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolOwnerNotFoundException;
 
 public interface AgentErrorCodes {
   String ERROR_CODE_NO_USER_MESSAGE_CONTENT = "NO_USER_MESSAGE_CONTENT";
@@ -25,7 +26,8 @@ public interface AgentErrorCodes {
       "MIGRATION_GATEWAY_TOOL_DEFINITIONS_CHANGED";
   String ERROR_CODE_AGENT_INSTANCE_CREATION_FAILED = "AGENT_INSTANCE_CREATION_FAILED";
   String ERROR_CODE_AGENT_INSTANCE_UPDATE_FAILED = "AGENT_INSTANCE_UPDATE_FAILED";
-  String ERROR_CODE_RUNTIME_TOOL_NAME_CONFLICT = "RUNTIME_TOOL_NAME_CONFLICT";
+  String ERROR_CODE_TOOL_NAME_CONFLICT = "TOOL_NAME_CONFLICT";
+  String ERROR_CODE_GATEWAY_TOOL_OWNER_NOT_FOUND = GatewayToolOwnerNotFoundException.ERROR_CODE;
   String ERROR_CODE_DOCUMENT_ID_COLLISION = AgentDocumentIdCollisionException.ERROR_CODE;
   String ERROR_CODE_UNSUPPORTED_DOCUMENT_REFERENCE =
       UnsupportedDocumentReferenceException.ERROR_CODE;

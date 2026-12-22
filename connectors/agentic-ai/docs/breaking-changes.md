@@ -26,7 +26,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [MCP gateway tool property](#mcp-gateway-tool-property) | Runtimes that disable the MCP Client connectors as AI Agent tools |
 | [Server URL validation](#server-url-validation) | MCP and A2A server URLs that are not HTTP or HTTPS URLs |
 | [Turn input composer and response handler](#turn-input-composer-and-response-handler) | Custom `AgentConversationTurnInputComposer` and `AgentResponseHandler` |
-| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that implements or calls `extractDocuments`, code that uses `ContentTreeDocumentWalker`, a custom `ToolCallResultDocumentExtractor` bean, and instances without the `documents` feature that receive MCP and A2A documents |
+| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that implements or calls `extractDocuments` or `handleToolDiscoveryResults`, code that uses `ContentTreeDocumentWalker`, a custom `ToolCallResultDocumentExtractor` bean, and instances without the `documents` feature that receive MCP and A2A documents |
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
 | [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers or the AI Agent connector functions |
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
@@ -269,6 +269,30 @@ Migration: remove `extractDocuments` from a custom handler and set the documents
 keeps `documents` returning the documents that `mark` finds, in the same order. A handler whose typed content holds a
 `Document` needs no extra code for an instance with the feature, as long as Jackson can serialize the content.
 
+The registry has no name-based fallback anymore. The owner of a tool is the `metadata.gateway` of its stored
+`ToolDefinition` now ([ADR 032](adr/032-gateway-tool-ownership-in-tool-definition-metadata.md)), and every lookup reads
+only that metadata. A tool definition without it is a tool of the process, whatever its name. No lookup calls
+`GatewayToolHandler.isGatewayManaged(String)` or `GatewayToolHandler.resolveElementId(String)`.
+
+Migration:
+
+- `GatewayToolHandler.handleToolDiscoveryResults` returns `List<DiscoveredGatewayTool>` instead of
+  `List<ToolDefinition>`. Return each tool with the BPMN element id that it comes from and a `ToolDefinition` without
+  gateway metadata. The agent writes `metadata.gateway` with the `type()` of the handler and the element id into the
+  stored definition, and replaces a `gateway` entry that the definition carries. Other metadata stays.
+- Find the owner of a tool call in `transformToolCalls` with the `metadata.gateway` of the tool definition in the agent
+  context (`AgentContext.toolDefinition(name)`), not with the name.
+- A new default method, `elementIdFromToolName(String)`, returns empty. Implement it only if agents that were started
+  before 8.11 use the handler: it returns the element ID that the handler's tool name carries, or empty when the name is
+  not one of its names. The agent calls it once per stored tool definition without metadata, when it loads the stored
+  agent context, and writes the result into the metadata. No lookup calls it. The agent context stays unchanged otherwise: no schema version
+  change and no stored marker.
+- A stored tool definition without metadata whose name is not the element ID of a tool of the process, and that no
+  handler claims or that more than one handler claims, raises the incident `GATEWAY_TOOL_OWNER_NOT_FOUND`. Restore the
+  tool element in the process, or implement `elementIdFromToolName` in the custom handler that provided the tool.
+  On a job after a process instance migration, a name that no handler claims is left to the migration check, which
+  reports `MIGRATION_MISSING_TOOLS` as before.
+
 ### Agent instance client and mappers
 
 - `AgentInstanceClient.applyTurnStart` takes the history view of the input messages of the turn, a `List<Message>`,
@@ -278,12 +302,15 @@ keeps `documents` returning the documents that `mark` finds, in the same order. 
   document setting and renders no document.
 - `AgentInstanceClient.applyToolCallResults` takes the history view of the results, a `List<ToolCallResultContent>`,
   instead of `List<ToolCallResult>`, rendered the same way.
-- `AgentInstanceToolMapper` and `AgentInstanceHistoryMapper` keep their API. A runtime tool, decided by
-  `ToolDefinition.kind()`, and a local tool call and its result, decided by `ToolCall.isLocal()` (a runtime tool call or
-  a rejected call), are reported without an element id.
-  `AgentInstanceHistoryMapper.inputHistoryItems` maps the history view of a message.
+- `AgentInstanceClient.applyTurnCompletion` and `applyToolCallResults` take the `AgentConfiguration` right after the
+  execution context. Its tool definitions name the BPMN element of each call.
+- `AgentInstanceHistoryMapper.inputHistoryItems` and `assistantToolCalls` take the tool definitions of the agent, for
+  the same reason; `inputHistoryItems` maps the history view of a message. `AgentInstanceToolMapper` keeps its API.
+  A runtime tool, decided by `ToolDefinition.kind()`, and a local tool call and its result, decided by
+  `ToolCall.isLocal()` (a runtime tool call or a rejected call), are reported without an element id.
 
-Migration: if you implement or decorate `AgentInstanceClient.applyTurnStart` or `applyToolCallResults`, write the
+Migration: if you implement or decorate `AgentInstanceClient.applyTurnCompletion` or `applyToolCallResults`, take the
+`AgentConfiguration` too. If you implement or decorate `applyTurnStart` or `applyToolCallResults`, write the
 history view you get; to build one yourself, call `DocumentHandling.historyView` with the messages, or convert a
 `ToolCallResult` with `ToolCallResultContent.from(result)` for an agent instance that does not track its documents. Most
 extensions should keep `CamundaAgentInstanceClient` and the mappers and decorate them instead.
@@ -341,12 +368,15 @@ builder.
 - Agent instances created by a v2 connector from 8.11 on have the `runtimeTools` feature. Those with the
   `documents` feature are also offered the built-in runtime tools `c8__load_document` and
   `c8__return_document`, which the agent runs itself. An
-  agent job fails with the error code `RUNTIME_TOOL_NAME_CONFLICT` when a tool of the process has the name of an
-  enabled runtime tool; a runtime tool that is not enabled reserves no name. Give the runtime tools of your own runtime
+  agent job fails with the error code `TOOL_NAME_CONFLICT` when two of its tools have the same name, for example a tool
+  of the process and an enabled runtime tool; a runtime tool that is not enabled reserves no name. The same check runs
+  when a process instance migration merges the tools. Give the runtime tools of your own runtime
   a name with a prefix of your own. The prefix `c8__` is for the tools the connector ships; no prefix is checked or
   reserved, only the exact name. Agent instances without the `documents` feature are offered neither built-in
   tool, so the two names stay free in their processes. Agent instances created before, and new instances of the
-  deprecated v1 connectors, keep their behavior: they are offered no runtime tool and no name is checked.
+  deprecated v1 connectors, keep their behavior: they are offered no runtime tool, so no runtime tool name conflicts.
+  An agent instance whose stored tools already had a duplicate name, for example a process element named like an MCP
+  tool, now fails with this code. Such a state already misrouted calls before.
 - Behavior change for every agent instance, with or without the `runtimeTools` feature, in both flavors: every tool call
   is matched against the tools offered in the job. A call of a tool name that is not offered, for example a name the model
   invented, no longer reaches the process. The agent rejects it once, when the model response arrives, and adds the tool
@@ -422,13 +452,15 @@ property does not turn it off.
 - `AgentToolsResolver.loadAdHocToolsSchema` takes only the `AgentExecutionContext`; the `AgentContext` argument is
   removed. Migration: drop the argument.
 - New record components, so a canonical constructor call or a record deconstruction pattern no longer compiles. Use the
-  builder, or for `ToolCall` the constructors with three or four arguments and for `ToolDefinition` the constructor with
-  three arguments: `AgentContext` (`documents`, the `AgentDocuments`, `features`, a list, and, as its last component,
+  builder, or for `ToolCall` the constructors with three or four arguments and for `ToolDefinition` the constructors with
+  three or four arguments: `AgentContext` (`documents`, the `AgentDocuments`, `features`, a list, and, as its last component,
   `responseDocuments`, a list of selections with a `key`), `AgentResponse` and `AgentSubProcessResponse` (`responseDocuments`, a map by key; the order of its
   entries is not specified), `ToolCall` (`kind`, a `ToolKind`: `PROCESS` or `RUNTIME`, `PROCESS`
   by default, and `rejection`, an optional error text, none by default; the canonical constructor has the six components
   `id`, `name`, `arguments`, `metadata`, `kind` and `rejection`) and `ToolDefinition` (`kind`, `PROCESS` by default; a
-  runtime tool declares `RUNTIME`, for example with `ToolDefinition.runtime(...)`). The agent sets the kind and the
+  runtime tool declares `RUNTIME`, for example with `ToolDefinition.runtime(...)`; and, as its last component,
+  `metadata`, a map that is `null` for a tool of the process and for a runtime tool, and holds the `gateway` of a tool
+  that a gateway tool handler defines). The agent sets the kind and the
   rejection of the tool calls of an assistant message once, when it receives the message. A chat model can set the
   rejection of a call before, for arguments that are not a JSON object, and the agent keeps it for an offered tool. `ToolCall.resultSource()`
   (`PROCESS`, `RUNTIME` or `REJECTED`) and `ToolCall.isLocal()` derive who produces the tool call result; neither is

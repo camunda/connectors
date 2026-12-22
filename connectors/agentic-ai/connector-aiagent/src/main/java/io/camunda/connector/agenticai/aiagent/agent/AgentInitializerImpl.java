@@ -16,6 +16,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetadata;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
+import io.camunda.connector.agenticai.aiagent.model.tool.AdHocToolElement;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
@@ -23,6 +24,7 @@ import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.api.outbound.JobContext;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.CollectionUtils;
@@ -54,6 +56,8 @@ public class AgentInitializerImpl implements AgentInitializer {
   public AgentInitializationResult initializeAgent(AgentExecutionContext executionContext) {
     AgentContext agentContext =
         Optional.ofNullable(executionContext.initialAgentContext())
+            .map(storedAgentContext ->
+                upgradeStoredAgentContext(executionContext, storedAgentContext))
             .orElseGet(() -> createAgentContext(executionContext));
 
     List<ToolCallResult> initialToolCallResults =
@@ -69,6 +73,33 @@ public class AgentInitializerImpl implements AgentInitializer {
       case TOOL_DISCOVERY -> completeToolDiscovery(agentContext, initialToolCallResults);
       default -> resumeReadyAgent(executionContext, agentContext, initialToolCallResults);
     };
+  }
+
+  /**
+   * Gives the stored tool definitions of an agent started before 8.11 their gateway metadata. It
+   * runs on every job before anything else reads the tool definitions, and changes nothing for an
+   * agent context that has no such definition.
+   *
+   * <p>It is not a step of the schema migration of the stored state ({@code
+   * AgentContextSchemaMigration}): that migration changes the shape of the stored JSON while it is
+   * deserialized, and this upgrade needs the gateway handlers and the process tools of the job,
+   * which exist only when the job runs.
+   */
+  private AgentContext upgradeStoredAgentContext(
+      AgentExecutionContext executionContext, AgentContext storedAgentContext) {
+    final var processToolElementIds =
+        executionContext.toolElements().stream()
+            .map(AdHocToolElement::elementId)
+            .collect(Collectors.toSet());
+    final var storedToolDefinitions = storedAgentContext.toolDefinitions();
+    final var toolDefinitions =
+        gatewayToolHandlers.withMissingGatewayMetadata(
+            storedToolDefinitions,
+            processToolElementIds,
+            isProcessDefinitionChanged(executionContext, storedAgentContext));
+    return toolDefinitions.equals(storedToolDefinitions)
+        ? storedAgentContext
+        : storedAgentContext.withToolDefinitions(toolDefinitions);
   }
 
   /**
@@ -120,8 +151,7 @@ public class AgentInitializerImpl implements AgentInitializer {
 
     final var agentMetadata = agentContext.metadata();
     final var executionMetadata = AgentMetadata.of(executionContext.jobContext());
-    if (agentMetadata == null
-        || !executionMetadata.processDefinitionKey().equals(agentMetadata.processDefinitionKey())) {
+    if (isProcessDefinitionChanged(executionContext, agentContext)) {
       final var updatedMetadata =
           agentMetadata == null
               ? executionMetadata
@@ -133,6 +163,19 @@ public class AgentInitializerImpl implements AgentInitializer {
     }
 
     return new ReadyToConverse(agentContext, initialToolCallResults);
+  }
+
+  /**
+   * Whether the job runs on another process definition than the one that the agent context was
+   * stored for, for example after a process instance migration.
+   */
+  private boolean isProcessDefinitionChanged(
+      AgentExecutionContext executionContext, AgentContext agentContext) {
+    final var agentMetadata = agentContext.metadata();
+    return agentMetadata == null
+        || !AgentMetadata.of(executionContext.jobContext())
+            .processDefinitionKey()
+            .equals(agentMetadata.processDefinitionKey());
   }
 
   private AgentInitializationResult beginToolDiscovery(

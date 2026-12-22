@@ -11,12 +11,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.builtin.ReturnDocumentTool;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class AgentInstanceToolMapperTest {
@@ -24,20 +26,17 @@ class AgentInstanceToolMapperTest {
   private static final ToolDefinition RUNTIME_TOOL =
       ToolDefinition.runtime("acme_lookup", "Looks up a customer", Map.of("type", "object"));
 
-  private final GatewayToolHandlerRegistry gatewayToolHandlers =
-      mock(GatewayToolHandlerRegistry.class);
-  private final AgentInstanceToolMapper mapper = new AgentInstanceToolMapper(gatewayToolHandlers);
+  private final AgentInstanceToolMapper mapper =
+      new AgentInstanceToolMapper(new GatewayToolHandlerRegistryImpl(List.of()));
 
   @Test
   void adHocToolFallsBackToItsNameAsElementId() {
-    when(gatewayToolHandlers.resolveElementId("getWeather")).thenReturn(Optional.empty());
     final var tool =
         ToolDefinition.builder()
             .name("getWeather")
             .description("Get the weather forecast")
             .inputSchema(Map.of("type", "object"))
             .build();
-
     final var mapped = mapper.mapTools(List.of(tool));
 
     assertThat(mapped)
@@ -51,7 +50,10 @@ class AgentInstanceToolMapperTest {
 
   @Test
   void runtimeToolHasNoElementIdAndIsNotLookedUpInTheGatewayRegistry() {
-    final var mapped = mapper.mapTools(List.of(RUNTIME_TOOL));
+    final var gatewayToolHandlers = mock(GatewayToolHandlerRegistry.class);
+
+    final var mapped =
+        new AgentInstanceToolMapper(gatewayToolHandlers).mapTools(List.of(RUNTIME_TOOL));
 
     assertThat(mapped)
         .singleElement()
@@ -76,16 +78,17 @@ class AgentInstanceToolMapperTest {
   }
 
   @Test
-  void gatewayToolResolvesElementIdFromTheRegistry() {
-    when(gatewayToolHandlers.resolveElementId("MCP_McpTest___greet"))
-        .thenReturn(Optional.of("McpTest"));
+  void toolWithoutMetadataIsAToolOfTheProcessWhateverItsName() {
+    final var handler = mock(GatewayToolHandler.class);
+    when(handler.type()).thenReturn("fakeGateway");
+    final var mapper =
+        new AgentInstanceToolMapper(new GatewayToolHandlerRegistryImpl(List.of(handler)));
     final var tool =
         ToolDefinition.builder()
             .name("MCP_McpTest___greet")
             .description("Greet someone")
             .inputSchema(Map.of("type", "object"))
             .build();
-
     final var mapped = mapper.mapTools(List.of(tool));
 
     assertThat(mapped)
@@ -93,7 +96,25 @@ class AgentInstanceToolMapperTest {
         .satisfies(agentTool -> {
           assertThat(agentTool.getName()).isEqualTo("MCP_McpTest___greet");
           assertThat(agentTool.getDescription()).isEqualTo("Greet someone");
-          assertThat(agentTool.getElementId()).isEqualTo("McpTest");
+          assertThat(agentTool.getElementId()).isEqualTo("MCP_McpTest___greet");
         });
+  }
+
+  @Test
+  void gatewayToolOfAnyNameResolvesItsElementIdFromItsMetadata() {
+    final var handler = mock(GatewayToolHandler.class);
+    when(handler.type()).thenReturn("fakeGateway");
+    final var metadataMapper =
+        new AgentInstanceToolMapper(new GatewayToolHandlerRegistryImpl(List.of(handler)));
+    final var tool =
+        new ToolDefinition("sandbox_exec", "Runs code", Map.of("type", "object"))
+            .withMetadata(
+                new GatewayToolMetadata("fakeGateway", "sandboxElement").toToolMetadata());
+
+    final var mapped = metadataMapper.mapTools(List.of(tool));
+
+    assertThat(mapped)
+        .singleElement()
+        .satisfies(agentTool -> assertThat(agentTool.getElementId()).isEqualTo("sandboxElement"));
   }
 }
