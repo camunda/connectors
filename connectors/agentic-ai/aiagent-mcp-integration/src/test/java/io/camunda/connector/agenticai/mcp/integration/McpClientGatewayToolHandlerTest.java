@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
@@ -29,6 +30,7 @@ import io.camunda.connector.api.error.ConnectorException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
@@ -90,7 +92,10 @@ class McpClientGatewayToolHandlerTest {
     private AgentContext upgradedContext() {
       final var elementId = handler.elementIdOfLegacyToolName(storedTool.name()).orElseThrow();
       return AgentContext.empty()
-          .withToolDefinitions(List.of(storedTool.withGateway(handler.type(), elementId)))
+          .withToolDefinitions(
+              List.of(
+                  storedTool.withMetadata(
+                      new GatewayToolMetadata(handler.type(), elementId).toToolMetadata())))
           .withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1"));
     }
 
@@ -349,6 +354,7 @@ class McpClientGatewayToolHandlerTest {
 
       assertThat(result).hasSize(2);
       assertThat(result)
+          .extracting(DiscoveredGatewayTool::definition)
           .satisfiesExactly(
               toolDefinition -> {
                 assertThat(toolDefinition.name()).isEqualTo("MCP_mcp1___tool1");
@@ -361,7 +367,7 @@ class McpClientGatewayToolHandlerTest {
     }
 
     @Test
-    void writesTheGatewayMetadataIntoEachToolDefinition() {
+    void returnsTheElementIdOfEachToolAndNoGatewayMetadata() {
       var agentContext = AgentContext.empty();
       var mcpListToolsResult =
           new McpClientListToolsResult(
@@ -375,10 +381,11 @@ class McpClientGatewayToolHandlerTest {
       var result = handler.handleToolDiscoveryResults(agentContext, toolDiscoveryResults);
 
       assertThat(result)
-          .extracting(toolDefinition -> toolDefinition.gateway().orElseThrow())
-          .containsExactly(
-              new GatewayToolMetadata("mcpClient", "mcp1"),
-              new GatewayToolMetadata("mcpClient", "mcp1"));
+          .extracting(DiscoveredGatewayTool::elementId)
+          .containsExactly("mcp1", "mcp1");
+      assertThat(result)
+          .extracting(tool -> tool.definition().gateway())
+          .containsOnly(Optional.empty());
     }
 
     @Test
@@ -397,6 +404,7 @@ class McpClientGatewayToolHandlerTest {
 
       assertThat(result).hasSize(2);
       assertThat(result)
+          .extracting(DiscoveredGatewayTool::definition)
           .satisfiesExactly(
               toolDefinition -> assertThat(toolDefinition.name()).isEqualTo("MCP_mcp1___tool1"),
               toolDefinition -> assertThat(toolDefinition.name()).isEqualTo("MCP_mcp2___tool2"));
@@ -425,7 +433,9 @@ class McpClientGatewayToolHandlerTest {
           AgentContext.empty()
               .withToolDefinitions(
                   List.of(
-                      tool("MCP_mcp1___tool1").withGateway("mcpClient", "mcp1"),
+                      tool("MCP_mcp1___tool1")
+                          .withMetadata(
+                              new GatewayToolMetadata("mcpClient", "mcp1").toToolMetadata()),
                       tool("regular_tool")));
       var toolCalls =
           List.of(
@@ -481,7 +491,10 @@ class McpClientGatewayToolHandlerTest {
       var agentContext =
           AgentContext.empty()
               .withToolDefinitions(
-                  List.of(tool("MCP_mcp1___tool1").withGateway("otherGateway", "mcp1")));
+                  List.of(
+                      tool("MCP_mcp1___tool1")
+                          .withMetadata(
+                              new GatewayToolMetadata("otherGateway", "mcp1").toToolMetadata())));
       var toolCalls = List.of(new ToolCall("call1", "MCP_mcp1___tool1", Map.of("arg1", "value1")));
 
       var result = handler.transformToolCalls(agentContext, toolCalls);

@@ -14,6 +14,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import io.camunda.connector.agenticai.aiagent.model.request.LimitsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiApi.OpenAiCompletionsApi;
@@ -216,7 +217,13 @@ class AgentConfigurationTest {
 
       final var without = configuration("gpt-4o", "Be nice.", null, List.of(tool)).fingerprint();
       final var with =
-          configuration("gpt-4o", "Be nice.", null, List.of(tool.withGateway("mcpClient", "files")))
+          configuration(
+                  "gpt-4o",
+                  "Be nice.",
+                  null,
+                  List.of(
+                      tool.withMetadata(
+                          new GatewayToolMetadata("mcpClient", "files").toToolMetadata())))
               .fingerprint();
 
       assertThat(with).isEqualTo(without);

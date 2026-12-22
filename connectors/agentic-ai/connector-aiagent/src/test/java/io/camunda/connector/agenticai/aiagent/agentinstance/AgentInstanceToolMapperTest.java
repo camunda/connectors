@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
@@ -107,7 +108,8 @@ class AgentInstanceToolMapperTest {
         new AgentInstanceToolMapper(new GatewayToolHandlerRegistryImpl(List.of(handler)));
     final var tool =
         new ToolDefinition("sandbox_exec", "Runs code", Map.of("type", "object"))
-            .withGateway("fakeGateway", "sandboxElement");
+            .withMetadata(
+                new GatewayToolMetadata("fakeGateway", "sandboxElement").toToolMetadata());
 
     final var mapped = metadataMapper.mapTools(List.of(tool));
 

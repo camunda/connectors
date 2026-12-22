@@ -38,6 +38,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentMetadata;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.tool.AdHocToolElement;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -700,7 +701,8 @@ class AgentInitializerTest {
 
     private final ToolDefinition legacyTool =
         new ToolDefinition("MCP_files___read", "Reads a file", Map.of("type", "object"));
-    private final ToolDefinition upgradedTool = legacyTool.withGateway("mcpClient", "files");
+    private final ToolDefinition upgradedTool =
+        legacyTool.withMetadata(new GatewayToolMetadata("mcpClient", "files").toToolMetadata());
 
     @Test
     void usesTheUpgradedAgentContextForTheToolUpdateOfAMigration() {

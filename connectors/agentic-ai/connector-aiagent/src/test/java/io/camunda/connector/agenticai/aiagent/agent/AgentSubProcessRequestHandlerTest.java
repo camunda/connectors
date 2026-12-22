@@ -90,6 +90,7 @@ import io.camunda.connector.agenticai.aiagent.model.request.EventHandlingConfigu
 import io.camunda.connector.agenticai.aiagent.model.request.LimitsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -1645,7 +1646,7 @@ class AgentSubProcessRequestHandlerTest {
             .description("A tool of a gateway")
             .inputSchema(Map.of())
             .build()
-            .withGateway("fakeGateway", "sandbox1");
+            .withMetadata(new GatewayToolMetadata("fakeGateway", "sandbox1").toToolMetadata());
     final var conflicting =
         INITIAL_AGENT_CONTEXT.withToolDefinitions(
             Stream.concat(

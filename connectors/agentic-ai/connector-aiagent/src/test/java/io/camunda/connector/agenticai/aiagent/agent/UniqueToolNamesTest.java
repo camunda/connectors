@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
@@ -27,7 +28,9 @@ class UniqueToolNamesTest {
             UniqueToolNames.requireUnique(
                 List.of(
                     tool("lookup"),
-                    tool("MCP_files___read").withGateway("mcpClient", "files"),
+                    tool("MCP_files___read")
+                        .withMetadata(
+                            new GatewayToolMetadata("mcpClient", "files").toToolMetadata()),
                     ToolDefinition.runtime("acme_lookup", null, Map.of()))))
         .doesNotThrowAnyException();
   }
@@ -37,7 +40,10 @@ class UniqueToolNamesTest {
     assertThatThrownBy(() ->
             UniqueToolNames.requireUnique(
                 List.of(
-                    tool("sandbox_exec").withGateway("sandbox", "sandbox1"), tool("sandbox_exec"))))
+                    tool("sandbox_exec")
+                        .withMetadata(
+                            new GatewayToolMetadata("sandbox", "sandbox1").toToolMetadata()),
+                    tool("sandbox_exec"))))
         .isInstanceOfSatisfying(
             ConnectorException.class,
             e -> {

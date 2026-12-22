@@ -55,9 +55,10 @@ extensionProperties = {
 `GatewayToolHandler` is the core interface that each gateway type implements:
 
 - `GatewayToolHandler#type` names the gateway type (for example `mcpClient` or `a2aClient`).
-  Every definition that `GatewayToolHandler#handleToolDiscoveryResults` returns names its gateway in the tool
-  definition metadata: `ToolDefinition#withGateway` writes `metadata.gateway` with the gateway type and the BPMN
-  element id, and `ToolDefinition#gateway` reads it. The registry resolves the handler and the element of a tool from
+  `GatewayToolHandler#handleToolDiscoveryResults` returns each discovered tool as a `DiscoveredGatewayTool` with the
+  BPMN element id that it comes from. The registry stores each definition with `metadata.gateway`, the type of the
+  handler and the element id (`GatewayToolMetadata#toToolMetadata`), so a handler cannot forget it or name another
+  type, and `ToolDefinition#gateway` reads it. The registry resolves the handler and the element of a tool from
   that metadata only: a tool name says nothing about its owner, and a tool of the process that is named like a gateway
   tool stays a tool of the process. A handler also finds its own calls in `GatewayToolCallTransformer#transformToolCalls`
   with the metadata of `AgentContext#toolDefinition`. No lookup calls `GatewayToolHandler#isGatewayManaged` or
@@ -75,7 +76,7 @@ extensionProperties = {
 - Discovery: `GatewayToolHandler#initiateToolDiscovery` returns a `GatewayToolDiscoveryInitiationResult` with the
   updated `AgentContext` and the discovery tool calls,
   `GatewayToolHandler#allToolDiscoveryResultsPresent` and `GatewayToolHandler#handlesToolDiscoveryResult`
-  match the results, and `GatewayToolHandler#handleToolDiscoveryResults` turns them into tool definitions.
+  match the results, and `GatewayToolHandler#handleToolDiscoveryResults` turns them into discovered tools.
 - Migration: `GatewayToolHandler#resolveUpdatedGatewayToolDefinitions` compares the gateway tool definitions
   with the ones stored on the agent context.
 - Documents: a handler extracts no documents. The agent finds every `Document` in the
@@ -103,7 +104,8 @@ itself when no gateway manages the tool.
   8.11, from the one handler that claims the tool name; no other operation asks a handler by tool name
 - **Discovery initiation**: Iterates all handlers, collects discovery tool calls, merges agent context updates
 - **Discovery result check**: All handlers must report all results present
-- **Discovery result processing**: Groups results by handler type, merges discovered tool definitions into agent context
+- **Discovery result processing**: Groups results by handler type, writes the gateway metadata of the handler into each
+  discovered tool definition and merges the definitions into the agent context
 - **Tool call transformation**: Chains through all handlers (each transforms its own tool calls, passes others through)
 - **Tool call result transformation**: Same chaining for results, then fills the `completedAt` and the `properties`
   that the handlers left out from the input result, and fills a missing `elementId`

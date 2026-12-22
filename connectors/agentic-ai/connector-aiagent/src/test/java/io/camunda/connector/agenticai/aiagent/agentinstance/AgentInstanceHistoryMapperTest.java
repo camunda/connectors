@@ -36,6 +36,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectConten
 import io.camunda.connector.agenticai.aiagent.model.message.content.ProviderContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ReasoningContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -650,7 +651,8 @@ class AgentInstanceHistoryMapperTest {
     final var metadataMapper =
         new AgentInstanceHistoryMapper(new GatewayToolHandlerRegistryImpl(List.of(handler)));
     final var definition =
-        new ToolDefinition("sandbox_exec", null, Map.of()).withGateway("fakeGateway", "sandbox1");
+        new ToolDefinition("sandbox_exec", null, Map.of())
+            .withMetadata(new GatewayToolMetadata("fakeGateway", "sandbox1").toToolMetadata());
 
     final var assistantCalls =
         metadataMapper.assistantToolCalls(

@@ -19,6 +19,7 @@ package io.camunda.connector.e2e.agenticai.aiagent;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.io.IOException;
 import java.util.List;
@@ -85,7 +86,7 @@ public interface AgentToolSpecifications {
                 "required",
                 required))
         .build()
-        .withGateway("mcpClient", gatewayElementId);
+        .withMetadata(new GatewayToolMetadata("mcpClient", gatewayElementId).toToolMetadata());
   }
 
   private static ToolDefinition mcpEchoMetaTool(String gatewayElementId) {
@@ -137,7 +138,7 @@ public interface AgentToolSpecifications {
   /** The tools as the model receives them: without the metadata of their definitions. */
   List<ToolDefinition> EXPECTED_MCP_TOOL_SPECIFICATIONS =
       EXPECTED_MCP_STORED_TOOL_DEFINITIONS.stream()
-          .map(toolDefinition -> toolDefinition.withMetadata(null))
+          .map(toolDefinition -> toolDefinition.withMetadata(Map.of()))
           .toList();
 
   // ── A2A tools ───────────────────────────────────────────────────────────────

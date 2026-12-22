@@ -66,8 +66,9 @@ Simpler than MCP because there's only one "tool" per A2A element (the agent itse
      name: "A2A_<elementId>"
      description: serialized agent card JSON (the LLM reads agent capabilities from this)
      inputSchema: fixed schema from a2a/tool-input-schema.json
-     metadata: metadata.gateway = {type: "a2aClient", elementId: <elementId>}
-9. Tools merged into agentContext.toolDefinitions
+     returned as a DiscoveredGatewayTool with the elementId
+9. The registry writes metadata.gateway = {type: "a2aClient", elementId: <elementId>} into the tool and merges
+   it into agentContext.toolDefinitions
 10. State → READY
 ```
 

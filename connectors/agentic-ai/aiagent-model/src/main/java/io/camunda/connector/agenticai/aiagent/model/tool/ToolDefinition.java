@@ -13,7 +13,6 @@ import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.common.annotation.AgenticAiRecord;
 import io.soabase.recordbuilder.core.RecordBuilder;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -44,27 +43,27 @@ public record ToolDefinition(
     @JsonInclude(value = JsonInclude.Include.CUSTOM, valueFilter = ProcessKindFilter.class)
         @RecordBuilder.Initializer("DEFAULT_KIND")
         ToolKind kind,
-    @JsonInclude(JsonInclude.Include.NON_EMPTY) @Nullable Map<String, Object> metadata)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, Object> metadata)
     implements ToolDefinitionBuilder.With {
 
   public static final ToolKind DEFAULT_KIND = ToolKind.PROCESS;
 
-  private static final String GATEWAY_METADATA_KEY = "gateway";
+  static final String GATEWAY_METADATA_KEY = "gateway";
 
   public ToolDefinition {
-    if (metadata != null && metadata.isEmpty()) {
-      metadata = null;
+    if (metadata == null) {
+      metadata = Map.of();
     }
   }
 
   public ToolDefinition(
       String name, @Nullable String description, Map<String, Object> inputSchema) {
-    this(name, description, inputSchema, DEFAULT_KIND, null);
+    this(name, description, inputSchema, DEFAULT_KIND, Map.of());
   }
 
   public ToolDefinition(
       String name, @Nullable String description, Map<String, Object> inputSchema, ToolKind kind) {
-    this(name, description, inputSchema, kind, null);
+    this(name, description, inputSchema, kind, Map.of());
   }
 
   public static ToolDefinition runtime(
@@ -79,7 +78,7 @@ public record ToolDefinition(
    */
   @JsonIgnore
   public Optional<GatewayToolMetadata> gateway() {
-    if (metadata == null || !metadata.containsKey(GATEWAY_METADATA_KEY)) {
+    if (!metadata.containsKey(GATEWAY_METADATA_KEY)) {
       return Optional.empty();
     }
     if (!(metadata.get(GATEWAY_METADATA_KEY) instanceof Map<?, ?> gateway)) {
@@ -99,17 +98,6 @@ public record ToolDefinition(
   private IllegalStateException malformedGateway(String reason) {
     return new IllegalStateException(
         "The gateway metadata of the tool '%s' is malformed: %s".formatted(name, reason));
-  }
-
-  /** The definition of a tool that the gateway handler of {@code type} defines for an element. */
-  public ToolDefinition withGateway(String type, String elementId) {
-    final var gateway = new LinkedHashMap<String, Object>();
-    gateway.put("type", type);
-    gateway.put("elementId", elementId);
-    final var updated =
-        metadata == null ? new LinkedHashMap<String, Object>() : new LinkedHashMap<>(metadata);
-    updated.put(GATEWAY_METADATA_KEY, gateway);
-    return withMetadata(updated);
   }
 
   /** The parameters of the input schema that carry a document, in schema order. */

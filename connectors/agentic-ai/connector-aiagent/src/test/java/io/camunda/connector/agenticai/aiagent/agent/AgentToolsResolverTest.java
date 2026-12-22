@@ -19,6 +19,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
@@ -510,7 +511,8 @@ class AgentToolsResolverTest {
     @Test
     void aMigrationThatKeepsAGatewayElementKeepsItsToolDefinitionsOfAnyName() {
       final var resolver = resolverWithAFakeGateway();
-      final var gatewayTool = TOOL_3.withGateway("fakeGateway", "sandbox1");
+      final var gatewayTool =
+          TOOL_3.withMetadata(new GatewayToolMetadata("fakeGateway", "sandbox1").toToolMetadata());
       final var agentContext =
           AgentContext.empty().withToolDefinitions(List.of(TOOL_1, gatewayTool));
       when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))
@@ -524,7 +526,8 @@ class AgentToolsResolverTest {
     @Test
     void aMigrationThatAddsAToolWithTheNameOfAGatewayToolFails() {
       final var resolver = resolverWithAFakeGateway();
-      final var gatewayTool = TOOL_3.withGateway("fakeGateway", "sandbox1");
+      final var gatewayTool =
+          TOOL_3.withMetadata(new GatewayToolMetadata("fakeGateway", "sandbox1").toToolMetadata());
       final var agentContext =
           AgentContext.empty().withToolDefinitions(List.of(TOOL_1, gatewayTool));
       when(toolsSchemaResolver.resolveAdHocToolsSchema(any()))

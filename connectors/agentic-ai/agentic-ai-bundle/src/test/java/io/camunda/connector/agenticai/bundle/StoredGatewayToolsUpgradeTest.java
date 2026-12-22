@@ -27,6 +27,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentMetadata;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.tool.AdHocToolElement;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
@@ -111,8 +112,10 @@ class StoredGatewayToolsUpgradeTest {
     assertThat(upgraded.toolDefinitions())
         .containsExactly(
             PROCESS_TOOL,
-            STORED_MCP_TOOL.withGateway("mcpClient", "files"),
-            STORED_A2A_TOOL.withGateway("a2aClient", "weather"));
+            STORED_MCP_TOOL.withMetadata(
+                new GatewayToolMetadata("mcpClient", "files").toToolMetadata()),
+            STORED_A2A_TOOL.withMetadata(
+                new GatewayToolMetadata("a2aClient", "weather").toToolMetadata()));
     assertThat(upgraded.toolDefinitions().getFirst().gateway()).isEmpty();
 
     final var mcpCall =
@@ -148,8 +151,10 @@ class StoredGatewayToolsUpgradeTest {
     assertThat(migrated.toolDefinitions())
         .containsExactly(
             PROCESS_TOOL,
-            STORED_MCP_TOOL.withGateway("mcpClient", "files"),
-            STORED_A2A_TOOL.withGateway("a2aClient", "weather"));
+            STORED_MCP_TOOL.withMetadata(
+                new GatewayToolMetadata("mcpClient", "files").toToolMetadata()),
+            STORED_A2A_TOOL.withMetadata(
+                new GatewayToolMetadata("a2aClient", "weather").toToolMetadata()));
     assertThat(migrated.metadata())
         .extracting(AgentMetadata::processDefinitionKey)
         .isEqualTo(MIGRATED_PROCESS_DEFINITION_KEY);

@@ -51,8 +51,9 @@ handler no way out. Options 3 and 4 add stored state for a condition that the st
 ### The owner is in the metadata
 
 Every tool definition that a gateway tool handler discovers carries `metadata.gateway = {type, elementId}`: the type of
-the handler that owns it and the ID of the process element that it comes from. The handler writes it in
-`handleToolDiscoveryResults`. A lookup of the owner of a tool, in the agent, in the registry and in the handlers, reads
+the handler that owns it and the ID of the process element that it comes from. The handler returns each tool with its
+element ID from `handleToolDiscoveryResults`, and the registry writes the metadata from that, with the type of the handler.
+A handler cannot forget it or name another type. A lookup of the owner of a tool, in the agent, in the registry and in the handlers, reads
 only this metadata. A tool definition without it is a tool of the process, whatever its name. The metadata is not part of
 the configuration fingerprint, because it does not change what the model sees.
 
@@ -105,12 +106,5 @@ does not store the context repeats the same upgrade next time, and a job that st
 
 ### Negative Consequences
 
-* A custom handler that does not write the metadata gets tools that the agent treats as tools of the process. The SPI
-  documents the obligation, and the breaking changes of Camunda 8.11 record it.
 * Every job of an agent that has stored context resolves the tool elements of the process, to tell process tools from
   gateway tools. The task flavor caches the process definition.
-
-## Follow-up
-
-* **A custom handler that forgets the metadata.** The registry could check, after `handleToolDiscoveryResults`, that every
-  definition that a handler returns carries its own `metadata.gateway`, and raise an error otherwise.

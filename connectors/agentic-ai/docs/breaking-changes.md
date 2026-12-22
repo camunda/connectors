@@ -26,7 +26,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [MCP gateway tool property](#mcp-gateway-tool-property) | Runtimes that disable the MCP Client connectors as AI Agent tools |
 | [Server URL validation](#server-url-validation) | MCP and A2A server URLs that are not HTTP or HTTPS URLs |
 | [Turn input composer and response handler](#turn-input-composer-and-response-handler) | Custom `AgentConversationTurnInputComposer` and `AgentResponseHandler` |
-| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that implements or calls `extractDocuments`, code that uses `ContentTreeDocumentWalker`, a custom `ToolCallResultDocumentExtractor` bean, instances without the `documents` feature that receive MCP and A2A documents, and a custom `GatewayToolHandler` that discovers tools |
+| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that implements or calls `extractDocuments` or `handleToolDiscoveryResults`, code that uses `ContentTreeDocumentWalker`, a custom `ToolCallResultDocumentExtractor` bean, and instances without the `documents` feature that receive MCP and A2A documents |
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
 | [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers or the AI Agent connector functions |
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
@@ -276,9 +276,10 @@ only that metadata. A tool definition without it is a tool of the process, whate
 
 Migration:
 
-- Set the metadata in `handleToolDiscoveryResults`: build each gateway tool definition with
-  `ToolDefinition.withGateway(type(), elementId)`. A handler that forgets it gets a tool that the agent treats as a tool
-  of the process.
+- `GatewayToolHandler.handleToolDiscoveryResults` returns `List<DiscoveredGatewayTool>` instead of
+  `List<ToolDefinition>`. Return each tool with the BPMN element id that it comes from and a `ToolDefinition` without
+  gateway metadata. The agent writes `metadata.gateway` with the `type()` of the handler and the element id into the
+  stored definition, and replaces a `gateway` entry that the definition carries. Other metadata stays.
 - Find the owner of a tool call in `transformToolCalls` with the `metadata.gateway` of the tool definition in the agent
   context (`AgentContext.toolDefinition(name)`), not with the name.
 - A new default method, `elementIdOfLegacyToolName(String)`, returns empty. Implement it only if agents that were started

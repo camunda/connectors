@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSendMessageResult;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration.FetchAgentCardOperationConfiguration;
+import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
@@ -151,13 +152,13 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
   }
 
   @Override
-  public List<ToolDefinition> handleToolDiscoveryResults(
+  public List<DiscoveredGatewayTool> handleToolDiscoveryResults(
       AgentContext agentContext, List<ToolCallResult> toolDiscoveryResults) {
 
     return toolDiscoveryResults.stream().map(this::toolDefinitionsFromDiscoveryResult).toList();
   }
 
-  private ToolDefinition toolDefinitionsFromDiscoveryResult(ToolCallResult toolCallResult) {
+  private DiscoveredGatewayTool toolDefinitionsFromDiscoveryResult(ToolCallResult toolCallResult) {
     if (toolCallResult.content() == null) {
       throw new IllegalArgumentException(
           "Tool call result content for A2A client tool discovery is null.");
@@ -170,12 +171,13 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
 
     final var elementId =
         Objects.requireNonNull(toolCallResult.name(), "Tool call result name is required");
-    return ToolDefinition.builder()
-        .name(new A2aToolCallIdentifier(elementId).fullyQualifiedName())
-        .description(createToolDefinitionDescription(toolCallResult))
-        .inputSchema(toolInputSchema)
-        .build()
-        .withGateway(A2A_GATEWAY_TYPE, elementId);
+    return new DiscoveredGatewayTool(
+        elementId,
+        ToolDefinition.builder()
+            .name(new A2aToolCallIdentifier(elementId).fullyQualifiedName())
+            .description(createToolDefinitionDescription(toolCallResult))
+            .inputSchema(toolInputSchema)
+            .build());
   }
 
   /**

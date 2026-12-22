@@ -25,6 +25,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetadata;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.tool.AdHocToolElement;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
 import io.camunda.connector.agenticai.tools.schema.AdHocToolsSchemaResolver;
@@ -111,7 +112,10 @@ class LegacyGatewayToolUpgradeTest {
     final var upgraded = initialize();
 
     assertThat(upgraded.toolDefinitions())
-        .containsExactly(PROCESS_TOOL, LEGACY_GATEWAY_TOOL.withGateway("gateway", "gateway1"));
+        .containsExactly(
+            PROCESS_TOOL,
+            LEGACY_GATEWAY_TOOL.withMetadata(
+                new GatewayToolMetadata("gateway", "gateway1").toToolMetadata()));
     assertThat(registry.elementIdOfTool(upgraded.toolDefinitions(), "GW_gateway1___read"))
         .isEqualTo("gateway1");
     assertThat(registry.elementIdOfTool(upgraded.toolDefinitions(), "processTool"))
@@ -136,7 +140,10 @@ class LegacyGatewayToolUpgradeTest {
     final var migrated = initialize();
 
     assertThat(migrated.toolDefinitions())
-        .containsExactly(PROCESS_TOOL, LEGACY_GATEWAY_TOOL.withGateway("gateway", "gateway1"));
+        .containsExactly(
+            PROCESS_TOOL,
+            LEGACY_GATEWAY_TOOL.withMetadata(
+                new GatewayToolMetadata("gateway", "gateway1").toToolMetadata()));
     assertThat(migrated.metadata())
         .extracting(AgentMetadata::processDefinitionKey)
         .isEqualTo(MIGRATED_PROCESS_DEFINITION_KEY);

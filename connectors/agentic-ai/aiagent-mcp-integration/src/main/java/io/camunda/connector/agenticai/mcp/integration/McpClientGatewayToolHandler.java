@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.mcp.integration.McpToolCallIdentifi
 import static io.camunda.connector.agenticai.mcp.integration.McpToolCallIdentifier.MCP_PREFIX;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
@@ -171,7 +172,7 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
   }
 
   @Override
-  public List<ToolDefinition> handleToolDiscoveryResults(
+  public List<DiscoveredGatewayTool> handleToolDiscoveryResults(
       AgentContext agentContext, List<ToolCallResult> toolDiscoveryResults) {
 
     return toolDiscoveryResults.stream()
@@ -185,19 +186,22 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
    * element activity. Each tool is prefixed with a MCP prefix and the activity name in order to
    * uniquely identify it.
    */
-  private List<ToolDefinition> toolDefinitionsFromDiscoveryResult(ToolCallResult toolCallResult) {
+  private List<DiscoveredGatewayTool> toolDefinitionsFromDiscoveryResult(
+      ToolCallResult toolCallResult) {
     final var listToolsResult =
         objectMapper.convertValue(toolCallResult.content(), McpClientListToolsResult.class);
     return listToolsResult.toolDefinitions().stream()
         .map(toolDefinition -> {
           final var elementId = elementId(toolCallResult);
-          return ToolDefinition.builder()
-              .name(
-                  new McpToolCallIdentifier(elementId, toolDefinition.name()).fullyQualifiedName())
-              .description(toolDefinition.description())
-              .inputSchema(toolDefinition.inputSchema())
-              .build()
-              .withGateway(GATEWAY_TYPE, elementId);
+          return new DiscoveredGatewayTool(
+              elementId,
+              ToolDefinition.builder()
+                  .name(
+                      new McpToolCallIdentifier(elementId, toolDefinition.name())
+                          .fullyQualifiedName())
+                  .description(toolDefinition.description())
+                  .inputSchema(toolDefinition.inputSchema())
+                  .build());
         })
         .toList();
   }

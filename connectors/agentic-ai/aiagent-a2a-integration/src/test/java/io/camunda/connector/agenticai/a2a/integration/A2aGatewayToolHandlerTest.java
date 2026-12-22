@@ -24,6 +24,7 @@ import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aArtifact
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTaskStatus;
+import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
@@ -35,6 +36,7 @@ import java.io.InputStream;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -96,7 +98,10 @@ class A2aGatewayToolHandlerTest {
     private AgentContext upgradedContext() {
       final var elementId = handler.elementIdOfLegacyToolName(storedTool.name()).orElseThrow();
       return AgentContext.empty()
-          .withToolDefinitions(List.of(storedTool.withGateway(handler.type(), elementId)))
+          .withToolDefinitions(
+              List.of(
+                  storedTool.withMetadata(
+                      new GatewayToolMetadata(handler.type(), elementId).toToolMetadata())))
           .withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1"));
     }
 
@@ -316,6 +321,7 @@ class A2aGatewayToolHandlerTest {
 
       assertThat(result).hasSize(1);
       assertThat(result)
+          .extracting(DiscoveredGatewayTool::definition)
           .satisfiesExactly(toolDefinition -> {
             assertThat(toolDefinition.name()).isEqualTo("A2A_a2a1");
             // description contains JSON string of the map; parse and compare
@@ -334,7 +340,7 @@ class A2aGatewayToolHandlerTest {
     }
 
     @Test
-    void writesTheGatewayMetadataIntoTheToolDefinition() {
+    void returnsTheElementIdOfEachToolAndNoGatewayMetadata() {
       var toolDiscoveryResults =
           List.of(
               createToolCallResultWithContent(
@@ -342,9 +348,10 @@ class A2aGatewayToolHandlerTest {
 
       var result = handler.handleToolDiscoveryResults(AgentContext.empty(), toolDiscoveryResults);
 
+      assertThat(result).extracting(DiscoveredGatewayTool::elementId).containsExactly("a2a1");
       assertThat(result)
-          .extracting(toolDefinition -> toolDefinition.gateway().orElseThrow())
-          .containsExactly(new GatewayToolMetadata("a2aClient", "a2a1"));
+          .extracting(tool -> tool.definition().gateway())
+          .containsExactly(Optional.empty());
     }
 
     @Test
@@ -361,6 +368,7 @@ class A2aGatewayToolHandlerTest {
 
       assertThat(result).hasSize(2);
       assertThat(result)
+          .extracting(DiscoveredGatewayTool::definition)
           .satisfiesExactly(
               td -> {
                 assertThat(td.name()).isEqualTo("A2A_a2a1");
@@ -446,7 +454,10 @@ class A2aGatewayToolHandlerTest {
           AgentContext.empty()
               .withToolDefinitions(
                   List.of(
-                      tool("A2A_a2a1").withGateway(A2A_CLIENT_GATEWAY_TYPE, "a2a1"),
+                      tool("A2A_a2a1")
+                          .withMetadata(
+                              new GatewayToolMetadata(A2A_CLIENT_GATEWAY_TYPE, "a2a1")
+                                  .toToolMetadata()),
                       tool("regular_tool")));
       var toolCalls =
           List.of(
@@ -487,7 +498,11 @@ class A2aGatewayToolHandlerTest {
     void doesNotTransform_aToolOfAnotherGateway() {
       var agentContext =
           AgentContext.empty()
-              .withToolDefinitions(List.of(tool("A2A_a2a1").withGateway("otherGateway", "a2a1")));
+              .withToolDefinitions(
+                  List.of(
+                      tool("A2A_a2a1")
+                          .withMetadata(
+                              new GatewayToolMetadata("otherGateway", "a2a1").toToolMetadata())));
       var toolCalls = List.of(new ToolCall("call1", "A2A_a2a1", Map.of("message", "hello")));
 
       var result = handler.transformToolCalls(agentContext, toolCalls);

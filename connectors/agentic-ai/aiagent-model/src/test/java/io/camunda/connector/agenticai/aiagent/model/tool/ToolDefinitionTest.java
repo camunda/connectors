@@ -45,7 +45,7 @@ class ToolDefinitionTest {
   void aGatewayDefinitionIsSerializedWithItsGatewayAndRoundTrips() throws Exception {
     final var definition =
         new ToolDefinition("MCP_files___read", null, Map.of("type", "object"))
-            .withGateway("mcpClient", "files");
+            .withMetadata(new GatewayToolMetadata("mcpClient", "files").toToolMetadata());
 
     final var json = objectMapper.writeValueAsString(definition);
     final var restored = objectMapper.readValue(json, ToolDefinition.class);
@@ -58,25 +58,29 @@ class ToolDefinitionTest {
   }
 
   @Test
-  void aDefinitionWithoutMetadataKeepsItsJsonAndHasNoGateway() throws Exception {
+  void aDefinitionWithoutMetadataHasEmptyMetadataAndKeepsItsJson() throws Exception {
     final var withoutMetadata = new ToolDefinition("lookup", null, Map.of());
     final var withEmptyMetadata = withoutMetadata.withMetadata(Map.of());
+    final var withUnsetMetadata =
+        ToolDefinition.builder().name("lookup").inputSchema(Map.of()).build();
 
     final var json = "{\"name\":\"lookup\",\"inputSchema\":{}}";
     assertThat(objectMapper.writeValueAsString(withoutMetadata)).isEqualTo(json);
     assertThat(objectMapper.writeValueAsString(withEmptyMetadata)).isEqualTo(json);
-    assertThat(objectMapper.readValue(json, ToolDefinition.class).gateway()).isEmpty();
+    assertThat(objectMapper.writeValueAsString(withUnsetMetadata)).isEqualTo(json);
+    final var restored = objectMapper.readValue(json, ToolDefinition.class);
+    assertThat(restored).isEqualTo(withoutMetadata).isEqualTo(withUnsetMetadata);
+    assertThat(restored.metadata()).isEmpty();
+    assertThat(restored.gateway()).isEmpty();
   }
 
   @Test
-  void theGatewayKeepsTheOtherMetadata() {
+  void theGatewayMetadataIsReadBackByGateway() {
+    final var gateway = new GatewayToolMetadata("mcpClient", "files");
     final var definition =
-        new ToolDefinition("lookup", null, Map.of())
-            .withMetadata(Map.of("other", "value"))
-            .withGateway("mcpClient", "files");
+        new ToolDefinition("lookup", null, Map.of()).withMetadata(gateway.toToolMetadata());
 
-    assertThat(definition.metadata()).containsEntry("other", "value").containsKey("gateway");
-    assertThat(definition.gateway()).contains(new GatewayToolMetadata("mcpClient", "files"));
+    assertThat(definition.gateway()).contains(gateway);
   }
 
   @Test

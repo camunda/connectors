@@ -9,7 +9,6 @@ package io.camunda.connector.agenticai.aiagent.api.tool;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
-import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,11 +49,10 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    *
    * <p>The agent asks each handler for each stored tool definition that has no gateway metadata and
    * is not a tool of the process. If exactly one handler returns an element id, the agent writes
-   * the gateway metadata into the stored definition with {@link ToolDefinition#withGateway};
-   * otherwise it fails the job with an incident that names the tool. The exception is a job that
-   * runs on another process definition than the stored one: a name that no handler claims stays
-   * unchanged then, and the check of the tool definitions after a process instance migration
-   * reports it.
+   * the gateway metadata into the stored definition; otherwise it fails the job with an incident
+   * that names the tool. The exception is a job that runs on another process definition than the
+   * stored one: a name that no handler claims stays unchanged then, and the check of the tool
+   * definitions after a process instance migration reports it.
    *
    * <p>This method only serves agent contexts stored before 8.11, and no lookup calls it. A custom
    * handler implements it only when agents started before 8.11 use the handler.
@@ -116,10 +114,10 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
   /**
    * Handles tool discovery results matching the handlesToolDiscoveryResult() predicate.
    *
-   * <p>Each returned definition names this gateway and its BPMN element in the tool definition
-   * metadata, which the agent reads to find the handler and the element of a tool: {@link
-   * ToolDefinition#withGateway(String, String)} with the {@link #type()} of this handler and the
-   * element id.
+   * <p>Returns each tool with the BPMN element id that it comes from. The agent stores each tool
+   * definition with {@code metadata.gateway}, which names the {@link #type()} of this handler and
+   * the element id, and reads it to find the handler and the element of a tool. It replaces a
+   * {@code gateway} entry that a returned definition carries and keeps the other metadata.
    *
    * <p>The input schema of each returned definition must be valid.
    *
@@ -127,6 +125,6 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
    * schema before the call reaches the handler, and a handler cannot skip the check. A call that
    * breaks the schema is rejected with an error result for the model.
    */
-  List<ToolDefinition> handleToolDiscoveryResults(
+  List<DiscoveredGatewayTool> handleToolDiscoveryResults(
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
 }

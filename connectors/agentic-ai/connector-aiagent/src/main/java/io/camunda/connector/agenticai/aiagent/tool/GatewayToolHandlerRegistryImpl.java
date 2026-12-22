@@ -12,6 +12,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryResul
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -107,7 +108,14 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
     }
 
     final var claim = claims.getFirst();
-    return toolDefinition.withGateway(claim.getKey(), claim.getValue());
+    return withGateway(toolDefinition, new GatewayToolMetadata(claim.getKey(), claim.getValue()));
+  }
+
+  private static ToolDefinition withGateway(
+      ToolDefinition toolDefinition, GatewayToolMetadata gateway) {
+    final var metadata = new LinkedHashMap<>(toolDefinition.metadata());
+    metadata.putAll(gateway.toToolMetadata());
+    return toolDefinition.withMetadata(metadata);
   }
 
   @Override
@@ -168,9 +176,11 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
               Objects.requireNonNull(
                   handlers.get(entry.getKey()),
                   "No handler registered for gateway type: " + entry.getKey());
-          final var gatewayToolDefinitions =
-              handler.handleToolDiscoveryResults(agentContext, entry.getValue());
-          mergedToolDefinitions.addAll(gatewayToolDefinitions);
+          handler.handleToolDiscoveryResults(agentContext, entry.getValue()).stream()
+              .map(tool ->
+                  withGateway(
+                      tool.definition(), new GatewayToolMetadata(handler.type(), tool.elementId())))
+              .forEach(mergedToolDefinitions::add);
         });
 
     // remaining tool call results not being part of tool discovery
