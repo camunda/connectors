@@ -104,7 +104,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y bc
       - name: Identify previous release version
         id: prev_version
-        uses: camunda/infra-global-github-actions/previous-version@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
+        uses: camunda/infra-global-github-actions/previous-version@aef3af41691099a4578ee503384d003eb1a1fa46 # main
         with:
           version: "${{ inputs.version }}"
           verbose: 'false'

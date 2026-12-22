@@ -123,7 +123,7 @@ jobs:
         with:
           app-id: ${{ steps.vault-secrets.outputs.GITHUB_APP_ID }}
           private-key: ${{ steps.vault-secrets.outputs.GITHUB_APP_PRIVATE_KEY }}
-      - uses: camunda/infra-global-github-actions/add-bug-to-quality-board@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
+      - uses: camunda/infra-global-github-actions/add-bug-to-quality-board@aef3af41691099a4578ee503384d003eb1a1fa46 # main
         with:
           github-token: ${{ steps.app-token.outputs.token }}
           labels: "component/connectors, kind/bug"
