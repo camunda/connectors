@@ -18,7 +18,8 @@ import io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeDeserializer
 import io.camunda.connector.agenticai.common.json.FeelOffsetDateTimeSerializer;
 import java.math.BigInteger;
 import java.time.OffsetDateTime;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -54,7 +55,7 @@ public record ToolCallResult(
         OffsetDateTime completedAt,
     @JsonProperty("toolCallError") @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean error,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter @JsonAnyGetter
-        Map<String, Object> properties)
+        Map<String, @Nullable Object> properties)
     implements ToolCallResultBuilder.With {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(ToolCallResult.class);
@@ -83,7 +84,34 @@ public record ToolCallResult(
   }
 
   public static ToolCallResultBuilder builder() {
-    return ToolCallResultBuilder.builder();
+    return new ToolCallResultJacksonProxyBuilder();
+  }
+
+  /**
+   * A builder with the values of this result. It keeps a {@code null} value in the properties,
+   * which the immutable copy of the generated builder rejects.
+   */
+  @Override
+  public ToolCallResultBuilder with() {
+    return builder()
+        .id(id)
+        .name(name)
+        .elementId(elementId)
+        .content(content)
+        .completedAt(completedAt)
+        .error(error)
+        .properties(properties);
+  }
+
+  /**
+   * The result with the given properties. Keeps a {@code null} value in the properties, which the
+   * immutable copy of the generated wither rejects.
+   */
+  @Override
+  public ToolCallResult withProperties(
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter
+          Map<String, @Nullable Object> properties) {
+    return new ToolCallResult(id, name, elementId, content, completedAt, error, properties);
   }
 
   /**
@@ -124,7 +152,7 @@ public record ToolCallResult(
    * the same key. All other values are the values of this result.
    */
   public ToolCallResult withMissingValuesFrom(ToolCallResult input) {
-    final var mergedProperties = new HashMap<>(input.properties());
+    final var mergedProperties = new LinkedHashMap<>(input.properties());
     mergedProperties.putAll(properties());
     return withCompletedAt(completedAt() != null ? completedAt() : input.completedAt())
         .withError(error() || input.error())
@@ -132,25 +160,23 @@ public record ToolCallResult(
   }
 
   /**
-   * Custom proxy builder that fixes round-tripping of the {@code properties} map.
+   * The builder of {@link ToolCallResult#builder()} and of a result that is read from JSON. It
+   * collects the unknown top-level fields of the JSON, for example {@code interrupted: true}, into
+   * {@code properties} with {@code @JsonAnySetter}, together with the properties that the caller
+   * sets. The generated builder cannot do this: Jackson cannot add to the immutable copy that its
+   * {@code properties} getter returns.
    *
-   * <p>The generated {@link ToolCallResultBuilder} inherits {@code @JsonAnyGetter} on the {@code
-   * properties()} getter, which flattens map entries as top-level JSON fields during serialization.
-   * However, the same getter returns an immutable {@code Map.copyOf()}, so Jackson cannot add
-   * unknown fields back into it during deserialization. Combined with
-   * {@code @JsonIgnoreProperties(ignoreUnknown = true)} from {@link AgenticAiRecord}, unknown
-   * fields are silently dropped instead of being collected into {@code properties}.
-   *
-   * <p>This builder provides a proper {@code @JsonAnySetter} method that collects unknown fields
-   * and merges them into {@code properties} at build time. It passes a non-null {@code
-   * toolCallError} value on as an entry of {@code properties}.
+   * <p>The properties keep a {@code null} value, which the immutable copy of the generated builder
+   * rejects. A non-null {@code toolCallError} value is passed on as an entry of {@code properties}.
+   * A JSON {@code null} for {@code toolCallError} leaves the result unflagged and is not kept.
    */
   @JsonPOJOBuilder(withPrefix = "")
   public static class ToolCallResultJacksonProxyBuilder extends ToolCallResultBuilder {
-    private final Map<String, Object> unknownProperties = new HashMap<>();
+    private final Map<String, @Nullable Object> unknownProperties = new LinkedHashMap<>();
+    private @Nullable Map<String, @Nullable Object> explicitProperties;
 
     @JsonAnySetter
-    public void set(String key, Object value) {
+    public void set(String key, @Nullable Object value) {
       unknownProperties.put(key, value);
     }
 
@@ -162,16 +188,28 @@ public record ToolCallResult(
     }
 
     @Override
-    public ToolCallResult build() {
-      if (!unknownProperties.isEmpty()) {
-        Map<String, Object> merged = new HashMap<>(unknownProperties);
-        Map<String, Object> explicit = super.properties();
-        if (explicit != null && !explicit.isEmpty()) {
-          merged.putAll(explicit);
-        }
-        super.properties(merged);
+    public ToolCallResultBuilder properties(
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonAnySetter
+            @Nullable Map<String, @Nullable Object> properties) {
+      explicitProperties = properties == null ? null : new LinkedHashMap<>(properties);
+      return this;
+    }
+
+    @Override
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    @JsonAnySetter
+    @JsonAnyGetter
+    public Map<String, @Nullable Object> properties() {
+      final var merged = new LinkedHashMap<>(unknownProperties);
+      if (explicitProperties != null) {
+        merged.putAll(explicitProperties);
       }
-      return super.build();
+      return Collections.unmodifiableMap(merged);
+    }
+
+    @Override
+    public ToolCallResult build() {
+      return super.build().withProperties(properties());
     }
   }
 
@@ -180,12 +218,15 @@ public record ToolCallResult(
    * entry is removed, and flags the result when it reads as true. An entry that does not read as a
    * flag is logged as dropped, with the id and the name of the result but not the value.
    */
-  record ErrorState(boolean error, Map<String, Object> properties) {
+  record ErrorState(boolean error, Map<String, @Nullable Object> properties) {
 
     static ErrorState of(
-        @Nullable String id, @Nullable String name, boolean error, Map<String, Object> properties) {
+        @Nullable String id,
+        @Nullable String name,
+        boolean error,
+        Map<String, @Nullable Object> properties) {
       if (!properties.containsKey(PROPERTY_TOOL_CALL_ERROR)) {
-        return new ErrorState(error, properties);
+        return new ErrorState(error, Collections.unmodifiableMap(new LinkedHashMap<>(properties)));
       }
       final var flag = asToolCallErrorFlag(properties.get(PROPERTY_TOOL_CALL_ERROR));
       if (flag.isEmpty()) {
@@ -194,9 +235,9 @@ public record ToolCallResult(
             id,
             name);
       }
-      final var kept = new HashMap<>(properties);
+      final var kept = new LinkedHashMap<>(properties);
       kept.remove(PROPERTY_TOOL_CALL_ERROR);
-      return new ErrorState(error || flag.orElse(false), Map.copyOf(kept));
+      return new ErrorState(error || flag.orElse(false), Collections.unmodifiableMap(kept));
     }
   }
 }
