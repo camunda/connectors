@@ -276,7 +276,6 @@
     {
       "id" : "import-events_eventProperties",
       "label" : "Event properties",
-      "optional" : true,
       "feel" : "required",
       "group" : "parameters",
       "binding" : {
@@ -330,7 +329,6 @@
     {
       "id" : "insights-query_workspaceId",
       "label" : "Workspace ID",
-      "optional" : true,
       "feel" : "optional",
       "group" : "parameters",
       "binding" : {
