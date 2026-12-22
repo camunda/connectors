@@ -62,6 +62,9 @@ targets:
     target: io.camunda.connector:connectors-e2e-test-notion
   - type: maven
     path: parent/
+    target: io.camunda.connector:connectors-e2e-test-pagerduty
+  - type: maven
+    path: parent/
     target: io.camunda.connector:connectors-e2e-test-http
   - type: maven
     path: parent/
