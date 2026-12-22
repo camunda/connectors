@@ -26,7 +26,7 @@ Summary of what changes for a custom extension. Details follow in the linked sec
 | [MCP gateway tool property](#mcp-gateway-tool-property) | Runtimes that disable the MCP Client connectors as AI Agent tools |
 | [Server URL validation](#server-url-validation) | MCP and A2A server URLs that are not HTTP or HTTPS URLs |
 | [Turn input composer and response handler](#turn-input-composer-and-response-handler) | Custom `AgentConversationTurnInputComposer` and `AgentResponseHandler` |
-| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that implements or calls `extractDocuments`, `handleToolDiscoveryResults`, `isGatewayManaged` or `resolveElementId`, code that uses `ContentTreeDocumentWalker`, a custom `ToolCallResultDocumentExtractor` bean, and instances without the `documents` feature that receive MCP and A2A documents |
+| [Gateway tool handlers](#gateway-tool-handlers)              | Custom `GatewayToolHandler` that implements or calls `extractDocuments`, `initiateToolDiscovery`, `handleToolDiscoveryResults`, `isGatewayManaged` or `resolveElementId`, a handler that keeps its own properties in the agent context, code that uses `ContentTreeDocumentWalker`, a custom `ToolCallResultDocumentExtractor` bean, and instances without the `documents` feature that receive MCP and A2A documents |
 | [Agent instance client and mappers](#agent-instance-client-and-mappers)      | Custom `AgentInstanceClient`, `AgentInstanceHistoryMapper`, `AgentInstanceToolMapper` |
 | [Replaceable bean constructors](#replaceable-bean-constructors)              | Code that constructs the request handlers or the AI Agent connector functions |
 | [Conversation window](#conversation-window)                                  | Code that calls `AgentConversation.window`                      |
@@ -294,6 +294,34 @@ Migration:
   tool element in the process, or implement `elementIdFromToolName` in the custom handler that provided the tool.
   On a job after a process instance migration, a name that no handler claims is left to the migration check, which
   reports `MIGRATION_MISSING_TOOLS` as before.
+
+A handler keeps its state in one place, the entry of the agent context `properties` under its `type()`, a
+`Map<String, Object>`, and only the agent writes it, from values that the handler returns. Every returned value is the
+whole new entry, and the agent replaces the entry with it
+([Agent Context Properties](architecture/extension-points.md#agent-context-properties)).
+
+- `GatewayToolDiscoveryInitiationResult` carries the `state` of the handler, a map or null, instead of an
+  `AgentContext`, next to the discovery tool calls. A map, also an empty one, replaces the entry, and null keeps the
+  entry as it is. A handler can no longer write another key
+  of the agent context during the tool discovery. `GatewayToolHandlerRegistry.initiateToolDiscovery` returns the new
+  `GatewayToolDiscovery`, the agent context with the state of each handler written under its type and the
+  discovery tool calls of all handlers, so a replacement of `aiAgentGatewayToolHandlerRegistry` that does not extend
+  `GatewayToolHandlerRegistryImpl` returns it too.
+- The built-in handlers keep their client element ids under `properties.mcpClient.elementIds` and
+  `properties.a2aClient.elementIds` instead of `properties.mcpClients` and `properties.a2aClients`. Code that reads the
+  former keys reads the new entries instead.
+- A new default method, `GatewayToolHandler.upgradeStoredState(AgentContext)`, returns no state. Implement it
+  only if agents started before 8.11 stored the state of the handler under other keys: it builds the state from these
+  properties and returns it as a `StoredStateUpgrade` with the keys that the state replaces (`replacedKeys`). On every job
+  with a stored agent context, before anything reads it, the agent asks each handler whose entry `properties[type()]`
+  is missing with the context as stored, removes the replaced keys of all upgrades and then writes each returned state
+  under its `type()`. The MCP and A2A handlers return
+  their ids from `mcpClients` and `a2aClients`, so agents started before 8.11 keep working, also one that is stored
+  while the tool discovery is running and a process instance migration. The agent context stays unchanged otherwise: no
+  schema version change and no stored marker.
+- `GatewayToolHandlerRegistry` gains `withUpgradedHandlerStates(AgentContext)`, which asks the handlers this way. A
+  replacement of `aiAgentGatewayToolHandlerRegistry` that does not extend `GatewayToolHandlerRegistryImpl` implements it.
+- `McpClientGatewayToolHandler.PROPERTY_MCP_CLIENTS` is removed.
 
 Two new default methods, `GatewayToolHandler.admitTurnToolCalls` and `GatewayToolHandler.updatedStateAfterTurn`, admit
 every call and change no state, so a custom handler needs no change

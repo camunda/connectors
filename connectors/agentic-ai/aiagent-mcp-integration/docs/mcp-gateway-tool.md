@@ -77,7 +77,8 @@ Discovery tool call IDs use a different format: `MCP_toolsList_<elementId>` — 
 2. AdHocToolsSchemaResolver identifies MCP Client element via gateway type extension
 3. McpClientGatewayToolHandler.initiateToolDiscovery():
    - Validates element IDs don't contain "___"
-   - Stores MCP client element IDs in agentContext.properties.mcpClients
+   - Returns the MCP client element IDs as its state, which the agent stores in
+     agentContext.properties.mcpClient.elementIds
    - Creates tool call: id="MCP_toolsList_<elementId>", name="<elementId>",
      args={method: "tools/list"}
 4. Agent completes job with activateElement("<elementId>") and

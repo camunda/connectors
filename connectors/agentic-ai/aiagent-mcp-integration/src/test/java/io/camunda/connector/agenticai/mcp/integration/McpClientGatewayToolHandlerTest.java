@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.mcp.integration;
 
-import static io.camunda.connector.agenticai.mcp.integration.McpClientGatewayToolHandler.PROPERTY_MCP_CLIENTS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
@@ -91,7 +90,7 @@ class McpClientGatewayToolHandlerTest {
               List.of(
                   storedTool.withMetadata(
                       new GatewayToolMetadata(handler.type(), elementId).toToolMetadata())))
-          .withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1"));
+          .withProperty("mcpClient", Map.of("elementIds", List.of("mcp1")));
     }
 
     @Test
@@ -133,6 +132,31 @@ class McpClientGatewayToolHandlerTest {
   }
 
   @Nested
+  class UpgradeOfStoredState {
+
+    @Test
+    void turnsTheStoredClientIdsIntoTheStateAndNamesTheStoredKeyAsReplaced() {
+      var storedContext = AgentContext.empty().withProperty("mcpClients", List.of("mcp1", "mcp2"));
+
+      var upgrade = handler.upgradeStoredState(storedContext);
+
+      assertThat(upgrade)
+          .hasValueSatisfying(stateUpgrade -> {
+            assertThat(stateUpgrade.state())
+                .isEqualTo(Map.of("elementIds", List.of("mcp1", "mcp2")));
+            assertThat(stateUpgrade.replacedKeys()).containsExactly("mcpClients");
+          });
+    }
+
+    @Test
+    void returnsEmpty_whenTheStoredContextHasNoClientIds() {
+      var storedContext = AgentContext.empty().withProperty("other", "value");
+
+      assertThat(handler.upgradeStoredState(storedContext)).isEmpty();
+    }
+  }
+
+  @Nested
   class ToolDiscoveryInitiation {
 
     @Test
@@ -145,7 +169,7 @@ class McpClientGatewayToolHandlerTest {
 
       var result = handler.initiateToolDiscovery(agentContext, gatewayToolDefinitions);
 
-      assertThat(result.agentContext()).isEqualTo(agentContext);
+      assertThat(result.state()).isNull();
       assertThat(result.toolDiscoveryToolCalls()).isEmpty();
     }
 
@@ -159,8 +183,7 @@ class McpClientGatewayToolHandlerTest {
 
       var result = handler.initiateToolDiscovery(agentContext, gatewayToolDefinitions);
 
-      assertThat(result.agentContext().properties())
-          .containsEntry(PROPERTY_MCP_CLIENTS, List.of("mcp1", "mcp2"));
+      assertThat(result.state()).isEqualTo(Map.of("elementIds", List.of("mcp1", "mcp2")));
       assertThat(result.toolDiscoveryToolCalls()).hasSize(2);
       assertThat(result.toolDiscoveryToolCalls())
           .satisfiesExactly(
@@ -225,8 +248,7 @@ class McpClientGatewayToolHandlerTest {
 
       var result = handler.initiateToolDiscovery(agentContext, gatewayToolDefinitions);
 
-      assertThat(result.agentContext().properties())
-          .containsEntry(PROPERTY_MCP_CLIENTS, List.of("mcp1", "mcp2"));
+      assertThat(result.state()).isEqualTo(Map.of("elementIds", List.of("mcp1", "mcp2")));
       assertThat(result.toolDiscoveryToolCalls()).hasSize(2);
     }
   }
@@ -237,7 +259,8 @@ class McpClientGatewayToolHandlerTest {
     @Test
     void returnsTrue_whenAllMcpClientToolDiscoveryResultsPresent() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1", "mcp2"));
+          AgentContext.empty()
+              .withProperty("mcpClient", Map.of("elementIds", List.of("mcp1", "mcp2")));
       var toolCallResults =
           List.of(
               ToolCallResult.builder()
@@ -257,7 +280,8 @@ class McpClientGatewayToolHandlerTest {
     @Test
     void returnsFalse_whenSomeMcpClientToolDiscoveryResultsMissing() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1", "mcp2"));
+          AgentContext.empty()
+              .withProperty("mcpClient", Map.of("elementIds", List.of("mcp1", "mcp2")));
       var toolCallResults =
           List.of(
               ToolCallResult.builder()
@@ -272,7 +296,8 @@ class McpClientGatewayToolHandlerTest {
     @Test
     void returnsFalse_whenNoToolCallResultsProvided() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1", "mcp2"));
+          AgentContext.empty()
+              .withProperty("mcpClient", Map.of("elementIds", List.of("mcp1", "mcp2")));
       var toolCallResults = List.<ToolCallResult>of();
 
       assertThat(handler.allToolDiscoveryResultsPresent(agentContext, toolCallResults)).isFalse();
@@ -287,8 +312,16 @@ class McpClientGatewayToolHandlerTest {
     }
 
     @Test
+    void readsOnlyTheEntryUnderTheTypeOfTheHandler() {
+      var agentContext = AgentContext.empty().withProperty("mcpClients", List.of("mcp1"));
+
+      assertThat(handler.allToolDiscoveryResultsPresent(agentContext, List.of())).isTrue();
+    }
+
+    @Test
     void returnsTrue_whenEmptyMcpClientsList() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of());
+      var agentContext =
+          AgentContext.empty().withProperty("mcpClient", Map.of("elementIds", List.of()));
       var toolCallResults = List.<ToolCallResult>of();
 
       assertThat(handler.allToolDiscoveryResultsPresent(agentContext, toolCallResults)).isTrue();
@@ -296,7 +329,8 @@ class McpClientGatewayToolHandlerTest {
 
     @Test
     void ignoresNonDiscoveryToolCallResults() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1"));
+      var agentContext =
+          AgentContext.empty().withProperty("mcpClient", Map.of("elementIds", List.of("mcp1")));
       var toolCallResults =
           List.of(
               ToolCallResult.builder()
@@ -504,7 +538,8 @@ class McpClientGatewayToolHandlerTest {
     @Test
     void transformsMcpClientResults_toMcpToolCallResults() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1", "mcp2"));
+          AgentContext.empty()
+              .withProperty("mcpClient", Map.of("elementIds", List.of("mcp1", "mcp2")));
       var mcpCallToolResult =
           new McpClientCallToolResult(
               "tool1", List.of(McpTextContent.textContent("Tool result")), false);
@@ -531,7 +566,8 @@ class McpClientGatewayToolHandlerTest {
 
     @Test
     void retainsTypedContentListIfResultIsNotASingleTextBlock() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1"));
+      var agentContext =
+          AgentContext.empty().withProperty("mcpClient", Map.of("elementIds", List.of("mcp1")));
       var mcpCallToolResult =
           new McpClientCallToolResult(
               "tool1",
@@ -557,7 +593,8 @@ class McpClientGatewayToolHandlerTest {
 
     @Test
     void keepsCompletedAtPropertiesAndElementIdOfTheInputResult() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1"));
+      var agentContext =
+          AgentContext.empty().withProperty("mcpClient", Map.of("elementIds", List.of("mcp1")));
       var mcpCallToolResult =
           new McpClientCallToolResult(
               "tool1", List.of(McpTextContent.textContent("Tool result")), false);
@@ -588,7 +625,8 @@ class McpClientGatewayToolHandlerTest {
 
     @Test
     void preservesOriginalResult_whenNotMcpClient() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1"));
+      var agentContext =
+          AgentContext.empty().withProperty("mcpClient", Map.of("elementIds", List.of("mcp1")));
       var toolCallResults = List.of(createToolCallResult("call1", "other_tool"));
 
       var result = handler.transformToolCallResults(agentContext, toolCallResults);
@@ -638,7 +676,8 @@ class McpClientGatewayToolHandlerTest {
     @Test
     void returnsEmptyUpdates_whenNoChanges() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1", "mcp2"));
+          AgentContext.empty()
+              .withProperty("mcpClient", Map.of("elementIds", List.of("mcp1", "mcp2")));
       var gatewayToolDefinitions =
           List.of(
               createGatewayToolDefinition("mcpClient", "mcp1"),
@@ -653,7 +692,8 @@ class McpClientGatewayToolHandlerTest {
 
     @Test
     void detectsAddedMcpClients() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1"));
+      var agentContext =
+          AgentContext.empty().withProperty("mcpClient", Map.of("elementIds", List.of("mcp1")));
       var gatewayToolDefinitions =
           List.of(
               createGatewayToolDefinition("mcpClient", "mcp1"),
@@ -670,7 +710,8 @@ class McpClientGatewayToolHandlerTest {
     @Test
     void detectsRemovedMcpClients() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1", "mcp2", "mcp3"));
+          AgentContext.empty()
+              .withProperty("mcpClient", Map.of("elementIds", List.of("mcp1", "mcp2", "mcp3")));
       var gatewayToolDefinitions = List.of(createGatewayToolDefinition("mcpClient", "mcp1"));
 
       var result =
@@ -683,7 +724,8 @@ class McpClientGatewayToolHandlerTest {
     @Test
     void detectsBothAddedAndRemovedMcpClients() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1", "mcp2"));
+          AgentContext.empty()
+              .withProperty("mcpClient", Map.of("elementIds", List.of("mcp1", "mcp2")));
       var gatewayToolDefinitions =
           List.of(
               createGatewayToolDefinition("mcpClient", "mcp2"),
@@ -698,7 +740,8 @@ class McpClientGatewayToolHandlerTest {
 
     @Test
     void ignoresNonMcpGatewayToolDefinitions() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1"));
+      var agentContext =
+          AgentContext.empty().withProperty("mcpClient", Map.of("elementIds", List.of("mcp1")));
       var gatewayToolDefinitions =
           List.of(
               createGatewayToolDefinition("mcpClient", "mcp1"),
@@ -730,7 +773,8 @@ class McpClientGatewayToolHandlerTest {
     @Test
     void handlesEmptyNewGatewayToolDefinitions() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_MCP_CLIENTS, List.of("mcp1", "mcp2"));
+          AgentContext.empty()
+              .withProperty("mcpClient", Map.of("elementIds", List.of("mcp1", "mcp2")));
       var gatewayToolDefinitions = List.<GatewayToolDefinition>of();
 
       var result =

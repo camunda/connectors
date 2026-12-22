@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.a2a.integration;
 
-import static io.camunda.connector.agenticai.a2a.client.common.A2aConstants.PROPERTY_A2A_CLIENTS;
 import static io.camunda.connector.agenticai.common.json.ObjectMapperConstants.STRING_OBJECT_MAP_TYPE_REFERENCE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -97,7 +96,7 @@ class A2aGatewayToolHandlerTest {
               List.of(
                   storedTool.withMetadata(
                       new GatewayToolMetadata(handler.type(), elementId).toToolMetadata())))
-          .withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1"));
+          .withProperty("a2aClient", Map.of("elementIds", List.of("a2a1")));
     }
 
     @Test
@@ -141,6 +140,31 @@ class A2aGatewayToolHandlerTest {
   }
 
   @Nested
+  class UpgradeOfStoredState {
+
+    @Test
+    void turnsTheStoredClientIdsIntoTheStateAndNamesTheStoredKeyAsReplaced() {
+      var storedContext = AgentContext.empty().withProperty("a2aClients", List.of("a2a1", "a2a2"));
+
+      var upgrade = handler.upgradeStoredState(storedContext);
+
+      assertThat(upgrade)
+          .hasValueSatisfying(stateUpgrade -> {
+            assertThat(stateUpgrade.state())
+                .isEqualTo(Map.of("elementIds", List.of("a2a1", "a2a2")));
+            assertThat(stateUpgrade.replacedKeys()).containsExactly("a2aClients");
+          });
+    }
+
+    @Test
+    void returnsEmpty_whenTheStoredContextHasNoClientIds() {
+      var storedContext = AgentContext.empty().withProperty("other", "value");
+
+      assertThat(handler.upgradeStoredState(storedContext)).isEmpty();
+    }
+  }
+
+  @Nested
   class ToolDiscoveryInitiation {
 
     @Test
@@ -153,7 +177,7 @@ class A2aGatewayToolHandlerTest {
 
       var result = handler.initiateToolDiscovery(agentContext, gatewayToolDefinitions);
 
-      assertThat(result.agentContext()).isEqualTo(agentContext);
+      assertThat(result.state()).isNull();
       assertThat(result.toolDiscoveryToolCalls()).isEmpty();
     }
 
@@ -167,8 +191,7 @@ class A2aGatewayToolHandlerTest {
 
       var result = handler.initiateToolDiscovery(agentContext, gatewayToolDefinitions);
 
-      assertThat(result.agentContext().properties())
-          .containsEntry(PROPERTY_A2A_CLIENTS, List.of("a2a1", "a2a2"));
+      assertThat(result.state()).isEqualTo(Map.of("elementIds", List.of("a2a1", "a2a2")));
       assertThat(result.toolDiscoveryToolCalls()).hasSize(2);
       assertThat(result.toolDiscoveryToolCalls())
           .satisfiesExactly(
@@ -197,8 +220,7 @@ class A2aGatewayToolHandlerTest {
 
       var result = handler.initiateToolDiscovery(agentContext, gatewayToolDefinitions);
 
-      assertThat(result.agentContext().properties())
-          .containsEntry(PROPERTY_A2A_CLIENTS, List.of("a2a1", "a2a2"));
+      assertThat(result.state()).isEqualTo(Map.of("elementIds", List.of("a2a1", "a2a2")));
       assertThat(result.toolDiscoveryToolCalls()).hasSize(2);
     }
   }
@@ -209,7 +231,8 @@ class A2aGatewayToolHandlerTest {
     @Test
     void returnsTrue_whenAllA2aClientToolDiscoveryResultsPresent() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1", "a2a2"));
+          AgentContext.empty()
+              .withProperty("a2aClient", Map.of("elementIds", List.of("a2a1", "a2a2")));
       var toolCallResults =
           List.of(
               ToolCallResult.builder()
@@ -229,7 +252,8 @@ class A2aGatewayToolHandlerTest {
     @Test
     void returnsFalse_whenSomeA2aClientToolDiscoveryResultsMissing() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1", "a2a2"));
+          AgentContext.empty()
+              .withProperty("a2aClient", Map.of("elementIds", List.of("a2a1", "a2a2")));
       var toolCallResults =
           List.of(
               ToolCallResult.builder()
@@ -244,7 +268,8 @@ class A2aGatewayToolHandlerTest {
     @Test
     void returnsFalse_whenNoToolCallResultsProvided() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1", "a2a2"));
+          AgentContext.empty()
+              .withProperty("a2aClient", Map.of("elementIds", List.of("a2a1", "a2a2")));
       var toolCallResults = List.<ToolCallResult>of();
 
       assertThat(handler.allToolDiscoveryResultsPresent(agentContext, toolCallResults)).isFalse();
@@ -259,8 +284,16 @@ class A2aGatewayToolHandlerTest {
     }
 
     @Test
+    void readsOnlyTheEntryUnderTheTypeOfTheHandler() {
+      var agentContext = AgentContext.empty().withProperty("a2aClients", List.of("a2a1"));
+
+      assertThat(handler.allToolDiscoveryResultsPresent(agentContext, List.of())).isTrue();
+    }
+
+    @Test
     void returnsTrue_whenEmptyA2aClientsList() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of());
+      var agentContext =
+          AgentContext.empty().withProperty("a2aClient", Map.of("elementIds", List.of()));
       var toolCallResults = List.<ToolCallResult>of();
 
       assertThat(handler.allToolDiscoveryResultsPresent(agentContext, toolCallResults)).isTrue();
@@ -268,7 +301,8 @@ class A2aGatewayToolHandlerTest {
 
     @Test
     void ignoresNonDiscoveryToolCallResults() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1"));
+      var agentContext =
+          AgentContext.empty().withProperty("a2aClient", Map.of("elementIds", List.of("a2a1")));
       var toolCallResults =
           List.of(
               ToolCallResult.builder()
@@ -525,7 +559,8 @@ class A2aGatewayToolHandlerTest {
     @Test
     void transformsA2aClientResults_toA2aToolCallResults() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1", "a2a2"));
+          AgentContext.empty()
+              .withProperty("a2aClient", Map.of("elementIds", List.of("a2a1", "a2a2")));
       List<A2aArtifact> artifacts =
           List.of(
               A2aArtifact.builder()
@@ -576,7 +611,8 @@ class A2aGatewayToolHandlerTest {
 
     @Test
     void keepsCompletedAtPropertiesAndElementIdOfTheInputResult() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1"));
+      var agentContext =
+          AgentContext.empty().withProperty("a2aClient", Map.of("elementIds", List.of("a2a1")));
       var a2aMessage =
           A2aMessage.builder()
               .role(A2aMessage.Role.AGENT)
@@ -611,7 +647,8 @@ class A2aGatewayToolHandlerTest {
 
     @Test
     void preservesOriginalResult_whenNotA2aClient() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1"));
+      var agentContext =
+          AgentContext.empty().withProperty("a2aClient", Map.of("elementIds", List.of("a2a1")));
       var toolCallResults = List.of(createToolCallResult("call1", "other_tool"));
 
       var result = handler.transformToolCallResults(agentContext, toolCallResults);
@@ -631,7 +668,8 @@ class A2aGatewayToolHandlerTest {
 
     @Test
     void convertsRawMapContentIntoTypedA2aSendMessageResult() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1"));
+      var agentContext =
+          AgentContext.empty().withProperty("a2aClient", Map.of("elementIds", List.of("a2a1")));
 
       // simulate raw content as it arrives from the engine: a Map tree
       var rawContent =
@@ -727,7 +765,8 @@ class A2aGatewayToolHandlerTest {
     @Test
     void returnsEmptyUpdates_whenNoChanges() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1", "a2a2"));
+          AgentContext.empty()
+              .withProperty("a2aClient", Map.of("elementIds", List.of("a2a1", "a2a2")));
       var gatewayToolDefinitions =
           List.of(
               createGatewayToolDefinition(A2A_CLIENT_GATEWAY_TYPE, "a2a1"),
@@ -742,7 +781,8 @@ class A2aGatewayToolHandlerTest {
 
     @Test
     void detectsAddedA2aClients() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1"));
+      var agentContext =
+          AgentContext.empty().withProperty("a2aClient", Map.of("elementIds", List.of("a2a1")));
       var gatewayToolDefinitions =
           List.of(
               createGatewayToolDefinition(A2A_CLIENT_GATEWAY_TYPE, "a2a1"),
@@ -759,7 +799,8 @@ class A2aGatewayToolHandlerTest {
     @Test
     void detectsRemovedA2aClients() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1", "a2a2", "a2a3"));
+          AgentContext.empty()
+              .withProperty("a2aClient", Map.of("elementIds", List.of("a2a1", "a2a2", "a2a3")));
       var gatewayToolDefinitions =
           List.of(createGatewayToolDefinition(A2A_CLIENT_GATEWAY_TYPE, "a2a1"));
 
@@ -773,7 +814,8 @@ class A2aGatewayToolHandlerTest {
     @Test
     void detectsBothAddedAndRemovedA2aClients() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1", "a2a2"));
+          AgentContext.empty()
+              .withProperty("a2aClient", Map.of("elementIds", List.of("a2a1", "a2a2")));
       var gatewayToolDefinitions =
           List.of(
               createGatewayToolDefinition(A2A_CLIENT_GATEWAY_TYPE, "a2a2"),
@@ -788,7 +830,8 @@ class A2aGatewayToolHandlerTest {
 
     @Test
     void ignoresNonA2aGatewayToolDefinitions() {
-      var agentContext = AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1"));
+      var agentContext =
+          AgentContext.empty().withProperty("a2aClient", Map.of("elementIds", List.of("a2a1")));
       var gatewayToolDefinitions =
           List.of(
               createGatewayToolDefinition(A2A_CLIENT_GATEWAY_TYPE, "a2a1"),
@@ -820,7 +863,8 @@ class A2aGatewayToolHandlerTest {
     @Test
     void handlesEmptyNewGatewayToolDefinitions() {
       var agentContext =
-          AgentContext.empty().withProperty(PROPERTY_A2A_CLIENTS, List.of("a2a1", "a2a2"));
+          AgentContext.empty()
+              .withProperty("a2aClient", Map.of("elementIds", List.of("a2a1", "a2a2")));
       var gatewayToolDefinitions = List.<GatewayToolDefinition>of();
 
       var result =

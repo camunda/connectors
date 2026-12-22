@@ -26,6 +26,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.StoredStateUpgrade;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
@@ -183,33 +184,171 @@ class GatewayToolHandlerRegistryTest {
       }
 
       @Test
-      void collectsToolDiscoveryToolCallsAndReturnsUpdatedAgentContext() {
+      void collectsToolDiscoveryToolCallsAndWritesTheStateOfEachHandlerUnderItsType() {
         final var handlerAToolDiscoveryToolCall =
             ToolCall.builder().id("handlerA_discovery").name("GatewayA").build();
         when(handlerA.initiateToolDiscovery(any(AgentContext.class), eq(GATEWAY_TOOL_DEFINITIONS)))
-            .thenAnswer(i ->
+            .thenReturn(
                 new GatewayToolDiscoveryInitiationResult(
-                    i.getArgument(0, AgentContext.class).withProperty("handlerA", "was here"),
+                    Map.of("elementIds", List.of("GatewayA")),
                     List.of(handlerAToolDiscoveryToolCall)));
 
         final var handlerBToolDiscoveryToolCall =
             ToolCall.builder().id("handlerB_discovery").name("GatewayB").build();
         when(handlerB.initiateToolDiscovery(any(AgentContext.class), eq(GATEWAY_TOOL_DEFINITIONS)))
-            .thenAnswer(i ->
+            .thenReturn(
                 new GatewayToolDiscoveryInitiationResult(
-                    i.getArgument(0, AgentContext.class)
-                        .withProperty("handlerB", "was here as well"),
-                    List.of(handlerBToolDiscoveryToolCall)));
+                    Map.of("count", 1), List.of(handlerBToolDiscoveryToolCall)));
 
         final var result = registry.initiateToolDiscovery(AGENT_CONTEXT, GATEWAY_TOOL_DEFINITIONS);
 
         assertThat(result.agentContext())
             .isEqualTo(
                 AGENT_CONTEXT
-                    .withProperty("handlerA", "was here")
-                    .withProperty("handlerB", "was here as well"));
+                    .withProperty("handlerA", Map.of("elementIds", List.of("GatewayA")))
+                    .withProperty("handlerB", Map.of("count", 1)));
         assertThat(result.toolDiscoveryToolCalls())
             .containsExactly(handlerAToolDiscoveryToolCall, handlerBToolDiscoveryToolCall);
+      }
+
+      @Test
+      void replacesTheEntryOfAHandlerThatReturnsAnEmptyMap() {
+        final var agentContext =
+            AGENT_CONTEXT.withProperty("handlerA", Map.of("elementIds", List.of("replaced")));
+        when(handlerA.initiateToolDiscovery(any(AgentContext.class), eq(GATEWAY_TOOL_DEFINITIONS)))
+            .thenReturn(new GatewayToolDiscoveryInitiationResult(Map.of(), List.of()));
+        when(handlerB.initiateToolDiscovery(any(AgentContext.class), eq(GATEWAY_TOOL_DEFINITIONS)))
+            .thenReturn(new GatewayToolDiscoveryInitiationResult(null, List.of()));
+
+        final var result = registry.initiateToolDiscovery(agentContext, GATEWAY_TOOL_DEFINITIONS);
+
+        assertThat(result.agentContext())
+            .isEqualTo(agentContext.withProperty("handlerA", Map.of()));
+      }
+
+      @Test
+      void keepsTheEntryOfAHandlerThatReturnsNoState() {
+        final var agentContext =
+            AGENT_CONTEXT.withProperty("handlerA", Map.of("elementIds", List.of("kept")));
+        when(handlerA.initiateToolDiscovery(any(AgentContext.class), eq(GATEWAY_TOOL_DEFINITIONS)))
+            .thenReturn(new GatewayToolDiscoveryInitiationResult(null, List.of()));
+        when(handlerB.initiateToolDiscovery(any(AgentContext.class), eq(GATEWAY_TOOL_DEFINITIONS)))
+            .thenReturn(new GatewayToolDiscoveryInitiationResult(Map.of("count", 1), List.of()));
+
+        final var result = registry.initiateToolDiscovery(agentContext, GATEWAY_TOOL_DEFINITIONS);
+
+        assertThat(result.agentContext())
+            .isEqualTo(agentContext.withProperty("handlerB", Map.of("count", 1)));
+      }
+
+      @Test
+      void asksEachHandlerWithTheAgentContextThatHoldsTheStatesOfTheHandlersBeforeIt() {
+        when(handlerA.initiateToolDiscovery(any(AgentContext.class), eq(GATEWAY_TOOL_DEFINITIONS)))
+            .thenReturn(new GatewayToolDiscoveryInitiationResult(Map.of("a", 1), List.of()));
+        when(handlerB.initiateToolDiscovery(any(AgentContext.class), eq(GATEWAY_TOOL_DEFINITIONS)))
+            .thenReturn(new GatewayToolDiscoveryInitiationResult(null, List.of()));
+
+        registry.initiateToolDiscovery(AGENT_CONTEXT, GATEWAY_TOOL_DEFINITIONS);
+
+        verify(handlerB)
+            .initiateToolDiscovery(
+                AGENT_CONTEXT.withProperty("handlerA", Map.of("a", 1)), GATEWAY_TOOL_DEFINITIONS);
+      }
+    }
+
+    @Nested
+    class WithUpgradedHandlerStates {
+
+      @Test
+      void writesTheStateOfAHandlerWithoutAnEntryAndRemovesTheKeysThatItReplaces() {
+        final var storedContext =
+            AGENT_CONTEXT.withProperty("formerB", List.of("x")).withProperty("other", "kept");
+        when(handlerB.upgradeStoredState(storedContext))
+            .thenReturn(
+                Optional.of(
+                    new StoredStateUpgrade(Map.of("elementIds", List.of("x")), Set.of("formerB"))));
+
+        final var result = registry.withUpgradedHandlerStates(storedContext);
+
+        assertThat(result.properties())
+            .containsOnly(
+                Map.entry("some", "property"),
+                Map.entry("other", "kept"),
+                Map.entry("handlerB", Map.of("elementIds", List.of("x"))));
+        assertThat(result.toolDefinitions()).isEqualTo(storedContext.toolDefinitions());
+      }
+
+      @Test
+      void asksOnlyTheHandlersWhoseEntryIsMissing() {
+        final var storedContext =
+            AGENT_CONTEXT.withProperty("handlerA", Map.of("elementIds", List.of("a")));
+
+        final var result = registry.withUpgradedHandlerStates(storedContext);
+
+        verify(handlerA, never()).upgradeStoredState(any());
+        verify(handlerB).upgradeStoredState(storedContext);
+        assertThat(result).isSameAs(storedContext);
+      }
+
+      @Test
+      void returnsTheGivenAgentContext_whenNoHandlerReturnsAState() {
+        assertThat(registry.withUpgradedHandlerStates(AGENT_CONTEXT)).isSameAs(AGENT_CONTEXT);
+      }
+
+      @Test
+      void keepsTheUpgradedStateOfAHandlerWhoseTypeIsReplacedByTheUpgradeOfAnotherHandler() {
+        final var storedContext = AGENT_CONTEXT.withProperty("formerA", 1);
+        when(handlerA.upgradeStoredState(storedContext))
+            .thenReturn(
+                Optional.of(
+                    new StoredStateUpgrade(Map.of("value", 1), Set.of("formerA", "handlerB"))));
+        when(handlerB.upgradeStoredState(storedContext))
+            .thenReturn(Optional.of(new StoredStateUpgrade(Map.of("value", 2), Set.of())));
+
+        final var result = registry.withUpgradedHandlerStates(storedContext);
+
+        assertThat(result.properties())
+            .containsOnly(
+                Map.entry("some", "property"),
+                Map.entry("handlerA", Map.of("value", 1)),
+                Map.entry("handlerB", Map.of("value", 2)));
+      }
+
+      @Test
+      void keepsTheUpgradedStateOfAHandlerWhoseTypeIsReplacedByTheUpgradeOfALaterHandler() {
+        final var storedContext = AGENT_CONTEXT.withProperty("formerB", 2);
+        when(handlerA.upgradeStoredState(storedContext))
+            .thenReturn(Optional.of(new StoredStateUpgrade(Map.of("value", 1), Set.of())));
+        when(handlerB.upgradeStoredState(storedContext))
+            .thenReturn(
+                Optional.of(
+                    new StoredStateUpgrade(Map.of("value", 2), Set.of("formerB", "handlerA"))));
+
+        final var result = registry.withUpgradedHandlerStates(storedContext);
+
+        assertThat(result.properties())
+            .containsOnly(
+                Map.entry("some", "property"),
+                Map.entry("handlerA", Map.of("value", 1)),
+                Map.entry("handlerB", Map.of("value", 2)));
+      }
+
+      @Test
+      void replacesTheKeysOfEachUpgradedHandler() {
+        final var storedContext =
+            AGENT_CONTEXT.withProperty("formerA", 1).withProperty("formerB", 2);
+        when(handlerA.upgradeStoredState(storedContext))
+            .thenReturn(Optional.of(new StoredStateUpgrade(Map.of("value", 1), Set.of("formerA"))));
+        when(handlerB.upgradeStoredState(storedContext))
+            .thenReturn(Optional.of(new StoredStateUpgrade(Map.of("value", 2), Set.of("formerB"))));
+
+        final var result = registry.withUpgradedHandlerStates(storedContext);
+
+        assertThat(result.properties())
+            .containsOnly(
+                Map.entry("some", "property"),
+                Map.entry("handlerA", Map.of("value", 1)),
+                Map.entry("handlerB", Map.of("value", 2)));
       }
     }
 

@@ -8,7 +8,6 @@ package io.camunda.connector.agenticai.aiagent.tool;
 
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolCallTransformer;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
-import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallRejection;
@@ -146,8 +145,30 @@ public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
   Map<String, Map<String, Object>> updatedStatesAfterTurn(
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
 
-  GatewayToolDiscoveryInitiationResult initiateToolDiscovery(
+  /**
+   * Starts the tool discovery of each registered handler with {@link
+   * GatewayToolHandler#initiateToolDiscovery}, one after the other, each with the agent context
+   * that holds the states of the handlers before it.
+   *
+   * @return the agent context with the state of each handler that returned one written under the
+   *     {@link GatewayToolHandler#type()} of the handler, and the discovery tool calls of all
+   *     handlers
+   */
+  GatewayToolDiscovery initiateToolDiscovery(
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions);
+
+  /**
+   * The given agent context of an agent that stored the state of a handler under other keys, with
+   * that state written under the {@link GatewayToolHandler#type()} of the handler. It asks each
+   * handler whose entry {@code properties[type()]} is missing with {@link
+   * GatewayToolHandler#upgradeStoredState} with the agent context as stored, removes the keys that
+   * the upgrades replace and then writes the returned states, so the replaced keys of one upgrade
+   * never remove a state that another upgrade writes. It returns the given agent context when no
+   * handler returns a state. No lookup of this registry calls the handlers this way.
+   *
+   * @param agentContext the stored agent context
+   */
+  AgentContext withUpgradedHandlerStates(AgentContext agentContext);
 
   Map<String, GatewayToolDefinitionUpdates> resolveUpdatedGatewayToolDefinitions(
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions);

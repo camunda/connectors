@@ -14,8 +14,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aTextPart;
+import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.integration.A2aGatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
+import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.DeferConversation;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.ReadyToConverse;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializerImpl;
 import io.camunda.connector.agenticai.aiagent.agent.AgentToolsResolverImpl;
@@ -29,8 +32,13 @@ import io.camunda.connector.agenticai.aiagent.model.tool.AdHocToolElement;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
+import io.camunda.connector.agenticai.mcp.client.model.McpToolDefinitionBuilder;
+import io.camunda.connector.agenticai.mcp.client.model.content.McpTextContent;
+import io.camunda.connector.agenticai.mcp.client.model.result.McpClientCallToolResult;
+import io.camunda.connector.agenticai.mcp.client.model.result.McpClientListToolsResult;
 import io.camunda.connector.agenticai.mcp.integration.McpClientGatewayToolHandler;
 import io.camunda.connector.agenticai.tools.schema.AdHocToolsSchemaResolver;
 import io.camunda.connector.agenticai.tools.schema.model.AdHocToolsSchemaResponse;
@@ -42,10 +50,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * An agent that started before the tool definitions carried gateway metadata keeps working with the
- * MCP and A2A gateways: the AI Agent finds the owner of the stored tools through the handlers of
- * both gateways and the process instance migration still works. The test wires the real
- * initializer, tool resolver, registry and handlers.
+ * An agent that started before the tool definitions carried gateway metadata and before the gateway
+ * handlers kept their state under their type keeps working with the MCP and A2A gateways: the AI
+ * Agent finds the owner of the stored tools and the state of the handlers, and the process instance
+ * migration still works. The test wires the real initializer, tool resolver, registry and handlers.
  */
 class StoredGatewayToolsUpgradeTest {
 
@@ -143,6 +151,72 @@ class StoredGatewayToolsUpgradeTest {
   }
 
   @Test
+  void theStateOfBothHandlersMovesToTheEntryOfTheirTypeAndTheFormerKeysAreRemoved() {
+    final var upgraded = initialize();
+
+    assertThat(upgraded.properties())
+        .containsOnly(
+            Map.entry("mcpClient", Map.of("elementIds", List.of("files"))),
+            Map.entry("a2aClient", Map.of("elementIds", List.of("weather"))));
+  }
+
+  @Test
+  void theResultsOfTheStoredGatewayToolsAreMappedBackToTheirToolNames() {
+    final var upgraded = initialize();
+    final var mcpResult =
+        ToolCallResult.builder()
+            .id("call-1")
+            .name("files")
+            .content(
+                new McpClientCallToolResult(
+                    "readFile", List.of(McpTextContent.textContent("Some notes")), false))
+            .build();
+    final var a2aMessage =
+        A2aMessage.builder()
+            .role(A2aMessage.Role.AGENT)
+            .messageId("message-1")
+            .contextId("context-1")
+            .contents(List.of(A2aTextPart.textPart("Rain tomorrow")))
+            .build();
+    final var a2aResult =
+        ToolCallResult.builder().id("call-2").name("weather").content(a2aMessage).build();
+
+    final var results = registry.transformToolCallResults(upgraded, List.of(mcpResult, a2aResult));
+
+    assertThat(results)
+        .extracting(ToolCallResult::id, ToolCallResult::name, ToolCallResult::content)
+        .containsExactly(
+            tuple("call-1", "MCP_files___readFile", "Some notes"),
+            tuple("call-2", "A2A_weather", a2aMessage));
+  }
+
+  @Test
+  void anAgentStoredWhileTheToolDiscoveryWasRunningCompletesItWithAllResults() {
+    when(executionContext.initialAgentContext()).thenReturn(storedDuringToolDiscovery());
+    when(executionContext.initialToolCallResults())
+        .thenReturn(List.of(mcpDiscoveryResult(), a2aDiscoveryResult()));
+
+    final var ready = initialize();
+
+    assertThat(ready.state()).isEqualTo(AgentState.READY);
+    assertThat(ready.toolDefinitions())
+        .extracting(ToolDefinition::name)
+        .containsExactlyInAnyOrder("lookupCustomer", "MCP_files___readFile", "A2A_weather");
+    assertThat(ready.properties())
+        .containsOnly(
+            Map.entry("mcpClient", Map.of("elementIds", List.of("files"))),
+            Map.entry("a2aClient", Map.of("elementIds", List.of("weather"))));
+  }
+
+  @Test
+  void anAgentStoredWhileTheToolDiscoveryWasRunningKeepsWaitingForTheMissingResult() {
+    when(executionContext.initialAgentContext()).thenReturn(storedDuringToolDiscovery());
+    when(executionContext.initialToolCallResults()).thenReturn(List.of(mcpDiscoveryResult()));
+
+    assertThat(initializer.initializeAgent(executionContext)).isInstanceOf(DeferConversation.class);
+  }
+
+  @Test
   void aProcessInstanceMigrationThatKeepsTheToolsKeepsTheStoredGatewayTools() {
     when(jobContext.getProcessDefinitionKey()).thenReturn(MIGRATED_PROCESS_DEFINITION_KEY);
 
@@ -181,13 +255,42 @@ class StoredGatewayToolsUpgradeTest {
   }
 
   private AgentContext storedContext() {
-    return AgentContext.empty()
+    return storedDuringToolDiscovery()
         .withState(AgentState.READY)
+        .withToolDefinitions(List.of(PROCESS_TOOL, STORED_MCP_TOOL, STORED_A2A_TOOL));
+  }
+
+  private AgentContext storedDuringToolDiscovery() {
+    return AgentContext.empty()
+        .withState(AgentState.TOOL_DISCOVERY)
         .withMetadata(
             new AgentMetadata(STORED_PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY, null, null))
         .withProperty("mcpClients", List.of("files"))
         .withProperty("a2aClients", List.of("weather"))
-        .withToolDefinitions(List.of(PROCESS_TOOL, STORED_MCP_TOOL, STORED_A2A_TOOL));
+        .withToolDefinitions(List.of(PROCESS_TOOL));
+  }
+
+  private static ToolCallResult mcpDiscoveryResult() {
+    return ToolCallResult.builder()
+        .id("MCP_toolsList_files")
+        .name("files")
+        .content(
+            new McpClientListToolsResult(
+                List.of(
+                    McpToolDefinitionBuilder.builder()
+                        .name("readFile")
+                        .description("Reads a file")
+                        .inputSchema(Map.of("type", "object"))
+                        .build())))
+        .build();
+  }
+
+  private static ToolCallResult a2aDiscoveryResult() {
+    return ToolCallResult.builder()
+        .id("A2A_fetchAgentCard_weather")
+        .name("weather")
+        .content(Map.of("name", "Weather agent"))
+        .build();
   }
 
   private static AdHocToolElement processToolElement() {

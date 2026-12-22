@@ -136,8 +136,39 @@ public interface GatewayToolHandler extends GatewayToolCallTransformer {
   List<ToolCallResult> transformToolCallResults(
       AgentContext agentContext, List<ToolCallResult> toolCallResults);
 
+  /**
+   * Starts the tool discovery of this handler's gateway tools. The agent asks once, when the agent
+   * starts, with the gateway tool definitions of all gateways.
+   *
+   * <p>Returns the tool calls that discover the tools, and the state of this handler. The state is
+   * the whole new value of the entry of the agent context {@code properties} under the key {@link
+   * #type()}: the agent writes it under that key, replaces the entry and never merges, also when
+   * the map is empty, and a handler cannot write another key. A null state keeps the entry as it
+   * is.
+   */
   GatewayToolDiscoveryInitiationResult initiateToolDiscovery(
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions);
+
+  /**
+   * Builds the state of this handler from the properties that it stored under other keys before it
+   * kept its state under {@link #type()}, or returns empty when the agent context has no such
+   * properties. The default returns empty.
+   *
+   * <p>The agent calls this method on every job with a stored agent context, before anything reads
+   * the agent context, and only when the entry {@code properties[type()]} is missing. It writes
+   * {@link StoredStateUpgrade#state()} under {@link #type()} and removes {@link
+   * StoredStateUpgrade#replacedKeys()}. This serves agent contexts that this handler stored under
+   * other keys before.
+   *
+   * <p>No lookup calls this method. A custom handler implements it only when agents started with an
+   * earlier version of the handler use it.
+   *
+   * @param agentContext the stored agent context
+   * @return the state and the keys that it replaces, or empty when there is nothing to upgrade
+   */
+  default Optional<StoredStateUpgrade> upgradeStoredState(AgentContext agentContext) {
+    return Optional.empty();
+  }
 
   /**
    * Resolves the names of the gateway tool definitions of this handler that were added or removed
