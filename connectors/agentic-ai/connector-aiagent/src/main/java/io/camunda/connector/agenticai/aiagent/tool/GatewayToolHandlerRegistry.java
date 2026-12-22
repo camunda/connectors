@@ -131,6 +131,21 @@ public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
    */
   List<ToolCallRejection> admitTurnToolCalls(AgentContext agentContext, List<ToolCall> toolCalls);
 
+  /**
+   * Asks the handler of each gateway that owns at least one of the given results for its updated
+   * state with {@link GatewayToolHandler#updatedStateAfterTurn}. The owner of a result is the
+   * handler that the gateway metadata of the tool definition of the result {@code name} names. A
+   * result of no gateway has no owner.
+   *
+   * @param agentContext the agent context the turn is composed with
+   * @param toolCallResults the process results of the turn, transformed, in tool call order,
+   *     without cancelled results and without the results of rejected calls
+   * @return the whole new {@code properties} entry of each handler that returned one, by the {@link
+   *     GatewayToolHandler#type()} of the handler, which is the only key that a handler can change
+   */
+  Map<String, Map<String, Object>> updatedStatesAfterTurn(
+      AgentContext agentContext, List<ToolCallResult> toolCallResults);
+
   GatewayToolDiscoveryInitiationResult initiateToolDiscovery(
       AgentContext agentContext, List<GatewayToolDefinition> gatewayToolDefinitions);
 

@@ -133,6 +133,18 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
     return rejections;
   }
 
+  @Override
+  public Map<String, Map<String, Object>> updatedStatesAfterTurn(
+      AgentContext agentContext, List<ToolCallResult> toolCallResults) {
+    final var updatedStates = new LinkedHashMap<String, Map<String, Object>>();
+    groupByOwner(agentContext, toolCallResults, ToolCallResult::name)
+        .forEach((handler, ownedResults) ->
+            handler
+                .updatedStateAfterTurn(agentContext, ownedResults)
+                .ifPresent(state -> updatedStates.put(handler.type(), state)));
+    return updatedStates;
+  }
+
   /**
    * The items by the handler that owns the tool of their name, in the order of the first item of
    * each handler. An item of a tool that no registered handler owns is left out.

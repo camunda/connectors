@@ -20,6 +20,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
 
@@ -34,8 +35,14 @@ public class TurnHookGatewayToolHandler implements GatewayToolHandler {
   private final @Nullable BiFunction<AgentContext, List<ToolCall>, List<ToolCallRejection>>
       rejecter;
 
+  private @Nullable BiFunction<AgentContext, List<ToolCallResult>, Optional<Map<String, Object>>>
+      stateFunction;
+
   /** The calls of each question to admit calls. */
   public final List<List<ToolCall>> admissionQuestions = new ArrayList<>();
+
+  /** The results of each question for the new state. */
+  public final List<List<ToolCallResult>> stateQuestions = new ArrayList<>();
 
   /** A handler of the given type that overrides no turn hook. */
   public TurnHookGatewayToolHandler(String type) {
@@ -48,6 +55,13 @@ public class TurnHookGatewayToolHandler implements GatewayToolHandler {
       @Nullable BiFunction<AgentContext, List<ToolCall>, List<ToolCallRejection>> rejecter) {
     this.type = type;
     this.rejecter = rejecter;
+  }
+
+  /** This handler, answering the question for the new state with the given function. */
+  public TurnHookGatewayToolHandler updatingState(
+      BiFunction<AgentContext, List<ToolCallResult>, Optional<Map<String, Object>>> stateFunction) {
+    this.stateFunction = stateFunction;
+    return this;
   }
 
   /** The definition of a tool of the gateway of the given type. */
@@ -69,6 +83,16 @@ public class TurnHookGatewayToolHandler implements GatewayToolHandler {
     }
     admissionQuestions.add(toolCalls);
     return rejecter.apply(agentContext, toolCalls);
+  }
+
+  @Override
+  public Optional<Map<String, Object>> updatedStateAfterTurn(
+      AgentContext agentContext, List<ToolCallResult> toolCallResults) {
+    if (stateFunction == null) {
+      return GatewayToolHandler.super.updatedStateAfterTurn(agentContext, toolCallResults);
+    }
+    stateQuestions.add(toolCallResults);
+    return stateFunction.apply(agentContext, toolCallResults);
   }
 
   @Override

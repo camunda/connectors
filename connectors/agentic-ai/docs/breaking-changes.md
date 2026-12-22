@@ -218,8 +218,8 @@ client in its properties does not start.
   rejected calls) and adds them to the `Ready`. The composer executes no tool.
 - `CompositionResult` has the variants `Deferred`, `NoInput` and `Ready`. `NextTurn` is removed; its messages are in
   `TurnInput`, with the documents that enter the conversation with it and the response documents the runtime tool results
-  select; the request handler adds its documents to the agent context it persists (`TurnInput.agentContextWithDocuments`). `Ready` holds the agent context, the `DocumentHandling` that `resolve` was called with, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
-  of a turn without tool call results, and the event messages. `Deferred.arrivedEntries` holds only the entries of the
+  select, and the `properties` entries that the gateway tool handlers changed (`TurnInput.properties`); the request handler adds its documents and sets these entries in the agent context it persists (`TurnInput.agentContextWithDocuments`). `Ready` holds the agent context, the `DocumentHandling` that `resolve` was called with, the tool calls of the previous turn and their results as a `ToolCallBatch`, the user prompt
+  of a turn without tool call results, the event messages, and the changes of the `properties` entries (`propertyChanges`). `Deferred.arrivedEntries` holds only the entries of the
   results that arrived from the process, in their stored form and with their documents.
 
 `AgentResponseHandler.createResponse(AgentConversation)` keeps its signature. The tool calls of the response must be the
@@ -295,10 +295,12 @@ Migration:
   On a job after a process instance migration, a name that no handler claims is left to the migration check, which
   reports `MIGRATION_MISSING_TOOLS` as before.
 
-A new default method, `GatewayToolHandler.admitTurnToolCalls`, admits every call, so a custom handler needs no change
+Two new default methods, `GatewayToolHandler.admitTurnToolCalls` and `GatewayToolHandler.updatedStateAfterTurn`, admit
+every call and change no state, so a custom handler needs no change
 ([Gateway Tool Handler Interface](architecture/extension-points.md#gateway-tool-handler-interface)). The
-`GatewayToolHandlerRegistry` interface gains the matching method, so a replacement of `aiAgentGatewayToolHandlerRegistry`
-that does not extend `GatewayToolHandlerRegistryImpl` implements it too.
+`GatewayToolHandlerRegistry` interface gains the matching methods, `admitTurnToolCalls` and `updatedStatesAfterTurn`, so
+a replacement of `aiAgentGatewayToolHandlerRegistry` that does not extend `GatewayToolHandlerRegistryImpl` implements
+them too.
 
 ### Agent instance client and mappers
 
