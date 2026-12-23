@@ -236,6 +236,7 @@ Constants without `@DropdownItem` get a derived label and order `0`.
 
 `@TemplateProperty(binding = @TemplateProperty.PropertyBinding(...))` selects
 how a property is stored. The `type` attribute accepts these `BindingType` values.
+Binding types other than `DEFAULT` are supported only for standalone User Tasks.
 
 | Type | Meaning |
 | --- | --- |
@@ -245,7 +246,7 @@ how a property is stored. The `type` attribute accepts these `BindingType` value
 | `ZEEBE_TASK_LISTENER` | Binds a lifecycle listener. Declare a hidden property and set `eventType` on the binding and the worker job type in the property's `defaultValue`. |
 
 - Use `name` to override the binding name. By default (`""`), the generator uses the field name, including the path for nested properties.
-- `key` defaults to `""` for bindings that do not use it. For `ZEEBE_TASK_HEADER`, the generator rejects missing or blank keys. It uses the key exactly as supplied, even for nested properties and operation parameters. Neither the field name nor `name` supplies a fallback.
+- `key` defaults to `""` for bindings that do not use it. For `ZEEBE_TASK_HEADER`, the generator rejects missing or blank keys. It uses the key exactly as supplied, even for nested properties. Neither the field name nor `name` supplies a fallback.
 - `eventType` defaults to an empty string. A task listener requires `creating`, `assigning`, `updating`, `completing` or `canceling`.
 
 ## FeelMode

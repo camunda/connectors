@@ -2701,33 +2701,22 @@ public class OutboundClassBasedTemplateGeneratorTest extends BaseTest {
   @ElementTemplate(id = "headers", name = "Headers")
   static class HeaderOperationConnector implements OutboundConnectorProvider {
     @Operation(id = "op", name = "Op")
-    public Object run(
-        @Variable(name = "input") HeaderInputs inputs,
-        @Header("mode")
-            @TemplateProperty(
-                binding =
-                    @TemplateProperty.PropertyBinding(
-                        type = TemplateProperty.BindingType.ZEEBE_TASK_HEADER,
-                        key = "mode"))
-            String mode) {
+    public Object run(@Variable(name = "input") HeaderInputs inputs) {
       return null;
     }
   }
 
   @Test
-  void operationPreservesExplicitHeaderKeys() {
-    var template = generator.generate(HeaderOperationConnector.class).getFirst();
-    assertThat(getPropertyById("op:title", template).getBinding())
-        .isEqualTo(new ZeebeInput("input.title"));
-    assertThat(getPropertyById("op:tag", template).getBinding())
-        .isEqualTo(new ZeebeTaskHeader("task-tag"));
-    assertThat(getPropertyById("op:mode", template).getBinding())
-        .isEqualTo(new ZeebeTaskHeader("mode"));
+  void rejectsTaskHeaderBindingInsideOperationVariable() {
+    assertThatThrownBy(() -> generator.generate(HeaderOperationConnector.class))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("ZEEBE_TASK_HEADER")
+        .hasMessageContaining("Outbound");
   }
 
-  @OutboundConnector(name = "Conflicting headers", type = "test:conflict")
-  @ElementTemplate(id = "conflict", name = "Conflicting headers")
-  static class ConflictingHeaderConnector implements OutboundConnectorProvider {
+  @OutboundConnector(name = "Explicit header", type = "test:explicit")
+  @ElementTemplate(id = "explicit", name = "Explicit header")
+  static class ExplicitHeaderConnector implements OutboundConnectorProvider {
     @Operation(id = "op", name = "Op")
     public Object run(
         @Header("original")
@@ -2735,17 +2724,17 @@ public class OutboundClassBasedTemplateGeneratorTest extends BaseTest {
                 binding =
                     @TemplateProperty.PropertyBinding(
                         type = TemplateProperty.BindingType.ZEEBE_TASK_HEADER,
-                        key = "custom"))
+                        key = "original"))
             String value) {
       return null;
     }
   }
 
   @Test
-  void rejectsConflictingOperationHeaderNames() {
-    assertThatThrownBy(() -> generator.generate(ConflictingHeaderConnector.class))
+  void rejectsExplicitBindingEvenWhenItMatchesOperationHeader() {
+    assertThatThrownBy(() -> generator.generate(ExplicitHeaderConnector.class))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("@Header name 'original'")
-        .hasMessageContaining("@TemplateProperty binding key 'custom'");
+        .hasMessageContaining("ZEEBE_TASK_HEADER")
+        .hasMessageContaining("Outbound");
   }
 }

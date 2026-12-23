@@ -74,8 +74,8 @@ like message start events or message catch events.
 
 By default, properties of outbound Connectors and User Tasks are bound to a Zeebe input
 (`zeebe:input` mapping). Inbound Connectors use `zeebe:property`. The binding name is derived from the
-field name. Use `@TemplateProperty.binding` to override the name or declare a `zeebe:taskHeader`
-with an explicit, non-blank `key`.
+field name. Use `@TemplateProperty.binding` to override the name. Standalone User Tasks can also
+declare a `zeebe:taskHeader` with an explicit, non-blank `key`.
 
 For a Camunda-managed User Task, declare a hidden `zeebe:userTask` marker and any
 `zeebe:taskListener` bindings. See the [binding reference](../annotations/README.md#property-bindings).

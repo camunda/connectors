@@ -193,7 +193,7 @@ public @interface TemplateProperty {
 
     /**
      * Required for {@link BindingType#ZEEBE_TASK_HEADER}. The generator uses the non-blank key
-     * unchanged, without adding a nested path or operation variable name.
+     * unchanged, without adding a nested path.
      */
     String key() default "";
 

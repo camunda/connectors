@@ -326,6 +326,7 @@ public class TemplatePropertiesUtil {
       if (templatePropertyAnnotation.ignore()) {
         return null;
       }
+      validateBinding(templatePropertyAnnotation, context);
       if (!templatePropertyAnnotation.id().isBlank()) {
         name = templatePropertyAnnotation.id();
       } else {
@@ -864,7 +865,27 @@ public class TemplatePropertiesUtil {
     }
   }
 
-  static PropertyBinding createBinding(
+  static void validateBinding(TemplateProperty annotation, TemplateGenerationContext context) {
+    if (annotation == null) {
+      return;
+    }
+    var binding = annotation.binding().type();
+    if (!supportedBindings(context).contains(binding)) {
+      throw new IllegalArgumentException(
+          "Binding type %s is not supported for %s Connectors."
+              .formatted(binding, context.getClass().getSimpleName()));
+    }
+  }
+
+  private static Set<BindingType> supportedBindings(TemplateGenerationContext context) {
+    return switch (context) {
+      case TemplateGenerationContext.UserTask unused -> EnumSet.allOf(BindingType.class);
+      case Outbound unused -> Set.of(BindingType.DEFAULT);
+      case TemplateGenerationContext.Inbound unused -> Set.of(BindingType.DEFAULT);
+    };
+  }
+
+  private static PropertyBinding createBinding(
       TemplateProperty.PropertyBinding annotationBinding,
       String propertyName,
       TemplateGenerationContext context) {
@@ -879,7 +900,7 @@ public class TemplatePropertiesUtil {
     };
   }
 
-  static ZeebeTaskHeader createTaskHeader(String key) {
+  private static ZeebeTaskHeader createTaskHeader(String key) {
     if (key.isBlank()) {
       throw new IllegalArgumentException("ZEEBE_TASK_HEADER requires a non-blank key");
     }

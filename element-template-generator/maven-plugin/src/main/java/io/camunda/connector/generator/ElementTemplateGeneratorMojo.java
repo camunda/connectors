@@ -31,6 +31,7 @@ import io.camunda.connector.generator.api.GeneratorConfiguration;
 import io.camunda.connector.generator.api.GeneratorConfiguration.ConnectorMode;
 import io.camunda.connector.generator.api.GeneratorConfiguration.GenerationFeature;
 import io.camunda.connector.generator.dsl.ElementTemplate;
+import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeUserTask;
 import io.camunda.connector.generator.java.ClassBasedDocsGenerator;
 import io.camunda.connector.generator.java.ClassBasedTemplateGenerator;
 import io.camunda.connector.generator.java.json.ElementTemplateModule;
@@ -312,6 +313,16 @@ public class ElementTemplateGeneratorMojo extends AbstractMojo {
       List<ElementTemplate> templates, boolean hybrid, List<FileNameById> fileNames) {
     List<VersionedElementTemplate> versionedElementTemplates = retrieveBasicElementTemplates();
     for (var template : templates) {
+      if (template.isUserTask()
+          && template.properties().stream()
+              .noneMatch(p -> p.getBinding() instanceof ZeebeUserTask)) {
+        getLog()
+            .warn(
+                "Template '"
+                    + template.id()
+                    + "' has no zeebe:userTask marker, "
+                    + "so it will create a deprecated job worker-based user task");
+      }
       var fileName = determineFileName(template, fileNames, hybrid);
       if (versionHistoryEnabled && !hybrid)
         manageElementTemplatesVersioning(template, versionedElementTemplates, fileName);

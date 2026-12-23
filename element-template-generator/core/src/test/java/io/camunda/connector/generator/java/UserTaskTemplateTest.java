@@ -23,6 +23,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.BooleanNode;
+import com.networknt.schema.JsonSchema;
+import com.networknt.schema.JsonSchemaFactory;
+import com.networknt.schema.SpecVersion.VersionFlag;
 import io.camunda.connector.generator.BaseTest;
 import io.camunda.connector.generator.api.GeneratorConfiguration;
 import io.camunda.connector.generator.api.GeneratorConfiguration.ConnectorElementType;
@@ -40,6 +43,12 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty.PropertyB
 import io.camunda.connector.generator.java.annotation.TemplateProperty.PropertyType;
 import io.camunda.connector.generator.java.json.ElementTemplateModule;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,10 +58,47 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.skyscreamer.jsonassert.JSONAssert;
 
 class UserTaskTemplateTest extends BaseTest {
+
+  private static final String SCHEMA_VERSION = "0.47.0";
+
+  private static final String SCHEMA_URL =
+      "https://unpkg.com/@camunda/zeebe-element-templates-json-schema@"
+          + SCHEMA_VERSION
+          + "/resources/schema.json";
+
   private final ClassBasedTemplateGenerator generator = new ClassBasedTemplateGenerator();
 
   private final ObjectMapper mapper =
       ConnectorsObjectMapperSupplier.getCopy().registerModule(new ElementTemplateModule());
+
+  private JsonSchema loadSchema() {
+    try (HttpClient client =
+        HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .connectTimeout(Duration.ofSeconds(10))
+            .build()) {
+      HttpRequest request =
+          HttpRequest.newBuilder(URI.create(SCHEMA_URL))
+              .timeout(Duration.ofSeconds(20))
+              .GET()
+              .build();
+      HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() / 100 != 2) {
+        throw new IllegalStateException(
+            "Failed to fetch element-template schema from "
+                + SCHEMA_URL
+                + ": HTTP "
+                + response.statusCode());
+      }
+      var schemaNode = mapper.readTree(response.body());
+      return JsonSchemaFactory.getInstance(VersionFlag.V7).getSchema(schemaNode);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new RuntimeException("Interrupted while fetching element-template schema", e);
+    } catch (IOException e) {
+      throw new RuntimeException("Failed to load element-template schema from " + SCHEMA_URL, e);
+    }
+  }
 
   record Inputs(
       @TemplateProperty(
@@ -159,6 +205,14 @@ class UserTaskTemplateTest extends BaseTest {
               defaultValue = "managed",
               binding = @PropertyBinding(type = ZEEBE_TASK_HEADER, key = "task-mode"))
           String mode) {}
+
+  @ParameterizedTest
+  @ValueSource(classes = {JobWorkerTask.class, ManagedTask.class})
+  void matchesElementTemplateSchema(Class<?> descriptor) {
+    var template = generator.generate(descriptor).getFirst();
+    var json = mapper.valueToTree(template);
+    assertThat(loadSchema().validate(json)).isEmpty();
+  }
 
   @Test
   void jobWorkerTaskContainsOnlyDeclaredInputsAndHeaders() {
