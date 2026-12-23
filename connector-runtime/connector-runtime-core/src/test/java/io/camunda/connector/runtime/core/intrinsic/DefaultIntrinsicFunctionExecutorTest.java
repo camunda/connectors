@@ -32,9 +32,11 @@ import io.camunda.connector.document.jackson.IntrinsicFunctionParams;
 import io.camunda.connector.document.jackson.JacksonModuleDocumentDeserializer;
 import io.camunda.connector.document.jackson.JacksonModuleDocumentDeserializer.DocumentModuleSettings;
 import io.camunda.connector.document.jackson.JacksonModuleDocumentSerializer;
+import io.camunda.connector.http.client.exception.ConnectorExceptionMapper;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.store.CamundaDocumentStore;
 import java.lang.reflect.InvocationTargetException;
+import java.net.SocketTimeoutException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -110,6 +112,19 @@ class DefaultIntrinsicFunctionExecutorTest {
             executor.execute("base64", new IntrinsicFunctionParams.Positional(List.of(reference))))
         .hasMessageContaining("MalformedResponseException (HTTP 502)")
         .hasMessageNotContaining("bad gateway");
+  }
+
+  @Test
+  void aStatusMadeUpByTheHttpClientIsNotReportedAsHttp() {
+    var reference = createDocumentMock("irrelevant", null, store);
+    doThrow(ConnectorExceptionMapper.from(new SocketTimeoutException("Read timed out")))
+        .when(store)
+        .getDocumentContent(any());
+
+    assertThatThrownBy(() ->
+            executor.execute("base64", new IntrinsicFunctionParams.Positional(List.of(reference))))
+        .hasMessageContaining("java.net.SocketTimeoutException")
+        .hasMessageNotContaining("(HTTP");
   }
 
   @Test

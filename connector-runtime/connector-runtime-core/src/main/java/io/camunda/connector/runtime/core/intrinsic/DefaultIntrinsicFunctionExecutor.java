@@ -87,6 +87,9 @@ public class DefaultIntrinsicFunctionExecutor implements IntrinsicFunctionExecut
       if (current instanceof ClientHttpException http) {
         description.append(" (HTTP ").append(http.code()).append(')');
       } else if (current instanceof ConnectorException connector
+          // the HTTP client also uses 408 and 500 for failures with no such response, such as a
+          // timeout; those wrap the underlying exception, while a returned status has no cause
+          && connector.getCause() == null
           && connector.getErrorCode() != null
           && connector.getErrorCode().matches("\\d{3}")) {
         description.append(" (HTTP ").append(connector.getErrorCode()).append(')');
