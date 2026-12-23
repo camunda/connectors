@@ -85,4 +85,15 @@ class DefaultIntrinsicFunctionExecutorTest {
         .hasMessageContaining("java.lang.IllegalArgumentException")
         .hasMessageContaining("Unsupported input type");
   }
+
+  @Test
+  void aUrlInTheFailureIsNotReported() {
+    assertThatThrownBy(() ->
+            executor.execute(
+                "test_failWith", new IntrinsicFunctionParams.Positional(List.of("unused"))))
+        .isInstanceOf(RuntimeException.class)
+        .hasMessageContaining("redirect to '<url>'")
+        .hasMessageNotContaining("abc123")
+        .hasMessageNotContaining("files.example.com");
+  }
 }

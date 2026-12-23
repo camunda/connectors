@@ -89,9 +89,18 @@ public class CamundaDocument implements Document {
         + ", storeId="
         + reference.getStoreId()
         + ", contentType="
-        + (metadata == null ? null : metadata.getContentType())
+        + (metadata == null ? null : mediaType(metadata.getContentType()))
         + ", size="
         + (metadata == null ? null : metadata.getSize())
         + "}";
+  }
+
+  /** Drops parameters such as {@code name=...}, which can carry a file name. */
+  private static String mediaType(String contentType) {
+    if (contentType == null) {
+      return null;
+    }
+    final int parameters = contentType.indexOf(';');
+    return (parameters < 0 ? contentType : contentType.substring(0, parameters)).trim();
   }
 }

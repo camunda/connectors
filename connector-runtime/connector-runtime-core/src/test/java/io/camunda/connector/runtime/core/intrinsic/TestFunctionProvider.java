@@ -42,6 +42,12 @@ public class TestFunctionProvider implements IntrinsicFunctionProvider {
     return new String(document.asByteArray(), Charset.forName(charset));
   }
 
+  @IntrinsicFunction(name = "test_failWith")
+  public String failWith(String ignored) {
+    throw new IllegalStateException(
+        "redirect to 'https://files.example.com/doc?X-Signature=abc123'");
+  }
+
   @IntrinsicFunction(name = "test_concat")
   public String concat(String a, String b) {
     return a + b;

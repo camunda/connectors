@@ -59,7 +59,7 @@ class CamundaDocumentTest {
   @Test
   void toString_identifiesTheDocumentWithoutItsFileNameOrContent() {
     var metadata = mock(DocumentMetadata.class);
-    when(metadata.getContentType()).thenReturn("text/plain");
+    when(metadata.getContentType()).thenReturn("text/plain; name=\"secret-plan.txt\"");
     when(metadata.getSize()).thenReturn(11L);
     when(metadata.getFileName()).thenReturn("secret-plan.txt");
     when(reference.getDocumentId()).thenReturn("doc-1");

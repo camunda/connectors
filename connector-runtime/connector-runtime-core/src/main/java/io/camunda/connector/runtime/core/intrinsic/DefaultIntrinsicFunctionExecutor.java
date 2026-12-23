@@ -21,6 +21,7 @@ import io.camunda.connector.document.jackson.IntrinsicFunctionExecutor;
 import io.camunda.connector.document.jackson.IntrinsicFunctionParams;
 import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
+import java.util.regex.Pattern;
 
 /**
  * An implementation of {@link IntrinsicFunctionExecutor} that discovers operations via the service
@@ -66,10 +67,14 @@ public class DefaultIntrinsicFunctionExecutor implements IntrinsicFunctionExecut
     }
   }
 
+  // A failure can quote a URL it was redirected to or called, and such a URL may carry a signed
+  // token that redaction of known secret values would not recognise.
+  private static final Pattern URL = Pattern.compile("[a-zA-Z][a-zA-Z0-9+.-]*://[^\\s'\"<>)]+");
+
   private static String describe(Throwable failure) {
     final String message = failure.getMessage();
     return message == null
         ? failure.getClass().getName()
-        : failure.getClass().getName() + ": " + message;
+        : failure.getClass().getName() + ": " + URL.matcher(message).replaceAll("<url>");
   }
 }
