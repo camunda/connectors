@@ -1,0 +1,2612 @@
+{
+  "$schema" : "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
+  "name" : "incident.io Outbound Connector",
+  "id" : "io.camunda.connectors.IncidentIo.v1",
+  "description" : "Declare, update and find incident.io incidents, and page on-call responders",
+  "keywords" : [
+    "incident.io",
+    "incident",
+    "incident management",
+    "on-call",
+    "escalation",
+    "page",
+    "follow-up"
+  ],
+  "documentationRef" : "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/incident-io/",
+  "version" : 1,
+  "category" : {
+    "id" : "connectors",
+    "name" : "Connectors"
+  },
+  "appliesTo" : [
+    "bpmn:Task"
+  ],
+  "elementType" : {
+    "value" : "bpmn:ServiceTask"
+  },
+  "engines" : {
+    "camunda" : "^8.11"
+  },
+  "groups" : [
+    {
+      "id" : "operation",
+      "label" : "Operation"
+    },
+    {
+      "id" : "authentication",
+      "label" : "Authentication"
+    },
+    {
+      "id" : "parameters",
+      "label" : "Parameters"
+    },
+    {
+      "id" : "url",
+      "label" : "URL"
+    },
+    {
+      "id" : "output",
+      "label" : "Output mapping"
+    },
+    {
+      "id" : "error",
+      "label" : "Error handling"
+    },
+    {
+      "id" : "retries",
+      "label" : "Retries"
+    }
+  ],
+  "properties" : [
+    {
+      "id" : "operationId",
+      "label" : "Operation",
+      "value" : "create-incident",
+      "group" : "operation",
+      "binding" : {
+        "name" : "operationId",
+        "type" : "zeebe:input"
+      },
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Create incident",
+          "value" : "create-incident"
+        },
+        {
+          "name" : "Get incident",
+          "value" : "get-incident"
+        },
+        {
+          "name" : "List incidents",
+          "value" : "list-incidents"
+        },
+        {
+          "name" : "Update incident",
+          "value" : "update-incident"
+        },
+        {
+          "name" : "Post incident update",
+          "value" : "post-incident-update"
+        },
+        {
+          "name" : "Attach external resource",
+          "value" : "attach-resource"
+        },
+        {
+          "name" : "Create escalation",
+          "value" : "create-escalation"
+        },
+        {
+          "name" : "Get escalation",
+          "value" : "get-escalation"
+        },
+        {
+          "name" : "Create follow-up",
+          "value" : "create-follow-up"
+        },
+        {
+          "name" : "Find users",
+          "value" : "find-users"
+        },
+        {
+          "name" : "List severities",
+          "value" : "list-severities"
+        },
+        {
+          "name" : "List incident statuses",
+          "value" : "list-incident-statuses"
+        }
+      ]
+    },
+    {
+      "id" : "serviceAuthenticationConfiguration",
+      "label" : "Authentication credential",
+      "optional" : false,
+      "group" : "authentication",
+      "binding" : {
+        "name" : "serviceAuthenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "tooltip" : "Choose a reusable incident.io credential, or enter an API key below.",
+      "type" : "Configuration",
+      "configurationTemplate" : "io.camunda.connectors:incident-io-authentication:1"
+    },
+    {
+      "id" : "authentication.type",
+      "value" : "bearer",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.type",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "authentication.token",
+      "label" : "API key",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.token",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "An incident.io <a href='https://app.incident.io/settings/api-keys' target='_blank'>API key</a>. Each key has its own permissions, chosen when it is created, and it needs those of every operation you use. For example, <b>Update incident</b> needs <code>incidents.view</code> and one scope per property it changes, such as <code>incidents.update_severity</code>.",
+      "type" : "String",
+      "secret" : true
+    },
+    {
+      "id" : "authenticationConfiguration",
+      "value" : "=null",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "attach-resource_$path",
+      "value" : "=\"/v1/incident_attachments\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "attach-resource",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "attach-resource_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "attach-resource",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "attach-resource_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "attach-resource",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "attach-resource_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "attach-resource",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-incident-statuses_$path",
+      "value" : "=\"/v1/incident_statuses\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incident-statuses",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-incident-statuses_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incident-statuses",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-incident-statuses_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incident-statuses",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-incident-statuses_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incident-statuses",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-severities_$path",
+      "value" : "=\"/v1/severities\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-severities",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-severities_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-severities",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-severities_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-severities",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-severities_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-severities",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-incident-update_$path",
+      "value" : "=\"/v2/incident_updates\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-incident-update",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-incident-update_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-incident-update",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-incident-update_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-incident-update",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-incident-update_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-incident-update",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-incidents_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-incidents_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-incidents_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-incident_$path",
+      "value" : "=\"/v2/incidents\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-incident_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-incident_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-incident_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-incident_path_id",
+      "label" : "Incident ID or number",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Full ID of the incident, or the number from its reference: 123 for INC-123.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "get-incident_$path",
+      "value" : "=\"/v2/incidents/\" + string(id)",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-incident_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-incident_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-incident_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-incident_path_id",
+      "label" : "Incident ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Full ID of the incident, not its number. <b>Create incident</b>, <b>Get incident</b> and <b>List incidents</b> return it as <code>id</code>.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "update-incident_$path",
+      "value" : "=\"/v2/incidents/\"+id+\"/actions/edit\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-incident_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-incident_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-incident_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "find-users_$path",
+      "value" : "=\"/v2/users\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "find-users_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "find-users_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-escalation_$path",
+      "value" : "=\"/v3/escalations\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-escalation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-escalation_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-escalation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-escalation_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-escalation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-escalation_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-escalation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-escalation_path_id",
+      "label" : "Escalation ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-escalation",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the escalation. <b>Create escalation</b> returns it as <code>escalation.id</code>. The <code>escalation.status</code> of the response is <code>acked</code> once someone has acknowledged the page.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "get-escalation_$path",
+      "value" : "=\"/v3/escalations/\"+id",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-escalation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-escalation_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-escalation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-escalation_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-escalation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-escalation_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-escalation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-follow-up_$path",
+      "value" : "=\"/v3/follow_ups\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-follow-up",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-follow-up_$headers",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-follow-up",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-follow-up_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-follow-up",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-follow-up_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-follow-up",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-incident_idempotencyKey",
+      "label" : "Idempotency key",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "idempotencyKey",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "incident.io drops a request whose key it has already seen, so a retry creates no duplicate. Build the key from a business key that stays the same across retries, such as an order ID. A random value would defeat it.",
+      "placeholder" : "\"incident-\" + orderId",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-incident_name",
+      "label" : "Name",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "name",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Short explanation of what is wrong.",
+      "placeholder" : "Checkout is failing",
+      "type" : "String"
+    },
+    {
+      "id" : "create-incident_summary",
+      "label" : "Summary",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "summary",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Detailed description of the incident.",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-incident_severityId",
+      "label" : "Severity ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "severityId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Severity of the incident. incident.io rejects the request if the incident needs one and it is empty. Use <b>List severities</b> to turn a severity name into its ID.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "create-incident_incidentStatusId",
+      "label" : "Status ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "incidentStatusId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional status to create the incident in. Use <b>List incident statuses</b> to turn a status name into its ID.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "create-incident_incidentTypeId",
+      "label" : "Incident type ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "incidentTypeId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Incident type to create the incident as, if your account uses incident types.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "create-incident_visibility",
+      "label" : "Visibility",
+      "value" : "public",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "visibility",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Public incidents are open to everyone in your workspace. Private incidents are invite-only.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Public",
+          "value" : "public"
+        },
+        {
+          "name" : "Private",
+          "value" : "private"
+        }
+      ]
+    },
+    {
+      "id" : "create-incident_mode",
+      "label" : "Mode",
+      "value" : "standard",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "mode",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Use <b>Test</b> to try out a process. A retrospective incident is not announced in Slack.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Standard",
+          "value" : "standard"
+        },
+        {
+          "name" : "Retrospective",
+          "value" : "retrospective"
+        },
+        {
+          "name" : "Test",
+          "value" : "test"
+        },
+        {
+          "name" : "Tutorial",
+          "value" : "tutorial"
+        }
+      ]
+    },
+    {
+      "id" : "create-incident_customFieldEntries",
+      "label" : "Custom fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "customFieldEntries",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional custom field values as a FEEL list. The key inside <code>values</code> depends on the type of the field: <code>value_text</code>, <code>value_link</code>, <code>value_numeric</code>, <code>value_option_id</code> or <code>value_catalog_entry_id</code>. An empty <code>values</code> list unsets the field.",
+      "placeholder" : "[{custom_field_id: \"01FCNDV6P870EA6S7TK1DSYDG0\", values: [{value_text: orderId}]}]",
+      "type" : "Text"
+    },
+    {
+      "id" : "list-incidents_statusCategories",
+      "label" : "Status categories",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "statusCategories",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "tooltip" : "Return incidents in any of these categories, as a FEEL list: <code>triage</code>, <code>live</code> (shown as Active), <code>learning</code> (shown as Post-incident), <code>paused</code>, <code>closed</code>, <code>declined</code>, <code>canceled</code> or <code>merged</code>.",
+      "placeholder" : "[\"triage\", \"live\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "list-incidents_statusIds",
+      "label" : "Status IDs",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "statusIds",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "tooltip" : "Return incidents in any of these statuses, as a FEEL list. Use <b>List incident statuses</b> to turn a status name into its ID.",
+      "placeholder" : "[\"01FDAG4SAP5TYPT98WGR2N7W91\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "list-incidents_severityIds",
+      "label" : "Severity IDs",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "severityIds",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "tooltip" : "Return incidents with any of these severities, as a FEEL list. Use <b>List severities</b> to turn a severity name into its ID.",
+      "placeholder" : "[\"01FDAG4SAP5TYPT98WGR2N7W91\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "list-incidents_createdFrom",
+      "label" : "Created on or after",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "createdFrom",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "tooltip" : "Date as YYYY-MM-DD, or a FEEL date such as <code>today() - duration(\"P7D\")</code>.",
+      "placeholder" : "2026-01-01",
+      "type" : "String"
+    },
+    {
+      "id" : "list-incidents_createdTo",
+      "label" : "Created on or before",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "createdTo",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "tooltip" : "Date as YYYY-MM-DD, or a FEEL date such as <code>today()</code>.",
+      "placeholder" : "2026-01-31",
+      "type" : "String"
+    },
+    {
+      "id" : "list-incidents_pageSize",
+      "label" : "Page size",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "pageSize",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "tooltip" : "Number of incidents to return, from 1 to 250. The newest incidents come first. Test and tutorial incidents are left out.",
+      "placeholder" : "25",
+      "type" : "String"
+    },
+    {
+      "id" : "list-incidents_after",
+      "label" : "Start after",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "after",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "tooltip" : "Leave empty for the first page. For the next page, use the <code>pagination_meta.after</code> of the previous response.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "update-incident_name",
+      "label" : "Name",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "name",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "New name. Leave empty to keep the current one.",
+      "type" : "String"
+    },
+    {
+      "id" : "update-incident_summary",
+      "label" : "Summary",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "summary",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "New summary. Leave empty to keep the current one.",
+      "type" : "Text"
+    },
+    {
+      "id" : "update-incident_severityId",
+      "label" : "Severity ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "severityId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "New severity. Leave empty to keep the current one. Use <b>List severities</b> to turn a severity name into its ID.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "update-incident_incidentStatusId",
+      "label" : "Status ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "incidentStatusId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "New status. Leave empty to keep the current one. Use <b>List incident statuses</b> to turn a status name into its ID.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "update-incident_customFieldEntries",
+      "label" : "Custom fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "customFieldEntries",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional custom field values as a FEEL list. The key inside <code>values</code> depends on the type of the field: <code>value_text</code>, <code>value_link</code>, <code>value_numeric</code>, <code>value_option_id</code> or <code>value_catalog_entry_id</code>. An empty <code>values</code> list unsets the field.",
+      "placeholder" : "[{custom_field_id: \"01FCNDV6P870EA6S7TK1DSYDG0\", values: [{value_text: orderId}]}]",
+      "type" : "Text"
+    },
+    {
+      "id" : "update-incident_notifyIncidentChannel",
+      "label" : "Notify incident channel",
+      "value" : "true",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "notifyIncidentChannel",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "tooltip" : "Whether to tell responders about the change in the incident's Slack channel.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Yes",
+          "value" : "true"
+        },
+        {
+          "name" : "No",
+          "value" : "false"
+        }
+      ]
+    },
+    {
+      "id" : "post-incident-update_incidentId",
+      "label" : "Incident ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "incidentId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-incident-update",
+        "type" : "simple"
+      },
+      "tooltip" : "Full ID of the incident, not its number. <b>Create incident</b>, <b>Get incident</b> and <b>List incidents</b> return it as <code>id</code>.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "post-incident-update_idempotencyKey",
+      "label" : "Idempotency key",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "idempotencyKey",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-incident-update",
+        "type" : "simple"
+      },
+      "tooltip" : "incident.io drops a request whose key it has already seen, so a retry creates no duplicate. Build the key from a business key that stays the same across retries, such as an order ID. A random value would defeat it.",
+      "placeholder" : "\"update-\" + orderId",
+      "type" : "Text"
+    },
+    {
+      "id" : "post-incident-update_message",
+      "label" : "Message",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "message",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-incident-update",
+        "type" : "simple"
+      },
+      "tooltip" : "What to tell people, as Markdown. Set at least one of message, new status and new severity.",
+      "type" : "Text"
+    },
+    {
+      "id" : "post-incident-update_toIncidentStatusId",
+      "label" : "New status ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "toIncidentStatusId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-incident-update",
+        "type" : "simple"
+      },
+      "tooltip" : "Move the incident to this status. Leave empty to keep the current one. Use <b>List incident statuses</b> to turn a status name into its ID.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "post-incident-update_toSeverityId",
+      "label" : "New severity ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "toSeverityId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-incident-update",
+        "type" : "simple"
+      },
+      "tooltip" : "Change the incident to this severity. Leave empty to keep the current one. Use <b>List severities</b> to turn a severity name into its ID.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "attach-resource_incidentId",
+      "label" : "Incident ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "incidentId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "attach-resource",
+        "type" : "simple"
+      },
+      "tooltip" : "Full ID of the incident, not its number. <b>Create incident</b>, <b>Get incident</b> and <b>List incidents</b> return it as <code>id</code>.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "attach-resource_resourceType",
+      "label" : "Resource type",
+      "value" : "arbitrary_url",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "resourceType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "attach-resource",
+        "type" : "simple"
+      },
+      "tooltip" : "What to attach. Every type except <b>Any URL</b> needs the matching integration to be installed in incident.io.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Any URL",
+          "value" : "arbitrary_url"
+        },
+        {
+          "name" : "Atlassian Statuspage incident",
+          "value" : "atlassian_statuspage_incident"
+        },
+        {
+          "name" : "Datadog monitor alert",
+          "value" : "datadog_monitor_alert"
+        },
+        {
+          "name" : "GitHub pull request",
+          "value" : "github_pull_request"
+        },
+        {
+          "name" : "GitLab merge request",
+          "value" : "gitlab_merge_request"
+        },
+        {
+          "name" : "Google Calendar event",
+          "value" : "google_calendar_event"
+        },
+        {
+          "name" : "Jira issue",
+          "value" : "jira_issue"
+        },
+        {
+          "name" : "Jira Service Management alert",
+          "value" : "jsm_alert"
+        },
+        {
+          "name" : "Opsgenie alert",
+          "value" : "opsgenie_alert"
+        },
+        {
+          "name" : "Outlook Calendar event",
+          "value" : "outlook_calendar_event"
+        },
+        {
+          "name" : "PagerDuty incident",
+          "value" : "pager_duty_incident"
+        },
+        {
+          "name" : "Pylon issue",
+          "value" : "pylon_issue"
+        },
+        {
+          "name" : "Salesforce case",
+          "value" : "salesforce_case"
+        },
+        {
+          "name" : "Sentry issue",
+          "value" : "sentry_issue"
+        },
+        {
+          "name" : "Slack file",
+          "value" : "slack_file"
+        },
+        {
+          "name" : "Statuspage incident",
+          "value" : "statuspage_incident"
+        },
+        {
+          "name" : "Zendesk ticket",
+          "value" : "zendesk_ticket"
+        }
+      ]
+    },
+    {
+      "id" : "attach-resource_resourceUrl",
+      "label" : "URL",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "resourceUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "attach-resource",
+            "type" : "simple"
+          },
+          {
+            "property" : "attach-resource_resourceType",
+            "equals" : "arbitrary_url",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "The link to attach.",
+      "placeholder" : "https://example.com/orders/123",
+      "type" : "String"
+    },
+    {
+      "id" : "attach-resource_title",
+      "label" : "Title",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "title",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "attach-resource",
+            "type" : "simple"
+          },
+          {
+            "property" : "attach-resource_resourceType",
+            "equals" : "arbitrary_url",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Optional title to show for the link.",
+      "type" : "String"
+    },
+    {
+      "id" : "attach-resource_emoji",
+      "label" : "Emoji",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "emoji",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "attach-resource",
+            "type" : "simple"
+          },
+          {
+            "property" : "attach-resource_resourceType",
+            "equals" : "arbitrary_url",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Optional emoji to show for the link: its shortcode without colons.",
+      "placeholder" : "rocket",
+      "type" : "String"
+    },
+    {
+      "id" : "attach-resource_referenceType",
+      "label" : "Identify by",
+      "value" : "url",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "referenceType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "attach-resource",
+            "type" : "simple"
+          },
+          {
+            "property" : "attach-resource_resourceType",
+            "oneOf" : [
+              "atlassian_statuspage_incident",
+              "datadog_monitor_alert",
+              "github_pull_request",
+              "gitlab_merge_request",
+              "google_calendar_event",
+              "jira_issue",
+              "jsm_alert",
+              "opsgenie_alert",
+              "outlook_calendar_event",
+              "pager_duty_incident",
+              "pylon_issue",
+              "salesforce_case",
+              "sentry_issue",
+              "slack_file",
+              "statuspage_incident",
+              "zendesk_ticket"
+            ],
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "incident.io finds the resource by its URL or by its ID in the external system.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "URL",
+          "value" : "url"
+        },
+        {
+          "name" : "External ID",
+          "value" : "external_id"
+        }
+      ]
+    },
+    {
+      "id" : "attach-resource_integrationUrl",
+      "label" : "Resource URL",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "resourceUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "attach-resource",
+            "type" : "simple"
+          },
+          {
+            "property" : "attach-resource_referenceType",
+            "equals" : "url",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "URL of the resource.",
+      "placeholder" : "https://github.com/company/repo/pull/123",
+      "type" : "String"
+    },
+    {
+      "id" : "attach-resource_externalId",
+      "label" : "External ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "externalId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "attach-resource",
+            "type" : "simple"
+          },
+          {
+            "property" : "attach-resource_referenceType",
+            "equals" : "external_id",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "ID of the resource in the external system.",
+      "type" : "String"
+    },
+    {
+      "id" : "create-escalation_idempotencyKey",
+      "label" : "Idempotency key",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "idempotencyKey",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-escalation",
+        "type" : "simple"
+      },
+      "tooltip" : "incident.io drops a request whose key it has already seen, so a retry creates no duplicate. Build the key from a business key that stays the same across retries, such as an order ID. A random value would defeat it.",
+      "placeholder" : "\"page-\" + orderId",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-escalation_title",
+      "label" : "Title",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "title",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-escalation",
+        "type" : "simple"
+      },
+      "tooltip" : "Title of the escalation. Every notification includes it.",
+      "placeholder" : "Checkout is failing",
+      "type" : "String"
+    },
+    {
+      "id" : "create-escalation_description",
+      "label" : "Description",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "description",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-escalation",
+        "type" : "simple"
+      },
+      "tooltip" : "Additional details about the escalation.",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-escalation_escalationTarget",
+      "label" : "Escalate to",
+      "value" : "escalation_path",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "escalationTarget",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-escalation",
+        "type" : "simple"
+      },
+      "tooltip" : "Page people according to an escalation path, or page specific users directly.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Escalation path",
+          "value" : "escalation_path"
+        },
+        {
+          "name" : "Users",
+          "value" : "users"
+        }
+      ]
+    },
+    {
+      "id" : "create-escalation_escalationPathId",
+      "label" : "Escalation path ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "escalationPathId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "create-escalation",
+            "type" : "simple"
+          },
+          {
+            "property" : "create-escalation_escalationTarget",
+            "equals" : "escalation_path",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "ID of the escalation path to follow.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "create-escalation_userIds",
+      "label" : "User IDs",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "userIds",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "create-escalation",
+            "type" : "simple"
+          },
+          {
+            "property" : "create-escalation_escalationTarget",
+            "equals" : "users",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "IDs of the users to page, as a FEEL list. Use <b>Find users</b> to turn an email address into a user ID.",
+      "placeholder" : "[\"01FDAG4SAP5TYPT98WGR2N7W91\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-escalation_incidentId",
+      "label" : "Incident ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "incidentId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-escalation",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional incident to link to the escalation. Full ID of the incident, not its number. <b>Create incident</b>, <b>Get incident</b> and <b>List incidents</b> return it as <code>id</code>.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "create-escalation_urgencyId",
+      "label" : "Urgency ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "urgencyId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-escalation",
+        "type" : "simple"
+      },
+      "tooltip" : "Urgency to page at. Leave empty for the most urgent one.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "create-follow-up_incidentId",
+      "label" : "Incident ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "incidentId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-follow-up",
+        "type" : "simple"
+      },
+      "tooltip" : "Full ID of the incident, not its number. <b>Create incident</b>, <b>Get incident</b> and <b>List incidents</b> return it as <code>id</code>.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "create-follow-up_title",
+      "label" : "Title",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "title",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-follow-up",
+        "type" : "simple"
+      },
+      "tooltip" : "Title of the follow-up.",
+      "placeholder" : "Add an alert for failed payments",
+      "type" : "String"
+    },
+    {
+      "id" : "create-follow-up_description",
+      "label" : "Description",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "description",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-follow-up",
+        "type" : "simple"
+      },
+      "tooltip" : "Description of the follow-up, as Markdown.",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-follow-up_assigneeId",
+      "label" : "Assignee user ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "assigneeId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-follow-up",
+        "type" : "simple"
+      },
+      "tooltip" : "User to assign the follow-up to. Use <b>Find users</b> to turn an email address into a user ID.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "create-follow-up_priorityId",
+      "label" : "Priority ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "priorityId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-follow-up",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the follow-up priority, if your account uses priorities.",
+      "placeholder" : "01FDAG4SAP5TYPT98WGR2N7W91",
+      "type" : "String"
+    },
+    {
+      "id" : "find-users_email",
+      "label" : "Email",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "email",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "tooltip" : "Email address of the user. The response holds the match in the <code>users</code> list, which is empty if nobody has this address.",
+      "placeholder" : "ada@example.com",
+      "type" : "String"
+    },
+    {
+      "id" : "list-incidents_$path",
+      "value" : "=\"/v2/incidents?filter_mode=all\" + string join(for p in concatenate(for v in flatten([statusIds])[item != null] return {name: \"status%5Bone_of%5D\", value: v}, for v in flatten([statusCategories])[item != null] return {name: \"status_category%5Bone_of%5D\", value: v}, for v in flatten([severityIds])[item != null] return {name: \"severity%5Bone_of%5D\", value: v}, for v in flatten([createdFrom])[item != null] return {name: \"created_at%5Bgte%5D\", value: v}, for v in flatten([createdTo])[item != null] return {name: \"created_at%5Blte%5D\", value: v}, for v in flatten([pageSize])[item != null] return {name: \"page_size\", value: v}, for v in flatten([after])[item != null] return {name: \"after\", value: v}) return \"&\" + p.name + \"=\" + replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(string(p.value), \"\\\\u0025\", \"%25\"), \"\\\\u0026\", \"%26\"), \"\\\\u002B\", \"%2B\"), \"\\\\u0023\", \"%23\"), \"\\\\u005B\", \"%5B\"), \"\\\\u005D\", \"%5D\"), \"\\\\u0000\", \"%00\"), \"\\\\u0001\", \"%01\"), \"\\\\u0002\", \"%02\"), \"\\\\u0003\", \"%03\"), \"\\\\u0004\", \"%04\"), \"\\\\u0005\", \"%05\"), \"\\\\u0006\", \"%06\"), \"\\\\u0007\", \"%07\"), \"\\\\u0008\", \"%08\"), \"\\\\u0009\", \"%09\"), \"\\\\u000A\", \"%0A\"), \"\\\\u000B\", \"%0B\"), \"\\\\u000C\", \"%0C\"), \"\\\\u000D\", \"%0D\"), \"\\\\u000E\", \"%0E\"), \"\\\\u000F\", \"%0F\"), \"\\\\u0010\", \"%10\"), \"\\\\u0011\", \"%11\"), \"\\\\u0012\", \"%12\"), \"\\\\u0013\", \"%13\"), \"\\\\u0014\", \"%14\"), \"\\\\u0015\", \"%15\"), \"\\\\u0016\", \"%16\"), \"\\\\u0017\", \"%17\"), \"\\\\u0018\", \"%18\"), \"\\\\u0019\", \"%19\"), \"\\\\u001A\", \"%1A\"), \"\\\\u001B\", \"%1B\"), \"\\\\u001C\", \"%1C\"), \"\\\\u001D\", \"%1D\"), \"\\\\u001E\", \"%1E\"), \"\\\\u001F\", \"%1F\"), \"\\\\u0020\", \"%20\"), \"\\\\u0022\", \"%22\"), \"\\\\u003C\", \"%3C\"), \"\\\\u003E\", \"%3E\"), \"\\\\u005C\", \"%5C\"), \"\\\\u005E\", \"%5E\"), \"\\\\u0060\", \"%60\"), \"\\\\u007B\", \"%7B\"), \"\\\\u007C\", \"%7C\"), \"\\\\u007D\", \"%7D\"), \"\\\\u007F\", \"%7F\"), \"\\\\u0080\", \"%C2%80\"), \"\\\\u0081\", \"%C2%81\"), \"\\\\u0082\", \"%C2%82\"), \"\\\\u0083\", \"%C2%83\"), \"\\\\u0084\", \"%C2%84\"), \"\\\\u0085\", \"%C2%85\"), \"\\\\u0086\", \"%C2%86\"), \"\\\\u0087\", \"%C2%87\"), \"\\\\u0088\", \"%C2%88\"), \"\\\\u0089\", \"%C2%89\"), \"\\\\u008A\", \"%C2%8A\"), \"\\\\u008B\", \"%C2%8B\"), \"\\\\u008C\", \"%C2%8C\"), \"\\\\u008D\", \"%C2%8D\"), \"\\\\u008E\", \"%C2%8E\"), \"\\\\u008F\", \"%C2%8F\"), \"\\\\u0090\", \"%C2%90\"), \"\\\\u0091\", \"%C2%91\"), \"\\\\u0092\", \"%C2%92\"), \"\\\\u0093\", \"%C2%93\"), \"\\\\u0094\", \"%C2%94\"), \"\\\\u0095\", \"%C2%95\"), \"\\\\u0096\", \"%C2%96\"), \"\\\\u0097\", \"%C2%97\"), \"\\\\u0098\", \"%C2%98\"), \"\\\\u0099\", \"%C2%99\"), \"\\\\u009A\", \"%C2%9A\"), \"\\\\u009B\", \"%C2%9B\"), \"\\\\u009C\", \"%C2%9C\"), \"\\\\u009D\", \"%C2%9D\"), \"\\\\u009E\", \"%C2%9E\"), \"\\\\u009F\", \"%C2%9F\"), \"\\\\u00A0\", \"%C2%A0\"), \"\\\\u1680\", \"%E1%9A%80\"), \"\\\\u2000\", \"%E2%80%80\"), \"\\\\u2001\", \"%E2%80%81\"), \"\\\\u2002\", \"%E2%80%82\"), \"\\\\u2003\", \"%E2%80%83\"), \"\\\\u2004\", \"%E2%80%84\"), \"\\\\u2005\", \"%E2%80%85\"), \"\\\\u2006\", \"%E2%80%86\"), \"\\\\u2007\", \"%E2%80%87\"), \"\\\\u2008\", \"%E2%80%88\"), \"\\\\u2009\", \"%E2%80%89\"), \"\\\\u200A\", \"%E2%80%8A\"), \"\\\\u2028\", \"%E2%80%A8\"), \"\\\\u2029\", \"%E2%80%A9\"), \"\\\\u202F\", \"%E2%80%AF\"), \"\\\\u205F\", \"%E2%81%9F\"), \"\\\\u3000\", \"%E3%80%80\"))",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "find-users_$queryParameters",
+      "value" : "={email: email}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-incident_body",
+      "value" : "=context(get entries({idempotency_key: string(idempotencyKey), name: name, summary: summary, severity_id: severityId, incident_status_id: incidentStatusId, incident_type_id: incidentTypeId, visibility: visibility, mode: mode, custom_field_entries: customFieldEntries})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-incident_body",
+      "value" : "={incident: context(get entries({name: name, summary: summary, severity_id: severityId, incident_status_id: incidentStatusId, custom_field_entries: customFieldEntries})[value != null]), notify_incident_channel: notifyIncidentChannel = \"true\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-incident",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-incident-update_body",
+      "value" : "=context(get entries({incident_id: incidentId, idempotency_key: string(idempotencyKey), message: message, to_incident_status_id: toIncidentStatusId, to_severity_id: toSeverityId})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-incident-update",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "attach-resource_body",
+      "value" : "={incident_id: incidentId, resource: if resourceType = \"arbitrary_url\" then context(get entries({resource_type: resourceType, url: resourceUrl, title: title, emoji: emoji})[value != null]) else if referenceType = \"url\" then {resource_type: resourceType, url: resourceUrl} else {resource_type: resourceType, external_id: externalId}}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "attach-resource",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-escalation_body",
+      "value" : "=context(get entries({idempotency_key: string(idempotencyKey), title: title, description: description, escalation_path_id: if escalationTarget = \"escalation_path\" then escalationPathId else null, user_ids: if escalationTarget = \"users\" then flatten([userIds]) else null, incident_id: incidentId, urgency_id: urgencyId})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-escalation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-follow-up_body",
+      "value" : "=context(get entries({incident_id: incidentId, title: title, description: description, assignee_id: assigneeId, follow_up_priority_option_id: priorityId})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-follow-up",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "baseUrl",
+      "value" : "https://api.incident.io",
+      "group" : "url",
+      "binding" : {
+        "name" : "baseUrl",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "url",
+      "value" : "= baseUrl + operationPath",
+      "group" : "url",
+      "binding" : {
+        "name" : "url",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "resultVariable",
+      "label" : "Result variable",
+      "description" : "Name of variable to store the response in. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-variable\" target=\"_blank\">documentation</a>.",
+      "group" : "output",
+      "binding" : {
+        "key" : "resultVariable",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "resultExpression",
+      "label" : "Result expression",
+      "description" : "Expression to map the response into process variables. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-expression\" target=\"_blank\">documentation</a>.",
+      "feel" : "required",
+      "group" : "output",
+      "binding" : {
+        "key" : "resultExpression",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "Text"
+    },
+    {
+      "id" : "errorExpression",
+      "label" : "Error expression",
+      "description" : "Expression to handle errors. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/\" target=\"_blank\">documentation</a>.",
+      "feel" : "required",
+      "group" : "error",
+      "binding" : {
+        "key" : "errorExpression",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "Text"
+    },
+    {
+      "id" : "retryCount",
+      "label" : "Retries",
+      "description" : "Number of retries",
+      "value" : "3",
+      "feel" : "optional",
+      "group" : "retries",
+      "binding" : {
+        "property" : "retries",
+        "type" : "zeebe:taskDefinition"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "oneOf" : [
+          "create-incident",
+          "get-incident",
+          "list-incidents",
+          "update-incident",
+          "post-incident-update",
+          "create-escalation",
+          "get-escalation",
+          "find-users",
+          "list-severities",
+          "list-incident-statuses"
+        ],
+        "type" : "simple"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "retryCountNotIdempotent",
+      "label" : "Retries",
+      "value" : "0",
+      "feel" : "optional",
+      "group" : "retries",
+      "binding" : {
+        "property" : "retries",
+        "type" : "zeebe:taskDefinition"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "oneOf" : [
+          "attach-resource",
+          "create-follow-up"
+        ],
+        "type" : "simple"
+      },
+      "tooltip" : "Number of retries. Defaults to 0: incident.io has no idempotency key for this operation, so a repeated request may create a duplicate. Even with 0, the request is sent once more if incident.io answers 429 or 503.",
+      "type" : "String"
+    },
+    {
+      "id" : "retryBackoff",
+      "label" : "Retry backoff",
+      "description" : "ISO-8601 duration to wait between retries",
+      "value" : "PT30S",
+      "group" : "retries",
+      "binding" : {
+        "key" : "retryBackoff",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "jobTimeout",
+      "label" : "Job timeout",
+      "description" : "ISO-8601 duration after which Zeebe considers this job timed out if not yet completed. Leave empty to use the default timeout",
+      "optional" : true,
+      "group" : "retries",
+      "binding" : {
+        "key" : "jobTimeout",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "value" : "io.camunda:http-json:1",
+      "binding" : {
+        "property" : "type",
+        "type" : "zeebe:taskDefinition"
+      },
+      "type" : "Hidden"
+    }
+  ],
+  "steps" : [
+    {
+      "name" : "Create incident",
+      "description" : "Declare an incident in incident.io",
+      "keywords" : [
+        "create incident",
+        "declare incident",
+        "report incident",
+        "outage"
+      ],
+      "presetId" : "create-incident"
+    },
+    {
+      "name" : "Get incident",
+      "description" : "Read an incident.io incident, for example to branch on its status or severity",
+      "keywords" : [
+        "get incident",
+        "read incident",
+        "incident status",
+        "incident severity"
+      ],
+      "presetId" : "get-incident"
+    },
+    {
+      "name" : "List incidents",
+      "description" : "Find incident.io incidents by status, severity or date",
+      "keywords" : [
+        "list incidents",
+        "find incidents",
+        "open incidents",
+        "search",
+        "filter"
+      ],
+      "presetId" : "list-incidents"
+    },
+    {
+      "name" : "Update incident",
+      "description" : "Change the severity, status or other fields of an incident.io incident",
+      "keywords" : [
+        "update incident",
+        "edit incident",
+        "change severity",
+        "close incident"
+      ],
+      "presetId" : "update-incident"
+    },
+    {
+      "name" : "Post incident update",
+      "description" : "Share progress on an incident.io incident, optionally with a new status or severity",
+      "keywords" : [
+        "incident update",
+        "share progress",
+        "status update",
+        "message"
+      ],
+      "presetId" : "post-incident-update"
+    },
+    {
+      "name" : "Attach external resource",
+      "description" : "Link a ticket, pull request or URL to an incident.io incident",
+      "keywords" : [
+        "attachment",
+        "attach link",
+        "link ticket",
+        "pull request",
+        "URL"
+      ],
+      "presetId" : "attach-resource"
+    },
+    {
+      "name" : "Create escalation",
+      "description" : "Page on-call responders with incident.io",
+      "keywords" : [
+        "escalate",
+        "page",
+        "on-call",
+        "responders",
+        "alert"
+      ],
+      "presetId" : "create-escalation"
+    },
+    {
+      "name" : "Get escalation",
+      "description" : "Check whether an incident.io page was acknowledged",
+      "keywords" : [
+        "get escalation",
+        "escalation status",
+        "acknowledged",
+        "on-call"
+      ],
+      "presetId" : "get-escalation"
+    },
+    {
+      "name" : "Create follow-up",
+      "description" : "Record work to do after an incident.io incident",
+      "keywords" : [
+        "follow-up",
+        "action item",
+        "post-incident",
+        "task"
+      ],
+      "presetId" : "create-follow-up"
+    },
+    {
+      "name" : "Find users",
+      "description" : "Turn an email address into an incident.io user ID",
+      "keywords" : [
+        "find user",
+        "user ID",
+        "email",
+        "lookup"
+      ],
+      "presetId" : "find-users"
+    },
+    {
+      "name" : "List severities",
+      "description" : "Turn an incident.io severity name into its ID",
+      "keywords" : [
+        "severities",
+        "severity ID",
+        "lookup"
+      ],
+      "presetId" : "list-severities"
+    },
+    {
+      "name" : "List incident statuses",
+      "description" : "Turn an incident.io status name into its ID",
+      "keywords" : [
+        "statuses",
+        "status ID",
+        "lookup"
+      ],
+      "presetId" : "list-incident-statuses"
+    }
+  ],
+  "presets" : [
+    {
+      "id" : "create-incident",
+      "properties" : {
+        "operationId" : "create-incident"
+      }
+    },
+    {
+      "id" : "get-incident",
+      "properties" : {
+        "operationId" : "get-incident"
+      }
+    },
+    {
+      "id" : "list-incidents",
+      "properties" : {
+        "operationId" : "list-incidents"
+      }
+    },
+    {
+      "id" : "update-incident",
+      "properties" : {
+        "operationId" : "update-incident"
+      }
+    },
+    {
+      "id" : "post-incident-update",
+      "properties" : {
+        "operationId" : "post-incident-update"
+      }
+    },
+    {
+      "id" : "attach-resource",
+      "properties" : {
+        "operationId" : "attach-resource"
+      }
+    },
+    {
+      "id" : "create-escalation",
+      "properties" : {
+        "operationId" : "create-escalation"
+      }
+    },
+    {
+      "id" : "get-escalation",
+      "properties" : {
+        "operationId" : "get-escalation"
+      }
+    },
+    {
+      "id" : "create-follow-up",
+      "properties" : {
+        "operationId" : "create-follow-up"
+      }
+    },
+    {
+      "id" : "find-users",
+      "properties" : {
+        "operationId" : "find-users"
+      }
+    },
+    {
+      "id" : "list-severities",
+      "properties" : {
+        "operationId" : "list-severities"
+      }
+    },
+    {
+      "id" : "list-incident-statuses",
+      "properties" : {
+        "operationId" : "list-incident-statuses"
+      }
+    }
+  ],
+  "configurationTemplates" : [
+    {
+      "id" : "io.camunda.connectors:incident-io-authentication:1",
+      "kind" : "CREDENTIAL",
+      "version" : 1,
+      "name" : "incident.io Authentication",
+      "properties" : [
+        {
+          "id" : "authentication.type",
+          "value" : "bearer",
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.type",
+            "type" : "property"
+          },
+          "type" : "Hidden"
+        },
+        {
+          "id" : "authentication.token",
+          "label" : "API key",
+          "constraints" : {
+            "notEmpty" : true
+          },
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.token",
+            "type" : "property"
+          },
+          "tooltip" : "An incident.io <a href='https://app.incident.io/settings/api-keys' target='_blank'>API key</a>. Each key has its own permissions, chosen when it is created, and it needs those of every operation you use. For example, <b>Update incident</b> needs <code>incidents.view</code> and one scope per property it changes, such as <code>incidents.update_severity</code>.",
+          "type" : "String",
+          "secret" : true
+        }
+      ]
+    }
+  ],
+  "icon" : {
+    "contents" : "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDMyIDMyIj48cGF0aCBmaWxsPSIjRjI1NTMzIiBkPSJNMTQuOTYgNC4xOGMuMjUtLjU4LjkxLS41NiAxLjItLjI1LjkgMSAyLjAyIDMuMiAyLjM5IDUuNjguMjMgMS42LjAzIDIuMjcuNTcgMi4yNy41NyAwIC45NC0uODcgMS4wMy0xLjc3LjA1LS41Ny42Mi0uNzcgMS4wMS0uNTggMS45LjkzIDMuODMgNS4zNSA0LjMgNy41MS4xNC42OC4yMyAxLjM4LjIzIDIuMSAwIDQuNDItMy4xIDguMTItNy4zIDkuMTR2LTMuNTJoLTQuNjN2My41MmMtNC4yLTEtNy4zMy00LjcxLTcuMzMtOS4xMyAwLTIuNTUgMS4wOC00LjU4IDIuNzItNi41NiAxLjM3LTEuNjUgNC43NC02IDUuOC04LjQxbTEuMTYgMTIuMjdjLS4wNiAwLS4xNC4wNC0uMTguMDgtLjA1LjA1LS4wNy4xMS0uMS4yMy0uMzQgMS40Ni0yLjQ2IDEuOTItMi40NiA0LjA2IDAgMS40IDEuMiAyLjU0IDIuNjggMi41NHMyLjY4LTEuMTQgMi42OC0yLjU0YzAtMi4yNC0xLjY1LTMuODMtMi40Ny00LjMyLS4wNS0uMDMtLjA4LS4wNS0uMTUtLjA1Ii8+PC9zdmc+Cg=="
+  }
+}
