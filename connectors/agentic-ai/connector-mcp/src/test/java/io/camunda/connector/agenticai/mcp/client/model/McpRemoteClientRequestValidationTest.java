@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client.model;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.mcp.client.model.McpConnectorModeConfiguration.ToolModeConfiguration;
@@ -46,7 +47,8 @@ class McpRemoteClientRequestValidationTest {
     final var transport = createValidTransport();
     final var tools = createValidToolsConfiguration();
     final var connectorMode = createValidConnectorMode(tools);
-    final var requestData = new McpRemoteClientRequestData(transport, null, connectorMode);
+    final var requestData =
+        new McpRemoteClientRequestData(transport, castToNonNull(null), connectorMode);
     final var request = new McpRemoteClientRequest(requestData);
 
     assertThat(validator.validate(request)).isEmpty();
@@ -60,7 +62,7 @@ class McpRemoteClientRequestValidationTest {
         new McpConnectorModeConfiguration.ToolModeConfiguration(
             new McpClientOperationConfiguration("tools/list", Map.of()),
             null,
-            new McpClientToolModeFiltersConfiguration(null));
+            new McpClientToolModeFiltersConfiguration(castToNonNull(null)));
     final var requestData = new McpRemoteClientRequestData(transport, options, connectorMode);
     final var request = new McpRemoteClientRequest(requestData);
 
@@ -71,7 +73,8 @@ class McpRemoteClientRequestValidationTest {
   void validationSucceedsWhenToolsIncludedAndExcludedAreNull() {
     final var transport = createValidTransport();
     final var options = createOptionsConfiguration(false);
-    final var tools = new McpClientToolsFilterConfiguration(null, null);
+    final var tools =
+        new McpClientToolsFilterConfiguration(castToNonNull(null), castToNonNull(null));
     final var connectorMode = createValidConnectorMode(tools);
     final var requestData = new McpRemoteClientRequestData(transport, options, connectorMode);
     final var request = new McpRemoteClientRequest(requestData);
@@ -84,7 +87,8 @@ class McpRemoteClientRequestValidationTest {
     final var transport = createValidTransport();
     final var options = createOptionsConfiguration(false);
     final var tools = createValidToolsConfiguration();
-    final var toolOperation = new McpClientOperationConfiguration("tools/list", null);
+    final var toolOperation =
+        new McpClientOperationConfiguration("tools/list", castToNonNull(null));
     final var connectorMode =
         new ToolModeConfiguration(
             toolOperation, null, new McpClientToolModeFiltersConfiguration(tools));
@@ -96,7 +100,7 @@ class McpRemoteClientRequestValidationTest {
 
   @Test
   void validationFailsWhenRequestDataIsNull() {
-    final var request = new McpRemoteClientRequest(null);
+    final var request = new McpRemoteClientRequest(castToNonNull(null));
 
     assertThat(validator.validate(request))
         .isNotEmpty()
@@ -108,7 +112,8 @@ class McpRemoteClientRequestValidationTest {
   void validationFailsWhenTransportIsNull() {
     final var options = createOptionsConfiguration(false);
     final var connectorMode = createValidConnectorMode();
-    final var requestData = new McpRemoteClientRequestData(null, options, connectorMode);
+    final var requestData =
+        new McpRemoteClientRequestData(castToNonNull(null), options, connectorMode);
     final var request = new McpRemoteClientRequest(requestData);
 
     assertThat(validator.validate(request))
@@ -121,8 +126,7 @@ class McpRemoteClientRequestValidationTest {
   void validationFailsWhenConnectorModeIsNull() {
     final var transport = createValidTransport();
     final var options = createOptionsConfiguration(false);
-    final var tools = createValidToolsConfiguration();
-    final var requestData = new McpRemoteClientRequestData(transport, options, null);
+    final var requestData = new McpRemoteClientRequestData(transport, options, castToNonNull(null));
     final var request = new McpRemoteClientRequest(requestData);
 
     assertThat(validator.validate(request))
@@ -155,7 +159,7 @@ class McpRemoteClientRequestValidationTest {
     final var transport = createValidTransport();
     final var options = createOptionsConfiguration(false);
     final var tools = createValidToolsConfiguration();
-    final var toolOperation = new McpClientOperationConfiguration(null, Map.of());
+    final var toolOperation = new McpClientOperationConfiguration(castToNonNull(null), Map.of());
     final var connectorMode =
         new ToolModeConfiguration(
             toolOperation, null, new McpClientToolModeFiltersConfiguration(tools));
@@ -173,9 +177,8 @@ class McpRemoteClientRequestValidationTest {
     final var transport =
         new StreamableHttpMcpRemoteClientTransportConfiguration(
             new StreamableHttpMcpRemoteClientConnection(
-                new NoAuthentication(), "", Collections.emptyMap(), null));
+                new NoAuthentication(), "", Collections.emptyMap(), castToNonNull(null)));
     final var options = createOptionsConfiguration(false);
-    final var tools = createValidToolsConfiguration();
     final var connectorMode = createValidConnectorMode();
     final var requestData = new McpRemoteClientRequestData(transport, options, connectorMode);
     final var request = new McpRemoteClientRequest(requestData);
@@ -188,9 +191,9 @@ class McpRemoteClientRequestValidationTest {
 
   @Test
   void validationFailsWhenTransportConnectionIsNull() {
-    final var transport = new StreamableHttpMcpRemoteClientTransportConfiguration(null);
+    final var transport =
+        new StreamableHttpMcpRemoteClientTransportConfiguration(castToNonNull(null));
     final var options = createOptionsConfiguration(false);
-    final var tools = createValidToolsConfiguration();
     final var connectorMode = createValidConnectorMode();
     final var requestData = new McpRemoteClientRequestData(transport, options, connectorMode);
     final var request = new McpRemoteClientRequest(requestData);
@@ -204,7 +207,6 @@ class McpRemoteClientRequestValidationTest {
   private McpRemoteClientRequest createValidRequest() {
     final var transport = createValidTransport();
     final var options = createOptionsConfiguration(false);
-    final var tools = createValidToolsConfiguration();
     final var connectorMode = createValidConnectorMode();
     final var requestData = new McpRemoteClientRequestData(transport, options, connectorMode);
     return new McpRemoteClientRequest(requestData);

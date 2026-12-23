@@ -7,7 +7,6 @@
 package io.camunda.connector.agenticai.aiagent.api.tool;
 
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
-import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.common.annotation.Experimental;
 import io.camunda.connector.api.document.Document;
 import java.util.ArrayList;
@@ -38,7 +37,7 @@ public sealed interface RuntimeToolResult {
 
   /** A successful result with a text as its content; a blank text gives no content. */
   static Success success(String text) {
-    return new Success(ToolCallResultContent.contentFromObject(Objects.requireNonNull(text)));
+    return new Success(Content.blocksOf(Objects.requireNonNull(text)));
   }
 
   /**
@@ -51,7 +50,8 @@ public sealed interface RuntimeToolResult {
 
   /**
    * An error result for a failure the model can act on. {@code message} is what the model reads, so
-   * it says what to change; a blank message gives the text "The tool failed.".
+   * it says what to change; a blank message gives the text "The tool failed.". The agent flags the
+   * tool call result as an error.
    */
   static RuntimeToolResult error(String message) {
     return new Error(message);
@@ -100,7 +100,7 @@ public sealed interface RuntimeToolResult {
 
     @Override
     public List<Content> content() {
-      return ToolCallResultContent.contentFromObject(message.isBlank() ? BLANK_MESSAGE : message);
+      return Content.blocksOf(message.isBlank() ? BLANK_MESSAGE : message);
     }
   }
 }

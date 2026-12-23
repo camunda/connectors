@@ -5,7 +5,7 @@
   "description" : "Manage spreadsheets with Google Sheets",
   "keywords" : [ "create spreadsheet", "add values to spreadsheet", "create row", "create column", "create worksheet", "delete worksheet", "get row", "get spreadsheet details", "get worksheet data", "delete column", "spreadsheet", "excel" ],
   "documentationRef" : "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/google-sheets/",
-  "version" : 8,
+  "version" : 9,
   "category" : {
     "id" : "connectors",
     "name" : "Connectors"
@@ -124,6 +124,9 @@
     }, {
       "name" : "Refresh token",
       "value" : "refresh"
+    }, {
+      "name" : "Service account key",
+      "value" : "service_account"
     } ]
   }, {
     "id" : "authentication.bearerToken",
@@ -226,6 +229,33 @@
         "type" : "simple"
       } ]
     },
+    "type" : "String",
+    "secret" : true
+  }, {
+    "id" : "authentication.serviceAccountKey",
+    "label" : "Service account key (JSON)",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "authentication",
+    "binding" : {
+      "name" : "authentication.serviceAccountKey",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "authentication.authType",
+        "equals" : "service_account",
+        "type" : "simple"
+      }, {
+        "property" : "googleCredential",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "tooltip" : "The JSON key of a Google service account. The service account needs access to what the connector uses: for Google Drive and Google Sheets, share the files or folders with its email address; for Gemini, give it an IAM role on the project. Domain-wide delegation is not supported.",
     "type" : "String",
     "secret" : true
   }, {
@@ -843,7 +873,7 @@
     "id" : "version",
     "label" : "Version",
     "description" : "Version of the element template",
-    "value" : "8",
+    "value" : "9",
     "group" : "connector",
     "binding" : {
       "key" : "elementTemplateVersion",
@@ -1054,6 +1084,9 @@
       }, {
         "name" : "Refresh token",
         "value" : "refresh"
+      }, {
+        "name" : "Service account key",
+        "value" : "service_account"
       } ]
     }, {
       "id" : "authentication.bearerToken",
@@ -1124,6 +1157,25 @@
         "equals" : "refresh",
         "type" : "simple"
       },
+      "type" : "String",
+      "secret" : true
+    }, {
+      "id" : "authentication.serviceAccountKey",
+      "label" : "Service account key (JSON)",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.serviceAccountKey",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "authentication.authType",
+        "equals" : "service_account",
+        "type" : "simple"
+      },
+      "tooltip" : "The JSON key of a Google service account. The service account needs access to what the connector uses: for Google Drive and Google Sheets, share the files or folders with its email address; for Gemini, give it an IAM role on the project. Domain-wide delegation is not supported.",
       "type" : "String",
       "secret" : true
     } ]

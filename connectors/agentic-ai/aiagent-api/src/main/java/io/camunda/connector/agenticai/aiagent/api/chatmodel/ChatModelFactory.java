@@ -12,6 +12,16 @@ import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfigura
  * Builds a {@link ChatModel} for the {@link ChatModelConfiguration}s it supports. Each provider
  * contributes one factory; the registry routes a configuration to the single factory whose {@link
  * #supports} returns true.
+ *
+ * <p>A factory that creates an HTTP client MUST apply the configured proxy support, so that the
+ * client honors the {@code CONNECTOR_HTTP_PROXY_*} and {@code CONNECTOR_HTTPS_PROXY_*} settings,
+ * and the {@code CONNECTOR_HTTP_PLAIN_PROXY_*} and {@code CONNECTOR_HTTPS_PLAIN_PROXY_*} settings
+ * when they are configured. JDK HTTP clients cannot use proxies that run on https, so they need the
+ * plain proxy variables. Use {@code AgenticAiHttpProxySupport} (module {@code agentic-ai-common})
+ * for JDK and OkHttp clients, {@code AwsSdkHttpProxySupport} for AWS SDK clients, {@code
+ * AzureHttpProxySupport} for Azure SDK clients, {@code GoogleAuthHttpProxySupport} for the token
+ * requests of Google auth library credentials and {@code ChatModelHttpProxySupport} for
+ * LangChain4j. {@code ProxySupportArchTest} enforces this for the providers in this repository.
  */
 public interface ChatModelFactory {
 

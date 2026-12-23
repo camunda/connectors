@@ -47,6 +47,8 @@ public class HttpClientRequest {
 
   private boolean followRedirects;
 
+  private boolean automaticRetriesDisabled;
+
   private ClientTls clientTls;
 
   public Object getBody() {
@@ -213,6 +215,20 @@ public class HttpClientRequest {
 
   public void setFollowRedirects(boolean followRedirects) {
     this.followRedirects = followRedirects;
+  }
+
+  public boolean isAutomaticRetriesDisabled() {
+    return automaticRetriesDisabled;
+  }
+
+  /**
+   * Disables the retries the HTTP client makes on its own. By default, it repeats a request once
+   * after a 429 or 503 response, whatever the method, and repeats idempotent requests after some
+   * I/O errors. Set this to {@code true} for requests that must not be sent twice, such as a POST
+   * that creates something. Job retries are not affected.
+   */
+  public void setAutomaticRetriesDisabled(boolean automaticRetriesDisabled) {
+    this.automaticRetriesDisabled = automaticRetriesDisabled;
   }
 
   public ClientTls getClientTls() {

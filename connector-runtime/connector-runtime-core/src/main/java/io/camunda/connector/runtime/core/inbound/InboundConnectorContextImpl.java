@@ -736,15 +736,17 @@ public class InboundConnectorContextImpl extends AbstractConnectorContext
 
   @Override
   public void updateConnectorDetails(ValidInboundConnectorDetails newDetails) {
-    var validationErrors = connectorDetails.checkCompatibility(newDetails);
-    if (validationErrors.isPresent()) {
-      // this is more of a sanity check, should never happen as long as runtime checks properties
-      var message = String.join(", ", validationErrors.get());
-      throw new IllegalArgumentException(
-          "New InboundConnectorDetails are not compatible with the existing ones. Issues: "
-              + message);
-    }
-    connectorDetails = newDetails;
+    // this is more of a sanity check, should never happen as long as runtime checks properties
+    connectorDetails =
+        connectorDetails
+            .checkCompatibility(newDetails)
+            .fold(
+                errors -> {
+                  throw new IllegalArgumentException(
+                      "New InboundConnectorDetails are not compatible with the existing ones. Issues: "
+                          + String.join(", ", errors));
+                },
+                compatible -> compatible);
     reReadSecrets = null;
     logRuntime(builder ->
         builder

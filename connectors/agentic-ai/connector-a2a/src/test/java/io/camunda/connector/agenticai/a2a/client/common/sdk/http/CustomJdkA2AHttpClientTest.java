@@ -14,14 +14,6 @@ import org.junit.jupiter.api.Test;
 class CustomJdkA2AHttpClientTest {
 
   @Test
-  void defaultConstructorCreatesClient() {
-    var client = new CustomJdkA2AHttpClient();
-    assertThat(client.createGet()).isNotNull();
-    assertThat(client.createPost()).isNotNull();
-    assertThat(client.createDelete()).isNotNull();
-  }
-
-  @Test
   void customHttpClientConstructorCreatesClient() {
     HttpClient httpClient =
         HttpClient.newBuilder()

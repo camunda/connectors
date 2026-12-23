@@ -52,7 +52,8 @@ class ReadResourceRequestTest {
                 new McpSchema.BlobResourceContents(
                     "uri",
                     "application/octet-stream",
-                    Base64.getEncoder().encodeToString("binary content".getBytes()))));
+                    Base64.getEncoder()
+                        .encodeToString("binary content".getBytes(StandardCharsets.UTF_8)))));
 
     when(mcpClient.readResource(new McpSchema.ReadResourceRequest("contents-123")))
         .thenReturn(response);

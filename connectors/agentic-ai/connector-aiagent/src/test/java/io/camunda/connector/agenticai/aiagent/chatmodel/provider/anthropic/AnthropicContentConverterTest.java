@@ -26,6 +26,7 @@ import io.camunda.connector.document.jackson.DocumentReferenceModel.ExternalDocu
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +35,7 @@ class AnthropicContentConverterTest {
   private final AnthropicContentConverter converter =
       new AnthropicContentConverter(TestObjectMapperSupplier.INSTANCE);
 
-  private static Document mockDocument(String contentType, String base64) {
+  private static Document mockDocument(@Nullable String contentType, String base64) {
     final var document = mock(Document.class);
     final var metadata = mock(DocumentMetadata.class);
     when(document.metadata()).thenReturn(metadata);

@@ -53,6 +53,29 @@ mvn clean package
 }
 ```
 
+#### Input with service account key
+
+The service account key is the JSON key of a Google service account. Share the Drive folders and files the
+connector should access with the service account's email address. Domain-wide delegation is not supported.
+
+A service account has no Drive storage of its own. It can read and download files and create folders, but
+creating a file with content (upload, or create from a template) in a folder owned by a user fails with
+`403 Service Accounts do not have storage quota`.
+
+```json
+{
+  "authentication": {
+    "authType": "service_account",
+    "serviceAccountKey": "{{secrets.GDRIVE_SERVICE_ACCOUNT_KEY}}"
+  },
+  "resource": {
+    "type": "folder",
+    "name": "MyNewFolderName",
+    "parent": "{{secrets.PARENT_ID}}"
+  }
+}
+```
+
 ### Create file
 
 #### Input with bearer token

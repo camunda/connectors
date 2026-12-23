@@ -6,5 +6,5 @@
  */
 package io.camunda.connector.agenticai.docslint;
 
-/** One result of a check: a {@link Violation} or a {@link Warning}. */
-public sealed interface Finding permits Violation, Warning {}
+/** One result of a check: a {@link Violation}. */
+public sealed interface Finding permits Violation {}

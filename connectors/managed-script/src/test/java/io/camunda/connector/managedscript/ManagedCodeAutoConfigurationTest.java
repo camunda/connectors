@@ -315,6 +315,7 @@ class ManagedCodeAutoConfigurationTest {
 
   private static JobWorkerValue managedScriptWorker() {
     final var worker = new JobWorkerValue();
+    worker.setName(new SourceAware.FromAnnotation<>(ManagedScriptFunction.NAME));
     worker.setType(new SourceAware.FromAnnotation<>(ManagedScriptFunction.JOB_TYPE));
     return worker;
   }

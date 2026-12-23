@@ -5,7 +5,7 @@
   "description" : "Manage Google Drive files and folders",
   "keywords" : [ "create file", "create file from template", "create folder", "upload file", "download file", "file storage", "document management" ],
   "documentationRef" : "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/googledrive/",
-  "version" : 10,
+  "version" : 11,
   "category" : {
     "id" : "connectors",
     "name" : "Connectors"
@@ -107,6 +107,9 @@
     }, {
       "name" : "Refresh token",
       "value" : "refresh"
+    }, {
+      "name" : "Service account key",
+      "value" : "service_account"
     } ]
   }, {
     "id" : "authentication.bearerToken",
@@ -209,6 +212,33 @@
         "type" : "simple"
       } ]
     },
+    "type" : "String",
+    "secret" : true
+  }, {
+    "id" : "authentication.serviceAccountKey",
+    "label" : "Service account key (JSON)",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "authentication",
+    "binding" : {
+      "name" : "authentication.serviceAccountKey",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "authentication.authType",
+        "equals" : "service_account",
+        "type" : "simple"
+      }, {
+        "property" : "googleCredential",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "tooltip" : "The JSON key of a Google service account. The service account needs access to what the connector uses: for Google Drive and Google Sheets, share the files or folders with its email address; for Gemini, give it an IAM role on the project. Domain-wide delegation is not supported.",
     "type" : "String",
     "secret" : true
   }, {
@@ -514,7 +544,7 @@
     "type" : "String"
   }, {
     "id" : "resource.uploadData.document__composer",
-    "value" : "=if resource.uploadData.document_documentSource = \"camunda\" then resource.uploadData.document_camundaReference else if resource.uploadData.document_documentSource = \"inline\" then { \"camunda.document.type\": \"inline\", content: resource.uploadData.document_inline_content, name: resource.uploadData.document_inline_fileName, contentType: resource.uploadData.document_inline_contentType } else if resource.uploadData.document_documentSource = \"external\" then { \"camunda.document.type\": \"external\", url: resource.uploadData.document_external_url, name: resource.uploadData.document_external_fileName } else null",
+    "value" : "=if document_documentSource = \"camunda\" then document_camundaReference else if document_documentSource = \"inline\" then { \"camunda.document.type\": \"inline\", content: document_inline_content, name: document_inline_fileName, contentType: document_inline_contentType } else if document_documentSource = \"external\" then { \"camunda.document.type\": \"external\", url: document_external_url, name: document_external_fileName } else null",
     "group" : "operationDetails",
     "binding" : {
       "name" : "resource.uploadData.document",
@@ -608,7 +638,7 @@
     "id" : "version",
     "label" : "Version",
     "description" : "Version of the element template",
-    "value" : "10",
+    "value" : "11",
     "group" : "connector",
     "binding" : {
       "key" : "elementTemplateVersion",
@@ -759,6 +789,9 @@
       }, {
         "name" : "Refresh token",
         "value" : "refresh"
+      }, {
+        "name" : "Service account key",
+        "value" : "service_account"
       } ]
     }, {
       "id" : "authentication.bearerToken",
@@ -831,7 +864,30 @@
       },
       "type" : "String",
       "secret" : true
+    }, {
+      "id" : "authentication.serviceAccountKey",
+      "label" : "Service account key (JSON)",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.serviceAccountKey",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "authentication.authType",
+        "equals" : "service_account",
+        "type" : "simple"
+      },
+      "tooltip" : "The JSON key of a Google service account. The service account needs access to what the connector uses: for Google Drive and Google Sheets, share the files or folders with its email address; for Gemini, give it an IAM role on the project. Domain-wide delegation is not supported.",
+      "type" : "String",
+      "secret" : true
     } ]
+  } ],
+  "updatePaths" : [ {
+    "beforeVersion" : 11,
+    "changes" : "Fixes documents not reaching the connector with versions 9 and 10 of this template (https://github.com/camunda/connectors/issues/10618). If your process uses one of these versions, update it and redeploy."
   } ],
   "icon" : {
     "contents" : "data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgODcuMyA3OCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KCTxwYXRoIGQ9Im02LjYgNjYuODUgMy44NSA2LjY1Yy44IDEuNCAxLjk1IDIuNSAzLjMgMy4zbDEzLjc1LTIzLjhoLTI3LjVjMCAxLjU1LjQgMy4xIDEuMiA0LjV6IiBmaWxsPSIjMDA2NmRhIi8+Cgk8cGF0aCBkPSJtNDMuNjUgMjUtMTMuNzUtMjMuOGMtMS4zNS44LTIuNSAxLjktMy4zIDMuM2wtMjUuNCA0NGE5LjA2IDkuMDYgMCAwIDAgLTEuMiA0LjVoMjcuNXoiIGZpbGw9IiMwMGFjNDciLz4KCTxwYXRoIGQ9Im03My41NSA3Ni44YzEuMzUtLjggMi41LTEuOSAzLjMtMy4zbDEuNi0yLjc1IDcuNjUtMTMuMjVjLjgtMS40IDEuMi0yLjk1IDEuMi00LjVoLTI3LjUwMmw1Ljg1MiAxMS41eiIgZmlsbD0iI2VhNDMzNSIvPgoJPHBhdGggZD0ibTQzLjY1IDI1IDEzLjc1LTIzLjhjLTEuMzUtLjgtMi45LTEuMi00LjUtMS4yaC0xOC41Yy0xLjYgMC0zLjE1LjQ1LTQuNSAxLjJ6IiBmaWxsPSIjMDA4MzJkIi8+Cgk8cGF0aCBkPSJtNTkuOCA1M2gtMzIuM2wtMTMuNzUgMjMuOGMxLjM1LjggMi45IDEuMiA0LjUgMS4yaDUwLjhjMS42IDAgMy4xNS0uNDUgNC41LTEuMnoiIGZpbGw9IiMyNjg0ZmMiLz4KCTxwYXRoIGQ9Im03My40IDI2LjUtMTIuNy0yMmMtLjgtMS40LTEuOTUtMi41LTMuMy0zLjNsLTEzLjc1IDIzLjggMTYuMTUgMjhoMjcuNDVjMC0xLjU1LS40LTMuMS0xLjItNC41eiIgZmlsbD0iI2ZmYmEwMCIvPgo8L3N2Zz4="

@@ -8,7 +8,6 @@ package io.camunda.connector.agenticai.aiagent.model.document;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
-import io.camunda.connector.api.document.Document;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,17 +54,6 @@ public final class AgentDocuments {
   @JsonValue
   public List<AgentDocument> all() {
     return List.copyOf(documentsById.values());
-  }
-
-  /**
-   * The collection with the document registered. A document the collection already knows is left as
-   * it is, with its first origin.
-   *
-   * @throws AgentDocumentIdCollisionException if the document gets the id of a different document
-   * @throws UnsupportedDocumentReferenceException if the document is not a Camunda document
-   */
-  public AgentDocuments register(Document document, AgentDocumentOrigin origin) {
-    return register(List.of(AgentDocument.of(document, origin)));
   }
 
   /**

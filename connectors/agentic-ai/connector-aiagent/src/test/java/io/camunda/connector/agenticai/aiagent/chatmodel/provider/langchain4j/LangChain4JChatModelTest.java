@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assista
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.systemMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.aiagent.chatmodel.LogEventsTestSupport.logsOf;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -52,6 +53,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.CustomProviderConfigura
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -259,7 +261,8 @@ class LangChain4JChatModelTest {
     mockChatMessageConverterMapsInputMessages();
     api.execute(
         new ChatRequest(
-            createExecutionContext(new AgentTaskResponseConfiguration(null, false)), SNAPSHOT));
+            createExecutionContext(new AgentTaskResponseConfiguration(castToNonNull(null), false)),
+            SNAPSHOT));
 
     final var chatRequest = chatRequestCaptor.getValue();
     assertThat(chatRequest.responseFormat()).isNull();
@@ -272,7 +275,7 @@ class LangChain4JChatModelTest {
         new ChatRequest(
             createExecutionContext(
                 new AgentTaskResponseConfiguration(
-                    new JsonResponseFormatConfiguration(null, null), false)),
+                    new JsonResponseFormatConfiguration(null, castToNonNull(null)), false)),
             SNAPSHOT));
 
     final var chatRequest = chatRequestCaptor.getValue();
@@ -383,11 +386,18 @@ class LangChain4JChatModelTest {
   }
 
   private AgentExecutionContext createExecutionContext(
-      ResponseConfiguration responseConfiguration) {
+      @Nullable ResponseConfiguration responseConfiguration) {
     final var executionContext = mock(AgentExecutionContext.class);
     when(executionContext.configuration())
         .thenReturn(
-            new AgentConfiguration(null, null, null, null, null, null, responseConfiguration));
+            new AgentConfiguration(
+                castToNonNull(null),
+                castToNonNull(null),
+                castToNonNull(null),
+                null,
+                null,
+                null,
+                responseConfiguration));
 
     return executionContext;
   }

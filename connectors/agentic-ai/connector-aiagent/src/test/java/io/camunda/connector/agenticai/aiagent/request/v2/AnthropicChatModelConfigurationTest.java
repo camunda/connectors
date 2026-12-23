@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.request.v2;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -84,6 +85,7 @@ class AnthropicChatModelConfigurationTest {
         .isEqualTo("sk-ant-123");
     final AnthropicModelParameters parameters = anthropic.anthropic().model().parameters();
     assertThat(parameters).isNotNull();
+    assertThat(parameters.promptCaching()).isNotNull();
     assertThat(parameters.promptCaching().enabled()).isTrue();
     assertThat(parameters.maxTokens()).isEqualTo(1024);
     assertThat(parameters.effort()).isEqualTo(AnthropicEffort.HIGH);
@@ -119,6 +121,7 @@ class AnthropicChatModelConfigurationTest {
     final AnthropicModelParameters parameters = parsed.anthropic().model().parameters();
     assertThat(parameters).isNotNull();
     assertThat(parameters.effort()).isEqualTo(AnthropicEffort.MODEL_DEFAULT);
+    assertThat(parameters.thinking()).isNotNull();
     assertThat(parameters.thinking().mode()).isEqualTo(ThinkingMode.MODEL_DEFAULT);
 
     final String reserialised = mapper.writeValueAsString(parsed);
@@ -230,7 +233,8 @@ class AnthropicChatModelConfigurationTest {
                         null,
                         null,
                         null,
-                        new OAuthClientCredentialsAuthentication("", "", "", null, null, null))),
+                        new OAuthClientCredentialsAuthentication(
+                            "", "", "", null, castToNonNull(null), null))),
                 new AnthropicModel("claude-sonnet-4-6", null),
                 null));
 
@@ -567,7 +571,7 @@ class AnthropicChatModelConfigurationTest {
     final var config =
         new AnthropicChatModelConfiguration(
             new AnthropicConnection(
-                new AnthropicAwsBedrockMantleBackend(null),
+                new AnthropicAwsBedrockMantleBackend(castToNonNull(null)),
                 new AnthropicModel("claude-sonnet-4-6", null),
                 null));
 

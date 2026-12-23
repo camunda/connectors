@@ -41,14 +41,30 @@ import io.camunda.connector.runtime.tenant.PhysicalTenantClients;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * Opens the outbound job workers of each client: one per active connector, and one per {@link
+ * RejectedJob}. A rejected job type wins over a connector serving it: the connector gets no worker,
+ * and every job of that type fails with an incident carrying the configured reason.
+ */
 public class OutboundConnectorManager implements CamundaClientLifecycleAware {
+
+  static final String REJECTED_WORKER_NAME_PREFIX = "rejected-job:";
+
+  /**
+   * A variable no process sets: a worker with no variables to fetch would fetch all of them, and a
+   * rejected job needs none.
+   */
+  static final String NO_VARIABLE = "camundaConnectorsRejectedJobNoVariable";
 
   private static final Logger LOG = LoggerFactory.getLogger(OutboundConnectorManager.class);
   private final JobWorkerManager jobWorkerManager;
@@ -63,6 +79,7 @@ public class OutboundConnectorManager implements CamundaClientLifecycleAware {
   private final Map<String, IntrinsicFunctionAllowListFactory>
       intrinsicFunctionAllowListFactoriesByPhysicalTenantId;
   private final MeterRegistry meterRegistry;
+  private final List<RejectedJob> rejectedJobs;
 
   /**
    * One {@link OutboundConnectorFunction} instance per (physical tenant, connector type) pair —
@@ -89,7 +106,10 @@ public class OutboundConnectorManager implements CamundaClientLifecycleAware {
       Map<String, SecretFilterFactory> secretFilterFactoriesByPhysicalTenantId,
       Map<String, IntrinsicFunctionAllowListFactory>
           intrinsicFunctionAllowListFactoriesByPhysicalTenantId,
-      MeterRegistry meterRegistry) {
+      MeterRegistry meterRegistry,
+      List<RejectedJob> rejectedJobs) {
+    ensureUniqueJobTypes(rejectedJobs);
+    this.rejectedJobs = List.copyOf(rejectedJobs);
     this.jobWorkerManager = jobWorkerManager;
     this.connectorFactory = connectorFactory;
     this.jobCallbackCommandWrapperFactory = jobCallbackCommandWrapperFactory;
@@ -145,16 +165,59 @@ public class OutboundConnectorManager implements CamundaClientLifecycleAware {
     Set<OutboundConnectorConfiguration> outboundConnectors =
         new TreeSet<>(new OutboundConnectorConfigurationComparator());
     outboundConnectors.addAll(connectorFactory.getActiveConfigurations());
-    outboundConnectors.forEach(connector ->
-        openWorkerForOutboundConnector(
-            client,
-            clientName,
-            physicalTenantId,
-            documentFactory,
-            secretFilterFactory,
-            intrinsicFunctionAllowListFactory,
-            objectMapper,
-            connector));
+    var rejectedJobTypes =
+        rejectedJobs.stream().map(RejectedJob::jobType).collect(Collectors.toSet());
+    outboundConnectors.stream()
+        .filter(connector -> {
+          if (rejectedJobTypes.contains(connector.type())) {
+            LOG.info(
+                "Connector {} serves the rejected job type '{}', so it gets no worker",
+                connector.name(),
+                connector.type());
+            return false;
+          }
+          return true;
+        })
+        .forEach(connector ->
+            openWorkerForOutboundConnector(
+                client,
+                clientName,
+                physicalTenantId,
+                documentFactory,
+                secretFilterFactory,
+                intrinsicFunctionAllowListFactory,
+                objectMapper,
+                connector));
+    rejectedJobs.forEach(rejectedJob -> openRejectingWorker(client, clientName, rejectedJob));
+  }
+
+  private void openRejectingWorker(
+      CamundaClient client, String clientName, RejectedJob rejectedJob) {
+    var value = new JobWorkerValue();
+    value.setName(new FromAnnotation<>(REJECTED_WORKER_NAME_PREFIX + rejectedJob.jobType()));
+    value.setType(new FromAnnotation<>(rejectedJob.jobType()));
+    value.setFetchVariables(List.of(new FromAnnotation<>(NO_VARIABLE)));
+    jobWorkerManager.createJobWorker(
+        client,
+        new ManagedJobWorker(value, ctx -> new RejectedJobHandler(rejectedJob.reason())),
+        this,
+        clientName);
+    LOG.info(
+        "Rejecting jobs of type '{}' on client '{}': {}",
+        rejectedJob.jobType(),
+        clientName,
+        rejectedJob.reason());
+  }
+
+  private static void ensureUniqueJobTypes(List<RejectedJob> rejectedJobs) {
+    var seen = new HashSet<String>();
+    for (RejectedJob rejectedJob : rejectedJobs) {
+      if (!seen.add(rejectedJob.jobType())) {
+        throw new IllegalArgumentException(
+            "The job type '%s' is listed more than once in '%s'"
+                .formatted(rejectedJob.jobType(), RejectedJob.PROPERTY));
+      }
+    }
   }
 
   @Override

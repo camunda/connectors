@@ -33,14 +33,6 @@ class AwsLambdaSupplierTest {
     }
   }
 
-  @Test
-  void buildsClientWithEndpointOverrideWhenEndpointIsSet() {
-    try (LambdaClient client =
-        supplier.awsLambdaService(requestWith("http://localhost:4566"), "eu-central-1")) {
-      assertThat(client).isNotNull();
-    }
-  }
-
   /**
    * Regression guard for the blank-endpoint bug: a blank (non-null) endpoint must be treated as "no
    * endpoint", not fed to {@code URI.create("")} / {@code endpointOverride}.

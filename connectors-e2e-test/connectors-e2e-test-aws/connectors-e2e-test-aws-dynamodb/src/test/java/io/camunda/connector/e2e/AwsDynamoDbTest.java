@@ -137,7 +137,6 @@ public class AwsDynamoDbTest extends BaseAwsTest {
         .property("authentication.accessKey", localstack.getAccessKey())
         .property("authentication.secretKey", localstack.getSecretKey())
         .property("configuration.region", localstack.getRegion())
-        .property("configuration.endpoint", localstack.getEndpoint().toString())
         .property("retryBackoff", "PT0S")
         .property("retryCount", "0")
         .property("resultVariable", "result");

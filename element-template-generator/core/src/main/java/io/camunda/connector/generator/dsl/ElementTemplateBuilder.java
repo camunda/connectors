@@ -39,6 +39,7 @@ public class ElementTemplateBuilder {
   protected final List<Step> steps = new ArrayList<>();
   protected final List<Preset> presets = new ArrayList<>();
   protected final List<ConfigurationTemplate> configurationTemplates = new ArrayList<>();
+  protected final List<UpdatePath> updatePaths = new ArrayList<>();
   private final Mode mode;
   protected String id;
   protected String name;
@@ -72,6 +73,9 @@ public class ElementTemplateBuilder {
    * #removeProperties(Predicate)}, {@link #removePropertyGroups(Predicate)}, and {@link
    * #replaceProperty(Property)} to adjust what was inherited, and {@link #properties(Property...)}
    * / {@link #propertyGroups(PropertyGroup...)} to layer on what's new.
+   *
+   * <p>{@code updatePaths} are not copied: they describe the versions of the base template, not of
+   * the derived one.
    */
   public static ElementTemplateBuilder from(ElementTemplate base) {
     Objects.requireNonNull(base, "base must not be null");
@@ -350,6 +354,12 @@ public class ElementTemplateBuilder {
     return this;
   }
 
+  /** Appends {@code updatePaths} entries, oldest first. See {@link UpdatePath} for the contract. */
+  public ElementTemplateBuilder updatePaths(Collection<UpdatePath> updatePaths) {
+    this.updatePaths.addAll(updatePaths);
+    return this;
+  }
+
   public ElementTemplate build() {
     if (!isTypeAssigned()) {
       throw new IllegalStateException("type is not assigned");
@@ -370,7 +380,8 @@ public class ElementTemplateBuilder {
         icon,
         steps.isEmpty() ? null : steps,
         presets.isEmpty() ? null : presets,
-        configurationTemplates);
+        configurationTemplates,
+        updatePaths);
   }
 
   private enum Mode {

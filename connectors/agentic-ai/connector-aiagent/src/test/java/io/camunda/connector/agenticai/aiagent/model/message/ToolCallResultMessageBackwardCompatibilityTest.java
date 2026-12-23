@@ -149,6 +149,7 @@ class ToolCallResultMessageBackwardCompatibilityTest {
         AgentContextSchemaMigration.migrateAndBindAgentContext(
             objectMapper.readTree(json), objectMapper);
 
+    assertThat(agentContext).isNotNull();
     assertThat(agentContext.conversation()).isInstanceOf(InProcessConversationContext.class);
     var conversation = (InProcessConversationContext) agentContext.conversation();
     var toolCallResultMessages = toolCallResultMessages(conversation.messages());
@@ -232,8 +233,11 @@ class ToolCallResultMessageBackwardCompatibilityTest {
    * AgentContextSchemaMigration#migrateAndBindAgentContext}.
    */
   private AgentContext readAgentContextFixture(String fileName) throws IOException {
-    return AgentContextSchemaMigration.migrateAndBindAgentContext(
-        readFixtureTree(fileName), objectMapper);
+    final var context =
+        AgentContextSchemaMigration.migrateAndBindAgentContext(
+            readFixtureTree(fileName), objectMapper);
+    assertThat(context).isNotNull();
+    return context;
   }
 
   /**

@@ -89,8 +89,8 @@ public class OpenAiCompletionsStrategy implements OpenAiApiFamilyStrategy {
   }
 
   /**
-   * This strategy only handles the {@code completions} API family; routing a {@code responses}
-   * family configuration here is a caller/family-dispatch bug, not a user-facing configuration
+   * Throws an {@link IllegalArgumentException} when the connection is configured for another API
+   * family than {@code completions}. That is a programming error, not a user-facing configuration
    * error, hence the unchecked exception rather than a {@code ConnectorException}. {@code
    * completions} itself is optional -- every one of its own fields is optional, so a modeler
    * leaving all of them unset means the object is absent entirely, not present-with-nulls.

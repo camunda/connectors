@@ -11,7 +11,6 @@ import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import java.util.Map;
 import java.util.function.Supplier;
-import org.jspecify.annotations.Nullable;
 
 public class OAuthHeadersSupplier implements Supplier<Map<String, String>> {
 
@@ -37,22 +36,8 @@ public class OAuthHeadersSupplier implements Supplier<Map<String, String>> {
               config.scopes());
       return Map.of("Authorization", "Bearer " + accessToken);
     } catch (ConnectorException e) {
-      final var responseBody = extractResponseBody(e.getErrorVariables());
       throw new ConnectorException(
-          e.getErrorCode(),
-          "MCP client authentication failed: %s%s"
-              .formatted(e.getMessage(), responseBody != null ? " - " + responseBody : ""),
-          e,
-          e.getErrorVariables());
+          e.getErrorCode(), "MCP client authentication failed: " + e.getMessage(), e);
     }
-  }
-
-  private static @Nullable Object extractResponseBody(
-      @Nullable Map<String, Object> errorVariables) {
-    if (errorVariables == null) {
-      return null;
-    }
-    final var response = errorVariables.get("response");
-    return response instanceof Map<?, ?> responseMap ? responseMap.get("body") : null;
   }
 }

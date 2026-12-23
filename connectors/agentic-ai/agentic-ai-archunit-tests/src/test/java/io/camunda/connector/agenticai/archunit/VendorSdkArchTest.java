@@ -13,6 +13,7 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Enforces that each vendor SDK is only used by the packages that integrate it: the chat model
@@ -104,7 +105,7 @@ class VendorSdkArchTest {
     for (final VendorSdk vendorSdk : VENDOR_SDKS) {
       rules = rules == null ? CompositeArchRule.of(vendorSdk.rule()) : rules.and(vendorSdk.rule());
     }
-    return rules;
+    return Objects.requireNonNull(rules);
   }
 
   /**
@@ -116,12 +117,16 @@ class VendorSdkArchTest {
    * @param allowedPackages the packages that may depend on the SDK
    */
   private record VendorSdk(
-      String name, String sdkPackage, String reason, String... allowedPackages) {
+      String name, String sdkPackage, String reason, List<String> allowedPackages) {
+
+    VendorSdk(String name, String sdkPackage, String reason, String... allowedPackages) {
+      this(name, sdkPackage, reason, List.of(allowedPackages));
+    }
 
     ArchRule rule() {
       return noClasses()
           .that()
-          .resideOutsideOfPackages(allowedPackages)
+          .resideOutsideOfPackages(allowedPackages.toArray(String[]::new))
           .should()
           .dependOnClassesThat()
           .resideInAPackage(sdkPackage)

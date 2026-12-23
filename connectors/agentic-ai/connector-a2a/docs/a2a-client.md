@@ -121,6 +121,10 @@ Thin wrapper around the A2A SDK `Client`:
 Creates and tracks `io.grpc.ManagedChannel` instances with coordinated shutdown: 5-second graceful window, 2-second
 forced shutdown.
 
+When a connector proxy is configured for the scheme that `grpc.useTls` selects (https when true, http when false),
+the channel connects through it with the configured credentials. Without one, the channel uses gRPC's default
+proxy detection (the JVM proxy settings).
+
 ## Converter Chain
 
 ### SDK → Domain
@@ -221,6 +225,10 @@ Config: `camunda.connector.agenticai.a2a.client.polling.threadPoolSize` (default
 **Condition**: `camunda.connector.agenticai.a2a.client.webhook.enabled` (default: **true**)
 
 Registers: `A2aClientWebhookExecutable` (prototype scope)
+
+## Redirects
+
+The HTTP client of `A2aHttpClientFactory` does not follow redirects.
 
 ## Error Codes
 

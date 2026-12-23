@@ -84,40 +84,40 @@ limitations under the License.</license.inlineheader>
     <version.grpc>1.86.0</version.grpc>
 
     <!-- Protobuf version has to be equal or greater than the one from the Camunda client -->
-    <version.protobuf>4.36.2</version.protobuf>
+    <version.protobuf>4.37.0</version.protobuf>
 
     <version.jakarta-validation>3.1.1</version.jakarta-validation>
     <version.mockito>5.25.0</version.mockito>
     <version.junit-jupiter>6.1.3</version.junit-jupiter>
     <version.assertj>3.27.7</version.assertj>
-    <version.jackson-bom>2.23.0</version.jackson-bom>
-    <!-- CVE-2026-68497 / GHSA-q4xh-88c3-wmh7: Jackson 3.x line (tools.jackson:*), separate from the
+    <version.jackson-bom>2.23.1</version.jackson-bom>
+    <!-- CVE-2026-68497 / GHSA-q4xh-88c3-wmh7, CVE-2026-142546: Jackson 3.x line (tools.jackson:*), separate from the
          legacy com.fasterxml.jackson:jackson-bom above and not covered by it. Jackson 3.x reaches the
          runtime transitively via spring-boot-starter-webmvc -> spring-boot-starter-jackson ->
          spring-boot-jackson, and spring-boot-dependencies manages it through its own
          jackson-bom.version property, which does not track the same fix cadence as the legacy line,
          so it must be pinned independently. Remove once spring-boot-dependencies ships
-         tools.jackson:jackson-bom >= 3.1.6.
+         tools.jackson:jackson-bom >= 3.1.10 on 3.1.x or 3.3.1 on 3.3.x.
          Ref: https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-q4xh-88c3-wmh7 -->
-    <version.jackson3-bom>3.3.0</version.jackson3-bom>
+    <version.jackson3-bom>3.3.1</version.jackson3-bom>
     <version.hibernate-validator>9.2.0.Final</version.hibernate-validator>
     <version.jsonassert>1.5.3</version.jsonassert>
-    <version.greenmail>2.1.15</version.greenmail>
+    <version.greenmail>2.1.18</version.greenmail>
     <version.xmlunit>2.14.0</version.xmlunit>
-    <version.json>20260814</version.json>
+    <version.json>20261213</version.json>
     <version.failsafe>3.3.2</version.failsafe>
     <version.hamcrest>3.0</version.hamcrest>
 
     <version.spring-boot>4.2.0</version.spring-boot>
-    <version.netty>4.2.21.Final</version.netty>
-    <version.spring-cloud-gcp-starter-logging>8.3.1</version.spring-cloud-gcp-starter-logging>
+    <version.netty>4.2.22.Final</version.netty>
+    <version.spring-cloud-gcp-starter-logging>9.0.0</version.spring-cloud-gcp-starter-logging>
     <version.logback>1.6.8</version.logback>
     <!-- Spring Boot 4.2 no longer manages org.codehaus.janino:janino (4.1.x managed 3.1.12). It is required at
          runtime by the <if> conditionals in logback-spring.xml, so it is pinned here. -->
     <version.janino>3.1.12</version.janino>
 
-    <version.aws-sdk2>2.59.12</version.aws-sdk2>
-    <version.aws-lambda-java-events>3.16.1</version.aws-lambda-java-events>
+    <version.aws-sdk2>2.61.2</version.aws-sdk2>
+    <version.aws-lambda-java-events>3.17.0</version.aws-lambda-java-events>
     <version.aws-lambda-java-core>1.4.1</version.aws-lambda-java-core>
 
     <version.okhttp>5.5.1</version.okhttp>
@@ -128,26 +128,28 @@ limitations under the License.</license.inlineheader>
          Ref: https://nvd.nist.gov/vuln/detail/CVE-2026-9563 -->
     <version.parsson>1.1.9</version.parsson>
 
-    <version.google-api-client>2.9.2</version.google-api-client>
+    <version.google-api-client>2.9.4</version.google-api-client>
 
-    <version.google-http-client>2.2.0</version.google-http-client>
+    <version.google-http-client>2.2.1</version.google-http-client>
 
-    <version.google-api-services-drive>v3-rev20261106-2.9.2</version.google-api-services-drive>
-    <version.google-oauth-client-jetty>1.39.0</version.google-oauth-client-jetty>
-    <version.google-auth-library-oauth2-http>1.58.0</version.google-auth-library-oauth2-http>
-    <version.google-api-services-docs>v1-rev20261006-2.0.0</version.google-api-services-docs>
-    <version.google-libraries-bom>26.94.0</version.google-libraries-bom>
-    <version.google-api-services-sheets>v4-rev20261109-2.9.2</version.google-api-services-sheets>
+    <version.google-api-services-drive>v3-rev20261211-2.9.4</version.google-api-services-drive>
+    <version.google-oauth-client-jetty>1.40.0</version.google-oauth-client-jetty>
+    <version.google-auth-library-oauth2-http>1.61.0</version.google-auth-library-oauth2-http>
+    <version.google-api-services-docs>v1-rev20261006-2.9.4</version.google-api-services-docs>
+    <version.google-libraries-bom>26.96.0</version.google-libraries-bom>
+    <version.google-api-services-sheets>v4-rev20261202-2.9.4</version.google-api-services-sheets>
     <!-- keep in sync with langchain4j-google-genai -->
-    <version.google-genai>2.6.0</version.google-genai>
+    <version.google-genai>2.10.0</version.google-genai>
     <!-- overrides the Google libraries BOM for the whole Vertex AI family -->
     <version.google-cloud-vertexai>1.52.0</version.google-cloud-vertexai>
     <version.jsr305>3.0.2</version.jsr305>
     <version.gson-extras>3.3.0</version.gson-extras>
 
     <version.httpcore>4.4.16</version.httpcore>
-    <version.httpcore5>5.5</version.httpcore5>
-    <version.httpclient5>5.6.5</version.httpclient5>
+    <version.httpcore5>5.5.1</version.httpcore5>
+    <!-- Held below 5.7: 5.7 stops reading http(s).proxyUser/proxyPassword system properties, so proxy auth
+         configured only as JVM properties fails with 407. Lift with camunda/connectors#11540. -->
+    <version.httpclient5>5.6.6</version.httpclient5>
     <version.httpclient>4.5.14</version.httpclient>
     <version.ayza>10.1.2</version.ayza>
     <version.pdfbox>3.0.8</version.pdfbox>
@@ -159,15 +161,26 @@ limitations under the License.</license.inlineheader>
     <version.kafka-clients>4.4.0</version.kafka-clients>
     <!-- CVE-2026-106450 / CVE-2026-106451: lz4-java transitive override — remove once kafka-clients ships lz4-java >= 1.11.4
          Ref: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv -->
-    <version.lz4-java>1.15.0</version.lz4-java>
+    <version.lz4-java>1.16.0</version.lz4-java>
+    <!-- CVE-2026-150713, CVE-2026-150714, CVE-2026-150715: zstd-jni transitive override — kafka-clients 4.4.0
+         ships zstd-jni 1.5.7-17. Remove once kafka-clients ships zstd-jni >= 1.6.0-2
+         Ref: https://github.com/luben/zstd-jni/security/advisories -->
+    <version.zstd-jni>1.6.0-2</version.zstd-jni>
 
-    <version.microsoft-graph>6.74.0</version.microsoft-graph>
-    <version.microsoft-kiota-abstraction>1.11.0</version.microsoft-kiota-abstraction>
+    <!-- GHSA-vqvm-6237-5phf: dd-plist transitive override (via Apache Tika in
+         connectors/embeddings-vector-database) — remove once Tika ships dd-plist >= 1.31
+         Ref: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf -->
+    <version.dd-plist>1.32.0</version.dd-plist>
+
+    <version.microsoft-graph>6.76.0</version.microsoft-graph>
+    <version.microsoft-kiota-abstraction>1.11.1</version.microsoft-kiota-abstraction>
     <version.microsoft-graph-core>3.6.6</version.microsoft-graph-core>
-    <version.azure-identity>1.19.0</version.azure-identity>
-    <version.azure-core>1.61.0</version.azure-core>
+    <version.azure-identity>1.19.1</version.azure-identity>
+    <version.azure-core>1.62.0</version.azure-core>
     <version.msal4j>1.26.1</version.msal4j>
     <version.azure-cosmos>4.83.0</version.azure-cosmos>
+    <!-- keep at or above the version langchain4j-azure-ai-search depends on -->
+    <version.azure-search-documents>12.2.0</version.azure-search-documents>
 
     <!-- Independent properties: bcpkix-jdk18on and bcprov-jdk18on don't always ship
          new patch releases in lockstep (e.g. 1.85.2 exists only for bcprov-jdk18on),
@@ -175,7 +188,7 @@ limitations under the License.</license.inlineheader>
          version the other doesn't have, breaking dependency resolution. -->
     <version.bouncycastle-pkix>1.87</version.bouncycastle-pkix>
     <version.bouncycastle-prov>1.87</version.bouncycastle-prov>
-    <version.box-sdk>10.21.0</version.box-sdk>
+    <version.box-sdk>10.22.0</version.box-sdk>
 
     <version.sendGrid>4.10.3</version.sendGrid>
     <version.sendGrid-http-client>4.5.1</version.sendGrid-http-client>
@@ -183,7 +196,7 @@ limitations under the License.</license.inlineheader>
     <version.wss4j>4.0.3</version.wss4j>
     <version.xmlsec>4.0.4</version.xmlsec>
 
-    <version.slack>1.56.0</version.slack>
+    <version.slack>1.60.0</version.slack>
 
     <version.testcontainers>2.0.5</version.testcontainers>
     <version.awaitility>4.4.0</version.awaitility>
@@ -194,16 +207,16 @@ limitations under the License.</license.inlineheader>
     <version.guava>33.8.0-jre</version.guava>
     <version.javax.annotation-api>1.3.2</version.javax.annotation-api>
 
-    <version.wiremock>3.13.2</version.wiremock>
+    <version.wiremock>3.13.3</version.wiremock>
     <version.system-stubs>2.1.8</version.system-stubs>
 
     <version.auth0.jwt>4.6.2</version.auth0.jwt>
     <version.auth0.jwks>0.24.2</version.auth0.jwks>
 
-    <version.langchain4j>1.24.0</version.langchain4j>
+    <version.langchain4j>1.25.0</version.langchain4j>
     <!-- community releases are built against one core release: keep the prefix equal to version.langchain4j -->
-    <version.langchain4j-community>1.24.0-beta34</version.langchain4j-community>
-    <version.mcp-sdk>2.2.0</version.mcp-sdk>
+    <version.langchain4j-community>1.25.0-beta35</version.langchain4j-community>
+    <version.mcp-sdk>2.2.1</version.mcp-sdk>
     <version.elasticsearch-java>8.19.26</version.elasticsearch-java>
     <version.elasticsearch-rest-client>8.19.26</version.elasticsearch-rest-client>
 
@@ -214,7 +227,7 @@ limitations under the License.</license.inlineheader>
     <plugin.version.maven-exec-plugin>3.8.0</plugin.version.maven-exec-plugin>
     <plugin.version.maven-install-plugin>3.2.0</plugin.version.maven-install-plugin>
     <plugin.version.license>5.1.2</plugin.version.license>
-    <plugin.version.license.codehaus>2.10.0</plugin.version.license.codehaus>
+    <plugin.version.license.codehaus>2.10.1</plugin.version.license.codehaus>
     <plugin.version.maven-resources-plugin>3.5.0</plugin.version.maven-resources-plugin>
     <plugin.version.maven-surefire-plugin>3.5.6</plugin.version.maven-surefire-plugin>
     <plugin.version.spotless-maven-plugin>3.12.0</plugin.version.spotless-maven-plugin>
@@ -230,12 +243,22 @@ limitations under the License.</license.inlineheader>
     <api.baseline.version>8.10.0</api.baseline.version>
 
     <!-- Null safety tooling -->
-    <version.error-prone>2.53.0</version.error-prone>
+    <version.error-prone>2.54.0</version.error-prone>
     <version.nullaway>0.14.4</version.nullaway>
     <maven.dependency.analyze.skip>false</maven.dependency.analyze.skip>
 
     <!-- false still builds the with-dependencies fat jars into target/, but does not install or deploy them -->
     <connectors.fatjar.attach>true</connectors.fatjar.attach>
+
+    <!-- CVE-2026-92877 / GHSA-j929-4rw7-84fh: JAXB RI transitive override (via connector-soap's
+         spring-ws-core and Apache Tika) — remove once spring-boot-dependencies manages
+         glassfish-jaxb >= 4.0.10 (4.2.0 ships 4.0.9)
+         Ref: https://github.com/advisories/GHSA-j929-4rw7-84fh -->
+    <version.glassfish-jaxb>4.0.10</version.glassfish-jaxb>
+    <!-- CVE-2026-145564 / GHSA-vxq2-2gjm-4369: classgraph transitive override (via the Kafka
+         connector's kafka-json-schema-provider -> mbknor-jackson-jsonschema-java8, which pins 4.8.138)
+         Ref: https://github.com/classgraph/classgraph/security/advisories/GHSA-vxq2-2gjm-4369 -->
+    <version.classgraph>6.0.3</version.classgraph>
   </properties>
 
   <dependencyManagement>
@@ -330,6 +353,31 @@ limitations under the License.</license.inlineheader>
         <version>${version.spring-boot}</version>
         <scope>import</scope>
         <type>pom</type>
+      </dependency>
+
+      <!-- CVE-2026-92877: overrides Spring Boot's glassfish-jaxb. Explicit entries win over the BOM
+           imports above. Guarded by the version.spring-boot enforcer rule below. -->
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>jaxb-runtime</artifactId>
+        <version>${version.glassfish-jaxb}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>jaxb-core</artifactId>
+        <version>${version.glassfish-jaxb}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.glassfish.jaxb</groupId>
+        <artifactId>txw2</artifactId>
+        <version>${version.glassfish-jaxb}</version>
+      </dependency>
+
+      <!-- CVE-2026-145564: overrides the classgraph version pulled in by the Kafka connector -->
+      <dependency>
+        <groupId>io.github.classgraph</groupId>
+        <artifactId>classgraph</artifactId>
+        <version>${version.classgraph}</version>
       </dependency>
 
       <!-- Not managed by the Spring Boot 4.2 BOM anymore, see version.janino -->
@@ -778,32 +826,32 @@ limitations under the License.</license.inlineheader>
       <dependency>
         <groupId>dev.cel</groupId>
         <artifactId>common</artifactId>
-        <version>0.15.0</version>
+        <version>0.16.0</version>
       </dependency>
       <dependency>
         <groupId>dev.cel</groupId>
         <artifactId>protobuf</artifactId>
-        <version>0.15.0</version>
+        <version>0.16.0</version>
       </dependency>
       <dependency>
         <groupId>dev.cel</groupId>
         <artifactId>runtime</artifactId>
-        <version>0.15.0</version>
+        <version>0.16.0</version>
       </dependency>
       <dependency>
         <groupId>org.apache.james</groupId>
         <artifactId>apache-mime4j-core</artifactId>
-        <version>0.8.15</version>
+        <version>0.8.16</version>
       </dependency>
       <dependency>
         <groupId>org.apache.james</groupId>
         <artifactId>apache-mime4j-dom</artifactId>
-        <version>0.8.15</version>
+        <version>0.8.16</version>
       </dependency>
       <dependency>
         <groupId>org.apache.james</groupId>
         <artifactId>apache-mime4j-storage</artifactId>
-        <version>0.8.15</version>
+        <version>0.8.16</version>
       </dependency>
       <dependency>
         <groupId>net.java.dev.jna</groupId>
@@ -823,7 +871,7 @@ limitations under the License.</license.inlineheader>
       <dependency>
         <groupId>joda-time</groupId>
         <artifactId>joda-time</artifactId>
-        <version>2.15.1</version>
+        <version>2.15.2</version>
       </dependency>
       <dependency>
         <groupId>org.ow2.asm</groupId>
@@ -853,12 +901,12 @@ limitations under the License.</license.inlineheader>
       <dependency>
         <groupId>org.checkerframework</groupId>
         <artifactId>checker-qual</artifactId>
-        <version>4.4.0</version>
+        <version>4.5.0</version>
       </dependency>
       <dependency>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>animal-sniffer-annotations</artifactId>
-        <version>1.29.2</version>
+        <version>1.30.0</version>
       </dependency>
       <dependency>
         <groupId>org.jetbrains</groupId>
@@ -985,6 +1033,25 @@ limitations under the License.</license.inlineheader>
         <version>${version.lz4-java}</version>
       </dependency>
 
+      <!-- CVE-2026-150713, CVE-2026-150714, CVE-2026-150715: override zstd-jni transitive version
+           brought in by kafka-clients (4.4.0 ships 1.5.7-17). Remove once kafka-clients ships
+           zstd-jni >= 1.6.0-2. -->
+      <dependency>
+        <groupId>com.github.luben</groupId>
+        <artifactId>zstd-jni</artifactId>
+        <version>${version.zstd-jni}</version>
+      </dependency>
+
+      <!-- GHSA-vqvm-6237-5phf: override dd-plist brought in transitively by Apache Tika
+           (connectors/embeddings-vector-database). Remove once Tika ships dd-plist >= 1.31.
+           Guarded by the version.apache-tika enforcer rule in
+           connectors/embeddings-vector-database/pom.xml. -->
+      <dependency>
+        <groupId>com.googlecode.plist</groupId>
+        <artifactId>dd-plist</artifactId>
+        <version>${version.dd-plist}</version>
+      </dependency>
+
       <dependency>
         <groupId>org.xerial.snappy</groupId>
         <artifactId>snappy-java</artifactId>
@@ -1088,7 +1155,7 @@ limitations under the License.</license.inlineheader>
       <dependency>
         <groupId>com.nimbusds</groupId>
         <artifactId>nimbus-jose-jwt</artifactId>
-        <version>10.11</version>
+        <version>10.11.1</version>
       </dependency>
 
       <!-- Fixes CWE-835 -->
@@ -1202,7 +1269,7 @@ limitations under the License.</license.inlineheader>
       <dependency>
         <groupId>org.apache.opennlp</groupId>
         <artifactId>opennlp-tools</artifactId>
-        <version>3.0.0</version>
+        <version>3.0.1</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
@@ -1355,30 +1422,36 @@ See: https://nvd.nist.gov/vuln/detail/CVE-2026-9563
                    tools.jackson:jackson-bom via its own jackson-bom.version property, separate from
                    the legacy com.fasterxml.jackson:jackson-bom line already overridden above - it is
                    not covered by that override. As of spring-boot 4.2.0 its
-                   BOM ships jackson-bom.version 3.1.8, which has the 3.1.6 fix, but the override is
-                   kept because it pins 3.3.0 - removing it would downgrade Jackson 3 to 3.1.8. -->
+                   BOM ships jackson-bom.version 3.1.8, which is still vulnerable to CVE-2026-142546
+                   (fixed in 3.1.10 / 3.3.1), so the override is required. -->
               <requireProperty>
                 <property>version.spring-boot</property>
                 <regex>^4\.2\.0$</regex>
                 <regexMessage>
-version.spring-boot was changed! Check if the jackson3-bom CVE-2026-68497 override can be removed.
-If the new spring-boot-dependencies BOM ships tools.jackson:jackson-bom &gt;= 3.1.6 (confirm with
+version.spring-boot was changed! Check if the jackson3-bom CVE-2026-68497 / CVE-2026-142546 override can be removed.
+If the new spring-boot-dependencies BOM ships tools.jackson:jackson-bom &gt;= 3.1.10 on 3.1.x or &gt;= 3.3.1 on 3.3.x (confirm with
 `mvn dependency:tree -Dincludes=tools.jackson.core:jackson-databind`, not just the property), remove
 the version.jackson3-bom property, the tools.jackson:jackson-bom dependencyManagement entry, and this
 enforcer rule from parent/pom.xml.
 See: https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-q4xh-88c3-wmh7
                 </regexMessage>
               </requireProperty>
-              <!-- CVE-2026-106450 / CVE-2026-106451 guard: fails if kafka-clients is bumped, as a
-                   reminder to check whether the lz4-java override can be removed (see version.lz4-java). -->
+              <!-- CVE-2026-106450 / CVE-2026-106451 and CVE-2026-150713 / CVE-2026-150714 /
+                   CVE-2026-150715 guard: fails if kafka-clients is bumped, as a reminder to check whether
+                   the lz4-java and zstd-jni overrides can be removed (see version.lz4-java and
+                   version.zstd-jni). -->
               <requireProperty>
                 <property>version.kafka-clients</property>
                 <regex>^4\.4\.0$</regex>
                 <regexMessage>
-version.kafka-clients was changed! Check if the lz4-java CVE-2026-106450 / CVE-2026-106451 override can be removed.
-If the new kafka-clients version ships lz4-java &gt;= 1.11.4, remove the version.lz4-java property,
-the lz4-java dependencyManagement entry, and this enforcer rule from parent/pom.xml.
+version.kafka-clients was changed! Check if the lz4-java CVE-2026-106450 / CVE-2026-106451 and zstd-jni
+CVE-2026-150713 / CVE-2026-150714 / CVE-2026-150715 overrides can be removed.
+If the new kafka-clients version ships lz4-java &gt;= 1.11.4, remove the version.lz4-java property and
+the lz4-java dependencyManagement entry. If it ships zstd-jni &gt;= 1.6.0-2, remove the version.zstd-jni
+property and the zstd-jni dependencyManagement entry. Once both are gone, remove this enforcer rule
+from parent/pom.xml.
 See: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv
+     https://github.com/luben/zstd-jni/security/advisories
                 </regexMessage>
               </requireProperty>
               <!-- LangChain4j community modules are built against one core release, so
@@ -1390,6 +1463,21 @@ See: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv
 version.langchain4j-community (${version.langchain4j-community}) does not match version.langchain4j
 (${version.langchain4j}). LangChain4j community modules must use the beta built against the same core
 release: bump both properties together in parent/pom.xml.
+                </regexMessage>
+              </requireProperty>
+              <!-- CVE-2026-92877 / GHSA-j929-4rw7-84fh guard: fails if version.spring-boot is bumped, as a
+                   reminder to check whether the glassfish-jaxb override can be removed (see version.glassfish-jaxb). -->
+              <requireProperty>
+                <property>version.spring-boot</property>
+                <regex>^4\.2\.0$</regex>
+                <regexMessage>
+version.spring-boot was changed! Check if the JAXB RI CVE-2026-92877 override can be removed.
+Temporarily remove the three org.glassfish.jaxb dependencyManagement entries (with them in place,
+dependency:tree always shows the pinned version), then run `mvn dependency:tree -Dincludes=org.glassfish.jaxb`
+on connector-soap and both bundles. If every JAXB RI artifact resolves to &gt;= 4.0.10, also remove the
+version.glassfish-jaxb property and this enforcer rule from parent/pom.xml; otherwise restore the entries and
+update the regex of this rule to the new version.spring-boot.
+See: https://github.com/advisories/GHSA-j929-4rw7-84fh
                 </regexMessage>
               </requireProperty>
             </rules>
@@ -1681,7 +1769,7 @@ release: bump both properties together in parent/pom.xml.
                 </execution>
               </executions>
               <configuration>
-                <excludeArtifacts>connector-runtime-bundle-saas,connector-runtime-bundle,connector-runtime-application,element-template-validator,agentic-ai-archunit-tests,agentic-ai-docs-lint</excludeArtifacts>
+                <excludeArtifacts>connector-runtime-bundle-saas,connector-runtime-bundle,connector-runtime-application,element-template-validator,agentic-ai-archunit-tests,agentic-ai-docs-lint,agentic-ai-test-support</excludeArtifacts>
               </configuration>
             </plugin>
           </plugins>

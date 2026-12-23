@@ -56,6 +56,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
@@ -102,7 +103,7 @@ class MistralChatModelTest {
             client, configuration, requestConverter, responseConverter, streamAssembler);
   }
 
-  private void stubHappyPath(ChatResult expectedResult) {
+  private void stubHappyPath(@Nullable ChatResult expectedResult) {
     final ChatCompletionCreateParams params =
         ChatCompletionCreateParams.builder()
             .model("mistral-medium-latest")

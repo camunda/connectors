@@ -69,7 +69,8 @@ overwriting the state.
 
 When versioning is needed, apply it to independently persisted payloads defined in
 [the persisted-state contract](../aiagent-model/docs/data-model.md), not individual fields or tool calls.
-Record breaking impacts and required migration steps in [`breaking-changes.md`](breaking-changes.md).
+Record breaking impacts and required migration steps in [`breaking-changes.md`](breaking-changes.md). What breaks is
+measured against the baseline of [domain rule 1](implementation-rules.md#domain-rules).
 Rollback support is not required.
 
 ## Follow existing naming patterns

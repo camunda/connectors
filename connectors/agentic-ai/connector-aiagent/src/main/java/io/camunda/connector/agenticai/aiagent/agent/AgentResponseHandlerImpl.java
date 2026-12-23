@@ -16,7 +16,6 @@ import io.camunda.connector.agenticai.aiagent.conversation.AgentConversation;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
@@ -80,14 +79,9 @@ public class AgentResponseHandlerImpl implements AgentResponseHandler {
 
     final var builder = AgentResponse.builder().context(agentContext).toolCalls(toolCalls);
     if (toolCalls.isEmpty()) {
-      switch (agentContext.documentHandling()) {
-        // every final response carries all response documents, which stay in the context for the
-        // lifetime of the agent instance
-        case DocumentHandling.Tracked ignored ->
-            builder.responseDocuments(responseDocuments(agentContext));
-        // an instance that does not track its documents has no response documents
-        case DocumentHandling.Untracked ignored -> {}
-      }
+      // every final response carries all response documents, which stay in the context for the
+      // lifetime of the agent instance; an instance that does not track its documents has none
+      builder.responseDocuments(responseDocuments(agentContext));
     }
     if (Boolean.TRUE.equals(responseConfiguration.includeAssistantMessage())) {
       builder.responseMessage(assistantMessage);

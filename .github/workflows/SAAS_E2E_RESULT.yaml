@@ -37,6 +37,7 @@ jobs:
       pull-requests: read
     outputs:
       failed: ${{ steps.payload.outputs.failed }}
+      triageable: ${{ steps.payload.outputs.triageable }}
       base_ref: ${{ steps.payload.outputs.base_ref }}
       base_ref_supported: ${{ steps.payload.outputs.base_ref_supported }}
       source_sha: ${{ steps.payload.outputs.source_sha }}
@@ -113,8 +114,18 @@ jobs:
           failed=false
           [ "$CONCLUSION" != "success" ] && [ "$superseded" != "true" ] && failed=true
 
+          # A cancelled downstream run was interrupted (runner preemption, a
+          # whole-run cancellation) and carries no test verdict or report, so it is
+          # reported like any failure but not handed to the fix agent, which would
+          # have nothing to triage -- mirroring detect-sm-failure in
+          # MERGE_QUEUE_HELM_TEST.yaml. A hung run surfaces as `failure` via
+          # Playwright's globalTimeout, not `cancelled`, so no real timeout is hidden.
+          triageable="$failed"
+          [ "$CONCLUSION" = "cancelled" ] && triageable=false
+
           {
             echo "failed=${failed}"
+            echo "triageable=${triageable}"
             echo "base_ref=${BASE_REF}"
             echo "base_ref_supported=${base_ref_supported}"
             echo "source_sha=${SOURCE_SHA}"
@@ -196,12 +207,12 @@ jobs:
       slack_channel: ${{ steps.feedback.outputs.slack_channel }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
       - name: Generate GitHub App Token
         id: app-token
-        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@aef3af41691099a4578ee503384d003eb1a1fa46 # main
         with:
           github-app-id-vault-key: GITHUB_APP_ID
           github-app-id-vault-path: secret/data/products/qa/ci/github.com/apps/camunda/quality-assurance-ci
@@ -243,7 +254,7 @@ jobs:
     if: >-
       always() &&
       github.ref_protected &&
-      needs.result.outputs.failed == 'true' &&
+      needs.result.outputs.triageable == 'true' &&
       needs.result.outputs.base_ref_supported == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -253,7 +264,7 @@ jobs:
     steps:
       - name: Generate a token that may dispatch to the triage repository
         id: github-token
-        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@6c85c5de572dbc1790e5e7b4636c2ad9f5b614d8 # generate-github-app-token-from-vault-secrets: v1.1.0
+        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@9547751e1748d096c559639f012fd6c20315e8ab # generate-github-app-token-from-vault-secrets-1.3.2
         with:
           github-app-id-vault-key: GITHUB_APP_ID
           github-app-id-vault-path: secret/data/products/qa/ci/github.com/apps/camunda/quality-assurance-ci

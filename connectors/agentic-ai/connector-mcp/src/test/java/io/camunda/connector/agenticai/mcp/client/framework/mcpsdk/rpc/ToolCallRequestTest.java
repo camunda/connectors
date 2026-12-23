@@ -7,6 +7,7 @@
 package io.camunda.connector.agenticai.mcp.client.framework.mcpsdk.rpc;
 
 import static io.camunda.connector.agenticai.mcp.client.model.content.McpTextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
@@ -34,12 +35,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -158,6 +161,57 @@ class ToolCallRequestTest {
             McpClientCallToolResult.class,
             res -> {
               assertThat(res.name()).isEqualTo("test-tool");
+              assertThat(res.isError()).isFalse();
+              assertThat(res.content())
+                  .containsExactly(
+                      textContent("Tool execution succeeded, but returned no result."));
+            });
+  }
+
+  @Test
+  void dropsBlankTextContent_whenOtherContentReturned() {
+    when(mcpClient.callTool(any(McpSchema.CallToolRequest.class)))
+        .thenReturn(
+            new McpSchema.CallToolResult(
+                List.of(
+                    McpSchema.TextContent.builder(" ").build(),
+                    McpSchema.TextContent.builder("Result").build()),
+                false,
+                null,
+                null));
+
+    final var result =
+        testee.execute(
+            mcpClient,
+            EMPTY_FILTER,
+            Map.of("name", "test-tool", "arguments", Map.of("arg1", "value1")),
+            Map.of());
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            McpClientCallToolResult.class,
+            res -> {
+              assertThat(res.isError()).isFalse();
+              assertThat(res.content()).containsExactly(textContent("Result"));
+            });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", " ", "\n"})
+  void returnsDefaultResponseText_whenResponseContentIsBlankText(String text) {
+    when(mcpClient.callTool(any(McpSchema.CallToolRequest.class))).thenReturn(callToolResult(text));
+
+    final var result =
+        testee.execute(
+            mcpClient,
+            EMPTY_FILTER,
+            Map.of("name", "test-tool", "arguments", Map.of("arg1", "value1")),
+            Map.of());
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            McpClientCallToolResult.class,
+            res -> {
               assertThat(res.isError()).isFalse();
               assertThat(res.content())
                   .containsExactly(
@@ -318,7 +372,9 @@ class ToolCallRequestTest {
                     "a-name",
                     List.of(
                         new McpBlobContent(
-                            "image".getBytes(StandardCharsets.UTF_8), "image/png", null)),
+                            "image".getBytes(StandardCharsets.UTF_8),
+                            "image/png",
+                            castToNonNull(null))),
                     false))),
         argumentSet(
             "structured content",
@@ -341,7 +397,7 @@ class ToolCallRequestTest {
                         new McpEmbeddedResourceContent(
                             new McpEmbeddedResourceContent.TextResource(
                                 "uri://resource", "text/plain", "resource text"),
-                            null)),
+                            castToNonNull(null))),
                     false))),
         argumentSet(
             "embedded resource - blob",
@@ -358,7 +414,7 @@ class ToolCallRequestTest {
                                 "uri://resource",
                                 "application/octet-stream",
                                 "blob data".getBytes(StandardCharsets.UTF_8)),
-                            null)),
+                            castToNonNull(null))),
                     false))),
         argumentSet(
             "resource link",
@@ -369,7 +425,11 @@ class ToolCallRequestTest {
                     "a-name",
                     List.of(
                         new McpResourceLinkContent(
-                            "uri://external-resource", "a-link", "A link", "text/plain", null)),
+                            "uri://external-resource",
+                            "a-link",
+                            "A link",
+                            "text/plain",
+                            castToNonNull(null))),
                     false))));
   }
 
@@ -417,7 +477,11 @@ class ToolCallRequestTest {
   }
 
   private static McpSchema.CallToolResult callToolResultWithResourceLink(
-      String uri, String name, String description, String mimeType, Map<String, Object> meta) {
+      String uri,
+      String name,
+      String description,
+      String mimeType,
+      @Nullable Map<String, Object> meta) {
     return new McpSchema.CallToolResult(
         List.of(
             new McpSchema.ResourceLink(name, null, uri, description, mimeType, null, null, meta)),
@@ -432,6 +496,6 @@ class ToolCallRequestTest {
         arguments("tool-with-complex-args", Map.of("nested", Map.of("key", "value"))));
   }
 
-  private record ToolCallExpectation(
+  record ToolCallExpectation(
       McpSchema.CallToolResult result, McpClientCallToolResult domainResult) {}
 }

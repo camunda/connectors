@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.model;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
@@ -66,7 +67,7 @@ class AgentConfigurationTest {
                     new OpenAiChatModelConfiguration.OpenAiModel(model),
                     null)),
             new SystemPromptConfiguration(systemPrompt),
-            null,
+            castToNonNull(null),
             null,
             maxModelCalls != null ? new LimitsConfiguration(maxModelCalls) : null,
             null,
@@ -83,7 +84,7 @@ class AgentConfigurationTest {
                 new OpenAiChatModelConfiguration.OpenAiModel("gpt-5.5"),
                 null)),
         new SystemPromptConfiguration("Be nice."),
-        null,
+        castToNonNull(null),
         null,
         null,
         null,
@@ -103,7 +104,7 @@ class AgentConfigurationTest {
   }
 
   /** A map that keeps the given entries in the given order, like a map built by Jackson. */
-  private static Map<String, Object> ordered(Object... keysAndValues) {
+  private static Map<String, Object> ordered(@Nullable Object... keysAndValues) {
     if (keysAndValues.length % 2 != 0) {
       throw new IllegalArgumentException("Expected pairs of a key and a value");
     }

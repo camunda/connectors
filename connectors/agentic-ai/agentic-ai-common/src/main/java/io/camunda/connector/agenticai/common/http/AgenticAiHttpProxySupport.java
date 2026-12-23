@@ -7,9 +7,11 @@
 package io.camunda.connector.agenticai.common.http;
 
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.net.URI;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -36,11 +38,29 @@ public class AgenticAiHttpProxySupport {
   }
 
   /**
-   * Returns the proxy configured for the target scheme, if any, together with any credentials for
-   * an OkHttp-based SDK's own proxy authenticator (e.g. anthropic-java, openai-java, which accept a
-   * {@link Proxy} rather than a pre-built HTTP client).
+   * Returns the proxy configured for the scheme of the target, if any, together with any
+   * credentials for an OkHttp-based SDK's own proxy authenticator (e.g. anthropic-java,
+   * openai-java, which accept a {@link Proxy} rather than a pre-built HTTP client).
+   *
+   * <p>The rules apply in this order:
+   *
+   * <ol>
+   *   <li>When the host of the target matches a non-proxy host pattern ({@link
+   *       NonProxyHosts#isNonProxyHost}), returns {@link Proxy#NO_PROXY}, a direct connection,
+   *       whether or not a connector proxy is configured.
+   *   <li>Otherwise, returns the connector proxy of the scheme of the target.
+   *   <li>Otherwise, returns empty.
+   * </ol>
+   *
+   * <p>A target without a parsed host, such as a host name with an underscore, skips the first
+   * rule.
    */
-  public Optional<OkHttpProxy> okHttpProxy(String scheme) {
+  public Optional<OkHttpProxy> okHttpProxy(URI target) {
+    final var host = target.getHost();
+    if (host != null && NonProxyHosts.isNonProxyHost(host)) {
+      return Optional.of(new OkHttpProxy(Proxy.NO_PROXY, null, null));
+    }
+    final var scheme = target.getScheme();
     return proxyConfiguration
         .getProxyDetails(scheme)
         .map(proxyDetails -> {
@@ -60,8 +80,11 @@ public class AgenticAiHttpProxySupport {
 
   /** Proxy plus optional credentials in a form neutral to any OkHttp-based SDK. */
   public record OkHttpProxy(Proxy proxy, @Nullable String username, @Nullable String password) {
+    /**
+     * Returns whether the proxy has a username and a password, as {@code ProxyDetails} requires.
+     */
     public boolean hasCredentials() {
-      return username != null && !username.isBlank();
+      return username != null && !username.isBlank() && password != null && !password.isEmpty();
     }
   }
 }

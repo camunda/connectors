@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.mcp.client.handler;
 
 import static io.camunda.connector.agenticai.mcp.client.model.McpClientOperation.McpMethod.*;
 import static io.camunda.connector.agenticai.mcp.client.model.content.McpTextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.assertj.core.api.InstanceOfAssertFactories;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -95,7 +97,7 @@ class DefaultMcpClientHandlerTest {
             new McpClientRequestData(
                 CLIENT_CONFIG,
                 new ToolModeConfiguration(
-                    LIST_TOOLS_OPERATION, null, null))); // No filters provided
+                    LIST_TOOLS_OPERATION, null, castToNonNull(null)))); // No filters provided
 
     when(clientRegistry.getClient(CLIENT_ID)).thenReturn(mcpClient);
     when(clientExecutor.execute(eq(mcpClient), any(McpClientOperation.class), eq(EMPTY_FILTER)))
@@ -250,7 +252,7 @@ class DefaultMcpClientHandlerTest {
       final var request =
           createStandaloneModeRequest(
               new McpStandaloneOperationConfiguration.CallToolOperationConfiguration(
-                  "test-tool", null));
+                  "test-tool", castToNonNull(null)));
       final var expectedResult =
           new McpClientCallToolResult("test-tool", List.of(textContent("Success")), false);
 
@@ -418,7 +420,7 @@ class DefaultMcpClientHandlerTest {
   }
 
   private McpClientRequest createToolModeRequest(
-      McpClientOperationConfiguration operation, Map<String, Object> meta) {
+      McpClientOperationConfiguration operation, @Nullable Map<String, Object> meta) {
     return new McpClientRequest(
         new McpClientRequestData(
             CLIENT_CONFIG,

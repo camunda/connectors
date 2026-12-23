@@ -61,12 +61,13 @@ class GetRowByIndexOperationTest extends BaseTest {
       // When
       Object result =
           new GetRowByIndexOperation(model)
-              .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null));
+              .execute(
+                  new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null));
 
       // Then
       mockedServiceSupplier.verify(() ->
           GoogleSheetsServiceSupplier.getGoogleSheetsService(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
 
       assertThat(result, instanceOf(GoogleSheetsResult.class));
       Object data = ((GoogleSheetsResult) result).getResponse();
@@ -99,12 +100,13 @@ class GetRowByIndexOperationTest extends BaseTest {
       // When
       Object result =
           new GetRowByIndexOperation(model)
-              .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null));
+              .execute(
+                  new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null));
 
       // Then
       mockedServiceSupplier.verify(() ->
           GoogleSheetsServiceSupplier.getGoogleSheetsService(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
 
       assertThat(result, instanceOf(GoogleSheetsResult.class));
       Object data = ((GoogleSheetsResult) result).getResponse();

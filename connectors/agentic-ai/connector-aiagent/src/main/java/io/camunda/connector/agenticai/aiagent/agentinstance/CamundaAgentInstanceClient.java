@@ -60,12 +60,11 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
    * Matches the {@code detail} message of a {@code 409 ALREADY_EXISTS} response from {@code POST
    * /agent-instances}, capturing the existing agent instance key.
    *
-   * <p>The engine's {@code AgentInstanceCreateProcessor} documents this message as a stable
-   * contract: callers may parse it to extract the existing agent instance key, and wording changes
-   * that alter the position of the embedded keys are a breaking contract change that must be kept
-   * in sync with this pattern. The whole message is matched (not just a fragment), so an
-   * unparseable or unexpectedly worded detail fails to match rather than risking extraction of the
-   * wrong number.
+   * <p>The engine documents this message as a stable contract of the agent instance creation: a
+   * client may parse it to extract the existing agent instance key. A wording change that moves the
+   * embedded keys is a breaking change, and this pattern must follow it. The whole message is
+   * matched (not just a fragment), so an unparseable or unexpectedly worded detail fails to match
+   * rather than risking extraction of the wrong number.
    */
   private static final Pattern ALREADY_EXISTS_DETAIL_PATTERN =
       Pattern.compile(
@@ -178,10 +177,11 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
   }
 
   /**
-   * Returns the job lease token for the active job, failing if it is absent. The batched
-   * create/update agent-instance API requires a lease token to fence writes against a superseded
-   * activation; the AI Agent connectors always activate jobs with leasing enabled, so a missing
-   * token is a misconfiguration rather than a recoverable condition.
+   * Returns the job lease token for the active job. The batched create/update agent-instance API
+   * requires a lease token. The engine rejects a create with a stale lease. It accepts an update
+   * with a stale lease on a job that is still active, and skips only its status change.
+   *
+   * @throws IllegalStateException if the job has no lease token or a blank one
    */
   private static String ensureJobLeaseToken(JobContext jobContext) {
     final String leaseToken = jobContext.getLeaseToken();
@@ -213,7 +213,7 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
       AgentExecutionContext executionContext,
       AgentConfiguration configuration,
       @Nullable AgentInstanceKey agentInstanceKey,
-      HistoryDocuments documents,
+      List<Message> inputHistoryView,
       AgentConversationTurn turn,
       Optional<AgentConversationTurn> previousTurn,
       OffsetDateTime turnIngestionTimestamp) {
@@ -229,7 +229,7 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
     }
     historyItems.addAll(
         inputHistoryItems(
-            turn, previousTurn, turnIngestionTimestamp, turn.iterationKey(), documents));
+            inputHistoryView, previousTurn, turnIngestionTimestamp, turn.iterationKey()));
 
     applyBatchedUpdate(
         executionContext,
@@ -263,18 +263,16 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
   }
 
   private List<AgentInstanceHistoryItem> inputHistoryItems(
-      AgentConversationTurn turn,
+      List<Message> inputHistoryView,
       Optional<AgentConversationTurn> previousTurn,
       OffsetDateTime turnIngestionTimestamp,
-      int iterationKey,
-      HistoryDocuments documents) {
+      int iterationKey) {
     final Map<String, ToolCall> toolCallsById =
         previousTurn.map(AgentConversationTurn::toolCallsById).orElse(Map.of());
     final List<AgentInstanceHistoryItem> items = new ArrayList<>();
-    for (final Message message : turn.inputMessages()) {
+    for (final Message message : inputHistoryView) {
       for (final var item :
-          historyMapper.inputHistoryItems(
-              message, toolCallsById, turnIngestionTimestamp, documents)) {
+          historyMapper.inputHistoryItems(message, toolCallsById, turnIngestionTimestamp)) {
         items.add(toHistoryItem(item, iterationKey));
       }
     }
@@ -333,15 +331,14 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
   public void applyToolCallResults(
       AgentExecutionContext executionContext,
       @Nullable AgentInstanceKey agentInstanceKey,
-      HistoryDocuments documents,
-      List<ToolCallResultContent> toolCallResults,
+      List<ToolCallResultContent> historyView,
       AgentConversationTurn previousTurn) {
     if (agentInstanceKey == null) {
       LOGGER.debug("Skipping agent instance tool call results: no agent instance key");
       return;
     }
 
-    final var syntheticMessage = ToolCallResultMessage.builder().results(toolCallResults).build();
+    final var syntheticMessage = ToolCallResultMessage.builder().results(historyView).build();
     final var toolCallsById = previousTurn.toolCallsById();
     final var iteration = previousTurn.iterationKey() + 1;
 
@@ -350,10 +347,7 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
     // completedAt
     for (final var item :
         historyMapper.inputHistoryItems(
-            syntheticMessage,
-            toolCallsById,
-            OffsetDateTime.now(ZoneId.systemDefault()),
-            documents)) {
+            syntheticMessage, toolCallsById, OffsetDateTime.now(ZoneId.systemDefault()))) {
       items.add(toHistoryItem(item, iteration));
     }
 
@@ -435,10 +429,8 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
   }
 
   /**
-   * An update (used by {@link #applyTurnStart}, {@link #applyTurnCompletion}, {@link
-   * #applyToolCallResults} and {@link #applyToolDiscoveryStart}) rejected with 404 means the job
-   * activation that issued it has been superseded by a later one, so it must fail without provoking
-   * any retry.
+   * A batched update rejected with 404 means the job activation that issued it has been superseded
+   * by a later one, so it must fail without provoking any retry.
    */
   private ConnectorException buildBatchedUpdateException(
       Throwable cause, int attempt, FailureReason reason) {

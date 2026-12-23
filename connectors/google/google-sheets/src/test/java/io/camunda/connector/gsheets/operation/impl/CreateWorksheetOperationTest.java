@@ -81,7 +81,8 @@ class CreateWorksheetOperationTest extends BaseTest {
       // When
       Object response =
           new CreateWorksheetOperation(model)
-              .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null));
+              .execute(
+                  new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null));
       assertThat(response.getClass(), typeCompatibleWith(SheetProperties.class));
       SheetProperties responseTyped = (SheetProperties) response;
       assertThat(responseTyped.getSheetId(), is(123));
@@ -89,7 +90,7 @@ class CreateWorksheetOperationTest extends BaseTest {
       // Then
       mockedServiceSupplier.verify(() ->
           GoogleSheetsServiceSupplier.getGoogleSheetsService(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
 
       List<Request> requests = requestsCaptor.getValue().getRequests();
       assertThat(requests, hasSize(1));
@@ -121,12 +122,12 @@ class CreateWorksheetOperationTest extends BaseTest {
 
       // When
       new CreateWorksheetOperation(model)
-          .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null));
+          .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null));
 
       // Then
       mockedServiceSupplier.verify(() ->
           GoogleSheetsServiceSupplier.getGoogleSheetsService(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
 
       List<Request> requests = requestsCaptor.getValue().getRequests();
       assertThat(requests, hasSize(1));

@@ -12,6 +12,7 @@ import io.camunda.client.CamundaClient;
 import io.camunda.connector.api.outbound.JobContext;
 import io.camunda.connector.managedscript.ScriptResources.ResourceAccessDeniedException;
 import io.camunda.connector.managedscript.ScriptResources.ResourceNotVisibleException;
+import io.camunda.connector.managedscript.ScriptResources.ScriptResource;
 import io.camunda.connector.managedscript.api.ErrorCode;
 import io.camunda.connector.managedscript.api.ErrorCode.Retries;
 import io.camunda.connector.managedscript.api.ExecutionRequest;
@@ -22,6 +23,7 @@ import io.camunda.connector.managedscript.api.ScriptLanguage;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -128,6 +130,7 @@ final class ManagedScriptJobHandler {
       } else {
         try (var held = permit.get()) {
           final var script = resources.get(camundaClient, physicalTenantId, resourceKey);
+          checkTenant(script, resourceKey, job);
           language = languageOf(script.name());
           outcome = execute(job, input, language, script.content());
         }
@@ -330,6 +333,19 @@ final class ManagedScriptJobHandler {
       // A job that keeps its retries can fail without bound, so the operator paces it.
       case UNCHANGED -> new Outcome.Failed(code.name(), text, job.getRetries(), retryBackoff);
     };
+  }
+
+  /**
+   * The {@code linkedResources} header is a plain task header that a process can set itself, and
+   * the runtime's client reads the resources of every tenant: a job runs only a script deployed to
+   * its own tenant.
+   */
+  private static void checkTenant(ScriptResource script, long resourceKey, JobContext job) {
+    if (!Objects.equals(script.tenantId(), job.getTenantId())) {
+      throw new InvalidJobException(
+          "The script resource %d does not belong to tenant '%s'"
+              .formatted(resourceKey, job.getTenantId()));
+    }
   }
 
   /** The language follows the extension of the script's file name, and nothing else. */

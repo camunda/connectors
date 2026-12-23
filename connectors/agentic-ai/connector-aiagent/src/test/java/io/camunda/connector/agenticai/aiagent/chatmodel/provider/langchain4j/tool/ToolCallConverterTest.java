@@ -108,13 +108,29 @@ class ToolCallConverterTest {
   }
 
   @Test
-  void throwsExceptionWhenToolExecutionRequestArgumentsCannotBeDeserialized() {
+  void convertsAToolExecutionRequestWithoutArgumentsToACallWithoutArguments() {
+    final var toolExecutionRequest =
+        ToolExecutionRequest.builder().id("123456").name("toolName").arguments(null).build();
+
+    final ToolCall toolCall = toolCallConverter.asToolCall(toolExecutionRequest);
+
+    assertThat(toolCall)
+        .isEqualTo(ToolCall.builder().id("123456").name("toolName").arguments(Map.of()).build());
+  }
+
+  @Test
+  void rejectsAToolExecutionRequestWhoseArgumentsAreNotValidJson() {
     final var toolExecutionRequest =
         ToolExecutionRequest.builder().id("123456").name("toolName").arguments("{{}").build();
 
-    assertThatThrownBy(() -> toolCallConverter.asToolCall(toolExecutionRequest))
-        .isInstanceOf(ConnectorException.class)
-        .hasMessageStartingWith("Failed to deserialize tool call results for tool 'toolName'");
+    final ToolCall toolCall = toolCallConverter.asToolCall(toolExecutionRequest);
+    assertThat(toolCall.id()).isEqualTo("123456");
+    assertThat(toolCall.name()).isEqualTo("toolName");
+    assertThat(toolCall.arguments()).isEmpty();
+    assertThat(toolCall.rejection())
+        .startsWith(
+            "The arguments of this call were not a JSON object and were discarded. The tool did not"
+                + " run. You sent: {{} (parser: ");
   }
 
   @Nested

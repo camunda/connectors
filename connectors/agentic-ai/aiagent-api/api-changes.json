@@ -3,7 +3,118 @@
     "extension": "revapi.differences",
     "configuration": {
       "ignore": true,
-      "differences": []
+      "differences": [
+        {
+          "code": "java.class.removed",
+          "old": "interface io.camunda.connector.agenticai.adhoctoolsschema.schema.GatewayToolDefinitionResolver",
+          "justification": "8.10 type moved to aiagent.api.tool.GatewayToolDefinitionResolver. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.adhoctoolsschema.schema.TypePropertyBasedGatewayToolDefinitionResolver",
+          "justification": "8.10 type moved to aiagent.api.tool.TypePropertyBasedGatewayToolDefinitionResolver. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.agent.ContentTreeDocumentWalker",
+          "justification": "8.10 type moved to aiagent.api.document.ContentTreeDocumentWalker. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "interface io.camunda.connector.agenticai.aiagent.chatmodel.ChatModel",
+          "justification": "8.10 type moved to aiagent.api.chatmodel.ChatModel. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "interface io.camunda.connector.agenticai.aiagent.chatmodel.ChatModelFactory",
+          "justification": "8.10 type moved to aiagent.api.chatmodel.ChatModelFactory. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.chatmodel.ChatModelRejectedException",
+          "justification": "8.10 type moved to aiagent.api.chatmodel.ChatModelRejectedException. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.chatmodel.ChatRequest",
+          "justification": "8.10 type moved to aiagent.api.chatmodel.ChatRequest. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "interface io.camunda.connector.agenticai.aiagent.chatmodel.ChatResult",
+          "justification": "8.10 type moved to aiagent.api.chatmodel.ChatResult. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.chatmodel.ContentFilteredException",
+          "justification": "8.10 type moved to aiagent.api.chatmodel.ContentFilteredException. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.chatmodel.ContextWindowExceededException",
+          "justification": "8.10 type moved to aiagent.api.chatmodel.ContextWindowExceededException. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.chatmodel.GuardrailInterventionException",
+          "justification": "8.10 type moved to aiagent.api.chatmodel.GuardrailInterventionException. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.memory.ConversationSnapshot",
+          "justification": "8.10 type moved to aiagent.api.conversation.ConversationSnapshot. Its other public members are unchanged. It adds withMessages(List<Message>). See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationLoadResult",
+          "justification": "8.10 type moved to aiagent.api.conversation.ConversationLoadResult. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "interface io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationSession",
+          "justification": "8.10 type moved to aiagent.api.conversation.ConversationSession. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "interface io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStore",
+          "justification": "8.10 type moved to aiagent.api.conversation.ConversationStore. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRequest",
+          "justification": "8.10 type moved to aiagent.api.conversation.ConversationStoreRequest. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "interface io.camunda.connector.agenticai.aiagent.systemprompt.SystemPromptContributor",
+          "justification": "8.10 type moved to aiagent.api.systemprompt.SystemPromptContributor. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "interface io.camunda.connector.agenticai.aiagent.tool.GatewayToolCallTransformer",
+          "justification": "8.10 type moved to aiagent.api.tool.GatewayToolCallTransformer. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.tool.GatewayToolDefinitionUpdates",
+          "justification": "8.10 type moved to aiagent.api.tool.GatewayToolDefinitionUpdates. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.tool.GatewayToolDiscoveryInitiationResult",
+          "justification": "8.10 type moved to aiagent.api.tool.GatewayToolDiscoveryInitiationResult. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "class io.camunda.connector.agenticai.aiagent.tool.GatewayToolDiscoveryResult",
+          "justification": "8.10 type moved to aiagent.api.tool.GatewayToolDiscoveryResult. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        },
+        {
+          "code": "java.class.removed",
+          "old": "interface io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandler",
+          "justification": "8.10 type moved to aiagent.api.tool.GatewayToolHandler. Its other public members are unchanged. It redeclares transformToolCallResults of GatewayToolCallTransformer, with no new obligation. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+        }
+      ]
     }
   }
 ]

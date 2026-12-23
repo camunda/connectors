@@ -17,6 +17,7 @@ import io.camunda.connector.agenticai.tools.schema.model.AdHocToolsSchemaRespons
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
 import org.apache.commons.collections4.CollectionUtils;
@@ -46,16 +47,26 @@ public class AgentToolsResolverImpl implements AgentToolsResolver {
    * parameter becomes the schema of a document parameter (see {@link
    * DocumentParameter#fromDocumentType}).
    *
+   * @throws ConnectorException with code {@code TOOL_INPUT_SCHEMA_INVALID} when the input schema of
+   *     a tool is over the limits of {@link ToolInputSchemaLimits#requireWithinLimits}, as authored
+   *     or after the document types are mapped
    * @throws ConnectorException with code {@code DOCUMENT_PARAMETER_SCHEMA_INVALID} when a tool has
    *     the type {@code document} where no document parameter can sit
    */
   @Override
   public AdHocToolsSchemaResponse loadAdHocToolsSchema(AgentExecutionContext executionContext) {
     final var schema = toolsSchemaResolver.resolveAdHocToolsSchema(executionContext.toolElements());
-    return schema.withToolDefinitions(
+    requireToolInputSchemasWithinLimits(schema.toolDefinitions());
+    final var mappedToolDefinitions =
         schema.toolDefinitions().stream()
             .map(AgentToolsResolverImpl::withDocumentParameters)
-            .toList());
+            .toList();
+    requireToolInputSchemasWithinLimits(mappedToolDefinitions);
+    return schema.withToolDefinitions(mappedToolDefinitions);
+  }
+
+  private static void requireToolInputSchemasWithinLimits(List<ToolDefinition> toolDefinitions) {
+    toolDefinitions.forEach(ToolInputSchemaLimits::requireWithinLimits);
   }
 
   private static ToolDefinition withDocumentParameters(ToolDefinition toolDefinition) {

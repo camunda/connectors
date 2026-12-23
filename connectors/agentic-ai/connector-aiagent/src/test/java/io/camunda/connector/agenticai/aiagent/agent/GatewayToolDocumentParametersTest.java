@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CH
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,10 +26,10 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
@@ -96,7 +97,7 @@ class GatewayToolDocumentParametersTest {
             UPLOAD_TOOL,
             Map.of(
                 "document",
-                Map.of("type", "camunda.agenticai.document", "id", reportId.value()),
+                Map.of("type", "camunda.agenticai.documentHandle", "id", reportId.value()),
                 "folder",
                 "/inbox"));
 
@@ -122,7 +123,8 @@ class GatewayToolDocumentParametersTest {
 
   private AgentConversation conversation(ToolCall... calls) {
     final var config =
-        new AgentConfiguration(TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null)
+        new AgentConfiguration(
+                TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null)
             .withToolDefinitions(discoveredContext.toolDefinitions());
     final var context =
         AgentContext.builder()
@@ -198,7 +200,7 @@ class GatewayToolDocumentParametersTest {
           "properties",
           Map.of(
               "document",
-              DocumentParameter.documentSchema("The file to upload."),
+              AgentDocumentHandle.schema("The file to upload."),
               "folder",
               Map.of("type", "string")));
       return List.of(

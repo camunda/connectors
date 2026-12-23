@@ -123,7 +123,6 @@ public class AwsSnsTest extends BaseAwsTest {
                 "={\"AttributeKey1\":{\"DataType\":\"String\",\"StringValue\":\"AttributeValue1\"}, \"AttributeKey2\":{\"DataType\":\"Number\",\"StringValue\":\"123\"}}")
             .property("retryCount", "0")
             .property("resultVariable", "result")
-            .property("configuration.endpoint", localstack.getEndpoint().toString())
             .writeTo(new File(tempDir, "template.json"));
 
     var updatedModel =
@@ -188,7 +187,6 @@ public class AwsSnsTest extends BaseAwsTest {
                 "={\"AttributeKey1\":{\"DataType\":\"String\",\"StringValue\":\"AttributeValue1\"}, \"AttributeKey2\":{\"DataType\":\"Number\",\"StringValue\":\"123\"}}")
             .property("retryCount", "0")
             .property("resultVariable", "result")
-            .property("configuration.endpoint", localstack.getEndpoint().toString())
             .writeTo(new File(tempDir, "template.json"));
 
     var updatedModel =

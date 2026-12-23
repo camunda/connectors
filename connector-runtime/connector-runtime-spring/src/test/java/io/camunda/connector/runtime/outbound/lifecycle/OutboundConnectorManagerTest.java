@@ -74,6 +74,20 @@ class OutboundConnectorManagerTest {
       OutboundConnectorFactory connectorFactory,
       Map<String, DocumentFactory> documentFactoriesByPhysicalTenantId,
       Map<String, SecretFilterFactory> secretFilterFactoriesByPhysicalTenantId) {
+    return managerWith(
+        jobWorkerManager,
+        connectorFactory,
+        documentFactoriesByPhysicalTenantId,
+        secretFilterFactoriesByPhysicalTenantId,
+        List.of());
+  }
+
+  static OutboundConnectorManager managerWith(
+      JobWorkerManager jobWorkerManager,
+      OutboundConnectorFactory connectorFactory,
+      Map<String, DocumentFactory> documentFactoriesByPhysicalTenantId,
+      Map<String, SecretFilterFactory> secretFilterFactoriesByPhysicalTenantId,
+      List<RejectedJob> rejectedJobs) {
     var objectMappersByPhysicalTenantId =
         documentFactoriesByPhysicalTenantId.keySet().stream()
             .collect(java.util.stream.Collectors.toMap(id -> id, id -> mock(ObjectMapper.class)));
@@ -93,7 +107,8 @@ class OutboundConnectorManagerTest {
         mock(MetricsRecorder.class),
         secretFilterFactoriesByPhysicalTenantId,
         intrinsicFunctionAllowListFactoriesByPhysicalTenantId,
-        null);
+        null,
+        rejectedJobs);
   }
 
   @Test

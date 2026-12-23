@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.request;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
@@ -81,7 +82,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
 
   private final V1ToV2ProviderConfigurationMapper mapper =
       new V1ToV2ProviderConfigurationMapperImpl(
-          new ChatModelProperties(new ApiProperties(DEFAULT_TIMEOUT), null));
+          new ChatModelProperties(new ApiProperties(DEFAULT_TIMEOUT), castToNonNull(null)));
 
   @Test
   void mapsAnthropicProviderConfigurationWithParameters() {
@@ -119,7 +120,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 null,
                 new AnthropicAuthentication("anthropic-api-key"),
                 null,
-                new AnthropicModel("claude-3", null)));
+                new AnthropicModel("claude-3", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -142,7 +143,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 "https://proxy.example.com/v1/",
                 new AnthropicAuthentication("anthropic-api-key"),
                 null,
-                new AnthropicModel("claude-3", null)));
+                new AnthropicModel("claude-3", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -224,9 +225,9 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 "https://compat.example/v1",
                 new OpenAiCompatibleAuthentication(""),
                 Map.of("Authorization", "Bearer xyz-token", "X-Other", "keep-me"),
-                null,
-                null,
-                new OpenAiCompatibleModel("llama-70b", null)));
+                castToNonNull(null),
+                castToNonNull(null),
+                new OpenAiCompatibleModel("llama-70b", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -255,9 +256,9 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 "https://compat.example/v1",
                 new OpenAiCompatibleAuthentication(""),
                 Map.of("X-Other", "value"),
-                null,
-                null,
-                new OpenAiCompatibleModel("llama-70b", null)));
+                castToNonNull(null),
+                castToNonNull(null),
+                new OpenAiCompatibleModel("llama-70b", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -288,9 +289,9 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 "https://compat.example/v1",
                 new OpenAiCompatibleAuthentication(""),
                 Map.of("Authorization", "Basic abc123"),
-                null,
-                null,
-                new OpenAiCompatibleModel("llama-70b", null)));
+                castToNonNull(null),
+                castToNonNull(null),
+                new OpenAiCompatibleModel("llama-70b", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -320,9 +321,9 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 "https://compat.example/v1",
                 new OpenAiCompatibleAuthentication("configured-key"),
                 Map.of("Authorization", "Bearer header-token", "X-Other", "keep-me"),
-                null,
-                null,
-                new OpenAiCompatibleModel("llama-70b", null)));
+                castToNonNull(null),
+                castToNonNull(null),
+                new OpenAiCompatibleModel("llama-70b", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -351,9 +352,9 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 "https://compat.example/v1",
                 new OpenAiCompatibleAuthentication("configured-key"),
                 Map.of("Authorization", "Basic abc123"),
-                null,
-                null,
-                new OpenAiCompatibleModel("llama-70b", null)));
+                castToNonNull(null),
+                castToNonNull(null),
+                new OpenAiCompatibleModel("llama-70b", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -383,7 +384,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 null,
                 new AnthropicAuthentication("anthropic-api-key"),
                 new TimeoutConfiguration(Duration.ZERO),
-                new AnthropicModel("claude-3", null)));
+                new AnthropicModel("claude-3", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -433,7 +434,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 null,
                 new AwsStaticCredentialsAuthentication("AKIA-access", "secret-key"),
                 null,
-                new BedrockModel("nova-lite", null)));
+                new BedrockModel("nova-lite", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -462,7 +463,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 null,
                 new AwsStaticCredentialsAuthentication("AKIA-access", "secret-key"),
                 null,
-                new BedrockModel("nova-lite", null)));
+                new BedrockModel("nova-lite", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -480,7 +481,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 null,
                 new AwsApiKeyAuthentication("bedrock-api-key"),
                 null,
-                new BedrockModel("nova-lite", null)));
+                new BedrockModel("nova-lite", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -497,7 +498,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 null,
                 new AwsDefaultCredentialsChainAuthentication(),
                 null,
-                new BedrockModel("nova-lite", null)));
+                new BedrockModel("nova-lite", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -545,7 +546,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 new AzureClientCredentialsAuthentication(
                     "client-id", "client-secret", "tenant-id", "https://login.contoso.com"),
                 null,
-                new AzureOpenAiModel("gpt-4o-deployment", null)));
+                new AzureOpenAiModel("gpt-4o-deployment", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -580,7 +581,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 "https://my-resource.openai.azure.com",
                 new AzureApiKeyAuthentication("azure-api-key"),
                 null,
-                new AzureOpenAiModel("gpt-4o-deployment", null)));
+                new AzureOpenAiModel("gpt-4o-deployment", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -656,7 +657,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 "my-gcp-project",
                 "us-central1",
                 new ApplicationDefaultCredentialsAuthentication(),
-                new GoogleVertexAiModel("gemini-3-pro-preview", null)));
+                new GoogleVertexAiModel("gemini-3-pro-preview", castToNonNull(null))));
 
     final var result = mapper.map(source);
 
@@ -684,7 +685,7 @@ class V1ToV2ProviderConfigurationMapperImplTest {
                 "my-gcp-project",
                 "us-central1",
                 new ServiceAccountCredentialsAuthentication("{\"type\":\"service_account\"}"),
-                new GoogleVertexAiModel("gemini-3-pro-preview", null)));
+                new GoogleVertexAiModel("gemini-3-pro-preview", castToNonNull(null))));
 
     final var result = mapper.map(source);
 

@@ -38,6 +38,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -756,7 +757,8 @@ class GeminiContentResponseConverterTest {
     return Content.builder().role("model").parts(List.of(parts)).build();
   }
 
-  private static Part functionCallPart(String id, String name, Map<String, Object> args) {
+  private static Part functionCallPart(
+      @Nullable String id, String name, @Nullable Map<String, Object> args) {
     final var functionCall = FunctionCall.builder().name(name);
     if (id != null) {
       functionCall.id(id);

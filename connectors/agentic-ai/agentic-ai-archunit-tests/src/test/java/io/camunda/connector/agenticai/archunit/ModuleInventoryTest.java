@@ -29,7 +29,11 @@ class ModuleInventoryTest {
    * deployed.
    */
   private static final Set<String> NON_ANALYZED_MODULES =
-      Set.of("agentic-ai-bundle", "agentic-ai-archunit-tests", "agentic-ai-docs-lint");
+      Set.of(
+          "agentic-ai-bundle",
+          "agentic-ai-archunit-tests",
+          "agentic-ai-docs-lint",
+          "agentic-ai-test-support");
 
   @Test
   void everyMavenModuleIsRegisteredAndEveryRegisteredModuleIsAMavenModule() throws Exception {

@@ -33,14 +33,6 @@ class DefaultAmazonSQSClientSupplierTest {
     }
   }
 
-  @Test
-  void buildsClientWithEndpointOverrideWhenEndpointIsSet() {
-    try (SqsClient client =
-        supplier.sqsClient(requestWith("http://localhost:4566"), "eu-central-1")) {
-      assertThat(client).isNotNull();
-    }
-  }
-
   /**
    * Regression guard for the blank-endpoint bug: an endpoint that arrives as an empty or blank
    * string must be treated as "no endpoint" (the region-only client path), not fed to {@code

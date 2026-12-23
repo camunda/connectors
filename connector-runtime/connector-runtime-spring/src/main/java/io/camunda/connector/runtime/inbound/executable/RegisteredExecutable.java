@@ -45,9 +45,23 @@ public sealed interface RegisteredExecutable {
   record ConnectorNotRegistered(ValidInboundConnectorDetails data, ExecutableId id, Health health)
       implements RegisteredExecutable {}
 
+  /**
+   * @param retryable whether the failure is transient (see {@link TransientActivationFailure}), so
+   *     the registry retries the activation on its own
+   */
   record FailedToActivate(
-      InboundConnectorDetails data, String reason, ExecutableId id, Health health)
-      implements RegisteredExecutable {}
+      InboundConnectorDetails data,
+      String reason,
+      ExecutableId id,
+      Health health,
+      boolean retryable)
+      implements RegisteredExecutable {
+
+    public FailedToActivate(
+        InboundConnectorDetails data, String reason, ExecutableId id, Health health) {
+      this(data, reason, id, health, false);
+    }
+  }
 
   record InvalidDefinition(
       InvalidInboundConnectorDetails data, String reason, ExecutableId id, Health health)

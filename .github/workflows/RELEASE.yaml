@@ -52,7 +52,7 @@ jobs:
           fetch-depth: 0
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           tag_name: ${{ inputs.version }}
           name: ${{ inputs.version }}
@@ -104,7 +104,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y bc
       - name: Identify previous release version
         id: prev_version
-        uses: camunda/infra-global-github-actions/previous-version@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+        uses: camunda/infra-global-github-actions/previous-version@aef3af41691099a4578ee503384d003eb1a1fa46 # main
         with:
           version: "${{ inputs.version }}"
           verbose: 'false'
@@ -142,7 +142,7 @@ jobs:
         uses: ./.github/actions/cache-maven-wrapper
 
       - name: Install Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -213,7 +213,7 @@ jobs:
 
       - name: Publish Test Report
         if: always()
-        uses: ScalableCapital/action-surefire-report@v2
+        uses: ScalableCapital/action-surefire-report@4004a71652495d6ed111f5b717c2cf9aa0f37627 # v2.0.5
         with:
           report_mode: check-run
 
@@ -230,7 +230,7 @@ jobs:
 
       - name: Generate a GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         with:
           app-id: ${{ steps.vault-secrets.outputs.GITHUB_APP_ID }}
           private-key: ${{ steps.vault-secrets.outputs.GITHUB_APP_PRIVATE_KEY }}
@@ -283,6 +283,7 @@ jobs:
     name: Run E2E tests
     if: ${{ !inputs.skip-e2e-tests }}
     permissions:
+      actions: read
       contents: read
       checks: write
       id-token: write
@@ -348,7 +349,7 @@ jobs:
 
       - name: Create pull request to main branch
         if: steps.version_check.outputs.is_first_minor == 'true'
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           branch: chore/version-bump-docs-links
@@ -415,7 +416,7 @@ jobs:
 
       - name: Import GPG key
         id: import_gpg
-        uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd # v7
+        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7
         with:
           gpg_private_key: ${{ steps.secrets.outputs.MAVEN_CENTRAL_GPG_SIGNING_KEY_SEC }}
           passphrase: ${{ steps.secrets.outputs.MAVEN_CENTRAL_GPG_SIGNING_KEY_PASSPHRASE }}
@@ -564,14 +565,14 @@ jobs:
       - name: Generate a GitHub App token
         if: steps.target.outputs.branch != ''
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         with:
           app-id: ${{ steps.vault-secrets.outputs.GITHUB_APP_ID }}
           private-key: ${{ steps.vault-secrets.outputs.GITHUB_APP_PRIVATE_KEY }}
 
       - name: Create pull request
         if: steps.target.outputs.branch != ''
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8
         with:
           token: ${{ steps.app-token.outputs.token }}
           branch: chore/bump-api-baseline-${{ inputs.version }}-${{ steps.target.outputs.branch }}
@@ -681,7 +682,7 @@ jobs:
       - name: Generate a GitHub App token
         if: steps.bump.outputs.next_version != ''
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         with:
           app-id: ${{ steps.vault-secrets.outputs.GITHUB_APP_ID }}
           private-key: ${{ steps.vault-secrets.outputs.GITHUB_APP_PRIVATE_KEY }}
@@ -856,7 +857,7 @@ jobs:
 
       - name: Build Changelog
         id: changelog
-        uses: Requarks/changelog-action@7ce6be4c4d2233ae2a943694ca34f23aeafa1054 # v1
+        uses: Requarks/changelog-action@bb0f257cc9bf3b652c06448c67233d79121e9cf9 # v1
         with:
           token: ${{ github.token }}
           fromTag: ${{ inputs.version }}
@@ -866,7 +867,7 @@ jobs:
           excludeScopes: deps
 
       - name: Update GitHub Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           prerelease: ${{ needs.setup.outputs.tagType != 'NORMAL' }}
           make_latest: ${{ (inputs.latest && needs.setup.outputs.tagType == 'NORMAL') && 'true' || 'false' }}
@@ -950,7 +951,7 @@ jobs:
             secret/data/products/connectors/ci/common FOSSA_API_KEY;
       - name: Get FOSSA context
         id: fossa-context
-        uses: camunda/infra-global-github-actions/fossa/info@b20a0e8f64ea6554900bab2d3fb3906be613aa19
+        uses: camunda/infra-global-github-actions/fossa/info@9547751e1748d096c559639f012fd6c20315e8ab # fossa-1.1.5
       - name: Wait for FOSSA scan completion
         uses: camunda/infra-global-github-actions/fossa/wait-for-scan@b20a0e8f64ea6554900bab2d3fb3906be613aa19
         with:

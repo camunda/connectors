@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.bedrock;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -16,6 +17,8 @@ import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
+import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
+import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
@@ -31,6 +34,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatMode
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseModel.BedrockConverseModelParameters;
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseModel.BedrockConversePromptCaching;
 import io.camunda.connector.api.error.ConnectorException;
+import io.camunda.connector.runtime.core.document.InlineDocument;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -275,13 +279,76 @@ class BedrockConverseRequestConverterTest {
       final var toolUse = assistantMessage.content().get(0).toolUse();
       assertThat(toolUse.toolUseId()).isEqualTo("id");
       assertThat(toolUse.name()).isEqualTo("name");
-      assertThat(toolUse.input().asMap().get("a").asNumber().intValue()).isEqualTo(5);
+      assertThat(toolUse.input().asMap().get("a"))
+          .isNotNull()
+          .extracting(a -> a.asNumber().intValue())
+          .isEqualTo(5);
 
       final var toolResultMessage = request.messages().get(2);
       assertThat(toolResultMessage.role()).isEqualTo(ConversationRole.USER);
       final var toolResult = toolResultMessage.content().get(0).toolResult();
       assertThat(toolResult.toolUseId()).isEqualTo("id");
       assertThat(toolResult.content().get(0).text()).isEqualTo("result");
+    }
+
+    @Test
+    void keepsTheNameOfADocumentThatOccursOnceInTheRequest() {
+      final var snapshot = new ConversationSnapshot(List.of(userMessage(HELLO)), List.of());
+
+      assertThat(documentNames(snapshot)).containsExactly(HELLO_NAME);
+    }
+
+    @Test
+    void suffixesEachRepeatedOccurrenceOfTheSameDocumentInRequestOrder() {
+      final var snapshot =
+          new ConversationSnapshot(
+              List.of(
+                  UserMessage.builder()
+                      .content(List.of(TextContent.textContent("read these"), HELLO, HELLO))
+                      .build(),
+                  AssistantMessage.builder().content(List.of(HELLO)).build(),
+                  userMessage(HELLO)),
+              List.of());
+
+      assertThat(documentNames(snapshot))
+          .containsExactly(HELLO_NAME, HELLO_NAME + "-2", HELLO_NAME + "-3", HELLO_NAME + "-4");
+    }
+
+    @Test
+    void doesNotSuffixDifferentDocuments() {
+      final var other =
+          new DocumentContent(new InlineDocument("other", "b.txt", "text/plain"), null);
+      final var snapshot =
+          new ConversationSnapshot(List.of(userMessage(HELLO), userMessage(other)), List.of());
+
+      assertThat(documentNames(snapshot)).hasSize(2).doesNotHaveDuplicates();
+      assertThat(documentNames(snapshot)).allMatch(name -> name.matches("doc-[0-9a-f]{40}"));
+    }
+
+    @Test
+    void startsAgainAtThePlainNameInTheNextRequest() {
+      final var snapshot =
+          new ConversationSnapshot(List.of(userMessage(HELLO), userMessage(HELLO)), List.of());
+
+      documentNames(snapshot);
+
+      assertThat(documentNames(snapshot)).containsExactly(HELLO_NAME, HELLO_NAME + "-2");
+    }
+
+    private static final DocumentContent HELLO =
+        new DocumentContent(new InlineDocument("hello", "hello.txt", "text/plain"), null);
+    private static final String HELLO_NAME = "doc-e6f9c1b79ece00c10d36ac30c23e07a7f7afd15e";
+
+    private static UserMessage userMessage(Content content) {
+      return UserMessage.builder().content(List.of(content)).build();
+    }
+
+    private List<String> documentNames(ConversationSnapshot snapshot) {
+      return converter.toConverseStreamRequest(model(null), null, snapshot).messages().stream()
+          .flatMap(message -> message.content().stream())
+          .filter(block -> block.document() != null)
+          .map(block -> block.document().name())
+          .toList();
     }
 
     @Test
@@ -373,18 +440,21 @@ class BedrockConverseRequestConverterTest {
       assertThat(toolSpec.description()).isEqualTo("desc");
 
       final var schemaDoc = toolSpec.inputSchema().json();
-      assertThat(schemaDoc.asMap().get("type").asString()).isEqualTo("object");
-      assertThat(
-              schemaDoc
-                  .asMap()
-                  .get("properties")
-                  .asMap()
-                  .get("quantity")
-                  .asMap()
-                  .get("type")
-                  .asString())
+      assertThat(schemaDoc.asMap().get("type"))
+          .isNotNull()
+          .extracting(software.amazon.awssdk.core.document.Document::asString)
+          .isEqualTo("object");
+      final var properties = schemaDoc.asMap().get("properties");
+      assertThat(properties).isNotNull();
+      final var quantity = properties.asMap().get("quantity");
+      assertThat(quantity).isNotNull();
+      assertThat(quantity.asMap().get("type"))
+          .isNotNull()
+          .extracting(software.amazon.awssdk.core.document.Document::asString)
           .isEqualTo("integer");
-      assertThat(schemaDoc.asMap().get("required").asList())
+      final var required = schemaDoc.asMap().get("required");
+      assertThat(required).isNotNull();
+      assertThat(required.asList())
           .extracting(software.amazon.awssdk.core.document.Document::asString)
           .containsExactly("quantity");
     }
@@ -429,7 +499,8 @@ class BedrockConverseRequestConverterTest {
     @Test
     void jsonResponseFormatWithoutSchemaEmitsNoOutputConfig() {
       final var response =
-          new AgentTaskResponseConfiguration(new JsonResponseFormatConfiguration(null, null), null);
+          new AgentTaskResponseConfiguration(
+              new JsonResponseFormatConfiguration(null, castToNonNull(null)), null);
       final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
       final var request = converter.toConverseStreamRequest(model(null), response, snapshot);
@@ -441,7 +512,7 @@ class BedrockConverseRequestConverterTest {
     void jsonResponseFormatWithEmptySchemaEmitsNoOutputConfig() {
       final var response =
           new AgentTaskResponseConfiguration(
-              new JsonResponseFormatConfiguration(Map.of(), null), null);
+              new JsonResponseFormatConfiguration(Map.of(), castToNonNull(null)), null);
       final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
       final var request = converter.toConverseStreamRequest(model(null), response, snapshot);
@@ -491,7 +562,11 @@ class BedrockConverseRequestConverterTest {
 
       final var fields = request.additionalModelRequestFields();
       assertThat(fields).isNotNull();
-      assertThat(fields.asMap().get("thinking").asMap().get("type").asString())
+      final var thinking = fields.asMap().get("thinking");
+      assertThat(thinking).isNotNull();
+      assertThat(thinking.asMap().get("type"))
+          .isNotNull()
+          .extracting(software.amazon.awssdk.core.document.Document::asString)
           .isEqualTo("enabled");
     }
 

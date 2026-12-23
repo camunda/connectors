@@ -10,6 +10,7 @@ import static io.camunda.connector.agenticai.mcp.client.model.McpClientOperation
 import static io.camunda.connector.agenticai.mcp.client.model.McpClientOperation.McpMethod.LIST_RESOURCE_TEMPLATES;
 import static io.camunda.connector.agenticai.mcp.client.model.McpRemoteClientTransportConfiguration.StreamableHttpMcpRemoteClientTransportConfiguration.*;
 import static io.camunda.connector.agenticai.mcp.client.model.content.McpTextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
@@ -77,11 +78,12 @@ class DefaultMcpRemoteClientHandlerTest {
       STREAMABLE_HTTP_TRANSPORT_CONFIG =
           new StreamableHttpMcpRemoteClientTransportConfiguration(
               new StreamableHttpMcpRemoteClientConnection(
-                  null, STREAMABLE_HTTP_URL, HTTP_HEADERS, HTTP_TIMEOUT));
+                  castToNonNull(null), STREAMABLE_HTTP_URL, HTTP_HEADERS, HTTP_TIMEOUT));
 
   private static final SseHttpMcpRemoteClientTransportConfiguration SSE_TRANSPORT_CONFIG =
       new SseHttpMcpRemoteClientTransportConfiguration(
-          new SseHttpMcpRemoteClientConnection(null, SSE_URL, HTTP_HEADERS, HTTP_TIMEOUT));
+          new SseHttpMcpRemoteClientConnection(
+              castToNonNull(null), SSE_URL, HTTP_HEADERS, HTTP_TIMEOUT));
 
   private static final McpClientOperationConfiguration LIST_TOOLS_OPERATION =
       new McpClientOperationConfiguration("tools/list", Map.of());
@@ -140,11 +142,12 @@ class DefaultMcpRemoteClientHandlerTest {
     final var request =
         new McpRemoteClientRequest(
             new McpRemoteClientRequestData(
-                null,
+                castToNonNull(null),
                 new McpRemoteClientOptionsConfiguration(false),
-                new ToolModeConfiguration(LIST_TOOLS_OPERATION, null, null)));
+                new ToolModeConfiguration(LIST_TOOLS_OPERATION, null, castToNonNull(null))));
 
-    when(remoteClientRegistry.getClient(CLIENT_ID, null, false)).thenReturn(mcpClient);
+    when(remoteClientRegistry.getClient(CLIENT_ID, castToNonNull(null), false))
+        .thenReturn(mcpClient);
     when(clientExecutor.execute(eq(mcpClient), any(McpClientOperation.class), eq(EMPTY_FILTER)))
         .thenReturn(new McpClientListToolsResult(List.of()));
 
@@ -284,7 +287,9 @@ class DefaultMcpRemoteClientHandlerTest {
     void handlesCallToolRequestWithNullArguments(McpRemoteClientTransportConfiguration transport) {
       final var request =
           createStandaloneModeRequest(
-              transport, false, new CallToolOperationConfiguration("test-tool", null));
+              transport,
+              false,
+              new CallToolOperationConfiguration("test-tool", castToNonNull(null)));
       final var expectedResult =
           new McpClientCallToolResult("test-tool", List.of(textContent("Success")), false);
 
@@ -535,7 +540,7 @@ class DefaultMcpRemoteClientHandlerTest {
           new McpRemoteClientRequest(
               new McpRemoteClientRequestData(
                   transport,
-                  null,
+                  castToNonNull(null),
                   new ToolModeConfiguration(
                       LIST_TOOLS_OPERATION,
                       null,
@@ -562,7 +567,7 @@ class DefaultMcpRemoteClientHandlerTest {
           new McpRemoteClientRequest(
               new McpRemoteClientRequestData(
                   transport,
-                  new McpRemoteClientOptionsConfiguration(null),
+                  new McpRemoteClientOptionsConfiguration(castToNonNull(null)),
                   new ToolModeConfiguration(
                       LIST_TOOLS_OPERATION,
                       null,

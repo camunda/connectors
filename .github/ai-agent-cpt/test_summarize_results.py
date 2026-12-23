@@ -12,7 +12,7 @@ import summarize_results
 
 class SummarizeResultsTest(unittest.TestCase):
 
-    def test_render_matrix_preserves_registry_ids(self):
+    def test_render_matrix_preserves_active_rows_and_omits_temporary_skips(self):
         with tempfile.TemporaryDirectory() as directory:
             registry_path = pathlib.Path(directory, "registry.json")
             registry_path.write_text(
@@ -35,6 +35,11 @@ class SummarizeResultsTest(unittest.TestCase):
                                 "mavenProjects": "agentic-ai",
                                 "credentialProfiles": ["openai"],
                                 "ci": True,
+                                **(
+                                    {"skipReason": "Restore Vertex credentials"}
+                                    if provider == "vertex"
+                                    else {}
+                                ),
                             }
                             for provider in ("openai", "vertex", "bedrock")
                         ],
@@ -47,7 +52,7 @@ class SummarizeResultsTest(unittest.TestCase):
 
             self.assertEqual(
                 [row["id"] for row in matrix],
-                ["openai-native", "vertex-native", "bedrock-native"],
+                ["openai-native", "bedrock-native"],
             )
             self.assertEqual(matrix[0]["groups"], "core-smoke")
 
@@ -241,6 +246,74 @@ class SummarizeResultsTest(unittest.TestCase):
             self.assertEqual(
                 result["diagnostics"], ["Maven succeeded but produced no CPT result records"]
             )
+
+    def test_aggregate_reports_temporary_skips_without_missing_artifact_errors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            registry_path = root / "registry.json"
+            registry_path.write_text(
+                json.dumps(
+                    {
+                        "rows": [
+                            {
+                                "id": "openai-native",
+                                "name": "OpenAI native",
+                                "groups": ["core-smoke"],
+                                "testClasses": "",
+                                "ci": True,
+                            },
+                            {
+                                "id": "vertex-native",
+                                "name": "Vertex native",
+                                "ci": True,
+                                "skipReason": "Restore credentials: https://example.com/incident",
+                            },
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            result_directory = root / "results"
+            result_directory.mkdir()
+            result_directory.joinpath("result.json").write_text(
+                json.dumps(
+                    {
+                        "schemaVersion": 1,
+                        "matrix": {"id": "openai-native"},
+                        "mavenOutcome": "success",
+                        "counts": {"passed": 1, "failed": 0, "skipped": 0},
+                        "tests": [
+                            {
+                                "class": "RealProviderCoreE2ETestIT",
+                                "scenario": "toolCall",
+                                "capability": "core-smoke",
+                                "provider": "openai-responses-v2",
+                                "model": "gpt",
+                                "status": "passed",
+                                "durationSeconds": 1,
+                                "reason": "",
+                            }
+                        ],
+                        "diagnostics": [],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            summary = root / "summary.md"
+            summarize_results.aggregate(registry_path, result_directory, summary)
+            markdown = summary.read_text(encoding="utf-8")
+
+            self.assertIn(
+                "⚠ Incomplete · 1 passed · 0 failed · 0 skipped · 0 reporting gaps",
+                markdown,
+            )
+            self.assertIn("### Temporarily skipped matrix rows", markdown)
+            self.assertIn(
+                "Vertex native: Restore credentials: https://example.com/incident",
+                markdown,
+            )
+            self.assertIn("| Vertex native | 0 | 0 | 0 | Temporarily skipped |", markdown)
+            self.assertNotIn("result artifact is missing", markdown)
 
     def test_aggregate_renders_failures_and_missing_rows(self):
         with tempfile.TemporaryDirectory() as directory:

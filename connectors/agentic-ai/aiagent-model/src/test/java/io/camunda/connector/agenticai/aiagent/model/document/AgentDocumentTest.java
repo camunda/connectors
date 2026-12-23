@@ -68,6 +68,56 @@ class AgentDocumentTest {
   }
 
   @Test
+  void ingestedDocumentsAreTheAgentDocumentsInOrderWithTheOrigin() {
+    final var first = camundaDocument("first");
+    final var second = camundaDocument("second");
+    final var origin = AgentDocumentOrigin.event(TestDocuments.MESSAGE_ID);
+
+    assertThat(AgentDocument.ingest(List.of(first, second), origin))
+        .containsExactly(AgentDocument.of(first, origin), AgentDocument.of(second, origin));
+  }
+
+  @Test
+  void ingestedDocumentThatOccursTwiceIsIngestedOnceAtItsFirstOccurrence() {
+    final var first = camundaDocument("first");
+    final var reference = (CamundaDocumentReference) first.reference();
+    final var firstWithOtherMetadata =
+        documentFactory.resolve(
+            new CamundaDocumentReferenceModel(
+                reference.getStoreId(),
+                reference.getDocumentId(),
+                reference.getContentHash(),
+                new CamundaDocumentMetadataModel(
+                    "text/plain", null, 1L, "other.txt", null, null, null)));
+    final var second = camundaDocument("second");
+    final var origin = AgentDocumentOrigin.event(TestDocuments.MESSAGE_ID);
+
+    final var ingested =
+        AgentDocument.ingest(List.of(first, second, firstWithOtherMetadata), origin);
+
+    assertThat(ingested)
+        .containsExactly(AgentDocument.of(first, origin), AgentDocument.of(second, origin));
+    assertThat(ingested.getFirst().reference())
+        .isInstanceOfSatisfying(
+            CamundaDocumentReference.class,
+            ingestedReference ->
+                assertThat(ingestedReference.getMetadata().getFileName()).isEqualTo("report.pdf"));
+  }
+
+  @Test
+  void ingestingADocumentThatIsNotSupportedRejectsAllDocuments() {
+    final var external = new ExternalDocument("https://example.com/a.pdf", "a.pdf", u -> null);
+
+    assertThatThrownBy(() ->
+            AgentDocument.ingest(
+                List.of(camundaDocument("first"), external),
+                AgentDocumentOrigin.toolCall("search", "call-1")))
+        .isInstanceOf(UnsupportedDocumentReferenceException.class)
+        .hasMessage(
+            "Only Camunda documents can be passed to the AI Agent, but the result of the tool 'search' contains an external document.");
+  }
+
+  @Test
   void restoresTheDocumentWithAFactory() {
     final var document = camundaDocument("hello");
 

@@ -29,6 +29,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.AwsAuthentication;
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.BedrockConverseChatModelConfiguration.BedrockConverseConnection;
@@ -75,6 +76,8 @@ class BedrockConverseChatModelTest {
               new BedrockConverseModel(MODEL_ID, null)));
 
   private final AgentExecutionContext executionContext = mock(AgentExecutionContext.class);
+  private final AgentConfiguration agentConfiguration = mock(AgentConfiguration.class);
+  private final ResponseConfiguration responseConfiguration = mock(ResponseConfiguration.class);
 
   private final ChatRequest request =
       new ChatRequest(executionContext, new ConversationSnapshot(List.of(), List.of()));
@@ -83,7 +86,8 @@ class BedrockConverseChatModelTest {
 
   @BeforeEach
   void setUp() {
-    when(executionContext.configuration()).thenReturn(mock(AgentConfiguration.class));
+    when(agentConfiguration.response()).thenReturn(responseConfiguration);
+    when(executionContext.configuration()).thenReturn(agentConfiguration);
     api =
         new BedrockConverseChatModel(
             client, configuration, requestConverter, responseConverter, objectMapper);
@@ -117,8 +121,7 @@ class BedrockConverseChatModelTest {
 
     assertThat(result).isSameAs(expected);
     verify(requestConverter)
-        .toConverseStreamRequest(
-            configuration, executionContext.configuration().response(), request.snapshot());
+        .toConverseStreamRequest(configuration, responseConfiguration, request.snapshot());
     verify(client)
         .converseStream(eq(converseStreamRequest), any(ConverseStreamResponseHandler.class));
 

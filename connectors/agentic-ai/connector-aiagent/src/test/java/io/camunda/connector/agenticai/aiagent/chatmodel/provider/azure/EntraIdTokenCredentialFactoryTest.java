@@ -73,7 +73,8 @@ class EntraIdTokenCredentialFactoryTest {
   @Test
   void appliesConfiguredProxyToClientCredentialsTokenExchange() {
     final var proxyOptions =
-        new ProxyOptions(ProxyOptions.Type.HTTP, new InetSocketAddress("proxy.example.com", 8080));
+        new ProxyOptions(
+            ProxyOptions.Type.HTTP, InetSocketAddress.createUnresolved("proxy.example.com", 8080));
     when(azureHttpProxySupport.proxyOptions(ProxyConfiguration.SCHEME_HTTPS))
         .thenReturn(Optional.of(proxyOptions));
 

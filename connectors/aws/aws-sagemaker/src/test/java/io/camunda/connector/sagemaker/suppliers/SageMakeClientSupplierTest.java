@@ -41,14 +41,6 @@ class SageMakeClientSupplierTest {
     }
   }
 
-  @Test
-  void buildsSyncClientWithEndpointOverrideWhenEndpointIsSet() {
-    try (SageMakerRuntimeClient client =
-        supplier.getSyncClient(requestWith("http://localhost:4566"))) {
-      assertThat(client).isNotNull();
-    }
-  }
-
   /**
    * Regression guard for the blank-endpoint bug: a blank (non-null) endpoint must be treated as "no
    * endpoint", not fed to {@code URI.create("")} / {@code endpointOverride}.

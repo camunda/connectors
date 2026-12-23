@@ -16,6 +16,7 @@ import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.PdfFileContent;
 import dev.langchain4j.data.message.TextContent;
 import io.camunda.connector.api.document.Document;
+import java.nio.charset.StandardCharsets;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,7 +42,7 @@ class DocumentToContentConverterTest {
   @Test
   void convertsPlainTextToTextContent() {
     when(document.metadata().getContentType()).thenReturn("text/plain");
-    when(document.asByteArray()).thenReturn(TEXT_FILE_CONTENT.getBytes());
+    when(document.asByteArray()).thenReturn(TEXT_FILE_CONTENT.getBytes(StandardCharsets.UTF_8));
 
     var content = converter.convert(document);
 
@@ -70,7 +71,7 @@ class DocumentToContentConverterTest {
   })
   void convertsOtherTextTypesToTextContent(String mediaType) {
     when(document.metadata().getContentType()).thenReturn(mediaType);
-    when(document.asByteArray()).thenReturn(TEXT_FILE_CONTENT.getBytes());
+    when(document.asByteArray()).thenReturn(TEXT_FILE_CONTENT.getBytes(StandardCharsets.UTF_8));
 
     var content = converter.convert(document);
 

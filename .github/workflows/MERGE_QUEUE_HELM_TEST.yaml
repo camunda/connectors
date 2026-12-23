@@ -79,7 +79,7 @@ jobs:
              }]
           mirrors: '[{"url": "https://repository.nexus.camunda.cloud/content/groups/internal/", "id": "camunda-nexus", "mirrorOf": "*,!shibboleth,!confluent", "name": "camunda Nexus"}]'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -275,12 +275,12 @@ jobs:
       slack_channel: ${{ steps.feedback.outputs.slack_channel }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
       - name: Generate GitHub App Token
         id: app-token
-        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@aef3af41691099a4578ee503384d003eb1a1fa46 # main
         with:
           github-app-id-vault-key: GITHUB_APP_ID
           github-app-id-vault-path: secret/data/products/qa/ci/github.com/apps/camunda/quality-assurance-ci
@@ -329,7 +329,7 @@ jobs:
 
       - name: Generate GitHub App Token (for dispatch)
         id: github-token
-        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@aef3af41691099a4578ee503384d003eb1a1fa46 # main
         with:
           github-app-id-vault-key: GITHUB_APP_ID
           github-app-id-vault-path: secret/data/products/qa/ci/github.com/apps/camunda/quality-assurance-ci
@@ -450,7 +450,9 @@ jobs:
       contents: read
       id-token: write
     needs: [ build-image ]
-    if: needs.build-image.outputs.connectors-version != ''
+    # Remove false after the bundle's Vertex credentials are verified:
+    # https://github.com/camunda/c8-cross-component-e2e-tests/issues/4770
+    if: false && needs.build-image.outputs.connectors-version != ''
     timeout-minutes: 20
     steps:
       - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
@@ -533,7 +535,7 @@ jobs:
         if: steps.changes.outputs.ai == 'true'
         uses: ./.github/actions/cache-maven-wrapper
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.changes.outputs.ai == 'true'
         with:
           node-version: '24'
@@ -547,7 +549,7 @@ jobs:
       - name: Install reactor dependencies (skip tests and checks)
         if: steps.changes.outputs.ai == 'true'
         run: |
-          ./mvnw --batch-mode install -DskipTests -DskipChecks \
+          ./mvnw --batch-mode install -DskipTests -DskipChecks -Drevapi.skip=true \
             --projects connectors-e2e-test/connectors-e2e-test-agentic-ai/connectors-e2e-test-agentic-ai-real-llm \
             --also-make
 

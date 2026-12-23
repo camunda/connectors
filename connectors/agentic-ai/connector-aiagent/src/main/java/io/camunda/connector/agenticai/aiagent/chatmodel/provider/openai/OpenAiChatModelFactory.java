@@ -13,6 +13,7 @@ import com.openai.azure.AzureUrlPathMode;
 import com.openai.azure.credential.AzureApiKeyCredential;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
+import com.openai.core.ClientOptions;
 import com.openai.core.http.ProxyAuthenticator;
 import com.openai.credential.BearerTokenCredential;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
@@ -35,11 +36,10 @@ import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiCustomEndpointAut
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
-import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
-import java.util.Optional;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -131,11 +131,10 @@ public class OpenAiChatModelFactory implements ChatModelFactory {
     }
 
     builder.timeout(timeout);
+    builder.followRedirects(false);
 
-    final String scheme =
-        configuredEndpoint(backend).map(endpoint -> URI.create(endpoint).getScheme()).orElse(null);
     httpProxySupport
-        .okHttpProxy(scheme != null ? scheme : ProxyConfiguration.SCHEME_HTTPS)
+        .okHttpProxy(targetEndpoint(backend))
         .ifPresent(p -> {
           builder.proxy(p.proxy());
           if (p.hasCredentials()) {
@@ -272,15 +271,18 @@ public class OpenAiChatModelFactory implements ChatModelFactory {
   }
 
   /**
-   * The base URL actually configured for this backend, if any: the {@code custom} and {@code
-   * foundry} backends' endpoints are always set, while the {@code openai-api} backend's hidden
-   * endpoint override is usually unset (the SDK then defaults to the production OpenAI API).
+   * The endpoint whose scheme and host the client connects to: the configured endpoint of the
+   * backend, or the production OpenAI API of the SDK when the hidden endpoint override of the
+   * {@code openai-api} backend is unset.
    */
-  private static Optional<String> configuredEndpoint(OpenAiBackend backend) {
-    return switch (backend) {
-      case OpenAiApiBackend apiBackend -> Optional.ofNullable(apiBackend.openai().endpoint());
-      case OpenAiFoundryBackend foundryBackend -> Optional.of(foundryBackend.foundry().endpoint());
-      case OpenAiCustomBackend custom -> Optional.of(custom.custom().endpoint());
-    };
+  private static URI targetEndpoint(OpenAiBackend backend) {
+    return URI.create(
+        switch (backend) {
+          case OpenAiApiBackend apiBackend ->
+              Objects.requireNonNullElse(
+                  apiBackend.openai().endpoint(), ClientOptions.PRODUCTION_URL);
+          case OpenAiFoundryBackend foundryBackend -> foundryBackend.foundry().endpoint();
+          case OpenAiCustomBackend custom -> custom.custom().endpoint();
+        });
   }
 }

@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client.model;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.mcp.client.model.McpRemoteClientTransportConfiguration.SseHttpMcpRemoteClientTransportConfiguration;
@@ -86,12 +87,18 @@ class McpRemoteClientTransportConfigurationValidationTest {
     final var streamableHttpConfig =
         new StreamableHttpMcpRemoteClientTransportConfiguration(
             new StreamableHttpMcpRemoteClientConnection(
-                new NoAuthentication(), "http://localhost:8080/mcp", null, Duration.ofSeconds(30)));
+                new NoAuthentication(),
+                "http://localhost:8080/mcp",
+                castToNonNull(null),
+                Duration.ofSeconds(30)));
 
     final var sseConfig =
         new SseHttpMcpRemoteClientTransportConfiguration(
             new SseHttpMcpRemoteClientConnection(
-                new NoAuthentication(), "http://localhost:8080/sse", null, Duration.ofSeconds(30)));
+                new NoAuthentication(),
+                "http://localhost:8080/sse",
+                castToNonNull(null),
+                Duration.ofSeconds(30)));
 
     assertThat(validator.validate(streamableHttpConfig)).isEmpty();
     assertThat(validator.validate(sseConfig)).isEmpty();
@@ -105,7 +112,7 @@ class McpRemoteClientTransportConfigurationValidationTest {
                 new NoAuthentication(),
                 "http://localhost:8080/mcp",
                 Map.of("Authorization", "Bearer token"),
-                null));
+                castToNonNull(null)));
 
     final var sseConfig =
         new SseHttpMcpRemoteClientTransportConfiguration(
@@ -113,7 +120,7 @@ class McpRemoteClientTransportConfigurationValidationTest {
                 new NoAuthentication(),
                 "http://localhost:8080/sse",
                 Map.of("Authorization", "Bearer token"),
-                null));
+                castToNonNull(null)));
 
     assertThat(validator.validate(streamableHttpConfig)).isEmpty();
     assertThat(validator.validate(sseConfig)).isEmpty();
@@ -181,7 +188,7 @@ class McpRemoteClientTransportConfigurationValidationTest {
 
   @Test
   void validationFailsWhenStreamableHttpConnectionIsNull() {
-    final var config = new StreamableHttpMcpRemoteClientTransportConfiguration(null);
+    final var config = new StreamableHttpMcpRemoteClientTransportConfiguration(castToNonNull(null));
 
     assertThat(validator.validate(config))
         .isNotEmpty()
@@ -191,7 +198,7 @@ class McpRemoteClientTransportConfigurationValidationTest {
 
   @Test
   void validationFailsWhenSseConnectionIsNull() {
-    final var config = new SseHttpMcpRemoteClientTransportConfiguration(null);
+    final var config = new SseHttpMcpRemoteClientTransportConfiguration(castToNonNull(null));
 
     assertThat(validator.validate(config))
         .isNotEmpty()
@@ -205,7 +212,7 @@ class McpRemoteClientTransportConfigurationValidationTest {
         new StreamableHttpMcpRemoteClientTransportConfiguration(
             new StreamableHttpMcpRemoteClientConnection(
                 new NoAuthentication(),
-                null,
+                castToNonNull(null),
                 Map.of("Authorization", "Bearer token"),
                 Duration.ofSeconds(30)));
 
@@ -221,7 +228,7 @@ class McpRemoteClientTransportConfigurationValidationTest {
         new SseHttpMcpRemoteClientTransportConfiguration(
             new SseHttpMcpRemoteClientConnection(
                 new NoAuthentication(),
-                null,
+                castToNonNull(null),
                 Map.of("Authorization", "Bearer token"),
                 Duration.ofSeconds(30)));
 

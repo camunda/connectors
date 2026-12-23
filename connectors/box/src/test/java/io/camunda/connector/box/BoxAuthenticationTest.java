@@ -88,7 +88,7 @@ public class BoxAuthenticationTest {
   void jwtUsesTheEnterpriseIdFromTheConfigAsSubject() throws Exception {
     var request = tokenRequestFor(new Authentication.JWTJsonConfig(jwtConfigJson("enterprise-42")));
 
-    JsonNode data = request.getData();
+    JsonNode data = requestBody(request);
     assertThat(data.get("grant_type").asText())
         .isEqualTo("urn:ietf:params:oauth:grant-type:jwt-bearer");
     String[] jwt = data.get("assertion").asText().split("\\.");
@@ -96,6 +96,14 @@ public class BoxAuthenticationTest {
     assertThat(claims.get("sub").asText()).isEqualTo("enterprise-42");
     assertThat(claims.get("box_sub_type").asText()).isEqualTo("enterprise");
     assertThat(claims.get("iss").asText()).isEqualTo("jwt-client-id");
+  }
+
+  /**
+   * Box SDK 10.22.0 builds the JWT token request body lazily through a data factory (so that a
+   * retried request is signed with a fresh jti) instead of setting it eagerly on the request.
+   */
+  private static JsonNode requestBody(FetchOptions request) {
+    return request.getData() != null ? request.getData() : request.getDataFactory().create();
   }
 
   private static final SecureRandom SECURE_RANDOM = new SecureRandom();

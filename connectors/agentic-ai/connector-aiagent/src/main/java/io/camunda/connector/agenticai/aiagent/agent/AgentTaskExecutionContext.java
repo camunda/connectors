@@ -47,7 +47,7 @@ public class AgentTaskExecutionContext implements AgentExecutionContext {
     this.toolElementsResolver = toolElementsResolver;
     this.newInstanceFeatures = newInstanceFeatures;
     this.configuration =
-        new AgentConfiguration(
+        AgentConfiguration.fromContextData(
             chatModel,
             data.systemPrompt(),
             data.userPrompt(),
@@ -56,8 +56,7 @@ public class AgentTaskExecutionContext implements AgentExecutionContext {
             data.limits(),
             // the outbound connector flavor does not support event handling
             null,
-            data.response(),
-            List.of());
+            data.response());
   }
 
   @Override

@@ -13,7 +13,7 @@ The agentic AI connectors are wired by several Spring Boot auto-configurations, 
 | `A2aClientAgenticToolAutoConfiguration`        | `A2aClientAutoConfiguration`                                   | A2A gateway tool beans for the AI Agent                                                   |
 | `McpClientAutoConfiguration`                   | common                                                         | MCP client connector configurations (see [`mcp-client.md`](../../connector-mcp/docs/mcp-client.md#spring-configuration))    |
 | `McpClientAgenticToolAutoConfiguration`        | `McpClientAutoConfiguration`                                   | MCP gateway tool beans for the AI Agent                                                   |
-| `AgenticAiConnectorsAutoConfiguration`         | common, tools schema                                           | AI Agent beans (task and sub-process functions, handlers, conversation stores, registries, AWS SDK and Azure HTTP proxy support) |
+| `AgenticAiConnectorsAutoConfiguration`         | common, tools schema                                           | AI Agent beans (task and sub-process functions, handlers, conversation stores, registries, AWS SDK, Azure and Google auth HTTP proxy support) |
 | `AgenticAiLangChain4JAutoConfiguration`        | common                                                         | LangChain4j bridge: converter chain and proxy support for custom `ChatModelFactory` beans built on LangChain4j. Off by default, `camunda.connector.agenticai.aiagent.langchain4j.enabled=true` loads it |
 
 The AI Agent does not reference the MCP and A2A integrations. It collects every `GatewayToolHandler`
@@ -48,6 +48,7 @@ the AI Agent Sub-process functions (`camunda.connector.agenticai.aiagent.job-wor
 | `camunda.connector.agenticai.enabled`                             | `true`       | Master switch                      |
 | `camunda.connector.agenticai.aiagent.outbound-connector.enabled`  | `true`       | AI Agent Task connector (v1 and v2)     |
 | `camunda.connector.agenticai.aiagent.job-worker.enabled`          | `true`       | AI Agent Sub-process job worker (v1 and v2) |
+| `camunda.connector.agenticai.aiagent.tool-argument-validation.enabled` | `true` | Check of tool call arguments against the input schema of the tool in `ToolCallAdmission`; `false` logs a warning at startup. The rejection of argument text that is not a JSON object stays on |
 | `camunda.connector.agenticai.ad-hoc-tools-schema-resolver.enabled` | `true`     | Ad-Hoc Tools Schema connector     |
 
 ## Key Configuration Defaults

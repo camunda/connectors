@@ -85,10 +85,6 @@
     </dependency>
     <dependency>
       <groupId>dev.langchain4j</groupId>
-      <artifactId>langchain4j-vertex-ai</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>dev.langchain4j</groupId>
       <artifactId>langchain4j-http-client-jdk</artifactId>
     </dependency>
     <dependency>
@@ -184,6 +180,11 @@
     </dependency>
     <dependency>
       <groupId>com.azure</groupId>
+      <artifactId>azure-search-documents</artifactId>
+      <version>${version.azure-search-documents}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.azure</groupId>
       <artifactId>azure-core</artifactId>
     </dependency>
     <dependency>
@@ -209,6 +210,14 @@
     <dependency>
       <groupId>com.google.auth</groupId>
       <artifactId>google-auth-library-oauth2-http</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.google.auth</groupId>
+      <artifactId>google-auth-library-credentials</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.google.http-client</groupId>
+      <artifactId>google-http-client</artifactId>
     </dependency>
     <dependency>
       <groupId>commons-io</groupId>
@@ -254,11 +263,48 @@
       <artifactId>system-stubs-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>io.camunda.connector.agenticai</groupId>
+      <artifactId>agentic-ai-test-support</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
 
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <!-- GHSA-vqvm-6237-5phf guard: fails if Apache Tika is bumped, as a reminder to check
+               whether the dd-plist override in parent/pom.xml can be removed (see
+               version.dd-plist). Tika 3.4.0 still ships dd-plist 1.30. -->
+          <execution>
+            <id>dd-plist-override-guard</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules combine.self="override">
+                <requireProperty>
+                  <property>version.apache-tika</property>
+                  <regex>^3\.4\.0$</regex>
+                  <regexMessage>
+version.apache-tika was changed! Check if the dd-plist GHSA-vqvm-6237-5phf override can be removed.
+If the new Apache Tika version ships com.googlecode.plist:dd-plist &gt;= 1.31 (confirm with
+`mvn dependency:tree -Dincludes=com.googlecode.plist:dd-plist`, not just the property), remove the
+version.dd-plist property and the dd-plist dependencyManagement entry from parent/pom.xml, and this
+enforcer execution from connectors/embeddings-vector-database/pom.xml.
+See: https://github.com/3breadt/dd-plist/security/advisories/GHSA-vqvm-6237-5phf
+                  </regexMessage>
+                </requireProperty>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>io.camunda.connector</groupId>
         <artifactId>element-template-generator-maven-plugin</artifactId>
