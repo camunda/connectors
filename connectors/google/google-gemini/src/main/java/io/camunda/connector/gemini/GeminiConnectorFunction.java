@@ -42,7 +42,7 @@ import java.util.HashMap;
       "multimodal"
     },
     inputDataClass = GeminiRequest.class,
-    version = 5,
+    version = 6,
     configurations = {GoogleCredentialConfiguration.class},
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "authentication", label = "Authentication"),

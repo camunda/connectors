@@ -40,7 +40,8 @@ public final class GoogleServiceSupplierUtil {
   public static HttpCredentialsAdapter getHttpHttpCredentialsAdapter(final Authentication auth) {
     Credentials creds = getCredentials(auth);
     if (auth.authType() == AuthenticationType.BEARER
-        || auth.authType() == AuthenticationType.SERVICE_ACCOUNT) {
+        || auth.authType() == AuthenticationType.SERVICE_ACCOUNT
+        || auth.authType() == AuthenticationType.ADC) {
       creds = ((GoogleCredentials) creds).createScoped(DriveScopes.DRIVE);
     }
 
@@ -57,11 +58,25 @@ public final class GoogleServiceSupplierUtil {
     if (auth.authType() == AuthenticationType.SERVICE_ACCOUNT) {
       return getServiceAccountCredentials(auth.serviceAccountKey());
     }
+    if (auth.authType() == AuthenticationType.ADC) {
+      return getApplicationDefaultCredentials();
+    }
     return UserCredentials.newBuilder()
         .setClientId(auth.oauthClientId())
         .setClientSecret(auth.oauthClientSecret())
         .setRefreshToken(auth.oauthRefreshToken())
         .build();
+  }
+
+  private static GoogleCredentials getApplicationDefaultCredentials() {
+    try {
+      return GoogleCredentials.getApplicationDefault();
+    } catch (IOException e) {
+      throw new IllegalStateException(
+          "No application default credentials were found in the environment of the connector"
+              + " runtime",
+          e);
+    }
   }
 
   private static ServiceAccountCredentials getServiceAccountCredentials(final String key) {

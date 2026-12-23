@@ -5,7 +5,7 @@
   "description" : "Manage Google Drive files and folders",
   "keywords" : [ "create file", "create file from template", "create folder", "upload file", "download file", "file storage", "document management" ],
   "documentationRef" : "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/googledrive/",
-  "version" : 11,
+  "version" : 12,
   "category" : {
     "id" : "connectors",
     "name" : "Connectors"
@@ -115,6 +115,9 @@
     }, {
       "name" : "Service account key",
       "value" : "service_account"
+    }, {
+      "name" : "Application default credentials (Hybrid/Self-Managed only)",
+      "value" : "adc"
     } ]
   }, {
     "id" : "authentication.bearerToken",
@@ -643,7 +646,7 @@
     "id" : "version",
     "label" : "Version",
     "description" : "Version of the element template",
-    "value" : "11",
+    "value" : "12",
     "group" : "connector",
     "binding" : {
       "key" : "elementTemplateVersion",
@@ -797,6 +800,9 @@
       }, {
         "name" : "Service account key",
         "value" : "service_account"
+      }, {
+        "name" : "Application default credentials (Hybrid/Self-Managed only)",
+        "value" : "adc"
       } ]
     }, {
       "id" : "authentication.bearerToken",

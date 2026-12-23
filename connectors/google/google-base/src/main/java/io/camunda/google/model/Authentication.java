@@ -27,7 +27,10 @@ public record Authentication(
             choices = {
               @DropdownPropertyChoice(label = "Bearer token", value = "bearer"),
               @DropdownPropertyChoice(label = "Refresh token", value = "refresh"),
-              @DropdownPropertyChoice(label = "Service account key", value = "service_account")
+              @DropdownPropertyChoice(label = "Service account key", value = "service_account"),
+              @DropdownPropertyChoice(
+                  label = "Application default credentials (Hybrid/Self-Managed only)",
+                  value = "adc")
             })
         AuthenticationType authType,
     @TemplateProperty(
@@ -90,6 +93,9 @@ public record Authentication(
   private boolean isCredentialsSupplied() {
     // only the fields of the selected type count, so a field left over from another type neither
     // satisfies nor breaks the check
+    if (authType == AuthenticationType.ADC) {
+      return true;
+    }
     if (authType == AuthenticationType.SERVICE_ACCOUNT) {
       return StringUtils.isNotBlank(serviceAccountKey);
     }
