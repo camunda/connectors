@@ -434,6 +434,23 @@ class IncidentIoTests {
     wm.verify(1, postRequestedFor(urlEqualTo("/v3/follow_ups")));
   }
 
+  @Test
+  void findUsersWithoutAnAddressFailsInsteadOfListingAllUsers() {
+    wm.stubFor(get(urlPathEqualTo("/v2/users")).willReturn(okJson("{\"users\": []}")));
+
+    // The process variable does not exist, so the expression gives null.
+    Map<String, ElementTemplate> tasks =
+        Map.of(
+            "find",
+            template("find-users")
+                .property("find-users_email", "=responder")
+                .property("retryCount", "0"));
+
+    ZeebeTest.with(camundaClient).deploy(process(tasks)).createInstance().waitForActiveIncidents();
+
+    assertThat(wm.getAllServeEvents()).isEmpty();
+  }
+
   /** Matches what every incident.io call must send: the API key as a bearer token. */
   private static MappingBuilder incidentIo(MappingBuilder request, String apiKey) {
     return request.withHeader("Authorization", equalTo("Bearer " + apiKey));

@@ -35,6 +35,10 @@ responders and records follow-ups. It has no runtime code: it runs as the
   request once more after a `429` or `503`
   ([#11342](https://github.com/camunda/connectors/issues/11342)). The other operations default to 3
   retries.
+- A task fails before the request when an expression gives an unusable value that would widen the
+  request: Find users without an email address, an incident or escalation ID that is empty or holds
+  characters such as `/`, and a List incidents filter whose list is empty or holds null. A filter
+  that is null as a whole counts as empty and is not sent.
 - Update incident only changes the fields that are set. Empty fields are left out of every request.
 - List incidents returns up to 250 incidents per page, the newest first, without test and tutorial
   incidents. A filter repeats once per value and has an operator in its name, such as

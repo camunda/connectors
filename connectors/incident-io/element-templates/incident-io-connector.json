@@ -547,7 +547,7 @@
     },
     {
       "id" : "get-incident_$path",
-      "value" : "=\"/v2/incidents/\" + string(id)",
+      "value" : "=if matches(string(id), \"^[A-Za-z0-9_-]+$\") then \"/v2/incidents/\" + string(id) else null",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -629,7 +629,7 @@
     },
     {
       "id" : "update-incident_$path",
-      "value" : "=\"/v2/incidents/\"+id+\"/actions/edit\"",
+      "value" : "=if matches(string(id), \"^[A-Za-z0-9_-]+$\") then \"/v2/incidents/\" + string(id) + \"/actions/edit\" else null",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -683,21 +683,6 @@
       "condition" : {
         "property" : "operationId",
         "equals" : "update-incident",
-        "type" : "simple"
-      },
-      "type" : "Hidden"
-    },
-    {
-      "id" : "find-users_$path",
-      "value" : "=\"/v2/users\"",
-      "group" : "parameters",
-      "binding" : {
-        "name" : "operationPath",
-        "type" : "zeebe:input"
-      },
-      "condition" : {
-        "property" : "operationId",
-        "equals" : "find-users",
         "type" : "simple"
       },
       "type" : "Hidden"
@@ -816,7 +801,7 @@
     },
     {
       "id" : "get-escalation_$path",
-      "value" : "=\"/v3/escalations/\"+id",
+      "value" : "=if matches(string(id), \"^[A-Za-z0-9_-]+$\") then \"/v3/escalations/\" + string(id) else null",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -953,7 +938,7 @@
         "type" : "simple"
       },
       "tooltip" : "incident.io drops a request whose key it has already seen, so a retry creates no duplicate. Build the key from a business key that stays the same across retries, such as an order ID. A random value would defeat it.",
-      "placeholder" : "\"incident-\" + orderId",
+      "placeholder" : "\"incident-\" + string(orderId)",
       "type" : "Text"
     },
     {
@@ -1128,7 +1113,7 @@
         "type" : "simple"
       },
       "tooltip" : "Optional custom field values as a FEEL list. The key inside <code>values</code> depends on the type of the field: <code>value_text</code>, <code>value_link</code>, <code>value_numeric</code>, <code>value_option_id</code> or <code>value_catalog_entry_id</code>. An empty <code>values</code> list unsets the field.",
-      "placeholder" : "[{custom_field_id: \"01FCNDV6P870EA6S7TK1DSYDG0\", values: [{value_text: orderId}]}]",
+      "placeholder" : "[{custom_field_id: \"01FCNDV6P870EA6S7TK1DSYDG0\", values: [{value_text: string(orderId)}]}]",
       "type" : "Text"
     },
     {
@@ -1146,7 +1131,7 @@
         "equals" : "list-incidents",
         "type" : "simple"
       },
-      "tooltip" : "Return incidents in any of these categories, as a FEEL list: <code>triage</code>, <code>live</code> (shown as Active), <code>learning</code> (shown as Post-incident), <code>paused</code>, <code>closed</code>, <code>declined</code>, <code>canceled</code> or <code>merged</code>.",
+      "tooltip" : "Return incidents in any of these categories, as a FEEL list: <code>triage</code>, <code>live</code> (shown as Active), <code>learning</code> (shown as Post-incident), <code>paused</code>, <code>closed</code>, <code>declined</code>, <code>canceled</code> or <code>merged</code>. Leave empty for no filter. An expression that gives null sets no filter either, but the task fails if the list is empty or holds null.",
       "placeholder" : "[\"triage\", \"live\"]",
       "type" : "Text"
     },
@@ -1165,7 +1150,7 @@
         "equals" : "list-incidents",
         "type" : "simple"
       },
-      "tooltip" : "Return incidents in any of these statuses, as a FEEL list. Use <b>List incident statuses</b> to turn a status name into its ID.",
+      "tooltip" : "Return incidents in any of these statuses, as a FEEL list. Use <b>List incident statuses</b> to turn a status name into its ID. Leave empty for no filter. An expression that gives null sets no filter either, but the task fails if the list is empty or holds null.",
       "placeholder" : "[\"01FDAG4SAP5TYPT98WGR2N7W91\"]",
       "type" : "Text"
     },
@@ -1184,7 +1169,7 @@
         "equals" : "list-incidents",
         "type" : "simple"
       },
-      "tooltip" : "Return incidents with any of these severities, as a FEEL list. Use <b>List severities</b> to turn a severity name into its ID.",
+      "tooltip" : "Return incidents with any of these severities, as a FEEL list. Use <b>List severities</b> to turn a severity name into its ID. Leave empty for no filter. An expression that gives null sets no filter either, but the task fails if the list is empty or holds null.",
       "placeholder" : "[\"01FDAG4SAP5TYPT98WGR2N7W91\"]",
       "type" : "Text"
     },
@@ -1222,8 +1207,8 @@
         "equals" : "list-incidents",
         "type" : "simple"
       },
-      "tooltip" : "Date as YYYY-MM-DD, or a FEEL date such as <code>today()</code>.",
-      "placeholder" : "2026-01-31",
+      "tooltip" : "Date as YYYY-MM-DD, or a FEEL date. It stands for the start of that day: to include the whole day, use the next one, for example <code>today() + duration(\"P1D\")</code>.",
+      "placeholder" : "2026-02-01",
       "type" : "String"
     },
     {
@@ -1354,7 +1339,7 @@
         "type" : "simple"
       },
       "tooltip" : "Optional custom field values as a FEEL list. The key inside <code>values</code> depends on the type of the field: <code>value_text</code>, <code>value_link</code>, <code>value_numeric</code>, <code>value_option_id</code> or <code>value_catalog_entry_id</code>. An empty <code>values</code> list unsets the field.",
-      "placeholder" : "[{custom_field_id: \"01FCNDV6P870EA6S7TK1DSYDG0\", values: [{value_text: orderId}]}]",
+      "placeholder" : "[{custom_field_id: \"01FCNDV6P870EA6S7TK1DSYDG0\", values: [{value_text: string(orderId)}]}]",
       "type" : "Text"
     },
     {
@@ -1425,7 +1410,7 @@
         "type" : "simple"
       },
       "tooltip" : "incident.io drops a request whose key it has already seen, so a retry creates no duplicate. Build the key from a business key that stays the same across retries, such as an order ID. A random value would defeat it.",
-      "placeholder" : "\"update-\" + orderId",
+      "placeholder" : "\"update-\" + string(orderId)",
       "type" : "Text"
     },
     {
@@ -1812,7 +1797,7 @@
         "type" : "simple"
       },
       "tooltip" : "incident.io drops a request whose key it has already seen, so a retry creates no duplicate. Build the key from a business key that stays the same across retries, such as an order ID. A random value would defeat it.",
-      "placeholder" : "\"page-\" + orderId",
+      "placeholder" : "\"page-\" + string(orderId)",
       "type" : "Text"
     },
     {
@@ -2106,7 +2091,7 @@
     },
     {
       "id" : "list-incidents_$path",
-      "value" : "=\"/v2/incidents?filter_mode=all\" + string join(for p in concatenate(for v in flatten([statusIds])[item != null] return {name: \"status%5Bone_of%5D\", value: v}, for v in flatten([statusCategories])[item != null] return {name: \"status_category%5Bone_of%5D\", value: v}, for v in flatten([severityIds])[item != null] return {name: \"severity%5Bone_of%5D\", value: v}, for v in flatten([createdFrom])[item != null] return {name: \"created_at%5Bgte%5D\", value: v}, for v in flatten([createdTo])[item != null] return {name: \"created_at%5Blte%5D\", value: v}, for v in flatten([pageSize])[item != null] return {name: \"page_size\", value: v}, for v in flatten([after])[item != null] return {name: \"after\", value: v}) return \"&\" + p.name + \"=\" + replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(string(p.value), \"\\\\u0025\", \"%25\"), \"\\\\u0026\", \"%26\"), \"\\\\u002B\", \"%2B\"), \"\\\\u0023\", \"%23\"), \"\\\\u005B\", \"%5B\"), \"\\\\u005D\", \"%5D\"), \"\\\\u0000\", \"%00\"), \"\\\\u0001\", \"%01\"), \"\\\\u0002\", \"%02\"), \"\\\\u0003\", \"%03\"), \"\\\\u0004\", \"%04\"), \"\\\\u0005\", \"%05\"), \"\\\\u0006\", \"%06\"), \"\\\\u0007\", \"%07\"), \"\\\\u0008\", \"%08\"), \"\\\\u0009\", \"%09\"), \"\\\\u000A\", \"%0A\"), \"\\\\u000B\", \"%0B\"), \"\\\\u000C\", \"%0C\"), \"\\\\u000D\", \"%0D\"), \"\\\\u000E\", \"%0E\"), \"\\\\u000F\", \"%0F\"), \"\\\\u0010\", \"%10\"), \"\\\\u0011\", \"%11\"), \"\\\\u0012\", \"%12\"), \"\\\\u0013\", \"%13\"), \"\\\\u0014\", \"%14\"), \"\\\\u0015\", \"%15\"), \"\\\\u0016\", \"%16\"), \"\\\\u0017\", \"%17\"), \"\\\\u0018\", \"%18\"), \"\\\\u0019\", \"%19\"), \"\\\\u001A\", \"%1A\"), \"\\\\u001B\", \"%1B\"), \"\\\\u001C\", \"%1C\"), \"\\\\u001D\", \"%1D\"), \"\\\\u001E\", \"%1E\"), \"\\\\u001F\", \"%1F\"), \"\\\\u0020\", \"%20\"), \"\\\\u0022\", \"%22\"), \"\\\\u003C\", \"%3C\"), \"\\\\u003E\", \"%3E\"), \"\\\\u005C\", \"%5C\"), \"\\\\u005E\", \"%5E\"), \"\\\\u0060\", \"%60\"), \"\\\\u007B\", \"%7B\"), \"\\\\u007C\", \"%7C\"), \"\\\\u007D\", \"%7D\"), \"\\\\u007F\", \"%7F\"), \"\\\\u0080\", \"%C2%80\"), \"\\\\u0081\", \"%C2%81\"), \"\\\\u0082\", \"%C2%82\"), \"\\\\u0083\", \"%C2%83\"), \"\\\\u0084\", \"%C2%84\"), \"\\\\u0085\", \"%C2%85\"), \"\\\\u0086\", \"%C2%86\"), \"\\\\u0087\", \"%C2%87\"), \"\\\\u0088\", \"%C2%88\"), \"\\\\u0089\", \"%C2%89\"), \"\\\\u008A\", \"%C2%8A\"), \"\\\\u008B\", \"%C2%8B\"), \"\\\\u008C\", \"%C2%8C\"), \"\\\\u008D\", \"%C2%8D\"), \"\\\\u008E\", \"%C2%8E\"), \"\\\\u008F\", \"%C2%8F\"), \"\\\\u0090\", \"%C2%90\"), \"\\\\u0091\", \"%C2%91\"), \"\\\\u0092\", \"%C2%92\"), \"\\\\u0093\", \"%C2%93\"), \"\\\\u0094\", \"%C2%94\"), \"\\\\u0095\", \"%C2%95\"), \"\\\\u0096\", \"%C2%96\"), \"\\\\u0097\", \"%C2%97\"), \"\\\\u0098\", \"%C2%98\"), \"\\\\u0099\", \"%C2%99\"), \"\\\\u009A\", \"%C2%9A\"), \"\\\\u009B\", \"%C2%9B\"), \"\\\\u009C\", \"%C2%9C\"), \"\\\\u009D\", \"%C2%9D\"), \"\\\\u009E\", \"%C2%9E\"), \"\\\\u009F\", \"%C2%9F\"), \"\\\\u00A0\", \"%C2%A0\"), \"\\\\u1680\", \"%E1%9A%80\"), \"\\\\u2000\", \"%E2%80%80\"), \"\\\\u2001\", \"%E2%80%81\"), \"\\\\u2002\", \"%E2%80%82\"), \"\\\\u2003\", \"%E2%80%83\"), \"\\\\u2004\", \"%E2%80%84\"), \"\\\\u2005\", \"%E2%80%85\"), \"\\\\u2006\", \"%E2%80%86\"), \"\\\\u2007\", \"%E2%80%87\"), \"\\\\u2008\", \"%E2%80%88\"), \"\\\\u2009\", \"%E2%80%89\"), \"\\\\u200A\", \"%E2%80%8A\"), \"\\\\u2028\", \"%E2%80%A8\"), \"\\\\u2029\", \"%E2%80%A9\"), \"\\\\u202F\", \"%E2%80%AF\"), \"\\\\u205F\", \"%E2%81%9F\"), \"\\\\u3000\", \"%E3%80%80\"))",
+      "value" : "=if some f in [statusIds, statusCategories, severityIds] satisfies f != null and (flatten([f]) = [] or list contains(flatten([f]), null)) then null else \"/v2/incidents?filter_mode=all\" + string join(for p in concatenate(for v in flatten([statusIds])[item != null] return {name: \"status%5Bone_of%5D\", value: v}, for v in flatten([statusCategories])[item != null] return {name: \"status_category%5Bone_of%5D\", value: v}, for v in flatten([severityIds])[item != null] return {name: \"severity%5Bone_of%5D\", value: v}, for v in flatten([createdFrom])[item != null] return {name: \"created_at%5Bgte%5D\", value: v}, for v in flatten([createdTo])[item != null] return {name: \"created_at%5Blte%5D\", value: v}, for v in flatten([pageSize])[item != null] return {name: \"page_size\", value: v}, for v in flatten([after])[item != null] return {name: \"after\", value: v}) return \"&\" + p.name + \"=\" + replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(string(p.value), \"\\\\u0025\", \"%25\"), \"\\\\u0026\", \"%26\"), \"\\\\u002B\", \"%2B\"), \"\\\\u0023\", \"%23\"), \"\\\\u005B\", \"%5B\"), \"\\\\u005D\", \"%5D\"), \"\\\\u0000\", \"%00\"), \"\\\\u0001\", \"%01\"), \"\\\\u0002\", \"%02\"), \"\\\\u0003\", \"%03\"), \"\\\\u0004\", \"%04\"), \"\\\\u0005\", \"%05\"), \"\\\\u0006\", \"%06\"), \"\\\\u0007\", \"%07\"), \"\\\\u0008\", \"%08\"), \"\\\\u0009\", \"%09\"), \"\\\\u000A\", \"%0A\"), \"\\\\u000B\", \"%0B\"), \"\\\\u000C\", \"%0C\"), \"\\\\u000D\", \"%0D\"), \"\\\\u000E\", \"%0E\"), \"\\\\u000F\", \"%0F\"), \"\\\\u0010\", \"%10\"), \"\\\\u0011\", \"%11\"), \"\\\\u0012\", \"%12\"), \"\\\\u0013\", \"%13\"), \"\\\\u0014\", \"%14\"), \"\\\\u0015\", \"%15\"), \"\\\\u0016\", \"%16\"), \"\\\\u0017\", \"%17\"), \"\\\\u0018\", \"%18\"), \"\\\\u0019\", \"%19\"), \"\\\\u001A\", \"%1A\"), \"\\\\u001B\", \"%1B\"), \"\\\\u001C\", \"%1C\"), \"\\\\u001D\", \"%1D\"), \"\\\\u001E\", \"%1E\"), \"\\\\u001F\", \"%1F\"), \"\\\\u0020\", \"%20\"), \"\\\\u0022\", \"%22\"), \"\\\\u003C\", \"%3C\"), \"\\\\u003E\", \"%3E\"), \"\\\\u005C\", \"%5C\"), \"\\\\u005E\", \"%5E\"), \"\\\\u0060\", \"%60\"), \"\\\\u007B\", \"%7B\"), \"\\\\u007C\", \"%7C\"), \"\\\\u007D\", \"%7D\"), \"\\\\u007F\", \"%7F\"), \"\\\\u0080\", \"%C2%80\"), \"\\\\u0081\", \"%C2%81\"), \"\\\\u0082\", \"%C2%82\"), \"\\\\u0083\", \"%C2%83\"), \"\\\\u0084\", \"%C2%84\"), \"\\\\u0085\", \"%C2%85\"), \"\\\\u0086\", \"%C2%86\"), \"\\\\u0087\", \"%C2%87\"), \"\\\\u0088\", \"%C2%88\"), \"\\\\u0089\", \"%C2%89\"), \"\\\\u008A\", \"%C2%8A\"), \"\\\\u008B\", \"%C2%8B\"), \"\\\\u008C\", \"%C2%8C\"), \"\\\\u008D\", \"%C2%8D\"), \"\\\\u008E\", \"%C2%8E\"), \"\\\\u008F\", \"%C2%8F\"), \"\\\\u0090\", \"%C2%90\"), \"\\\\u0091\", \"%C2%91\"), \"\\\\u0092\", \"%C2%92\"), \"\\\\u0093\", \"%C2%93\"), \"\\\\u0094\", \"%C2%94\"), \"\\\\u0095\", \"%C2%95\"), \"\\\\u0096\", \"%C2%96\"), \"\\\\u0097\", \"%C2%97\"), \"\\\\u0098\", \"%C2%98\"), \"\\\\u0099\", \"%C2%99\"), \"\\\\u009A\", \"%C2%9A\"), \"\\\\u009B\", \"%C2%9B\"), \"\\\\u009C\", \"%C2%9C\"), \"\\\\u009D\", \"%C2%9D\"), \"\\\\u009E\", \"%C2%9E\"), \"\\\\u009F\", \"%C2%9F\"), \"\\\\u00A0\", \"%C2%A0\"), \"\\\\u1680\", \"%E1%9A%80\"), \"\\\\u2000\", \"%E2%80%80\"), \"\\\\u2001\", \"%E2%80%81\"), \"\\\\u2002\", \"%E2%80%82\"), \"\\\\u2003\", \"%E2%80%83\"), \"\\\\u2004\", \"%E2%80%84\"), \"\\\\u2005\", \"%E2%80%85\"), \"\\\\u2006\", \"%E2%80%86\"), \"\\\\u2007\", \"%E2%80%87\"), \"\\\\u2008\", \"%E2%80%88\"), \"\\\\u2009\", \"%E2%80%89\"), \"\\\\u200A\", \"%E2%80%8A\"), \"\\\\u2028\", \"%E2%80%A8\"), \"\\\\u2029\", \"%E2%80%A9\"), \"\\\\u202F\", \"%E2%80%AF\"), \"\\\\u205F\", \"%E2%81%9F\"), \"\\\\u3000\", \"%E3%80%80\"))",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -2115,6 +2100,21 @@
       "condition" : {
         "property" : "operationId",
         "equals" : "list-incidents",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "find-users_$path",
+      "value" : "=if string length(email) > 0 then \"/v2/users\" else null",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
         "type" : "simple"
       },
       "type" : "Hidden"
@@ -2181,7 +2181,7 @@
     },
     {
       "id" : "attach-resource_body",
-      "value" : "={incident_id: incidentId, resource: if resourceType = \"arbitrary_url\" then context(get entries({resource_type: resourceType, url: resourceUrl, title: title, emoji: emoji})[value != null]) else if referenceType = \"url\" then {resource_type: resourceType, url: resourceUrl} else {resource_type: resourceType, external_id: externalId}}",
+      "value" : "={incident_id: incidentId, resource: if resourceType = \"arbitrary_url\" then context(get entries({resource_type: resourceType, url: resourceUrl, title: title, emoji: emoji})[value != null]) else if referenceType = \"url\" then {resource_type: resourceType, url: resourceUrl} else {resource_type: resourceType, external_id: string(externalId)}}",
       "group" : "parameters",
       "binding" : {
         "name" : "body",

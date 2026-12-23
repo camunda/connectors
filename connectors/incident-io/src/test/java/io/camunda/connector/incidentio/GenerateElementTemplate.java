@@ -239,10 +239,14 @@ public class GenerateElementTemplate {
    * with the brackets encoded. {@code filter_mode=all} is incident.io's default. Sending it always
    * means that every other parameter can start with {@code &}, and none is sent when it is empty.
    *
-   * <p>{@code flatten([x])} accepts a list and a single value alike.
+   * <p>{@code flatten([x])} accepts a list and a single value alike. An empty field sets no filter.
+   * A list that is empty or holds null comes from a lookup that found nothing. It makes the path
+   * null, which fails the task, because dropping the filter would return all incidents.
    */
   static final String LIST_INCIDENTS_PATH =
-      "=\"/v2/incidents?filter_mode=all\" + string join(for p in concatenate("
+      "=if some f in [statusIds, statusCategories, severityIds] satisfies f != null and"
+          + " (flatten([f]) = [] or list contains(flatten([f]), null)) then null else"
+          + " \"/v2/incidents?filter_mode=all\" + string join(for p in concatenate("
           + String.join(
               ", ",
               queryPairs("status%5Bone_of%5D", "statusIds"),
@@ -289,7 +293,7 @@ public class GenerateElementTemplate {
       " Use <b>Find users</b> to turn an email address into a user ID.";
 
   private static final String CUSTOM_FIELDS_PLACEHOLDER =
-      "[{custom_field_id: \"01FCNDV6P870EA6S7TK1DSYDG0\", values: [{value_text: orderId}]}]";
+      "[{custom_field_id: \"01FCNDV6P870EA6S7TK1DSYDG0\", values: [{value_text: string(orderId)}]}]";
 
   private static final String CUSTOM_FIELDS_TOOLTIP =
       "Optional custom field values as a FEEL list. The key inside <code>values</code> depends on"
@@ -524,10 +528,16 @@ public class GenerateElementTemplate {
     }
     if (id.equals(operation + "_$path")) {
       return switch (operation) {
-        // Replaced by a path with the query string, after the fields it reads.
-        case LIST_INCIDENTS -> null;
-        // The incident number may be a FEEL number, and "text" + 123 is null in FEEL.
-        case GET_INCIDENT -> property.toBuilder().value("=\"/v2/incidents/\" + string(id)").build();
+        // Replaced by paths that come after the fields they read, see derivedProperties().
+        case LIST_INCIDENTS, FIND_USERS -> null;
+        case GET_INCIDENT ->
+            property.toBuilder().value(pathWithId("\"/v2/incidents/\" + string(id)")).build();
+        case UPDATE_INCIDENT ->
+            property.toBuilder()
+                .value(pathWithId("\"/v2/incidents/\" + string(id) + \"/actions/edit\""))
+                .build();
+        case GET_ESCALATION ->
+            property.toBuilder().value(pathWithId("\"/v3/escalations/\" + string(id)")).build();
         default -> property;
       };
     }
@@ -545,6 +555,16 @@ public class GenerateElementTemplate {
       return property;
     }
     throw new IllegalStateException("The generated property " + id + " is not curated");
+  }
+
+  /**
+   * The path if the ID is safe to put into it, or null, which fails the task before the request. An
+   * ID from process data that is empty or holds {@code /}, {@code ..} or {@code ?} would call
+   * another endpoint. {@code string(id)} is for incident numbers: text plus a number is null in
+   * FEEL.
+   */
+  private static String pathWithId(String path) {
+    return "=if matches(string(id), \"^[A-Za-z0-9_-]+$\") then " + path + " else null";
   }
 
   private static String operationOf(Property property) {
@@ -741,6 +761,9 @@ public class GenerateElementTemplate {
   }
 
   private static List<Property> listIncidentsFields() {
+    String filterNote =
+        " Leave empty for no filter. An expression that gives null sets no filter either, but the"
+            + " task fails if the list is empty or holds null.";
     return List.of(
         feel(
                 LIST_INCIDENTS,
@@ -749,21 +772,26 @@ public class GenerateElementTemplate {
                 "Return incidents in any of these categories, as a FEEL list: <code>triage</code>,"
                     + " <code>live</code> (shown as Active), <code>learning</code> (shown as"
                     + " Post-incident), <code>paused</code>, <code>closed</code>,"
-                    + " <code>declined</code>, <code>canceled</code> or <code>merged</code>.")
+                    + " <code>declined</code>, <code>canceled</code> or <code>merged</code>."
+                    + filterNote)
             .placeholder("[\"triage\", \"live\"]")
             .build(),
         feel(
                 LIST_INCIDENTS,
                 "statusIds",
                 "Status IDs",
-                "Return incidents in any of these statuses, as a FEEL list." + STATUS_NOTE)
+                "Return incidents in any of these statuses, as a FEEL list."
+                    + STATUS_NOTE
+                    + filterNote)
             .placeholder("[\"" + ID_PLACEHOLDER + "\"]")
             .build(),
         feel(
                 LIST_INCIDENTS,
                 "severityIds",
                 "Severity IDs",
-                "Return incidents with any of these severities, as a FEEL list." + SEVERITY_NOTE)
+                "Return incidents with any of these severities, as a FEEL list."
+                    + SEVERITY_NOTE
+                    + filterNote)
             .placeholder("[\"" + ID_PLACEHOLDER + "\"]")
             .build(),
         text(
@@ -778,8 +806,10 @@ public class GenerateElementTemplate {
                 LIST_INCIDENTS,
                 "createdTo",
                 "Created on or before",
-                "Date as YYYY-MM-DD, or a FEEL date such as <code>today()</code>.")
-            .placeholder("2026-01-31")
+                "Date as YYYY-MM-DD, or a FEEL date. It stands for the start of that day: to include"
+                    + " the whole day, use the next one, for example <code>today() +"
+                    + " duration(\"P1D\")</code>.")
+            .placeholder("2026-02-01")
             .build(),
         text(
                 LIST_INCIDENTS,
@@ -1018,7 +1048,7 @@ public class GenerateElementTemplate {
   }
 
   /**
-   * The hidden inputs that read the fields: the List incidents path, the Find users query and the
+   * The hidden inputs that read the fields: the List incidents path, the Find users request and the
    * request bodies. Empty fields are left out of the body instead of being sent as null.
    *
    * <p>A field that its dropdown hides creates no input mapping, so its name would resolve to a
@@ -1028,6 +1058,12 @@ public class GenerateElementTemplate {
   private static List<Property> derivedProperties() {
     return List.of(
         hidden(LIST_INCIDENTS, "_$path", "operationPath", LIST_INCIDENTS_PATH),
+        // Without an address, incident.io could return all users. A null path fails the task.
+        hidden(
+            FIND_USERS,
+            "_$path",
+            "operationPath",
+            "=if string length(email) > 0 then \"/v2/users\" else null"),
         hidden(FIND_USERS, "_$queryParameters", "queryParameters", "={email: email}"),
         body(
             CREATE_INCIDENT,
@@ -1061,7 +1097,7 @@ public class GenerateElementTemplate {
                     "resource_type: resourceType, url: resourceUrl, title: title, emoji: emoji")
                 + " else if referenceType = \"url\" then"
                 + " {resource_type: resourceType, url: resourceUrl}"
-                + " else {resource_type: resourceType, external_id: externalId}}"),
+                + " else {resource_type: resourceType, external_id: string(externalId)}}"),
         body(
             CREATE_ESCALATION,
             "="
@@ -1182,7 +1218,7 @@ public class GenerateElementTemplate {
             "incident.io drops a request whose key it has already seen, so a retry creates no"
                 + " duplicate. Build the key from a business key that stays the same across"
                 + " retries, such as an order ID. A random value would defeat it.")
-        .placeholder("\"" + prefix + "-\" + orderId")
+        .placeholder("\"" + prefix + "-\" + string(orderId)")
         .constraints(required())
         .build();
   }

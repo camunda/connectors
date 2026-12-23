@@ -34,6 +34,7 @@ import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -315,11 +316,13 @@ class GenerateElementTemplateTest {
               .filter(p -> operationOf(field).equals(operationOf(p)))
               .filter(p -> reads(p, ((ZeebeInput) field.getBinding()).name()))
               .toList();
-      // Every field is used, and by one input only.
-      assertThat(readers).as(field.getId()).hasSize(1);
-      assertThat(properties.indexOf(field))
-          .as(field.getId() + " before " + readers.getFirst().getId())
-          .isLessThan(properties.indexOf(readers.getFirst()));
+      assertThat(readers)
+          .as("inputs that read " + field.getId())
+          .isNotEmpty()
+          .allSatisfy(reader ->
+              assertThat(properties.indexOf(field))
+                  .as(field.getId() + " before " + reader.getId())
+                  .isLessThan(properties.indexOf(reader)));
       checked++;
     }
     assertThat(checked).isGreaterThan(40);
@@ -414,8 +417,7 @@ class GenerateElementTemplateTest {
     // The fields that a dropdown hides are not mapped, so they hold process variables.
     Map<String, Object> variables =
         new HashMap<>(
-            Map.of(
-                "incidentId", "i", "resourceUrl", "https://x", "externalId", "42", "title", "T"));
+            Map.of("incidentId", "i", "resourceUrl", "https://x", "externalId", 42, "title", "T"));
     variables.put("emoji", null);
 
     variables.put("resourceType", "arbitrary_url");
@@ -435,11 +437,41 @@ class GenerateElementTemplateTest {
   }
 
   @Test
-  void getIncidentAcceptsAFeelNumber() {
+  void pathsAcceptIdsAndNumbers() {
     assertThat(evaluatePath("get-incident_$path", Map.of("id", 123)))
         .isEqualTo("/v2/incidents/123");
     assertThat(evaluatePath("get-incident_$path", Map.of("id", "123")))
         .isEqualTo("/v2/incidents/123");
+    assertThat(evaluatePath("update-incident_$path", Map.of("id", "01FDAG4SAP5TYPT98WGR2N7W91")))
+        .isEqualTo("/v2/incidents/01FDAG4SAP5TYPT98WGR2N7W91/actions/edit");
+    assertThat(evaluatePath("get-escalation_$path", Map.of("id", "01FDAG4SAP5TYPT98WGR2N7W91")))
+        .isEqualTo("/v3/escalations/01FDAG4SAP5TYPT98WGR2N7W91");
+  }
+
+  @Test
+  void anIdThatWouldCallAnotherEndpointGivesNoPath() {
+    // A null path makes the URL null, which the REST connector rejects before any request.
+    for (String path :
+        List.of("get-incident_$path", "update-incident_$path", "get-escalation_$path")) {
+      for (String id :
+          Arrays.asList(null, "", "..", "a/b", "../incident_updates?x=", "a#b", "a b")) {
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("id", id);
+        assertThat(evaluatePath(path, variables)).as(path + " with " + id).isNull();
+      }
+    }
+  }
+
+  @Test
+  void findUsersNeedsAnEmailAddress() {
+    Map<String, Object> variables = nulls("find-users");
+    assertThat(evaluatePath("find-users_$path", variables)).isNull();
+    variables.put("email", "");
+    assertThat(evaluatePath("find-users_$path", variables)).isNull();
+    variables.put("email", "ada@example.com");
+    assertThat(evaluatePath("find-users_$path", variables)).isEqualTo("/v2/users");
+    assertThat(evaluate("find-users_$queryParameters", variables))
+        .containsOnly(Map.entry("email", "ada@example.com"));
   }
 
   @Test
@@ -447,10 +479,23 @@ class GenerateElementTemplateTest {
     Map<String, Object> variables = nulls("list-incidents");
     assertThat(evaluatePath("list-incidents_$path", variables))
         .isEqualTo("/v2/incidents?filter_mode=all");
+  }
 
-    variables.put("statusIds", List.of());
-    assertThat(evaluatePath("list-incidents_$path", variables))
-        .isEqualTo("/v2/incidents?filter_mode=all");
+  @Test
+  void aFilterFromALookupThatFoundNothingDoesNotListAllIncidents() {
+    for (String filter : List.of("statusIds", "statusCategories", "severityIds")) {
+      for (List<String> value :
+          List.of(
+              List.<String>of(),
+              Collections.<String>singletonList(null),
+              Arrays.asList("a", null))) {
+        Map<String, Object> variables = nulls("list-incidents");
+        variables.put(filter, value);
+        assertThat(evaluatePath("list-incidents_$path", variables))
+            .as(filter + " " + value)
+            .isNull();
+      }
+    }
   }
 
   @Test
