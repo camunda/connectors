@@ -3225,7 +3225,23 @@
       "condition": {
         "property": "releaseOperationType",
         "oneOf": [
+          "createRelease",
           "updateRelease"
+        ]
+      }
+    },
+    {
+      "group": "input",
+      "type": "Hidden",
+      "value": "=true",
+      "binding": {
+        "type": "zeebe:input",
+        "name": "ignoreNullValues"
+      },
+      "condition": {
+        "property": "issueOperationType",
+        "oneOf": [
+          "createIssue"
         ]
       }
     },

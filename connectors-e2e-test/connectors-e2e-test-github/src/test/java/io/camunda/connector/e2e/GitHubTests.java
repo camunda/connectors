@@ -150,6 +150,67 @@ public class GitHubTests {
   }
 
   @Test
+  void createIssueSendsOnlyFilledFields() {
+    var path = REPO_PATH + "/issues";
+    var template = issueTemplate("createIssue").propertyByBinding("issueTitle", "Bug");
+
+    runPost(template, path);
+
+    verifyPost(path, "{\"title\": \"Bug\"}");
+  }
+
+  @Test
+  void createIssueSendsAllFilledFields() {
+    var path = REPO_PATH + "/issues";
+    var template =
+        issueTemplate("createIssue")
+            .propertyByBinding("issueTitle", "Bug")
+            .propertyByBinding("githubBody", "Details")
+            .propertyByBinding("issueAssignees", "=[\"octocat\"]")
+            .propertyByBinding("issueLabels", "=[\"bug\"]")
+            .propertyByBinding("issueMilestone", "=5");
+
+    runPost(template, path);
+
+    verifyPost(
+        path,
+        """
+        {"title": "Bug", "body": "Details", "assignees": ["octocat"], "labels": ["bug"], "milestone": 5}
+        """);
+  }
+
+  @Test
+  void createReleaseSendsOnlyFilledFields() {
+    var path = REPO_PATH + "/releases";
+    var template =
+        template("releases", "releaseOperationType", "createRelease")
+            .propertyByBinding("tagName", "v1");
+
+    runPost(template, path);
+
+    verifyPost(path, "{\"tag_name\": \"v1\", \"make_latest\": \"true\"}");
+  }
+
+  @Test
+  void createReleaseSendsAllFilledFields() {
+    var path = REPO_PATH + "/releases";
+    var template =
+        template("releases", "releaseOperationType", "createRelease")
+            .propertyByBinding("tagName", "v1")
+            .propertyByBinding("releaseName", "First")
+            .propertyByBinding("githubBody", "Notes")
+            .property("makeLatest", "false");
+
+    runPost(template, path);
+
+    verifyPost(
+        path,
+        """
+        {"tag_name": "v1", "name": "First", "body": "Notes", "make_latest": "false"}
+        """);
+  }
+
+  @Test
   void createIssueCommentMapsTheComment() {
     var path = ISSUE_PATH + "/comments";
     wm.stubFor(
@@ -236,6 +297,19 @@ public class GitHubTests {
         patch(urlEqualTo(path))
             .willReturn(ResponseDefinitionBuilder.okForJson(Map.of("id", COMMENT_ID))));
     return run(template);
+  }
+
+  private ZeebeTest runPost(ElementTemplate template, String path) {
+    wm.stubFor(
+        post(urlEqualTo(path))
+            .willReturn(ResponseDefinitionBuilder.okForJson(Map.of("id", COMMENT_ID))));
+    return run(template);
+  }
+
+  private static void verifyPost(String path, String expectedBody) {
+    wm.verify(
+        postRequestedFor(urlEqualTo(path))
+            .withRequestBody(equalToJson(expectedBody, false, false)));
   }
 
   private static void verifyPatch(String path, String expectedBody) {
