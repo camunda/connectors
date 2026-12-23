@@ -45,7 +45,7 @@
   "updatePaths": [
     {
       "beforeVersion": 17,
-      "changes": "Update operations no longer clear fields that you leave empty. \"Update an issue\" now applies the issue state: it defaults to \"Don't change\", so select \"Open\" or \"Closed\" again if you need it."
+      "changes": "Update operations no longer clear fields that you leave empty. To remove a milestone from an issue, select \"Remove milestone\". \"Update an issue\" now applies the issue state: it defaults to \"Don't change\", so select \"Open\" or \"Closed\" again if you need it."
     }
   ],
   "icon": {
@@ -1924,8 +1924,53 @@
       "condition": {
         "property": "issueOperationType",
         "oneOf": [
-          "createIssue",
+          "createIssue"
+        ]
+      }
+    },
+    {
+      "label": "Remove milestone",
+      "tooltip": "Removes the current milestone from the issue",
+      "id": "removeMilestone",
+      "group": "input",
+      "type": "Boolean",
+      "feel": "static",
+      "value": false,
+      "binding": {
+        "type": "zeebe:input",
+        "name": "removeMilestone"
+      },
+      "condition": {
+        "property": "issueOperationType",
+        "oneOf": [
           "updateIssue"
+        ]
+      }
+    },
+    {
+      "label": "Milestone",
+      "tooltip": "The number of the milestone to associate this issue with. Leave empty to keep the current milestone.",
+      "group": "input",
+      "type": "String",
+      "feel": "optional",
+      "value": "",
+      "binding": {
+        "type": "zeebe:input",
+        "name": "issueMilestone"
+      },
+      "optional": true,
+      "condition": {
+        "allMatch": [
+          {
+            "property": "issueOperationType",
+            "oneOf": [
+              "updateIssue"
+            ]
+          },
+          {
+            "property": "removeMilestone",
+            "equals": false
+          }
         ]
       }
     },
@@ -2993,7 +3038,7 @@
     {
       "group": "input",
       "type": "Hidden",
-      "value": "={\"title\": if issueTitle = null then null else issueTitle, \"body\":if githubBody = null then null else githubBody,\"assignees\":if issueAssignees = null then null else issueAssignees,\"milestone\":if issueMilestone = null then null else issueMilestone,\"labels\":if issueLabels = null then null else issueLabels, \"state\": if newIssueState = \"open\" or newIssueState = \"closed\" then newIssueState else null, \"state_reason\": if newIssueState = \"closed\" then newIssueStateReason else null}",
+      "value": "=context merge(if issueTitle != null then {\"title\": issueTitle} else {}, if githubBody != null then {\"body\": githubBody} else {}, if issueAssignees != null then {\"assignees\": issueAssignees} else {}, if removeMilestone = true then {\"milestone\": null} else if issueMilestone != null then {\"milestone\": issueMilestone} else {}, if issueLabels != null then {\"labels\": issueLabels} else {}, if newIssueState = \"open\" then {\"state\": \"open\"} else if newIssueState = \"closed\" then {\"state\": \"closed\", \"state_reason\": newIssueStateReason} else {})",
       "binding": {
         "type": "zeebe:input",
         "name": "body"
@@ -3168,21 +3213,6 @@
         ]
       },
       "optional": true
-    },
-    {
-      "group": "input",
-      "type": "Hidden",
-      "value": "=true",
-      "binding": {
-        "type": "zeebe:input",
-        "name": "ignoreNullValues"
-      },
-      "condition": {
-        "property": "issueOperationType",
-        "oneOf": [
-          "updateIssue"
-        ]
-      }
     },
     {
       "group": "input",

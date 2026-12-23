@@ -87,6 +87,44 @@ public class GitHubTests {
   }
 
   @Test
+  void updateIssueSetsMilestone() {
+    var template =
+        issueTemplate("updateIssue")
+            .propertyByBinding("issueNumber", "=42")
+            .propertyByBinding("issueMilestone", "=5");
+
+    runPatch(template, ISSUE_PATH);
+
+    verifyPatch(ISSUE_PATH, "{\"milestone\": 5}");
+  }
+
+  @Test
+  void updateIssueRemovesMilestone() {
+    var template =
+        issueTemplate("updateIssue")
+            .propertyByBinding("issueNumber", "=42")
+            .property("removeMilestone", "=true");
+
+    runPatch(template, ISSUE_PATH);
+
+    verifyPatch(ISSUE_PATH, "{\"milestone\": null}");
+  }
+
+  @Test
+  void updateIssueClearsFieldsSetToEmptyValues() {
+    var template =
+        issueTemplate("updateIssue")
+            .propertyByBinding("issueNumber", "=42")
+            .propertyByBinding("githubBody", "=\"\"")
+            .propertyByBinding("issueAssignees", "=[]")
+            .propertyByBinding("issueLabels", "=[]");
+
+    runPatch(template, ISSUE_PATH);
+
+    verifyPatch(ISSUE_PATH, "{\"body\": \"\", \"assignees\": [], \"labels\": []}");
+  }
+
+  @Test
   void updateIssueClosesWithReason() {
     var template =
         issueTemplate("updateIssue")
