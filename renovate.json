@@ -166,6 +166,27 @@
       "allowedVersions": "!/^1\\.58\\.0$/"
     },
     {
+      "description": "Stay on reactor-core 3.8.x on stable/8.8 while Spring Boot remains on 3.5.x (Micrometer 1.15.x). Paired with reactor-netty 1.3.x below.",
+      "matchBaseBranches": [
+        "stable/8.8"
+      ],
+      "matchPackageNames": [
+        "io.projectreactor:reactor-core"
+      ],
+      "allowedVersions": "< 3.9.0"
+    },
+    {
+      "description": "Stay on reactor-netty 1.3.x on stable/8.8 while Spring Boot remains on 3.5.x (Micrometer 1.15.x). reactor-netty 1.4.0 calls DefaultMeterObservationHandler.builder(MeterRegistry), which throws NoSuchMethodError on Micrometer 1.15 and stalls Azure Cosmos DB jobs (#11630).",
+      "matchBaseBranches": [
+        "stable/8.8"
+      ],
+      "matchPackageNames": [
+        "io.projectreactor.netty:reactor-netty-core",
+        "io.projectreactor.netty:reactor-netty-http"
+      ],
+      "allowedVersions": "< 1.4.0"
+    },
+    {
       "description": "Disable minor/major updates for maven-surefire-plugin — 3.6.0 breaks the build in two ways. First, it removed the `hourly` RunOrder configured in parent/pom.xml, so every module fails at surefire:test before a single test runs. Second, once a supported runOrder is set, Byte Buddy can no longer self-attach its agent inside the forked JVM (\"Could not self-attach to current VM using external process\"), so System Stubs' EnvironmentVariableMocker and Mockito's inline MockMaker both fail to initialise — 390 errors in connector-runtime-core alone. Upgrading needs a real migration: a supported runOrder plus an explicit -javaagent (or surefire classloader settings) so the agent no longer relies on self-attach. Patch updates on the 3.5.x line are unaffected.",
       "matchUpdateTypes": [
         "major",
