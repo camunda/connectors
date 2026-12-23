@@ -71,10 +71,11 @@ public class DefaultIntrinsicFunctionExecutor implements IntrinsicFunctionExecut
   private static final int MAX_CHAIN_DEPTH = 10;
 
   /**
-   * Describes a failure by the types in its cause chain and, where there is one, the HTTP status.
-   * Exception text is deliberately left out: it can quote a redirect target, a server response or a
-   * document field, none of which the secret redaction applied to the reported message knows about.
-   * The text stays available in the cause chain.
+   * Describes a failure by the types in its cause chain and, where there is one, the HTTP status of
+   * a client response or the numeric error code of a connector exception, which is not necessarily
+   * an HTTP status. Exception text is deliberately left out: it can quote a redirect target, a
+   * server response or a document field, none of which the secret redaction applied to the reported
+   * message knows about. The text stays available in the cause chain.
    */
   private static String describe(Throwable failure) {
     final StringBuilder description = new StringBuilder();
@@ -92,7 +93,7 @@ public class DefaultIntrinsicFunctionExecutor implements IntrinsicFunctionExecut
           && connector.getCause() == null
           && connector.getErrorCode() != null
           && connector.getErrorCode().matches("\\d{3}")) {
-        description.append(" (HTTP ").append(connector.getErrorCode()).append(')');
+        description.append(" (error code ").append(connector.getErrorCode()).append(')');
       }
       current = current.getCause() == current ? null : current.getCause();
     }

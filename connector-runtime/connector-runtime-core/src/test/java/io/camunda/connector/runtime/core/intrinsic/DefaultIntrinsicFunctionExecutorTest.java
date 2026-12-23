@@ -140,7 +140,8 @@ class DefaultIntrinsicFunctionExecutorTest {
 
     assertThatThrownBy(() ->
             executor.execute("base64", new IntrinsicFunctionParams.Positional(List.of(reference))))
-        .hasMessageContaining("(HTTP 302)")
+        .hasMessageContaining("(error code 302)")
+        .hasMessageNotContaining("HTTP 302")
         .hasMessageNotContaining("abc123");
   }
 }
