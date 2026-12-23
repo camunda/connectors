@@ -164,15 +164,18 @@ limitations under the License.</license.inlineheader>
          Ref: https://nvd.nist.gov/vuln/detail/CVE-2026-113602 -->
     <version.json-smart>2.6.1</version.json-smart>
     <!-- CVE-2026-47857: reactor-core transitive override — remove once spring-boot-dependencies
-         ships a reactor-bom with reactor-core >= 3.8.7
+         ships a reactor-bom with reactor-core >= 3.8.7. Stay on 3.8.x while on Spring Boot 3.5 /
+         Micrometer 1.15 (paired with reactor-netty 1.3.x below).
          Ref: https://spring.io/security/cve-2026-47857/ -->
-    <version.reactor-core>3.9.0</version.reactor-core>
+    <version.reactor-core>3.8.9</version.reactor-core>
     <!-- CVE-2026-47874: reactor-netty transitive override — remove once spring-boot-dependencies
          ships a reactor-bom with reactor-netty >= 1.3.7. The 1.2.x line fix (1.2.19) is
-         Enterprise-only and not published to Maven Central, so 1.3.7 is the only reachable fix.
-         1.3.7 is also the reactor-netty that reactor-bom pairs with reactor-core 3.8.7 above.
+         Enterprise-only and not published to Maven Central, so 1.3.x is the only reachable fix.
+         Stay on 1.3.x while on Spring Boot 3.5 / Micrometer 1.15: reactor-netty 1.4.0 calls
+         DefaultMeterObservationHandler.builder(MeterRegistry), which does not exist in
+         Micrometer 1.15.
          Ref: https://spring.io/security/cve-2026-47874/ -->
-    <version.reactor-netty>1.4.0</version.reactor-netty>
+    <version.reactor-netty>1.3.9</version.reactor-netty>
 
     <!-- CVE-2026-132784 / GHSA-h3wp-2gww-26c4: conscrypt-openjdk-uber transitive override (pulled by google-cloud-* client
          libraries) — remove once the Google libraries BOM / google-cloud-* libs ship conscrypt >= 2.10.0
