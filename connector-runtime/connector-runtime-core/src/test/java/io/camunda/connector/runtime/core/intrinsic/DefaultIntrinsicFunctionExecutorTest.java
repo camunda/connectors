@@ -25,7 +25,9 @@ import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.client.api.command.ClientHttpException;
+import io.camunda.client.api.command.MalformedResponseException;
 import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
+import io.camunda.connector.api.error.ConnectorExceptionBuilder;
 import io.camunda.connector.document.jackson.IntrinsicFunctionParams;
 import io.camunda.connector.document.jackson.JacksonModuleDocumentDeserializer;
 import io.camunda.connector.document.jackson.JacksonModuleDocumentDeserializer.DocumentModuleSettings;
@@ -56,7 +58,7 @@ class DefaultIntrinsicFunctionExecutorTest {
   @Test
   void failureOfTheFunctionIsReportedInTheMessageWithTheDocumentIdentified() {
     var reference = createDocumentMock("irrelevant", null, store);
-    doThrow(new ClientHttpException(503, "Service Unavailable"))
+    doThrow(new ClientHttpException(503, "<html>proxy-detail</html>"))
         .when(store)
         .getDocumentContent(any());
 
@@ -64,36 +66,66 @@ class DefaultIntrinsicFunctionExecutorTest {
             executor.execute("base64", new IntrinsicFunctionParams.Positional(List.of(reference))))
         .isInstanceOf(RuntimeException.class)
         .hasMessageContaining("Failed to execute intrinsic function: base64")
-        .hasMessageContaining("Failed to read document content")
-        .hasMessageContaining("Failed with code 503")
+        .hasMessageContaining("ClientHttpException (HTTP 503)")
         .hasMessageContaining(
             "documentId=" + ((CamundaDocumentReference) reference).getDocumentId())
         .hasMessageContaining("storeId=default")
+        .hasMessageNotContaining("proxy-detail")
         .satisfies(e -> {
           // the function's own failure is the cause, not the reflection wrapper around it
           assertThat(e.getCause()).isNotInstanceOf(InvocationTargetException.class);
-          assertThat(e.getCause()).hasMessageContaining("Failed with code 503");
+          assertThat(e.getCause()).hasMessageContaining("proxy-detail");
         });
   }
 
   @Test
-  void aFunctionFailureNamesItsTypeAndMessage() {
+  void aFunctionFailureNamesItsType() {
     assertThatThrownBy(
             () -> executor.execute("base64", new IntrinsicFunctionParams.Positional(List.of(1))))
         .isInstanceOf(RuntimeException.class)
         .hasMessageContaining("Failed to execute intrinsic function: base64")
         .hasMessageContaining("java.lang.IllegalArgumentException")
-        .hasMessageContaining("Unsupported input type");
+        .hasMessageNotContaining("Unsupported input type");
   }
 
   @Test
-  void aUrlInTheFailureIsNotReported() {
+  void theTextOfTheFailureIsNotReported() {
     assertThatThrownBy(() ->
             executor.execute(
                 "test_failWith", new IntrinsicFunctionParams.Positional(List.of("unused"))))
         .isInstanceOf(RuntimeException.class)
-        .hasMessageContaining("redirect to '<url>'")
+        .hasMessageContaining("java.lang.IllegalStateException")
         .hasMessageNotContaining("abc123")
-        .hasMessageNotContaining("files.example.com");
+        .hasMessageNotContaining("X-Signature");
+  }
+
+  @Test
+  void aMalformedResponseStillReportsItsStatus() {
+    var reference = createDocumentMock("irrelevant", null, store);
+    doThrow(new MalformedResponseException(502, "<html>bad gateway</html>", new RuntimeException()))
+        .when(store)
+        .getDocumentContent(any());
+
+    assertThatThrownBy(() ->
+            executor.execute("base64", new IntrinsicFunctionParams.Positional(List.of(reference))))
+        .hasMessageContaining("MalformedResponseException (HTTP 502)")
+        .hasMessageNotContaining("bad gateway");
+  }
+
+  @Test
+  void aRedirectStatusIsReportedWithoutItsTarget() {
+    var reference = createDocumentMock("irrelevant", null, store);
+    doThrow(
+            new ConnectorExceptionBuilder()
+                .errorCode("302")
+                .message("redirect to '/doc?X-Signature=abc123'")
+                .build())
+        .when(store)
+        .getDocumentContent(any());
+
+    assertThatThrownBy(() ->
+            executor.execute("base64", new IntrinsicFunctionParams.Positional(List.of(reference))))
+        .hasMessageContaining("(HTTP 302)")
+        .hasMessageNotContaining("abc123");
   }
 }

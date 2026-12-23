@@ -44,8 +44,7 @@ public class TestFunctionProvider implements IntrinsicFunctionProvider {
 
   @IntrinsicFunction(name = "test_failWith")
   public String failWith(String ignored) {
-    throw new IllegalStateException(
-        "redirect to 'https://files.example.com/doc?X-Signature=abc123'");
+    throw new IllegalStateException("redirect to '/doc?X-Signature=abc123'");
   }
 
   @IntrinsicFunction(name = "test_concat")

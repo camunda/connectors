@@ -17,11 +17,12 @@
 package io.camunda.connector.runtime.core.intrinsic;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.client.api.command.ClientHttpException;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.document.jackson.IntrinsicFunctionExecutor;
 import io.camunda.connector.document.jackson.IntrinsicFunctionParams;
 import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
-import java.util.regex.Pattern;
 
 /**
  * An implementation of {@link IntrinsicFunctionExecutor} that discovers operations via the service
@@ -53,9 +54,9 @@ public class DefaultIntrinsicFunctionExecutor implements IntrinsicFunctionExecut
                   && invocation.getTargetException() != null
               ? invocation.getTargetException()
               : e;
-      // The failure goes into the message, not only the cause chain: only the message is redacted
-      // of secrets and reported with the job failure, so it is the one place an operator can see
-      // why the function failed. The failure comes before the arguments, which can be long.
+      // The failure goes into the message, not only the cause chain: only the message is reported
+      // with the job failure, so it is the one place an operator can see why the function failed.
+      // It comes before the arguments, which can be long.
       throw new RuntimeException(
           "Failed to execute intrinsic function: "
               + functionName
@@ -67,14 +68,31 @@ public class DefaultIntrinsicFunctionExecutor implements IntrinsicFunctionExecut
     }
   }
 
-  // A failure can quote a URL it was redirected to or called, and such a URL may carry a signed
-  // token that redaction of known secret values would not recognise.
-  private static final Pattern URL = Pattern.compile("[a-zA-Z][a-zA-Z0-9+.-]*://[^\\s'\"<>)]+");
+  private static final int MAX_CHAIN_DEPTH = 10;
 
+  /**
+   * Describes a failure by the types in its cause chain and, where there is one, the HTTP status.
+   * Exception text is deliberately left out: it can quote a redirect target, a server response or a
+   * document field, none of which the secret redaction applied to the reported message knows about.
+   * The text stays available in the cause chain.
+   */
   private static String describe(Throwable failure) {
-    final String message = failure.getMessage();
-    return message == null
-        ? failure.getClass().getName()
-        : failure.getClass().getName() + ": " + URL.matcher(message).replaceAll("<url>");
+    final StringBuilder description = new StringBuilder();
+    Throwable current = failure;
+    for (int depth = 0; current != null && depth < MAX_CHAIN_DEPTH; depth++) {
+      if (depth > 0) {
+        description.append(" <- ");
+      }
+      description.append(current.getClass().getName());
+      if (current instanceof ClientHttpException http) {
+        description.append(" (HTTP ").append(http.code()).append(')');
+      } else if (current instanceof ConnectorException connector
+          && connector.getErrorCode() != null
+          && connector.getErrorCode().matches("\\d{3}")) {
+        description.append(" (HTTP ").append(connector.getErrorCode()).append(')');
+      }
+      current = current.getCause() == current ? null : current.getCause();
+    }
+    return description.toString();
   }
 }

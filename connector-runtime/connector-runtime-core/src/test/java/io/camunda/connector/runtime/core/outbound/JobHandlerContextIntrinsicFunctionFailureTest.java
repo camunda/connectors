@@ -89,7 +89,7 @@ class JobHandlerContextIntrinsicFunctionFailureTest {
     assertThatThrownBy(() -> context.bindVariables(Target.class))
         .isInstanceOf(ConnectorInputException.class)
         .hasMessageContaining("Failed to execute intrinsic function: base64")
-        .hasMessageContaining("Failed with code 404")
+        .hasMessageContaining("ClientHttpException (HTTP 404)")
         .hasMessageContaining(
             "documentId=" + ((CamundaDocumentReference) reference).getDocumentId());
   }
