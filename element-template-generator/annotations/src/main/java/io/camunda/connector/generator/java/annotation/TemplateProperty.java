@@ -172,12 +172,12 @@ public @interface TemplateProperty {
   enum BindingType {
     /** Input mapping for User Tasks and outbound Connectors, property for inbound Connectors. */
     DEFAULT,
-    /** Task header whose name is determined by {@link PropertyBinding#key()}. */
+    /** Task header. Requires an explicit, non-blank {@link PropertyBinding#key()}. */
     ZEEBE_TASK_HEADER,
-    /** Hidden marker for a Camunda-managed User Task. */
+    /** Hidden marker for a Camunda-managed User Task. Cannot be optional. */
     ZEEBE_USER_TASK,
     /**
-     * Hidden User Task listener whose job type is supplied by {@link
+     * Hidden User Task listener. Cannot be optional. Supply the job type via {@link
      * TemplateProperty#defaultValue()}.
      */
     ZEEBE_TASK_LISTENER
@@ -191,7 +191,10 @@ public @interface TemplateProperty {
     /** Overrides the binding name derived from the field. Blank uses the field name. */
     String name() default "";
 
-    /** Task header key. Blank uses the binding name, normally the field name. */
+    /**
+     * Required for {@link BindingType#ZEEBE_TASK_HEADER}. The generator uses the non-blank key
+     * unchanged, without adding a nested path or operation variable name.
+     */
     String key() default "";
 
     /**

@@ -183,25 +183,15 @@ public record ElementTemplate(
     } else {
       boolean userTask =
           elementType != null && BpmnType.USER_TASK.getName().equals(elementType.value);
-      var markerCount =
-          properties.stream()
-              .filter(p -> p.binding instanceof PropertyBinding.ZeebeUserTask)
-              .count();
-      var hasListeners =
-          properties.stream().anyMatch(p -> p.binding instanceof PropertyBinding.ZeebeTaskListener);
-      if (!userTask && (markerCount > 0 || hasListeners)) {
-        errors.add("UserTask markers and task listeners require bpmn:UserTask");
-      }
-      if (userTask
-          && properties.stream()
-              .anyMatch(p -> p.binding instanceof PropertyBinding.ZeebeTaskDefinition)) {
-        errors.add("UserTask templates cannot use zeebe:taskDefinition bindings");
-      }
-      if (markerCount > 1) {
-        errors.add("Only one zeebe:userTask marker is allowed");
-      }
-      if (hasListeners && markerCount == 0) {
-        errors.add("Task listeners require an explicit zeebe:userTask marker");
+      validateUserTaskBindings(userTask, properties, errors);
+      if (userTask) {
+        properties =
+            properties.stream()
+                .map(p ->
+                    p instanceof HiddenProperty && p.getFeel() != null
+                        ? p.toBuilder().feel(null).build()
+                        : p)
+                .toList();
       }
       Set<String> propIdOccurrences = new HashSet<>();
       for (var property : properties) {
@@ -227,6 +217,47 @@ public record ElementTemplate(
       configurationTemplates = List.of();
     }
     updatePaths = updatePaths == null ? List.of() : List.copyOf(updatePaths);
+  }
+
+  private static void validateUserTaskBindings(
+      boolean userTask, List<Property> properties, List<String> errors) {
+    int markerCount = 0;
+    boolean hasListeners = false;
+    for (var property : properties) {
+      var binding = property.getBinding();
+      if (binding instanceof PropertyBinding.ZeebeUserTask) {
+        markerCount++;
+      } else if (binding instanceof PropertyBinding.ZeebeTaskListener) {
+        hasListeners = true;
+        var generated = property.getGeneratedValue();
+        if (generated != null && !"uuid".equals(generated.type())) {
+          errors.add("zeebe:taskListener generatedValue type must be uuid");
+        } else if (generated == null
+            && (!(property.getValue() instanceof String jobType) || jobType.isBlank())) {
+          errors.add("zeebe:taskListener requires a job type or generatedValue");
+        }
+      } else {
+        if (userTask && binding instanceof PropertyBinding.ZeebeTaskDefinition) {
+          errors.add("UserTask templates cannot use zeebe:taskDefinition bindings");
+        }
+        continue;
+      }
+      if (!(property instanceof HiddenProperty)) {
+        errors.add(binding.type() + " requires a Hidden property");
+      }
+      if (Boolean.TRUE.equals(property.isOptional())) {
+        errors.add(binding.type() + " does not support optional=true");
+      }
+    }
+    if (!userTask && (markerCount > 0 || hasListeners)) {
+      errors.add("UserTask markers and task listeners require bpmn:UserTask");
+    }
+    if (markerCount > 1) {
+      errors.add("Only one zeebe:userTask marker is allowed");
+    }
+    if (hasListeners && markerCount == 0) {
+      errors.add("Task listeners require an explicit zeebe:userTask marker");
+    }
   }
 
   /**

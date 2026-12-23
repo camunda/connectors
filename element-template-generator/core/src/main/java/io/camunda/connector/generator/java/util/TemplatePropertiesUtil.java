@@ -39,6 +39,7 @@ import io.camunda.connector.generator.dsl.PropertyCondition.IsEmpty;
 import io.camunda.connector.generator.dsl.PropertyCondition.OneOf;
 import io.camunda.connector.generator.dsl.PropertyGroup.PropertyGroupBuilder;
 import io.camunda.connector.generator.java.annotation.*;
+import io.camunda.connector.generator.java.annotation.TemplateProperty.BindingType;
 import io.camunda.connector.generator.java.annotation.TemplateProperty.PropertyType;
 import io.camunda.connector.generator.java.processor.AnnotationProcessor;
 import io.camunda.connector.generator.java.processor.JakartaValidationAnnotationProcessor;
@@ -89,7 +90,6 @@ public class TemplatePropertiesUtil {
       }
     }
 
-    //
     var builders = extractTemplatePropertiesFromType(type, context, excludedSubTypes(annotation));
     // Same per-usage narrowing as the field path: an @Operation parameter can exclude subtypes,
     // so its discriminator description must be retargetable too.
@@ -113,9 +113,6 @@ public class TemplatePropertiesUtil {
    *   <li>Sealed hierarchies are supported by adding an extra Dropdown discriminator property.
    *       {@link TemplateSubType} annotations are used to configure the sealed hierarchies.
    * </ul>
-   *
-   * <p>Note: {@link PropertyBuilder#binding(PropertyBinding)} is not set by this method. The caller
-   * is responsible for setting the binding according to the connector type (inbound or outbound).
    *
    * @param type the type to analyze
    * @return a list of {@link PropertyBuilder} instances
@@ -390,10 +387,6 @@ public class TemplatePropertiesUtil {
 
     for (AnnotationProcessor processor : fieldProcessors) {
       processor.process(declaredProperty, type, propertyBuilder, context);
-    }
-    if (context instanceof TemplateGenerationContext.UserTask
-        && propertyBuilder instanceof HiddenProperty.HiddenPropertyBuilder) {
-      propertyBuilder.feel(null);
     }
     return propertyBuilder;
   }
@@ -839,6 +832,10 @@ public class TemplatePropertiesUtil {
   }
 
   private static boolean isContainerType(Class<?> type, TemplateProperty propertyAnnotation) {
+    // Flattening a property with an explicit binding would discard that binding.
+    if (propertyAnnotation != null && propertyAnnotation.binding().type() != BindingType.DEFAULT) {
+      return false;
+    }
     boolean hasManualTypeOverride =
         propertyAnnotation != null && propertyAnnotation.type() != PropertyType.Unknown;
     // true if object with fields, false if primitive or collection or map or array
@@ -876,11 +873,16 @@ public class TemplatePropertiesUtil {
     }
     return switch (annotationBinding.type()) {
       case DEFAULT -> createBinding(propertyName, context);
-      case ZEEBE_TASK_HEADER ->
-          new ZeebeTaskHeader(
-              annotationBinding.key().isBlank() ? propertyName : annotationBinding.key());
+      case ZEEBE_TASK_HEADER -> createTaskHeader(annotationBinding.key());
       case ZEEBE_USER_TASK -> new ZeebeUserTask();
       case ZEEBE_TASK_LISTENER -> new ZeebeTaskListener(annotationBinding.eventType());
     };
+  }
+
+  static ZeebeTaskHeader createTaskHeader(String key) {
+    if (key.isBlank()) {
+      throw new IllegalArgumentException("ZEEBE_TASK_HEADER requires a non-blank key");
+    }
+    return new ZeebeTaskHeader(key);
   }
 }

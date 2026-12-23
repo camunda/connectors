@@ -295,11 +295,14 @@ public class ElementTemplateGeneratorMojo extends AbstractMojo {
         new GeneratorConfiguration(ConnectorMode.NORMAL, null, null, null, null, features);
     var generator = new ClassBasedTemplateGenerator(classLoader);
     var templates = generator.generate(clazz, generatorConfig);
-    writeElementTemplates(templates, false, config.getFiles());
+    List<ElementTemplate> hybridTemplates = List.of();
     if (config.isGenerateHybridTemplates()) {
       var hybridGeneratorConfig =
           new GeneratorConfiguration(ConnectorMode.HYBRID, null, null, null, null, features);
-      var hybridTemplates = generator.generate(clazz, hybridGeneratorConfig);
+      hybridTemplates = generator.generate(clazz, hybridGeneratorConfig);
+    }
+    writeElementTemplates(templates, false, config.getFiles());
+    if (!hybridTemplates.isEmpty()) {
       writeElementTemplates(hybridTemplates, true, config.getFiles());
     }
     return templates;

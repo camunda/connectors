@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.camunda.connector.api.annotation.Header;
 import io.camunda.connector.api.annotation.Operation;
 import io.camunda.connector.api.annotation.OutboundConnector;
 import io.camunda.connector.api.annotation.Variable;
@@ -2685,5 +2686,66 @@ public class OutboundClassBasedTemplateGeneratorTest extends BaseTest {
       assertThat(discriminator.getDescription())
           .isEqualTo("Choose the mechanism this operation provides.");
     }
+  }
+
+  record HeaderInputs(
+      String title,
+      @TemplateProperty(
+              binding =
+                  @TemplateProperty.PropertyBinding(
+                      type = TemplateProperty.BindingType.ZEEBE_TASK_HEADER,
+                      key = "task-tag"))
+          String tag) {}
+
+  @OutboundConnector(name = "Headers", type = "test:headers")
+  @ElementTemplate(id = "headers", name = "Headers")
+  static class HeaderOperationConnector implements OutboundConnectorProvider {
+    @Operation(id = "op", name = "Op")
+    public Object run(
+        @Variable(name = "input") HeaderInputs inputs,
+        @Header("mode")
+            @TemplateProperty(
+                binding =
+                    @TemplateProperty.PropertyBinding(
+                        type = TemplateProperty.BindingType.ZEEBE_TASK_HEADER,
+                        key = "mode"))
+            String mode) {
+      return null;
+    }
+  }
+
+  @Test
+  void operationPreservesExplicitHeaderKeys() {
+    var template = generator.generate(HeaderOperationConnector.class).getFirst();
+    assertThat(getPropertyById("op:title", template).getBinding())
+        .isEqualTo(new ZeebeInput("input.title"));
+    assertThat(getPropertyById("op:tag", template).getBinding())
+        .isEqualTo(new ZeebeTaskHeader("task-tag"));
+    assertThat(getPropertyById("op:mode", template).getBinding())
+        .isEqualTo(new ZeebeTaskHeader("mode"));
+  }
+
+  @OutboundConnector(name = "Conflicting headers", type = "test:conflict")
+  @ElementTemplate(id = "conflict", name = "Conflicting headers")
+  static class ConflictingHeaderConnector implements OutboundConnectorProvider {
+    @Operation(id = "op", name = "Op")
+    public Object run(
+        @Header("original")
+            @TemplateProperty(
+                binding =
+                    @TemplateProperty.PropertyBinding(
+                        type = TemplateProperty.BindingType.ZEEBE_TASK_HEADER,
+                        key = "custom"))
+            String value) {
+      return null;
+    }
+  }
+
+  @Test
+  void rejectsConflictingOperationHeaderNames() {
+    assertThatThrownBy(() -> generator.generate(ConflictingHeaderConnector.class))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("@Header name 'original'")
+        .hasMessageContaining("@TemplateProperty binding key 'custom'");
   }
 }

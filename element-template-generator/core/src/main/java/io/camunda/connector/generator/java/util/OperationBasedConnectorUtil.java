@@ -143,8 +143,18 @@ public class OperationBasedConnectorUtil {
     }
     TemplateProperty templateProperty = parameter.getAnnotation(TemplateProperty.class);
     String id = concatenateOperationIdAndPropertyId(getOperationId(operation), headerName);
-    var builder =
-        StringProperty.builder().binding(new PropertyBinding.ZeebeTaskHeader(headerName)).id(id);
+    var binding =
+        templateProperty != null
+                && templateProperty.binding().type()
+                    == TemplateProperty.BindingType.ZEEBE_TASK_HEADER
+            ? TemplatePropertiesUtil.createTaskHeader(templateProperty.binding().key())
+            : new PropertyBinding.ZeebeTaskHeader(headerName);
+    if (!headerName.equals(binding.key())) {
+      throw new IllegalArgumentException(
+          "Operation '%s': @Header name '%s' conflicts with @TemplateProperty binding key '%s'"
+              .formatted(getOperationName(operation), headerName, binding.key()));
+    }
+    var builder = StringProperty.builder().binding(binding).id(id);
     if (templateProperty != null) {
       builder
           .id(
@@ -265,17 +275,10 @@ public class OperationBasedConnectorUtil {
 
   private static PropertyBinding mapBinding(PropertyBinding propertyBinding, Variable variable) {
     String variableName = getVariableName(variable);
-    if (!variableName.isBlank()) {
-      if (propertyBinding instanceof PropertyBinding.ZeebeInput(String name)) {
-        return new PropertyBinding.ZeebeInput(concatenateVariablePathWithName(variableName, name));
-      } else if (propertyBinding instanceof PropertyBinding.ZeebeTaskHeader(String key)) {
-        return new PropertyBinding.ZeebeTaskHeader(
-            concatenateVariablePathWithName(variableName, key));
-      } else {
-        return propertyBinding;
-      }
-    } else {
-      return propertyBinding;
+    if (!variableName.isBlank()
+        && propertyBinding instanceof PropertyBinding.ZeebeInput(String name)) {
+      return new PropertyBinding.ZeebeInput(concatenateVariablePathWithName(variableName, name));
     }
+    return propertyBinding;
   }
 }

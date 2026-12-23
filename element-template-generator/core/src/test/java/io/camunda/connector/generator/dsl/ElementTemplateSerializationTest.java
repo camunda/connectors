@@ -42,6 +42,22 @@ public class ElementTemplateSerializationTest {
       new ObjectMapper().registerModule(new ElementTemplateModule());
 
   @Test
+  void hiddenUserTaskPropertiesOmitFeel() {
+    var header =
+        HiddenProperty.builder()
+            .binding(new ZeebeTaskHeader("mode"))
+            .value("manual")
+            .feel(FeelMode.optional)
+            .build();
+    var template =
+        ElementTemplateBuilder.createUserTask().id("task").name("Task").properties(header).build();
+
+    var property = objectMapper.valueToTree(template).at("/properties/0");
+    assertThat(property.path("value").asText()).isEqualTo("manual");
+    assertThat(property.has("feel")).isFalse();
+  }
+
+  @Test
   void compatibilityConstructorOmitsEntriesVisible() {
     var original = ElementTemplateBuilder.createUserTask().id("task").name("Task").build();
     var compatibility =

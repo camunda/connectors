@@ -429,6 +429,64 @@ public class ElementTemplateBuilderTest {
   }
 
   @Test
+  void taskListenerRequiresAJobTypeOrGeneratedValue() {
+    var listener = HiddenProperty.builder().binding(new ZeebeTaskListener("creating"));
+    var task = ElementTemplateBuilder.createUserTask().id("task").name("Task").userTask();
+    assertThatThrownBy(() -> task.properties(listener.build()).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("job type");
+
+    var generated = listener.generatedValue().build();
+    var template =
+        ElementTemplateBuilder.createUserTask()
+            .id("task")
+            .name("Task")
+            .userTask()
+            .properties(generated)
+            .build();
+    assertThat(template.properties()).contains(generated);
+  }
+
+  @Test
+  void rejectsInvalidGeneratedListenerJobType() {
+    var listener = HiddenProperty.builder().binding(new ZeebeTaskListener("creating"));
+    listener.generatedValue = new Property.GeneratedValue("invalid");
+    var task = ElementTemplateBuilder.createUserTask().id("task").name("Task").userTask();
+    assertThatThrownBy(() -> task.properties(listener.build()).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("generatedValue")
+        .hasMessageContaining("uuid");
+  }
+
+  @Test
+  void rejectsOptionalExecutionProperties() {
+    var marker = HiddenProperty.builder().binding(new ZeebeUserTask()).optional(true).build();
+    var listener =
+        HiddenProperty.builder()
+            .binding(new ZeebeTaskListener("creating"))
+            .value("on-create")
+            .optional(true)
+            .build();
+    assertThatThrownBy(() ->
+            ElementTemplateBuilder.createUserTask()
+                .id("task")
+                .name("Task")
+                .properties(marker)
+                .build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("optional");
+    assertThatThrownBy(() ->
+            ElementTemplateBuilder.createUserTask()
+                .id("task")
+                .name("Task")
+                .userTask()
+                .properties(listener)
+                .build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("optional");
+  }
+
+  @Test
   void rejectsDuplicateUserTaskMarkers() {
     var marker = HiddenProperty.builder().binding(new ZeebeUserTask()).build();
     assertThatThrownBy(() ->

@@ -240,12 +240,12 @@ how a property is stored. The `type` attribute accepts these `BindingType` value
 | Type | Meaning |
 | --- | --- |
 | `DEFAULT` | Uses `zeebe:input` for User Tasks and outbound Connectors, or `zeebe:property` for inbound Connectors. |
-| `ZEEBE_TASK_HEADER` | Writes a `zeebe:taskHeader` with the specified key. |
+| `ZEEBE_TASK_HEADER` | Writes a `zeebe:taskHeader`. Requires an explicit, non-blank `key`. |
 | `ZEEBE_USER_TASK` | Marks a User Task as Camunda-managed. Declare one hidden property without a value. Duplicate markers are rejected. |
 | `ZEEBE_TASK_LISTENER` | Binds a lifecycle listener. Declare a hidden property and set `eventType` on the binding and the worker job type in the property's `defaultValue`. |
 
 - Use `name` to override the binding name. By default (`""`), the generator uses the field name, including the path for nested properties.
-- `key` defaults to an empty string. For a task header, a blank key falls back to the binding name, normally the field name.
+- `key` defaults to `""` for bindings that do not use it. For `ZEEBE_TASK_HEADER`, the generator rejects missing or blank keys. It uses the key exactly as supplied, even for nested properties and operation parameters. Neither the field name nor `name` supplies a fallback.
 - `eventType` defaults to an empty string. A task listener requires `creating`, `assigning`, `updating`, `completing` or `canceling`.
 
 ## FeelMode
@@ -660,7 +660,7 @@ the default `connectors`/`Connectors` category is used.
 | Attribute              | Required | Default      | Description                                                                                                                                                       |
 |------------------------|----------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `elementType`          | Yes      | —            | Type the element is transformed into when the template is applied, e.g. `SERVICE_TASK`.                                                                           |
-| `appliesTo`            | No       | `{}`         | Types the template can be applied to. If empty, the generator implementation picks the default.                                                                   |
+| `appliesTo`            | No       | `{}`         | Types the template can be applied to. If empty, the generator implementation picks the default (`TASK` for standalone User Tasks).                                                                   |
 | `templateNameOverride` | No       | `""`         | Overrides the template name for this element type. Default: the class-level name, suffixed with the element type (e.g. `My Connector (Service Task)`) only if the template declares more than one element type.              |
 | `templateIdOverride`   | No       | `""`         | Overrides the template ID for this element type. Default: the class-level ID, suffixed with the element type (e.g. `my-connector:ServiceTask`) only if the template declares more than one element type.                     |
 
@@ -718,7 +718,7 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
     entriesVisible = ElementTemplate.EntriesVisible.FALSE,
     inputDataClass = TaskInputs.class,
     elementTypes = @ElementTemplate.ConnectorElementType(
-        appliesTo = BpmnType.TASK, elementType = BpmnType.USER_TASK))
+        elementType = BpmnType.USER_TASK))
 class JobWorkerTask {}
 
 @ElementTemplate(
@@ -755,7 +755,8 @@ record ManagedExecution(
 The legacy job worker-based template omits the execution marker and listeners. The engine
 uses the implicit job type `io.camunda.zeebe:userTask`. The Camunda-managed template
 declares one hidden marker and can include any subset of the five lifecycle events.
-Each listener's job type is supplied by the template author.
+Each listener requires a nonblank job type in `defaultValue`. Both the marker and
+the listeners must be `Hidden` and cannot use `optional = true`.
 
 Standalone descriptors must target only `USER_TASK`. Hybrid mode, mixed BPMN targets
 and `zeebe:taskDefinition` bindings are unsupported. Declare each input and header

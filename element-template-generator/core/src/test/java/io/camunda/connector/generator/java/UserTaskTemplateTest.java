@@ -82,7 +82,7 @@ class UserTaskTemplateTest extends BaseTest {
       @TemplateProperty(
               group = "options",
               optional = true,
-              binding = @PropertyBinding(type = ZEEBE_TASK_HEADER))
+              binding = @PropertyBinding(type = ZEEBE_TASK_HEADER, key = "tag"))
           String tag) {}
 
   record Execution(
@@ -295,9 +295,122 @@ class UserTaskTemplateTest extends BaseTest {
   @ElementTemplate(
       id = "default",
       name = "Default",
-      elementTypes =
-          @ElementTemplate.ConnectorElementType(appliesTo = TASK, elementType = USER_TASK))
+      elementTypes = @ElementTemplate.ConnectorElementType(elementType = USER_TASK))
   static class MinimalTask {}
+
+  @Test
+  void defaultsToTaskUnlessApplicabilityIsSpecified() {
+    var template = generator.generate(MinimalTask.class).getFirst();
+    assertThat(template.appliesTo()).containsExactly(TASK.getName());
+
+    var target = new ConnectorElementType(Set.of(USER_TASK), USER_TASK, "Custom", "custom");
+    var config =
+        new GeneratorConfiguration(
+            ConnectorMode.NORMAL, null, null, null, Set.of(target), Map.of());
+    var custom = generator.generate(MinimalTask.class, config).getFirst();
+    assertThat(custom.appliesTo()).containsExactly(USER_TASK.getName());
+    assertThat(custom.name()).isEqualTo("Custom");
+    assertThat(custom.id()).isEqualTo("custom");
+  }
+
+  @ElementTemplate(
+      id = "missing-key",
+      name = "Missing key",
+      inputDataClass = MissingHeaderKey.class,
+      elementTypes = @ElementTemplate.ConnectorElementType(elementType = USER_TASK))
+  record MissingHeaderKey(
+      @TemplateProperty(binding = @PropertyBinding(type = ZEEBE_TASK_HEADER, name = "alias"))
+          String tag) {}
+
+  @ElementTemplate(
+      id = "blank-key",
+      name = "Blank key",
+      inputDataClass = BlankHeaderKey.class,
+      elementTypes = @ElementTemplate.ConnectorElementType(elementType = USER_TASK))
+  record BlankHeaderKey(
+      @TemplateProperty(binding = @PropertyBinding(type = ZEEBE_TASK_HEADER, key = "   "))
+          String tag) {}
+
+  @ParameterizedTest
+  @ValueSource(classes = {MissingHeaderKey.class, BlankHeaderKey.class})
+  void rejectsMissingOrBlankTaskHeaderKeys(Class<?> descriptor) {
+    assertThatThrownBy(() -> generator.generate(descriptor))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("ZEEBE_TASK_HEADER")
+        .hasMessageContaining("key");
+  }
+
+  record Tags(
+      @TemplateProperty(binding = @PropertyBinding(type = ZEEBE_TASK_HEADER, key = "task-tag"))
+          String tag,
+      String title) {}
+
+  @ElementTemplate(
+      id = "nested",
+      name = "Nested",
+      inputDataClass = NestedTask.class,
+      elementTypes =
+          @ElementTemplate.ConnectorElementType(appliesTo = USER_TASK, elementType = USER_TASK))
+  record NestedTask(
+      Tags options,
+      @TemplateProperty(binding = @PropertyBinding(type = ZEEBE_TASK_HEADER, key = "metadata"))
+          Tags details) {}
+
+  @Test
+  void nestedHeaderPreservesExplicitKey() {
+    var template = generator.generate(NestedTask.class).getFirst();
+    assertThat(template.appliesTo()).containsExactly(USER_TASK.getName());
+    assertThat(getPropertyById("details", template).getBinding())
+        .isEqualTo(new ZeebeTaskHeader("metadata"));
+    assertThat(getPropertyById("options.tag", template).getBinding())
+        .isEqualTo(new ZeebeTaskHeader("task-tag"));
+    assertThat(getPropertyById("options.title", template).getBinding())
+        .isEqualTo(new ZeebeInput("options.title"));
+  }
+
+  @ElementTemplate(
+      id = "marker",
+      name = "Marker",
+      inputDataClass = TaskWithVisibleMarker.class,
+      elementTypes = @ElementTemplate.ConnectorElementType(elementType = USER_TASK))
+  record TaskWithVisibleMarker(
+      @TemplateProperty(binding = @PropertyBinding(type = ZEEBE_USER_TASK)) String marker) {}
+
+  @ElementTemplate(
+      id = "listener",
+      name = "Listener",
+      inputDataClass = TaskWithVisibleListener.class,
+      elementTypes = @ElementTemplate.ConnectorElementType(elementType = USER_TASK))
+  record TaskWithVisibleListener(
+      @TemplateProperty(
+              type = PropertyType.Hidden,
+              binding = @PropertyBinding(type = ZEEBE_USER_TASK))
+          String marker,
+      @TemplateProperty(
+              defaultValue = "on-create",
+              binding = @PropertyBinding(type = ZEEBE_TASK_LISTENER, eventType = "creating"))
+          String listener) {}
+
+  @ElementTemplate(
+      id = "nested-marker",
+      name = "Nested marker",
+      inputDataClass = TaskWithNestedMarker.class,
+      elementTypes = @ElementTemplate.ConnectorElementType(elementType = USER_TASK))
+  record TaskWithNestedMarker(
+      @TemplateProperty(binding = @PropertyBinding(type = ZEEBE_USER_TASK)) Tags marker) {}
+
+  @ParameterizedTest
+  @ValueSource(
+      classes = {
+        TaskWithVisibleMarker.class,
+        TaskWithVisibleListener.class,
+        TaskWithNestedMarker.class
+      })
+  void rejectsVisibleExecutionProperties(Class<?> descriptor) {
+    assertThatThrownBy(() -> generator.generate(descriptor))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Hidden");
+  }
 
   @ElementTemplate(
       id = "visible",

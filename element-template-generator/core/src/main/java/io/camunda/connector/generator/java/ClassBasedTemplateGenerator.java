@@ -248,8 +248,13 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
                     ElementTemplateBuilder.createUserTask();
               };
           boolean isHybridMode = ConnectorMode.HYBRID.equals(configuration.connectorMode());
-          if (!(context instanceof TemplateGenerationContext.UserTask)) {
+          boolean userTask = context instanceof TemplateGenerationContext.UserTask;
+          if (!userTask) {
             builder.type(context.connectorType(), isHybridMode);
+          }
+          // Keep createUserTask()'s default applicability when the descriptor omits it.
+          if (!userTask || !elementType.appliesTo().isEmpty()) {
+            builder.appliesTo(elementType.appliesTo());
           }
           return builder
               .id(createId(context, template.id(), elementType, isHybridMode))
@@ -258,7 +263,6 @@ public class ClassBasedTemplateGenerator implements ElementTemplateGenerator<Cla
               .entriesVisible(resolveEntriesVisible(template.entriesVisible()))
               .category(
                   new ElementTemplateCategory(template.category().id(), template.category().name()))
-              .appliesTo(elementType.appliesTo())
               .engines(
                   !template.engineVersion().isBlank()
                       ? new Engines(template.engineVersion())
