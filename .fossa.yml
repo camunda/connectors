@@ -56,6 +56,9 @@ targets:
     target: io.camunda.connector:connectors-e2e-test-elevenlabs
   - type: maven
     path: parent/
+    target: io.camunda.connector:connectors-e2e-test-github
+  - type: maven
+    path: parent/
     target: io.camunda.connector:connectors-e2e-test-incident-io
   - type: maven
     path: parent/
