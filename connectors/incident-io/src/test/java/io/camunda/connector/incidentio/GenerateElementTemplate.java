@@ -240,13 +240,16 @@ public class GenerateElementTemplate {
    * means that every other parameter can start with {@code &}, and none is sent when it is empty.
    *
    * <p>{@code flatten([x])} accepts a list and a single value alike. An empty field sets no filter.
-   * A list that is empty or holds null comes from a lookup that found nothing. It makes the path
-   * null, which fails the task, because dropping the filter would return all incidents.
+   * A list that is empty or holds null comes from a lookup that found nothing. It fails the task,
+   * because dropping the filter would return all incidents.
    */
   static final String LIST_INCIDENTS_PATH =
       "=if some f in [statusIds, statusCategories, severityIds] satisfies f != null and"
-          + " (flatten([f]) = [] or list contains(flatten([f]), null)) then null else"
-          + " \"/v2/incidents?filter_mode=all\" + string join(for p in concatenate("
+          + " (flatten([f]) = [] or list contains(flatten([f]), null)) then "
+          + failure(
+              "List incidents: a status, status category or severity filter is an empty list or"
+                  + " contains null. Leave the field empty to not filter by it")
+          + " else \"/v2/incidents?filter_mode=all\" + string join(for p in concatenate("
           + String.join(
               ", ",
               queryPairs("status%5Bone_of%5D", "statusIds"),
@@ -531,13 +534,19 @@ public class GenerateElementTemplate {
         // Replaced by paths that come after the fields they read, see derivedProperties().
         case LIST_INCIDENTS, FIND_USERS -> null;
         case GET_INCIDENT ->
-            property.toBuilder().value(pathWithId("\"/v2/incidents/\" + string(id)")).build();
+            property.toBuilder()
+                .value(pathWithId("\"/v2/incidents/\" + string(id)", "Incident ID"))
+                .build();
         case UPDATE_INCIDENT ->
             property.toBuilder()
-                .value(pathWithId("\"/v2/incidents/\" + string(id) + \"/actions/edit\""))
+                .value(
+                    pathWithId(
+                        "\"/v2/incidents/\" + string(id) + \"/actions/edit\"", "Incident ID"))
                 .build();
         case GET_ESCALATION ->
-            property.toBuilder().value(pathWithId("\"/v3/escalations/\" + string(id)")).build();
+            property.toBuilder()
+                .value(pathWithId("\"/v3/escalations/\" + string(id)", "Escalation ID"))
+                .build();
         default -> property;
       };
     }
@@ -558,13 +567,23 @@ public class GenerateElementTemplate {
   }
 
   /**
-   * The path if the ID is safe to put into it, or null, which fails the task before the request. An
-   * ID from process data that is empty or holds {@code /}, {@code ..} or {@code ?} would call
-   * another endpoint. {@code string(id)} is for incident numbers: text plus a number is null in
-   * FEEL.
+   * The path if the ID is safe to put into it. Otherwise the task fails before the request. An ID
+   * from process data that is empty or holds {@code /}, {@code ..} or {@code ?} would call another
+   * endpoint. {@code string(id)} is for incident numbers: text plus a number is null in FEEL.
    */
-  private static String pathWithId(String path) {
-    return "=if matches(string(id), \"^[A-Za-z0-9_-]+$\") then " + path + " else null";
+  private static String pathWithId(String path, String field) {
+    return "=if matches(string(id), \"^[A-Za-z0-9_-]+$\") then "
+        + path
+        + " else "
+        + failure(field + " is empty or has characters other than letters, digits, _ and -");
+  }
+
+  /**
+   * A FEEL expression that always fails with the message. Zeebe then raises an incident with it on
+   * the task while it applies the input mappings, before it creates a job.
+   */
+  private static String failure(String message) {
+    return "assert(null, false, \"" + message + "\")";
   }
 
   private static String operationOf(Property property) {
@@ -1058,12 +1077,13 @@ public class GenerateElementTemplate {
   private static List<Property> derivedProperties() {
     return List.of(
         hidden(LIST_INCIDENTS, "_$path", "operationPath", LIST_INCIDENTS_PATH),
-        // Without an address, incident.io could return all users. A null path fails the task.
+        // Without an address, incident.io could return all users.
         hidden(
             FIND_USERS,
             "_$path",
             "operationPath",
-            "=if string length(email) > 0 then \"/v2/users\" else null"),
+            "=if string length(email) > 0 then \"/v2/users\" else "
+                + failure("Find users needs an email address")),
         hidden(FIND_USERS, "_$queryParameters", "queryParameters", "={email: email}"),
         body(
             CREATE_INCIDENT,

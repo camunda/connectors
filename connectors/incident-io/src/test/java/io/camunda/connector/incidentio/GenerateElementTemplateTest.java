@@ -449,15 +449,16 @@ class GenerateElementTemplateTest {
   }
 
   @Test
-  void anIdThatWouldCallAnotherEndpointGivesNoPath() {
-    // A null path makes the URL null, which the REST connector rejects before any request.
+  void anIdThatWouldCallAnotherEndpointFailsTheTask() {
     for (String path :
         List.of("get-incident_$path", "update-incident_$path", "get-escalation_$path")) {
       for (String id :
           Arrays.asList(null, "", "..", "a/b", "../incident_updates?x=", "a#b", "a b")) {
         Map<String, Object> variables = new HashMap<>();
         variables.put("id", id);
-        assertThat(evaluatePath(path, variables)).as(path + " with " + id).isNull();
+        assertThat(failureMessage(path, variables))
+            .as(path + " with " + id)
+            .contains("ID is empty or has characters other than letters, digits, _ and -");
       }
     }
   }
@@ -465,9 +466,11 @@ class GenerateElementTemplateTest {
   @Test
   void findUsersNeedsAnEmailAddress() {
     Map<String, Object> variables = nulls("find-users");
-    assertThat(evaluatePath("find-users_$path", variables)).isNull();
+    assertThat(failureMessage("find-users_$path", variables))
+        .contains("Find users needs an email address");
     variables.put("email", "");
-    assertThat(evaluatePath("find-users_$path", variables)).isNull();
+    assertThat(failureMessage("find-users_$path", variables))
+        .contains("Find users needs an email address");
     variables.put("email", "ada@example.com");
     assertThat(evaluatePath("find-users_$path", variables)).isEqualTo("/v2/users");
     assertThat(evaluate("find-users_$queryParameters", variables))
@@ -491,9 +494,9 @@ class GenerateElementTemplateTest {
               Arrays.asList("a", null))) {
         Map<String, Object> variables = nulls("list-incidents");
         variables.put(filter, value);
-        assertThat(evaluatePath("list-incidents_$path", variables))
+        assertThat(failureMessage("list-incidents_$path", variables))
             .as(filter + " " + value)
-            .isNull();
+            .contains("filter is an empty list or contains null");
       }
     }
   }
@@ -607,6 +610,16 @@ class GenerateElementTemplateTest {
     var result = FEEL.evaluateExpression(expression, variables);
     assertThat(result.isSuccess()).as(String.valueOf(result.failure())).isTrue();
     return result.result();
+  }
+
+  /** The message of the FEEL assertion that fails the expression. */
+  private static String failureMessage(String id, Map<String, Object> variables) {
+    String expression = ((String) property(id).getValue()).substring(1); // drop "="
+    var result = FEEL.evaluateExpression(expression, variables);
+    assertThat(result.isSuccess()).as(id + " with " + variables).isFalse();
+    // The engine's message also quotes the expression, so only the part after it counts.
+    String message = result.failure().message();
+    return message.substring(message.lastIndexOf("': ") + 3);
   }
 
   @SuppressWarnings("unchecked")

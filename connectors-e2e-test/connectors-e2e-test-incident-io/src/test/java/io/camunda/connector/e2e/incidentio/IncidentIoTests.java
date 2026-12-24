@@ -446,8 +446,26 @@ class IncidentIoTests {
                 .property("find-users_email", "=responder")
                 .property("retryCount", "0"));
 
-    ZeebeTest.with(camundaClient).deploy(process(tasks)).createInstance().waitForActiveIncidents();
+    ZeebeTest test =
+        ZeebeTest.with(camundaClient)
+            .deploy(process(tasks))
+            .createInstance()
+            .waitForActiveIncidents();
 
+    long processInstanceKey = test.getProcessInstanceEvent().getProcessInstanceKey();
+    assertThat(
+            camundaClient
+                .newIncidentSearchRequest()
+                .filter(f -> f.processInstanceKey(processInstanceKey))
+                .send()
+                .join()
+                .items())
+        .singleElement()
+        .satisfies(
+            incident ->
+                // The end of the message: the start quotes the expression, which has the text too.
+                assertThat(incident.getErrorMessage())
+                    .contains("': Find users needs an email address"));
     assertThat(wm.getAllServeEvents()).isEmpty();
   }
 
