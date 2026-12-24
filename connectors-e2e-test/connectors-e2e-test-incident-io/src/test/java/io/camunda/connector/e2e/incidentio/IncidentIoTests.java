@@ -461,11 +461,10 @@ class IncidentIoTests {
                 .join()
                 .items())
         .singleElement()
-        .satisfies(
-            incident ->
-                // The end of the message: the start quotes the expression, which has the text too.
-                assertThat(incident.getErrorMessage())
-                    .contains("': Find users needs an email address"));
+        .satisfies(incident ->
+            // The end of the message: the start quotes the expression, which has the text too.
+            assertThat(incident.getErrorMessage())
+                .contains("': Find users needs an email address"));
     assertThat(wm.getAllServeEvents()).isEmpty();
   }
 
