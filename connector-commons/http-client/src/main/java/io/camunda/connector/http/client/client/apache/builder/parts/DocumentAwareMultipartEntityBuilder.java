@@ -20,6 +20,7 @@ import static org.apache.hc.core5.http.ContentType.MULTIPART_FORM_DATA;
 
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentMetadata;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,6 +38,11 @@ import org.apache.hc.core5.http.HttpEntity;
  */
 public class DocumentAwareMultipartEntityBuilder {
 
+  private static final ContentType TEXT_PLAIN_UTF8 =
+      ContentType.TEXT_PLAIN.withCharset(StandardCharsets.UTF_8);
+  private static final ContentType MULTIPART_FORM_DATA_WITHOUT_CHARSET =
+      ContentType.create(MULTIPART_FORM_DATA.getMimeType());
+
   private final ContentType contentType;
   private final Map<?, ?> body;
   private final MultipartEntityBuilder builder;
@@ -49,7 +55,12 @@ public class DocumentAwareMultipartEntityBuilder {
 
   public HttpEntity build() {
     builder.setMode(HttpMultipartMode.LEGACY);
-    Optional.ofNullable(contentType.getParameter("boundary")).ifPresent(builder::setBoundary);
+    // Avoid MultipartEntityBuilder's default MULTIPART_FORM_DATA (ISO-8859-1); RFC 7578 defines
+    // only the boundary parameter on multipart/form-data.
+    builder.setContentType(MULTIPART_FORM_DATA_WITHOUT_CHARSET);
+    Optional.ofNullable(contentType.getParameter("boundary"))
+        .filter(boundary -> !boundary.isBlank())
+        .ifPresent(builder::setBoundary);
 
     return createMultiPartEntity(body);
   }
@@ -77,9 +88,7 @@ public class DocumentAwareMultipartEntityBuilder {
         case null -> {}
         default ->
             builder.addTextBody(
-                String.valueOf(entry.getKey()),
-                String.valueOf(entry.getValue()),
-                MULTIPART_FORM_DATA);
+                String.valueOf(entry.getKey()), String.valueOf(entry.getValue()), TEXT_PLAIN_UTF8);
       }
     }
     return builder.build();
@@ -90,7 +99,7 @@ public class DocumentAwareMultipartEntityBuilder {
       if (item instanceof Document document) {
         handleDocumentContent(entry, document);
       } else {
-        builder.addTextBody(String.valueOf(entry.getKey()), String.valueOf(item));
+        builder.addTextBody(String.valueOf(entry.getKey()), String.valueOf(item), TEXT_PLAIN_UTF8);
       }
     }
   }

@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
+import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 
 public class ApacheRequestHeadersBuilder implements ApacheRequestPartBuilder {
@@ -41,22 +42,47 @@ public class ApacheRequestHeadersBuilder implements ApacheRequestPartBuilder {
       builder.addHeader(CONTENT_TYPE, APPLICATION_JSON.getMimeType());
     }
     headers.entrySet().stream()
-        .filter(not(defaultMultipartContentType()))
+        .filter(not(isMultipartContentTypeProvidedByEntity(request)))
         .forEach(e -> builder.addHeader(e.getKey(), e.getValue()));
   }
 
   /**
-   * Used to filter out the content type header if it is a multipart form data content type.
-   * Otherwise, the {@link ClassicRequestBuilder} won't be able to set the boundary and will use the
-   * existing header.
+   * Filters out a multipart/form-data Content-Type header when the entity should supply it instead.
    *
-   * <p>We should allow for custom boundary to be set in the content type header though.
+   * <p>Without a boundary, keeping the caller's header prevents Apache HttpClient from adding the
+   * generated boundary. For map bodies handled by {@link DocumentAwareMultipartEntityBuilder}, we
+   * also defer to the entity when the caller's header declares a charset so the wire header stays
+   * consistent with the UTF-8 multipart body while preserving any custom boundary.
    */
-  private Predicate<Map.Entry<String, String>> defaultMultipartContentType() {
-    return e ->
-        e.getKey().equalsIgnoreCase(CONTENT_TYPE)
-            && e.getValue().contains(MULTIPART_FORM_DATA.getMimeType())
-            && !e.getValue().contains("boundary");
+  private Predicate<Map.Entry<String, String>> isMultipartContentTypeProvidedByEntity(
+      HttpClientRequest request) {
+    boolean hasMapMultipartBody =
+        request.getMethod().supportsBody
+            && request.hasBody()
+            && request.getBody() instanceof Map<?, ?>;
+    return e -> {
+      if (e.getKey() == null
+          || !e.getKey().equalsIgnoreCase(CONTENT_TYPE)
+          || e.getValue() == null) {
+        return false;
+      }
+      ContentType parsed;
+      try {
+        parsed = ContentType.parse(e.getValue());
+      } catch (IllegalArgumentException ex) {
+        return false;
+      }
+      if (parsed == null
+          || !parsed.getMimeType().equalsIgnoreCase(MULTIPART_FORM_DATA.getMimeType())) {
+        return false;
+      }
+      String boundary = parsed.getParameter("boundary");
+      boolean hasBoundary = boundary != null && !boundary.isBlank();
+      if (hasMapMultipartBody) {
+        return !hasBoundary || parsed.getCharset() != null;
+      }
+      return !hasBoundary;
+    };
   }
 
   /** Remove the content type header if it is {@code null}. */

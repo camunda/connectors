@@ -30,6 +30,7 @@ import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import com.github.tomakehurst.wiremock.matching.MultipartValuePatternBuilder;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.http.client.HttpClientObjectMapperSupplier;
@@ -47,7 +48,9 @@ import io.camunda.connector.http.client.model.auth.OAuthAuthentication;
 import io.camunda.connector.http.client.model.auth.OAuthRefreshTokenAuthentication;
 import io.camunda.connector.test.utils.DockerImages;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -796,6 +799,82 @@ public class CustomApacheHttpClientTest {
                       .withName("key2")
                       .withBody(equalTo("value2"))
                       .build()));
+    }
+
+    @Test
+    public void shouldSendUtf8AndOmitConflictingCharset_whenPostBodyMultiPartWithCustomBoundary(
+        WireMockRuntimeInfo wmRuntimeInfo) {
+      stubFor(post("/multipart-custom-boundary").willReturn(created()));
+
+      String value = "Grüße 日本";
+      Map<String, Object> body = new LinkedHashMap<>();
+      body.put("language_code", value);
+      body.put("keyterms", List.of(value, "مرحبا 😀"));
+
+      HttpClientRequest request = new HttpClientRequest();
+      request.setMethod(HttpMethod.POST);
+      request.setHeaders(
+          Map.of(
+              HttpHeaders.CONTENT_TYPE,
+              "multipart/form-data; charset=ISO-8859-1; boundary=MyCustomBoundary"));
+      request.setBody(body);
+      request.setUrl(wmRuntimeInfo.getHttpBaseUrl() + "/multipart-custom-boundary");
+
+      var result = httpClient.execute(request, ResponseMappers.asVoid());
+      assertThat(result.status()).isEqualTo(201);
+
+      List<LoggedRequest> requests =
+          findAll(postRequestedFor(urlEqualTo("/multipart-custom-boundary")));
+      assertThat(requests).hasSize(1);
+      LoggedRequest received = requests.getFirst();
+
+      ContentType actualContentType =
+          ContentType.parse(received.getHeader(HttpHeaders.CONTENT_TYPE));
+      assertThat(actualContentType.getMimeType())
+          .isEqualTo(ContentType.MULTIPART_FORM_DATA.getMimeType());
+      assertThat(actualContentType.getParameter("boundary")).isEqualTo("MyCustomBoundary");
+      assertThat(actualContentType.getCharset()).isNull();
+
+      assertThat(received.getBody())
+          .startsWith("--MyCustomBoundary\r\n".getBytes(StandardCharsets.US_ASCII))
+          .endsWith("\r\n--MyCustomBoundary--\r\n".getBytes(StandardCharsets.US_ASCII));
+      assertThat(received.getPart("language_code").getBody().asBytes())
+          .isEqualTo(value.getBytes(StandardCharsets.UTF_8));
+      assertThat(received.getParts())
+          .filteredOn(part -> "keyterms".equals(part.getName()))
+          .extracting(part -> part.getBody().asBytes())
+          .containsExactly(
+              value.getBytes(StandardCharsets.UTF_8), "مرحبا 😀".getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void shouldGenerateBoundaryAndSendUtf8_whenPostBodyMultiPartWithMixedCaseContentType(
+        WireMockRuntimeInfo wmRuntimeInfo) {
+      stubFor(post("/multipart-mixed-case").willReturn(created()));
+
+      String value = "Grüße 日本";
+      HttpClientRequest request = new HttpClientRequest();
+      request.setMethod(HttpMethod.POST);
+      request.setHeaders(Map.of("Content-Type", "MULTIPART/FORM-DATA"));
+      request.setBody(Map.of("language_code", value));
+      request.setUrl(wmRuntimeInfo.getHttpBaseUrl() + "/multipart-mixed-case");
+
+      var result = httpClient.execute(request, ResponseMappers.asVoid());
+      assertThat(result.status()).isEqualTo(201);
+
+      List<LoggedRequest> requests = findAll(postRequestedFor(urlEqualTo("/multipart-mixed-case")));
+      assertThat(requests).hasSize(1);
+      LoggedRequest received = requests.getFirst();
+
+      ContentType actualContentType =
+          ContentType.parse(received.getHeader(HttpHeaders.CONTENT_TYPE));
+      String boundary = actualContentType.getParameter("boundary");
+      assertThat(actualContentType.getMimeType())
+          .isEqualTo(ContentType.MULTIPART_FORM_DATA.getMimeType());
+      assertThat(boundary).isNotBlank();
+      assertThat(actualContentType.getCharset()).isNull();
+      assertThat(received.getPart("language_code").getBody().asBytes())
+          .isEqualTo(value.getBytes(StandardCharsets.UTF_8));
     }
 
     @Test
