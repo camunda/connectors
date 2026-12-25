@@ -8,55 +8,63 @@ package io.camunda.connector.managedscript.gcp;
 
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.IdTokenProvider;
+import com.google.auth.oauth2.ServiceAccountCredentials;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
-import io.camunda.connector.managedscript.api.ManagedCodeSettings;
-import java.io.IOException;
+import io.camunda.connector.managedscript.api.CloudProviderFactory;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
-import org.springframework.core.env.Environment;
 
-/**
- * Registers the {@code gcp} provider when managed code is enabled with it. The module is not in the
- * default bundle: a distribution that offers managed scripts on GCP adds it to the classpath.
- */
 @AutoConfiguration(beforeName = "io.camunda.connector.managedscript.ManagedCodeAutoConfiguration")
 @ConditionalOnBooleanProperty("camunda.connector.managed-code.enabled")
-@ConditionalOnProperty(
-    prefix = "camunda.connector.managed-code",
-    name = "provider",
-    havingValue = GcpCloudRunManagedCodeProvider.NAME)
-@EnableConfigurationProperties(GcpManagedCodeProperties.class)
 public class GcpManagedCodeAutoConfiguration {
 
-  @Bean
-  GcpCloudRunManagedCodeProvider gcpCloudRunManagedCodeProvider(
-      Environment environment,
-      GcpManagedCodeProperties gcp,
-      ObjectProvider<GcpClients.ApplicationDefault> applicationDefault)
-      throws IOException {
-    // Bound here, not taken from the connector, which this module does not depend on.
-    final var shared =
-        Binder.get(environment).bindOrCreate(ManagedCodeSettings.PREFIX, ManagedCodeSettings.class);
-    // Before the credentials are loaded, so that a timeout too long fails startup by itself.
-    GcpCloudRunManagedCodeProvider.functionTimeoutSeconds(shared.executionTimeout());
-    final var credentials =
-        GcpClients.deployer(
-            applicationDefault
-                .getIfAvailable(() -> GoogleCredentials::getApplicationDefault)
-                .load(),
-            gcp.deployerServiceAccount());
-    return new GcpCloudRunManagedCodeProvider(
-        GcpClients.functions(credentials),
-        GcpClients.http(),
-        (IdTokenProvider) credentials,
-        ConnectorsObjectMapperSupplier.getCopy(),
-        shared.deploymentNamePrefix(),
-        gcp,
-        shared.executionTimeout());
+  @Bean("managedScript.gcp")
+  CloudProviderFactory gcpCloudRunProviderFactory(
+      ObjectProvider<GcpClients.ApplicationDefault> applicationDefault) {
+    return (shared, region, config) -> {
+      final var gcp =
+          new GcpManagedCodeProperties(
+              config.projectId(),
+              region,
+              config.functionServiceAccount(),
+              config.buildServiceAccount(),
+              config.deployerServiceAccount(),
+              config.memoryMb(),
+              config.maxInstanceCount());
+      GcpCloudRunManagedCodeProvider.functionTimeoutSeconds(shared.executionTimeout());
+      final var credentials =
+          switch (config.authentication()) {
+            case "gcpDefault" ->
+                GcpClients.deployer(
+                    applicationDefault
+                        .getIfAvailable(() -> GoogleCredentials::getApplicationDefault)
+                        .load(),
+                    gcp.deployerServiceAccount());
+            case "gcpKey" -> {
+              final var key =
+                  ServiceAccountCredentials.fromStream(
+                      new ByteArrayInputStream(
+                          config.serviceAccountKey().getBytes(StandardCharsets.UTF_8)));
+              if (!"https://oauth2.googleapis.com/token".equals(key.getTokenServerUri().toString())
+                  || !"googleapis.com".equals(key.getUniverseDomain())) {
+                throw new IllegalArgumentException("Use a standard Google service account key");
+              }
+              yield GcpClients.deployer(key, null);
+            }
+            default -> throw new IllegalArgumentException("Unsupported GCP authentication");
+          };
+      return new GcpCloudRunManagedCodeProvider(
+          GcpClients.functions(credentials),
+          GcpClients.http(),
+          (IdTokenProvider) credentials,
+          ConnectorsObjectMapperSupplier.getCopy(),
+          shared.deploymentNamePrefix(),
+          gcp,
+          shared.executionTimeout());
+    };
   }
 }

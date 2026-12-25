@@ -6,15 +6,15 @@
  */
 package io.camunda.connector.managedscript.aws;
 
+import static io.camunda.connector.managedscript.api.CloudProviderFactory.DEFAULT_LOG_RETENTION_DAYS;
+import static io.camunda.connector.managedscript.api.CloudProviderFactory.DEFAULT_MEMORY_MB;
+
 import java.util.Set;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Settings of the {@code aws} managed-code provider. The prefix of the executor names and the
- * execution timeout are the shared ones of {@code camunda.connector.managed-code}. Credentials come
- * from the default chain of the AWS SDK only.
+ * Deployment settings of one AWS execution environment.
  *
- * @param region region of the executors; the SDK's default region chain when absent
+ * @param region region of the executors
  * @param executionRoleArn role the executors run with; it must grant nothing but writing to their
  *     log groups, since the script of a call can read the memory of the wrapper
  * @param memoryMb memory of an executor, in MB (default 512)
@@ -25,7 +25,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *     shared by every function of it, which must keep 100 unreserved. Unset, no concurrency is
  *     reserved, and a reservation made earlier is removed
  */
-@ConfigurationProperties(prefix = "camunda.connector.managed-code.aws")
 public record AwsManagedCodeProperties(
     String region,
     String executionRoleArn,
@@ -33,10 +32,8 @@ public record AwsManagedCodeProperties(
     Integer logRetentionDays,
     Integer reservedConcurrency) {
 
-  private static final int DEFAULT_MEMORY_MB = 512;
   private static final int MIN_MEMORY_MB = 128;
   private static final int MAX_MEMORY_MB = 10_240;
-  private static final int DEFAULT_LOG_RETENTION_DAYS = 30;
 
   /** The values {@code PutRetentionPolicy} accepts. */
   private static final Set<Integer> LOG_RETENTION_DAYS =
