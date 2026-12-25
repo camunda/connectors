@@ -6,9 +6,15 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.document;
 
+import org.jspecify.annotations.Nullable;
+
 public class DocumentConversionException extends RuntimeException {
 
   public DocumentConversionException(String message) {
     super(message);
+  }
+
+  public DocumentConversionException(String message, @Nullable Throwable cause) {
+    super(message, cause);
   }
 }

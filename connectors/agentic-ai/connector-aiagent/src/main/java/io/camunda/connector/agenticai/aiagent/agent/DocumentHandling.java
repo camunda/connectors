@@ -12,6 +12,7 @@ import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
@@ -25,6 +26,7 @@ import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * How the documents of the agent instance are treated: the content that documents become in the
@@ -121,9 +123,14 @@ public sealed interface DocumentHandling
    * @param agentContext the agent context with the documents of the window registered
    * @param documentFactory the document factory of the job, which restores the documents in the
    *     document store of the physical tenant of the job
+   * @param unreadable the documents whose content the model provider cannot read in this model
+   *     call: a handling that tracks its documents sends a note in place of their content
    */
   ConversationSnapshot forModel(
-      ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory);
+      ConversationSnapshot window,
+      AgentContext agentContext,
+      DocumentFactory documentFactory,
+      Set<AgentDocumentId> unreadable);
 
   /**
    * The history view of the results that arrived in a job that ends in a deferred completion: the

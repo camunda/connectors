@@ -15,6 +15,7 @@ import com.google.genai.JsonSerializable;
 import com.google.genai.types.Blob;
 import com.google.genai.types.FunctionResponse;
 import com.google.genai.types.Part;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnreadableException;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -198,7 +199,8 @@ public class GeminiContentConverter {
           throw new ConnectorException(
               ERROR_CODE_FAILED_MODEL_CALL,
               "Unsupported content type '%s' for document with reference '%s'"
-                  .formatted(contentType, doc.document().reference()));
+                  .formatted(contentType, doc.document().reference()),
+              AgentDocumentUnreadableException.causeFor(doc.document()));
     };
   }
 

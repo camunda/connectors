@@ -19,6 +19,7 @@ import com.anthropic.models.messages.ToolResultBlockParam;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.DocumentMimeTypes;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnreadableException;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -101,7 +102,8 @@ public class AnthropicContentConverter {
           throw new ConnectorException(
               ERROR_CODE_FAILED_MODEL_CALL,
               "Unsupported content type '%s' for document with reference '%s'"
-                  .formatted(contentType, doc.document().reference()));
+                  .formatted(contentType, doc.document().reference()),
+              AgentDocumentUnreadableException.causeFor(doc.document()));
     };
   }
 
