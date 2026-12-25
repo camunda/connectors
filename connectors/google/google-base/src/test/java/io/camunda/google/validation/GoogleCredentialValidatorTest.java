@@ -137,6 +137,19 @@ class GoogleCredentialValidatorTest {
   }
 
   @Test
+  void unsupportedWhenAuthTypeIsApplicationDefaultCredentials() {
+    var adc = new Authentication(AuthenticationType.ADC, null, null, null, null, null);
+    var validator =
+        new GoogleCredentialValidator(authentication -> {
+          throw new AssertionError("the runtime's own identity must not be used");
+        });
+
+    var result = validator.validate(config(adc));
+
+    assertThat(result.status()).isEqualTo(Status.UNSUPPORTED);
+  }
+
+  @Test
   void discoveredByServiceLoader() {
     boolean found =
         ServiceLoader.load(ConfigurationValidator.class).stream()

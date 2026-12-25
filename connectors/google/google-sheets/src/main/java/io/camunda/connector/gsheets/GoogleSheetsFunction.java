@@ -41,7 +41,7 @@ import org.slf4j.LoggerFactory;
       "excel"
     },
     inputDataClass = GoogleSheetsRequest.class,
-    version = 9,
+    version = 10,
     configurations = {GoogleCredentialConfiguration.class},
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "operation", label = "Select operation"),

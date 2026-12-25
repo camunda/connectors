@@ -24,5 +24,10 @@ public enum AuthenticationType {
   @JsonProperty("service_account")
   @Value("service_account")
   @SerializedName("service_account")
-  SERVICE_ACCOUNT
+  SERVICE_ACCOUNT,
+
+  @JsonProperty("adc")
+  @Value("adc")
+  @SerializedName("adc")
+  ADC
 }

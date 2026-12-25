@@ -34,7 +34,7 @@ import org.slf4j.LoggerFactory;
       "document management"
     },
     inputDataClass = GoogleDriveRequest.class,
-    version = 11,
+    version = 12,
     updatePaths =
         @ElementTemplate.UpdatePath(
             beforeVersion = 11,
