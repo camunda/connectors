@@ -83,7 +83,18 @@ stable across requests (prompt caching). For an agent instance
 that does not track its documents the expander is not called: its document handling (`UntrackedDocumentHandling`) hands the snapshot to the model as it is, the messages are left as they
 are and a `Document` in a tool result is serialized as its Camunda reference JSON. No provider receives a document inside a
 tool result, so the content of a document reaches the model only in a user message. The content of a document stays in every request until
-the message that holds its marker leaves the window; there is no removal.
+the message that holds its marker leaves the window, or until its agent document is marked unavailable; there is no other removal.
+
+A marked agent document (`AgentDocument.unavailable`) renders as its handle followed by the text
+`The content of this document is no longer available.`, in a user message and in the derived message after the tool results,
+and the expansion never restores or reads it. A document is marked in the model call of the request handler
+(`BaseAgentRequestHandler`): when the model call fails with an `AgentDocumentUnavailableException` that
+`DocumentRestorer.restoreForModel` makes the document throw when its content read answers 404, also inside the exception of a provider, the
+handler opens the content of the other documents of the snapshot whose content is sent (`UnavailableDocumentProbe.find`) and marks each document that
+answers 404 with `AgentConversation.withDocuments`, which keeps the turns, the system message and the iteration key of the conversation. It expands the
+window again with `DocumentHandling.forModel` and calls the model once more, with no second retry. The turn start, the metrics and the admission of
+the tool calls are not repeated, and the later rounds of the job and the job completion carry the mark in the agent context. An agent
+instance without the `documents` feature never marks a document (see [ADR 029](../../docs/adr/029-unavailable-documents.md)).
 
 The window never announces a document whose message it hides. The agent documents still resolve the handle of such a document,
 so a handle that is still in the model's context, in its own text for example, can be passed to a tool or loaded again.

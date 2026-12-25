@@ -37,16 +37,34 @@ import org.jspecify.annotations.Nullable;
  * @param id the stable id the document is known by
  * @param origin where the document entered the conversation
  * @param reference the document reference
+ * @param unavailable whether reading the content of the document for a model call answered that the
+ *     document is not in its store (404). The agent never reads the content of such a document
+ *     again, and the mark is never removed. It is written to JSON only when it is true, so an agent
+ *     context without it reads as a document that is not marked.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record AgentDocument(
-    AgentDocumentId id, AgentDocumentOrigin origin, CamundaDocumentReferenceModel reference) {
+    AgentDocumentId id,
+    AgentDocumentOrigin origin,
+    CamundaDocumentReferenceModel reference,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean unavailable) {
 
   public AgentDocument {
     Objects.requireNonNull(id, "id must not be null");
     Objects.requireNonNull(origin, "origin must not be null");
     Objects.requireNonNull(reference, "reference must not be null");
+  }
+
+  /** A document that is not marked unavailable. */
+  public AgentDocument(
+      AgentDocumentId id, AgentDocumentOrigin origin, CamundaDocumentReferenceModel reference) {
+    this(id, origin, reference, false);
+  }
+
+  /** This document, marked as unavailable. */
+  public AgentDocument asUnavailable() {
+    return unavailable ? this : new AgentDocument(id, origin, reference, true);
   }
 
   /**

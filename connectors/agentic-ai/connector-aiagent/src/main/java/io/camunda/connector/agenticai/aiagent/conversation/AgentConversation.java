@@ -13,6 +13,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.conversation.ConversationContext;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
@@ -30,7 +31,7 @@ import org.slf4j.LoggerFactory;
  * Immutable domain aggregate representing the agent's full conversation across all turns.
  *
  * <p>Built once per invocation via {@link #rehydrate}, then mutated through copy-on-write methods:
- * {@link #ingest}, {@link #withStoredConversation}.
+ * {@link #ingest}, {@link #withStoredConversation}, {@link #withDocuments}.
  *
  * <p>{@link #currentTurn} is always non-null: it is created as a pending turn at construction time
  * and completed by {@link #ingest}.
@@ -212,6 +213,22 @@ public final class AgentConversation {
     return new AgentConversation(
         configuration,
         updatedCtx,
+        systemMessage,
+        previousTurns,
+        currentTurn,
+        invocationStartIterationKey,
+        precedingConfigurationFingerprint);
+  }
+
+  /**
+   * Returns a new instance whose agent context holds {@code documents} in place of its agent
+   * documents. The turns, the system message and the iteration bookkeeping stay as they are. Call
+   * it while the current turn is pending.
+   */
+  public AgentConversation withDocuments(AgentDocuments documents) {
+    return new AgentConversation(
+        configuration,
+        currentContext.withDocuments(documents),
         systemMessage,
         previousTurns,
         currentTurn,
