@@ -36,7 +36,9 @@ public final class ConnectorNameOverrides {
       Map.of(
           "camunda-message", "Camunda",
           "easy-post", "EasyPost",
-          "email", "Email Emails");
+          "email", "Email Emails",
+          // Descriptions are split at the dot of "incident.io", and "incident" alone is too common.
+          "incident-io", "io");
 
   /** The override connector name for the connector owning {@code templateFile}, if any. */
   public static Optional<String> forFile(Path templateFile) {

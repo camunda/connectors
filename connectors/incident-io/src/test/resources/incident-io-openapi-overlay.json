@@ -1,0 +1,58 @@
+{
+  "overlay": "1.0.0",
+  "info": {
+    "title": "Camunda additions to the incident.io OpenAPI spec",
+    "version": "1.0.0"
+  },
+  "actions": [
+    {
+      "target": "$.paths['/v2/incidents'].post",
+      "description": "The operation IDs become template property IDs, and incident.io's IDs, such as 'Incidents V2#Create', hold spaces, '#' and the API version. This and the following actions replace them.",
+      "update": { "operationId": "create-incident" }
+    },
+    {
+      "target": "$.paths['/v2/incidents/{id}'].get",
+      "update": { "operationId": "get-incident" }
+    },
+    {
+      "target": "$.paths['/v2/incidents'].get",
+      "update": { "operationId": "list-incidents" }
+    },
+    {
+      "target": "$.paths['/v2/incidents/{id}/actions/edit'].post",
+      "update": { "operationId": "update-incident" }
+    },
+    {
+      "target": "$.paths['/v2/incident_updates'].post",
+      "update": { "operationId": "post-incident-update" }
+    },
+    {
+      "target": "$.paths['/v1/incident_attachments'].post",
+      "update": { "operationId": "attach-resource" }
+    },
+    {
+      "target": "$.paths['/v3/escalations'].post",
+      "update": { "operationId": "create-escalation" }
+    },
+    {
+      "target": "$.paths['/v3/escalations/{id}'].get",
+      "update": { "operationId": "get-escalation" }
+    },
+    {
+      "target": "$.paths['/v3/follow_ups'].post",
+      "update": { "operationId": "create-follow-up" }
+    },
+    {
+      "target": "$.paths['/v2/users'].get",
+      "update": { "operationId": "find-users" }
+    },
+    {
+      "target": "$.paths['/v1/severities'].get",
+      "update": { "operationId": "list-severities" }
+    },
+    {
+      "target": "$.paths['/v1/incident_statuses'].get",
+      "update": { "operationId": "list-incident-statuses" }
+    }
+  ]
+}

@@ -29,6 +29,7 @@
     <module>connectors-e2e-test-easy-post</module>
     <module>connectors-e2e-test-elevenlabs</module>
     <module>connectors-e2e-test-github</module>
+    <module>connectors-e2e-test-incident-io</module>
     <module>connectors-e2e-test-mixpanel</module>
     <module>connectors-e2e-test-notion</module>
     <module>connectors-e2e-test-pagerduty</module>
