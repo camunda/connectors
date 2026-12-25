@@ -31,6 +31,7 @@ import io.camunda.connector.generator.api.GeneratorConfiguration;
 import io.camunda.connector.generator.api.GeneratorConfiguration.ConnectorMode;
 import io.camunda.connector.generator.api.GeneratorConfiguration.GenerationFeature;
 import io.camunda.connector.generator.dsl.ElementTemplate;
+import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeUserTask;
 import io.camunda.connector.generator.java.ClassBasedDocsGenerator;
 import io.camunda.connector.generator.java.ClassBasedTemplateGenerator;
 import io.camunda.connector.generator.java.json.ElementTemplateModule;
@@ -155,6 +156,7 @@ public class ElementTemplateGeneratorMojo extends AbstractMojo {
       // ensures that resources and classes from the project are loaded by the classloader
       Thread.currentThread().setContextClassLoader(classLoader);
 
+      List<ConnectorConfig> runtimeConnectors = new ArrayList<>();
       for (ConnectorConfig connector : connectors) {
         getLog().info("Generating element template for " + connector.getConnectorClass());
         for (var file : connector.getFiles()) {
@@ -163,7 +165,11 @@ public class ElementTemplateGeneratorMojo extends AbstractMojo {
                 "File name must end with .json, but was " + file.getTemplateFileName());
           }
         }
-        generateElementTemplates(connector, classLoader);
+        var templates = generateElementTemplates(connector, classLoader);
+        if (connector.isWriteMetaInfFileGeneration()
+            && templates.stream().noneMatch(ElementTemplate::isUserTask)) {
+          runtimeConnectors.add(connector);
+        }
 
         if (!connector.getFiles().stream()
             .filter(fileNameById -> fileNameById.getDocTemplatePath() != null)
@@ -172,7 +178,7 @@ public class ElementTemplateGeneratorMojo extends AbstractMojo {
           generateDocs(connector, classLoader);
         }
       }
-      writeMetaInfFiles();
+      writeMetaInfFiles(runtimeConnectors);
     } catch (ClassNotFoundException e) {
       throw new MojoFailureException("Failed to find connector class: " + e.getMessage(), e);
     } catch (TypeNotPresentException e) {
@@ -187,11 +193,10 @@ public class ElementTemplateGeneratorMojo extends AbstractMojo {
     }
   }
 
-  private void writeMetaInfFiles() throws MojoFailureException {
+  private void writeMetaInfFiles(List<ConnectorConfig> runtimeConnectors)
+      throws MojoFailureException {
     try {
-      List<ConnectorConfig> filteredConnectors =
-          Arrays.stream(connectors).filter(ConnectorConfig::isWriteMetaInfFileGeneration).toList();
-      if (filteredConnectors.isEmpty()) {
+      if (runtimeConnectors.isEmpty()) {
         return;
       }
       Path path = Paths.get(getResourcesDirectory().toURI()).resolve("META-INF/services");
@@ -207,7 +212,7 @@ public class ElementTemplateGeneratorMojo extends AbstractMojo {
               "io.camunda.connector.api.outbound.OutboundConnectorProvider");
 
       ClassLoader projectClassLoader = getProjectClassLoader();
-      for (ConnectorConfig connector : filteredConnectors) {
+      for (ConnectorConfig connector : runtimeConnectors) {
         Class<?> connectorClass =
             Class.forName(connector.getConnectorClass(), false, projectClassLoader);
 
@@ -268,8 +273,8 @@ public class ElementTemplateGeneratorMojo extends AbstractMojo {
         });
   }
 
-  private void generateElementTemplates(ConnectorConfig config, ClassLoader classLoader)
-      throws ClassNotFoundException {
+  private List<ElementTemplate> generateElementTemplates(
+      ConnectorConfig config, ClassLoader classLoader) throws ClassNotFoundException {
     var clazz = classLoader.loadClass(config.getConnectorClass());
     var features =
         config.getFeatures().entrySet().stream()
@@ -291,19 +296,33 @@ public class ElementTemplateGeneratorMojo extends AbstractMojo {
         new GeneratorConfiguration(ConnectorMode.NORMAL, null, null, null, null, features);
     var generator = new ClassBasedTemplateGenerator(classLoader);
     var templates = generator.generate(clazz, generatorConfig);
-    writeElementTemplates(templates, false, config.getFiles());
+    List<ElementTemplate> hybridTemplates = List.of();
     if (config.isGenerateHybridTemplates()) {
       var hybridGeneratorConfig =
           new GeneratorConfiguration(ConnectorMode.HYBRID, null, null, null, null, features);
-      var hybridTemplates = generator.generate(clazz, hybridGeneratorConfig);
+      hybridTemplates = generator.generate(clazz, hybridGeneratorConfig);
+    }
+    writeElementTemplates(templates, false, config.getFiles());
+    if (!hybridTemplates.isEmpty()) {
       writeElementTemplates(hybridTemplates, true, config.getFiles());
     }
+    return templates;
   }
 
   private void writeElementTemplates(
       List<ElementTemplate> templates, boolean hybrid, List<FileNameById> fileNames) {
     List<VersionedElementTemplate> versionedElementTemplates = retrieveBasicElementTemplates();
     for (var template : templates) {
+      if (template.isUserTask()
+          && template.properties().stream()
+              .noneMatch(p -> p.getBinding() instanceof ZeebeUserTask)) {
+        getLog()
+            .warn(
+                "Template '"
+                    + template.id()
+                    + "' has no zeebe:userTask marker, "
+                    + "so it will create a deprecated job worker-based user task");
+      }
       var fileName = determineFileName(template, fileNames, hybrid);
       if (versionHistoryEnabled && !hybrid)
         manageElementTemplatesVersioning(template, versionedElementTemplates, fileName);

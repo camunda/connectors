@@ -21,19 +21,19 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Enables element template generation for a connector */
+/** Enables template generation for a Connector or standalone User Task descriptor. */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
 public @interface ElementTemplate {
 
-  /** Element template ID. Must be unique among the connector templates used in your project. */
+  /** Element template ID. Must be unique among the templates used in your project. */
   String id();
 
-  /** Element template name. Will be displayed in Camunda Modeler as a label for the connector. */
+  /** Element template name. Will be displayed in Camunda Modeler as the template label. */
   String name();
 
   /**
-   * References to the connector input data classes. The element template is generated from the
+   * References to the template input data classes. The element template is generated from the
    * properties of these classes, merged in declaration order. A single class may be supplied
    * without braces ({@code inputDataClass = Foo.class}).
    *
@@ -88,6 +88,12 @@ public @interface ElementTemplate {
 
   /** Semantic version range */
   String engineVersion() default "";
+
+  /**
+   * Controls the root {@code entriesVisible} field. {@link EntriesVisible#DEFAULT} omits it. {@link
+   * EntriesVisible#TRUE} and {@link EntriesVisible#FALSE} emit JSON booleans.
+   */
+  EntriesVisible entriesVisible() default EntriesVisible.DEFAULT;
 
   /**
    * Element template description. Will be displayed along with the connector name in Camunda
@@ -283,5 +289,12 @@ public @interface ElementTemplate {
      * suffixed with the element type short name, e.g. "my-connector:ServiceTask".
      */
     String templateIdOverride() default "";
+  }
+
+  /** Visibility of the default properties panel entries when the template is applied. */
+  enum EntriesVisible {
+    DEFAULT,
+    TRUE,
+    FALSE
   }
 }

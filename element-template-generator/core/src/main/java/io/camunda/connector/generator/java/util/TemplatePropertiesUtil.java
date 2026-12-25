@@ -24,9 +24,13 @@ import io.camunda.connector.api.annotation.Variable;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.generator.dsl.*;
 import io.camunda.connector.generator.dsl.DropdownProperty.DropdownChoice;
+import io.camunda.connector.generator.dsl.HiddenProperty;
 import io.camunda.connector.generator.dsl.PropertyBinding;
 import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeInput;
 import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeProperty;
+import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeTaskHeader;
+import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeTaskListener;
+import io.camunda.connector.generator.dsl.PropertyBinding.ZeebeUserTask;
 import io.camunda.connector.generator.dsl.PropertyCondition;
 import io.camunda.connector.generator.dsl.PropertyCondition.AllMatch;
 import io.camunda.connector.generator.dsl.PropertyCondition.Equals;
@@ -35,6 +39,7 @@ import io.camunda.connector.generator.dsl.PropertyCondition.IsEmpty;
 import io.camunda.connector.generator.dsl.PropertyCondition.OneOf;
 import io.camunda.connector.generator.dsl.PropertyGroup.PropertyGroupBuilder;
 import io.camunda.connector.generator.java.annotation.*;
+import io.camunda.connector.generator.java.annotation.TemplateProperty.BindingType;
 import io.camunda.connector.generator.java.annotation.TemplateProperty.PropertyType;
 import io.camunda.connector.generator.java.processor.AnnotationProcessor;
 import io.camunda.connector.generator.java.processor.JakartaValidationAnnotationProcessor;
@@ -85,7 +90,6 @@ public class TemplatePropertiesUtil {
       }
     }
 
-    //
     var builders = extractTemplatePropertiesFromType(type, context, excludedSubTypes(annotation));
     // Same per-usage narrowing as the field path: an @Operation parameter can exclude subtypes,
     // so its discriminator description must be retargetable too.
@@ -109,9 +113,6 @@ public class TemplatePropertiesUtil {
    *   <li>Sealed hierarchies are supported by adding an extra Dropdown discriminator property.
    *       {@link TemplateSubType} annotations are used to configure the sealed hierarchies.
    * </ul>
-   *
-   * <p>Note: {@link PropertyBuilder#binding(PropertyBinding)} is not set by this method. The caller
-   * is responsible for setting the binding according to the connector type (inbound or outbound).
    *
    * @param type the type to analyze
    * @return a list of {@link PropertyBuilder} instances
@@ -325,6 +326,7 @@ public class TemplatePropertiesUtil {
       if (templatePropertyAnnotation.ignore()) {
         return null;
       }
+      validateBinding(templatePropertyAnnotation, context);
       if (!templatePropertyAnnotation.id().isBlank()) {
         name = templatePropertyAnnotation.id();
       } else {
@@ -376,7 +378,13 @@ public class TemplatePropertiesUtil {
             .tooltip(tooltip)
             .placeholder(placeholder)
             .exampleValue(exampleValue)
-            .binding(createBinding(bindingName, context));
+            .binding(
+                createBinding(
+                    templatePropertyAnnotation == null
+                        ? null
+                        : templatePropertyAnnotation.binding(),
+                    bindingName,
+                    context));
 
     for (AnnotationProcessor processor : fieldProcessors) {
       processor.process(declaredProperty, type, propertyBuilder, context);
@@ -505,7 +513,7 @@ public class TemplatePropertiesUtil {
     } else if (parameterType.isEnum()) {
       type = PropertyType.Dropdown;
       dropdownChoices = createDropdownModelList(parameterType);
-    } else if (isNumberClass(parameterType) && isOutbound(context)) { // TODO: To be removed
+    } else if (isNumberClass(parameterType) && usesInputMappings(context)) { // TODO: To be removed
       type = PropertyType.Number;
     } else {
       type = PropertyType.String;
@@ -612,10 +620,11 @@ public class TemplatePropertiesUtil {
   }
 
   public static boolean isOutbound(TemplateGenerationContext context) {
-    return switch (context) {
-      case TemplateGenerationContext.Inbound unused -> false;
-      case Outbound unused -> true;
-    };
+    return context instanceof Outbound;
+  }
+
+  public static boolean usesInputMappings(TemplateGenerationContext context) {
+    return isOutbound(context) || context instanceof TemplateGenerationContext.UserTask;
   }
 
   /**
@@ -824,6 +833,10 @@ public class TemplatePropertiesUtil {
   }
 
   private static boolean isContainerType(Class<?> type, TemplateProperty propertyAnnotation) {
+    // Flattening a property with an explicit binding would discard that binding.
+    if (propertyAnnotation != null && propertyAnnotation.binding().type() != BindingType.DEFAULT) {
+      return false;
+    }
     boolean hasManualTypeOverride =
         propertyAnnotation != null && propertyAnnotation.type() != PropertyType.Unknown;
     // true if object with fields, false if primitive or collection or map or array
@@ -845,10 +858,52 @@ public class TemplatePropertiesUtil {
   }
 
   static PropertyBinding createBinding(String propertyName, TemplateGenerationContext context) {
-    if (context instanceof Outbound) {
+    if (usesInputMappings(context)) {
       return new ZeebeInput(propertyName);
     } else {
       return new ZeebeProperty(propertyName);
     }
+  }
+
+  static void validateBinding(TemplateProperty annotation, TemplateGenerationContext context) {
+    if (annotation == null) {
+      return;
+    }
+    var binding = annotation.binding().type();
+    if (!supportedBindings(context).contains(binding)) {
+      throw new IllegalArgumentException(
+          "Binding type %s is not supported for %s Connectors."
+              .formatted(binding, context.getClass().getSimpleName()));
+    }
+  }
+
+  private static Set<BindingType> supportedBindings(TemplateGenerationContext context) {
+    return switch (context) {
+      case TemplateGenerationContext.UserTask unused -> EnumSet.allOf(BindingType.class);
+      case Outbound unused -> Set.of(BindingType.DEFAULT);
+      case TemplateGenerationContext.Inbound unused -> Set.of(BindingType.DEFAULT);
+    };
+  }
+
+  private static PropertyBinding createBinding(
+      TemplateProperty.PropertyBinding annotationBinding,
+      String propertyName,
+      TemplateGenerationContext context) {
+    if (annotationBinding == null) {
+      return createBinding(propertyName, context);
+    }
+    return switch (annotationBinding.type()) {
+      case DEFAULT -> createBinding(propertyName, context);
+      case ZEEBE_TASK_HEADER -> createTaskHeader(annotationBinding.key());
+      case ZEEBE_USER_TASK -> new ZeebeUserTask();
+      case ZEEBE_TASK_LISTENER -> new ZeebeTaskListener(annotationBinding.eventType());
+    };
+  }
+
+  private static ZeebeTaskHeader createTaskHeader(String key) {
+    if (key.isBlank()) {
+      throw new IllegalArgumentException("ZEEBE_TASK_HEADER requires a non-blank key");
+    }
+    return new ZeebeTaskHeader(key);
   }
 }

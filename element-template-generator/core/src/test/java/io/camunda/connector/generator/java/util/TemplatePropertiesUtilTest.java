@@ -16,16 +16,48 @@
  */
 package io.camunda.connector.generator.java.util;
 
+import static io.camunda.connector.generator.java.annotation.TemplateProperty.BindingType.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.camunda.connector.generator.dsl.PropertyBinding.ConfigurationTemplateProperty;
 import io.camunda.connector.generator.java.annotation.TemplateProperty;
+import io.camunda.connector.generator.java.annotation.TemplateProperty.PropertyBinding;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class TemplatePropertiesUtilTest {
+
+  record Header(
+      @TemplateProperty(binding = @PropertyBinding(type = ZEEBE_TASK_HEADER, key = "tag"))
+          String tag) {}
+
+  record Marker(
+      @TemplateProperty(binding = @PropertyBinding(type = ZEEBE_USER_TASK)) String marker) {}
+
+  record Listener(
+      @TemplateProperty(
+              binding = @PropertyBinding(type = ZEEBE_TASK_LISTENER, eventType = "creating"))
+          String listener) {}
+
+  @ParameterizedTest
+  @ValueSource(classes = {Header.class, Marker.class, Listener.class})
+  void rejectsUserTaskBindingsOnConnectors(Class<?> input) {
+    for (var context :
+        List.of(
+            new TemplateGenerationContext.Inbound("test", Set.of()),
+            new TemplateGenerationContext.Outbound("test", Set.of()))) {
+      assertThatThrownBy(
+              () -> TemplatePropertiesUtil.extractTemplatePropertiesFromType(input, context))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("ZEEBE_")
+          .hasMessageContaining(context.getClass().getSimpleName());
+    }
+  }
 
   @io.camunda.connector.api.annotation.Configuration(
       id = "io.camunda:test-credential:1",
