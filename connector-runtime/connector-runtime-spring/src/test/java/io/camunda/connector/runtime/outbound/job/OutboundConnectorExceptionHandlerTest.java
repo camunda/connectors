@@ -76,6 +76,8 @@ class OutboundConnectorExceptionHandlerTest {
     when(job.getTenantId()).thenReturn("my-tenant");
     when(job.getBpmnProcessId()).thenReturn("my-process");
     when(job.getPhysicalTenantId()).thenReturn(physicalTenantId);
+    when(job.getProcessInstanceKey()).thenReturn(20L);
+    when(job.getRootProcessInstanceKey()).thenReturn(10L);
     return job;
   }
 
@@ -110,7 +112,7 @@ class OutboundConnectorExceptionHandlerTest {
         List.of());
 
     assertThat(captureSecretContext())
-        .isEqualTo(new SecretContext("my-tenant", "my-process", "engine-1"));
+        .isEqualTo(new SecretContext("my-tenant", "my-process", "engine-1", 20L, 10L));
   }
 
   @Test
@@ -285,7 +287,7 @@ class OutboundConnectorExceptionHandlerTest {
         new RuntimeException("boom"), job, SecretFilter.allowAll(), List.of());
 
     assertThat(captureSecretContext())
-        .isEqualTo(new SecretContext("my-tenant", "my-process", "engine-1"));
+        .isEqualTo(new SecretContext("my-tenant", "my-process", "engine-1", 20L, 10L));
   }
 
   @Test

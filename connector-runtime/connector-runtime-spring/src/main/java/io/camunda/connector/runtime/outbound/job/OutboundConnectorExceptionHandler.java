@@ -23,7 +23,6 @@ import io.camunda.client.api.response.ActivatedJob;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.api.error.ConnectorRetryException;
-import io.camunda.connector.api.secret.SecretContext;
 import io.camunda.connector.api.secret.SecretProvider;
 import io.camunda.connector.runtime.core.error.BpmnError;
 import io.camunda.connector.runtime.core.error.ConnectorError;
@@ -32,6 +31,7 @@ import io.camunda.connector.runtime.core.error.InvalidBackOffDurationException;
 import io.camunda.connector.runtime.core.error.InvalidJobTimeoutException;
 import io.camunda.connector.runtime.core.error.JobError;
 import io.camunda.connector.runtime.core.outbound.ConnectorResult;
+import io.camunda.connector.runtime.core.outbound.JobSecretContext;
 import io.camunda.connector.runtime.core.secret.SecretFailureDiagnostic;
 import io.camunda.connector.runtime.core.secret.SecretFilter;
 import io.camunda.connector.runtime.core.secret.SecretFilter.Secret;
@@ -229,8 +229,7 @@ public class OutboundConnectorExceptionHandler {
       if (legacyNames.isEmpty()) {
         return new MaskingSecrets(List.of(), null);
       }
-      var context =
-          new SecretContext(job.getTenantId(), job.getBpmnProcessId(), job.getPhysicalTenantId());
+      var context = JobSecretContext.of(job);
       var legacyValues = this.secretProvider.fetchAll(legacyNames, context);
       if (legacyValues.size() < legacyNames.size() && !reportsAnUnavailableSecret(jobFailure)) {
         return new MaskingSecrets(
