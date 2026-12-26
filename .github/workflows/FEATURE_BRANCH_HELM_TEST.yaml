@@ -190,7 +190,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Generate GitHub App Token (for dispatch)
         id: github-token
-        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@f8f96d13db0451c586331a2224e5d38344c77aaf # main
+        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@bbb33d6d710c600efd80fe46fee93dc92a7e9bd1 # main
         with:
           github-app-id-vault-key: GITHUB_APP_ID
           github-app-id-vault-path: secret/data/products/qa/ci/github.com/apps/camunda/quality-assurance-ci
