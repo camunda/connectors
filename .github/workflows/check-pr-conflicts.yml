@@ -12,4 +12,4 @@ jobs:
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
     - name: Check all PRs for conflict
-      uses: camunda/infra-global-github-actions/preview-env/conflicts@bbb33d6d710c600efd80fe46fee93dc92a7e9bd1 # main
+      uses: camunda/infra-global-github-actions/preview-env/conflicts@ce6a8782033d11ebeb08bb5e507337ec8d6cd194 # main
