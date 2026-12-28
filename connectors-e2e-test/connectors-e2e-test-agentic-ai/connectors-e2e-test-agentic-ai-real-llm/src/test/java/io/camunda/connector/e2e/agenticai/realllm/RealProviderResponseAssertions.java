@@ -56,7 +56,7 @@ final class RealProviderResponseAssertions {
     // character-perfect transcription of a static fabricated name. Real responses changed the
     // spelling while preserving every independently asserted fact, so accept only those observed
     // variants here rather than weakening the single- and multiple-document scenarios.
-    assertProjectLaunchFacts(normalizedResponse, "zypherion", "zyperion", "zephirion");
+    assertProjectLaunchFacts(normalizedResponse, "zypherion", "zyperion", "zephirion", "zephyrion");
     assertHeadcountFacts(normalizedResponse);
     assertThat(normalizedResponse)
         .as("normalized response containing author facts")

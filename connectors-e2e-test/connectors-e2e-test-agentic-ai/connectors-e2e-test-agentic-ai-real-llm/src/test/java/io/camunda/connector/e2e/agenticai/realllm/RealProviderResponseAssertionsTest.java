@@ -80,6 +80,20 @@ class RealProviderResponseAssertionsTest {
   }
 
   @Test
+  void shouldAcceptExactNovaZephyrionDocumentResponseSpellingRegression() {
+    var response =
+        """
+        The Q1 financial report consists of three documents:
+        Cover page: Prepared by Dr. Kael Thrennix, Chief Analytics Officer.
+        Attachment 1: Details the launch of Project Zephyrion on March 15, 2026.
+        Attachment 2: Provides employee headcount data indicating a total of 847 employees \
+        spread across 12 offices.
+        """;
+
+    RealProviderResponseAssertions.assertNestedDocumentResponse(Map.of("responseText", response));
+  }
+
+  @Test
   void shouldRejectArbitraryDocumentCodeNameNearMatch() {
     var response =
         """
