@@ -1171,7 +1171,11 @@ limitations under the License.</license.inlineheader>
                        whether the parsson override can be removed (see version.parsson). -->
                   <requireProperty>
                     <property>version.langchain4j</property>
-                    <regex>^1\.24\.1$</regex>
+                    <!-- 1.25.0 checked against Maven Central: langchain4j-elasticsearch 1.25.0-beta35 now resolves
+                         elasticsearch-java 9.5.7 (parsson 1.1.9), but langchain4j-opensearch 1.25.0-beta35 still resolves
+                         opensearch-java 2.26.0, which declares parsson 1.1.6 (&lt; 1.1.8), so the override stays.
+                         1.24.1 stays accepted until the langchain4j bump merges. -->
+                    <regex>^1\.(24\.1|25\.0)$</regex>
                     <regexMessage>
     version.langchain4j was changed! Check if the parsson CVE-2026-9563 override can be removed.
     If the new langchain4j-elasticsearch and langchain4j-opensearch versions ship parsson &gt;= 1.1.8, remove the
