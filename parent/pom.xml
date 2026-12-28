@@ -248,7 +248,7 @@ limitations under the License.</license.inlineheader>
 
     <!-- CVE-2026-92877 / GHSA-j929-4rw7-84fh: JAXB RI transitive override (via connector-soap's
          spring-ws-core and Apache Tika) — remove once spring-boot-dependencies manages
-         glassfish-jaxb >= 4.0.10 (4.1.3 ships 4.0.9)
+         glassfish-jaxb >= 4.0.10 (4.1.3 and 4.1.4 ship 4.0.9)
          Ref: https://github.com/advisories/GHSA-j929-4rw7-84fh -->
     <version.glassfish-jaxb>4.0.10</version.glassfish-jaxb>
     <!-- CVE-2026-145564 / GHSA-vxq2-2gjm-4369: classgraph transitive override (via the Kafka
@@ -1261,10 +1261,10 @@ to org.springframework.boot), then remove this enforcer rule.
               <!-- CVE-2026-118259 / GHSA-ccrj-gw8r-854m guard: fails if version.spring-boot is
                    bumped, as a reminder to check whether the opentelemetry-bom override can be removed
                    (see version.opentelemetry). spring-boot-dependencies manages io.opentelemetry via its
-                   own opentelemetry.version property; 4.1.3 ships 1.62.0, short of the 1.67.0 fix. -->
+                   own opentelemetry.version property; 4.1.3 and 4.1.4 ship 1.62.0, short of the 1.67.0 fix. -->
               <requireProperty>
                 <property>version.spring-boot</property>
-                <regex>^4\.1\.3$</regex>
+                <regex>^4\.1\.[34]$</regex>
                 <regexMessage>
 version.spring-boot was changed! Check if the OpenTelemetry CVE-2026-118259 override can be removed.
 If the new spring-boot-dependencies BOM ships io.opentelemetry:opentelemetry-api &gt;= 1.67.0 (confirm with
@@ -1278,7 +1278,7 @@ See: https://github.com/open-telemetry/opentelemetry-java/security/advisories/GH
                    reminder to check whether the glassfish-jaxb override can be removed (see version.glassfish-jaxb). -->
               <requireProperty>
                 <property>version.spring-boot</property>
-                <regex>^4\.1\.3$</regex>
+                <regex>^4\.1\.[34]$</regex>
                 <regexMessage>
 version.spring-boot was changed! Check if the JAXB RI CVE-2026-92877 override can be removed.
 Temporarily remove the three org.glassfish.jaxb dependencyManagement entries (with them in place,
