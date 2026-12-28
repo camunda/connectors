@@ -186,7 +186,7 @@ class DocumentToolCallResultsIT {
             Object.class,
             agent -> {
               logAgentResponse(provider, "nestedStructure", agent);
-              RealProviderResponseAssertions.assertNestedDocumentResponse(agent);
+              RealProviderResponseAssertions.assertNestedDocumentResponse(agent, provider.label());
             });
   }
 

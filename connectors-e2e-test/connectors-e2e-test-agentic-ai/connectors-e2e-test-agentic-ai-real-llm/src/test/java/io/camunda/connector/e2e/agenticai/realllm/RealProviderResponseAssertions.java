@@ -51,16 +51,28 @@ final class RealProviderResponseAssertions {
   private RealProviderResponseAssertions() {}
 
   static void assertNestedDocumentResponse(Object agent) {
+    assertNestedDocumentResponse(agent, "");
+  }
+
+  static void assertNestedDocumentResponse(Object agent, String providerLabel) {
     var normalizedResponse = normalizedResponse(agent);
     // This scenario proves that documents nested at every level were extracted and consumed, not
     // character-perfect transcription of a static fabricated name. Real responses changed the
     // spelling while preserving every independently asserted fact, so accept only those observed
     // variants here rather than weakening the single- and multiple-document scenarios.
-    assertProjectLaunchFacts(normalizedResponse, "zypherion", "zyperion", "zephirion", "zephyrion");
+    var acceptedSpellings =
+        isAmazonNova(providerLabel)
+            ? new String[] {"zypherion", "zyperion", "zephirion", "zephyrion"}
+            : new String[] {"zypherion", "zyperion", "zephirion"};
+    assertProjectLaunchFacts(normalizedResponse, acceptedSpellings);
     assertHeadcountFacts(normalizedResponse);
     assertThat(normalizedResponse)
         .as("normalized response containing author facts")
         .contains("kaelthrennix", "chiefanalyticsofficer");
+  }
+
+  private static boolean isAmazonNova(String providerLabel) {
+    return providerLabel != null && providerLabel.toLowerCase(Locale.ROOT).contains("amazon.nova");
   }
 
   static String normalizeShortAnswer(String text) {

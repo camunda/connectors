@@ -90,7 +90,29 @@ class RealProviderResponseAssertionsTest {
         spread across 12 offices.
         """;
 
-    RealProviderResponseAssertions.assertNestedDocumentResponse(Map.of("responseText", response));
+    RealProviderResponseAssertions.assertNestedDocumentResponse(
+        Map.of("responseText", response), "bedrock-converse-v2/eu.amazon.nova-2-lite-v1:0");
+  }
+
+  @Test
+  void shouldRejectNovaZephyrionSpellingForNonNovaProviders() {
+    var response =
+        """
+        The Q1 financial report consists of three documents:
+        Cover page: Prepared by Dr. Kael Thrennix, Chief Analytics Officer.
+        Attachment 1: Details the launch of Project Zephyrion on March 15, 2026.
+        Attachment 2: Provides employee headcount data indicating a total of 847 employees \
+        spread across 12 offices.
+        """;
+
+    assertThatThrownBy(() ->
+            RealProviderResponseAssertions.assertNestedDocumentResponse(
+                Map.of("responseText", response), "openai-responses-v2/gpt-6.1-sol"))
+        .isInstanceOf(AssertionError.class);
+    assertThatThrownBy(() ->
+            RealProviderResponseAssertions.assertNestedDocumentResponse(
+                Map.of("responseText", response)))
+        .isInstanceOf(AssertionError.class);
   }
 
   @Test
