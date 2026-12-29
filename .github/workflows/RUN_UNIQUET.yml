@@ -59,7 +59,7 @@ jobs:
       # A PR created with GITHUB_TOKEN triggers no workflow, so its required checks
       # never run. The app token also lets AUTO_MERGE_AUTOMATION_PR.yml merge it.
       - name: Create pull request to main branch
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8
         with:
           token: ${{ steps.app-token.outputs.token }}
           branch: single-file-element-template
