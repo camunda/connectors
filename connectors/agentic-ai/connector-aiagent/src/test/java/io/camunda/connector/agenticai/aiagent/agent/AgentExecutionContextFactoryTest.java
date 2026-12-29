@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.AD_HOC_TOOL_ELEMENTS;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CALL_RESULTS;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -17,6 +18,8 @@ import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
+import io.camunda.connector.agenticai.aiagent.model.request.DocumentsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.EventHandlingConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.EventHandlingConfiguration.EventHandlingBehavior;
 import io.camunda.connector.agenticai.aiagent.model.request.LimitsConfiguration;
@@ -61,7 +64,7 @@ class AgentExecutionContextFactoryTest {
               null,
               new AnthropicAuthentication("anthropic-api-key"),
               null,
-              new AnthropicModel("claude-sonnet-4-6", null)));
+              new AnthropicModel("claude-sonnet-4-6", castToNonNull(null))));
 
   private static final AnthropicChatModelConfiguration V1_PROVIDER_AS_V2 =
       new AnthropicChatModelConfiguration(
@@ -87,18 +90,23 @@ class AgentExecutionContextFactoryTest {
   private static final EventHandlingConfiguration EVENTS =
       new EventHandlingConfiguration(EventHandlingBehavior.INTERRUPT_TOOL_CALLS);
 
+  private static final DocumentsConfiguration DOCUMENTS =
+      new DocumentsConfiguration(true, DocumentDelivery.REFERENCE);
+
   private static final AgentTaskRequestData TASK_DATA =
       new AgentTaskRequestData(
           AGENT_CONTEXT,
           SYSTEM_PROMPT,
           USER_PROMPT,
           new ToolsConfiguration(CONTAINER_ELEMENT_ID, TOOL_CALL_RESULTS),
+          DOCUMENTS,
           null,
           LIMITS,
           null);
 
   private static final AgentSubProcessRequestData SUB_PROCESS_DATA =
-      new AgentSubProcessRequestData(SYSTEM_PROMPT, USER_PROMPT, null, LIMITS, EVENTS, null);
+      new AgentSubProcessRequestData(
+          SYSTEM_PROMPT, USER_PROMPT, DOCUMENTS, null, LIMITS, EVENTS, null);
 
   private final ProcessDefinitionAdHocToolElementsResolver toolElementsResolver =
       (physicalTenantId, processDefinitionKey, adHocSubProcessId) ->
@@ -113,33 +121,25 @@ class AgentExecutionContextFactoryTest {
   }
 
   @Test
-  void taskContextOfV1RequestHasV2ProviderWhenRewriteIsEnabled() {
+  void taskContextOfV1RequestHasV2Provider() {
     var executionContext =
-        factory(true).taskContext(context, new AgentTaskV1Request(V1_PROVIDER, TASK_DATA));
+        factory().taskContext(context, new AgentTaskV1Request(V1_PROVIDER, TASK_DATA));
 
     assertTaskContext(executionContext, V1_PROVIDER_AS_V2);
   }
 
   @Test
-  void taskContextOfV1RequestKeepsV1ProviderWhenRewriteIsDisabled() {
-    var executionContext =
-        factory(false).taskContext(context, new AgentTaskV1Request(V1_PROVIDER, TASK_DATA));
-
-    assertTaskContext(executionContext, V1_PROVIDER);
-  }
-
-  @Test
   void taskContextOfV2RequestKeepsV2Provider() {
     var executionContext =
-        factory(true).taskContext(context, new AgentTaskV2Request(V2_PROVIDER, TASK_DATA));
+        factory().taskContext(context, new AgentTaskV2Request(V2_PROVIDER, TASK_DATA));
 
     assertTaskContext(executionContext, V2_PROVIDER);
   }
 
   @Test
-  void subProcessContextOfV1RequestHasV2ProviderWhenRewriteIsEnabled() {
+  void subProcessContextOfV1RequestHasV2Provider() {
     var executionContext =
-        factory(true)
+        factory()
             .subProcessContext(
                 context,
                 new AgentSubProcessV1Request(
@@ -153,25 +153,9 @@ class AgentExecutionContextFactoryTest {
   }
 
   @Test
-  void subProcessContextOfV1RequestKeepsV1ProviderWhenRewriteIsDisabled() {
-    var executionContext =
-        factory(false)
-            .subProcessContext(
-                context,
-                new AgentSubProcessV1Request(
-                    AD_HOC_TOOL_ELEMENTS,
-                    AGENT_CONTEXT,
-                    TOOL_CALL_RESULTS,
-                    V1_PROVIDER,
-                    SUB_PROCESS_DATA));
-
-    assertSubProcessContext(executionContext, V1_PROVIDER);
-  }
-
-  @Test
   void subProcessContextOfV2RequestKeepsV2Provider() {
     var executionContext =
-        factory(true)
+        factory()
             .subProcessContext(
                 context,
                 new AgentSubProcessV2Request(
@@ -184,12 +168,11 @@ class AgentExecutionContextFactoryTest {
     assertSubProcessContext(executionContext, V2_PROVIDER);
   }
 
-  private AgentExecutionContextFactory factory(boolean rewriteV1ProviderConfigToV2) {
+  private AgentExecutionContextFactory factory() {
     return new AgentExecutionContextFactory(
         toolElementsResolver,
         new V1ToV2ProviderConfigurationMapperImpl(
-            new ChatModelProperties(new ApiProperties(DEFAULT_TIMEOUT), null)),
-        rewriteV1ProviderConfigToV2);
+            new ChatModelProperties(new ApiProperties(DEFAULT_TIMEOUT), castToNonNull(null))));
   }
 
   private void assertTaskContext(
@@ -198,7 +181,15 @@ class AgentExecutionContextFactoryTest {
     assertThat(executionContext.configuration())
         .isEqualTo(
             new AgentConfiguration(
-                expectedChatModel, SYSTEM_PROMPT, USER_PROMPT, null, LIMITS, null, null));
+                expectedChatModel,
+                SYSTEM_PROMPT,
+                USER_PROMPT,
+                DOCUMENTS,
+                null,
+                LIMITS,
+                null,
+                null,
+                List.of()));
   }
 
   private void assertSubProcessContext(
@@ -207,7 +198,15 @@ class AgentExecutionContextFactoryTest {
     assertThat(executionContext.configuration())
         .isEqualTo(
             new AgentConfiguration(
-                expectedChatModel, SYSTEM_PROMPT, USER_PROMPT, null, LIMITS, EVENTS, null));
+                expectedChatModel,
+                SYSTEM_PROMPT,
+                USER_PROMPT,
+                DOCUMENTS,
+                null,
+                LIMITS,
+                EVENTS,
+                null,
+                List.of()));
   }
 
   private void assertJobAndAgentState(AgentExecutionContext executionContext) {

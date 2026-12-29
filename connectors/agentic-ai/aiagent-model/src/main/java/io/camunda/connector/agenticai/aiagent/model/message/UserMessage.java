@@ -26,9 +26,8 @@ public record UserMessage(
     implements UserMessageBuilder.With, Message, ContentMessage {
 
   /**
-   * Metadata key identifying a user message as containing documents extracted from tool call
-   * results. For an agent instance that tracks its documents, this is the message that follows the
-   * tool results with the documents whose content a tool asked for.
+   * Metadata key identifying a user message that the agent adds after the tool call results to hold
+   * documents from them.
    */
   public static final String METADATA_TOOL_CALL_DOCUMENTS = "toolCallDocuments";
 

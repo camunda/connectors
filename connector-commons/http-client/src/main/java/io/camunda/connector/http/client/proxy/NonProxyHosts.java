@@ -29,7 +29,7 @@ import java.util.stream.Stream;
  * http.nonProxyHosts} and the {@code CONNECTOR_HTTP_NON_PROXY_HOSTS} environment variable.
  *
  * <p>Patterns are pipe-separated (e.g. {@code localhost|*.internal.com}) and support {@code *} as a
- * wildcard.
+ * wildcard. {@link #isNonProxyHost} ignores the case of the host name and of the patterns.
  */
 public class NonProxyHosts {
 
@@ -69,10 +69,10 @@ public class NonProxyHosts {
    * property {@code http.nonProxyHosts} and the environment variable {@code
    * CONNECTOR_HTTP_NON_PROXY_HOSTS}.
    *
-   * @return a stream of regex patterns matching non-proxy hosts
+   * @return a stream of case-insensitive regex patterns matching non-proxy hosts
    */
   public static Stream<String> getNonProxyHostRegexPatterns() {
-    return getNonProxyHostsPatterns().map(NonProxyHosts::toRegex);
+    return getNonProxyHostsPatterns().map(pattern -> "(?i)" + toRegex(pattern));
   }
 
   /**
@@ -96,6 +96,7 @@ public class NonProxyHosts {
    * cached to avoid recompiling the same pattern on every request.
    */
   private static Pattern toPattern(String nonProxyHosts) {
-    return PATTERN_CACHE.computeIfAbsent(nonProxyHosts, s -> Pattern.compile(toRegex(s)));
+    return PATTERN_CACHE.computeIfAbsent(
+        nonProxyHosts, s -> Pattern.compile(toRegex(s), Pattern.CASE_INSENSITIVE));
   }
 }

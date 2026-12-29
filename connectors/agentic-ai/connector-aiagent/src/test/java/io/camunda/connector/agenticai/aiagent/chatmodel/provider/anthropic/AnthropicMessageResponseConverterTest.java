@@ -604,6 +604,37 @@ class AnthropicMessageResponseConverterTest {
         .containsExactly(new ToolCall("toolu_1", "now", Map.of()));
   }
 
+  @Test
+  void rejectsAToolUseWhoseInputIsTextThatIsNotValidJson() {
+    final var message =
+        message(
+            """
+            {
+              "id": "msg_8",
+              "model": "claude-sonnet-4-6",
+              "role": "assistant",
+              "type": "message",
+              "content": [
+                {"type": "tool_use", "id": "toolu_1", "name": "tag", "input": "{\\"tags\\": [\\"a\\""}
+              ],
+              "stop_reason": "tool_use",
+              "usage": {"input_tokens": 1, "output_tokens": 1}
+            }
+            """);
+
+    final var result = converter.toResult(message, EXECUTION_TIME);
+
+    assertThat(result.assistantMessage().toolCalls())
+        .singleElement()
+        .satisfies(call -> {
+          assertThat(call.arguments()).isEmpty();
+          assertThat(call.rejection())
+              .startsWith(
+                  "The arguments of this call were not a JSON object and were discarded. The tool"
+                      + " did not run. You sent: {\"tags\": [\"a\" (parser: ");
+        });
+  }
+
   private static Message accumulateNoArgumentToolUseMessage() {
     final MessageAccumulator acc = MessageAccumulator.create();
     final Message shell =

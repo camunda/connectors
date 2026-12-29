@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,6 +15,8 @@ import io.camunda.connector.agenticai.aiagent.agent.AgentExecutionContextFactory
 import io.camunda.connector.agenticai.aiagent.agent.AgentTaskExecutionContext;
 import io.camunda.connector.agenticai.aiagent.agent.AgentTaskRequestHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
+import io.camunda.connector.agenticai.aiagent.model.request.DocumentsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.AgentTaskRequestData;
@@ -24,6 +27,7 @@ import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfi
 import io.camunda.connector.agenticai.tools.schema.processdefinition.ProcessDefinitionAdHocToolElementsResolver;
 import io.camunda.connector.api.outbound.JobContext;
 import io.camunda.connector.api.outbound.OutboundConnectorContext;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -42,15 +46,17 @@ class AgentTaskV2FunctionTest {
               new AnthropicChatModelConfiguration.AnthropicModel("claude-sonnet-4-6", null),
               null));
 
-  private static final AgentTaskRequestData DATA =
-      new AgentTaskRequestData(
-          null,
-          new SystemPromptConfiguration("system prompt"),
-          new UserPromptConfiguration("user prompt", null),
-          null,
-          null,
-          null,
-          null);
+  private static AgentTaskRequestData data(@Nullable DocumentsConfiguration documents) {
+    return new AgentTaskRequestData(
+        castToNonNull(null),
+        new SystemPromptConfiguration("system prompt"),
+        new UserPromptConfiguration("user prompt", null),
+        null,
+        castToNonNull(documents),
+        null,
+        null,
+        null);
+  }
 
   @Mock private ProcessDefinitionAdHocToolElementsResolver toolElementsResolver;
   @Mock private AgentTaskRequestHandler agentRequestHandler;
@@ -60,19 +66,36 @@ class AgentTaskV2FunctionTest {
   @Captor private ArgumentCaptor<AgentTaskExecutionContext> executionContextCaptor;
 
   @Test
-  void givesNewAgentInstancesTheAgentInstanceFeatures() {
+  void passesTheDocumentConfigurationOfTheElement() {
+    final var documents = new DocumentsConfiguration(true, DocumentDelivery.REFERENCE);
+    final var executionContext = executionContext(documents);
+
+    assertThat(executionContext.configuration().documents()).isEqualTo(documents);
+    assertThat(executionContext.newInstanceFeatures())
+        .containsExactly(AgentFeatures.RUNTIME_TOOLS, AgentFeatures.DOCUMENTS);
+  }
+
+  @Test
+  void hasDocumentReferencesOffWhenTheElementHasNoDocumentConfiguration() {
+    final var executionContext = executionContext(null);
+
+    assertThat(executionContext.configuration().documents())
+        .isEqualTo(DocumentsConfiguration.REFERENCES_OFF);
+    assertThat(executionContext.newInstanceFeatures()).containsExactly(AgentFeatures.RUNTIME_TOOLS);
+  }
+
+  private AgentTaskExecutionContext executionContext(@Nullable DocumentsConfiguration documents) {
     when(context.bindVariables(AgentTaskV2Request.class))
-        .thenReturn(new AgentTaskV2Request(PROVIDER, DATA));
+        .thenReturn(new AgentTaskV2Request(PROVIDER, data(documents)));
     when(context.getJobContext()).thenReturn(jobContext);
     final var function =
         new AgentTaskV2Function(
-            new AgentExecutionContextFactory(toolElementsResolver, null, false),
+            new AgentExecutionContextFactory(toolElementsResolver, castToNonNull(null)),
             agentRequestHandler);
 
     function.execute(context);
 
     verify(agentRequestHandler).handleRequest(executionContextCaptor.capture());
-    assertThat(executionContextCaptor.getValue().newInstanceFeatures())
-        .containsExactly(AgentFeatures.RUNTIME_TOOLS, AgentFeatures.DOCUMENTS);
+    return executionContextCaptor.getValue();
   }
 }

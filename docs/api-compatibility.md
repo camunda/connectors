@@ -12,9 +12,13 @@ baseline version, unless the change is explicitly accepted.
 | `connectors/agentic-ai/aiagent-api`     | All public types, the AI Agent extension points                     |
 | `connectors/agentic-ai/aiagent-model`   | All public types, the agent model used by the extension points      |
 
-The AI Agent modules are skipped until their first release (8.11.0) is the baseline, see
-`revapi.skip` in `connectors/agentic-ai/pom.xml`. Their element templates, request models and
-persisted data are not covered by this check.
+No release before 8.11.0 contains the AI Agent modules. Until 8.11.0 is the baseline, they are compared
+with the 8.10 artifact `io.camunda.connector:connector-agentic-ai` at the version
+`api.baseline.version.agentic-ai` in `connectors/agentic-ai/pom.xml`, the latest 8.10 patch. The
+`api-baseline-8.10.json` of each module limits the comparison to the module's types and their 8.10
+counterparts. A type that moved to another package shows up as removed: its members are not compared.
+The accepted breaks against 8.10 in their `api-changes.json` link `breaking-changes.md`. Their element
+templates, request models and persisted data are not covered by this check.
 
 Only the module's own classes count as API. Types of its dependencies that appear in its signatures
 are not checked.
@@ -54,7 +58,8 @@ The baseline is the `api.baseline.version` property in `parent/pom.xml`:
 The `bump-api-baseline` job of the release workflow opens a pull request that moves the baseline
 to the released version: on `stable/x.y` for every `x.y.z` release, and on `main` for the first
 release of a minor. The release branch itself (`release-x.y.z`) is not targeted, because it is merged
-back into `stable/x.y` independently. Merge it like the other release follow-up pull requests. When backporting this
+back into `stable/x.y` independently. Once its tests pass, `AUTO_MERGE_AUTOMATION_PR.yml` approves it and
+enables auto-merge, unless it was changed by someone other than the release workflow. When backporting this
 setup to a stable branch, set the baseline to that branch's last released patch.
 
 ## Accepting a break

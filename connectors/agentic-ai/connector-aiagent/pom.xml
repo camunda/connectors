@@ -19,7 +19,7 @@
 
   <properties>
     <version.anthropic-java>2.75.0</version.anthropic-java>
-    <version.openai-java>4.109.0</version.openai-java>
+    <version.openai-java>5.10.0</version.openai-java>
     <!-- Per-template-id default system prompt deviations, one "templateId=file" tuple per line.
          A template whose id has no entry here keeps the generator's own default
          (PromptConfiguration.DEFAULT_SYSTEM_PROMPT). Today this holds only the v1 deviation: the
@@ -31,6 +31,14 @@ io.camunda.connectors.agenticai.aiagent.v1-hybrid=${project.basedir}/element-tem
 io.camunda.connectors.agenticai.aiagent.jobworker.v1=${project.basedir}/element-template-overrides/v1-legacy-system-prompt.txt
 io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/element-template-overrides/v1-legacy-system-prompt.txt
     </systemPromptOverrides>
+    <!-- Per-template-id properties to leave out, one "templateId=id,id" tuple per line. A template
+         whose id has no entry here keeps every property. -->
+    <omittedProperties>
+io.camunda.connectors.agenticai.aiagent.v1=data.documents.userPromptDelivery,data.documents.references
+io.camunda.connectors.agenticai.aiagent.v1-hybrid=data.documents.userPromptDelivery,data.documents.references
+io.camunda.connectors.agenticai.aiagent.jobworker.v1=data.documents.userPromptDelivery,data.documents.references
+io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=data.documents.userPromptDelivery,data.documents.references
+    </omittedProperties>
   </properties>
 
   <licenses>
@@ -121,43 +129,12 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/e
     </dependency>
     <dependency>
       <groupId>dev.langchain4j</groupId>
-      <artifactId>langchain4j-anthropic</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>dev.langchain4j</groupId>
-      <artifactId>langchain4j-azure-open-ai</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>dev.langchain4j</groupId>
-      <artifactId>langchain4j-bedrock</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>dev.langchain4j</groupId>
-      <artifactId>langchain4j-open-ai</artifactId>
-    </dependency>
-    <!--
-      Brings in com.fasterxml.jackson.module:jackson-module-kotlin at runtime scope, which is
-      REQUIRED: google-genai shades KotlinModule into com.google.genai.shaded.* but ships a
-      META-INF/services entry pointing at the unshaded class, so
-      ObjectMapper.findAndRegisterModules() (called by langchain4j-core) throws
-      ServiceConfigurationError without it. Do not exclude it.
-    -->
-    <dependency>
-      <groupId>dev.langchain4j</groupId>
-      <artifactId>langchain4j-google-genai</artifactId>
+      <artifactId>langchain4j-http-client-jdk</artifactId>
     </dependency>
     <!-- main code imports com.google.genai.* directly (we build the Client ourselves) -->
     <dependency>
       <groupId>com.google.genai</groupId>
       <artifactId>google-genai</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>dev.langchain4j</groupId>
-      <artifactId>langchain4j-http-client</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>dev.langchain4j</groupId>
-      <artifactId>langchain4j-http-client-jdk</artifactId>
     </dependency>
 
     <!--
@@ -192,6 +169,11 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/e
     <dependency>
       <groupId>com.openai</groupId>
       <artifactId>openai-java-core</artifactId>
+      <version>${version.openai-java}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.openai</groupId>
+      <artifactId>openai-java-runtime</artifactId>
       <version>${version.openai-java}</version>
     </dependency>
     <dependency>
@@ -272,10 +254,6 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/e
       <groupId>software.amazon.awssdk</groupId>
       <artifactId>http-auth-spi</artifactId>
     </dependency>
-    <dependency>
-      <groupId>software.amazon.awssdk</groupId>
-      <artifactId>http-auth</artifactId>
-    </dependency>
 
     <dependency>
       <groupId>com.github.ben-manes.caffeine</groupId>
@@ -285,6 +263,21 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/e
     <dependency>
       <groupId>com.google.auth</groupId>
       <artifactId>google-auth-library-oauth2-http</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>com.google.http-client</groupId>
+      <artifactId>google-http-client</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.apache.httpcomponents</groupId>
+      <artifactId>httpclient</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.apache.httpcomponents</groupId>
+      <artifactId>httpcore</artifactId>
     </dependency>
 
     <dependency>
@@ -303,6 +296,15 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/e
     <dependency>
       <groupId>org.apache.httpcomponents.core5</groupId>
       <artifactId>httpcore5</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
     </dependency>
 
     <dependency>
@@ -384,6 +386,12 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/e
       <artifactId>jsonassert</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>io.camunda.connector.agenticai</groupId>
+      <artifactId>agentic-ai-test-support</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -405,6 +413,11 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/e
                      declaration above): main code never imports it, so the analyzer would
                      otherwise flag it as a non-test scoped test-only dependency. -->
                 <ignoredDependency>com.google.guava:guava</ignoredDependency>
+                <!-- compile scope is required: javac needs it to resolve the AWS client builder types
+                     that the Bedrock providers use (e.g. AuthSchemeProvider), but no main bytecode
+                     references it, so the analyzer would flag it as a non-test scoped test-only
+                     dependency -->
+                <ignoredDependency>software.amazon.awssdk:http-auth-spi</ignoredDependency>
               </ignoredDependencies>
             </configuration>
           </execution>
@@ -499,6 +512,10 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/e
                   <name>systemPromptOverrides</name>
                   <value>${systemPromptOverrides}</value>
                 </property>
+                <property>
+                  <name>omittedProperties</name>
+                  <value>${omittedProperties}</value>
+                </property>
               </properties>
             </configuration>
           </execution>
@@ -549,6 +566,10 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/e
                   <name>systemPromptOverrides</name>
                   <value>${systemPromptOverrides}</value>
                 </property>
+                <property>
+                  <name>omittedProperties</name>
+                  <value>${omittedProperties}</value>
+                </property>
               </properties>
             </configuration>
           </execution>
@@ -586,6 +607,10 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/e
                 <property>
                   <name>systemPromptOverrides</name>
                   <value>${systemPromptOverrides}</value>
+                </property>
+                <property>
+                  <name>omittedProperties</name>
+                  <value>${omittedProperties}</value>
                 </property>
               </properties>
             </configuration>
@@ -628,6 +653,10 @@ io.camunda.connectors.agenticai.aiagent.jobworker.v1-hybrid=${project.basedir}/e
                 <property>
                   <name>systemPromptOverrides</name>
                   <value>${systemPromptOverrides}</value>
+                </property>
+                <property>
+                  <name>omittedProperties</name>
+                  <value>${omittedProperties}</value>
                 </property>
               </properties>
             </configuration>
@@ -689,6 +718,10 @@ ${project.basedir}/element-templates/hybrid/agenticai-ai-agent-task.v2-hybrid.js
                   <value>${systemPromptOverrides}</value>
                 </property>
                 <property>
+                  <name>omittedProperties</name>
+                  <value>${omittedProperties}</value>
+                </property>
+                <property>
                   <name>moveOpenAiEffortAfterModel</name>
                   <value>true</value>
                 </property>
@@ -735,6 +768,10 @@ ${project.basedir}/element-templates/hybrid/agenticai-ai-agent-task.v2-hybrid.js
                   <value>${systemPromptOverrides}</value>
                 </property>
                 <property>
+                  <name>omittedProperties</name>
+                  <value>${omittedProperties}</value>
+                </property>
+                <property>
                   <name>moveOpenAiEffortAfterModel</name>
                   <value>true</value>
                 </property>
@@ -767,6 +804,10 @@ ${project.basedir}/element-templates/hybrid/agenticai-ai-agent-task.v2-hybrid.js
                 <property>
                   <name>systemPromptOverrides</name>
                   <value>${systemPromptOverrides}</value>
+                </property>
+                <property>
+                  <name>omittedProperties</name>
+                  <value>${omittedProperties}</value>
                 </property>
                 <property>
                   <name>moveOpenAiEffortAfterModel</name>
@@ -805,6 +846,10 @@ ${project.basedir}/element-templates/hybrid/agenticai-ai-agent-task.v2-hybrid.js
                 <property>
                   <name>systemPromptOverrides</name>
                   <value>${systemPromptOverrides}</value>
+                </property>
+                <property>
+                  <name>omittedProperties</name>
+                  <value>${omittedProperties}</value>
                 </property>
                 <property>
                   <name>moveOpenAiEffortAfterModel</name>

@@ -21,7 +21,11 @@ class ManagedScriptJobWorkerCustomizerTest {
 
   @Test
   void replacesTheDefaultOfEveryWorker() {
-    final var worker = worker(ManagedScriptFunction.JOB_TYPE, new FromDefaultProperty<>(32));
+    final var worker =
+        worker(
+            ManagedScriptFunction.NAME,
+            ManagedScriptFunction.JOB_TYPE,
+            new FromDefaultProperty<>(32));
 
     customizer.customize(worker);
 
@@ -30,7 +34,11 @@ class ManagedScriptJobWorkerCustomizerTest {
 
   @Test
   void givesWayToAnOverrideOfTheJobType() {
-    final var worker = worker(ManagedScriptFunction.JOB_TYPE, new FromOverrideProperty<>(4));
+    final var worker =
+        worker(
+            ManagedScriptFunction.NAME,
+            ManagedScriptFunction.JOB_TYPE,
+            new FromOverrideProperty<>(4));
 
     customizer.customize(worker);
 
@@ -39,7 +47,8 @@ class ManagedScriptJobWorkerCustomizerTest {
 
   @Test
   void leavesTheWorkersOfOtherConnectorsAlone() {
-    final var worker = worker("io.camunda:http-json:1", new FromDefaultProperty<>(32));
+    final var worker =
+        worker("REST Outbound Connector", "io.camunda:http-json:1", new FromDefaultProperty<>(32));
 
     customizer.customize(worker);
 
@@ -47,16 +56,32 @@ class ManagedScriptJobWorkerCustomizerTest {
   }
 
   @Test
+  void capsAWorkerWhoseJobTypeAHybridRuntimeChanged() {
+    final var worker =
+        worker(ManagedScriptFunction.NAME, "my-managed-script", new FromDefaultProperty<>(32));
+
+    customizer.customize(worker);
+
+    assertThat(worker.getMaxJobsActive().value()).isEqualTo(8);
+  }
+
+  @Test
   void leavesTheWorkerAloneWithoutACap() {
-    final var worker = worker(ManagedScriptFunction.JOB_TYPE, new FromDefaultProperty<>(32));
+    final var worker =
+        worker(
+            ManagedScriptFunction.NAME,
+            ManagedScriptFunction.JOB_TYPE,
+            new FromDefaultProperty<>(32));
 
     new ManagedScriptJobWorkerCustomizer(null).customize(worker);
 
     assertThat(worker.getMaxJobsActive().value()).isEqualTo(32);
   }
 
-  private static JobWorkerValue worker(String type, SourceAware<Integer> maxJobsActive) {
+  private static JobWorkerValue worker(
+      String name, String type, SourceAware<Integer> maxJobsActive) {
     final var worker = new JobWorkerValue();
+    worker.setName(new SourceAware.FromAnnotation<>(name));
     worker.setType(new SourceAware.FromAnnotation<>(type));
     worker.setMaxJobsActive(maxJobsActive);
     return worker;

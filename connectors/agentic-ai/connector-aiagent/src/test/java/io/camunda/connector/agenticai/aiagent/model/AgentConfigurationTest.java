@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.model;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
@@ -14,9 +15,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import io.camunda.connector.agenticai.aiagent.model.request.LimitsConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
-import io.camunda.connector.agenticai.aiagent.request.v1.OpenAiProviderConfiguration;
-import io.camunda.connector.agenticai.aiagent.request.v1.OpenAiProviderConfiguration.OpenAiConnection;
-import io.camunda.connector.agenticai.aiagent.request.v1.OpenAiProviderConfiguration.OpenAiModel;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiApi.OpenAiCompletionsApi;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OpenAiBackend;
@@ -61,10 +59,15 @@ class AgentConfigurationTest {
       @Nullable Integer maxModelCalls,
       List<ToolDefinition> tools) {
     return new AgentConfiguration(
-            new OpenAiProviderConfiguration(
-                new OpenAiConnection(null, null, new OpenAiModel(model, null))),
+            new OpenAiChatModelConfiguration(
+                new OpenAiChatModelConfiguration.OpenAiConnection(
+                    new OpenAiCompletionsApi(null),
+                    new OpenAiApiBackend(
+                        new OpenAiApiConnection("sk-test", null, null, null, null, null, null)),
+                    new OpenAiChatModelConfiguration.OpenAiModel(model),
+                    null)),
             new SystemPromptConfiguration(systemPrompt),
-            null,
+            castToNonNull(null),
             null,
             maxModelCalls != null ? new LimitsConfiguration(maxModelCalls) : null,
             null,
@@ -81,7 +84,7 @@ class AgentConfigurationTest {
                 new OpenAiChatModelConfiguration.OpenAiModel("gpt-5.5"),
                 null)),
         new SystemPromptConfiguration("Be nice."),
-        null,
+        castToNonNull(null),
         null,
         null,
         null,
@@ -101,7 +104,7 @@ class AgentConfigurationTest {
   }
 
   /** A map that keeps the given entries in the given order, like a map built by Jackson. */
-  private static Map<String, Object> ordered(Object... keysAndValues) {
+  private static Map<String, Object> ordered(@Nullable Object... keysAndValues) {
     if (keysAndValues.length % 2 != 0) {
       throw new IllegalArgumentException("Expected pairs of a key and a value");
     }
@@ -473,11 +476,11 @@ class AgentConfigurationTest {
           argumentSet(
               "a tool with named parameters",
               weatherConfiguration(),
-              "54cad7783b01af263376f0345902a5dc34a3039eb9e6212370e0311654c8be91"),
+              "cfad171d2bfc9b4cc3f71f1983247fc174ef479ea0e54c64230e3c6c20fd21de"),
           argumentSet(
               "numbers, a null, an empty list, a date and a duration",
               edgeCaseConfiguration(),
-              "d3a1689d430b256ecc32ee95a679b614341b23b6fc97e054e3e58e5bf93fbb2e"));
+              "c68448466b9d196fba68938d9b04807c76800f1078569589b2bab78c1bc37af6"));
     }
 
     private static AgentConfiguration weatherConfiguration() {

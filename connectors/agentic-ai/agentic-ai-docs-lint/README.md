@@ -11,7 +11,7 @@ module supports development only and is not deployed, so the architecture tests 
 - `DocsLint`: finds the stale references of a doc, including its stale allowed names, and the README layout
   violations of a module, and lists the docs and modules in scope.
 - `DocsLintConfig`: the root, the docs in scope, the modules and the README layout.
-- `Findings` of `Violation` and `Warning`: a violation fails the test, a warning is reported.
+- `Findings` of `Violation`: each violation fails the test.
 - `AgenticAiDocsTest`: the config of the agentic AI docs. Runs the checks per doc, per module and on the
   config.
 - `AgenticAiDocsSmokeTest`: seeds one defect per rule in a small tree and proves that the config of
@@ -29,3 +29,23 @@ module supports development only and is not deployed, so the architecture tests 
 
 - [Docs checks](../AGENTS.md#docs-checks)
 - [Agent instructions](AGENTS.md): the rules of the agentic AI modules that this module deviates from
+
+## Rules
+
+`AgenticAiDocsTest` (plain JUnit) applies these checks to the agentic AI docs:
+
+- Each module README has the fixed sections and links the docs of its module.
+- Relative links and anchors resolve.
+- The docs hold no `java` code blocks, unless a `<!-- docs-lint: allow-java-block: reason -->` comment precedes the
+  block.
+- The types and members that the docs name in backticks exist in the repository sources, unless the doc allows the
+  name with `<!-- docs-lint: allow-names Name: reason -->`.
+- A member reference whose simple type name matches several types of the repository sources uses the qualified name.
+- The check loads no dependency classes, so it does not check a member of a type that the repository sources do not
+  declare. A member that a type of the repository inherits from such a type is named on the type that declares it.
+- A doc that records removed code carries `<!-- docs-lint: history: reason -->`, which skips its types and members.
+
+## Findings
+
+A failure names the file and line, why it fails and what to verify. The code is the source of truth. Each finding
+fails the test.

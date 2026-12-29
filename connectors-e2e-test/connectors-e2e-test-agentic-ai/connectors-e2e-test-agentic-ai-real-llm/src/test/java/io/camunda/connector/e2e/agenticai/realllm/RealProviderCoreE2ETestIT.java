@@ -66,13 +66,7 @@ class RealProviderCoreE2ETestIT extends RealProviderApiSmokeSupport {
             + "the tool result, and put it on its own final line as 'MEMORY TOKEN: <token>'.";
     var model =
         buildModel(
-            provider,
-            AI_AGENT_SUB_PROCESS_V2_ELEMENT_TEMPLATE_PATH,
-            BPMN_RESOURCE,
-            template ->
-                template.property(
-                    "data.userPrompt.prompt",
-                    "=if (is defined(followUpInput)) then followUpInput else userPrompt"));
+            provider, AI_AGENT_SUB_PROCESS_V2_ELEMENT_TEMPLATE_PATH, BPMN_RESOURCE, template -> {});
 
     var instance =
         startAgent(model, PROCESS_ID, DEFAULT_SYSTEM_PROMPT, Map.of("userPrompt", initialPrompt));

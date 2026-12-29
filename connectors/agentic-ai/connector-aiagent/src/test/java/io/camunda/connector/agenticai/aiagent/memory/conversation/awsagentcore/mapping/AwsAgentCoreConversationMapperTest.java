@@ -16,7 +16,9 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
+import io.camunda.connector.agenticai.aiagent.model.document.ReservedTypeLiteral;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
@@ -24,7 +26,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.StopReason;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -176,7 +177,8 @@ class AwsAgentCoreConversationMapperTest {
   void shouldRoundTripDocumentReferenceContentInOrderAsBlob() {
     // given - a document reference between plain texts keeps its delivery and its position
     var reference =
-        new AgentDocumentContent(AgentDocumentId.of("d1"), DocumentDelivery.CONTENT, null);
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of("d1"), DocumentDelivery.CONTENT).toMap());
     UserMessage original =
         UserMessage.builder()
             .content(List.of(textContent("before"), reference, textContent("after")))
@@ -196,10 +198,14 @@ class AwsAgentCoreConversationMapperTest {
   }
 
   @Test
-  void shouldSummarizeADocumentBlockInAToolResultAsItsHandleAndKeepItInTheEnvelope() {
+  void shouldSummarizeAMarkerAndALiteralInAToolResultAsTheirStoredJson() {
     // given
-    var reference =
-        AgentDocumentContent.of(AgentDocumentId.of(TestDocuments.createDocument("{}", "d.json")));
+    var id = AgentDocumentId.of(TestDocuments.createDocument("{}", "d.json"));
+    var marker = new AgentDocumentMarker(id, DocumentDelivery.REFERENCE).toMap();
+    var foreign = new java.util.LinkedHashMap<String, Object>();
+    foreign.put("type", AgentDocumentMarker.TYPE);
+    foreign.put("id", "doc_000000000000");
+    var literal = new ReservedTypeLiteral(foreign).toMap();
     ToolCallResultMessage original =
         ToolCallResultMessage.builder()
             .results(
@@ -207,7 +213,10 @@ class AwsAgentCoreConversationMapperTest {
                     ToolCallResultContent.builder()
                         .id("call-1")
                         .name("tool")
-                        .content(List.of(reference))
+                        .content(
+                            List.of(
+                                ObjectContent.objectContent(marker),
+                                ObjectContent.objectContent(Map.of("data", literal))))
                         .build()))
             .build();
 
@@ -216,11 +225,15 @@ class AwsAgentCoreConversationMapperTest {
     Event event = Event.builder().payload(payloads).build();
     Message message = conversationMapper.fromEvent(event).orElseThrow();
 
-    // then — conversational summary + toolCallResults blob + metadata blob
+    // then — conversational summary + toolCallResults blob + metadata blob; the summary and the
+    // envelope keep the stored form
     assertThat(payloads).hasSize(3);
     assertThat(payloads.getFirst().conversational().content().text())
         .isEqualTo(
-            "{\"type\":\"camunda.agenticai.document\",\"id\":\"%s\"}".formatted(reference.id()));
+            ("{\"type\":\"camunda.agenticai.documentMarker\",\"id\":\"%s\"}\n"
+                    + "{\"data\":{\"type\":\"camunda.agenticai.literal\",\"value\":"
+                    + "{\"type\":\"camunda.agenticai.documentMarker\",\"id\":\"doc_000000000000\"}}}")
+                .formatted(id));
     assertThat(message).isEqualTo(original);
   }
 

@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CALL_RESULTS;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_DEFINITIONS;
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_AGENT_INSTANCE_CREATION_FAILED;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -37,10 +38,12 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.tools.schema.model.AdHocToolsSchemaResponse;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.outbound.JobContext;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -143,11 +146,11 @@ class AgentInitializerTest {
       when(jobContext.getCustomHeaders())
           .thenReturn(Map.of("io.camunda.zeebe:agentDefinitionKey", "6755399441055744"));
       when(agentInstanceClient.create(any())).thenReturn(AgentInstanceKey.of(12345L));
-      when(executionContext.newInstanceFeatures()).thenReturn(AgentFeatures.ofNewInstance());
+      when(executionContext.newInstanceFeatures())
+          .thenReturn(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
 
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
-          .thenReturn(new AdHocToolsSchemaResponse(List.of(), null));
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(), castToNonNull(null)));
 
       final var result = agentInitializer.initializeAgent(executionContext);
 
@@ -164,7 +167,7 @@ class AgentInitializerTest {
                         AgentContext.empty()
                             .withState(AgentState.READY)
                             .withMetadata(expectedMetadata)
-                            .withFeatures(AgentFeatures.ofNewInstance()));
+                            .withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON));
                 assertThat(res.toolCallResults()).isEmpty();
               });
 
@@ -173,10 +176,10 @@ class AgentInitializerTest {
 
     @Test
     void shouldCreateNewAgentInstanceWithTheNewInstanceFeaturesOfTheExecution() {
-      when(executionContext.newInstanceFeatures()).thenReturn(AgentFeatures.ofNewInstance());
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
-          .thenReturn(new AdHocToolsSchemaResponse(List.of(), null));
+      when(executionContext.newInstanceFeatures())
+          .thenReturn(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(), castToNonNull(null)));
 
       final var result = agentInitializer.initializeAgent(executionContext);
 
@@ -194,9 +197,8 @@ class AgentInitializerTest {
     @Test
     void shouldCreateNewAgentInstanceWithoutFeaturesWhenTheExecutionGivesNone() {
       when(executionContext.newInstanceFeatures()).thenReturn(List.of());
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
-          .thenReturn(new AdHocToolsSchemaResponse(List.of(), null));
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(), castToNonNull(null)));
 
       final var result = agentInitializer.initializeAgent(executionContext);
 
@@ -263,9 +265,8 @@ class AgentInitializerTest {
 
     @Test
     void shouldNotInitiateToolDiscoveryWhenNoToolElementsExist() {
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
-          .thenReturn(new AdHocToolsSchemaResponse(List.of(), null));
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(), castToNonNull(null)));
 
       final var result = agentInitializer.initializeAgent(executionContext);
 
@@ -286,8 +287,7 @@ class AgentInitializerTest {
     @NullAndEmptySource
     void shouldReturnUpdatedAgentContextWithToolDefinitionsWhenNoGatewayToolsResolved(
         List<GatewayToolDefinition> gatewayToolDefinitions) {
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
           .thenReturn(new AdHocToolsSchemaResponse(TOOL_DEFINITIONS, gatewayToolDefinitions));
 
       final var result = agentInitializer.initializeAgent(executionContext);
@@ -312,8 +312,7 @@ class AgentInitializerTest {
     @NullAndEmptySource
     void shouldReturnUpdatedAgentContextWithToolDefinitionsWhenNoToolDiscoveryCallsReturned(
         List<ToolCall> toolDiscoveryToolCalls) {
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
           .thenReturn(new AdHocToolsSchemaResponse(TOOL_DEFINITIONS, GATEWAY_TOOL_DEFINITIONS));
 
       when(gatewayToolHandlers.initiateToolDiscovery(
@@ -351,8 +350,7 @@ class AgentInitializerTest {
                   .arguments(Map.of("method", "tools/list"))
                   .build());
 
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
           .thenReturn(new AdHocToolsSchemaResponse(TOOL_DEFINITIONS, GATEWAY_TOOL_DEFINITIONS));
 
       when(gatewayToolHandlers.initiateToolDiscovery(
@@ -695,13 +693,13 @@ class AgentInitializerTest {
       // null initialAgentContext → creates INITIALIZING context without agentInstanceKey
       when(agentInstanceClient.create(any(AgentExecutionContext.class)))
           .thenReturn(AgentInstanceKey.of(12345L));
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
-          .thenReturn(new AdHocToolsSchemaResponse(List.of(), null));
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(), castToNonNull(null)));
 
       final var result = (ReadyToConverse) agentInitializer.initializeAgent(executionContext);
 
       verify(agentInstanceClient, times(1)).create(any(AgentExecutionContext.class));
+      assertThat(result.agentContext().metadata()).isNotNull();
       assertThat(result.agentContext().metadata().agentInstanceKey())
           .isEqualTo(AgentInstanceKey.of(12345L));
     }
@@ -713,39 +711,39 @@ class AgentInitializerTest {
       final var headers = new HashMap<String, String>();
       headers.put(AGENT_DEFINITION_KEY_HEADER, headerValue);
       when(jobContext.getCustomHeaders()).thenReturn(headers);
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
-          .thenReturn(new AdHocToolsSchemaResponse(List.of(), null));
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(), castToNonNull(null)));
 
       final var result = (ReadyToConverse) agentInitializer.initializeAgent(executionContext);
 
       verify(agentInstanceClient, never()).create(any());
+      assertThat(result.agentContext().metadata()).isNotNull();
       assertThat(result.agentContext().metadata().agentInstanceKey()).isNull();
     }
 
     @Test
     void shouldSkipAgentInstanceCreationWhenAgentDefinitionKeyHeaderMissing() {
       when(jobContext.getCustomHeaders()).thenReturn(Map.of("some-other-header", "value"));
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
-          .thenReturn(new AdHocToolsSchemaResponse(List.of(), null));
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(), castToNonNull(null)));
 
       final var result = (ReadyToConverse) agentInitializer.initializeAgent(executionContext);
 
       verify(agentInstanceClient, never()).create(any());
+      assertThat(result.agentContext().metadata()).isNotNull();
       assertThat(result.agentContext().metadata().agentInstanceKey()).isNull();
     }
 
     @Test
     void shouldSkipAgentInstanceCreationWhenCustomHeadersIsNull() {
       when(jobContext.getCustomHeaders()).thenReturn(null);
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
-          .thenReturn(new AdHocToolsSchemaResponse(List.of(), null));
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(), castToNonNull(null)));
 
       final var result = (ReadyToConverse) agentInitializer.initializeAgent(executionContext);
 
       verify(agentInstanceClient, never()).create(any());
+      assertThat(result.agentContext().metadata()).isNotNull();
       assertThat(result.agentContext().metadata().agentInstanceKey()).isNull();
     }
 
@@ -757,9 +755,8 @@ class AgentInitializerTest {
       final var agentContext =
           AgentContext.empty().withState(AgentState.INITIALIZING).withMetadata(existingMetadata);
       when(executionContext.initialAgentContext()).thenReturn(agentContext);
-      when(toolsResolver.loadAdHocToolsSchema(
-              any(AgentExecutionContext.class), any(AgentContext.class)))
-          .thenReturn(new AdHocToolsSchemaResponse(List.of(), null));
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(), castToNonNull(null)));
 
       agentInitializer.initializeAgent(executionContext);
 
@@ -815,7 +812,8 @@ class AgentInitializerTest {
       mockJobContextMetadata(PROCESS_DEFINITION_KEY, PROCESS_INSTANCE_KEY);
 
       final var resolvedToolCallResults =
-          List.of(TOOL_CALL_RESULTS.get(0).withCompletedAt(OffsetDateTime.now()));
+          List.of(
+              TOOL_CALL_RESULTS.get(0).withCompletedAt(OffsetDateTime.now(ZoneId.systemDefault())));
       when(completedAtResolver.resolve(TOOL_CALL_RESULTS)).thenReturn(resolvedToolCallResults);
 
       final var result = agentInitializer.initializeAgent(executionContext);

@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
@@ -99,7 +100,7 @@ class A2ASdkClientTest {
   @Test
   void shouldHandleNullClientOnClose() {
     ManagedChannelFactory channelFactory = mock(ManagedChannelFactory.class);
-    A2aSdkClient client = new A2aSdkClient(null, channelFactory);
+    A2aSdkClient client = new A2aSdkClient(castToNonNull(null), channelFactory);
 
     client.close();
     verify(channelFactory).close();
@@ -109,7 +110,7 @@ class A2ASdkClientTest {
   void shouldHandleNullChannelFactoryOnClose() throws Exception {
     // given
     Client sdkClient = mock(Client.class);
-    A2aSdkClient client = new A2aSdkClient(sdkClient, null);
+    A2aSdkClient client = new A2aSdkClient(sdkClient, castToNonNull(null));
 
     client.close();
     verify(sdkClient).close();

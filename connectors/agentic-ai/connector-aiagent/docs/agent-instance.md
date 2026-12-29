@@ -49,7 +49,7 @@ batched `update()` mechanism).
 ## Conversation history items
 
 - A `UserMessage` → one `USER` item (covers the user prompt, event messages, virtual
-  document messages and the follow-up message of documents with content). A message of an agent
+  document messages and the derived message with the content of documents that the tool results ask for). A message of an agent
   instance without the `documents` feature is reported as stored; the documents of one that tracks them are reported as
   described below.
 - A `ToolCallResultMessage` → **one `TOOL_RESULT` item per result**, each with that result's content
@@ -61,21 +61,29 @@ batched `update()` mechanism).
   paginated history API and need not be joined back to the `ASSISTANT` item. Event results
   (`id == null`) have no originating call and carry `{}`; a result with a non-null id and no matching
   tool call is an invariant violation and fails the turn.
-- **Documents in the history** (an instance that tracks its documents). The history shows what the model reads. Every
-  document is its handle, as an `OBJECT` block of its own that holds exactly the handle (no marker key besides the handle's
-  own `type` = `camunda.agenticai.document`) and is never joined with other content, the same object `DocumentExpander`
-  renders for the model, so a consumer can render it as a card. Where a document enters the conversation (the user prompt, an
-  event, a tool result, also a tool result that is only a document) the handle is followed by a `DOCUMENT` block (the
-  chip). An object with documents in it is reported as the object with the handle objects nested, followed by the chips.
-  When a document reported as a `DOCUMENT` block has no file name, the reported metadata carries the agent document id
-  (`doc_…`) as the file name, so the chip shows the id the handle shows; the document and its stored reference are not changed. A
-  text is reported as it is, also when it holds a handle. The answer of `c8__load_document` is the one text block the agent
-  writes, which a consumer shows as the first block of the result. The message that follows the tool results is reported as
-  its preamble text and, per delivered document, the handle object and its chip.
-  `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take the `HistoryDocuments` of the job (the document
-  handling of the agent instance and the document factory of the job): the document handling decides what the history
-  shows, and the agent documents of a `Tracked` instance are what the handles are expanded with. An
-  `Untracked` agent instance reports texts as they are.
+- **Documents in the history** (an instance that tracks its documents). The history shows the handles the model reads.
+  The stored conversation holds each document as its marker ([ADR 022](../../docs/adr/022-stored-form-of-documents.md));
+  the history never shows a marker. A marker that is the whole object of a block is its handle, as an `OBJECT` block of
+  its own that holds exactly the handle (`type` = `camunda.agenticai.documentHandle`), followed by its `DOCUMENT` block
+  (the document block), so a consumer can render it as a card. An object with markers in it is reported as the object
+  with the handle objects nested, followed by one document block per document. In an item, each block that holds
+  handles is followed by the document blocks of its documents, one per document, in the order of their first handle in
+  that block. A handle whose id the agent does not know has no document block. Only a handle that the agent writes for a
+  document of its own is followed by its document block. A handle in incoming data is data
+  ([ADR 022](../../docs/adr/022-stored-form-of-documents.md#reserved-types-and-literals)): for example, a handle that
+  the model puts in a tool argument that is not a document parameter, and that the tool returns, is shown as it arrived,
+  without a document block, also when the agent knows its id. A literal is reported as the object it
+  wraps. A text is reported as it is, also when it holds a handle. The result of `c8__load_document` shows the text of
+  the tool, the handle of the loaded document and its document block. The derived message with the
+  content of the documents that the tool results ask for is written once, at the start of the turn, under an id derived
+  from the id of the first tool call of the batch: its preamble text and, per document, the handle object and its
+  document block. The history view of a stored item depends only on the item and the delivery of its documents, never on
+  the placement of the content, the model or the window. A document block is the card of its document, also where the
+  model reads only the handle; the content that the model reads after the tool results shows in the derived message.
+  The core renders this history view (`DocumentHandling.historyView`, against the agent documents of the job), and
+  `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take it and write it as it is; the client and the
+  history mapper read no document setting and render no document. An agent instance that does not track its documents
+  reports its messages as they are stored.
 - An `ASSISTANT` item's content blocks preserve the order the model produced them in because
   `AgentInstanceHistoryMapper.assistantContent` maps the source list directly. An assistant message
   with neither text/object/etc.
@@ -128,9 +136,9 @@ for what the `now()` fallback does and doesn't cover). `USER`, `ASSISTANT`, and 
 use a timestamp `BaseAgentRequestHandler.proceed` captures and passes down.
 
 Each `toolCalls` entry carries the BPMN **`elementId`** alongside the (LLM-visible, possibly
-namespaced) `toolName`. For tool results it is resolved once on the model in
-`AgentConversationTurnInputComposerImpl` (`ToolCallResult.elementId`) and read directly; for assistant
-tool calls the mapper resolves it from the namespaced name via `GatewayToolHandlerRegistry.resolveElementId`.
+namespaced) `toolName`. For tool results it is resolved once on the model (`ToolCallResult.elementId`) in
+`GatewayToolHandlerRegistry#transformToolCallResults`, which `AgentConversationTurnInputComposerImpl` calls, and
+read directly; for assistant tool calls the mapper resolves it from the namespaced name via `GatewayToolHandlerRegistry.resolveElementId`.
 For ad-hoc tools the element id equals the tool name; for gateway tools (MCP/A2A) it is the BPMN
 gateway element id parsed from the namespaced name; for runtime tools (calls, results and the tool entry
 of the `CONFIGURATION` item) and for rejected calls it is `null`, because the engine field is nullable and neither has a
@@ -141,8 +149,8 @@ The tool list of a `CONFIGURATION` item holds the process tools plus the enabled
 (`AgentConfiguration.toolDefinitions()`); the configuration fingerprint covers them.
 
 Content blocks map by type: `TextContent` → text, `ObjectContent` → object (or JSON text),
-`AgentDocumentContent` → an object block that holds its handle (see "Documents in the history"), and
-`DocumentContent` → a Camunda document reference block. External document references currently fall
+`DocumentContent` → a Camunda document reference block. The history view of an agent instance that tracks its
+documents holds no marker (see "Documents in the history"). External document references currently fall
 back to an object/text block (see follow-ups). `ReasoningContent` maps to a tagged object containing
 `camunda.agenticai.content.type`, optional `text`, and `payload`; `provider` and `metadata` are not
 persisted. Replay-critical provider values must therefore remain durably preserved in `payload`.
@@ -169,7 +177,12 @@ See [`agentic-loop.md`](../../docs/architecture/agentic-loop.md#concurrency-chal
 **Streamed early (ADR 011).** `applyToolCallResults` fires from `BaseAgentRequestHandler.converse`'s
 `Deferred` branch — before the turn's tool-call batch is complete — reporting whichever results have
 arrived so far as a batched, status-less `update()`, one `TOOL_RESULT` item per result, same mapping
-as above. Its iteration key (`previousTurn.iterationKey() + 1`) is best-effort, not authoritative — the
+as above. The handler renders their history view with the same function as the turn start, against the agent documents
+of the job with the documents of the arrived results registered in call order, in memory only, so both writes carry the
+same item. The one exception is a known limit of [ADR 022](../../docs/adr/022-stored-form-of-documents.md#the-history-view-in-the-core):
+a Camunda document that is new in the batch and that two results return with different metadata shows the metadata of
+its own result in this item, while the start of the turn shows the metadata of the first result in call order. The iteration key of this
+write (`previousTurn.iterationKey() + 1`) is best-effort, not authoritative — the
 batch-complete write's key is. `applyTurnStart` writes these items again once the batch
 completes; the engine deduplicates them by `historyItemId` (camunda/camunda#58792), so no duplicate row remains. See
 [`agentic-loop.md`](../../docs/architecture/agentic-loop.md#what-happens-when-tools-complete) and

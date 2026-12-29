@@ -11,6 +11,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assista
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent.objectContent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,8 +25,8 @@ import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
-import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
+import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
@@ -34,6 +35,7 @@ import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.runtime.core.document.ExternalDocument;
@@ -60,7 +62,7 @@ class NonCamundaDocumentsConversationTest {
   private static final AgentContext TRACKED =
       AgentContext.builder()
           .state(AgentState.READY)
-          .features(List.of(AgentFeatures.RUNTIME_TOOLS, AgentFeatures.DOCUMENTS))
+          .features(TestAgentFeatures.DOCUMENT_REFERENCES_ON)
           .conversation(InProcessConversationContext.builder("conv").build())
           .build();
   private static final AgentContext UNTRACKED =
@@ -69,9 +71,11 @@ class NonCamundaDocumentsConversationTest {
           .conversation(InProcessConversationContext.builder("conv").build())
           .build();
   private static final AgentConfiguration CONFIG =
-      new AgentConfiguration(null, null, null, null, null, null, null);
+      new AgentConfiguration(
+          castToNonNull(null), castToNonNull(null), castToNonNull(null), null, null, null, null);
 
   private AgentConversationTurnInputComposerImpl composer;
+  private DocumentHandlingResolver documentHandlingResolver;
 
   @BeforeEach
   void setUp() {
@@ -81,9 +85,8 @@ class NonCamundaDocumentsConversationTest {
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
     composer =
         new AgentConversationTurnInputComposerImpl(
-            gatewayToolHandlers,
-            new ToolCallResultsInputBuilder(),
-            TestDocuments.objectHandleRenderer());
+            gatewayToolHandlers, new ToolCallResultsInputBuilder());
+    documentHandlingResolver = TestDocuments.documentHandlingResolver(gatewayToolHandlers);
   }
 
   private static PreviousConversation firstTurn() {
@@ -96,11 +99,15 @@ class NonCamundaDocumentsConversationTest {
   }
 
   private static AgentInput prompt(String text, Document... documents) {
-    return AgentInput.from(new UserPromptConfiguration(text, List.of(documents)), List.of());
+    return AgentInput.from(
+        new UserPromptConfiguration(text, List.of(documents)), DocumentDelivery.CONTENT, List.of());
   }
 
   private static AgentInput results(ToolCallResult... results) {
-    return AgentInput.from(new UserPromptConfiguration("user input", List.of()), List.of(results));
+    return AgentInput.from(
+        new UserPromptConfiguration("user input", List.of()),
+        DocumentDelivery.CONTENT,
+        List.of(results));
   }
 
   private static ToolCallResult weather(Object content) {
@@ -119,7 +126,12 @@ class NonCamundaDocumentsConversationTest {
   private void assertFailsWith(Runnable composition, String message) {
     assertThatThrownBy(composition::run)
         .isExactlyInstanceOf(UnsupportedDocumentReferenceException.class)
-        .hasMessage(message);
+        .hasMessage(message)
+        .isInstanceOfSatisfying(
+            UnsupportedDocumentReferenceException.class,
+            e ->
+                assertThat(e.getErrorCode())
+                    .isEqualTo(AgentErrorCodes.ERROR_CODE_UNSUPPORTED_DOCUMENT_REFERENCE));
   }
 
   // ── the user prompt ───────────────────────────────────────────────────────
@@ -127,14 +139,26 @@ class NonCamundaDocumentsConversationTest {
   @Test
   void anExternalDocumentOfTheUserPromptFailsTheJob() {
     assertFailsWith(
-        () -> composer.resolve(CONFIG, TRACKED, firstTurn(), prompt("Read it", EXTERNAL)),
+        () ->
+            composer.resolve(
+                CONFIG,
+                TRACKED,
+                documentHandlingResolver.resolve(TRACKED),
+                firstTurn(),
+                prompt("Read it", EXTERNAL)),
         PREFIX + "the user prompt contains an external document.");
   }
 
   @Test
   void anInlineDocumentOfTheUserPromptFailsTheJob() {
     assertFailsWith(
-        () -> composer.resolve(CONFIG, TRACKED, firstTurn(), prompt("Read it", INLINE)),
+        () ->
+            composer.resolve(
+                CONFIG,
+                TRACKED,
+                documentHandlingResolver.resolve(TRACKED),
+                firstTurn(),
+                prompt("Read it", INLINE)),
         PREFIX + "the user prompt contains an inline document.");
   }
 
@@ -143,14 +167,25 @@ class NonCamundaDocumentsConversationTest {
     final var camunda = TestDocuments.createDocument("data", "data.txt");
 
     assertFailsWith(
-        () -> composer.resolve(CONFIG, TRACKED, firstTurn(), prompt("Read it", camunda, EXTERNAL)),
+        () ->
+            composer.resolve(
+                CONFIG,
+                TRACKED,
+                documentHandlingResolver.resolve(TRACKED),
+                firstTurn(),
+                prompt("Read it", camunda, EXTERNAL)),
         PREFIX + "the user prompt contains an external document.");
   }
 
   @Test
   void withoutTheDocumentsFeatureTheDocumentsOfTheUserPromptStayDocuments() {
     final var result =
-        composer.resolve(CONFIG, UNTRACKED, firstTurn(), prompt("Read them", EXTERNAL, INLINE));
+        composer.resolve(
+            CONFIG,
+            UNTRACKED,
+            documentHandlingResolver.resolve(UNTRACKED),
+            firstTurn(),
+            prompt("Read them", EXTERNAL, INLINE));
 
     final var input = assemble(result);
     assertThat(input.documents()).isEmpty();
@@ -173,7 +208,11 @@ class NonCamundaDocumentsConversationTest {
     assertFailsWith(
         () ->
             composer.resolve(
-                CONFIG, TRACKED, afterToolCalls(), results(weather(EXTERNAL), dateTime())),
+                CONFIG,
+                TRACKED,
+                documentHandlingResolver.resolve(TRACKED),
+                afterToolCalls(),
+                results(weather(EXTERNAL), dateTime())),
         PREFIX + "the result of the tool 'getWeather' contains an external document.");
   }
 
@@ -184,28 +223,37 @@ class NonCamundaDocumentsConversationTest {
     assertFailsWith(
         () ->
             composer.resolve(
-                CONFIG, TRACKED, afterToolCalls(), results(weather(nested), dateTime())),
+                CONFIG,
+                TRACKED,
+                documentHandlingResolver.resolve(TRACKED),
+                afterToolCalls(),
+                results(weather(nested), dateTime())),
         PREFIX + "the result of the tool 'getWeather' contains an inline document.");
   }
 
   @Test
   void aDocumentThatIsNotACamundaDocumentFailsTheJobAlsoWhileResultsAreMissing() {
     assertFailsWith(
-        () -> composer.resolve(CONFIG, TRACKED, afterToolCalls(), results(weather(EXTERNAL))),
+        () ->
+            composer.resolve(
+                CONFIG,
+                TRACKED,
+                documentHandlingResolver.resolve(TRACKED),
+                afterToolCalls(),
+                results(weather(EXTERNAL))),
         PREFIX + "the result of the tool 'getWeather' contains an external document.");
   }
 
   @Test
   void aToolCallResultWithoutANameFailsTheJobWithoutAToolName() {
-    final var unnamed = ToolCallResultContent.builder().id("c1").content(List.of()).build();
-    final var entry =
-        new ToolCallBatch.Entry(
-            unnamed.withContent(List.of(DocumentContent.documentContent(EXTERNAL))),
-            List.of(EXTERNAL),
-            List.of());
+    final var unnamed =
+        ToolCallResultContent.builder()
+            .id("c1")
+            .content(List.of(DocumentContent.documentContent(EXTERNAL)))
+            .build();
 
     assertFailsWith(
-        entry::requireCamundaDocuments,
+        () -> documentHandlingResolver.resolve(TRACKED).runtimeToolCallEntry(unnamed, List.of()),
         PREFIX + "the result of a tool contains an external document.");
   }
 
@@ -215,6 +263,7 @@ class NonCamundaDocumentsConversationTest {
         composer.resolve(
             CONFIG,
             UNTRACKED,
+            documentHandlingResolver.resolve(UNTRACKED),
             afterToolCalls(),
             results(weather(Map.of("file", EXTERNAL)), dateTime()));
 
@@ -227,7 +276,7 @@ class NonCamundaDocumentsConversationTest {
             ToolCallResultContent.from(dateTime()));
     assertThat(((UserMessage) input.messages().getLast()).content())
         .containsExactly(
-            textContent(ToolCallResultsInputBuilder.TOOL_CALL_DOCUMENTS_PREAMBLE),
+            textContent(UntrackedDocumentHandling.TOOL_CALL_DOCUMENTS_PREAMBLE),
             textContent(DocumentReferenceXmlTag.from(EXTERNAL, "abcdef", "getWeather").toXml()),
             DocumentContent.documentContent(EXTERNAL));
   }
@@ -243,9 +292,12 @@ class NonCamundaDocumentsConversationTest {
             composer.resolve(
                 CONFIG,
                 TRACKED,
+                documentHandlingResolver.resolve(TRACKED),
                 firstTurn(),
                 AgentInput.from(
-                    new UserPromptConfiguration("", List.of()), List.of(event.build()))),
+                    new UserPromptConfiguration("", List.of()),
+                    DocumentDelivery.CONTENT,
+                    List.of(event.build()))),
         PREFIX + "an event contains an external document.");
   }
 
@@ -258,8 +310,12 @@ class NonCamundaDocumentsConversationTest {
             composer.resolve(
                 CONFIG,
                 TRACKED,
+                documentHandlingResolver.resolve(TRACKED),
                 firstTurn(),
-                AgentInput.from(new UserPromptConfiguration("", List.of()), List.of(event))),
+                AgentInput.from(
+                    new UserPromptConfiguration("", List.of()),
+                    DocumentDelivery.CONTENT,
+                    List.of(event))),
         PREFIX + "an event contains an inline document.");
   }
 
@@ -272,8 +328,12 @@ class NonCamundaDocumentsConversationTest {
         composer.resolve(
             CONFIG,
             UNTRACKED,
+            documentHandlingResolver.resolve(UNTRACKED),
             firstTurn(),
-            AgentInput.from(new UserPromptConfiguration("", List.of()), List.of(event)));
+            AgentInput.from(
+                new UserPromptConfiguration("", List.of()),
+                DocumentDelivery.CONTENT,
+                List.of(event)));
 
     final var input = assemble(result);
     assertThat(input.documents()).isEmpty();
@@ -285,9 +345,7 @@ class NonCamundaDocumentsConversationTest {
                 assertThat(message.content())
                     .containsExactly(
                         objectContent(content),
-                        textContent(
-                            AgentConversationTurnInputComposerImpl
-                                .UNTRACKED_EVENT_DOCUMENTS_PREAMBLE),
+                        textContent(UntrackedDocumentHandling.EVENT_DOCUMENTS_PREAMBLE),
                         textContent(DocumentReferenceXmlTag.from(EXTERNAL, null, null).toXml()),
                         DocumentContent.documentContent(EXTERNAL)));
   }

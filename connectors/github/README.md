@@ -54,6 +54,7 @@ Perform actions on GitHub from a BPMN service task.
 | List commits                    | List commits on a repository branch                           |
 | Search issues and pull requests | Search across issues and PRs using a query string             |
 | Update an issue                 | Edit the title, body, state, assignees, labels, or milestone  |
+| Update an issue comment         | Edit the body of an existing issue comment                    |
 
 #### Labels
 

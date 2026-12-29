@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -17,8 +18,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfiguration.OPENAI_ID;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -26,8 +27,10 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatRequest;
+import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContextWindowExceededException;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.azure.EntraIdTokenCredentialFactory;
 import io.camunda.connector.agenticai.aiagent.chatmodel.provider.azure.FoundryCredentialResolver;
@@ -69,13 +72,10 @@ import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiCustomEndpointAuthentication.ApiKeyAuthentication;
 import io.camunda.connector.agenticai.aiagent.request.v2.OpenAiCustomEndpointAuthentication.NoAuthentication;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.agenticai.testsupport.FakeProxyServer;
+import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
@@ -142,7 +142,7 @@ class OpenAiChatModelFactoryClientTest {
 
   @BeforeEach
   void setUp() {
-    when(httpProxySupport.okHttpProxy(anyString())).thenReturn(Optional.empty());
+    when(httpProxySupport.okHttpProxy(any())).thenReturn(Optional.empty());
     stubFor(
         post(urlPathMatching(".*/responses"))
             .willReturn(
@@ -461,7 +461,7 @@ class OpenAiChatModelFactoryClientTest {
 
   @Test
   void appliesConfiguredProxyToBuiltClient() throws Exception {
-    try (var fakeProxy = new FakeProxyServer(null, null)) {
+    try (var fakeProxy = new FakeProxyServer(null, null, RESPONSES_SSE_RESPONSE_BODY)) {
       final var realHttpProxySupport =
           new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration());
 
@@ -479,13 +479,15 @@ class OpenAiChatModelFactoryClientTest {
                   null,
                   new ApiKeyAuthentication("direct-secret-key"))));
 
-      assertThat(fakeProxy.lastRequestLine()).contains("192.0.2.1");
+      assertThat(fakeProxy.lastRequestLine())
+          .isEqualTo("POST http://192.0.2.1:1/responses HTTP/1.1");
     }
   }
 
   @Test
   void appliesProxyCredentialsViaProxyAuthenticator() throws Exception {
-    try (var fakeProxy = new FakeProxyServer("proxyuser", "proxypass")) {
+    try (var fakeProxy =
+        new FakeProxyServer("proxyuser", "proxypass", RESPONSES_SSE_RESPONSE_BODY)) {
       final var realHttpProxySupport =
           new AgenticAiHttpProxySupport(fakeProxy.toProxyConfiguration());
 
@@ -506,6 +508,94 @@ class OpenAiChatModelFactoryClientTest {
                   + Base64.getEncoder()
                       .encodeToString("proxyuser:proxypass".getBytes(StandardCharsets.UTF_8)));
     }
+  }
+
+  @Test
+  void keepsProviderMessageOfNumericErrorCodeOnResponsesApi(WireMockRuntimeInfo wireMock) {
+    // OpenAI-compatible endpoints such as OpenRouter answer a numeric error code
+    stubBadRequest(
+        "/responses", "{\"error\":{\"message\":\"Provider rejected the request.\",\"code\":400}}");
+
+    assertThatThrownBy(() -> executeAgainst(apiBackend(wireMock)))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo(AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL);
+              assertThat(e.getMessage())
+                  .isEqualTo("Model call failed: 400: Provider rejected the request.");
+            });
+  }
+
+  @Test
+  void keepsProviderMessageOfNumericErrorCodeOnCompletionsApi(WireMockRuntimeInfo wireMock) {
+    stubBadRequest(
+        "/chat/completions",
+        "{\"error\":{\"message\":\"Provider rejected the request.\",\"code\":400}}");
+
+    assertThatThrownBy(() ->
+            executeAgainst(
+                new OpenAiCompletionsApi(new CompletionsParameters(null, null, null, null)),
+                apiBackend(wireMock)))
+        .isInstanceOfSatisfying(
+            ConnectorException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo(AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL);
+              assertThat(e.getMessage())
+                  .isEqualTo("Model call failed: 400: Provider rejected the request.");
+            });
+  }
+
+  @Test
+  void mapsStringContextLengthErrorCodeToContextWindowExceeded(WireMockRuntimeInfo wireMock) {
+    stubBadRequest(
+        "/responses",
+        "{\"error\":{\"message\":\"Too long.\",\"code\":\"context_length_exceeded\"}}");
+
+    assertThatThrownBy(() -> executeAgainst(apiBackend(wireMock)))
+        .isInstanceOf(ContextWindowExceededException.class);
+  }
+
+  @Test
+  void doesNotFollowRedirects(WireMockRuntimeInfo wireMock) {
+    stubFor(
+        post(urlPathMatching("/redirecting/.*"))
+            .willReturn(
+                aResponse()
+                    .withStatus(302)
+                    .withHeader("Location", wireMock.getHttpBaseUrl() + "/target/responses")));
+
+    assertThatThrownBy(() ->
+            executeAgainst(
+                new OpenAiApiBackend(
+                    new OpenAiApiConnection(
+                        "openai-api-secret-key",
+                        null,
+                        null,
+                        wireMock.getHttpBaseUrl() + "/redirecting",
+                        null,
+                        null,
+                        null))))
+        .isInstanceOf(ConnectorException.class)
+        .hasFieldOrPropertyWithValue("errorCode", AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL);
+
+    verify(1, anyRequestedFor(urlPathMatching("/redirecting/.*")));
+    verify(0, anyRequestedFor(urlPathMatching("/target/.*")));
+  }
+
+  private static OpenAiApiBackend apiBackend(WireMockRuntimeInfo wireMock) {
+    return new OpenAiApiBackend(
+        new OpenAiApiConnection(
+            "openai-api-secret-key", null, null, wireMock.getHttpBaseUrl(), null, null, null));
+  }
+
+  private static void stubBadRequest(String path, String errorBody) {
+    stubFor(
+        post(urlPathEqualTo(path))
+            .willReturn(
+                aResponse()
+                    .withStatus(400)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(errorBody)));
   }
 
   private static OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver() {
@@ -572,11 +662,11 @@ class OpenAiChatModelFactoryClientTest {
                     objectMapper,
                     OpenAiCompletionsContentDialect.none()),
                 new OpenAiCompletionsResponseConverter(
-                    OPENAI_ID, objectMapper, OpenAiCompletionsContentDialect.none()),
+                    OPENAI_ID, OpenAiCompletionsContentDialect.none()),
                 OpenAiCompletionsStreamAssembler.accumulating()),
             new OpenAiResponsesStrategy(
                 new OpenAiResponsesRequestConverter(contentConverter, objectMapper),
-                new OpenAiResponsesResponseConverter(objectMapper),
+                new OpenAiResponsesResponseConverter(),
                 OpenAiResponsesStreamAssembler.accumulating()),
             foundryCredentialResolver,
             oAuthClientCredentialsTokenResolver());
@@ -611,147 +701,5 @@ class OpenAiChatModelFactoryClientTest {
 
   private static ConversationSnapshot snapshot() {
     return new ConversationSnapshot(List.of(), List.of());
-  }
-
-  /**
-   * Minimal hand-rolled HTTP forward proxy used to exercise {@link OpenAiChatModelFactory}'s real
-   * proxy-application branch end-to-end (rather than mocking {@link AgenticAiHttpProxySupport},
-   * which leaves that branch untested). When credentials are configured, challenges the first
-   * request with {@code 407 Proxy Authentication Required} so the vendor SDK's {@code
-   * ProxyAuthenticator} actually has to respond, mirroring how a real authenticating proxy behaves.
-   */
-  private static final class FakeProxyServer implements AutoCloseable {
-    private final ServerSocket serverSocket;
-    private final Thread acceptThread;
-    private final String username;
-    private final String password;
-    private volatile String lastRequestLine;
-    private volatile String lastProxyAuthorizationHeader;
-
-    FakeProxyServer(String username, String password) throws IOException {
-      this.username = username;
-      this.password = password;
-      this.serverSocket = new ServerSocket(0, 0, InetAddress.getLoopbackAddress());
-      this.acceptThread = new Thread(this::acceptLoop, "fake-proxy-accept");
-      this.acceptThread.setDaemon(true);
-      this.acceptThread.start();
-    }
-
-    String lastRequestLine() {
-      return lastRequestLine;
-    }
-
-    String lastProxyAuthorizationHeader() {
-      return lastProxyAuthorizationHeader;
-    }
-
-    ProxyConfiguration toProxyConfiguration() {
-      return scheme ->
-          Optional.of(
-              new ProxyConfiguration.ProxyDetails(
-                  scheme, "127.0.0.1", serverSocket.getLocalPort(), username, password));
-    }
-
-    private void acceptLoop() {
-      while (!serverSocket.isClosed()) {
-        try (Socket socket = serverSocket.accept()) {
-          handle(socket);
-        } catch (IOException e) {
-          // server socket closed (test cleanup) or connection reset -- exit the loop
-          return;
-        }
-      }
-    }
-
-    private void handle(Socket socket) throws IOException {
-      // Reads directly off the socket's InputStream rather than through a BufferedReader /
-      // InputStreamReader: closing that wrapper closes the underlying socket (per Socket's
-      // documented stream-close coupling), which would break the response write below.
-      final InputStream in = socket.getInputStream();
-      String requestLine = readLine(in);
-      if (requestLine == null) {
-        return;
-      }
-      lastRequestLine = requestLine;
-
-      int contentLength = 0;
-      String proxyAuthorizationHeader = null;
-      String line;
-      while ((line = readLine(in)) != null && !line.isEmpty()) {
-        if (line.regionMatches(true, 0, "Content-Length:", 0, "Content-Length:".length())) {
-          try {
-            contentLength = Integer.parseInt(line.substring("Content-Length:".length()).trim());
-          } catch (NumberFormatException e) {
-            contentLength = 0;
-          }
-        }
-        if (line.regionMatches(
-            true, 0, "Proxy-Authorization:", 0, "Proxy-Authorization:".length())) {
-          proxyAuthorizationHeader = line.substring("Proxy-Authorization:".length()).trim();
-        }
-      }
-
-      int read = 0;
-      while (read < contentLength) {
-        if (in.read() < 0) {
-          break;
-        }
-        read++;
-      }
-
-      boolean authRequired = username != null;
-      boolean authSatisfied = !authRequired || proxyAuthorizationHeader != null;
-      if (authSatisfied) {
-        lastProxyAuthorizationHeader = proxyAuthorizationHeader;
-        writeResponse(
-            socket,
-            200,
-            "OK",
-            Map.of("Content-Type", "text/event-stream"),
-            RESPONSES_SSE_RESPONSE_BODY.getBytes(StandardCharsets.UTF_8));
-      } else {
-        writeResponse(
-            socket,
-            407,
-            "Proxy Authentication Required",
-            Map.of("Proxy-Authenticate", "Basic realm=\"fake-proxy\""),
-            new byte[0]);
-      }
-    }
-
-    /** Reads one CRLF- or LF-terminated line as US-ASCII; returns null at end of stream. */
-    private static @Nullable String readLine(InputStream in) throws IOException {
-      var line = new StringBuilder();
-      int c;
-      while ((c = in.read()) != -1 && c != '\n') {
-        if (c != '\r') {
-          line.append((char) c);
-        }
-      }
-      if (c == -1 && line.isEmpty()) {
-        return null;
-      }
-      return line.toString();
-    }
-
-    private static void writeResponse(
-        Socket socket, int status, String reason, Map<String, String> headers, byte[] body)
-        throws IOException {
-      var out = socket.getOutputStream();
-      var responseHeaders = new StringBuilder();
-      responseHeaders.append("HTTP/1.1 ").append(status).append(' ').append(reason).append("\r\n");
-      headers.forEach(
-          (name, value) -> responseHeaders.append(name).append(": ").append(value).append("\r\n"));
-      responseHeaders.append("Content-Length: ").append(body.length).append("\r\n");
-      responseHeaders.append("Connection: close\r\n\r\n");
-      out.write(responseHeaders.toString().getBytes(StandardCharsets.US_ASCII));
-      out.write(body);
-      out.flush();
-    }
-
-    @Override
-    public void close() throws IOException {
-      serverSocket.close();
-    }
   }
 }

@@ -12,8 +12,10 @@ import io.camunda.connector.agenticai.mcp.client.configuration.McpClientConfigur
 import io.camunda.connector.agenticai.mcp.client.execution.McpClientDelegate;
 import io.camunda.connector.agenticai.mcp.client.framework.bootstrap.McpClientHeadersSupplierFactory;
 import io.camunda.connector.agenticai.mcp.client.framework.mcpsdk.rpc.McpSdkMcpClientDelegate;
+import io.camunda.connector.agenticai.mcp.client.framework.mcpsdk.rpc.McpSyncClientHolder;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
 import io.modelcontextprotocol.client.McpClient;
+import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientSseClientTransport;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
 import io.modelcontextprotocol.client.transport.ServerParameters;
@@ -46,8 +48,19 @@ public class McpSdkClientFactory implements McpClientFactory {
   @Override
   public McpClientDelegate createClient(
       String clientId, McpClientConfigurationProperties.McpClientConfiguration config) {
+    final var clientHolder =
+        new McpSyncClientHolder(clientId, onSessionLost -> createSyncClient(config, onSessionLost));
+    return new McpSdkMcpClientDelegate(clientId, clientHolder, objectMapper);
+  }
+
+  private McpSyncClient createSyncClient(
+      McpClientConfigurationProperties.McpClientConfiguration config, Runnable onSessionLost) {
+    // deprecation: the MCP spec deprecates roots, but the client keeps advertising the roots
+    // capability (without list-change notifications) in the initialize request, so servers see the
+    // same capabilities as before; dropping the call would remove it
+    @SuppressWarnings("deprecation")
     var clientBuilder =
-        McpClient.sync(createTransport(config))
+        McpClient.sync(createTransport(config, onSessionLost))
             .clientInfo(
                 McpSchema.Implementation.builder("Camunda 8 MCP Connector", "1.0.0").build())
             .capabilities(McpSchema.ClientCapabilities.builder().roots(false).build());
@@ -56,11 +69,11 @@ public class McpSdkClientFactory implements McpClientFactory {
         .ifPresent(clientBuilder::initializationTimeout);
     Optional.ofNullable(config.toolExecutionTimeout()).ifPresent(clientBuilder::requestTimeout);
 
-    return new McpSdkMcpClientDelegate(clientId, clientBuilder.build(), objectMapper);
+    return clientBuilder.build();
   }
 
   private McpClientTransport createTransport(
-      McpClientConfigurationProperties.McpClientConfiguration config) {
+      McpClientConfigurationProperties.McpClientConfiguration config, Runnable onSessionLost) {
     return switch (config.transport()) {
       case McpClientConfigurationProperties.StdioMcpClientTransportConfiguration
               stdioMcpClientTransportConfiguration ->
@@ -70,7 +83,9 @@ public class McpSdkClientFactory implements McpClientFactory {
           createStreamableHttpTransport(streamableHttpMcpClientTransportConfiguration);
       case McpClientConfigurationProperties.SseHttpMcpClientTransportConfiguration
               sseHttpMcpClientTransportConfiguration ->
-          createSseTransport(sseHttpMcpClientTransportConfiguration);
+          // the SSE transport cannot recover from a lost server session, the client is replaced
+          new SessionLostAwareTransport(
+              createSseTransport(sseHttpMcpClientTransportConfiguration), onSessionLost);
     };
   }
 
@@ -101,13 +116,16 @@ public class McpSdkClientFactory implements McpClientFactory {
                 ProtocolVersions.MCP_2025_03_26,
                 ProtocolVersions.MCP_2025_06_18,
                 ProtocolVersions.MCP_2025_11_25))
-        .httpRequestCustomizer((request, method, uri, protocolVersion, context) -> {
+        .addHttpRequestCustomizer((request, method, uri, protocolVersion, context) -> {
           var headers = headerSupplier.get();
           headers.forEach(request::header);
         })
         .build();
   }
 
+  // deprecation: the SSE transport is deprecated in the MCP SDK without a replacement, and the
+  // connector still offers it as a transport option
+  @SuppressWarnings("deprecation")
   private HttpClientSseClientTransport createSseTransport(
       McpClientConfigurationProperties.SseHttpMcpClientTransportConfiguration sseConfig) {
     var headerSuppliers = headersSupplierFactory.createHttpHeadersSupplier(sseConfig);
@@ -116,7 +134,7 @@ public class McpSdkClientFactory implements McpClientFactory {
         .sseEndpoint(sseConfig.url()) // see https://github.com/camunda/connectors/issues/6393
         .customizeClient(proxyConfigurator::configure)
         .connectTimeout(timeout(sseConfig.timeout()))
-        .httpRequestCustomizer((request, method, uri, protocolVersion, context) -> {
+        .addHttpRequestCustomizer((request, method, uri, protocolVersion, context) -> {
           var headers = headerSuppliers.get();
           headers.forEach(request::header);
         })

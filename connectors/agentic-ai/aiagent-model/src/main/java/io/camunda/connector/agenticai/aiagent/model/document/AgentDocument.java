@@ -15,6 +15,9 @@ import io.camunda.connector.api.document.DocumentReference;
 import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
 import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentMetadataModel;
 import io.camunda.connector.document.jackson.DocumentReferenceModel.CamundaDocumentReferenceModel;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Objects;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
@@ -71,6 +74,38 @@ public record AgentDocument(
   public static AgentDocument of(Document document, AgentDocumentOrigin origin) {
     final var id = AgentDocumentId.of(document);
     return new AgentDocument(id, origin, toModel((CamundaDocumentReference) document.reference()));
+  }
+
+  /**
+   * The agent documents of documents that enter the conversation of an agent instance that tracks
+   * its documents, to register in its agent documents, in the order of {@code documents}; a
+   * document that occurs more than once is ingested once, at its first occurrence. Every way a
+   * document enters such a conversation takes this step: the user prompt, an event and the results
+   * of process tools and runtime tools.
+   *
+   * @param origin where the documents enter the conversation, the origin of each agent document
+   * @throws UnsupportedDocumentReferenceException if a document is not supported, see {@link
+   *     #isSupported(DocumentReference)}; the message names the first such document by its kind and
+   *     the place of {@code origin}
+   */
+  public static List<AgentDocument> ingest(List<Document> documents, AgentDocumentOrigin origin) {
+    documents.stream()
+        .filter(document -> !isSupported(document))
+        .findFirst()
+        .ifPresent(document -> {
+          throw UnsupportedDocumentReferenceException.in(origin, document);
+        });
+    final var ingested = new ArrayList<AgentDocument>();
+    final var firstById = new HashMap<AgentDocumentId, AgentDocument>();
+    for (final var document : documents) {
+      final var agentDocument = of(document, origin);
+      final var first = firstById.putIfAbsent(agentDocument.id(), agentDocument);
+      // a different document with the same id stays, for the registry to reject
+      if (first == null || !first.isSameDocumentAs(agentDocument)) {
+        ingested.add(agentDocument);
+      }
+    }
+    return List.copyOf(ingested);
   }
 
   /** The document the reference points to, restored with the given factory. */

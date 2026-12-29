@@ -47,10 +47,11 @@ public class AgentSubProcessExecutionContext implements AgentExecutionContext {
     this.toolElements = toolElements;
     this.newInstanceFeatures = newInstanceFeatures;
     this.configuration =
-        new AgentConfiguration(
+        AgentConfiguration.fromContextData(
             chatModel,
             data.systemPrompt(),
             data.userPrompt(),
+            data.documents(),
             data.memory(),
             data.limits(),
             data.events(),

@@ -13,6 +13,7 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Enforces that each vendor SDK is only used by the packages that integrate it: the chat model
@@ -56,14 +57,12 @@ class VendorSdkArchTest {
               "Gemini SDK",
               "com.google.genai..",
               "the Gemini providers can be extracted into their own modules",
-              GEMINI,
-              LANGCHAIN4J),
+              GEMINI),
           new VendorSdk(
               "AWS Bedrock runtime SDK",
               "software.amazon.awssdk.services.bedrockruntime..",
               "the Bedrock providers can be extracted into their own modules",
-              BEDROCK,
-              LANGCHAIN4J),
+              BEDROCK),
           new VendorSdk(
               "AWS AgentCore SDK",
               "software.amazon.awssdk.services.bedrockagentcore..",
@@ -74,15 +73,13 @@ class VendorSdkArchTest {
               "software.amazon.awssdk.http..",
               "the AWS HTTP client setup is part of the proxy support and the Bedrock providers",
               PROXY,
-              BEDROCK,
-              LANGCHAIN4J),
+              BEDROCK),
           new VendorSdk(
               "Azure HTTP SDK",
               "com.azure.core.http..",
               "the Azure HTTP client setup is part of the proxy support and the Azure credentials",
               PROXY,
-              AZURE,
-              LANGCHAIN4J),
+              AZURE),
           new VendorSdk(
               "LangChain4j",
               "dev.langchain4j..",
@@ -108,7 +105,7 @@ class VendorSdkArchTest {
     for (final VendorSdk vendorSdk : VENDOR_SDKS) {
       rules = rules == null ? CompositeArchRule.of(vendorSdk.rule()) : rules.and(vendorSdk.rule());
     }
-    return rules;
+    return Objects.requireNonNull(rules);
   }
 
   /**
@@ -120,12 +117,16 @@ class VendorSdkArchTest {
    * @param allowedPackages the packages that may depend on the SDK
    */
   private record VendorSdk(
-      String name, String sdkPackage, String reason, String... allowedPackages) {
+      String name, String sdkPackage, String reason, List<String> allowedPackages) {
+
+    VendorSdk(String name, String sdkPackage, String reason, String... allowedPackages) {
+      this(name, sdkPackage, reason, List.of(allowedPackages));
+    }
 
     ArchRule rule() {
       return noClasses()
           .that()
-          .resideOutsideOfPackages(allowedPackages)
+          .resideOutsideOfPackages(allowedPackages.toArray(String[]::new))
           .should()
           .dependOnClassesThat()
           .resideInAPackage(sdkPackage)

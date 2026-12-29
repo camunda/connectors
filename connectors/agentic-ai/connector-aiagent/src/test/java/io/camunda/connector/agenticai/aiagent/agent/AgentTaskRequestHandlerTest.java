@@ -13,6 +13,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_DE
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.systemMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.MessageAssertions.assertMessagesEqualIgnoringSystemMessageId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,14 +41,12 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.chatmodel.ChatModelRegistry;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversation;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn;
-import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistry;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationContext;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationStore;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
-import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics.TokenUsage;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
@@ -62,12 +61,14 @@ import io.camunda.connector.agenticai.aiagent.systemprompt.SystemPromptComposer;
 import io.camunda.connector.agenticai.aiagent.tool.ToolCallProcessVariable;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.RuntimeTools;
 import io.camunda.connector.agenticai.aiagent.tool.runtime.StubRuntimeTool;
+import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.error.ConnectorException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -82,7 +83,7 @@ class AgentTaskRequestHandlerTest {
 
   private static final AgentContext INITIAL_AGENT_CONTEXT =
       AgentContext.builder()
-          .features(AgentFeatures.ofNewInstance())
+          .features(TestAgentFeatures.DOCUMENT_REFERENCES_ON)
           .state(AgentState.READY)
           .toolDefinitions(TOOL_DEFINITIONS)
           .build();
@@ -106,13 +107,12 @@ class AgentTaskRequestHandlerTest {
   @Spy
   private RuntimeTools runtimeTools =
       new RuntimeTools(
-          List.of(StubRuntimeTool.of("acme_lookup", (context, call) -> null)),
+          List.of(StubRuntimeTool.of("acme_lookup", (context, call) -> castToNonNull(null))),
           TestObjectMapperSupplier.INSTANCE,
           new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE));
 
-  @Spy private ToolCallResultsInputBuilder resultsInputBuilder = new ToolCallResultsInputBuilder();
-
-  @Spy private DocumentExpander documentExpander = TestDocuments.documentExpander();
+  private final DocumentHandlingResolver documentHandlingResolver =
+      TestDocuments.documentHandlingResolver();
 
   @Mock private AgentTaskExecutionContext agentExecutionContext;
 
@@ -132,9 +132,10 @@ class AgentTaskRequestHandlerTest {
             responseHandler,
             agentInstanceClient,
             runtimeTools,
-            new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE)),
-            new LocalToolCallExecutor(runtimeTools, TestDocuments.objectHandleRenderer()),
-            documentExpander);
+            new ToolCallAdmission(
+                new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE), true),
+            new LocalToolCallExecutor(runtimeTools),
+            documentHandlingResolver);
     doReturn(new InProcessConversationStore())
         .when(conversationStoreRegistry)
         .getConversationStore(eq(agentExecutionContext), any(AgentContext.class));
@@ -148,7 +149,7 @@ class AgentTaskRequestHandlerTest {
         List.of(ToolCall.builder().id("tool_discovery").name("AGatewayTool").build());
     final var discoveryAgentContext =
         AgentContext.builder()
-            .features(AgentFeatures.ofNewInstance())
+            .features(TestAgentFeatures.DOCUMENT_REFERENCES_ON)
             .state(AgentState.TOOL_DISCOVERY)
             .build();
 
@@ -156,6 +157,7 @@ class AgentTaskRequestHandlerTest {
         .thenReturn(new DiscoverTools(discoveryAgentContext, toolDiscoveryToolCalls));
 
     final var response = requestHandler.handleRequest(agentExecutionContext);
+    assertThat(response.agentResponse()).isNotNull();
     assertThat(response.agentResponse().context()).isEqualTo(discoveryAgentContext);
     assertThat(response.agentResponse().toolCalls())
         .containsExactly(ToolCallProcessVariable.from(toolDiscoveryToolCalls.getFirst()));
@@ -171,7 +173,7 @@ class AgentTaskRequestHandlerTest {
         List.of(ToolCall.builder().id("tool_discovery").name("AGatewayTool").build());
     final var discoveryAgentContext =
         AgentContext.builder()
-            .features(AgentFeatures.ofNewInstance())
+            .features(TestAgentFeatures.DOCUMENT_REFERENCES_ON)
             .state(AgentState.TOOL_DISCOVERY)
             .build();
 
@@ -288,7 +290,7 @@ class AgentTaskRequestHandlerTest {
 
     when(agentInitializer.initializeAgent(agentExecutionContext))
         .thenReturn(new ReadyToConverse(INITIAL_AGENT_CONTEXT, List.of()));
-    when(agentInputComposer.resolve(any(), any(), any(), any()))
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenReturn(new CompositionResult.NoInput());
 
     assertThatThrownBy(() -> requestHandler.handleRequest(agentExecutionContext))
@@ -322,7 +324,7 @@ class AgentTaskRequestHandlerTest {
 
     final var contextAtLimit =
         AgentContext.builder()
-            .features(AgentFeatures.ofNewInstance())
+            .features(TestAgentFeatures.DOCUMENT_REFERENCES_ON)
             .state(AgentState.READY)
             .toolDefinitions(TOOL_DEFINITIONS)
             .metrics(new AgentMetrics(2, TokenUsage.empty(), 0))
@@ -427,6 +429,7 @@ class AgentTaskRequestHandlerTest {
                           .containsExactly(
                               TextContent.textContent("The tool 'acme_unknown' does not exist."));
                     }));
+    assertThat(response.agentResponse()).isNotNull();
     assertThat(response.agentResponse().toolCalls()).isEmpty();
   }
 
@@ -447,17 +450,23 @@ class AgentTaskRequestHandlerTest {
    * composer does.
    */
   private void mockProceed(Message... inputMessages) {
-    when(agentInputComposer.resolve(any(), any(), any(), any()))
+    when(agentInputComposer.resolve(any(), any(), any(), any(), any()))
         .thenAnswer(invocation ->
             CompositionResult.Ready.of(
-                invocation.getArgument(1, AgentContext.class), ToolCallBatch.of(List.of())));
+                invocation.getArgument(1, AgentContext.class),
+                invocation.getArgument(2, DocumentHandling.class),
+                ToolCallBatch.of(List.of())));
     lenient()
         .when(agentInputComposer.assemble(any()))
         .thenAnswer(invocation -> {
           final var ready = invocation.getArgument(0, CompositionResult.Ready.class);
           return ready.toolCallBatch().toolCalls().isEmpty()
               ? new TurnInput(List.of(inputMessages))
-              : resultsInputBuilder.build(ready.agentContext(), ready.toolCallBatch());
+              : new ToolCallResultsInputBuilder()
+                  .toolCallResultsInput(
+                      ready.agentContext().documents(),
+                      ready.toolCallBatch(),
+                      ready.documentHandling());
         });
   }
 
@@ -467,6 +476,7 @@ class AgentTaskRequestHandlerTest {
           final var conversation = i.getArgument(0, AgentConversation.class);
           final var lastTurn = conversation.lastTurn().orElseThrow();
           final var assistantMessage = lastTurn.assistantMessage();
+          assertThat(assistantMessage).isNotNull();
           final var toolCalls =
               lastTurn.processToolCalls().stream().map(ToolCallProcessVariable::from).toList();
           return AgentResponse.builder()
@@ -478,7 +488,7 @@ class AgentTaskRequestHandlerTest {
         });
   }
 
-  private static String textOf(AssistantMessage assistantMessage) {
+  private static @Nullable String textOf(AssistantMessage assistantMessage) {
     if (assistantMessage.content() == null) {
       return null;
     }

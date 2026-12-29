@@ -3,11 +3,11 @@
 # (camunda/connectors#10102); the exploded layout gives every library its own JarFile.
 # The jar is only ever treated as data here (unzip), never executed: the PR image workflow builds
 # this Dockerfile on a privileged runner with PR-supplied jars. Platform-independent, so run natively.
-FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS extract
+FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS extract
 COPY target/*-with-dependencies.jar /tmp/runtime.jar
 RUN unzip -q /tmp/runtime.jar -d /tmp/runtime
 
-FROM reg.mini.dev/1212/openjre-base:v25.0.5-dev@sha256:b90c5ee1385bc0c486b8351c81abefaf50076a4f6a4c64bb7461bc84ff09112f
+FROM reg.mini.dev/1212/openjre-base:v25.0.5-dev@sha256:bb362bc2fcee6c480a1cc1b0f757cd563a039f8c71eefaf39ad93303f190d924
 
 VOLUME /tmp
 
@@ -39,5 +39,4 @@ ENV HEALTHCHECK_URL=http://localhost:9080/actuator/health/readiness
 HEALTHCHECK --interval=30s --timeout=5s --retries=5 --start-period=30s \
   CMD ["java", "-cp", "/opt/app/runtime:/opt/app/*", "-Dloader.main=io.camunda.connector.runtime.healthcheck.HealthCheckCommand", "org.springframework.boot.loader.launch.PropertiesLauncher"]
 
-# -XX:-UseBASE64Intrinsics mitigates CVE-2026-114938 (Java4Shell). Remove once the base JRE ships the fix.
-ENTRYPOINT ["java", "-XX:-UseBASE64Intrinsics", "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED", "-XX:+ExitOnOutOfMemoryError", "-XX:+HeapDumpOnOutOfMemoryError", "-XX:HeapDumpPath=/tmp", "-cp", "/opt/app/runtime:/opt/app/*", "org.springframework.boot.loader.launch.PropertiesLauncher"]
+ENTRYPOINT ["java", "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED", "-XX:+ExitOnOutOfMemoryError", "-XX:+HeapDumpOnOutOfMemoryError", "-XX:HeapDumpPath=/tmp", "-cp", "/opt/app/runtime:/opt/app/*", "org.springframework.boot.loader.launch.PropertiesLauncher"]

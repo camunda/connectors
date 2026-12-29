@@ -12,19 +12,18 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Metadata about an AI Agent's execution context, used for detecting process definition migrations.
+ * Metadata about an AI Agent's execution context.
  *
  * @param processDefinitionKey The key of the process definition this agent was initialized with
  * @param processInstanceKey The key of the process instance this agent is executing in
  * @param agentInstanceKey The key of the agent instance created on the engine, if any
- * @param lastIterationKey The highest turn iterationKey persisted so far, if any. Authoritative
- *     counter for the next turn's iterationKey; absent for conversations created before this field
- *     was introduced.
+ * @param lastIterationKey The highest turn iterationKey persisted so far, or {@code null} if none
+ *     is recorded.
  * @param configurationFingerprintHistory The turn iterationKey at which {@link
  *     AgentConfiguration#fingerprint()} changed, mapped to the fingerprint it changed to. Only
  *     entries where it actually changed are recorded (not one per turn), so the fingerprint
  *     effective at any given iteration is the value of the entry with the largest key at or before
- *     it. Empty for conversations created before this field was introduced.
+ *     it. {@code null} becomes an empty map.
  */
 @AgenticAiRecord
 public record AgentMetadata(
@@ -44,10 +43,7 @@ public record AgentMetadata(
             : Map.of();
   }
 
-  /**
-   * Convenience constructor for callers that don't care about {@link
-   * #configurationFingerprintHistory()} (e.g. most existing tests); defaults it to empty.
-   */
+  /** Creates the metadata with an empty {@link #configurationFingerprintHistory()}. */
   public AgentMetadata(
       Long processDefinitionKey,
       Long processInstanceKey,

@@ -47,10 +47,11 @@ public class AgentTaskExecutionContext implements AgentExecutionContext {
     this.toolElementsResolver = toolElementsResolver;
     this.newInstanceFeatures = newInstanceFeatures;
     this.configuration =
-        new AgentConfiguration(
+        AgentConfiguration.fromContextData(
             chatModel,
             data.systemPrompt(),
             data.userPrompt(),
+            data.documents(),
             data.memory(),
             data.limits(),
             // the outbound connector flavor does not support event handling

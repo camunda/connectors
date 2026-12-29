@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
@@ -144,6 +145,64 @@ class McpRemoteClientRegistryTest {
     final var resolvedClient =
         registry.getClient(
             CLIENT_ID, createSseTransportConfiguration(authentication.authentication()), false);
+
+    assertThat(resolvedClient).isNotNull().isSameAs(this.client);
+  }
+
+  @Test
+  void createsStreamableHttpRemoteMcpClientWithoutTimeout() {
+    final var registry = new McpRemoteClientRegistry(createClientConfig(), clientFactory);
+
+    when(clientFactory.createClient(
+            CLIENT_ID.toString(),
+            new McpClientConfiguration(
+                true,
+                McpClientType.HTTP,
+                null,
+                new StreamableHttpMcpClientTransportConfiguration(
+                    STREAMABLE_HTTP_URL, HTTP_HEADERS, NO_AUTHENTICATION, castToNonNull(null)),
+                null,
+                null,
+                null,
+                null)))
+        .thenReturn(client);
+
+    final var resolvedClient =
+        registry.getClient(
+            CLIENT_ID,
+            new StreamableHttpMcpRemoteClientTransportConfiguration(
+                new StreamableHttpMcpRemoteClientConnection(
+                    castToNonNull(null), STREAMABLE_HTTP_URL, HTTP_HEADERS, castToNonNull(null))),
+            false);
+
+    assertThat(resolvedClient).isNotNull().isSameAs(this.client);
+  }
+
+  @Test
+  void createsSseRemoteMcpClientWithoutTimeout() {
+    final var registry = new McpRemoteClientRegistry(createClientConfig(), clientFactory);
+
+    when(clientFactory.createClient(
+            CLIENT_ID.toString(),
+            new McpClientConfiguration(
+                true,
+                McpClientType.SSE,
+                null,
+                null,
+                new SseHttpMcpClientTransportConfiguration(
+                    SSE_URL, HTTP_HEADERS, NO_AUTHENTICATION, castToNonNull(null)),
+                null,
+                null,
+                null)))
+        .thenReturn(client);
+
+    final var resolvedClient =
+        registry.getClient(
+            CLIENT_ID,
+            new SseHttpMcpRemoteClientTransportConfiguration(
+                new SseHttpMcpRemoteClientConnection(
+                    castToNonNull(null), SSE_URL, HTTP_HEADERS, castToNonNull(null))),
+            false);
 
     assertThat(resolvedClient).isNotNull().isSameAs(this.client);
   }
@@ -290,7 +349,11 @@ class McpRemoteClientRegistryTest {
   void closesCachedClientsOnTimeEviction() {
     final var fakeTicker = new TestTicker();
     try (final var mockedTicker = Mockito.mockStatic(Ticker.class, Answers.CALLS_REAL_METHODS)) {
-      mockedTicker.when(Ticker::systemTicker).thenReturn(fakeTicker);
+      mockedTicker
+          .when(() -> {
+            var unused = Ticker.systemTicker();
+          })
+          .thenReturn(fakeTicker);
 
       final var registry = new McpRemoteClientRegistry(createClientConfig(), clientFactory);
       when(clientFactory.createClient(
@@ -451,8 +514,9 @@ class McpRemoteClientRegistryTest {
   @SuppressWarnings("unchecked")
   private Cache<@NonNull McpRemoteClientIdentifier, McpClientDelegate> getCache(
       McpRemoteClientRegistry registry) {
-    return (Cache<@NonNull McpRemoteClientIdentifier, McpClientDelegate>)
-        ReflectionTestUtils.getField(registry, "cache");
+    final var cache = ReflectionTestUtils.getField(registry, "cache");
+    assertThat(cache).isNotNull();
+    return (Cache<@NonNull McpRemoteClientIdentifier, McpClientDelegate>) cache;
   }
 
   private static class TestTicker implements Ticker {
@@ -463,7 +527,7 @@ class McpRemoteClientRegistryTest {
       return nanos.get();
     }
 
-    public void advance(Duration duration) {
+    void advance(Duration duration) {
       nanos.addAndGet(duration.toNanos());
     }
   }

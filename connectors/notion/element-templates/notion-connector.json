@@ -1,0 +1,1490 @@
+{
+  "$schema" : "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
+  "name" : "Notion Outbound Connector",
+  "id" : "io.camunda.connectors.Notion.v1",
+  "description" : "Create, update, find and read Notion pages and database items",
+  "keywords" : [
+    "Notion",
+    "page",
+    "database",
+    "data source",
+    "knowledge base",
+    "tracker",
+    "comment"
+  ],
+  "documentationRef" : "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/notion/",
+  "version" : 1,
+  "category" : {
+    "id" : "connectors",
+    "name" : "Connectors"
+  },
+  "appliesTo" : [
+    "bpmn:Task"
+  ],
+  "elementType" : {
+    "value" : "bpmn:ServiceTask"
+  },
+  "engines" : {
+    "camunda" : "^8.11"
+  },
+  "groups" : [
+    {
+      "id" : "operation",
+      "label" : "Operation"
+    },
+    {
+      "id" : "authentication",
+      "label" : "Authentication"
+    },
+    {
+      "id" : "parameters",
+      "label" : "Parameters"
+    },
+    {
+      "id" : "url",
+      "label" : "URL"
+    },
+    {
+      "id" : "output",
+      "label" : "Output mapping"
+    },
+    {
+      "id" : "error",
+      "label" : "Error handling"
+    },
+    {
+      "id" : "retries",
+      "label" : "Retries"
+    }
+  ],
+  "properties" : [
+    {
+      "id" : "operationId",
+      "label" : "Operation",
+      "value" : "post-page",
+      "group" : "operation",
+      "binding" : {
+        "name" : "operationId",
+        "type" : "zeebe:input"
+      },
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Create page",
+          "value" : "post-page"
+        },
+        {
+          "name" : "Get page",
+          "value" : "retrieve-a-page"
+        },
+        {
+          "name" : "Update page",
+          "value" : "patch-page"
+        },
+        {
+          "name" : "Query data source",
+          "value" : "post-database-query"
+        },
+        {
+          "name" : "Search by title",
+          "value" : "post-search"
+        },
+        {
+          "name" : "Get page as Markdown",
+          "value" : "retrieve-page-markdown"
+        },
+        {
+          "name" : "Append content",
+          "value" : "update-page-markdown"
+        },
+        {
+          "name" : "Add comment",
+          "value" : "create-a-comment"
+        }
+      ]
+    },
+    {
+      "id" : "serviceAuthenticationConfiguration",
+      "label" : "Authentication credential",
+      "optional" : false,
+      "group" : "authentication",
+      "binding" : {
+        "name" : "serviceAuthenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "tooltip" : "Choose a reusable Notion credential, or enter an access token below.",
+      "type" : "Configuration",
+      "configurationTemplate" : "io.camunda.connectors:notion-authentication:1"
+    },
+    {
+      "id" : "authentication.type",
+      "value" : "bearer",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.type",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "authentication.token",
+      "label" : "Access token",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.token",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "A Notion <a href='https://developers.notion.com/guides/connections-and-tokens/personal-access-tokens' target='_blank'>personal access token</a>, which acts as the user who created it, or the token of an <a href='https://developers.notion.com/guides/authorization/overview' target='_blank'>internal connection</a>, which only sees the pages and databases shared with it. Notion answers 404 for pages the token cannot access.",
+      "type" : "String",
+      "secret" : true
+    },
+    {
+      "id" : "authenticationConfiguration",
+      "value" : "=null",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-page_$path",
+      "value" : "=\"/v1/pages\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-page_$headers",
+      "value" : "={\"Notion-Version\": \"2026-12-01\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-page_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-page_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieve-a-page_path_page_id",
+      "label" : "Page ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^(=.*|[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12})$",
+          "message" : "Enter a Notion ID: 32 hex digits, with or without dashes."
+        }
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "page_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieve-a-page",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the page or database item: the 32 characters at the end of its URL. The token must have access to it, or Notion answers 404.",
+      "placeholder" : "1429989fe8ac4effbc8f57f56486db54",
+      "type" : "String"
+    },
+    {
+      "id" : "retrieve-a-page_$path",
+      "value" : "=\"/v1/pages/\"+page_id",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieve-a-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieve-a-page_$headers",
+      "value" : "={\"Notion-Version\": \"2026-12-01\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieve-a-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieve-a-page_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieve-a-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieve-a-page_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieve-a-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "patch-page_path_page_id",
+      "label" : "Page ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^(=.*|[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12})$",
+          "message" : "Enter a Notion ID: 32 hex digits, with or without dashes."
+        }
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "page_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "patch-page",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the page or database item: the 32 characters at the end of its URL. The token must have access to it, or Notion answers 404.",
+      "placeholder" : "1429989fe8ac4effbc8f57f56486db54",
+      "type" : "String"
+    },
+    {
+      "id" : "patch-page_$path",
+      "value" : "=\"/v1/pages/\"+page_id",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "patch-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "patch-page_$headers",
+      "value" : "={\"Notion-Version\": \"2026-12-01\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "patch-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "patch-page_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "patch-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "patch-page_$method",
+      "value" : "PATCH",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "patch-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieve-page-markdown_path_page_id",
+      "label" : "Page ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^(=.*|[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12})$",
+          "message" : "Enter a Notion ID: 32 hex digits, with or without dashes."
+        }
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "page_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieve-page-markdown",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the page or database item: the 32 characters at the end of its URL. The token must have access to it, or Notion answers 404.",
+      "placeholder" : "1429989fe8ac4effbc8f57f56486db54",
+      "type" : "String"
+    },
+    {
+      "id" : "retrieve-page-markdown_$path",
+      "value" : "=\"/v1/pages/\"+page_id+\"/markdown\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieve-page-markdown",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieve-page-markdown_$headers",
+      "value" : "={\"Notion-Version\": \"2026-12-01\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieve-page-markdown",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieve-page-markdown_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieve-page-markdown",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieve-page-markdown_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieve-page-markdown",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-page-markdown_path_page_id",
+      "label" : "Page ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^(=.*|[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12})$",
+          "message" : "Enter a Notion ID: 32 hex digits, with or without dashes."
+        }
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "page_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-page-markdown",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the page or database item: the 32 characters at the end of its URL. The token must have access to it, or Notion answers 404.",
+      "placeholder" : "1429989fe8ac4effbc8f57f56486db54",
+      "type" : "String"
+    },
+    {
+      "id" : "update-page-markdown_$path",
+      "value" : "=\"/v1/pages/\"+page_id+\"/markdown\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-page-markdown",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-page-markdown_$headers",
+      "value" : "={\"Notion-Version\": \"2026-12-01\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-page-markdown",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-page-markdown_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-page-markdown",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-page-markdown_$method",
+      "value" : "PATCH",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-page-markdown",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-database-query_path_data_source_id",
+      "label" : "Data source ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^(=.*|[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12})$",
+          "message" : "Enter a Notion ID: 32 hex digits, with or without dashes."
+        }
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "data_source_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-database-query",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the database's data source, not the database ID. In Notion, open the database settings, choose <b>Manage data sources</b> and copy the data source ID. Or find it with <b>Search by title</b> for data sources. The token must have access to it, or Notion answers 404.",
+      "placeholder" : "1429989fe8ac4effbc8f57f56486db54",
+      "type" : "String"
+    },
+    {
+      "id" : "post-database-query_$headers",
+      "value" : "={\"Notion-Version\": \"2026-12-01\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-database-query",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-database-query_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-database-query",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-database-query_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-database-query",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-search_$headers",
+      "value" : "={\"Notion-Version\": \"2026-12-01\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-search",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-search_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-search",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-search_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-search",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-a-comment_$path",
+      "value" : "=\"/v1/comments\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-a-comment",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-a-comment_$headers",
+      "value" : "={\"Notion-Version\": \"2026-12-01\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-a-comment",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-a-comment_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-a-comment",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-a-comment_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-a-comment",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-page_parentType",
+      "label" : "Create in",
+      "value" : "data_source_id",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "parentType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-page",
+        "type" : "simple"
+      },
+      "tooltip" : "Create an item in a database, or a page under another page. The token must have access to it, or Notion answers 404.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Database (data source)",
+          "value" : "data_source_id"
+        },
+        {
+          "name" : "Page",
+          "value" : "page_id"
+        }
+      ]
+    },
+    {
+      "id" : "post-page_parentId",
+      "label" : "Parent ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^(=.*|[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12})$",
+          "message" : "Enter a Notion ID: 32 hex digits, with or without dashes."
+        }
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "parentId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-page",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the database's data source, or ID of the parent page: the 32 characters at the end of its URL. For a data source ID, open the database settings in Notion and choose <b>Manage data sources</b>.",
+      "placeholder" : "1429989fe8ac4effbc8f57f56486db54",
+      "type" : "String"
+    },
+    {
+      "id" : "post-page_properties",
+      "label" : "Properties",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "properties",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-page",
+        "type" : "simple"
+      },
+      "tooltip" : "Page properties as a FEEL context, keyed by property name. In a database, set the title property and any others. Under a page, only the title can be set, as <code>{title: {title: [{text: {content: \"...\"}}]}}</code>. See the <a href='https://developers.notion.com/reference/page-property-values' target='_blank'>property value formats</a>.",
+      "placeholder" : "{\n  \"Name\": {title: [{text: {content: \"Onboard \" + employeeName}}]},\n  \"Status\": {status: {name: \"Not started\"}}\n}",
+      "type" : "Text"
+    },
+    {
+      "id" : "post-page_markdown",
+      "label" : "Content",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "markdown",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-page",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional page content as <a href='https://developers.notion.com/guides/data-apis/notion-flavored-markdown' target='_blank'>Notion-flavored Markdown</a>.",
+      "type" : "Text"
+    },
+    {
+      "id" : "patch-page_properties",
+      "label" : "Properties",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "properties",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "patch-page",
+        "type" : "simple"
+      },
+      "tooltip" : "The properties to change as a FEEL context, keyed by property name. Properties that are left out keep their values. See the <a href='https://developers.notion.com/reference/page-property-values' target='_blank'>property value formats</a>.",
+      "placeholder" : "{\"Status\": {status: {name: \"Done\"}}}",
+      "type" : "Text"
+    },
+    {
+      "id" : "post-database-query_filter",
+      "label" : "Filter",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "filter",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-database-query",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional <a href='https://developers.notion.com/reference/filter-data-source-entries' target='_blank'>filter</a> as a FEEL context. Leave empty to return all items.",
+      "placeholder" : "{property: \"Status\", status: {equals: \"In progress\"}}",
+      "type" : "Text"
+    },
+    {
+      "id" : "post-database-query_sorts",
+      "label" : "Sorts",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "sorts",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-database-query",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional list of <a href='https://developers.notion.com/reference/sort-data-source-entries' target='_blank'>sorts</a> as a FEEL list.",
+      "placeholder" : "[{property: \"Due date\", direction: \"ascending\"}]",
+      "type" : "Text"
+    },
+    {
+      "id" : "post-database-query_filterProperties",
+      "label" : "Properties to return",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "filterProperties",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-database-query",
+        "type" : "simple"
+      },
+      "tooltip" : "Names or IDs of the page properties to return, as a FEEL list. Include the title. Leave empty to return only the title of each page. Notion returns an error for a name or ID that is not in the data source.",
+      "placeholder" : "[\"title\", \"Status\", \"Due date\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "post-database-query_startCursor",
+      "label" : "Start cursor",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "startCursor",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-database-query",
+        "type" : "simple"
+      },
+      "tooltip" : "Leave empty for the first page of up to 100 results. For the next page, use the <code>next_cursor</code> of the previous response while <code>has_more</code> is true.",
+      "type" : "String"
+    },
+    {
+      "id" : "post-search_query",
+      "label" : "Title",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "query",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-search",
+        "type" : "simple"
+      },
+      "tooltip" : "Text to search for in page and database titles. Leave empty to return everything the token can access.",
+      "type" : "String"
+    },
+    {
+      "id" : "post-search_objectType",
+      "label" : "Find",
+      "value" : "any",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "objectType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-search",
+        "type" : "simple"
+      },
+      "tooltip" : "What to search for. A data source result holds the data source ID that <b>Query data source</b> and <b>Create page</b> need.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Pages and data sources",
+          "value" : "any"
+        },
+        {
+          "name" : "Pages",
+          "value" : "page"
+        },
+        {
+          "name" : "Data sources",
+          "value" : "data_source"
+        }
+      ]
+    },
+    {
+      "id" : "post-search_filterProperties",
+      "label" : "Properties to return",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "filterProperties",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-search",
+        "type" : "simple"
+      },
+      "tooltip" : "Names or IDs of the page properties to return, as a FEEL list. Include the title. Leave empty to return only the title of each page. Pages that do not have a property skip it, so one list can name the properties of several data sources. Data source results always hold their full schema.",
+      "placeholder" : "[\"title\", \"Status\", \"Due date\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "post-search_startCursor",
+      "label" : "Start cursor",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "startCursor",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-search",
+        "type" : "simple"
+      },
+      "tooltip" : "Leave empty for the first page of up to 100 results. For the next page, use the <code>next_cursor</code> of the previous response while <code>has_more</code> is true.",
+      "type" : "String"
+    },
+    {
+      "id" : "update-page-markdown_markdown",
+      "label" : "Content",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "markdown",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-page-markdown",
+        "type" : "simple"
+      },
+      "tooltip" : "Content to add at the end of the page, as <a href='https://developers.notion.com/guides/data-apis/notion-flavored-markdown' target='_blank'>Notion-flavored Markdown</a>. The response holds the whole page as Markdown: use a result expression to keep only what you need.",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-a-comment_pageId",
+      "label" : "Page ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^(=.*|[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12})$",
+          "message" : "Enter a Notion ID: 32 hex digits, with or without dashes."
+        }
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "pageId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-a-comment",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the page or database item: the 32 characters at the end of its URL. The token must have access to it, or Notion answers 404.",
+      "placeholder" : "1429989fe8ac4effbc8f57f56486db54",
+      "type" : "String"
+    },
+    {
+      "id" : "create-a-comment_markdown",
+      "label" : "Comment",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "markdown",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-a-comment",
+        "type" : "simple"
+      },
+      "tooltip" : "The comment as Markdown. Comments support inline formatting only: bold, italic, strikethrough, code and links.",
+      "type" : "Text"
+    },
+    {
+      "id" : "post-page_body",
+      "value" : "=context(get entries({parent: if parentType = \"page_id\" then {page_id: parentId} else {data_source_id: parentId}, properties: properties, markdown: markdown})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "patch-page_body",
+      "value" : "={properties: properties}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "patch-page",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-database-query_$path",
+      "value" : "=\"/v1/data_sources/\" + data_source_id + \"/query\" + (if filterProperties = null or filterProperties = [] then \"\" else \"?\" + string join(for p in filterProperties return \"filter_properties=\" + replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(string(p), \"\\\\u0025\", \"%25\"), \"\\\\u0026\", \"%26\"), \"\\\\u002B\", \"%2B\"), \"\\\\u0023\", \"%23\"), \"\\\\u005B\", \"%5B\"), \"\\\\u005D\", \"%5D\"), \"\\\\u0000\", \"%00\"), \"\\\\u0001\", \"%01\"), \"\\\\u0002\", \"%02\"), \"\\\\u0003\", \"%03\"), \"\\\\u0004\", \"%04\"), \"\\\\u0005\", \"%05\"), \"\\\\u0006\", \"%06\"), \"\\\\u0007\", \"%07\"), \"\\\\u0008\", \"%08\"), \"\\\\u0009\", \"%09\"), \"\\\\u000A\", \"%0A\"), \"\\\\u000B\", \"%0B\"), \"\\\\u000C\", \"%0C\"), \"\\\\u000D\", \"%0D\"), \"\\\\u000E\", \"%0E\"), \"\\\\u000F\", \"%0F\"), \"\\\\u0010\", \"%10\"), \"\\\\u0011\", \"%11\"), \"\\\\u0012\", \"%12\"), \"\\\\u0013\", \"%13\"), \"\\\\u0014\", \"%14\"), \"\\\\u0015\", \"%15\"), \"\\\\u0016\", \"%16\"), \"\\\\u0017\", \"%17\"), \"\\\\u0018\", \"%18\"), \"\\\\u0019\", \"%19\"), \"\\\\u001A\", \"%1A\"), \"\\\\u001B\", \"%1B\"), \"\\\\u001C\", \"%1C\"), \"\\\\u001D\", \"%1D\"), \"\\\\u001E\", \"%1E\"), \"\\\\u001F\", \"%1F\"), \"\\\\u0020\", \"%20\"), \"\\\\u0022\", \"%22\"), \"\\\\u003C\", \"%3C\"), \"\\\\u003E\", \"%3E\"), \"\\\\u005C\", \"%5C\"), \"\\\\u005E\", \"%5E\"), \"\\\\u0060\", \"%60\"), \"\\\\u007B\", \"%7B\"), \"\\\\u007C\", \"%7C\"), \"\\\\u007D\", \"%7D\"), \"\\\\u007F\", \"%7F\"), \"\\\\u0080\", \"%C2%80\"), \"\\\\u0081\", \"%C2%81\"), \"\\\\u0082\", \"%C2%82\"), \"\\\\u0083\", \"%C2%83\"), \"\\\\u0084\", \"%C2%84\"), \"\\\\u0085\", \"%C2%85\"), \"\\\\u0086\", \"%C2%86\"), \"\\\\u0087\", \"%C2%87\"), \"\\\\u0088\", \"%C2%88\"), \"\\\\u0089\", \"%C2%89\"), \"\\\\u008A\", \"%C2%8A\"), \"\\\\u008B\", \"%C2%8B\"), \"\\\\u008C\", \"%C2%8C\"), \"\\\\u008D\", \"%C2%8D\"), \"\\\\u008E\", \"%C2%8E\"), \"\\\\u008F\", \"%C2%8F\"), \"\\\\u0090\", \"%C2%90\"), \"\\\\u0091\", \"%C2%91\"), \"\\\\u0092\", \"%C2%92\"), \"\\\\u0093\", \"%C2%93\"), \"\\\\u0094\", \"%C2%94\"), \"\\\\u0095\", \"%C2%95\"), \"\\\\u0096\", \"%C2%96\"), \"\\\\u0097\", \"%C2%97\"), \"\\\\u0098\", \"%C2%98\"), \"\\\\u0099\", \"%C2%99\"), \"\\\\u009A\", \"%C2%9A\"), \"\\\\u009B\", \"%C2%9B\"), \"\\\\u009C\", \"%C2%9C\"), \"\\\\u009D\", \"%C2%9D\"), \"\\\\u009E\", \"%C2%9E\"), \"\\\\u009F\", \"%C2%9F\"), \"\\\\u00A0\", \"%C2%A0\"), \"\\\\u1680\", \"%E1%9A%80\"), \"\\\\u2000\", \"%E2%80%80\"), \"\\\\u2001\", \"%E2%80%81\"), \"\\\\u2002\", \"%E2%80%82\"), \"\\\\u2003\", \"%E2%80%83\"), \"\\\\u2004\", \"%E2%80%84\"), \"\\\\u2005\", \"%E2%80%85\"), \"\\\\u2006\", \"%E2%80%86\"), \"\\\\u2007\", \"%E2%80%87\"), \"\\\\u2008\", \"%E2%80%88\"), \"\\\\u2009\", \"%E2%80%89\"), \"\\\\u200A\", \"%E2%80%8A\"), \"\\\\u2028\", \"%E2%80%A8\"), \"\\\\u2029\", \"%E2%80%A9\"), \"\\\\u202F\", \"%E2%80%AF\"), \"\\\\u205F\", \"%E2%81%9F\"), \"\\\\u3000\", \"%E3%80%80\"), \"&\"))",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-database-query",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-database-query_body",
+      "value" : "=context(get entries({filter: filter, sorts: sorts, start_cursor: startCursor})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-database-query",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-search_$path",
+      "value" : "=\"/v1/search\" + (if filterProperties = null or filterProperties = [] then \"\" else \"?\" + string join(for p in filterProperties return \"filter_properties=\" + replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(string(p), \"\\\\u0025\", \"%25\"), \"\\\\u0026\", \"%26\"), \"\\\\u002B\", \"%2B\"), \"\\\\u0023\", \"%23\"), \"\\\\u005B\", \"%5B\"), \"\\\\u005D\", \"%5D\"), \"\\\\u0000\", \"%00\"), \"\\\\u0001\", \"%01\"), \"\\\\u0002\", \"%02\"), \"\\\\u0003\", \"%03\"), \"\\\\u0004\", \"%04\"), \"\\\\u0005\", \"%05\"), \"\\\\u0006\", \"%06\"), \"\\\\u0007\", \"%07\"), \"\\\\u0008\", \"%08\"), \"\\\\u0009\", \"%09\"), \"\\\\u000A\", \"%0A\"), \"\\\\u000B\", \"%0B\"), \"\\\\u000C\", \"%0C\"), \"\\\\u000D\", \"%0D\"), \"\\\\u000E\", \"%0E\"), \"\\\\u000F\", \"%0F\"), \"\\\\u0010\", \"%10\"), \"\\\\u0011\", \"%11\"), \"\\\\u0012\", \"%12\"), \"\\\\u0013\", \"%13\"), \"\\\\u0014\", \"%14\"), \"\\\\u0015\", \"%15\"), \"\\\\u0016\", \"%16\"), \"\\\\u0017\", \"%17\"), \"\\\\u0018\", \"%18\"), \"\\\\u0019\", \"%19\"), \"\\\\u001A\", \"%1A\"), \"\\\\u001B\", \"%1B\"), \"\\\\u001C\", \"%1C\"), \"\\\\u001D\", \"%1D\"), \"\\\\u001E\", \"%1E\"), \"\\\\u001F\", \"%1F\"), \"\\\\u0020\", \"%20\"), \"\\\\u0022\", \"%22\"), \"\\\\u003C\", \"%3C\"), \"\\\\u003E\", \"%3E\"), \"\\\\u005C\", \"%5C\"), \"\\\\u005E\", \"%5E\"), \"\\\\u0060\", \"%60\"), \"\\\\u007B\", \"%7B\"), \"\\\\u007C\", \"%7C\"), \"\\\\u007D\", \"%7D\"), \"\\\\u007F\", \"%7F\"), \"\\\\u0080\", \"%C2%80\"), \"\\\\u0081\", \"%C2%81\"), \"\\\\u0082\", \"%C2%82\"), \"\\\\u0083\", \"%C2%83\"), \"\\\\u0084\", \"%C2%84\"), \"\\\\u0085\", \"%C2%85\"), \"\\\\u0086\", \"%C2%86\"), \"\\\\u0087\", \"%C2%87\"), \"\\\\u0088\", \"%C2%88\"), \"\\\\u0089\", \"%C2%89\"), \"\\\\u008A\", \"%C2%8A\"), \"\\\\u008B\", \"%C2%8B\"), \"\\\\u008C\", \"%C2%8C\"), \"\\\\u008D\", \"%C2%8D\"), \"\\\\u008E\", \"%C2%8E\"), \"\\\\u008F\", \"%C2%8F\"), \"\\\\u0090\", \"%C2%90\"), \"\\\\u0091\", \"%C2%91\"), \"\\\\u0092\", \"%C2%92\"), \"\\\\u0093\", \"%C2%93\"), \"\\\\u0094\", \"%C2%94\"), \"\\\\u0095\", \"%C2%95\"), \"\\\\u0096\", \"%C2%96\"), \"\\\\u0097\", \"%C2%97\"), \"\\\\u0098\", \"%C2%98\"), \"\\\\u0099\", \"%C2%99\"), \"\\\\u009A\", \"%C2%9A\"), \"\\\\u009B\", \"%C2%9B\"), \"\\\\u009C\", \"%C2%9C\"), \"\\\\u009D\", \"%C2%9D\"), \"\\\\u009E\", \"%C2%9E\"), \"\\\\u009F\", \"%C2%9F\"), \"\\\\u00A0\", \"%C2%A0\"), \"\\\\u1680\", \"%E1%9A%80\"), \"\\\\u2000\", \"%E2%80%80\"), \"\\\\u2001\", \"%E2%80%81\"), \"\\\\u2002\", \"%E2%80%82\"), \"\\\\u2003\", \"%E2%80%83\"), \"\\\\u2004\", \"%E2%80%84\"), \"\\\\u2005\", \"%E2%80%85\"), \"\\\\u2006\", \"%E2%80%86\"), \"\\\\u2007\", \"%E2%80%87\"), \"\\\\u2008\", \"%E2%80%88\"), \"\\\\u2009\", \"%E2%80%89\"), \"\\\\u200A\", \"%E2%80%8A\"), \"\\\\u2028\", \"%E2%80%A8\"), \"\\\\u2029\", \"%E2%80%A9\"), \"\\\\u202F\", \"%E2%80%AF\"), \"\\\\u205F\", \"%E2%81%9F\"), \"\\\\u3000\", \"%E3%80%80\"), \"&\"))",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-search",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "post-search_body",
+      "value" : "=context(get entries({query: query, filter: if objectType = \"any\" then null else {property: \"object\", value: objectType}, start_cursor: startCursor})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "post-search",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-page-markdown_body",
+      "value" : "={type: \"insert_content\", insert_content: {content: markdown, position: {type: \"end\"}}}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-page-markdown",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-a-comment_body",
+      "value" : "={parent: {page_id: pageId}, markdown: markdown}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-a-comment",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "baseUrl",
+      "value" : "https://api.notion.com",
+      "group" : "url",
+      "binding" : {
+        "name" : "baseUrl",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "url",
+      "value" : "= baseUrl + operationPath",
+      "group" : "url",
+      "binding" : {
+        "name" : "url",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "resultVariable",
+      "label" : "Result variable",
+      "description" : "Name of variable to store the response in. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-variable\" target=\"_blank\">documentation</a>.",
+      "group" : "output",
+      "binding" : {
+        "key" : "resultVariable",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "resultExpression",
+      "label" : "Result expression",
+      "description" : "Expression to map the response into process variables. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-expression\" target=\"_blank\">documentation</a>.",
+      "feel" : "required",
+      "group" : "output",
+      "binding" : {
+        "key" : "resultExpression",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "Text"
+    },
+    {
+      "id" : "errorExpression",
+      "label" : "Error expression",
+      "description" : "Expression to handle errors. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/\" target=\"_blank\">documentation</a>.",
+      "feel" : "required",
+      "group" : "error",
+      "binding" : {
+        "key" : "errorExpression",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "Text"
+    },
+    {
+      "id" : "retryCount",
+      "label" : "Retries",
+      "value" : "0",
+      "feel" : "optional",
+      "group" : "retries",
+      "binding" : {
+        "property" : "retries",
+        "type" : "zeebe:taskDefinition"
+      },
+      "tooltip" : "Number of retries. Defaults to 0: a retried request to create a page, append content or add a comment would do it twice.",
+      "type" : "String"
+    },
+    {
+      "id" : "retryBackoff",
+      "label" : "Retry backoff",
+      "description" : "ISO-8601 duration to wait between retries",
+      "value" : "PT30S",
+      "group" : "retries",
+      "binding" : {
+        "key" : "retryBackoff",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "jobTimeout",
+      "label" : "Job timeout",
+      "description" : "ISO-8601 duration after which Zeebe considers this job timed out if not yet completed. Leave empty to use the default timeout",
+      "optional" : true,
+      "group" : "retries",
+      "binding" : {
+        "key" : "jobTimeout",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "value" : "io.camunda:http-json:1",
+      "binding" : {
+        "property" : "type",
+        "type" : "zeebe:taskDefinition"
+      },
+      "type" : "Hidden"
+    }
+  ],
+  "steps" : [
+    {
+      "name" : "Create page",
+      "description" : "Add an item to a Notion database, or a page under another page",
+      "keywords" : [
+        "create page",
+        "add item",
+        "database item",
+        "new page",
+        "tracker"
+      ],
+      "presetId" : "post-page"
+    },
+    {
+      "name" : "Get page",
+      "description" : "Read the properties of a Notion page or database item",
+      "keywords" : [
+        "get page",
+        "read page",
+        "page properties",
+        "database item"
+      ],
+      "presetId" : "retrieve-a-page"
+    },
+    {
+      "name" : "Update page",
+      "description" : "Set the status or other properties of a Notion page or database item",
+      "keywords" : [
+        "update page",
+        "set status",
+        "change property",
+        "database item"
+      ],
+      "presetId" : "patch-page"
+    },
+    {
+      "name" : "Query data source",
+      "description" : "Find the items of a Notion database that match a filter",
+      "keywords" : [
+        "query database",
+        "data source",
+        "filter",
+        "find items",
+        "list items"
+      ],
+      "presetId" : "post-database-query"
+    },
+    {
+      "name" : "Search by title",
+      "description" : "Find Notion pages or databases by their title",
+      "keywords" : [
+        "search",
+        "find page",
+        "find database",
+        "title",
+        "lookup"
+      ],
+      "presetId" : "post-search"
+    },
+    {
+      "name" : "Get page as Markdown",
+      "description" : "Read the content of a Notion page as Markdown, for example for an AI agent",
+      "keywords" : [
+        "page content",
+        "markdown",
+        "read content",
+        "knowledge",
+        "AI agent"
+      ],
+      "presetId" : "retrieve-page-markdown"
+    },
+    {
+      "name" : "Append content",
+      "description" : "Add Markdown content to the end of a Notion page",
+      "keywords" : [
+        "append",
+        "add content",
+        "add notes",
+        "write page",
+        "markdown"
+      ],
+      "presetId" : "update-page-markdown"
+    },
+    {
+      "name" : "Add comment",
+      "description" : "Leave a comment on a Notion page",
+      "keywords" : [
+        "comment",
+        "review note",
+        "approval note",
+        "discussion"
+      ],
+      "presetId" : "create-a-comment"
+    }
+  ],
+  "presets" : [
+    {
+      "id" : "post-page",
+      "properties" : {
+        "operationId" : "post-page"
+      }
+    },
+    {
+      "id" : "retrieve-a-page",
+      "properties" : {
+        "operationId" : "retrieve-a-page"
+      }
+    },
+    {
+      "id" : "patch-page",
+      "properties" : {
+        "operationId" : "patch-page"
+      }
+    },
+    {
+      "id" : "post-database-query",
+      "properties" : {
+        "operationId" : "post-database-query"
+      }
+    },
+    {
+      "id" : "post-search",
+      "properties" : {
+        "operationId" : "post-search"
+      }
+    },
+    {
+      "id" : "retrieve-page-markdown",
+      "properties" : {
+        "operationId" : "retrieve-page-markdown"
+      }
+    },
+    {
+      "id" : "update-page-markdown",
+      "properties" : {
+        "operationId" : "update-page-markdown"
+      }
+    },
+    {
+      "id" : "create-a-comment",
+      "properties" : {
+        "operationId" : "create-a-comment"
+      }
+    }
+  ],
+  "configurationTemplates" : [
+    {
+      "id" : "io.camunda.connectors:notion-authentication:1",
+      "kind" : "CREDENTIAL",
+      "version" : 1,
+      "name" : "Notion Authentication",
+      "properties" : [
+        {
+          "id" : "authentication.type",
+          "value" : "bearer",
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.type",
+            "type" : "property"
+          },
+          "type" : "Hidden"
+        },
+        {
+          "id" : "authentication.token",
+          "label" : "Access token",
+          "constraints" : {
+            "notEmpty" : true
+          },
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.token",
+            "type" : "property"
+          },
+          "tooltip" : "A Notion <a href='https://developers.notion.com/guides/connections-and-tokens/personal-access-tokens' target='_blank'>personal access token</a>, which acts as the user who created it, or the token of an <a href='https://developers.notion.com/guides/authorization/overview' target='_blank'>internal connection</a>, which only sees the pages and databases shared with it. Notion answers 404 for pages the token cannot access.",
+          "type" : "String",
+          "secret" : true
+        }
+      ]
+    }
+  ],
+  "icon" : {
+    "contents" : "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDI0IDI0Ij48cGF0aCBmaWxsPSIjMDAwMDAwIiBkPSJNNC40NTkgNC4yMDhjLjc0Ni42MDYgMS4wMjYuNTYgMi40MjguNDY2bDEzLjIxNS0uNzkzYy4yOCAwIC4wNDctLjI4LS4wNDYtLjMyNkwxNy44NiAxLjk2OGMtLjQyLS4zMjYtLjk4MS0uNy0yLjA1NS0uNjA3TDMuMDEgMi4yOTVjLS40NjYuMDQ2LS41Ni4yOC0uMzc0LjQ2NnptLjc5MyAzLjA4djEzLjkwNGMwIC43NDcuMzczIDEuMDI3IDEuMjE0Ljk4bDE0LjUyMy0uODRjLjg0MS0uMDQ2LjkzNS0uNTYuOTM1LTEuMTY3VjYuMzU0YzAtLjYwNi0uMjMzLS45MzMtLjc0OC0uODg3bC0xNS4xNzcuODg3Yy0uNTYuMDQ3LS43NDcuMzI3LS43NDcuOTMzem0xNC4zMzcuNzQ1Yy4wOTMuNDIgMCAuODQtLjQyLjg4OGwtLjcuMTR2MTAuMjY0Yy0uNjA4LjMyNy0xLjE2OC41MTQtMS42MzUuNTE0LS43NDggMC0uOTM1LS4yMzQtMS40OTUtLjkzM2wtNC41NzctNy4xODZ2Ni45NTJMMTIuMjEgMTlzMCAuODQtMS4xNjguODRsLTMuMjIyLjE4NmMtLjA5My0uMTg2IDAtLjY1My4zMjctLjc0NmwuODQtLjIzM1Y5Ljg1NEw3LjgyMiA5Ljc2Yy0uMDk0LS40Mi4xNC0xLjAyNi43OTMtMS4wNzNsMy40NTYtLjIzMyA0Ljc2NCA3LjI3OXYtNi40NGwtMS4yMTUtLjEzOWMtLjA5My0uNTE0LjI4LS44ODcuNzQ3LS45MzN6TTEuOTM2IDEuMDM1bDEzLjMxLS45OGMxLjYzNC0uMTQgMi4wNTUtLjA0NyAzLjA4Mi43bDQuMjQ5IDIuOTg2Yy43LjUxMy45MzQuNjUzLjkzNCAxLjIxM3YxNi4zNzhjMCAxLjAyNi0uMzczIDEuNjM0LTEuNjggMS43MjZsLTE1LjQ1OC45MzRjLS45OC4wNDctMS40NDgtLjA5My0xLjk2Mi0uNzQ3bC0zLjEyOS00LjA2Yy0uNTYtLjc0Ny0uNzkzLTEuMzA2LS43OTMtMS45NlYyLjY2N2MwLS44MzkuMzc0LTEuNTQgMS40NDctMS42MzJ6Ii8+PC9zdmc+Cg=="
+  }
+}

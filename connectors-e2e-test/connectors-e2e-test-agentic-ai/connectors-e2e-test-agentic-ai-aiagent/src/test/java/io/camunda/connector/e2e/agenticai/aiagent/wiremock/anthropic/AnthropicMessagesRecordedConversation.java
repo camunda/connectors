@@ -87,11 +87,18 @@ public final class AnthropicMessagesRecordedConversation {
   /** A content block, in Anthropic's own wire shape: {@code kind} is the block's {@code type}. */
   public record ContentBlock(String kind, String text) {}
 
+  /**
+   * A message of the request.
+   *
+   * @param isError the {@code is_error} flag of a {@code tool_result} block, {@code null} when the
+   *     block has no flag or the message is no tool result
+   */
   public record RecordedMessage(
       String role,
       List<ContentBlock> contentParts,
       List<RecordedToolCall> toolCalls,
-      String toolCallId) {}
+      String toolCallId,
+      Boolean isError) {}
 
   public record RecordedResponseFormat(String type, Map<String, Object> jsonSchema) {}
 
@@ -107,7 +114,7 @@ public final class AnthropicMessagesRecordedConversation {
         if (systemText != null) {
           messages.add(
               new RecordedMessage(
-                  "system", List.of(new ContentBlock("text", systemText)), List.of(), null));
+                  "system", List.of(new ContentBlock("text", systemText)), List.of(), null, null));
         }
 
         root.path("messages").forEach(message -> messages.addAll(toRecordedMessages(message)));
@@ -156,7 +163,8 @@ public final class AnthropicMessagesRecordedConversation {
                     "tool",
                     List.of(new ContentBlock("text", toolResultText(block.path("content")))),
                     List.of(),
-                    block.path("tool_use_id").asText()));
+                    block.path("tool_use_id").asText(),
+                    block.has("is_error") ? block.get("is_error").booleanValue() : null));
           }
         });
         return toolResults;
@@ -183,7 +191,7 @@ public final class AnthropicMessagesRecordedConversation {
                       block.path("input").toString()))
               .toList();
 
-      return List.of(new RecordedMessage(role, contentParts, toolCalls, null));
+      return List.of(new RecordedMessage(role, contentParts, toolCalls, null, null));
     }
 
     private static String toolResultText(JsonNode content) {

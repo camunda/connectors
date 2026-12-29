@@ -185,9 +185,29 @@ class AgentV2ElementTemplateTest {
     final var migratesFrom = template(file).path("metadata").path("migratesFrom");
     assertThat(migratesFrom).isEqualTo(recipe);
     assertThat(migratesFrom.has("$schema")).isFalse();
-    assertThat(migratesFrom.get("sources")).hasSize(1);
-    assertThat(migratesFrom.get("sources").get(0).get("sourceTemplateId").asText())
-        .isEqualTo(sourceTemplateId);
+    final var sources = migratesFrom.get("sources");
+    assertThat(sources).hasSize(2);
+    assertThat(sources.get(0).get("sourceTemplateId").asText()).isEqualTo(sourceTemplateId);
+    // c8ctl refuses an update between versions of a template whose recipe lacks its own ID
+    final var ownUpgrade = sources.get(1);
+    assertThat(ownUpgrade.get("sourceTemplateId").asText())
+        .isEqualTo(template(file).get("id").asText());
+    assertThat(ownUpgrade.get("paths")).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "agenticai-ai-agent-task.v2.json",
+        "hybrid/agenticai-ai-agent-task.v2-hybrid.json",
+        "agenticai-ai-agent-subprocess.v2.json",
+        "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
+      })
+  void leavesTheDocumentSettingsOutOfTheMigrationRecipe(String file) throws IOException {
+    for (JsonNode source : template(file).path("metadata").path("migratesFrom").get("sources")) {
+      assertThat(source.get("paths").findValuesAsText("to"))
+          .doesNotContain("data.documents.references", "data.documents.userPromptDelivery");
+    }
   }
 
   private static JsonNode withoutElementKindTags(JsonNode template) {
@@ -197,6 +217,37 @@ class AgentV2ElementTemplateTest {
       ((ObjectNode) leaf).put("name", name.replaceFirst(ELEMENT_KIND_TAG, ""));
     }
     return copy;
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "agenticai-aiagent-outbound-connector.json",
+        "agenticai-aiagent-job-worker.json",
+        "hybrid/agenticai-aiagent-outbound-connector-hybrid.json",
+        "hybrid/agenticai-aiagent-job-worker-hybrid.json"
+      })
+  void leavesTheDocumentSettingsOutOfTheFrozenV1Templates(String file) throws IOException {
+    final var template = template(file);
+    assertThat(template.get("properties").findValuesAsText("id"))
+        .contains("data.userPrompt.documents")
+        .doesNotContain("data.documents.userPromptDelivery", "data.documents.references");
+    assertThat(template.get("groups").findValuesAsText("id")).doesNotContain("documents");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "agenticai-ai-agent-task.v2.json",
+        "hybrid/agenticai-ai-agent-task.v2-hybrid.json",
+        "agenticai-ai-agent-subprocess.v2.json",
+        "hybrid/agenticai-ai-agent-subprocess.v2-hybrid.json"
+      })
+  void turnsDocumentReferencesOnWithAHiddenValueInTheV2Templates(String file) throws IOException {
+    final var references =
+        named(template(file).get("properties"), "id", "data.documents.references");
+    assertThat(references.get("type").asText()).isEqualTo("Hidden");
+    assertThat(references.get("value").asText()).isEqualTo("=true");
   }
 
   private static JsonNode preset(JsonNode template, String id) {

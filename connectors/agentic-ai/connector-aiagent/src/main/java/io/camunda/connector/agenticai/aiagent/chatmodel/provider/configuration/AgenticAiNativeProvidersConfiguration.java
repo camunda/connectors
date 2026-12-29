@@ -43,6 +43,7 @@ import io.camunda.connector.agenticai.aiagent.chatmodel.provider.openai.family.r
 import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties;
 import io.camunda.connector.agenticai.aiagent.proxy.aws.AwsSdkHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.proxy.azure.AzureHttpProxySupport;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
 import io.camunda.connector.runtime.annotation.ConnectorsObjectMapper;
@@ -125,12 +126,12 @@ public class AgenticAiNativeProvidersConfiguration {
                 objectMapper,
                 OpenAiCompletionsContentDialect.none()),
             new OpenAiCompletionsResponseConverter(
-                OPENAI_ID, objectMapper, OpenAiCompletionsContentDialect.none()),
+                OPENAI_ID, OpenAiCompletionsContentDialect.none()),
             OpenAiCompletionsStreamAssembler.accumulating());
     final var responsesStrategy =
         new OpenAiResponsesStrategy(
             new OpenAiResponsesRequestConverter(contentConverter, objectMapper),
-            new OpenAiResponsesResponseConverter(objectMapper),
+            new OpenAiResponsesResponseConverter(),
             OpenAiResponsesStreamAssembler.accumulating());
     return new OpenAiChatModelFactory(
         configuration.aiagent().chatModel(),
@@ -159,8 +160,7 @@ public class AgenticAiNativeProvidersConfiguration {
             new MistralDocumentUrlContentChunkStrategy(objectMapper),
             objectMapper,
             mistralReasoningContentDialect),
-        new OpenAiCompletionsResponseConverter(
-            MISTRAL_ID, objectMapper, mistralReasoningContentDialect),
+        new OpenAiCompletionsResponseConverter(MISTRAL_ID, mistralReasoningContentDialect),
         new MistralCompletionsStreamAssembler(),
         oAuthClientCredentialsTokenResolver);
   }
@@ -170,11 +170,16 @@ public class AgenticAiNativeProvidersConfiguration {
   public GeminiChatModelFactory aiAgentGeminiChatModelFactory(
       AgenticAiConnectorsConfigurationProperties configuration,
       AgenticAiHttpProxySupport httpProxySupport,
+      GoogleAuthHttpProxySupport googleAuthHttpProxySupport,
       @ConnectorsObjectMapper ObjectMapper objectMapper) {
     final var contentConverter = new GeminiContentConverter(objectMapper);
     final var requestConverter = new GeminiContentRequestConverter(contentConverter);
     final var responseConverter = new GeminiContentResponseConverter();
     return new GeminiChatModelFactory(
-        configuration.aiagent().chatModel(), httpProxySupport, requestConverter, responseConverter);
+        configuration.aiagent().chatModel(),
+        httpProxySupport,
+        googleAuthHttpProxySupport,
+        requestConverter,
+        responseConverter);
   }
 }

@@ -40,6 +40,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -319,7 +320,7 @@ class A2aClientWebhookExecutableTest {
                         "hmacScopes",
                         "=[\"body\",\"timestamp\"]",
                         "hmacTimestampHeader",
-                        HMAC_HEADER.toLowerCase())))
+                        HMAC_HEADER.toLowerCase(Locale.ROOT))))
             .build();
 
     assertThatThrownBy(() -> webhookExecutable.activate(ctx))
@@ -796,7 +797,8 @@ class A2aClientWebhookExecutableTest {
                         Map.of("type", "BASIC", "username", "user", "password", "pass"))))
             .build();
 
-    String basicAuth = "Basic " + Base64.getEncoder().encodeToString("user:pass".getBytes());
+    String basicAuth =
+        "Basic " + Base64.getEncoder().encodeToString("user:pass".getBytes(StandardCharsets.UTF_8));
 
     WebhookProcessingPayload payload = mock(WebhookProcessingPayload.class);
     when(payload.method()).thenReturn(HttpMethods.post.name());
@@ -832,7 +834,9 @@ class A2aClientWebhookExecutableTest {
                         Map.of("type", "BASIC", "username", "user", "password", "pass"))))
             .build();
 
-    String basicAuth = "Basic " + Base64.getEncoder().encodeToString("wrong:creds".getBytes());
+    String basicAuth =
+        "Basic "
+            + Base64.getEncoder().encodeToString("wrong:creds".getBytes(StandardCharsets.UTF_8));
 
     WebhookProcessingPayload payload = mock(WebhookProcessingPayload.class);
     when(payload.headers())

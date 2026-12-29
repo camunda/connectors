@@ -38,11 +38,15 @@ import io.camunda.connector.agenticai.aiagent.request.v2.CustomProviderConfigura
 import io.camunda.connector.agenticai.aiagent.request.v2.FoundryAuthentication;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.http.client.authentication.OAuthClientCredentialsTokenResolver;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
+import java.net.Proxy;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -53,11 +57,22 @@ import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
+import uk.org.webcompere.systemstubs.jupiter.SystemStub;
+import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
+import uk.org.webcompere.systemstubs.properties.SystemProperties;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, SystemStubsExtension.class})
 class AnthropicChatModelFactoryTest {
 
   private static final String MODEL_ID = "claude-sonnet-4-6";
+
+  private static final ProxyConfiguration PROXY_FOR_EVERY_SCHEME =
+      scheme -> Optional.of(new ProxyDetails(scheme, "proxy.example.com", 3128, null, null));
+
+  @SystemStub private SystemProperties systemProperties;
+
+  @SystemStub private EnvironmentVariables environmentVariables;
 
   @Mock private AgenticAiHttpProxySupport httpProxySupport;
   @Mock private OAuthClientCredentialsTokenResolver oAuthClientCredentialsTokenResolver;
@@ -73,17 +88,20 @@ class AnthropicChatModelFactoryTest {
 
   @BeforeEach
   void setUp() {
-    factory =
-        new AnthropicChatModelFactory(
-            chatModelProperties,
-            httpProxySupport,
-            new AnthropicMessageRequestConverter(new AnthropicContentConverter(objectMapper)),
-            new AnthropicMessageResponseConverter(objectMapper),
-            oAuthClientCredentialsTokenResolver,
-            new FoundryCredentialResolver(
-                new EntraIdTokenCredentialFactory(
-                    new AzureHttpProxySupport(ProxyConfiguration.NONE),
-                    new CredentialCacheProperties(true, 100L, Duration.ofMinutes(10)))));
+    factory = factory(httpProxySupport);
+  }
+
+  private AnthropicChatModelFactory factory(AgenticAiHttpProxySupport proxySupport) {
+    return new AnthropicChatModelFactory(
+        chatModelProperties,
+        proxySupport,
+        new AnthropicMessageRequestConverter(new AnthropicContentConverter(objectMapper)),
+        new AnthropicMessageResponseConverter(objectMapper),
+        oAuthClientCredentialsTokenResolver,
+        new FoundryCredentialResolver(
+            new EntraIdTokenCredentialFactory(
+                new AzureHttpProxySupport(ProxyConfiguration.NONE),
+                new CredentialCacheProperties(true, 100L, Duration.ofMinutes(10)))));
   }
 
   @ParameterizedTest
@@ -189,6 +207,37 @@ class AnthropicChatModelFactoryTest {
     }
   }
 
+  @ParameterizedTest
+  @MethodSource("targetHosts")
+  void createConnectsDirectlyWhenTheTargetHostIsANonProxyHost(
+      AnthropicChatModelConfiguration config, String targetHost) {
+    systemProperties.set("http.nonProxyHosts", targetHost);
+    environmentVariables.remove(NonProxyHosts.CONNECTOR_HTTP_NON_PROXY_HOSTS_ENV_VAR);
+    final var proxiedFactory = factory(new AgenticAiHttpProxySupport(PROXY_FOR_EVERY_SCHEME));
+
+    final var clientBuilder = spy(AnthropicOkHttpClient.builder());
+    try (MockedStatic<AnthropicOkHttpClient> clientMock =
+        mockStatic(AnthropicOkHttpClient.class, Answers.CALLS_REAL_METHODS)) {
+      clientMock.when(AnthropicOkHttpClient::builder).thenReturn(clientBuilder);
+
+      try (ChatModel api = proxiedFactory.create(config)) {
+        verify(clientBuilder).proxy(Proxy.NO_PROXY);
+      }
+    }
+  }
+
+  static Stream<Arguments> targetHosts() {
+    return Stream.of(
+        Arguments.of(apiConfig(MODEL_ID), "api.anthropic.com"),
+        Arguments.of(customConfig(MODEL_ID), "custom.example.com"),
+        Arguments.of(
+            bedrockConfig(MODEL_ID, new AwsAuthentication.AwsApiKeyAuthentication("bedrock-key")),
+            "bedrock-mantle.eu-central-1.api.aws"),
+        Arguments.of(
+            foundryConfig(MODEL_ID, new FoundryAuthentication.ApiKeyAuthentication("foundry-key")),
+            "your-resource.services.ai.azure.com"));
+  }
+
   static Stream<Arguments> timeoutConfigurations() {
     return Stream.of(
         Arguments.of(new TimeoutConfiguration(Duration.ofSeconds(45)), Duration.ofSeconds(45)),
@@ -202,7 +251,7 @@ class AnthropicChatModelFactoryTest {
   }
 
   private static AnthropicChatModelConfiguration apiConfig(
-      String modelId, TimeoutConfiguration timeouts) {
+      String modelId, @Nullable TimeoutConfiguration timeouts) {
     return new AnthropicChatModelConfiguration(
         new AnthropicConnection(
             new AnthropicApiBackend(

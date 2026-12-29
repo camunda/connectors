@@ -1,0 +1,88 @@
+# Re-runs the calling run's failed jobs when they were killed by a runner shutdown rather than by
+# a real failure. The gcp-*-default runners sit on preemptible (spot) nodes, so a job there can be
+# cut off mid-run with "The runner has received a shutdown signal"; that says nothing about the code.
+#
+# .github/actions/detect-runner-shutdown decides from the failed jobs' logs, so real failures are
+# never retried. The re-run itself is done asynchronously by camunda/infra-global-github-actions
+# (rerun-failed-run): it waits for this run to complete, then re-runs only its failed jobs. The
+# decision is per run: once a shutdown is found, every failed job is re-run, and one that failed
+# for real just fails again.
+#
+# Callers own the retry cap and the failure condition:
+#
+#   rerun-on-runner-shutdown:
+#     needs: [ job-a, job-b ]
+#     if: failure() && fromJSON(github.run_attempt) < 3
+#     permissions:
+#       actions: read
+#       contents: read
+#       id-token: write
+#       pull-requests: read
+#     uses: ./.github/workflows/RERUN_ON_RUNNER_SHUTDOWN.yml
+#     secrets: inherit
+#
+# A Slack notification job in the same run should ask detect-runner-shutdown the same question and
+# skip its alert while `should-retry` is 'true'. Such callers set `alert-on-dispatch-failure`, so
+# that a retry that cannot be dispatched still alerts.
+
+name: Rerun on runner shutdown
+
+on:
+  workflow_call:
+    inputs:
+      alert-on-dispatch-failure:
+        description: Post to the connectors support channel when the retry cannot be dispatched.
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  rerun:
+    name: Rerun jobs killed by runner shutdown
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      id-token: write # Vault JWT login inside rerun-failed-run
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/actions/detect-runner-shutdown
+          persist-credentials: false
+
+      - name: Decide whether this run will be retried
+        id: detect
+        uses: ./.github/actions/detect-runner-shutdown
+        with:
+          github-token: ${{ github.token }}
+
+      # No error-messages: the decision was made above, so the action re-runs unconditionally.
+      - name: Rerun failed jobs
+        id: rerun
+        if: steps.detect.outputs.should-retry == 'true'
+        uses: camunda/infra-global-github-actions/rerun-failed-run@21e0a6167d8da9a1da3d5e186e345c89b638ea3d # rerun-failed-run-2.0.0
+        with:
+          run-id: ${{ github.run_id }}
+          repository: ${{ github.repository }}
+          vault-addr: ${{ secrets.VAULT_ADDR }}
+          vault-auth-method: jwt
+          vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+          vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+          vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+
+      # Notification jobs stayed quiet on the promise of a retry; if any step here failed
+      # (checkout, detection or dispatch), no retry is coming, so say so.
+      - name: Alert that the retry could not be dispatched
+        if: failure() && inputs.alert-on-dispatch-failure
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        with:
+          errors: true
+          token: ${{ secrets.CONNECTORS_SLACK_BOT_TOKEN }}
+          method: chat.postMessage
+          payload: |
+            {
+              "channel": "${{ secrets.CONNECTORS_SUPPORT_SLACK_CHANNEL_ID }}",
+              "text": ":alarm: ${{ secrets.CONNECTORS_MEDIC_SLACK_GROUP_ID }} `${{ github.workflow }}` on `${{ github.ref_name }}` lost a runner, but the automatic retry could not be dispatched and the failure alert was suppressed. Please re-run the failed jobs manually.\nCheck: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            }

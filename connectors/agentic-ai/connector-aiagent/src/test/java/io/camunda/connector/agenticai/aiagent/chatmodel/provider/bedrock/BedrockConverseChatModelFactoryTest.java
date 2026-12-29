@@ -35,6 +35,7 @@ import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.net.URI;
 import java.time.Duration;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -306,7 +307,7 @@ class BedrockConverseChatModelFactoryTest {
   }
 
   private static BedrockConverseChatModelConfiguration bedrockConfig(
-      AwsAuthentication authentication, String endpoint) {
+      AwsAuthentication authentication, @Nullable String endpoint) {
     return new BedrockConverseChatModelConfiguration(
         new BedrockConverseConnection(
             REGION, endpoint, authentication, null, null, null, null, model()));

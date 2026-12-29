@@ -18,6 +18,9 @@ import io.camunda.client.annotation.value.SourceAware.FromAnnotation;
  * <p>The cap has the priority of an annotation value, whichever order the customizers run in: it
  * replaces a default from {@code camunda.client.worker.defaults}, and gives way to an override of
  * the job type in {@code camunda.client.worker.override}.
+ *
+ * <p>The worker is recognized by the connector's name, which the runtime gives it: a hybrid runtime
+ * changes its job type with {@code CONNECTOR_MANAGED_SCRIPT_TYPE}, and the cap still applies.
  */
 final class ManagedScriptJobWorkerCustomizer implements JobWorkerValueCustomizer {
 
@@ -33,8 +36,8 @@ final class ManagedScriptJobWorkerCustomizer implements JobWorkerValueCustomizer
   @Override
   public void customize(JobWorkerValue jobWorkerValue) {
     if (maxJobsActive == null
-        || jobWorkerValue.getType() == null
-        || !ManagedScriptFunction.JOB_TYPE.equals(jobWorkerValue.getType().value())) {
+        || jobWorkerValue.getName() == null
+        || !ManagedScriptFunction.NAME.equals(jobWorkerValue.getName().value())) {
       return;
     }
     final var cap = new FromAnnotation<>(maxJobsActive);

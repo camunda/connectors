@@ -16,9 +16,27 @@
  */
 package io.camunda.connector.e2e.agenticai.aiagent.subprocess;
 
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.agentDocumentIdOf;
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.assertNoDocumentInternalsInLlmRequests;
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.awaitCommittedHistory;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertHandleOf;
+import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.parseDocumentHandle;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.client.api.command.AgentInstanceHistoryContent;
+import io.camunda.client.api.search.enums.AgentInstanceHistoryRole;
+import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
+import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
+import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
+import io.camunda.connector.api.document.DocumentCreationRequest;
+import io.camunda.connector.api.document.DocumentFactory;
 import io.camunda.connector.e2e.ElementTemplate;
 import io.camunda.connector.e2e.ZeebeTest;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs;
@@ -31,12 +49,19 @@ import io.camunda.process.test.api.CamundaAssert;
 import io.camunda.process.test.api.CamundaProcessTestContext;
 import io.camunda.process.test.api.assertions.JobSelectors;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -58,6 +83,8 @@ import org.springframework.core.io.Resource;
  *   <li>Event with empty payload — agent inserts a synthetic placeholder UserMessage (one variant
  *       per behavior, since the synthetic message text differs).
  *   <li>Multiple events on a single AHSP iteration — order preserved.
+ *   <li>Event with a Camunda document nested in its payload — the document is handled as in a tool
+ *       result.
  * </ul>
  *
  * <p>Each scenario asserts the expected chat conversation, agent metrics and response text, the
@@ -78,6 +105,9 @@ public class AgentSubProcessEventsTests extends BaseAgentSubProcessTest {
   private Resource testProcessWithEvents;
 
   @Autowired private CamundaProcessTestContext processTestContext;
+  @Autowired private DocumentFactory documentFactory;
+
+  private static final ObjectMapper PLAIN_OBJECT_MAPPER = new ObjectMapper();
 
   private static final String EVENT_MESSAGE_NAME = "ai-agent-message";
   private static final String EVENT_PAYLOAD = "Stop using tools and answer immediately.";
@@ -99,6 +129,9 @@ public class AgentSubProcessEventsTests extends BaseAgentSubProcessTest {
       "An event was triggered but no content was returned."
           + " All in-flight tool executions were canceled.";
   private static final String CANCELLED_TOOL_RESULT = "Tool execution was canceled.";
+
+  private static final String EVENT_NOTE = "The signed contract arrived.";
+  private static final String EVENT_FILE = "contract.txt";
 
   private static AgentMetrics twoIterationMetrics(int toolCalls) {
     return new AgentMetrics(2, new AgentMetrics.TokenUsage(110, 220), toolCalls);
@@ -229,6 +262,169 @@ public class AgentSubProcessEventsTests extends BaseAgentSubProcessTest {
         ExpectedMessage.user(secondEventPayload));
   }
 
+  /**
+   * An event carries a Camunda document nested in its payload, and the agent instance tracks its
+   * documents. The event is handled like a tool result: the model reads the payload with the handle
+   * of the document in place, without a preamble, without a message with the content and without
+   * the handle repeated anywhere else. The stored conversation holds the payload with the marker of
+   * the document in place, the document is registered with the event as its origin, and the history
+   * of the agent instance shows the payload as the model read it, followed by the document once.
+   */
+  @Test
+  void eventWithADocument_showsTheHandleInPlaceOnly() throws Exception {
+    final var document =
+        documentFactory.create(
+            DocumentCreationRequest.from("signed".getBytes(StandardCharsets.UTF_8))
+                .contentType("text/plain")
+                .fileName(EVENT_FILE)
+                .build());
+    // the payload as a process variable: the document as its Camunda document reference
+    final Map<String, Object> payload =
+        PLAIN_OBJECT_MAPPER.readValue(
+            objectMapper.writeValueAsString(
+                Map.of("note", EVENT_NOTE, "attachments", List.of(document))),
+            new TypeReference<>() {});
+    assertThat(PLAIN_OBJECT_MAPPER.writeValueAsString(payload)).contains("camunda.document.type");
+
+    OpenAiCompletionsChatModelStubs.stubConversation(
+        Turn.toolCalls(
+            "Calling the superflux and pending tools.",
+            10,
+            20,
+            ToolCall.of(SUPERFLUX_TOOL_CALL_ID, SUPERFLUX_TOOL_NAME, SUPERFLUX_TOOL_ARGS),
+            ToolCall.of(PENDING_TOOL_CALL_ID, PENDING_TOOL_NAME, "{}")),
+        Turn.text(FINAL_AI_RESPONSE, 100, 200));
+    enqueueUserFeedback(userSatisfiedFeedback());
+
+    final var zeebeTest = startProcessInstance(e -> e);
+
+    awaitPendingToolJobCreated(zeebeTest);
+    publishEventMessage(payload);
+    awaitEventSubprocessCompletions(zeebeTest, 1);
+    completePendingToolJob(PENDING_TOOL_RESULT);
+
+    awaitProcessCompletion(zeebeTest);
+
+    final var recorded = OpenAiCompletionsRecordedConversation.recorded();
+    assertThat(recorded.modelCallCount()).isEqualTo(2);
+    assertNoDocumentInternalsInLlmRequests(recorded.providerNeutralRequests());
+
+    // the event is the last message: no message with a preamble or the content follows it
+    final var messages = recorded.lastRequest().messages();
+    assertThat(messages)
+        .extracting(m -> m.role())
+        .containsExactly("system", "user", "assistant", "tool", "tool", "user");
+
+    // the event message is the payload only, with the handle in place
+    final var eventParts = messages.getLast().contentParts();
+    assertThat(eventParts).as("the parts of the event message").hasSize(1);
+    assertThat(eventParts.getFirst().path("type").asText()).isEqualTo("text");
+    final var eventText = eventParts.getFirst().path("text").asText();
+    final var eventTree = PLAIN_OBJECT_MAPPER.readTree(eventText);
+    final var handle = parseDocumentHandle(eventText);
+    JSONAssert.assertEquals(
+        PLAIN_OBJECT_MAPPER.writeValueAsString(
+            Map.of(
+                "note",
+                EVENT_NOTE,
+                "attachments",
+                List.of(PLAIN_OBJECT_MAPPER.readTree(handle.text())))),
+        eventText,
+        JSONCompareMode.STRICT);
+
+    // the request shows the document once
+    final var idPattern = Pattern.compile(Pattern.quote(handle.id().value()));
+    assertThat(
+            messages.stream()
+                .mapToLong(m -> idPattern.matcher(m.textContent()).results().count())
+                .sum())
+        .as("occurrences of the document id in the messages")
+        .isEqualTo(1);
+
+    final var agentInstanceKey = new AtomicLong();
+    final var eventMessageId = new AtomicReference<MessageId>();
+    assertAgentResponse(
+        zeebeTest,
+        agentResponse -> {
+          AgentSubProcessResponseAssert.assertThat(agentResponse)
+              .isReady()
+              .hasMetrics(twoIterationMetrics(2))
+              .hasResponseText(FINAL_AI_RESPONSE)
+              .hasOnlyAgentDocumentSatisfying(registered -> {
+                assertHandleOf(registered, handle, EVENT_FILE, "text/plain", null);
+                assertThat(registered.origin())
+                    .isInstanceOfSatisfying(
+                        AgentDocumentOrigin.Event.class,
+                        origin -> eventMessageId.set(origin.messageId()));
+              });
+
+          // the stored event message holds the payload with the marker of the document in place
+          assertThat(agentResponse.context().conversation())
+              .isInstanceOfSatisfying(
+                  InProcessConversationContext.class,
+                  conversation -> {
+                    final var stored =
+                        conversation.messages().stream()
+                            .filter(UserMessage.class::isInstance)
+                            .map(UserMessage.class::cast)
+                            .filter(m -> m.id().equals(eventMessageId.get()))
+                            .toList();
+                    assertThat(stored).as("the stored event message").singleElement();
+                    assertThat(stored.getFirst().content())
+                        .singleElement()
+                        .isInstanceOfSatisfying(
+                            ObjectContent.class,
+                            content ->
+                                assertThat(content.content())
+                                    .isEqualTo(
+                                        Map.of(
+                                            "note",
+                                            EVENT_NOTE,
+                                            "attachments",
+                                            List.of(
+                                                Map.of(
+                                                    "type",
+                                                    AgentDocumentMarker.TYPE,
+                                                    "id",
+                                                    handle.id().value())))));
+                  });
+          agentInstanceKey.set(agentResponse.context().metadata().agentInstanceKey().value());
+        });
+
+    // the history shows the payload as the model read it, followed by the document once
+    final var history =
+        awaitCommittedHistory(camundaClient, agentInstanceKey.get(), FINAL_AI_RESPONSE);
+    final var eventItems =
+        history.stream()
+            .filter(item -> item.getRole() == AgentInstanceHistoryRole.USER)
+            .filter(item ->
+                item.getContent().stream()
+                    .anyMatch(AgentInstanceHistoryContent.DocumentContent.class::isInstance))
+            .toList();
+    assertThat(eventItems).as("history items with a document").singleElement();
+    final var eventBlocks = eventItems.getFirst().getContent();
+    assertThat(eventBlocks).hasSize(2);
+    assertThat(eventBlocks.get(0))
+        .isInstanceOfSatisfying(
+            AgentInstanceHistoryContent.ObjectContent.class,
+            object ->
+                assertThat(PLAIN_OBJECT_MAPPER.<JsonNode>valueToTree(object.getObject()))
+                    .isEqualTo(eventTree));
+    assertThat(eventBlocks.get(1))
+        .isInstanceOfSatisfying(
+            AgentInstanceHistoryContent.DocumentContent.class,
+            documentBlock -> assertThat(agentDocumentIdOf(documentBlock)).isEqualTo(handle.id()));
+
+    // no history item holds a marker
+    history.forEach(item ->
+        item.getContent().stream()
+            .filter(AgentInstanceHistoryContent.ObjectContent.class::isInstance)
+            .map(AgentInstanceHistoryContent.ObjectContent.class::cast)
+            .forEach(object ->
+                assertThat(PLAIN_OBJECT_MAPPER.valueToTree(object.getObject()).toString())
+                    .doesNotContain(AgentDocumentMarker.TYPE)));
+  }
+
   // ---- shared scenarios for the "during execution" variants ---------------
 
   private void runEventDuringExecution(
@@ -328,7 +524,7 @@ public class AgentSubProcessEventsTests extends BaseAgentSubProcessTest {
                 .hasResponseText(FINAL_AI_RESPONSE));
   }
 
-  private void publishEventMessage(String payload) {
+  private void publishEventMessage(Object payload) {
     camundaClient
         .newPublishMessageCommand()
         .messageName(EVENT_MESSAGE_NAME)

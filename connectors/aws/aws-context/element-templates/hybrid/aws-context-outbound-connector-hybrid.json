@@ -1,0 +1,1140 @@
+{
+  "$schema" : "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
+  "name" : "Hybrid AWS Context Connector",
+  "id" : "io.camunda.connectors.aws.context.v1-hybrid",
+  "description" : "Search, traverse and ask an AWS Context agent context, and send corrections back to it",
+  "keywords" : [ "knowledge graph", "context graph", "agentic search", "business rules", "business glossary", "semantic layer", "human in the loop", "curation" ],
+  "documentationRef" : "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/aws-context/",
+  "version" : 1,
+  "category" : {
+    "id" : "connectors",
+    "name" : "Connectors"
+  },
+  "appliesTo" : [ "bpmn:Task" ],
+  "elementType" : {
+    "value" : "bpmn:ServiceTask"
+  },
+  "engines" : {
+    "camunda" : "^8.11"
+  },
+  "groups" : [ {
+    "id" : "taskDefinitionType",
+    "label" : "Task definition type"
+  }, {
+    "id" : "operation",
+    "label" : "Operation"
+  }, {
+    "id" : "authentication",
+    "label" : "Authentication"
+  }, {
+    "id" : "configuration",
+    "label" : "Configuration"
+  }, {
+    "id" : "search",
+    "label" : "Search"
+  }, {
+    "id" : "traverse",
+    "label" : "Traverse"
+  }, {
+    "id" : "ask",
+    "label" : "Ask"
+  }, {
+    "id" : "executeSql",
+    "label" : "Run SQL query"
+  }, {
+    "id" : "createChangeSet",
+    "label" : "Send change set"
+  }, {
+    "id" : "listCurationProposals",
+    "label" : "List curation proposals"
+  }, {
+    "id" : "getCurationProposal",
+    "label" : "Get curation proposal"
+  }, {
+    "id" : "acceptCurationProposal",
+    "label" : "Accept curation proposal"
+  }, {
+    "id" : "rejectCurationProposal",
+    "label" : "Reject curation proposal"
+  }, {
+    "id" : "connector",
+    "label" : "Connector"
+  }, {
+    "id" : "output",
+    "label" : "Output mapping"
+  }, {
+    "id" : "error",
+    "label" : "Error handling"
+  }, {
+    "id" : "retries",
+    "label" : "Retries"
+  } ],
+  "properties" : [ {
+    "id" : "taskDefinitionType",
+    "value" : "io.camunda:aws-context:1",
+    "group" : "taskDefinitionType",
+    "binding" : {
+      "property" : "type",
+      "type" : "zeebe:taskDefinition"
+    },
+    "type" : "String"
+  }, {
+    "id" : "operation.operationDiscriminator",
+    "label" : "Operation",
+    "value" : "search",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.operationDiscriminator",
+      "type" : "zeebe:input"
+    },
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "Search",
+      "value" : "search"
+    }, {
+      "name" : "Traverse",
+      "value" : "traverse"
+    }, {
+      "name" : "Ask",
+      "value" : "ask"
+    }, {
+      "name" : "Run SQL query",
+      "value" : "executeSql"
+    }, {
+      "name" : "Send change set",
+      "value" : "createChangeSet"
+    }, {
+      "name" : "List curation proposals",
+      "value" : "listCurationProposals"
+    }, {
+      "name" : "Get curation proposal",
+      "value" : "getCurationProposal"
+    }, {
+      "name" : "Accept curation proposal",
+      "value" : "acceptCurationProposal"
+    }, {
+      "name" : "Reject curation proposal",
+      "value" : "rejectCurationProposal"
+    } ]
+  }, {
+    "id" : "awsCredential",
+    "label" : "AWS credential",
+    "description" : "Select a saved AWS credential with an optional default region, or enter authentication details and a region below.",
+    "optional" : true,
+    "group" : "authentication",
+    "binding" : {
+      "name" : "awsCredential",
+      "type" : "zeebe:input"
+    },
+    "type" : "Configuration",
+    "configurationTemplate" : "io.camunda:aws-credential:1"
+  }, {
+    "id" : "authentication.type",
+    "label" : "Authentication",
+    "description" : "Specify AWS authentication strategy. Learn more at the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/aws-lambda/#aws-authentication-types\" target=\"_blank\">documentation page</a>",
+    "value" : "credentials",
+    "group" : "authentication",
+    "binding" : {
+      "name" : "authentication.type",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "awsCredential",
+      "isEmpty" : true,
+      "type" : "simple"
+    },
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "Default Credentials Chain (Hybrid/Self-Managed only)",
+      "value" : "defaultCredentialsChain"
+    }, {
+      "name" : "Credentials",
+      "value" : "credentials"
+    } ]
+  }, {
+    "id" : "authentication.accessKey",
+    "label" : "Access key",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "authentication",
+    "binding" : {
+      "name" : "authentication.accessKey",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "authentication.type",
+        "equals" : "credentials",
+        "type" : "simple"
+      }, {
+        "property" : "awsCredential",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "tooltip" : "IAM access key of a user with the necessary permissions for this connector",
+    "type" : "String",
+    "secret" : true
+  }, {
+    "id" : "authentication.secretKey",
+    "label" : "Secret key",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "authentication",
+    "binding" : {
+      "name" : "authentication.secretKey",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "allMatch" : [ {
+        "property" : "authentication.type",
+        "equals" : "credentials",
+        "type" : "simple"
+      }, {
+        "property" : "awsCredential",
+        "isEmpty" : true,
+        "type" : "simple"
+      } ]
+    },
+    "tooltip" : "IAM secret key of a user with the necessary permissions for this connector",
+    "type" : "String",
+    "secret" : true
+  }, {
+    "id" : "agentContextId",
+    "label" : "Agent context ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "configuration",
+    "binding" : {
+      "name" : "agentContextId",
+      "type" : "zeebe:input"
+    },
+    "tooltip" : "ID or ARN of the AWS Context agent context to use. Find it on the agent context page in the AWS Context console.",
+    "placeholder" : "arn:aws:context:us-east-1:123456789012:agent-context/abc123",
+    "type" : "String"
+  }, {
+    "id" : "configuration.region",
+    "label" : "Region",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "configuration",
+    "binding" : {
+      "name" : "configuration.region",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "awsCredential",
+      "isEmpty" : true,
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "configuration.endpoint",
+    "label" : "Endpoint",
+    "description" : "Specify endpoint if need to use custom endpoint",
+    "optional" : true,
+    "group" : "configuration",
+    "binding" : {
+      "name" : "configuration.endpoint",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "awsCredential",
+      "isEmpty" : true,
+      "type" : "simple"
+    },
+    "type" : "Hidden"
+  }, {
+    "id" : "regionOverride",
+    "label" : "Region",
+    "description" : "Overrides the default region in the selected credential. Required when the credential has no default region.",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "configuration",
+    "binding" : {
+      "name" : "configuration.region",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "awsCredential",
+      "isEmpty" : false,
+      "type" : "simple"
+    },
+    "type" : "String"
+  }, {
+    "id" : "operation.search.query",
+    "label" : "Query",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "minLength" : 0,
+      "maxLength" : 35000
+    },
+    "feel" : "optional",
+    "group" : "search",
+    "binding" : {
+      "name" : "operation.query",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "search",
+      "type" : "simple"
+    },
+    "tooltip" : "Words or a natural-language question to search for.",
+    "placeholder" : "loan default risk",
+    "type" : "String"
+  }, {
+    "id" : "operation.search.searchType",
+    "label" : "Search type",
+    "optional" : false,
+    "value" : "AUTO",
+    "group" : "search",
+    "binding" : {
+      "name" : "operation.searchType",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "search",
+      "type" : "simple"
+    },
+    "tooltip" : "Keyword matches exact terms, semantic matches meaning, and auto lets AWS Context choose.",
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "Auto",
+      "value" : "AUTO"
+    }, {
+      "name" : "Semantic",
+      "value" : "SEMANTIC"
+    }, {
+      "name" : "Keyword",
+      "value" : "KEYWORD"
+    } ]
+  }, {
+    "id" : "operation.search.maxResults",
+    "label" : "Max results",
+    "optional" : true,
+    "feel" : "static",
+    "group" : "search",
+    "binding" : {
+      "name" : "operation.maxResults",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "search",
+      "type" : "simple"
+    },
+    "tooltip" : "Maximum number of entities to return, from 1 to 50.",
+    "type" : "Number"
+  }, {
+    "id" : "operation.search.nextToken",
+    "label" : "Pagination token",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "search",
+    "binding" : {
+      "name" : "operation.nextToken",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "search",
+      "type" : "simple"
+    },
+    "tooltip" : "The nextToken from a previous response, to get the next page.",
+    "type" : "String"
+  }, {
+    "id" : "operation.traverse.nodeId",
+    "label" : "Start node ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "traverse",
+    "binding" : {
+      "name" : "operation.nodeId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "traverse",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the node to start from, for example a nodeId from a search result.",
+    "type" : "String"
+  }, {
+    "id" : "operation.traverse.direction",
+    "label" : "Direction",
+    "optional" : false,
+    "value" : "BOTH",
+    "group" : "traverse",
+    "binding" : {
+      "name" : "operation.direction",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "traverse",
+      "type" : "simple"
+    },
+    "tooltip" : "Which edges to follow from each node.",
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "Both",
+      "value" : "BOTH"
+    }, {
+      "name" : "Outgoing",
+      "value" : "OUTGOING"
+    }, {
+      "name" : "Incoming",
+      "value" : "INCOMING"
+    } ]
+  }, {
+    "id" : "operation.traverse.maxDepth",
+    "label" : "Max depth",
+    "optional" : true,
+    "feel" : "static",
+    "group" : "traverse",
+    "binding" : {
+      "name" : "operation.maxDepth",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "traverse",
+      "type" : "simple"
+    },
+    "tooltip" : "How many hops to follow from the start node, from 1 to 3. Defaults to 1.",
+    "type" : "Number"
+  }, {
+    "id" : "operation.traverse.edgeTypes",
+    "label" : "Edge types",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "traverse",
+    "binding" : {
+      "name" : "operation.edgeTypes",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "traverse",
+      "type" : "simple"
+    },
+    "tooltip" : "Only follow edges of these types. Leave empty to follow all edges.",
+    "placeholder" : "[\"HAS_RULE\", \"DEFINED_BY\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.traverse.maxResults",
+    "label" : "Max results",
+    "optional" : true,
+    "feel" : "static",
+    "group" : "traverse",
+    "binding" : {
+      "name" : "operation.maxResults",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "traverse",
+      "type" : "simple"
+    },
+    "tooltip" : "Maximum number of connected nodes to return, from 1 to 1000.",
+    "type" : "Number"
+  }, {
+    "id" : "operation.traverse.nextToken",
+    "label" : "Pagination token",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "traverse",
+    "binding" : {
+      "name" : "operation.nextToken",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "traverse",
+      "type" : "simple"
+    },
+    "tooltip" : "The nextToken from a previous response, to get the next page.",
+    "type" : "String"
+  }, {
+    "id" : "operation.ask.question",
+    "label" : "Question",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "minLength" : 0,
+      "maxLength" : 35000
+    },
+    "feel" : "optional",
+    "group" : "ask",
+    "binding" : {
+      "name" : "operation.question",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "ask",
+      "type" : "simple"
+    },
+    "tooltip" : "The question to answer from the agent context.",
+    "placeholder" : "What is the average risk of default across our loans?",
+    "type" : "String"
+  }, {
+    "id" : "operation.ask.sessionId",
+    "label" : "Session ID",
+    "optional" : true,
+    "constraints" : {
+      "notEmpty" : false,
+      "minLength" : 0,
+      "maxLength" : 1024,
+      "pattern" : {
+        "value" : "^$|[a-zA-Z0-9][a-zA-Z0-9_-]*",
+        "message" : "must start with a letter or digit and contain only letters, digits, - and _"
+      }
+    },
+    "feel" : "optional",
+    "group" : "ask",
+    "binding" : {
+      "name" : "operation.sessionId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "ask",
+      "type" : "simple"
+    },
+    "tooltip" : "Groups related questions into one session in AWS Context. Letters, digits, hyphens and underscores, starting with a letter or digit.",
+    "type" : "String"
+  }, {
+    "id" : "operation.ask.maxIterations",
+    "label" : "Max iterations",
+    "optional" : true,
+    "feel" : "static",
+    "group" : "ask",
+    "binding" : {
+      "name" : "operation.maxIterations",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "ask",
+      "type" : "simple"
+    },
+    "tooltip" : "Maximum number of retrieval steps the AWS Context agent may take before it answers, from 2 to 50. AWS Context uses 30 when empty.",
+    "type" : "Number"
+  }, {
+    "id" : "operation.executeSql.connectionId",
+    "label" : "Connection ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "executeSql",
+    "binding" : {
+      "name" : "operation.connectionId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "executeSql",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the Glue Data Catalog connection linked to the agent context that holds the tables.",
+    "type" : "String"
+  }, {
+    "id" : "operation.executeSql.statement",
+    "label" : "SQL statement",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "executeSql",
+    "binding" : {
+      "name" : "operation.statement",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "executeSql",
+      "type" : "simple"
+    },
+    "tooltip" : "One read-only SELECT or WITH statement, without a trailing semicolon. Double-quote every identifier, because unquoted names are upper-cased, and name each table by its quoted Glue table ARN. AWS Context returns at most 50,000 rows and refuses results over 5 MiB.",
+    "placeholder" : "SELECT \"loan_id\", \"exposure\", \"default_probability\" FROM \"arn:aws:glue:us-east-1:123456789012:table/lending/loans\" LIMIT 100",
+    "type" : "Text"
+  }, {
+    "id" : "operation.executeSql.tableArns",
+    "label" : "Glue table ARNs",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "minLength" : 0,
+      "maxLength" : 10
+    },
+    "feel" : "required",
+    "group" : "executeSql",
+    "binding" : {
+      "name" : "operation.tableArns",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "executeSql",
+      "type" : "simple"
+    },
+    "tooltip" : "Fully qualified ARNs of every Glue table the statement reads, up to 10. AWS Context only resolves the tables listed here.",
+    "placeholder" : "[\"arn:aws:glue:us-east-1:123456789012:table/lending/loans\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.createChangeSet.changes",
+    "label" : "Changes",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "required",
+    "group" : "createChangeSet",
+    "binding" : {
+      "name" : "operation.changes",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "createChangeSet",
+      "type" : "simple"
+    },
+    "tooltip" : "List of changes, each with an action (put, update or delete) and properties. AWS Context finds or builds a node's ID from properties.nodeType and the node's identity properties, so a put of a node takes no nodeId. An update of a node needs those properties too, plus a nodeId that is only a placeholder, unique within the change set. A delete of a node needs its real nodeId. An edge change needs edge (from and to node IDs) and properties.edgeType.",
+    "placeholder" : "[{action: \"put\", properties: {nodeType: \"BusinessTerm\", name: \"Weighted default risk\", definition: \"Average default risk weighted by loan exposure\"}}]",
+    "type" : "String"
+  }, {
+    "id" : "operation.createChangeSet.clientToken",
+    "label" : "Idempotency token",
+    "optional" : true,
+    "constraints" : {
+      "notEmpty" : false,
+      "minLength" : 0,
+      "maxLength" : 64
+    },
+    "feel" : "optional",
+    "group" : "createChangeSet",
+    "binding" : {
+      "name" : "operation.clientToken",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "createChangeSet",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional. AWS Context ignores a repeated request with the same token for 8 hours, so a retried job does not create a second change set.",
+    "type" : "String"
+  }, {
+    "id" : "operation.listCurationProposals.status",
+    "label" : "Status",
+    "optional" : false,
+    "value" : "PENDING_REVIEW",
+    "group" : "listCurationProposals",
+    "binding" : {
+      "name" : "operation.status",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "listCurationProposals",
+      "type" : "simple"
+    },
+    "tooltip" : "Only list proposals with this status.",
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "Pending review",
+      "value" : "PENDING_REVIEW"
+    }, {
+      "name" : "Approved",
+      "value" : "APPROVED"
+    }, {
+      "name" : "Rejected",
+      "value" : "REJECTED"
+    }, {
+      "name" : "Publishing",
+      "value" : "PUBLISHING"
+    }, {
+      "name" : "Failed",
+      "value" : "FAILED"
+    }, {
+      "name" : "Superseded",
+      "value" : "SUPERSEDED"
+    }, {
+      "name" : "Archived",
+      "value" : "ARCHIVED"
+    } ]
+  }, {
+    "id" : "operation.listCurationProposals.maxResults",
+    "label" : "Max results",
+    "optional" : true,
+    "feel" : "static",
+    "group" : "listCurationProposals",
+    "binding" : {
+      "name" : "operation.maxResults",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "listCurationProposals",
+      "type" : "simple"
+    },
+    "tooltip" : "Maximum number of proposals to return, from 1 to 100.",
+    "type" : "Number"
+  }, {
+    "id" : "operation.listCurationProposals.nextToken",
+    "label" : "Pagination token",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "listCurationProposals",
+    "binding" : {
+      "name" : "operation.nextToken",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "listCurationProposals",
+      "type" : "simple"
+    },
+    "tooltip" : "The nextToken from a previous response, to get the next page.",
+    "type" : "String"
+  }, {
+    "id" : "operation.getCurationProposal.curationProposalId",
+    "label" : "Curation proposal ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "getCurationProposal",
+    "binding" : {
+      "name" : "operation.curationProposalId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "getCurationProposal",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the proposal, from List curation proposals.",
+    "type" : "String"
+  }, {
+    "id" : "operation.getCurationProposal.changesNextToken",
+    "label" : "Changes pagination token",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "getCurationProposal",
+    "binding" : {
+      "name" : "operation.changesNextToken",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "getCurationProposal",
+      "type" : "simple"
+    },
+    "tooltip" : "The changesNextToken from a previous response, to get the next page of up to 100 changes.",
+    "type" : "String"
+  }, {
+    "id" : "operation.acceptCurationProposal.curationProposalId",
+    "label" : "Curation proposal ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "acceptCurationProposal",
+    "binding" : {
+      "name" : "operation.curationProposalId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "acceptCurationProposal",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the proposal, from List curation proposals.",
+    "type" : "String"
+  }, {
+    "id" : "operation.acceptCurationProposal.revisionId",
+    "label" : "Revision ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "acceptCurationProposal",
+    "binding" : {
+      "name" : "operation.revisionId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "acceptCurationProposal",
+      "type" : "simple"
+    },
+    "tooltip" : "Revision ID of the proposal the reviewer saw. AWS Context refuses the request if the proposal has changed since.",
+    "type" : "String"
+  }, {
+    "id" : "operation.acceptCurationProposal.clientToken",
+    "label" : "Idempotency token",
+    "optional" : true,
+    "constraints" : {
+      "notEmpty" : false,
+      "minLength" : 0,
+      "maxLength" : 64
+    },
+    "feel" : "optional",
+    "group" : "acceptCurationProposal",
+    "binding" : {
+      "name" : "operation.clientToken",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "acceptCurationProposal",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional. AWS Context ignores a repeated request with the same token for 8 hours.",
+    "type" : "String"
+  }, {
+    "id" : "operation.rejectCurationProposal.curationProposalId",
+    "label" : "Curation proposal ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "rejectCurationProposal",
+    "binding" : {
+      "name" : "operation.curationProposalId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "rejectCurationProposal",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the proposal, from List curation proposals.",
+    "type" : "String"
+  }, {
+    "id" : "operation.rejectCurationProposal.revisionId",
+    "label" : "Revision ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "rejectCurationProposal",
+    "binding" : {
+      "name" : "operation.revisionId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "rejectCurationProposal",
+      "type" : "simple"
+    },
+    "tooltip" : "Revision ID of the proposal the reviewer saw. AWS Context refuses the request if the proposal has changed since.",
+    "type" : "String"
+  }, {
+    "id" : "operation.rejectCurationProposal.clientToken",
+    "label" : "Idempotency token",
+    "optional" : true,
+    "constraints" : {
+      "notEmpty" : false,
+      "minLength" : 0,
+      "maxLength" : 64
+    },
+    "feel" : "optional",
+    "group" : "rejectCurationProposal",
+    "binding" : {
+      "name" : "operation.clientToken",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.operationDiscriminator",
+      "equals" : "rejectCurationProposal",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional. AWS Context ignores a repeated request with the same token for 8 hours.",
+    "type" : "String"
+  }, {
+    "id" : "version",
+    "label" : "Version",
+    "description" : "Version of the element template",
+    "value" : "1",
+    "group" : "connector",
+    "binding" : {
+      "key" : "elementTemplateVersion",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "Hidden"
+  }, {
+    "id" : "id",
+    "label" : "ID",
+    "description" : "ID of the element template",
+    "value" : "io.camunda.connectors.aws.context.v1",
+    "group" : "connector",
+    "binding" : {
+      "key" : "elementTemplateId",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "Hidden"
+  }, {
+    "id" : "resultVariable",
+    "label" : "Result variable",
+    "description" : "Name of variable to store the response in. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-variable\" target=\"_blank\">documentation</a>.",
+    "group" : "output",
+    "binding" : {
+      "key" : "resultVariable",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "String"
+  }, {
+    "id" : "resultExpression",
+    "label" : "Result expression",
+    "description" : "Expression to map the response into process variables. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-expression\" target=\"_blank\">documentation</a>.",
+    "feel" : "required",
+    "group" : "output",
+    "binding" : {
+      "key" : "resultExpression",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "Text"
+  }, {
+    "id" : "errorExpression",
+    "label" : "Error expression",
+    "description" : "Expression to handle errors. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/\" target=\"_blank\">documentation</a>.",
+    "feel" : "required",
+    "group" : "error",
+    "binding" : {
+      "key" : "errorExpression",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "Text"
+  }, {
+    "id" : "retryCount",
+    "label" : "Retries",
+    "description" : "Number of retries",
+    "value" : "3",
+    "feel" : "optional",
+    "group" : "retries",
+    "binding" : {
+      "property" : "retries",
+      "type" : "zeebe:taskDefinition"
+    },
+    "type" : "String"
+  }, {
+    "id" : "retryBackoff",
+    "label" : "Retry backoff",
+    "description" : "ISO-8601 duration to wait between retries",
+    "value" : "PT30S",
+    "group" : "retries",
+    "binding" : {
+      "key" : "retryBackoff",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "String"
+  }, {
+    "id" : "jobTimeout",
+    "label" : "Job timeout",
+    "description" : "ISO-8601 duration after which Zeebe considers this job timed out if not yet completed. Leave empty to use the default timeout",
+    "optional" : true,
+    "group" : "retries",
+    "binding" : {
+      "key" : "jobTimeout",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "String"
+  } ],
+  "steps" : [ {
+    "name" : "Search",
+    "description" : "Find entities in an AWS Context agent context that match a query",
+    "keywords" : [ "search context", "find entities", "semantic search", "keyword search" ],
+    "presetId" : "operationDiscriminator_search"
+  }, {
+    "name" : "Traverse",
+    "description" : "Get the entities connected to a node in an AWS Context agent context",
+    "keywords" : [ "traverse graph", "related entities", "neighbors", "relationships" ],
+    "presetId" : "operationDiscriminator_traverse"
+  }, {
+    "name" : "Ask",
+    "description" : "Ask AWS Context a question and get an answer with citations from the agent context",
+    "keywords" : [ "ask question", "agentic retrieval", "agentic search", "answer question" ],
+    "presetId" : "operationDiscriminator_ask"
+  }, {
+    "name" : "Run SQL query",
+    "description" : "Run a read-only SQL query over Glue Data Catalog tables connected to an AWS Context agent context",
+    "keywords" : [ "sql", "query data", "glue", "athena", "read data" ],
+    "presetId" : "operationDiscriminator_executeSql"
+  }, {
+    "name" : "Send change set",
+    "description" : "Send a correction or new definition to AWS Context. A curation policy may hold it for review.",
+    "keywords" : [ "change set", "correction", "feedback", "add definition", "update graph", "human in the loop" ],
+    "presetId" : "operationDiscriminator_createChangeSet"
+  }, {
+    "name" : "List curation proposals",
+    "description" : "List the curation proposals of an AWS Context agent context, for example those waiting for review",
+    "keywords" : [ "curation proposals", "review queue", "pending changes", "approvals" ],
+    "presetId" : "operationDiscriminator_listCurationProposals"
+  }, {
+    "name" : "Get curation proposal",
+    "description" : "Get an AWS Context curation proposal with the changes it holds, so a curator can review them",
+    "keywords" : [ "get proposal", "review change", "proposal details", "curator review" ],
+    "presetId" : "operationDiscriminator_getCurationProposal"
+  }, {
+    "name" : "Accept curation proposal",
+    "description" : "Approve a held AWS Context curation proposal, so its change set is applied",
+    "keywords" : [ "approve proposal", "accept change", "curator approval" ],
+    "presetId" : "operationDiscriminator_acceptCurationProposal"
+  }, {
+    "name" : "Reject curation proposal",
+    "description" : "Reject a held AWS Context curation proposal, so its change set is not applied",
+    "keywords" : [ "reject proposal", "decline change", "curator rejection" ],
+    "presetId" : "operationDiscriminator_rejectCurationProposal"
+  } ],
+  "presets" : [ {
+    "id" : "operationDiscriminator_search",
+    "properties" : {
+      "operation.operationDiscriminator" : "search"
+    }
+  }, {
+    "id" : "operationDiscriminator_traverse",
+    "properties" : {
+      "operation.operationDiscriminator" : "traverse"
+    }
+  }, {
+    "id" : "operationDiscriminator_ask",
+    "properties" : {
+      "operation.operationDiscriminator" : "ask"
+    }
+  }, {
+    "id" : "operationDiscriminator_executeSql",
+    "properties" : {
+      "operation.operationDiscriminator" : "executeSql"
+    }
+  }, {
+    "id" : "operationDiscriminator_createChangeSet",
+    "properties" : {
+      "operation.operationDiscriminator" : "createChangeSet"
+    }
+  }, {
+    "id" : "operationDiscriminator_listCurationProposals",
+    "properties" : {
+      "operation.operationDiscriminator" : "listCurationProposals"
+    }
+  }, {
+    "id" : "operationDiscriminator_getCurationProposal",
+    "properties" : {
+      "operation.operationDiscriminator" : "getCurationProposal"
+    }
+  }, {
+    "id" : "operationDiscriminator_acceptCurationProposal",
+    "properties" : {
+      "operation.operationDiscriminator" : "acceptCurationProposal"
+    }
+  }, {
+    "id" : "operationDiscriminator_rejectCurationProposal",
+    "properties" : {
+      "operation.operationDiscriminator" : "rejectCurationProposal"
+    }
+  } ],
+  "configurationTemplates" : [ {
+    "id" : "io.camunda:aws-credential:1",
+    "kind" : "CREDENTIAL",
+    "version" : 2,
+    "name" : "AWS Credential",
+    "properties" : [ {
+      "id" : "authentication.type",
+      "label" : "Authentication",
+      "description" : "Specify AWS authentication strategy. Learn more at the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/aws-lambda/#aws-authentication-types\" target=\"_blank\">documentation page</a>",
+      "value" : "credentials",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.type",
+        "type" : "property"
+      },
+      "type" : "Dropdown",
+      "choices" : [ {
+        "name" : "Default Credentials Chain (Hybrid/Self-Managed only)",
+        "value" : "defaultCredentialsChain"
+      }, {
+        "name" : "Credentials",
+        "value" : "credentials"
+      } ]
+    }, {
+      "id" : "authentication.accessKey",
+      "label" : "Access key",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.accessKey",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "authentication.type",
+        "equals" : "credentials",
+        "type" : "simple"
+      },
+      "tooltip" : "IAM access key of a user with the necessary permissions for this connector",
+      "type" : "String",
+      "secret" : true
+    }, {
+      "id" : "authentication.secretKey",
+      "label" : "Secret key",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.secretKey",
+        "type" : "property"
+      },
+      "condition" : {
+        "property" : "authentication.type",
+        "equals" : "credentials",
+        "type" : "simple"
+      },
+      "tooltip" : "IAM secret key of a user with the necessary permissions for this connector",
+      "type" : "String",
+      "secret" : true
+    }, {
+      "id" : "region",
+      "label" : "Default region",
+      "description" : "Used when a connector does not specify a region override.",
+      "group" : "configuration",
+      "binding" : {
+        "name" : "region",
+        "type" : "property"
+      },
+      "type" : "String"
+    } ]
+  } ],
+  "icon" : {
+    "contents" : "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDBweCIgaGVpZ2h0PSI0MHB4IiB2aWV3Qm94PSIwIDAgNDAgNDAiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICAgIDx0aXRsZT5BV1MgQ29udGV4dDwvdGl0bGU+CiAgICA8cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9IiM4QzRGRkYiLz4KICAgIDxnIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIxLjUiIGZpbGw9Im5vbmUiPgogICAgICAgIDxsaW5lIHgxPSIyMCIgeTE9IjExIiB4Mj0iMTEiIHkyPSIyNyIvPgogICAgICAgIDxsaW5lIHgxPSIyMCIgeTE9IjExIiB4Mj0iMjkiIHkyPSIyNyIvPgogICAgICAgIDxsaW5lIHgxPSIxMSIgeTE9IjI3IiB4Mj0iMjkiIHkyPSIyNyIvPgogICAgICAgIDxsaW5lIHgxPSIyMCIgeTE9IjExIiB4Mj0iMjAiIHkyPSIyMSIvPgogICAgICAgIDxsaW5lIHgxPSIyMCIgeTE9IjIxIiB4Mj0iMTEiIHkyPSIyNyIvPgogICAgICAgIDxsaW5lIHgxPSIyMCIgeTE9IjIxIiB4Mj0iMjkiIHkyPSIyNyIvPgogICAgPC9nPgogICAgPGcgZmlsbD0iI0ZGRkZGRiI+CiAgICAgICAgPGNpcmNsZSBjeD0iMjAiIGN5PSIxMSIgcj0iMyIvPgogICAgICAgIDxjaXJjbGUgY3g9IjExIiBjeT0iMjciIHI9IjMiLz4KICAgICAgICA8Y2lyY2xlIGN4PSIyOSIgY3k9IjI3IiByPSIzIi8+CiAgICAgICAgPGNpcmNsZSBjeD0iMjAiIGN5PSIyMSIgcj0iMi41Ii8+CiAgICA8L2c+Cjwvc3ZnPgo="
+  }
+}

@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.document;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
@@ -16,6 +17,7 @@ import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
 import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class DocumentRestorerTest {
@@ -33,7 +35,10 @@ class DocumentRestorerTest {
                 .build());
     final var documents =
         AgentDocuments.empty()
-            .register(document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
+            .register(
+                List.of(
+                    AgentDocument.of(
+                        document, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
 
     final var restored = restorer.restore(documents, AgentDocumentId.of(document));
 

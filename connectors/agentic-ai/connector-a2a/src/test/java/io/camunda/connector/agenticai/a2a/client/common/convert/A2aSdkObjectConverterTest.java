@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import io.a2a.spec.Artifact;
 import io.a2a.spec.Message;
+import io.a2a.spec.Part;
 import io.a2a.spec.Task;
 import io.a2a.spec.TaskState;
 import io.a2a.spec.TaskStatus;
@@ -22,6 +23,7 @@ import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aPart;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -129,7 +131,7 @@ class A2aSdkObjectConverterTest {
     @Test
     void shouldIncludeStatusTimestamp() {
       Task task = createTask("task-1", "ctx-1", TaskState.COMPLETED);
-      OffsetDateTime timestamp = OffsetDateTime.now();
+      OffsetDateTime timestamp = OffsetDateTime.now(ZoneId.systemDefault());
       TaskStatus status = task.getStatus();
       when(status.timestamp()).thenReturn(timestamp);
 
@@ -141,6 +143,7 @@ class A2aSdkObjectConverterTest {
     @Test
     void shouldConvertTaskArtifacts() {
       Task task = createTask("task-1", "ctx-1", TaskState.COMPLETED);
+      List<Part<?>> parts = List.of(new TextPart("artifact content"));
       List<A2aPart> contents = List.of(textPart("artifact content"));
 
       Artifact artifact = mock(Artifact.class);
@@ -148,10 +151,10 @@ class A2aSdkObjectConverterTest {
       when(artifact.name()).thenReturn("result.txt");
       when(artifact.description()).thenReturn("Task result");
       when(artifact.metadata()).thenReturn(Map.of("type", "text"));
-      when(artifact.parts()).thenReturn(List.of(new TextPart("artifact content")));
+      when(artifact.parts()).thenReturn(parts);
       when(task.getArtifacts()).thenReturn(List.of(artifact));
 
-      when(partConverter.convert(artifact.parts())).thenReturn(contents);
+      when(partConverter.convert(parts)).thenReturn(contents);
 
       A2aTask result = converter.convert(task);
 

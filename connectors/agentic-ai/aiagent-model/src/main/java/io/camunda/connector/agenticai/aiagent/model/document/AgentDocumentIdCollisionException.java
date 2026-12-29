@@ -6,11 +6,19 @@
  */
 package io.camunda.connector.agenticai.aiagent.model.document;
 
-/** Two different documents get the same {@link AgentDocumentId}. */
-public class AgentDocumentIdCollisionException extends RuntimeException {
+import io.camunda.connector.api.error.ConnectorException;
+
+/**
+ * Two different documents get the same {@link AgentDocumentId}. The job fails with the code {@link
+ * #ERROR_CODE}.
+ */
+public class AgentDocumentIdCollisionException extends ConnectorException {
+
+  public static final String ERROR_CODE = "DOCUMENT_ID_COLLISION";
 
   public AgentDocumentIdCollisionException(AgentDocumentId id) {
     super(
+        ERROR_CODE,
         "The document id '%s' is shared by two different documents, so the document cannot be told apart from the one the agent already knows."
             .formatted(id));
   }

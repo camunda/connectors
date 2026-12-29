@@ -168,9 +168,11 @@ jobs:
           fi
 
       # Match Maven deployment credentials by server id rather than repository origin.
+      # The API compatibility check runs in TEST_FEATURE_BRANCH.yml. Skip it here: it needs
+      # more heap than this runner provides.
       - name: Build Artifacts
         if: github.event_name != 'push' || steps.snapshot-gate.outputs.fresh != 'true'
-        run: ./mvnw -B -U compile generate-sources source:jar javadoc:jar deploy -Dmaven.repository.credentialScope=id -DskipTests -Dconnectors.fatjar.attach=false
+        run: ./mvnw -B -U compile generate-sources source:jar javadoc:jar deploy -Dmaven.repository.credentialScope=id -DskipTests -Dconnectors.fatjar.attach=false -Drevapi.skip=true
 
       # The Docker images below are built from the local target/ jars, so they still need a build.
       - name: Build Artifacts without deploying
@@ -318,7 +320,7 @@ jobs:
       needs.helm-deploy.result != 'cancelled'
     steps:
       - name: Send Slack notification on failure
-        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           token: ${{ secrets.CONNECTORS_SLACK_BOT_TOKEN }}
           method: chat.postMessage

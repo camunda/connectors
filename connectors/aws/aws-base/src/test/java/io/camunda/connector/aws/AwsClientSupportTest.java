@@ -13,6 +13,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.aws.model.impl.AwsAuthentication.AwsStaticCredentialsAuthentication;
 import io.camunda.connector.aws.model.impl.AwsBaseConfiguration;
 import io.camunda.connector.aws.model.impl.AwsBaseRequest;
@@ -98,12 +99,24 @@ class AwsClientSupportTest {
   }
 
   @Test
-  void configureClientAppliesEndpointOverrideWhenSet() {
+  void configureClientAppliesEndpointOverrideWhenSetAndEnabled() {
     TestBuilder builder = mock(TestBuilder.class);
 
-    AwsClientSupport.configureClient(builder, requestWith("eu-central-1", "http://localhost:4566"));
+    AwsClientSupport.configureClient(
+        builder, requestWith("eu-central-1", "http://localhost:4566"), true);
 
     verify(builder).endpointOverride(URI.create("http://localhost:4566"));
+  }
+
+  @Test
+  void configureClientRejectsEndpointOverrideWhenNotEnabled() {
+    TestBuilder builder = mock(TestBuilder.class);
+    var request = requestWith("eu-central-1", "http://localhost:4566");
+
+    assertThatThrownBy(() -> AwsClientSupport.configureClient(builder, request, false))
+        .isInstanceOf(ConnectorInputException.class)
+        .hasMessageContaining(AwsClientSupport.ENDPOINT_OVERRIDE_ENABLED_ENV_VAR);
+    verify(builder, never()).endpointOverride(any());
   }
 
   @Test

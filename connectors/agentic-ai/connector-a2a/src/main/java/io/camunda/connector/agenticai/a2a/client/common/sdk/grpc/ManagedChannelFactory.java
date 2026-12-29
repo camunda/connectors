@@ -6,19 +6,31 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.sdk.grpc;
 
+import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
+import io.camunda.connector.http.client.proxy.NonProxyHosts;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration;
+import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
+import io.grpc.HttpConnectProxiedSocketAddress;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 
 /** Factory that creates and tracks gRPC channels, providing cleanup functionality. */
 public class ManagedChannelFactory implements AutoCloseable {
   private final boolean useTls;
+  private final AgenticAiHttpProxySupport proxySupport;
   private final List<ManagedChannel> createdChannels;
 
-  public ManagedChannelFactory(boolean useTls) {
+  public ManagedChannelFactory(boolean useTls, AgenticAiHttpProxySupport proxySupport) {
     this.useTls = useTls;
+    this.proxySupport = proxySupport;
     this.createdChannels = new ArrayList<>();
   }
 
@@ -30,6 +42,12 @@ public class ManagedChannelFactory implements AutoCloseable {
    */
   public ManagedChannel create(String target) {
     var builder = ManagedChannelBuilder.forTarget(target);
+    final var scheme = useTls ? ProxyConfiguration.SCHEME_HTTPS : ProxyConfiguration.SCHEME_HTTP;
+    final var proxy = proxySupport.getProxyConfiguration().getProxyDetails(scheme);
+    if (proxy.isPresent()) {
+      final var details = proxy.get();
+      builder = builder.proxyDetector(targetAddress -> detectProxy(targetAddress, details));
+    }
     if (useTls) {
       builder = builder.useTransportSecurity();
     } else {
@@ -38,6 +56,21 @@ public class ManagedChannelFactory implements AutoCloseable {
     ManagedChannel channel = builder.build();
     createdChannels.add(channel);
     return channel;
+  }
+
+  private static @Nullable HttpConnectProxiedSocketAddress detectProxy(
+      SocketAddress targetAddress, ProxyDetails proxy) throws IOException {
+    if (!(targetAddress instanceof InetSocketAddress target)
+        || NonProxyHosts.isNonProxyHost(target.getHostString())) {
+      return null;
+    }
+
+    return HttpConnectProxiedSocketAddress.newBuilder()
+        .setProxyAddress(new InetSocketAddress(InetAddress.getByName(proxy.host()), proxy.port()))
+        .setTargetAddress(target)
+        .setUsername(proxy.hasCredentials() ? proxy.user() : null)
+        .setPassword(proxy.hasCredentials() ? proxy.password() : null)
+        .build();
   }
 
   @Override

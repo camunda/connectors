@@ -26,7 +26,8 @@ public record Authentication(
             constraints = @PropertyConstraints(notEmpty = true),
             choices = {
               @DropdownPropertyChoice(label = "Bearer token", value = "bearer"),
-              @DropdownPropertyChoice(label = "Refresh token", value = "refresh")
+              @DropdownPropertyChoice(label = "Refresh token", value = "refresh"),
+              @DropdownPropertyChoice(label = "Service account key", value = "service_account")
             })
         AuthenticationType authType,
     @TemplateProperty(
@@ -66,14 +67,38 @@ public record Authentication(
             constraints = @PropertyConstraints(notEmpty = true),
             condition =
                 @PropertyCondition(property = "authentication.authType", equals = "refresh"))
-        String oauthRefreshToken) {
+        String oauthRefreshToken,
+    @TemplateProperty(
+            id = "serviceAccountKey",
+            secret = true,
+            label = "Service account key (JSON)",
+            tooltip =
+                "The JSON key of a Google service account. The service account needs access to"
+                    + " what the connector uses: for Google Drive and Google Sheets, share the"
+                    + " files or folders with its email address; for Gemini, give it an IAM role"
+                    + " on the project. Domain-wide delegation is not supported.",
+            group = "authentication",
+            feel = FeelMode.optional,
+            constraints = @PropertyConstraints(notEmpty = true),
+            condition =
+                @PropertyCondition(
+                    property = "authentication.authType",
+                    equals = "service_account"))
+        String serviceAccountKey) {
 
   @AssertTrue(message = "Credentials were incorrect")
   private boolean isCredentialsSupplied() {
-    return StringUtils.isNotBlank(bearerToken)
-        || (StringUtils.isNotBlank(oauthClientId)
-            && StringUtils.isNotBlank(oauthClientSecret)
-            && StringUtils.isNotBlank(oauthRefreshToken));
+    // only the fields of the selected type count, so a field left over from another type neither
+    // satisfies nor breaks the check
+    if (authType == AuthenticationType.SERVICE_ACCOUNT) {
+      return StringUtils.isNotBlank(serviceAccountKey);
+    }
+    if (authType == AuthenticationType.BEARER) {
+      return StringUtils.isNotBlank(bearerToken);
+    }
+    return StringUtils.isNotBlank(oauthClientId)
+        && StringUtils.isNotBlank(oauthClientSecret)
+        && StringUtils.isNotBlank(oauthRefreshToken);
   }
 
   @Override
@@ -85,6 +110,7 @@ public record Authentication(
         + ", oauthClientId=[REDACTED]"
         + ", oauthClientSecret=[REDACTED]"
         + ", oauthRefreshToken=[REDACTED]"
+        + ", serviceAccountKey=[REDACTED]"
         + '}';
   }
 }
