@@ -133,6 +133,18 @@ class SelfManagedManagementApiSecurityTest {
     void healthProbe_staysAnonymous() throws Exception {
       assertThat(statusOf(mvc, get("/actuator/health"))).isNotIn(401, 403);
     }
+
+    /** Camunda Hub reads a 404 from the removed phase 1 route as "validation unsupported". */
+    @Test
+    void removedConfigurationValidationRoute_isNotFound() throws Exception {
+      assertThat(
+              statusOf(
+                  mvc,
+                  post("/configurations/validate")
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content("{}")))
+          .isEqualTo(404);
+    }
   }
 
   @Nested

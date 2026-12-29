@@ -19,6 +19,7 @@ package io.camunda.connector.runtime.saas;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.camunda.client.CamundaClient;
@@ -106,6 +107,12 @@ public class ConnectorInstancesSecurityConfigurationTest {
   @Test
   public void outboundEndpoint_withAuth_returns200() throws Exception {
     mvc.perform(get("/outbound").with(jwt())).andExpect(status().isOk());
+  }
+
+  /** Camunda Hub reads a 404 from the removed phase 1 route as "validation unsupported". */
+  @Test
+  public void removedConfigurationValidationRoute_returns404() throws Exception {
+    mvc.perform(post("/configurations/validate").with(jwt())).andExpect(status().isNotFound());
   }
 
   /**
