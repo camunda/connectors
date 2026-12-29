@@ -60,6 +60,8 @@ public class GoogleCredentialValidator
     }
     switch (authentication.authType()) {
       case BEARER, REFRESH, SERVICE_ACCOUNT -> {}
+      // application default credentials are the runtime's own identity, so there is nothing of the
+      // credential to validate and the runtime's identity must not be used here
       default -> {
         return ConfigurationValidationResult.unsupported();
       }

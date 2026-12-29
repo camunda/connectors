@@ -16,15 +16,25 @@ import io.camunda.google.model.Authentication;
 import io.camunda.google.model.AuthenticationType;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPairGenerator;
 import java.util.Base64;
 import java.util.Date;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
+import uk.org.webcompere.systemstubs.jupiter.SystemStub;
+import uk.org.webcompere.systemstubs.jupiter.SystemStubsExtension;
 
+@ExtendWith(SystemStubsExtension.class)
 class GoogleServiceSupplierUtilTest {
+
+  @SystemStub private EnvironmentVariables environment;
 
   @Test
   void bearerCredentials_doNotAttemptRefresh() throws IOException {
@@ -98,6 +108,27 @@ class GoogleServiceSupplierUtilTest {
   }
 
   @Test
+  void adcCredentials_areResolvedFromTheEnvironment(@TempDir Path dir) throws IOException {
+    useAsApplicationDefaultCredentials(dir);
+
+    var credentials = GoogleServiceSupplierUtil.getCredentials(adcAuthentication());
+
+    assertThat(credentials).isInstanceOf(ServiceAccountCredentials.class);
+    assertThat(((ServiceAccountCredentials) credentials).getClientEmail())
+        .isEqualTo(SERVICE_ACCOUNT_EMAIL);
+  }
+
+  @Test
+  void adcAdapter_requestsTheDriveScope(@TempDir Path dir) throws IOException {
+    useAsApplicationDefaultCredentials(dir);
+
+    var adapter = GoogleServiceSupplierUtil.getHttpHttpCredentialsAdapter(adcAuthentication());
+
+    assertThat(((ServiceAccountCredentials) adapter.getCredentials()).getScopes())
+        .containsExactly(DriveScopes.DRIVE);
+  }
+
+  @Test
   void serviceAccountKey_notJson_failsWithoutLeakingTheKey() {
     var auth = serviceAccountAuthentication("SENSITIVE-KEY");
 
@@ -135,6 +166,17 @@ class GoogleServiceSupplierUtilTest {
 
   private static final String SERVICE_ACCOUNT_EMAIL =
       "connector@example-project.iam.gserviceaccount.com";
+
+  private static Authentication adcAuthentication() {
+    return new Authentication(AuthenticationType.ADC, null, null, null, null, null);
+  }
+
+  /** The library reads the file named by this variable, here a throwaway key that is never used. */
+  private void useAsApplicationDefaultCredentials(Path dir) throws IOException {
+    Path keyFile = dir.resolve("application-default-credentials.json");
+    Files.writeString(keyFile, serviceAccountKey());
+    environment.set("GOOGLE_APPLICATION_CREDENTIALS", keyFile.toString());
+  }
 
   private static Authentication serviceAccountAuthentication(String key) {
     return new Authentication(AuthenticationType.SERVICE_ACCOUNT, null, null, null, null, key);

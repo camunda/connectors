@@ -5,7 +5,7 @@
   "description" : "Manage spreadsheets with Google Sheets",
   "keywords" : [ "create spreadsheet", "add values to spreadsheet", "create row", "create column", "create worksheet", "delete worksheet", "get row", "get spreadsheet details", "get worksheet data", "delete column", "spreadsheet", "excel" ],
   "documentationRef" : "https://docs.camunda.io/docs/8.10/components/connectors/out-of-the-box-connectors/google-sheets/",
-  "version" : 9,
+  "version" : 10,
   "category" : {
     "id" : "connectors",
     "name" : "Connectors"
@@ -132,6 +132,9 @@
     }, {
       "name" : "Service account key",
       "value" : "service_account"
+    }, {
+      "name" : "Application default credentials (Hybrid/Self-Managed only)",
+      "value" : "adc"
     } ]
   }, {
     "id" : "authentication.bearerToken",
@@ -878,7 +881,7 @@
     "id" : "version",
     "label" : "Version",
     "description" : "Version of the element template",
-    "value" : "9",
+    "value" : "10",
     "group" : "connector",
     "binding" : {
       "key" : "elementTemplateVersion",
@@ -1092,6 +1095,9 @@
       }, {
         "name" : "Service account key",
         "value" : "service_account"
+      }, {
+        "name" : "Application default credentials (Hybrid/Self-Managed only)",
+        "value" : "adc"
       } ]
     }, {
       "id" : "authentication.bearerToken",

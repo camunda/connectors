@@ -76,6 +76,29 @@ creating a file with content (upload, or create from a template) in a folder own
 }
 ```
 
+#### Input with application default credentials
+
+Application default credentials use the Google identity of the environment the connector runtime runs in. No
+secret is configured on the task. Where the credentials are found is up to the runtime's environment, see Google's
+[How Application Default Credentials works](https://docs.cloud.google.com/docs/authentication/application-default-credentials).
+
+They are available in Self-Managed and Hybrid only: the connector refuses them when the runtime runs in SaaS
+(`CAMUNDA_CONNECTOR_RUNTIME_SAAS` is set), because the identity there is not the tenant's. The same Drive sharing
+and storage quota notes as for a service account key apply when the identity is a service account.
+
+```json
+{
+  "authentication": {
+    "authType": "adc"
+  },
+  "resource": {
+    "type": "folder",
+    "name": "MyNewFolderName",
+    "parent": "{{secrets.PARENT_ID}}"
+  }
+}
+```
+
 ### Create file
 
 #### Input with bearer token
