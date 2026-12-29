@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.a2a.client.common.model;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.validation.ConstraintViolation;
@@ -39,7 +40,8 @@ class A2aConnectionConfigurationValidationTest {
         "http://user@agent.example.com:8443/a2a?tenant=a#card"
       })
   void validationSucceedsForHttpUrl(String url) {
-    assertThat(validator.validate(new A2aConnectionConfiguration(url, null))).isEmpty();
+    assertThat(validator.validate(new A2aConnectionConfiguration(url, castToNonNull(null))))
+        .isEmpty();
   }
 
   @ParameterizedTest
@@ -53,7 +55,7 @@ class A2aConnectionConfigurationValidationTest {
         "http://not a host"
       })
   void validationFailsWhenUrlIsNotAnHttpUrl(String url) {
-    assertThat(validator.validate(new A2aConnectionConfiguration(url, null)))
+    assertThat(validator.validate(new A2aConnectionConfiguration(url, castToNonNull(null))))
         .extracting(ConstraintViolation::getMessage)
         .containsExactly("Must be an HTTP or HTTPS URL");
   }

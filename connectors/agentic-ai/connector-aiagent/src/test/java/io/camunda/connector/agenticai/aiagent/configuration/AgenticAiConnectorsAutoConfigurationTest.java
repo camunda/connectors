@@ -64,6 +64,7 @@ import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfigura
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.CustomChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.proxy.aws.AwsSdkHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.proxy.azure.AzureHttpProxySupport;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicBackend.AnthropicApiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.AnthropicChatModelConfiguration.AnthropicConnection;
@@ -110,6 +111,7 @@ class AgenticAiConnectorsAutoConfigurationTest {
           AgenticAiHttpProxySupport.class,
           AwsSdkHttpProxySupport.class,
           AzureHttpProxySupport.class,
+          GoogleAuthHttpProxySupport.class,
           AdHocToolElementParameterExtractor.class,
           AdHocToolSchemaGenerator.class,
           AdHocToolsSchemaResolver.class,
@@ -218,6 +220,39 @@ class AgenticAiConnectorsAutoConfigurationTest {
     assertThat(events)
         .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
         .containsExactly(tuple(Level.WARN, REMOVED_PROPERTY_WARNING));
+  }
+
+  @Test
+  void whenToolArgumentValidationIsDisabled_thenTheAdmissionLogsAWarning() {
+    final var events =
+        logsOf(
+            ToolCallAdmission.class,
+            () ->
+                contextRunner
+                    .withPropertyValues(
+                        "camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false")
+                    .run(context -> assertThat(context).hasSingleBean(ToolCallAdmission.class)));
+
+    assertThat(events)
+        .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+        .containsExactly(
+            tuple(
+                Level.WARN,
+                "The check of tool call arguments against the input schema of the tool is off"
+                    + " (camunda.connector.agenticai.aiagent.tool-argument-validation.enabled=false)."
+                    + " The AI Agent admits calls whose arguments do not match the schema."));
+  }
+
+  @Test
+  void whenToolArgumentValidationIsNotSet_thenTheAdmissionLogsNoWarning() {
+    final var events =
+        logsOf(
+            ToolCallAdmission.class,
+            () ->
+                contextRunner.run(
+                    context -> assertThat(context).hasSingleBean(ToolCallAdmission.class)));
+
+    assertThat(events).isEmpty();
   }
 
   @Nested

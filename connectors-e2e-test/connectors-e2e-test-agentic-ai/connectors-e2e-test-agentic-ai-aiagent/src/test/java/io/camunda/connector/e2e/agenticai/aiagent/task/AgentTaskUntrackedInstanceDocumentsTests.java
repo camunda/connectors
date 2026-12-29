@@ -42,10 +42,10 @@ import org.junit.jupiter.params.provider.EnumSource;
 /**
  * An agent instance without the documents feature keeps the document handling of Camunda 8.10: an
  * instance created before 8.11 (its agent context carries no features), and a new instance of an
- * element with "Use document references" cleared. It has documents as bare content, the tool result
- * documents as the reference JSON followed by a tag in the older attribute format and the content,
- * no {@code <doc id/>} tags, no agent documents and no built-in tools. The expectations are the
- * wire format of Camunda 8.10.
+ * element with document references off. It has documents as bare content, the tool result documents
+ * as the reference JSON followed by a tag in the older attribute format and the content, no {@code
+ * <doc id/>} tags, no agent documents and no built-in tools. The expectations are the wire format
+ * of Camunda 8.10.
  */
 @SlowTest
 public class AgentTaskUntrackedInstanceDocumentsTests extends BaseAgentTaskTest {
@@ -123,7 +123,7 @@ public class AgentTaskUntrackedInstanceDocumentsTests extends BaseAgentTaskTest 
   enum UntrackedInstance {
     /** An instance created before 8.11, whose agent context has no features. */
     WITHOUT_FEATURES(),
-    /** A new instance of an element with "Use document references" cleared. */
+    /** A new instance of an element with document references off. */
     DOCUMENT_REFERENCES_OFF(AgentFeatures.RUNTIME_TOOLS);
 
     private final String[] features;

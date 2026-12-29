@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.model.message.content;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -21,7 +22,7 @@ class ReasoningContentTest {
 
   @Test
   void rejectsNullPayload() {
-    assertThatThrownBy(() -> new ReasoningContent("anthropic", null, null, null))
+    assertThatThrownBy(() -> new ReasoningContent("anthropic", castToNonNull(null), null, null))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("Payload cannot be null");
   }

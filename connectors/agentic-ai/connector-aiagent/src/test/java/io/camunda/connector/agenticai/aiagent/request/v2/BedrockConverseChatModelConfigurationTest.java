@@ -80,6 +80,7 @@ class BedrockConverseChatModelConfigurationTest {
 
     final BedrockConverseModelParameters parameters = bedrock.bedrock().model().parameters();
     assertThat(parameters).isNotNull();
+    assertThat(parameters.promptCaching()).isNotNull();
     assertThat(parameters.promptCaching().enabled()).isTrue();
     assertThat(parameters.maxTokens()).isEqualTo(1024);
     assertThat(parameters.temperature()).isEqualTo(0.7);

@@ -82,10 +82,7 @@ final class ToolCallRequest {
       if (!hasContent(result)) {
         LOGGER.debug(
             "MCP({}): Tool '{}' returned no content", clientId, toolExecutionRequest.name());
-        return new McpClientCallToolResult(
-            toolExecutionRequest.name(),
-            List.of(McpTextContent.textContent(CONTENT_NO_RESULT)),
-            false);
+        return noResult(toolExecutionRequest.name());
       }
 
       if (result.structuredContent() != null) {
@@ -95,7 +92,14 @@ final class ToolCallRequest {
             false);
       }
 
-      var mappedContent = result.content().stream().map(this::mapContent).toList();
+      var mappedContent =
+          result.content().stream()
+              .filter(content -> !isBlankText(content))
+              .map(this::mapContent)
+              .toList();
+      if (mappedContent.isEmpty()) {
+        return noResult(toolExecutionRequest.name());
+      }
 
       return new McpClientCallToolResult(toolExecutionRequest.name(), mappedContent, false);
     } catch (Exception e) {
@@ -162,6 +166,16 @@ final class ToolCallRequest {
   private Map<String, Object> fromObjectContent(Object responseContent) {
     return objectMapper.convertValue(
         responseContent, ObjectMapperConstants.STRING_OBJECT_MAP_TYPE_REFERENCE);
+  }
+
+  private McpClientCallToolResult noResult(String toolName) {
+    return new McpClientCallToolResult(
+        toolName, List.of(McpTextContent.textContent(CONTENT_NO_RESULT)), false);
+  }
+
+  private boolean isBlankText(McpSchema.Content content) {
+    return content instanceof McpSchema.TextContent textContent
+        && (textContent.text() == null || textContent.text().isBlank());
   }
 
   private boolean hasContent(McpSchema.CallToolResult result) {

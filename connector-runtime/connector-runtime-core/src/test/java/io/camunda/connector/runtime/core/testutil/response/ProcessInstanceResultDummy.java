@@ -87,4 +87,9 @@ public class ProcessInstanceResultDummy implements ProcessInstanceResult {
   public String getBusinessId() {
     return null;
   }
+
+  @Override
+  public String getProcessName() {
+    return null;
+  }
 }

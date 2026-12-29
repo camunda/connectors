@@ -23,7 +23,6 @@ import static io.camunda.connector.runtime.tenant.PhysicalTenantClients.toMapByP
 
 import io.camunda.client.CamundaClient;
 import io.camunda.client.spring.bean.CamundaClientRegistry;
-import io.camunda.connector.api.validation.ConfigurationValidator;
 import io.camunda.connector.api.validation.ValidationProvider;
 import io.camunda.connector.feel.FeelExpressionEvaluator;
 import io.camunda.connector.feel.FeelExpressionEvaluatorBuilder;
@@ -33,10 +32,7 @@ import io.camunda.connector.runtime.core.configuration.ConfigurationValidationSe
 import io.camunda.connector.runtime.core.secret.LegacySecretSyntaxRejectingProcessor;
 import io.camunda.connector.runtime.core.secret.SecretReferenceResolver;
 import io.camunda.connector.runtime.core.secret.SecretResolvingResultProcessor;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.ServiceLoader;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -45,23 +41,20 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Wires configuration (credential) validation. This is <b>direction-agnostic</b>: the same
- * configuration types are consumed by both inbound and outbound connectors, so it is imported by
- * the neutral top-level runtime auto-configuration rather than the outbound-specific one — an
- * inbound-only runtime exposes it too.
+ * configuration types are consumed by both inbound and outbound connectors.
  *
- * <p>{@code POST /configurations/validate} resolves stored secrets to run a validator. No resolved
- * value can reach the response (see the message-safety policy on {@code
- * ConfigurationValidationService}), but the route is still expected to be reachable only by trusted
- * callers; the SaaS bundle covers it with the Console JWT {@code SecurityFilterChain}.
+ * <p>{@code POST /configurations/validate} resolves stored secrets to run a validator, so it must
+ * be reachable only by trusted callers. It is therefore not auto-configured: only a runtime that
+ * protects the route imports this class, next to its {@code SecurityFilterChain} (the SaaS Console
+ * JWT chain and the Self-Managed bundle chain). A runtime that does not import it does not expose
+ * the route.
  */
 @Configuration
-@Import(ConfigurationValidationRestController.class)
+@Import({
+  ConfigurationValidationRestController.class,
+  ConfigurationValidationRegistryConfiguration.class
+})
 public class ConfigurationValidationConfiguration {
-
-  @Bean
-  public ConfigurationValidationRegistry configurationValidationRegistry() {
-    return new ConfigurationValidationRegistry(discoverConfigurationValidators());
-  }
 
   /**
    * A stored configuration lives on exactly one orchestration cluster, so its {@code credentialRef}
@@ -145,21 +138,5 @@ public class ConfigurationValidationConfiguration {
             registry, legacyClient(camundaClientProvider)),
         validationProvider,
         FeelEvaluationResultMapper.create());
-  }
-
-  /**
-   * Discovers {@code ConfigurationValidator} implementations via the SPI {@link ServiceLoader},
-   * mirroring how connectors themselves are discovered ({@code SPIConnectorDiscovery}). This is
-   * package-independent: a third-party connector's validator (e.g. under {@code com.acme}) is found
-   * as long as it is declared in {@code META-INF/services}, whereas a fixed base-package scan would
-   * silently miss it and always answer {@code UNSUPPORTED}.
-   */
-  @SuppressWarnings("rawtypes")
-  private static List<ConfigurationValidator<?>> discoverConfigurationValidators() {
-    List<ConfigurationValidator<?>> validators = new ArrayList<>();
-    for (ConfigurationValidator validator : ServiceLoader.load(ConfigurationValidator.class)) {
-      validators.add(validator);
-    }
-    return validators;
   }
 }

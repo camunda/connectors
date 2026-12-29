@@ -18,6 +18,7 @@ package io.camunda.connector.api.error;
 
 import java.io.Serial;
 import java.time.Duration;
+import java.util.Map;
 
 public class ConnectorRetryException extends ConnectorException {
 
@@ -31,9 +32,10 @@ public class ConnectorRetryException extends ConnectorException {
       String errorCode,
       String message,
       Throwable cause,
+      Map<String, Object> errorVariables,
       Integer retries,
       Duration backoffDuration) {
-    super(errorCode, message, cause);
+    super(errorCode, message, cause, errorVariables);
     this.retries = retries;
     this.backoffDuration = backoffDuration;
   }

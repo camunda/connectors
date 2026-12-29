@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.systemprompt;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -28,7 +29,9 @@ class SystemPromptComposerImplTest {
 
   private static AgentExecutionContext executionContextWithSystemPrompt(
       SystemPromptConfiguration systemPrompt) {
-    var configuration = new AgentConfiguration(null, systemPrompt, null, null, null, null, null);
+    var configuration =
+        new AgentConfiguration(
+            castToNonNull(null), systemPrompt, castToNonNull(null), null, null, null, null);
     var executionContext = mock(AgentExecutionContext.class);
     when(executionContext.configuration()).thenReturn(configuration);
     return executionContext;
@@ -129,7 +132,8 @@ class SystemPromptComposerImplTest {
   void shouldHandleBlankBasePrompt() {
     SystemPromptContributor contributor = (execCtx, agentCtx) -> "Contribution";
     SystemPromptComposer composer = new SystemPromptComposerImpl(List.of(contributor));
-    var executionContext = executionContextWithSystemPrompt(new SystemPromptConfiguration(null));
+    var executionContext =
+        executionContextWithSystemPrompt(new SystemPromptConfiguration(castToNonNull(null)));
 
     String result = composer.compose(executionContext, CTX);
 

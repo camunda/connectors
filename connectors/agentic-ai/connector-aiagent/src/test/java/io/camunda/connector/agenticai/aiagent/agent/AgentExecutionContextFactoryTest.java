@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.AD_HOC_TOOL_ELEMENTS;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TOOL_CALL_RESULTS;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -63,7 +64,7 @@ class AgentExecutionContextFactoryTest {
               null,
               new AnthropicAuthentication("anthropic-api-key"),
               null,
-              new AnthropicModel("claude-sonnet-4-6", null)));
+              new AnthropicModel("claude-sonnet-4-6", castToNonNull(null))));
 
   private static final AnthropicChatModelConfiguration V1_PROVIDER_AS_V2 =
       new AnthropicChatModelConfiguration(
@@ -171,7 +172,7 @@ class AgentExecutionContextFactoryTest {
     return new AgentExecutionContextFactory(
         toolElementsResolver,
         new V1ToV2ProviderConfigurationMapperImpl(
-            new ChatModelProperties(new ApiProperties(DEFAULT_TIMEOUT), null)));
+            new ChatModelProperties(new ApiProperties(DEFAULT_TIMEOUT), castToNonNull(null))));
   }
 
   private void assertTaskContext(

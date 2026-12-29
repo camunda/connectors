@@ -15,6 +15,7 @@ import io.camunda.connector.http.base.model.HttpCommonResult;
 import io.camunda.connector.http.polling.model.PollingRuntimeProperties;
 import io.camunda.connector.http.polling.utils.PollingRequestMapper;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
+import org.slf4j.MDC;
 
 public class HttpRequestTask implements Runnable {
 
@@ -36,6 +37,20 @@ public class HttpRequestTask implements Runnable {
 
   @Override
   public void run() {
+    // Same keys the outbound job handler logs with, so that a log entry of a poll can be traced to
+    // its process instance and element instance.
+    try (var ignoredProcessInstanceKey =
+            MDC.putCloseable(
+                "processInstanceKey", String.valueOf(processInstanceContext.getKey()));
+        var ignoredElementInstanceKey =
+            MDC.putCloseable(
+                "elementInstanceKey",
+                String.valueOf(processInstanceContext.getElementInstanceKey()))) {
+      poll();
+    }
+  }
+
+  private void poll() {
     try {
       PollingRuntimeProperties pollingRuntimeProperties =
           processInstanceContext.bind(PollingRuntimeProperties.class);

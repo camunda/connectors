@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.mcp.client.model;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.mcp.client.filters.AllowDenyList;
@@ -37,7 +38,7 @@ class McpConnectorModeConfigurationFilterOptionsTest {
 
   @Test
   void toolMode_allowsEverything_whenToolsFilterIsMissing() {
-    final var filters = new McpClientToolModeFiltersConfiguration(null);
+    final var filters = new McpClientToolModeFiltersConfiguration(castToNonNull(null));
 
     final var options = toolMode(filters).createFilterOptions().orElseThrow();
 
@@ -46,7 +47,7 @@ class McpConnectorModeConfigurationFilterOptionsTest {
 
   @Test
   void toolMode_returnsNoFilterOptions_whenFiltersAreMissing() {
-    assertThat(toolMode(null).createFilterOptions()).isEmpty();
+    assertThat(toolMode(castToNonNull(null)).createFilterOptions()).isEmpty();
   }
 
   @Test
@@ -71,9 +72,9 @@ class McpConnectorModeConfigurationFilterOptionsTest {
   void standalone_mapsOnlyIncludedToAllowed_forEveryPrimitive() {
     final var filters =
         new McpClientStandaloneFiltersConfiguration(
-            new McpClientToolsFilterConfiguration(List.of("t"), null),
-            new McpClientResourcesFilterConfiguration(List.of("r"), null),
-            new McpClientPromptsFilterConfiguration(List.of("p"), null));
+            new McpClientToolsFilterConfiguration(List.of("t"), castToNonNull(null)),
+            new McpClientResourcesFilterConfiguration(List.of("r"), castToNonNull(null)),
+            new McpClientPromptsFilterConfiguration(List.of("p"), castToNonNull(null)));
 
     final var options = standalone(filters).createFilterOptions().orElseThrow();
 
@@ -89,9 +90,9 @@ class McpConnectorModeConfigurationFilterOptionsTest {
   void standalone_mapsOnlyExcludedToDenied_forEveryPrimitive() {
     final var filters =
         new McpClientStandaloneFiltersConfiguration(
-            new McpClientToolsFilterConfiguration(null, List.of("t")),
-            new McpClientResourcesFilterConfiguration(null, List.of("r")),
-            new McpClientPromptsFilterConfiguration(null, List.of("p")));
+            new McpClientToolsFilterConfiguration(castToNonNull(null), List.of("t")),
+            new McpClientResourcesFilterConfiguration(castToNonNull(null), List.of("r")),
+            new McpClientPromptsFilterConfiguration(castToNonNull(null), List.of("p")));
 
     final var options = standalone(filters).createFilterOptions().orElseThrow();
 
@@ -107,7 +108,9 @@ class McpConnectorModeConfigurationFilterOptionsTest {
   void standalone_keepsPrimitivesIndependent() {
     final var filters =
         new McpClientStandaloneFiltersConfiguration(
-            null, new McpClientResourcesFilterConfiguration(null, List.of("r")), null);
+            castToNonNull(null),
+            new McpClientResourcesFilterConfiguration(castToNonNull(null), List.of("r")),
+            null);
 
     final var options = standalone(filters).createFilterOptions().orElseThrow();
 
@@ -118,7 +121,7 @@ class McpConnectorModeConfigurationFilterOptionsTest {
 
   @Test
   void standalone_returnsNoFilterOptions_whenFiltersAreMissing() {
-    assertThat(standalone(null).createFilterOptions()).isEmpty();
+    assertThat(standalone(castToNonNull(null)).createFilterOptions()).isEmpty();
   }
 
   private static ToolModeConfiguration toolMode(McpClientToolModeFiltersConfiguration filters) {

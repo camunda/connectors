@@ -11,6 +11,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.camunda.connector.agenticai.aiagent.memory.versioning.AgentContextSchemaMigration;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -31,14 +32,21 @@ import software.amazon.awssdk.core.document.Document;
  * <pre>{@code
  * {
  *   "blobType": "camunda.<typeIdentifier>",
- *   "version": 1,
+ *   "version": 2,
  *   "<dataKey>": { ... }
  * }
  * }</pre>
  */
 public record BlobEnvelope(String blobType, int version, JsonNode data) {
 
-  public static final int CURRENT_VERSION = 1;
+  /**
+   * The version of each envelope that this class writes. The tool call results of a version 1
+   * envelope are read without their {@code toolCallError} key.
+   */
+  public static final int CURRENT_VERSION = 2;
+
+  /** The first version of a tool call results envelope that can carry the tool call error flag. */
+  private static final int TOOL_CALL_ERROR_FLAG_VERSION = 2;
 
   private static final TypeReference<List<ToolCallResultContent>> TOOL_CALL_RESULTS_TYPE =
       new TypeReference<>() {};
@@ -197,7 +205,8 @@ public record BlobEnvelope(String blobType, int version, JsonNode data) {
 
   /**
    * Parse this envelope's {@code results} field as a {@code List<ToolCallResultContent>} in its
-   * current structured shape.
+   * current structured shape. The results of a version 1 envelope are read without their {@code
+   * toolCallError} key.
    *
    * @param objectMapper the ObjectMapper to use
    * @return the deserialized tool call results
@@ -206,6 +215,11 @@ public record BlobEnvelope(String blobType, int version, JsonNode data) {
   public List<ToolCallResultContent> parseToolCallResults(ObjectMapper objectMapper)
       throws IOException {
     JsonNode resultsNode = extractDataNode();
+    if (version < TOOL_CALL_ERROR_FLAG_VERSION) {
+      resultsNode =
+          AgentContextSchemaMigration.ToolCallResultUpcaster.withoutToolCallErrorsOfResults(
+              resultsNode);
+    }
     return objectMapper.readerFor(TOOL_CALL_RESULTS_TYPE).readValue(resultsNode);
   }
 

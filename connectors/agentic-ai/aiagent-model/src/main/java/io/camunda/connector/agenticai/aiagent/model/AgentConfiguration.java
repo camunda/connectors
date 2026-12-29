@@ -20,8 +20,11 @@ import io.camunda.connector.agenticai.aiagent.model.request.MemoryConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.SystemPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.PromptConfiguration.UserPromptConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
+import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
+import io.camunda.connector.agenticai.common.jsonschema.JsonSchemaLimits;
+import io.camunda.connector.api.error.ConnectorException;
 import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -30,6 +33,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -53,6 +57,9 @@ public record AgentConfiguration(
 
   public static final int DEFAULT_CONTEXT_WINDOW_SIZE = 20;
   public static final int DEFAULT_MAX_MODEL_CALLS = 10;
+
+  /** The error code of the exception for a response JSON schema over the schema limits. */
+  public static final String ERROR_CODE_RESPONSE_SCHEMA_INVALID = "RESPONSE_SCHEMA_INVALID";
 
   private static final ObjectMapper FINGERPRINT_MAPPER =
       JsonMapper.builder()
@@ -84,6 +91,49 @@ public record AgentConfiguration(
         events,
         response,
         List.of());
+  }
+
+  /**
+   * Builds the configuration from the data of an agent invocation. The configuration has no tool
+   * definitions.
+   *
+   * @throws ConnectorException with code {@code RESPONSE_SCHEMA_INVALID} when the response JSON
+   *     schema is nested deeper than 64 levels or is larger than 262144 bytes as JSON
+   */
+  public static AgentConfiguration fromContextData(
+      ChatModelConfiguration chatModel,
+      SystemPromptConfiguration systemPrompt,
+      UserPromptConfiguration userPrompt,
+      DocumentsConfiguration documents,
+      @Nullable MemoryConfiguration memory,
+      @Nullable LimitsConfiguration limits,
+      @Nullable EventHandlingConfiguration events,
+      @Nullable ResponseConfiguration response) {
+    requireResponseSchemaWithinLimits(response);
+    return new AgentConfiguration(
+        chatModel,
+        systemPrompt,
+        userPrompt,
+        documents,
+        memory,
+        limits,
+        events,
+        response,
+        List.of());
+  }
+
+  private static void requireResponseSchemaWithinLimits(@Nullable ResponseConfiguration response) {
+    if (response == null
+        || !(response.format() instanceof JsonResponseFormatConfiguration json)
+        || !json.hasSchema()) {
+      return;
+    }
+    try {
+      JsonSchemaLimits.requireWithinLimits(
+          "The response JSON schema", Objects.requireNonNull(json.schema()));
+    } catch (IllegalArgumentException e) {
+      throw new ConnectorException(ERROR_CODE_RESPONSE_SCHEMA_INVALID, e.getMessage(), e);
+    }
   }
 
   public int contextWindowSize() {

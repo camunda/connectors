@@ -22,7 +22,8 @@ LangChain4j provider stack ([ADR 014](../../docs/adr/014-route-v1-requests-throu
   back. It maps a content filter finish reason to `ContentFilteredException`. LangChain4j has no
   pause semantics, so it always returns `ChatResult.Completed`.
 - A `ToolCallMetadataCodec` carries provider data that the model must get back verbatim, for example thought
-  signatures, through `ToolCall#metadata()`. `ToolCallMetadataCodec#NONE` carries nothing.
+  signatures, through `io.camunda.connector.agenticai.aiagent.model.tool.ToolCall#metadata()`.
+  `ToolCallMetadataCodec#NONE` carries nothing.
   `ChatMessageConverterImpl` persists the written data under the provider ID of the chat model configuration and gives the reader only
   that entry.
 - `ChatModelHttpProxySupport` creates a JDK `HttpClient` builder with the proxy settings of the connector, for

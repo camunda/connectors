@@ -16,7 +16,7 @@ Pick exactly one outcome per thread:
    `create-issue` skill (or open a follow-up PR), reply with the link, then resolve.
 
 Don't over-engineer: once the change is clearly better than before, answer remaining edge cases
-with outcome 2 instead of hardening for each one. After 2 fix rounds, stop and ask the user.
+with outcome 2 instead of hardening for each one. After 6 fix rounds, stop and ask the user.
 
 ## Human threads
 

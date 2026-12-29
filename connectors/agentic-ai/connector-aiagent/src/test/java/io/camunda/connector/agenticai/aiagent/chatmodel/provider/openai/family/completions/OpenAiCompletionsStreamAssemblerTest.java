@@ -80,8 +80,9 @@ class OpenAiCompletionsStreamAssemblerTest {
 
     final ChatCompletion assembled = assembler.assemble(stream);
 
-    assertThat(assembled.id()).isEqualTo("chatcmpl_123");
-    assertThat(assembled.choices()).hasSize(1);
-    assertThat(assembled.choices().get(0).message().content()).contains("Hello there");
+    assertThat(assembled.idOrThrow()).isEqualTo("chatcmpl_123");
+    assertThat(assembled.choicesOrThrow()).hasSize(1);
+    assertThat(assembled.choicesOrThrow().get(0).messageOrThrow().content())
+        .contains("Hello there");
   }
 }

@@ -50,7 +50,7 @@ All in `scripts/`, JSON on stdout. Use them instead of hand-writing `gh` / Graph
 4. **Fix commits are new commits**, conventional-commit style (`fix: …`), verified locally first
    (the "Verify locally before pushing" list in `AGENTS.md`).
 5. **Cancelled = real until proven otherwise.** Read the run's annotations first (usually timeouts).
-6. **Caps.** ≤3 reruns per run; ≤2 fix rounds per PR (a round = one push addressing CI/Copilot/
+6. **Caps.** ≤3 reruns per run; ≤6 fix rounds per PR (a round = one push addressing CI/Copilot/
    thread findings), then stop and ask the user. Don't harden against every edge case a reviewer
    raises once the change is clearly better than before.
 

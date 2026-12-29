@@ -19,6 +19,7 @@ import io.a2a.spec.FilePart;
 import io.a2a.spec.FileWithBytes;
 import io.a2a.spec.TextPart;
 import io.camunda.connector.api.document.Document;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import org.assertj.core.api.InstanceOfAssertFactories;
@@ -47,7 +48,7 @@ public class A2aDocumentToPartConverterTest {
   @Test
   void convertsPlainTextToTextPart() {
     when(document.metadata().getContentType()).thenReturn("text/plain");
-    when(document.asByteArray()).thenReturn(TEXT_FILE_CONTENT.getBytes());
+    when(document.asByteArray()).thenReturn(TEXT_FILE_CONTENT.getBytes(StandardCharsets.UTF_8));
 
     var content = converter.convert(document);
 
@@ -72,7 +73,7 @@ public class A2aDocumentToPartConverterTest {
   })
   void convertsOtherTextTypesToTextContent(String mediaType) {
     when(document.metadata().getContentType()).thenReturn(mediaType);
-    when(document.asByteArray()).thenReturn(TEXT_FILE_CONTENT.getBytes());
+    when(document.asByteArray()).thenReturn(TEXT_FILE_CONTENT.getBytes(StandardCharsets.UTF_8));
 
     var content = converter.convert(document);
 
@@ -97,7 +98,7 @@ public class A2aDocumentToPartConverterTest {
         """;
 
     when(document.metadata().getContentType()).thenReturn(mediaType);
-    when(document.asByteArray()).thenReturn(jsonContent.getBytes());
+    when(document.asByteArray()).thenReturn(jsonContent.getBytes(StandardCharsets.UTF_8));
 
     var content = converter.convert(document);
 
@@ -180,14 +181,14 @@ public class A2aDocumentToPartConverterTest {
     Document imageDoc = mock(Document.class, Answers.RETURNS_DEEP_STUBS);
 
     when(textDoc.metadata().getContentType()).thenReturn("text/plain");
-    when(textDoc.asByteArray()).thenReturn("Hello World".getBytes());
+    when(textDoc.asByteArray()).thenReturn("Hello World".getBytes(StandardCharsets.UTF_8));
 
     var jsonContent =
         """
         {"name": "test", "value": 123}
         """;
     when(jsonDoc.metadata().getContentType()).thenReturn("application/json");
-    when(jsonDoc.asByteArray()).thenReturn(jsonContent.getBytes());
+    when(jsonDoc.asByteArray()).thenReturn(jsonContent.getBytes(StandardCharsets.UTF_8));
 
     when(imageDoc.metadata().getContentType()).thenReturn("image/png");
     when(imageDoc.asBase64()).thenReturn(DUMMY_B64_VALUE);

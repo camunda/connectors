@@ -7,31 +7,20 @@
 package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_TOOL_CALL_RESULTS_ON_EMPTY_CONTEXT;
-import static io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent.objectContent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
 import io.camunda.connector.agenticai.aiagent.conversation.PreviousConversation;
-import io.camunda.connector.agenticai.aiagent.document.ObjectHandleRenderer;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentHandling;
-import io.camunda.connector.agenticai.aiagent.model.document.UnsupportedDocumentReferenceException;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageUtil;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
-import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.request.EventHandlingConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
-import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
-import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.error.ConnectorException;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -60,30 +49,21 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
       EVENT_CONTENT_EMPTY
           + " Execution waited for all in-flight tool executions to complete before proceeding.";
 
-  static final String TRACKED_EVENT_DOCUMENTS_PREAMBLE = "Documents attached to the event:";
-
-  static final String UNTRACKED_EVENT_DOCUMENTS_PREAMBLE =
-      "Documents extracted from event data (<doc /> tag + content pair):";
-
   private final GatewayToolHandlerRegistry gatewayToolHandlers;
-  private final ToolCallResultDocumentExtractor documentExtractor;
   private final ToolCallResultsInputBuilder toolCallResultsInputBuilder;
-  private final ObjectHandleRenderer objectHandleRenderer;
 
   public AgentConversationTurnInputComposerImpl(
       GatewayToolHandlerRegistry gatewayToolHandlers,
-      ToolCallResultsInputBuilder toolCallResultsInputBuilder,
-      ObjectHandleRenderer objectHandleRenderer) {
+      ToolCallResultsInputBuilder toolCallResultsInputBuilder) {
     this.gatewayToolHandlers = gatewayToolHandlers;
-    this.documentExtractor = new ToolCallResultDocumentExtractor(gatewayToolHandlers);
     this.toolCallResultsInputBuilder = toolCallResultsInputBuilder;
-    this.objectHandleRenderer = objectHandleRenderer;
   }
 
   @Override
   public CompositionResult resolve(
       AgentConfiguration configuration,
       AgentContext agentContext,
+      DocumentHandling documentHandling,
       PreviousConversation previousConversation,
       AgentInput agentInput) {
     // tool call results arriving without a previous conversation is most likely a modeling error
@@ -94,7 +74,6 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
     }
 
     boolean interruptToolCallsOnEventResults = interruptToolCallsOnEventResults(configuration);
-    final var documentHandling = agentContext.documentHandling();
 
     final var events =
         agentInput.eventMessages().stream()
@@ -119,27 +98,27 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
               interruptMissingToolCalls);
       final var processEntries =
           processResults.arrivedResults().stream()
-              .map(result -> processEntry(result, documentHandling))
+              .map(documentHandling::processToolCallEntry)
               .toList();
-      switch (documentHandling) {
-        case DocumentHandling.Tracked ignored ->
-            processEntries.forEach(ToolCallBatch.Entry::requireCamundaDocuments);
-        case DocumentHandling.Untracked ignored -> {}
-      }
 
       // either we have all results or we interrupted the missing tool calls
       // if incomplete, we wait on further tool call results to be added
       if (!processResults.complete()) {
-        return new CompositionResult.Deferred(processResults.arrivedResults());
+        return new CompositionResult.Deferred(processEntries);
       }
 
       var batch = ToolCallBatch.of(previousTurn.toolCalls()).withEntries(processEntries);
       if (interruptMissingToolCalls) {
         // every call without a result is cancelled: the missing process calls and the runtime
         // calls that were not executed yet; a rejected call keeps its rejection
-        batch = batch.withEntries(batch.unanswered().stream().map(this::cancelled).toList());
+        batch =
+            batch.withEntries(
+                batch.unanswered().stream()
+                    .map(call -> cancelled(call, documentHandling))
+                    .toList());
       }
-      return new CompositionResult.Ready(agentContext, batch, TurnInput.empty(), events);
+      return new CompositionResult.Ready(
+          agentContext, documentHandling, batch, TurnInput.empty(), events);
     }
 
     final var userPrompt = userPromptInput(agentInput.userPrompt(), documentHandling);
@@ -148,7 +127,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
       return new CompositionResult.NoInput();
     }
     return new CompositionResult.Ready(
-        agentContext, ToolCallBatch.of(List.of()), userPrompt, events);
+        agentContext, documentHandling, ToolCallBatch.of(List.of()), userPrompt, events);
   }
 
   @Override
@@ -156,7 +135,8 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
     final var input =
         ready.toolCallBatch().toolCalls().isEmpty()
             ? ready.userPrompt()
-            : toolCallResultsInputBuilder.build(ready.agentContext(), ready.toolCallBatch());
+            : toolCallResultsInputBuilder.toolCallResultsInput(
+                ready.agentContext().documents(), ready.toolCallBatch(), ready.documentHandling());
     return input.followedBy(ready.events());
   }
 
@@ -165,7 +145,6 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
 
     final var messageId = MessageUtil.generateId();
     final var content = new ArrayList<Content>();
-    final var newDocuments = new ArrayList<AgentDocument>();
 
     // add user prompt text
     final var userPromptText = userPrompt.prompt();
@@ -173,29 +152,8 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
       content.add(textContent(userPromptText));
     }
 
-    switch (documentHandling) {
-      case DocumentHandling.Tracked ignored -> {
-        // add the documents as blocks with the delivery of the user prompt: with the delivery
-        // content, the content is added when the model is called
-        userPrompt.documents().stream()
-            .filter(doc -> !AgentDocument.isSupported(doc))
-            .findFirst()
-            .ifPresent(doc -> {
-              throw UnsupportedDocumentReferenceException.inUserPrompt(doc);
-            });
-        final var origin = AgentDocumentOrigin.userMessage(messageId);
-        for (var doc : userPrompt.documents()) {
-          content.add(
-              AgentDocumentContent.of(AgentDocumentId.of(doc))
-                  .withDelivery(userPrompt.documentDelivery()));
-          newDocuments.add(AgentDocument.of(doc, origin));
-        }
-      }
-      case DocumentHandling.Untracked ignored ->
-          userPrompt.documents().stream()
-              .map(DocumentContent::documentContent)
-              .forEach(content::add);
-    }
+    final var documents = documentHandling.userPromptDocuments(userPrompt, messageId);
+    content.addAll(documents.content());
 
     if (content.isEmpty()) {
       LOGGER.debug("Not adding user message as no user content was found to add.");
@@ -208,7 +166,7 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
                 .content(content)
                 .metadata(MessageMetadata.defaults())
                 .build()),
-        newDocuments);
+        documents.documents());
   }
 
   /**
@@ -253,28 +211,12 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
     return new ProcessToolCallResults(arrivedToolCallResults, true);
   }
 
-  /**
-   * The entry of a process tool result. An agent instance that tracks its documents takes the
-   * documents the model reads as handles, for the agent to register; an instance that does not adds
-   * the documents its gateway tool handler extracts in a message of their own.
-   */
-  private ToolCallBatch.Entry processEntry(
-      ToolCallResult result, DocumentHandling documentHandling) {
-    return switch (documentHandling) {
-      case DocumentHandling.Tracked ignored ->
-          ToolCallBatch.Entry.withRenderedDocuments(
-              ToolCallResultContent.from(result), objectHandleRenderer);
-      case DocumentHandling.Untracked ignored ->
-          ToolCallBatch.Entry.from(result, documentExtractor);
-    };
-  }
-
-  private ToolCallBatch.Entry cancelled(ToolCall toolCall) {
+  /** The entry of the cancelled result of a call, built like the entry of a process result. */
+  private ToolCallBatch.Entry cancelled(ToolCall toolCall, DocumentHandling documentHandling) {
     LOGGER.debug("Missing tool call result for ID: {}. Marking as canceled.", toolCall.id());
-    return ToolCallBatch.Entry.from(
+    return documentHandling.processToolCallEntry(
         ToolCallResult.forCancelledToolCall(
-            toolCall.id(), toolCall.name(), OffsetDateTime.now(ZoneId.systemDefault())),
-        documentExtractor);
+            toolCall.id(), toolCall.name(), OffsetDateTime.now(ZoneId.systemDefault())));
   }
 
   /** The user message of an event and the documents of the event. */
@@ -284,64 +226,27 @@ public class AgentConversationTurnInputComposerImpl implements AgentConversation
       DocumentHandling documentHandling) {
     Object eventContent = eventResult.content();
     final var messageId = MessageUtil.generateId();
-    final var newDocuments = new ArrayList<AgentDocument>();
-
-    List<Content> userMessageContent = new ArrayList<>();
-    if (eventContent == null || isEventContentEmpty(eventContent)) {
-      userMessageContent.add(
-          textContent(
-              interruptToolCallsOnEventResults
-                  ? EVENT_CONTENT_EMPTY_INTERRUPT_TOOL_CALLS_EMPTY_MESSAGE
-                  : EVENT_CONTENT_EMPTY_WAIT_FOR_TOOL_CALL_RESULTS_EMPTY_MESSAGE));
-    } else {
-      userMessageContent.add(
-          switch (eventContent) {
-            case String textContent -> textContent(textContent);
-            default -> objectContent(eventContent);
-          });
-    }
 
     // events arrive as ToolCallResult with null id/name, so their documents have no tool call
-    switch (documentHandling) {
-      case DocumentHandling.Tracked ignored -> {
-        // the documents the model reads as handles
-        final var eventDocuments =
-            eventContent == null
-                ? List.<Document>of()
-                : ToolCallResultDocumentExtractor.renderedDocumentsIn(
-                    eventContent, objectHandleRenderer);
-        if (!eventDocuments.isEmpty()) {
-          eventDocuments.stream()
-              .filter(doc -> !AgentDocument.isSupported(doc))
-              .findFirst()
-              .ifPresent(doc -> {
-                throw UnsupportedDocumentReferenceException.inEvent(doc);
-              });
-          userMessageContent.add(textContent(TRACKED_EVENT_DOCUMENTS_PREAMBLE));
-          final var origin = AgentDocumentOrigin.event(messageId);
-          for (var doc : eventDocuments) {
-            newDocuments.add(AgentDocument.of(doc, origin));
-            userMessageContent.add(AgentDocumentContent.of(AgentDocumentId.of(doc)));
-          }
-        }
-      }
-      case DocumentHandling.Untracked ignored -> {
-        final var eventDocuments = documentExtractor.extractDocuments(List.of(eventResult));
-        if (!eventDocuments.isEmpty()) {
-          userMessageContent.add(textContent(UNTRACKED_EVENT_DOCUMENTS_PREAMBLE));
-          userMessageContent.addAll(ToolCallResultsInputBuilder.documentPairs(eventDocuments));
-        }
-      }
-    }
+    final var eventMessage =
+        eventContent == null || isEventContentEmpty(eventContent)
+            ? new DocumentHandling.MessageDocuments(
+                List.of(
+                    textContent(
+                        interruptToolCallsOnEventResults
+                            ? EVENT_CONTENT_EMPTY_INTERRUPT_TOOL_CALLS_EMPTY_MESSAGE
+                            : EVENT_CONTENT_EMPTY_WAIT_FOR_TOOL_CALL_RESULTS_EMPTY_MESSAGE)),
+                List.of())
+            : documentHandling.eventContent(eventResult, messageId);
 
     return new TurnInput(
         List.of(
             UserMessage.builder()
                 .id(messageId)
-                .content(userMessageContent)
+                .content(eventMessage.content())
                 .metadata(MessageMetadata.defaults())
                 .build()),
-        newDocuments);
+        eventMessage.documents());
   }
 
   private boolean isEventContentEmpty(@Nullable Object eventContent) {

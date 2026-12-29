@@ -42,6 +42,7 @@ class ScriptResourcesTest {
   void fetchesTheNameAndTheContentOfTheScript() throws Exception {
     final var metadata = mock(Resource.class);
     when(metadata.getResourceName()).thenReturn("sum.py");
+    when(metadata.getTenantId()).thenReturn("tenant-a");
     answer(client.newResourceGetRequest(KEY).send(), metadata);
     answer(client.newResourceContentBinaryGetRequest(KEY).send(), "print(1)");
 
@@ -49,6 +50,7 @@ class ScriptResourcesTest {
 
     assertThat(script.name()).isEqualTo("sum.py");
     assertThat(script.content()).isEqualTo("print(1)");
+    assertThat(script.tenantId()).isEqualTo("tenant-a");
   }
 
   @Test

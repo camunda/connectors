@@ -162,7 +162,7 @@ jobs:
             exit 1
           fi
           ls -lh "${jar}"
-          ./mvnw -B -N deploy:deploy-file \
+          ./mvnw -B -N org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy-file \
             -Dmaven.repository.credentialScope=id \
             -DrepositoryId=camunda-nexus \
             -Durl=https://artifacts.camunda.com/artifactory/connectors-snapshots/ \

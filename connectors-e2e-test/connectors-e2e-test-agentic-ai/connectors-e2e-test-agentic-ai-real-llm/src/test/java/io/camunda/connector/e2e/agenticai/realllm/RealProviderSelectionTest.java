@@ -111,6 +111,20 @@ class RealProviderSelectionTest {
   }
 
   @Test
+  void shouldFailStrictModeWhenSelectedMistralGroupHasNoDocumentCredentials() {
+    environment
+        .remove("MISTRAL_API_KEY")
+        .set("REAL_LLM_PROVIDER_GROUP", "mistral")
+        .set("REQUIRE_NATIVE_LLM_PROVIDER", "true");
+
+    assertThatThrownBy(() -> DocumentToolCallResultsIT.providers().toList())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining(
+            "No enabled real document providers were selected; check provider credentials and "
+                + "REAL_LLM_PROVIDER_GROUP");
+  }
+
+  @Test
   void shouldFailStrictModeWhenSelectedGroupHasNoDocumentProviders() {
     environment
         .remove("ANTHROPIC_API_KEY")
@@ -135,6 +149,59 @@ class RealProviderSelectionTest {
     assertThat(DocumentToolCallResultsIT.providers())
         .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
         .containsExactly("google-gemini-vertex-ai-v2/gemini-3.8-flash");
+  }
+
+  @Test
+  void shouldSelectTheNovaDocumentProviderWhenGroupIsBedrock() {
+    environment
+        .set("AWS_BEDROCK_ACCESS_KEY", "key")
+        .set("AWS_BEDROCK_SECRET_KEY", "secret")
+        .set("REAL_LLM_PROVIDER_GROUP", "bedrock");
+
+    assertThat(DocumentToolCallResultsIT.providers())
+        .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
+        .contains("bedrock-converse-v2/eu.amazon.nova-2-lite-v1:0");
+  }
+
+  @Test
+  void shouldSelectOnlyIamBackedBedrockDocumentProvidersWithoutApiKeys() {
+    environment
+        .set("AWS_BEDROCK_ACCESS_KEY", "key")
+        .set("AWS_BEDROCK_SECRET_KEY", "secret")
+        .remove("AWS_BEDROCK_API_KEY")
+        .remove("ANTHROPIC_BEDROCK_API_KEY")
+        .set("REAL_LLM_PROVIDER_GROUP", "bedrock")
+        .set("REQUIRE_NATIVE_LLM_PROVIDER", "true");
+
+    assertThat(DocumentToolCallResultsIT.providers())
+        .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
+        .containsExactly(
+            "bedrock-v1/global.anthropic.claude-sonnet-5-5",
+            "bedrock-v1/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+            "bedrock-converse-v2/global.anthropic.claude-sonnet-5-5",
+            "bedrock-converse-v2/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+            "bedrock-converse-v2/eu.amazon.nova-2-lite-v1:0");
+  }
+
+  @Test
+  void shouldSelectIamAndMantleBedrockDocumentProvidersWhenCredentialsAreAvailable() {
+    environment
+        .set("AWS_BEDROCK_ACCESS_KEY", "key")
+        .set("AWS_BEDROCK_SECRET_KEY", "secret")
+        .set("ANTHROPIC_BEDROCK_API_KEY", "key")
+        .set("REAL_LLM_PROVIDER_GROUP", "bedrock")
+        .set("REQUIRE_NATIVE_LLM_PROVIDER", "true");
+
+    assertThat(DocumentToolCallResultsIT.providers())
+        .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
+        .containsExactly(
+            "anthropic-bedrock-mantle-v2/claude-sonnet-5",
+            "anthropic-bedrock-mantle-v2/claude-haiku-4-5",
+            "bedrock-v1/global.anthropic.claude-sonnet-5-5",
+            "bedrock-v1/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+            "bedrock-converse-v2/global.anthropic.claude-sonnet-5-5",
+            "bedrock-converse-v2/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+            "bedrock-converse-v2/eu.amazon.nova-2-lite-v1:0");
   }
 
   @Test
@@ -167,11 +234,20 @@ class RealProviderSelectionTest {
             "mistral-v2/mistral-large-2512",
             "mistral-v2/mistral-medium-3-5",
             "mistral-v2/ministral-14b-2512");
+    assertThat(DocumentToolCallResultsIT.providers())
+        .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
+        .containsExactly(
+            "mistral-v2/mistral-large-2512",
+            "mistral-v2/mistral-medium-3-5",
+            "mistral-v2/ministral-14b-2512");
 
     environment.set("REAL_LLM_PROVIDER_GROUP", "openai");
 
     assertThat(RealProviderApiSmokeSupport.providers())
         .extracting(RealProviderApiSmokeSupport.ProviderConfig::label)
+        .noneMatch(label -> label.startsWith("mistral-v2/"));
+    assertThat(DocumentToolCallResultsIT.providers())
+        .extracting(DocumentToolCallResultsIT.ProviderConfig::label)
         .noneMatch(label -> label.startsWith("mistral-v2/"));
   }
 

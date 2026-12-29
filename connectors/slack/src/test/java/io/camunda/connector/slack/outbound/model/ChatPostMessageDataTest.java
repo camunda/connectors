@@ -84,6 +84,7 @@ class ChatPostMessageDataTest {
             MessageType.plainText,
             "Test text",
             EMPTY_JSON,
+            null,
             List.of());
     when(methodsClient.usersLookupByEmail(any(UsersLookupByEmailRequest.class))).thenReturn(null);
     // When and then
@@ -106,7 +107,8 @@ class ChatPostMessageDataTest {
   void invoke_shouldFindUserIdByEmail(String email) throws SlackApiException, IOException {
     // Given
     ChatPostMessageData chatPostMessageData =
-        new ChatPostMessageData(email, "thread_ts", MessageType.plainText, "test", null, List.of());
+        new ChatPostMessageData(
+            email, "thread_ts", MessageType.plainText, "test", null, null, List.of());
 
     when(methodsClient.usersLookupByEmail(any(UsersLookupByEmailRequest.class)))
         .thenReturn(lookupByEmailResponse);
@@ -134,6 +136,7 @@ class ChatPostMessageDataTest {
             "thread_ts",
             MessageType.plainText,
             "test",
+            null,
             null,
             List.of(prepareDocument()));
 
@@ -192,7 +195,13 @@ class ChatPostMessageDataTest {
     var blocks = ConnectorsObjectMapperSupplier.getCopy().readTree("[]");
     ChatPostMessageData chatPostMessageData =
         new ChatPostMessageData(
-            "#general", null, MessageType.messageBlock, "test", blocks, List.of(prepareDocument()));
+            "#general",
+            null,
+            MessageType.messageBlock,
+            "test",
+            blocks,
+            null,
+            List.of(prepareDocument()));
     mockGetExternalURL();
     OkHttpClient okHttpClient = Mockito.mock(OkHttpClient.class, Answers.RETURNS_DEEP_STUBS);
 
@@ -225,7 +234,13 @@ class ChatPostMessageDataTest {
     // Given
     ChatPostMessageData chatPostMessageData =
         new ChatPostMessageData(
-            "#general", null, MessageType.plainText, "test", null, List.of(prepareDocument()));
+            "#general",
+            null,
+            MessageType.plainText,
+            "test",
+            null,
+            null,
+            List.of(prepareDocument()));
     mockGetExternalURL();
     OkHttpClient okHttpClient = Mockito.mock(OkHttpClient.class, Answers.RETURNS_DEEP_STUBS);
 
@@ -302,6 +317,7 @@ class ChatPostMessageDataTest {
             MessageType.messageBlock,
             "test",
             objectMapper.readTree(blockContent),
+            null,
             List.of());
 
     when(methodsClient.usersLookupByEmail(any(UsersLookupByEmailRequest.class)))
@@ -319,6 +335,81 @@ class ChatPostMessageDataTest {
     ChatPostMessageRequest value = chatPostMessageRequest.getValue();
     assertThat(value.getChannel()).isEqualTo(USERID);
     assertThat(value.isLinkNames()).isFalse();
+  }
+
+  @Test
+  void invoke_WhenBlockMessageHasNotificationText_ShouldSendItAsTopLevelTextOnly()
+      throws SlackApiException, IOException {
+    // Given
+    var blocks =
+        ConnectorsObjectMapperSupplier.getCopy()
+            .readTree(
+                """
+                [{"type": "section", "text": {"type": "mrkdwn", "text": "*New request*"}}]
+                """);
+    ChatPostMessageData chatPostMessageData =
+        new ChatPostMessageData(
+            "#general",
+            null,
+            MessageType.messageBlock,
+            null,
+            blocks,
+            "New request from Jane",
+            List.of());
+    when(methodsClient.chatPostMessage(chatPostMessageRequest.capture()))
+        .thenReturn(chatPostMessageResponse);
+    when(chatPostMessageResponse.isOk()).thenReturn(true);
+    when(chatPostMessageResponse.getMessage()).thenReturn(new Message());
+    // When
+    chatPostMessageData.invoke(methodsClient);
+    // Then
+    ChatPostMessageRequest value = chatPostMessageRequest.getValue();
+    assertThat(value.getText()).isEqualTo("New request from Jane");
+    assertThat(value.getBlocks()).hasSize(1);
+  }
+
+  @Test
+  void invoke_WhenBlockMessageHasNoNotificationText_ShouldSendNoTopLevelText()
+      throws SlackApiException, IOException {
+    // Given
+    var blocks =
+        ConnectorsObjectMapperSupplier.getCopy()
+            .readTree(
+                """
+                [{"type": "section", "text": {"type": "mrkdwn", "text": "*New request*"}}]
+                """);
+    ChatPostMessageData chatPostMessageData =
+        new ChatPostMessageData(
+            "#general", null, MessageType.messageBlock, null, blocks, null, List.of());
+    when(methodsClient.chatPostMessage(chatPostMessageRequest.capture()))
+        .thenReturn(chatPostMessageResponse);
+    when(chatPostMessageResponse.isOk()).thenReturn(true);
+    when(chatPostMessageResponse.getMessage()).thenReturn(new Message());
+    // When
+    chatPostMessageData.invoke(methodsClient);
+    // Then
+    ChatPostMessageRequest value = chatPostMessageRequest.getValue();
+    assertThat(value.getText()).isNull();
+    assertThat(value.getBlocks()).hasSize(1);
+  }
+
+  @Test
+  void invoke_WhenPlainTextMessageHasNotificationText_ShouldIgnoreIt()
+      throws SlackApiException, IOException {
+    // Given
+    ChatPostMessageData chatPostMessageData =
+        new ChatPostMessageData(
+            "#general", null, MessageType.plainText, "Hello", null, "Ignored", List.of());
+    when(methodsClient.chatPostMessage(chatPostMessageRequest.capture()))
+        .thenReturn(chatPostMessageResponse);
+    when(chatPostMessageResponse.isOk()).thenReturn(true);
+    when(chatPostMessageResponse.getMessage()).thenReturn(new Message());
+    // When
+    chatPostMessageData.invoke(methodsClient);
+    // Then
+    ChatPostMessageRequest value = chatPostMessageRequest.getValue();
+    assertThat(value.getText()).isEqualTo("Hello");
+    assertThat(value.getBlocks()).isNull();
   }
 
   @Test
@@ -344,6 +435,7 @@ class ChatPostMessageDataTest {
             MessageType.messageBlock,
             "test",
             objectMapper.readTree(blockContent),
+            null,
             List.of());
 
     when(methodsClient.usersLookupByEmail(any(UsersLookupByEmailRequest.class)))

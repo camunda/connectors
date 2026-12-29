@@ -79,6 +79,7 @@ public class MyConnectorFunction implements OutboundConnectorFunction { }
 | `elementTypes`            | No       | `{}`                                     | `@ConnectorElementType` entries, see [BpmnType](#bpmntype).                                                                                                                  |
 | `defaultResultVariable`   | No       | `""`                                     | Default value of the result variable property. If empty, no default is set.                                                                                                  |
 | `defaultResultExpression` | No       | `""`                                     | Default value of the result expression property. If empty, no default is set.                                                                                                |
+| `updatePaths`             | No       | `{}`                                     | The template's changelog, emitted as `updatePaths`, see [Update paths](#update-paths).                                                                                       |
 
 ## Property types
 
@@ -540,6 +541,45 @@ public record TextractRequest(/* ... */) {}
 | `defaultEncoding`  | `"UTF-8"`                               | Default value of the encoding sub-property.                                                                                                                              |
 
 The annotation is `@Inherited`.
+
+## Update paths
+
+`@ElementTemplate(updatePaths = ...)` emits the template's changelog as top-level
+[`updatePaths`](https://github.com/camunda/element-templates-json-schema/pull/270). Camunda Modeler
+shows an entry's `changes` (Markdown) when users review an update of an element to the latest
+template version, and applies its `hints` to move user input to new bindings. Modelers without
+`updatePaths` support ignore it. Desktop Modeler shows `changes` as plain text and only links bare
+`http(s)` URLs, so write links as bare URLs rather than Markdown links.
+
+Add an entry when you bump `version` for a change users should know about, e.g. a fix they need to
+update for. Set `beforeVersion` to the new version: the entry applies to elements on any lower
+version. Entries are append-only, oldest first; generation fails if they are out of order or if
+`beforeVersion` exceeds `version`.
+
+```java
+@ElementTemplate(
+    id = "io.camunda.connectors.Example.v1",
+    name = "Example",
+    version = 3,
+    updatePaths = {
+      @ElementTemplate.UpdatePath(
+          beforeVersion = 2,
+          changes = "URL is now called endpoint.",
+          hints =
+              @ElementTemplate.UpdatePath.Hint(
+                  from = @ElementTemplate.UpdatePath.Binding(name = "url"),
+                  to = @ElementTemplate.UpdatePath.Binding(name = "endpoint"))),
+      @ElementTemplate.UpdatePath(
+          beforeVersion = 3,
+          changes = "Fixes attachments being dropped. Update and redeploy your process.")
+    })
+```
+
+| Attribute       | Description                                                                                                                                      |
+|-----------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| `beforeVersion` | Required. The entry applies to elements on a version below it.                                                                         |
+| `changes`       | What changed, and what users need to check or do, as Markdown.                                                                                  |
+| `hints`         | `@Hint(from, to, values)` entries moving the value of one `@Binding(type, name)` to another. `values` maps source to target values, `*` matches any other value. The binding `name` is the name, key or property, depending on the `BindingType` (default `ZEEBE_INPUT`). |
 
 ## Additional default properties and binding
 

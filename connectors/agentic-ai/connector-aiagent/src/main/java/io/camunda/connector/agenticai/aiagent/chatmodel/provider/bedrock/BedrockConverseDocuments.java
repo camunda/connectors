@@ -16,11 +16,8 @@ import org.jspecify.annotations.Nullable;
 import software.amazon.awssdk.core.document.Document;
 
 /**
- * Shared conversion from an arbitrary already-deserialized JSON-tree-shaped Java value (map, list,
- * string, number, boolean, null, or POJO) into the AWS SDK's generic {@code Document} value tree.
- * Used by every Bedrock Converse converter that needs one (tool-result {@code json} content, tool
- * input schemas, {@code additionalModelRequestFields}, parsed streamed tool-use input),
- * consolidated here so all three agree on one conversion policy.
+ * Converts an arbitrary already-deserialized JSON-tree-shaped Java value (map, list, string,
+ * number, boolean, null, or POJO) into the AWS SDK's generic {@code Document} value tree.
  *
  * <p>Name collision: the {@link Document} produced here is the AWS SDK's untyped JSON value tree
  * (like a {@code JsonNode}), unrelated to either a Camunda {@link

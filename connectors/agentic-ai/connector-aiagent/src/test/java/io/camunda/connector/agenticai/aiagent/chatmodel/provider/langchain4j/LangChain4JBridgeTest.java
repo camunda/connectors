@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j;
 
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.systemMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -137,7 +138,12 @@ class LangChain4JBridgeTest {
     assertThat(result.assistantMessage().content())
         .containsExactly(TextContent.textContent("It is noon."));
     assertThat(result.assistantMessage().toolCalls())
-        .containsExactly(new ToolCall("call-1", "GetTime", Map.of("zone", "UTC")));
+        .containsExactly(
+            ToolCall.builder()
+                .id("call-1")
+                .name("GetTime")
+                .arguments(Map.of("zone", "UTC"))
+                .build());
     assertThat(result.metrics())
         .usingRecursiveComparison()
         .ignoringFields("executionTime")
@@ -289,9 +295,9 @@ class LangChain4JBridgeTest {
     when(executionContext.configuration())
         .thenReturn(
             new AgentConfiguration(
-                null,
-                null,
-                null,
+                castToNonNull(null),
+                castToNonNull(null),
+                castToNonNull(null),
                 null,
                 null,
                 null,

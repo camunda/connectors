@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.anthropic;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -15,6 +16,8 @@ import com.anthropic.models.messages.MessageParam;
 import com.anthropic.models.messages.ThinkingConfigAdaptive;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.BooleanNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
@@ -131,6 +134,24 @@ class AnthropicMessageRequestConverterTest {
     return ObjectMappers.jsonMapper().valueToTree(params._body());
   }
 
+  private JsonNode toolResultRequestBody(ToolCallResultContent result) {
+    final var snapshot =
+        new ConversationSnapshot(
+            List.of(
+                AssistantMessage.builder()
+                    .toolCalls(
+                        List.of(
+                            ToolCall.builder()
+                                .id("id")
+                                .name("name")
+                                .arguments(Map.of("a", 5))
+                                .build()))
+                    .build(),
+                ToolCallResultMessage.builder().results(List.of(result)).build()),
+            List.of());
+    return requestBodyAsJson(converter.toMessageCreateParams(model(null), null, snapshot));
+  }
+
   @Test
   void mapsSystemPromptToTopLevelSystemAndRemainingToMessages() {
     final var snapshot =
@@ -245,6 +266,27 @@ class AnthropicMessageRequestConverterTest {
     assertThat(
             toolResultBlock.content().orElseThrow().asBlocks().get(0).text().orElseThrow().text())
         .isEqualTo("result");
+  }
+
+  @Test
+  void sendsIsErrorOnlyForAToolResultFlaggedAsAToolCallError() {
+    final var unflagged =
+        ToolCallResultContent.builder()
+            .id("id")
+            .name("name")
+            .content(List.of(TextContent.textContent("the tool failed")))
+            .build();
+
+    final var flaggedBody = toolResultRequestBody(unflagged.withError(true));
+    final var unflaggedBody = toolResultRequestBody(unflagged);
+
+    final var flaggedToolResult =
+        (ObjectNode) flaggedBody.path("messages").get(1).path("content").get(0);
+    final var unflaggedToolResult = unflaggedBody.path("messages").get(1).path("content").get(0);
+    assertThat(flaggedToolResult.get("is_error")).isEqualTo(BooleanNode.TRUE);
+    assertThat(unflaggedToolResult.has("is_error")).isFalse();
+    flaggedToolResult.remove("is_error");
+    assertThat(flaggedBody).isEqualTo(unflaggedBody);
   }
 
   @Test
@@ -473,7 +515,7 @@ class AnthropicMessageRequestConverterTest {
   void treatsEmptyJsonSchemaAsNoSchema() {
     final var response =
         new AgentTaskResponseConfiguration(
-            new JsonResponseFormatConfiguration(Map.of(), null), null);
+            new JsonResponseFormatConfiguration(Map.of(), castToNonNull(null)), null);
     final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
     final var params = converter.toMessageCreateParams(model(null), response, snapshot);

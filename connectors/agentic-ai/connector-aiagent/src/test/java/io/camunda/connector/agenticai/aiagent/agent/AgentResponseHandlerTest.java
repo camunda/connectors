@@ -11,6 +11,7 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SY
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessage;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.systemMessage;
 import static io.camunda.connector.agenticai.aiagent.agent.AgentErrorCodes.ERROR_CODE_FAILED_TO_PARSE_RESPONSE_CONTENT;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,10 +29,10 @@ import io.camunda.connector.agenticai.aiagent.conversation.TurnReconstructor;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
-import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.AgentState;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
@@ -41,7 +42,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.TextResponseFormatConfiguration;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
@@ -62,6 +62,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.assertj.core.api.ThrowingConsumer;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -123,10 +124,16 @@ class AgentResponseHandlerTest {
    * provided assistantMessage has no tool calls; the tool calls are taken from the message itself.
    */
   private AgentConversation conversationWith(
-      ResponseConfiguration responseConfig, AssistantMessage assistantMessage) {
+      @Nullable ResponseConfiguration responseConfig, AssistantMessage assistantMessage) {
     var config =
         new AgentConfiguration(
-            TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, responseConfig);
+            TEST_CHAT_MODEL,
+            TEST_SYSTEM_PROMPT,
+            castToNonNull(null),
+            null,
+            null,
+            null,
+            responseConfig);
     var history = TurnReconstructor.reconstruct(List.of());
     return AgentConversation.rehydrate(
             config, BASE_AGENT_CONTEXT, history, systemMessage("system"), List.of())
@@ -175,7 +182,8 @@ class AgentResponseHandlerTest {
     void returnsTextResponseIfResponseFormatIsMissing() {
       final var response =
           createResponse(
-              new AgentTaskResponseConfiguration(null, false), assistantMessage(HAIKU_TEXT));
+              new AgentTaskResponseConfiguration(castToNonNull(null), false),
+              assistantMessage(HAIKU_TEXT));
 
       assertThat(response.responseMessage()).isNull();
       assertThat(response.responseText()).isEqualTo(HAIKU_TEXT);
@@ -287,7 +295,7 @@ class AgentResponseHandlerTest {
       final var response =
           createResponse(
               new AgentTaskResponseConfiguration(
-                  new JsonResponseFormatConfiguration(null, null), false),
+                  new JsonResponseFormatConfiguration(null, castToNonNull(null)), false),
               assistantMessage(HAIKU_JSON));
 
       assertThat(response.responseMessage()).isNull();
@@ -300,7 +308,7 @@ class AgentResponseHandlerTest {
       assertThatThrownBy(() ->
               createResponse(
                   new AgentTaskResponseConfiguration(
-                      new JsonResponseFormatConfiguration(null, null), false),
+                      new JsonResponseFormatConfiguration(null, castToNonNull(null)), false),
                   assistantMessage(HAIKU_TEXT)))
           .hasMessageStartingWith("Failed to parse response content as JSON")
           .isInstanceOfSatisfying(
@@ -319,7 +327,7 @@ class AgentResponseHandlerTest {
       final var response =
           createResponse(
               new AgentTaskResponseConfiguration(
-                  new JsonResponseFormatConfiguration(null, null), false),
+                  new JsonResponseFormatConfiguration(null, castToNonNull(null)), false),
               assistantMessage(markdownWrappedJson));
 
       // then
@@ -337,7 +345,7 @@ class AgentResponseHandlerTest {
       final var response =
           createResponse(
               new AgentTaskResponseConfiguration(
-                  new JsonResponseFormatConfiguration(null, null), false),
+                  new JsonResponseFormatConfiguration(null, castToNonNull(null)), false),
               assistantMessage(markdownWrappedJson));
 
       // then
@@ -385,7 +393,7 @@ class AgentResponseHandlerTest {
       var conversation =
           conversationWith(
               new AgentTaskResponseConfiguration(
-                  new JsonResponseFormatConfiguration(null, null), false),
+                  new JsonResponseFormatConfiguration(null, castToNonNull(null)), false),
               assistantMessage(exploitJson));
 
       // then - the executor refuses rather than returning "dGVzdA==" (base64("test")), which
@@ -400,7 +408,7 @@ class AgentResponseHandlerTest {
       var conversation =
           conversationWith(
               new AgentTaskResponseConfiguration(
-                  new JsonResponseFormatConfiguration(null, null), false),
+                  new JsonResponseFormatConfiguration(null, castToNonNull(null)), false),
               assistantMessage(HAIKU_JSON));
 
       var response = handlerWithDocumentModuleMapper().createResponse(conversation);
@@ -417,7 +425,13 @@ class AgentResponseHandlerTest {
     final var conversation =
         AgentConversation.rehydrate(
                 new AgentConfiguration(
-                    TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null),
+                    TEST_CHAT_MODEL,
+                    TEST_SYSTEM_PROMPT,
+                    castToNonNull(null),
+                    null,
+                    null,
+                    null,
+                    null),
                 BASE_AGENT_CONTEXT.withToolDefinitions(
                     List.of(
                         ToolDefinition.builder()
@@ -451,7 +465,7 @@ class AgentResponseHandlerTest {
                     "type",
                     "object",
                     "properties",
-                    Map.of("doc", DocumentParameter.documentSchema(null))))
+                    Map.of("doc", AgentDocumentHandle.schema(null))))
             .build();
     private static final ToolDefinition WEATHER =
         ToolDefinition.builder().name("getWeather").inputSchema(Map.of("type", "object")).build();
@@ -466,23 +480,23 @@ class AgentResponseHandlerTest {
                         report, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
 
     private static Map<String, Object> handle(String id) {
-      return Map.of("type", "camunda.agenticai.document", "id", id);
+      return Map.of("type", "camunda.agenticai.documentHandle", "id", id);
     }
 
     private Object reportReference() {
       return TestDocuments.referenceJson(documents.find(reportId).orElseThrow());
     }
 
-    private AgentConversation conversation(List<String> features, ToolCall... calls) {
+    private AgentConversation conversation(ToolCall... calls) {
       final var context =
           AgentContext.empty()
               .withState(AgentState.READY)
-              .withFeatures(features)
+              .withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON)
               .withDocuments(documents)
               .withToolDefinitions(List.of(UPLOAD, WEATHER));
       return AgentConversation.rehydrate(
               new AgentConfiguration(
-                  TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, null, null, null, null, null),
+                  TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null),
               context,
               TurnReconstructor.reconstruct(List.of()),
               systemMessage("system"),
@@ -490,10 +504,6 @@ class AgentResponseHandlerTest {
           .ingest(
               assistantMessage("calling", List.of(calls)),
               new AgentMetrics(1, AgentMetrics.TokenUsage.empty(), calls.length));
-    }
-
-    private AgentConversation conversation(ToolCall... calls) {
-      return conversation(TestAgentFeatures.DOCUMENT_REFERENCES_ON, calls);
     }
 
     /** The response to the text of the assistant message with the given tool calls. */
@@ -550,7 +560,7 @@ class AgentResponseHandlerTest {
               "The call 'u1' of the tool 'upload' was admitted, but its document parameters are invalid: "
                   + "Parameter 'doc' has the id 'doc_000000000000', but the conversation has no document with this id."
                   + " Pass the handle of a document from the conversation: a JSON object such as "
-                  + "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.");
+                  + "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.");
       verify(gatewayToolHandlers, never()).transformToolCalls(any(), any());
     }
 
@@ -561,8 +571,9 @@ class AgentResponseHandlerTest {
 
       responseHandler.createResponse(conversation);
 
-      assertThat(conversation.lastTurn().orElseThrow().assistantMessage().toolCalls())
-          .containsExactly(call);
+      final var assistantMessage = conversation.lastTurn().orElseThrow().assistantMessage();
+      assertThat(assistantMessage).isNotNull();
+      assertThat(assistantMessage.toolCalls()).containsExactly(call);
     }
 
     @Test
@@ -599,22 +610,6 @@ class AgentResponseHandlerTest {
     }
 
     @Test
-    void anAgentInstanceWithoutTheDocumentsFeatureHandsTheArgumentsAsTheModelSentThem() {
-      final var call = new ToolCall("u1", "upload", Map.of("doc", handle("doc_000000000000")));
-
-      final var conversation = conversation(List.of(AgentFeatures.RUNTIME_TOOLS), call);
-
-      final var response = responseHandler.createResponse(conversation);
-
-      assertThat(response)
-          .isEqualTo(
-              responseOf(
-                  conversation,
-                  new ToolCallProcessVariable(
-                      "u1", "upload", Map.of("doc", handle("doc_000000000000")))));
-    }
-
-    @Test
     void failsForACallOfAToolThatTheAgentContextDoesNotDefine() {
       final var call = new ToolCall("x1", "unknown", Map.of("doc", handle(reportId.value())));
 
@@ -634,7 +629,7 @@ class AgentResponseHandlerTest {
           .hasMessage(
               "The call 'u1' of the tool 'upload' was admitted, but its document parameters are invalid: "
                   + "Parameter 'doc' must be the handle of a document from the conversation: a JSON object such as "
-                  + "{\"type\":\"camunda.agenticai.document\",\"id\":\"doc_…\"}.");
+                  + "{\"type\":\"camunda.agenticai.documentHandle\",\"id\":\"doc_…\"}.");
       verify(gatewayToolHandlers, never()).transformToolCalls(any(), any());
     }
 
@@ -656,7 +651,7 @@ class AgentResponseHandlerTest {
   }
 
   private AgentResponse createResponse(
-      ResponseConfiguration responseConfiguration, AssistantMessage assistantMessage) {
+      @Nullable ResponseConfiguration responseConfiguration, AssistantMessage assistantMessage) {
     final var conversation = conversationWith(responseConfiguration, assistantMessage);
     final var response = responseHandler.createResponse(conversation);
 

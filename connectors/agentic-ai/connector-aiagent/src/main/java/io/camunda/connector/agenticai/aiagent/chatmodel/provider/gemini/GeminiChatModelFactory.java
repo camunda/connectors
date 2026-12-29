@@ -18,6 +18,8 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModel;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatModelFactory;
 import io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.ChatModelProperties;
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfiguration;
+import io.camunda.connector.agenticai.aiagent.proxy.OkHttpProxyAuthenticator;
+import io.camunda.connector.agenticai.aiagent.proxy.google.GoogleAuthHttpProxySupport;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend;
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend.GeminiApiBackend;
@@ -25,15 +27,11 @@ import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfigur
 import io.camunda.connector.agenticai.aiagent.request.v2.GeminiChatModelConfiguration.GeminiBackend.GoogleVertexAiAuthentication.ServiceAccountCredentialsAuthentication;
 import io.camunda.connector.agenticai.common.http.AgenticAiHttpProxySupport;
 import io.camunda.connector.api.error.ConnectorInputException;
-import io.camunda.connector.http.client.proxy.NonProxyHosts;
-import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Optional;
-import okhttp3.Credentials;
 import okhttp3.OkHttpClient;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -86,16 +84,19 @@ public class GeminiChatModelFactory implements ChatModelFactory {
 
   private final ChatModelProperties config;
   private final AgenticAiHttpProxySupport httpProxySupport;
+  private final GoogleAuthHttpProxySupport googleAuthHttpProxySupport;
   private final GeminiContentRequestConverter requestConverter;
   private final GeminiContentResponseConverter responseConverter;
 
   public GeminiChatModelFactory(
       ChatModelProperties config,
       AgenticAiHttpProxySupport httpProxySupport,
+      GoogleAuthHttpProxySupport googleAuthHttpProxySupport,
       GeminiContentRequestConverter requestConverter,
       GeminiContentResponseConverter responseConverter) {
     this.config = config;
     this.httpProxySupport = httpProxySupport;
+    this.googleAuthHttpProxySupport = googleAuthHttpProxySupport;
     this.requestConverter = requestConverter;
     this.responseConverter = responseConverter;
   }
@@ -112,12 +113,11 @@ public class GeminiChatModelFactory implements ChatModelFactory {
     final var timeout =
         deriveTimeoutSetting("Gemini model call", config, connection.timeouts(), LOGGER);
 
-    final var client = buildClient(connection.backend(), timeout, httpProxySupport);
+    final var client = buildClient(connection.backend(), timeout);
     return new GeminiChatModel(client, model, requestConverter, responseConverter);
   }
 
-  private static Client buildClient(
-      GeminiBackend backend, Duration timeout, AgenticAiHttpProxySupport httpProxySupport) {
+  private Client buildClient(GeminiBackend backend, Duration timeout) {
     final String endpointOverride = configuredEndpoint(backend);
 
     final var httpOptionsBuilder = HttpOptions.builder();
@@ -142,17 +142,13 @@ public class GeminiChatModelFactory implements ChatModelFactory {
         new OkHttpClient.Builder()
             .connectTimeout(CONNECT_TIMEOUT)
             .readTimeout(Duration.ZERO)
-            .writeTimeout(Duration.ZERO);
+            .writeTimeout(Duration.ZERO)
+            .followRedirects(false);
     okHttpClientBuilder.callTimeout(Duration.ofMillis(toGeminiTimeoutMillis(timeout)));
 
-    final String scheme =
-        Optional.ofNullable(endpointOverride).map(url -> URI.create(url).getScheme()).orElse(null);
-    final String targetHost = resolveTargetHost(backend, endpointOverride);
-    if (!NonProxyHosts.isNonProxyHost(targetHost)) {
-      httpProxySupport
-          .okHttpProxy(scheme != null ? scheme : ProxyConfiguration.SCHEME_HTTPS)
-          .ifPresent(proxy -> applyProxy(okHttpClientBuilder, proxy));
-    }
+    httpProxySupport
+        .okHttpProxy(targetEndpoint(backend, endpointOverride))
+        .ifPresent(proxy -> applyProxy(okHttpClientBuilder, proxy));
 
     clientBuilder.clientOptions(
         ClientOptions.builder().customHttpClient(okHttpClientBuilder.build()).build());
@@ -174,29 +170,26 @@ public class GeminiChatModelFactory implements ChatModelFactory {
   }
 
   /**
-   * Resolves the host the SDK will actually target, so the proxy can be skipped when it matches a
-   * configured non-proxy host pattern. {@code com.google.genai.types.ProxyOptions} -- the SDK's own
-   * proxy mechanism, which has no bypass list -- is never used here, because supplying a {@code
-   * customHttpClient} (required for the timeout/streaming behavior documented on {@link
+   * Resolves the endpoint the SDK will actually target, so the proxy can be skipped when its host
+   * matches a configured non-proxy host pattern. {@code com.google.genai.types.ProxyOptions} -- the
+   * SDK's own proxy mechanism, which has no bypass list -- is never used here, because supplying a
+   * {@code customHttpClient} (required for the timeout/streaming behavior documented on {@link
    * #CONNECT_TIMEOUT}) makes the SDK ignore it entirely, so the proxy and its bypass are applied to
    * the raw OkHttp client instead.
    */
-  private static String resolveTargetHost(
-      GeminiBackend backend, @Nullable String endpointOverride) {
+  private static URI targetEndpoint(GeminiBackend backend, @Nullable String endpointOverride) {
     if (endpointOverride != null) {
-      return URI.create(endpointOverride).getHost();
+      return URI.create(endpointOverride);
     }
     return switch (backend) {
-      case GeminiApiBackend ignored -> URI.create(DEFAULT_GEMINI_API_BASE_URL).getHost();
+      case GeminiApiBackend ignored -> URI.create(DEFAULT_GEMINI_API_BASE_URL);
       case GeminiVertexAiBackend vertexAiBackend ->
           URI.create(
-                  GeminiEndpoints.defaultGoogleGenAiBaseUrl(
-                      vertexAiBackend.googleVertexAi().region()))
-              .getHost();
+              GeminiEndpoints.defaultGoogleGenAiBaseUrl(vertexAiBackend.googleVertexAi().region()));
     };
   }
 
-  private static void applyVertexAiBackend(
+  private void applyVertexAiBackend(
       Client.Builder clientBuilder, GeminiVertexAiBackend vertexAiBackend) {
     final var googleVertexAi = vertexAiBackend.googleVertexAi();
     clientBuilder
@@ -211,14 +204,15 @@ public class GeminiChatModelFactory implements ChatModelFactory {
     }
   }
 
-  private static GoogleCredentials createServiceAccountCredentials(
+  private GoogleCredentials createServiceAccountCredentials(
       ServiceAccountCredentialsAuthentication sac) {
     try {
       // Credentials read from a key file carry no scopes. google-genai only scopes the
       // application default credentials it resolves itself and passes these through verbatim,
       // so without this the token request fails with invalid_scope.
       return ServiceAccountCredentials.fromStream(
-              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)))
+              new ByteArrayInputStream(sac.jsonKey().getBytes(StandardCharsets.UTF_8)),
+              googleAuthHttpProxySupport.httpTransportFactory())
           .createScoped(GOOGLE_CLOUD_PLATFORM_SCOPE);
     } catch (IOException e) {
       throw new ConnectorInputException(
@@ -237,14 +231,7 @@ public class GeminiChatModelFactory implements ChatModelFactory {
     builder.proxy(proxy.proxy());
 
     if (proxy.hasCredentials()) {
-      final String credential = Credentials.basic(proxy.username(), proxy.password());
-      // Only answers a proxy's 407 challenge once per request: if the prior attempt already
-      // carried this header, OkHttp calls the authenticator again because the proxy rejected it a
-      // second time, and returning the same credential again would retry forever.
-      builder.proxyAuthenticator((route, response) ->
-          response.request().header("Proxy-Authorization") != null
-              ? null
-              : response.request().newBuilder().header("Proxy-Authorization", credential).build());
+      builder.proxyAuthenticator(new OkHttpProxyAuthenticator(proxy));
     }
   }
 

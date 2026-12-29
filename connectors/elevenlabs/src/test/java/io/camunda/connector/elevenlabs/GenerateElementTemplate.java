@@ -41,6 +41,7 @@ import io.camunda.connector.generator.java.annotation.FeelMode;
 import io.camunda.connector.generator.java.json.ElementTemplateModule;
 import io.camunda.connector.generator.openapi.OpenApiGenerationSource;
 import io.camunda.connector.generator.openapi.OpenApiOutboundTemplateGenerator;
+import io.camunda.connector.generator.openapi.OpenApiOverlay;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
@@ -90,7 +91,7 @@ public class GenerateElementTemplate {
               "Text to speech",
               "Generate an ElevenLabs audio file from text and store it as a document",
               List.of("text to speech", "TTS", "generate audio", "voice", "speech synthesis"),
-              "={\n  text: \"Your order has shipped.\",\n  model_id: \"eleven_multilingual_v2\"\n}",
+              "{\n  text: \"Your order has shipped.\",\n  model_id: \"eleven_multilingual_v2\"\n}",
               "text",
               "text-to-speech/convert"),
           new Operation(
@@ -106,7 +107,7 @@ public class GenerateElementTemplate {
               "Submit batch call",
               "Let an ElevenLabs agent call a list of phone numbers",
               List.of("batch call", "call list", "bulk calls", "outbound campaign", "voice agent"),
-              "={\n  call_name: \"Renewal reminders\",\n  agent_id: \"your-agent-id\","
+              "{\n  call_name: \"Renewal reminders\",\n  agent_id: \"your-agent-id\","
                   + "\n  agent_phone_number_id: \"your-phone-number-id\","
                   + "\n  recipients: [{phone_number: \"+15551234567\"}]\n}",
               "call_name, agent_id, recipients",
@@ -132,7 +133,7 @@ public class GenerateElementTemplate {
               "Transcribe audio",
               "Transcribe an audio or video document to text with ElevenLabs",
               List.of("speech to text", "STT", "transcribe", "transcription", "audio to text"),
-              "={\n  model_id: \"scribe_v1\",\n  file: audioDocument\n}",
+              "{\n  model_id: \"scribe_v1\",\n  file: audioDocument\n}",
               "model_id, and file (a document) or cloud_storage_url",
               "speech-to-text/convert"),
           new Operation(
@@ -167,6 +168,24 @@ public class GenerateElementTemplate {
       Map.of(
           "text_to_speech_full_path_voice_id", "21m00Tcm4TlvDq8ikWAM",
           "text_to_speech_full_query_output_format", "mp3_44100_128");
+
+  /**
+   * Defaults of the true/false dropdowns. A dropdown is never optional, so it has no blank choice
+   * and the Modeler would preselect its first choice, {@code true}. Each value is chosen here
+   * instead. A new dropdown without an entry fails {@code GenerateElementTemplateTest}.
+   *
+   * <ul>
+   *   <li>Include total count is {@code false}: the spec says it incurs a performance cost and
+   *       points to {@code has_more} for pagination. The API default is {@code true}.
+   *   <li>Enable logging stays {@code true}, the API default: {@code false} switches on zero
+   *       retention mode, which the spec says only enterprise customers may use.
+   * </ul>
+   */
+  private static final Map<String, String> DROPDOWN_DEFAULTS =
+      Map.of(
+          "get_user_voices_v2_query_include_total_count", "false",
+          "speech_to_text_query_enable_logging", "true",
+          "text_to_speech_full_query_enable_logging", "true");
 
   /** Acronyms that a humanized parameter label keeps in upper case. */
   private static final Map<String, String> LABEL_WORDS =
@@ -452,7 +471,8 @@ public class GenerateElementTemplate {
       builder.tooltip(property.getDescription());
       builder.description(null);
     }
-    builder.value(null);
+    builder.value(
+        property instanceof DropdownProperty ? DROPDOWN_DEFAULTS.get(property.getId()) : null);
     builder.placeholder(PARAMETER_PLACEHOLDERS.get(property.getId()));
     if (arrayValued) {
       String tooltip = property.getDescription() == null ? "" : property.getDescription() + " ";

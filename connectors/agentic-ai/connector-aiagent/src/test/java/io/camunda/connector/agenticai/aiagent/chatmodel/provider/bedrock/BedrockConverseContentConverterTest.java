@@ -394,7 +394,10 @@ class BedrockConverseContentConverterTest {
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
       assertThat(json.isMap()).isTrue();
-      assertThat(json.asMap().get("a").asNumber().intValue()).isEqualTo(1);
+      assertThat(json.asMap().get("a"))
+          .isNotNull()
+          .extracting(a -> a.asNumber().intValue())
+          .isEqualTo(1);
     }
 
     @Test
@@ -408,17 +411,25 @@ class BedrockConverseContentConverterTest {
       assertThat(blocks).hasSize(1);
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
-      assertThat(json.asMap().get("items").asList())
+      final var items = json.asMap().get("items");
+      assertThat(items).isNotNull();
+      assertThat(items.asList())
           .extracting(software.amazon.awssdk.core.document.Document::asString)
           .containsExactly("a", "b");
-      assertThat(json.asMap().get("count").asNumber().intValue()).isEqualTo(2);
-      assertThat(json.asMap().get("ok").asBoolean()).isTrue();
+      assertThat(json.asMap().get("count"))
+          .isNotNull()
+          .extracting(count -> count.asNumber().intValue())
+          .isEqualTo(2);
+      assertThat(json.asMap().get("ok"))
+          .isNotNull()
+          .extracting(ok -> ok.asBoolean())
+          .isEqualTo(true);
     }
 
     @Test
     void mapsObjectContentWithEmbeddedDocumentToJsonBlockWithSerializedReference() {
       // A tool result whose value isn't a plain string is lifted into a single ObjectContent
-      // wrapping the raw tree verbatim (ToolCallResultContent#contentFromObject) - documents
+      // wrapping the raw tree verbatim (Content#blocksOf) - documents
       // embedded inside it (e.g. a FEEL-composed {attachments: [doc]}) are never split out
       // beforehand, so they arrive here as raw Document instances nested in the tree. The actual
       // document content reaches the model separately, via the provider-agnostic synthetic
@@ -434,7 +445,9 @@ class BedrockConverseContentConverterTest {
       assertThat(blocks).hasSize(1);
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
-      final var attachments = json.asMap().get("attachments").asList();
+      final var attachmentsDoc = json.asMap().get("attachments");
+      assertThat(attachmentsDoc).isNotNull();
+      final var attachments = attachmentsDoc.asList();
       assertThat(attachments).hasSize(1);
       assertInlineDocumentReference(
           attachments.get(0), "fake-pdf-bytes", "report.pdf", "application/pdf");
@@ -458,16 +471,15 @@ class BedrockConverseContentConverterTest {
       assertThat(blocks).hasSize(1);
       final var json = blocks.get(0).json();
       assertThat(json).isNotNull();
+      final var attachments = json.asMap().get("attachments");
+      assertThat(attachments).isNotNull();
       assertInlineDocumentReference(
-          json.asMap().get("attachments").asList().get(0),
-          "fake-pdf-bytes",
-          "report.pdf",
-          "application/pdf");
-      assertInlineDocumentReference(
-          json.asMap().get("metadata").asMap().get("cover"),
-          "fake-png-bytes",
-          "cover.png",
-          "image/png");
+          attachments.asList().get(0), "fake-pdf-bytes", "report.pdf", "application/pdf");
+      final var metadata = json.asMap().get("metadata");
+      assertThat(metadata).isNotNull();
+      final var coverJson = metadata.asMap().get("cover");
+      assertThat(coverJson).isNotNull();
+      assertInlineDocumentReference(coverJson, "fake-png-bytes", "cover.png", "image/png");
     }
 
     @Test

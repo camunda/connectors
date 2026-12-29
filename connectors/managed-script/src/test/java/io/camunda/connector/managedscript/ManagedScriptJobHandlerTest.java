@@ -49,6 +49,10 @@ class ManagedScriptJobHandlerTest {
   private static final String SCRIPT_HEADER =
       "[{\"resourceKey\":\"%d\",\"resourceType\":\"ManagedScript\",\"linkName\":\"script\"}]"
           .formatted(SCRIPT_KEY);
+  private static final long OTHER_TENANT_SCRIPT_KEY = 2251799813685301L;
+  private static final String OTHER_TENANT_SCRIPT_HEADER =
+      "[{\"resourceKey\":\"%d\",\"resourceType\":\"ManagedScript\",\"linkName\":\"script\"}]"
+          .formatted(OTHER_TENANT_SCRIPT_KEY);
 
   private final CamundaClient client = mock(CamundaClient.class);
   private final FakeProvider provider = new FakeProvider();
@@ -200,7 +204,7 @@ class ManagedScriptJobHandlerTest {
   @Test
   void waitsForTheScriptToBecomeVisible() {
     final var handler = handler(Duration.ofSeconds(5));
-    final var script = new ScriptResource("sum.py", "x");
+    final var script = new ScriptResource("sum.py", "x", "<default>");
     new Thread(
             () -> {
               sleep(100);
@@ -213,6 +217,29 @@ class ManagedScriptJobHandlerTest {
     final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER), Map.of());
 
     assertThat(outcome).isInstanceOf(Outcome.Completed.class);
+  }
+
+  @Test
+  void failsAJobWhoseScriptBelongsToAnotherTenant() {
+    store("sum.py", "x", "tenant-b");
+
+    final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER, "tenant-a"), Map.of());
+
+    final var failed = assertFailed(outcome, ErrorCode.INVALID_JOB, 0);
+    assertThat(failed.message()).contains("does not belong to tenant 'tenant-a'");
+    assertThat(provider.calls).isEmpty();
+  }
+
+  @Test
+  void checksTheTenantOfACachedScript() {
+    store("sum.py", "x", "tenant-a");
+    handler.handle(client, "default", job(SCRIPT_HEADER, "tenant-a"), Map.of());
+
+    final var outcome = handler.handle(client, "default", job(SCRIPT_HEADER, "tenant-b"), Map.of());
+
+    assertFailed(outcome, ErrorCode.INVALID_JOB, 0);
+    assertThat(fetches.get()).isEqualTo(1);
+    assertThat(provider.calls).hasSize(1);
   }
 
   @Test
@@ -383,7 +410,7 @@ class ManagedScriptJobHandlerTest {
 
   @Test
   void turnsAwayAJobBeyondTheLimitOfItsTenantWhileTheExecutorIsMadeReady() throws Exception {
-    store("sum.py", "x");
+    store("sum.py", "x", "tenant-a");
     final var release = new CountDownLatch(1);
     final var blocked = blockingUntil(release, ScriptLanguage.PYTHON);
     final var limited =
@@ -409,7 +436,10 @@ class ManagedScriptJobHandlerTest {
 
   @Test
   void failsAJobBeyondTheLimitOfItsTenantWithItsRetriesUnchanged() throws Exception {
-    store("sum.py", "x");
+    store("sum.py", "x", "tenant-a");
+    synchronized (stored) {
+      stored.put(OTHER_TENANT_SCRIPT_KEY, new ScriptResource("sum.py", "x", "tenant-b"));
+    }
     final var entered = new CountDownLatch(1);
     final var release = new CountDownLatch(1);
     final var executions = new AtomicInteger();
@@ -443,7 +473,7 @@ class ManagedScriptJobHandlerTest {
     final var sameTenant =
         limited.handle(client, "default", job(SCRIPT_HEADER, "tenant-a"), Map.of());
     final var otherTenant =
-        limited.handle(client, "default", job(SCRIPT_HEADER, "tenant-b"), Map.of());
+        limited.handle(client, "default", job(OTHER_TENANT_SCRIPT_HEADER, "tenant-b"), Map.of());
     final var otherPhysicalTenant =
         limited.handle(client, "other", job(SCRIPT_HEADER, "tenant-a"), Map.of());
     release.countDown();
@@ -813,8 +843,12 @@ class ManagedScriptJobHandlerTest {
   }
 
   private void store(String name, String source) {
+    store(name, source, "<default>");
+  }
+
+  private void store(String name, String source, String tenantId) {
     synchronized (stored) {
-      stored.put(SCRIPT_KEY, new ScriptResource(name, source));
+      stored.put(SCRIPT_KEY, new ScriptResource(name, source, tenantId));
     }
   }
 

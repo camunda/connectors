@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.memory.conversation.document;
 import static io.camunda.connector.agenticai.TestPhysicalTenantClientSelectors.singleTenant;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assistantMessageWithMixedToolKinds;
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.userMessage;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,6 +33,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentMarker;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
 import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
@@ -41,7 +43,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.MemoryConfiguration;
@@ -186,7 +187,8 @@ class CamundaDocumentConversationStoreTest {
   }
 
   private static AgentConfiguration configWithMemory(MemoryConfiguration memory) {
-    return new AgentConfiguration(null, null, null, memory, null, null, null);
+    return new AgentConfiguration(
+        castToNonNull(null), castToNonNull(null), castToNonNull(null), memory, null, null, null);
   }
 
   @Test
@@ -347,6 +349,49 @@ class CamundaDocumentConversationStoreTest {
   }
 
   @Test
+  void dropsTheToolCallErrorOfAResultInAVersion1DocumentPayload() throws Exception {
+    final String version1DocumentJson =
+        """
+        {
+          "schemaVersion": 1,
+          "messages": [
+            {
+              "role": "tool_call_result",
+              "id": "00000000-0000-7000-8000-000000000002",
+              "results": [
+                {
+                  "id": "1",
+                  "name": "t",
+                  "content": [{"type": "text", "text": "hello"}],
+                  "toolCallError": true
+                }
+              ]
+            }
+          ]
+        }
+        """;
+
+    final var document = mock(Document.class);
+    when(document.asInputStream())
+        .thenReturn(
+            new ByteArrayInputStream(version1DocumentJson.getBytes(StandardCharsets.UTF_8)));
+    final var agentContext =
+        AgentContext.empty()
+            .withConversation(
+                CamundaDocumentConversationContext.builder("test-conversation")
+                    .document(document)
+                    .build());
+
+    try (var session = store.createSession(executionContext, agentContext)) {
+      var loadResult = session.loadMessages(agentContext);
+
+      var result = ((ToolCallResultMessage) loadResult.messages().getFirst()).results().getFirst();
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEmpty();
+    }
+  }
+
+  @Test
   void loadsAVersion2DocumentPayload() throws Exception {
     final String version2DocumentJson =
         """
@@ -356,7 +401,7 @@ class CamundaDocumentConversationStoreTest {
             {
               "role": "tool_call_result",
               "id": "00000000-0000-7000-8000-000000000002",
-              "results": [{"id": "1", "name": "t", "content": [{"type": "text", "text": "hello"}]}]
+              "results": [{"id": "1", "name": "t", "content": [{"type": "text", "text": "hello"}], "toolCallError": true}]
             }
           ]
         }
@@ -386,6 +431,7 @@ class CamundaDocumentConversationStoreTest {
                               .id("1")
                               .name("t")
                               .content(List.of(TextContent.textContent("hello")))
+                              .error(true)
                               .build()))
                   .build());
     }
@@ -450,7 +496,9 @@ class CamundaDocumentConversationStoreTest {
           ]
         }
         """,
-        new String(documentCreationRequestCaptor.getValue().content().readAllBytes()),
+        new String(
+            documentCreationRequestCaptor.getValue().content().readAllBytes(),
+            StandardCharsets.UTF_8),
         true);
   }
 
@@ -494,7 +542,7 @@ class CamundaDocumentConversationStoreTest {
     final var creationRequest = documentCreationRequestCaptor.getValue();
     assertDocumentCreationRequest(creationRequest, updatedAgentContext);
     JSONAssert.assertEquals(
-        new String(creationRequest.content().readAllBytes()),
+        new String(creationRequest.content().readAllBytes(), StandardCharsets.UTF_8),
         documentContentAsString(EXPECTED_DOCUMENT_CONTENT),
         true);
   }
@@ -545,7 +593,7 @@ class CamundaDocumentConversationStoreTest {
     final var creationRequest = documentCreationRequestCaptor.getValue();
     assertDocumentCreationRequest(creationRequest, updatedAgentContext);
     JSONAssert.assertEquals(
-        new String(creationRequest.content().readAllBytes()),
+        new String(creationRequest.content().readAllBytes(), StandardCharsets.UTF_8),
         documentContentAsString(new DocumentContent(expectedMessages)),
         true);
   }
@@ -595,8 +643,9 @@ class CamundaDocumentConversationStoreTest {
     final var document = createDocument("report", "report.txt");
     final var entry = AgentDocument.of(document, AgentDocumentOrigin.toolCall("fetch", "call-1"));
     final var reference =
-        AgentDocumentContent.of(AgentDocumentId.of(document))
-            .withDelivery(DocumentDelivery.CONTENT);
+        ObjectContent.objectContent(
+            new AgentDocumentMarker(AgentDocumentId.of(document), DocumentDelivery.CONTENT)
+                .toMap());
     final var message =
         UserMessage.builder().content(List.of(TextContent.textContent("see"), reference)).build();
 
@@ -811,10 +860,12 @@ class CamundaDocumentConversationStoreTest {
     assertThat(creationRequest.processInstanceKey()).isEqualTo(PROCESS_INSTANCE_KEY);
     assertThat(creationRequest.contentType()).isEqualTo("application/json");
     assertThat(creationRequest.fileName()).isEqualTo(ELEMENT_ID + "_conversation.json");
+    final var conversation = updatedAgentContext.conversation();
+    assertThat(conversation).isNotNull();
     assertThat(creationRequest.customProperties())
         .containsExactlyInAnyOrderEntriesOf(
             Map.ofEntries(
-                Map.entry("conversationId", updatedAgentContext.conversation().conversationId()),
+                Map.entry("conversationId", conversation.conversationId()),
                 Map.entry("customKey", "customValue")));
   }
 

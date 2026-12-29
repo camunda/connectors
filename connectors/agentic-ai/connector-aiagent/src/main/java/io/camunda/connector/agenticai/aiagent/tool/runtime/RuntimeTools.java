@@ -23,9 +23,9 @@ import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
@@ -84,20 +84,19 @@ public class RuntimeTools {
             .registerModule(
                 new SimpleModule()
                     .addSerializer(new DocumentAsItIs())
-                    .addSerializer(new NoAgentDocument())
-                    .addSerializer(new NoAgentDocumentContent()));
+                    .addSerializer(new NoAgentDocument()));
     this.documentParameterResolver = documentParameterResolver;
   }
 
   /** The definitions of the enabled tools in registration order. */
   public List<ToolDefinition> enabledDefinitions(
       AgentExecutionContext executionContext, AgentContext agentContext) {
-    if (!agentContext.supports(AgentFeatures.RUNTIME_TOOLS)) {
+    if (!offersRuntimeTools(agentContext)) {
       return List.of();
     }
-    final var context = new RuntimeToolContextImpl(executionContext, agentContext);
+    final var runtimeToolContext = new RuntimeToolContextImpl(executionContext, agentContext);
     return registrationsByName.values().stream()
-        .filter(registration -> registration.tool().isEnabled(context))
+        .filter(registration -> registration.tool().isEnabled(runtimeToolContext))
         .map(Registration::definition)
         .toList();
   }
@@ -110,8 +109,8 @@ public class RuntimeTools {
    * with the definition the tool is registered with before the tool is called. A call of a tool
    * that is not enabled when it is executed gets an error result, and so does a call with an
    * invalid document parameter, and a {@link RuntimeToolException}. Any other exception propagates.
-   * A result that holds an {@link AgentDocument} or an {@link AgentDocumentContent} block fails the
-   * job with an {@link IllegalArgumentException}, a defect of the tool.
+   * A result that holds an {@link AgentDocument} fails the job with an {@link
+   * IllegalArgumentException}, a defect of the tool.
    *
    * <p>The admission checked the document parameters against the definition offered in the job of
    * the assistant message. When the message also has calls of process tools, the runtime calls are
@@ -120,15 +119,16 @@ public class RuntimeTools {
    */
   public List<RuntimeToolExecution> execute(
       AgentExecutionContext executionContext, AgentContext agentContext, List<ToolCall> calls) {
-    final var context = new RuntimeToolContextImpl(executionContext, agentContext);
-    return calls.stream().map(call -> execute(context, call)).toList();
+    final var runtimeToolContext = new RuntimeToolContextImpl(executionContext, agentContext);
+    return calls.stream().map(call -> execute(runtimeToolContext, agentContext, call)).toList();
   }
 
-  private RuntimeToolExecution execute(RuntimeToolContext context, ToolCall toolCall) {
+  private RuntimeToolExecution execute(
+      RuntimeToolContext runtimeToolContext, AgentContext agentContext, ToolCall toolCall) {
     final var startedAt = OffsetDateTime.now(ZoneId.systemDefault());
     final var result =
-        findEnabled(context, toolCall.name())
-            .map(registration -> callTool(context, registration, toolCall))
+        findEnabled(runtimeToolContext, agentContext, toolCall.name())
+            .map(registration -> callTool(runtimeToolContext, agentContext, registration, toolCall))
             .orElseGet(() ->
                 RuntimeToolResult.error(
                     "The tool '%s' is not available.".formatted(toolCall.name())));
@@ -136,27 +136,31 @@ public class RuntimeTools {
     return new RuntimeToolExecution(toolCall, result, startedAt, completedAt);
   }
 
-  private Optional<Registration> findEnabled(RuntimeToolContext context, String name) {
-    if (!context.agentContext().supports(AgentFeatures.RUNTIME_TOOLS)) {
+  private Optional<Registration> findEnabled(
+      RuntimeToolContext runtimeToolContext, AgentContext agentContext, String name) {
+    if (!offersRuntimeTools(agentContext)) {
       return Optional.empty();
     }
     return Optional.ofNullable(registrationsByName.get(name))
-        .filter(registration -> registration.tool().isEnabled(context));
+        .filter(registration -> registration.tool().isEnabled(runtimeToolContext));
   }
 
   private RuntimeToolResult callTool(
-      RuntimeToolContext context, Registration registration, ToolCall toolCall) {
+      RuntimeToolContext runtimeToolContext,
+      AgentContext agentContext,
+      Registration registration,
+      ToolCall toolCall) {
     return switch (documentParameterResolver.resolve(
-        context.agentContext(), registration.definition(), toolCall)) {
-      case DocumentParameterResolver.Resolution.Invalid invalid ->
+        agentContext, registration.definition(), toolCall)) {
+      case DocumentParameter.Resolution.Invalid invalid ->
           RuntimeToolResult.error(invalid.message());
-      case DocumentParameterResolver.Resolution.Resolved resolved ->
-          callTool(context, registration.tool(), toolCall, resolved.arguments());
+      case DocumentParameter.Resolution.Resolved resolved ->
+          callTool(runtimeToolContext, registration.tool(), toolCall, resolved.arguments());
     };
   }
 
   private RuntimeToolResult callTool(
-      RuntimeToolContext context,
+      RuntimeToolContext runtimeToolContext,
       RuntimeTool tool,
       ToolCall toolCall,
       Map<String, Object> arguments) {
@@ -165,7 +169,7 @@ public class RuntimeTools {
 
     RuntimeToolResult result;
     try {
-      result = tool.call(context, runtimeToolCall);
+      result = tool.call(runtimeToolContext, runtimeToolCall);
     } catch (RuntimeToolException e) {
       LOGGER.debug("Runtime tool '{}' rejected the call '{}'", toolCall.name(), toolCall.id(), e);
       result = RuntimeToolResult.error(e.getMessage());
@@ -175,13 +179,6 @@ public class RuntimeTools {
     if (!(result instanceof RuntimeToolResult.Success success)) {
       return result;
     }
-    success.content().stream()
-        .filter(AgentDocumentContent.class::isInstance)
-        .map(AgentDocumentContent.class::cast)
-        .findFirst()
-        .ifPresent(reference -> {
-          throw documentOfTheAgentInResult(toolCall, AgentDocumentInResult.of(reference), null);
-        });
     return new RuntimeToolResult.Success(
         success.content().stream().map(content -> plainContent(toolCall, content)).toList(),
         success.effects());
@@ -196,9 +193,7 @@ public class RuntimeTools {
    * <p>A result holds a document as the {@link Document} of the connector SDK ({@link
    * RuntimeToolContext#document}). The model works with the handles of documents and has no use for
    * the store details of an {@link AgentDocument}, so an {@link AgentDocument} in a result is a
-   * defect of the tool and fails the job. An {@link AgentDocumentContent} block, the reference of
-   * the conversation, fails the job too, also one nested in the object, because content comes only
-   * through an effect.
+   * defect of the tool and fails the job.
    */
   private Content plainContent(ToolCall toolCall, Content content) {
     if (!(content instanceof ObjectContent objectContent)) {
@@ -220,9 +215,13 @@ public class RuntimeTools {
   private static IllegalArgumentException documentOfTheAgentInResult(
       ToolCall toolCall, AgentDocumentInResult inResult, @Nullable Throwable cause) {
     return new IllegalArgumentException(
-        "The runtime tool '%s' returned %s in its result; a result holds the document of the connector SDK (RuntimeToolContext#document)"
+        "The runtime tool '%s' returned %s in its result; a result holds the document of the connector SDK"
             .formatted(toolCall.name(), inResult.getMessage()),
         cause);
+  }
+
+  private static boolean offersRuntimeTools(AgentContext agentContext) {
+    return agentContext.supports(AgentFeatures.RUNTIME_TOOLS);
   }
 
   private static Map<String, Registration> register(List<RuntimeTool> tools) {
@@ -285,33 +284,6 @@ public class RuntimeTools {
     }
   }
 
-  /**
-   * Fails the serialization of a document block of the conversation nested in an object, see {@link
-   * #plainContent}.
-   */
-  private static final class NoAgentDocumentContent extends JsonSerializer<AgentDocumentContent> {
-
-    @Override
-    public Class<AgentDocumentContent> handledType() {
-      return AgentDocumentContent.class;
-    }
-
-    @Override
-    public void serialize(
-        AgentDocumentContent reference, JsonGenerator gen, SerializerProvider provider) {
-      throw AgentDocumentInResult.of(reference);
-    }
-
-    @Override
-    public void serializeWithType(
-        AgentDocumentContent reference,
-        JsonGenerator gen,
-        SerializerProvider provider,
-        TypeSerializer typeSerializer) {
-      serialize(reference, gen, provider);
-    }
-  }
-
   /** A document of the agent in a result; the message names it. */
   private static final class AgentDocumentInResult extends RuntimeException {
 
@@ -323,11 +295,6 @@ public class RuntimeTools {
 
     static AgentDocumentInResult of(AgentDocument document) {
       return new AgentDocumentInResult("the agent document '%s'".formatted(document.id().value()));
-    }
-
-    static AgentDocumentInResult of(AgentDocumentContent reference) {
-      return new AgentDocumentInResult(
-          "a reference to the document '%s'".formatted(reference.id().value()));
     }
   }
 }
