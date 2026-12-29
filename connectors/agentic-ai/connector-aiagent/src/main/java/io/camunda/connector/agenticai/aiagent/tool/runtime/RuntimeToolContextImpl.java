@@ -10,18 +10,51 @@ import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolContext;
 import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
+import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentFactory;
+import io.camunda.connector.api.outbound.JobContext;
 import java.util.Optional;
 
-public record RuntimeToolContextImpl(
-    AgentExecutionContext executionContext, AgentContext agentContext)
-    implements RuntimeToolContext {
+/**
+ * The context of a runtime tool call, built from the execution context and the agent context of the
+ * call site. It exposes only the members of {@link RuntimeToolContext}, so a tool reaches neither
+ * of the two records.
+ */
+final class RuntimeToolContextImpl implements RuntimeToolContext {
 
-  /** Restores a document of the agent context with the document factory of the job. */
+  private final AgentExecutionContext executionContext;
+  private final AgentContext agentContext;
+
+  RuntimeToolContextImpl(AgentExecutionContext executionContext, AgentContext agentContext) {
+    this.executionContext = executionContext;
+    this.agentContext = agentContext;
+  }
+
+  @Override
+  public JobContext jobContext() {
+    return executionContext.jobContext();
+  }
+
+  @Override
+  public Optional<AgentInstanceKey> agentInstanceKey() {
+    return Optional.ofNullable(agentContext.agentInstanceKey());
+  }
+
+  @Override
+  public boolean supports(String feature) {
+    return agentContext.supports(feature);
+  }
+
   @Override
   public Optional<Document> document(AgentDocumentId id) {
     return new DocumentRestorer(executionContext.documentFactory())
         .restore(agentContext.documents(), id);
+  }
+
+  @Override
+  public DocumentFactory documentFactory() {
+    return executionContext.documentFactory();
   }
 }

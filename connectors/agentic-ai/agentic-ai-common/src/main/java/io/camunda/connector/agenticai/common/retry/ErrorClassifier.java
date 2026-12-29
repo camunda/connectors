@@ -12,9 +12,8 @@ public interface ErrorClassifier {
   Decision classify(Throwable t);
 
   /**
-   * Returns a classifier that treats every {@link Exception} as retryable. Use for callers that do
-   * not need to distinguish error types. Note: {@link Error}s propagate raw from {@link
-   * CamundaApiRetry#execute} and are never passed to the classifier.
+   * Returns a classifier that classifies every throwable as {@link Decision#RETRYABLE}. Use it when
+   * the error type needs no distinction.
    */
   static ErrorClassifier onAllExceptions() {
     return t -> Decision.RETRYABLE;

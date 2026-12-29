@@ -44,7 +44,8 @@ import java.util.Set;
   "properties",
   "steps",
   "presets",
-  "configurationTemplates"
+  "configurationTemplates",
+  "updatePaths"
 })
 @JsonInclude(Include.NON_NULL)
 public record ElementTemplate(
@@ -63,7 +64,8 @@ public record ElementTemplate(
     ElementTemplateIcon icon,
     List<Step> steps,
     List<Preset> presets,
-    @JsonInclude(Include.NON_EMPTY) List<ConfigurationTemplate> configurationTemplates) {
+    @JsonInclude(Include.NON_EMPTY) List<ConfigurationTemplate> configurationTemplates,
+    @JsonInclude(Include.NON_EMPTY) List<UpdatePath> updatePaths) {
 
   static final String SCHEMA_FIELD_NAME = "$schema";
   static final String SCHEMA_URL =
@@ -111,6 +113,8 @@ public record ElementTemplate(
       }
     }
 
+    validateUpdatePaths(version, updatePaths, errors);
+
     if (!errors.isEmpty()) {
       throw new IllegalArgumentException(String.join(", ", errors));
     }
@@ -119,6 +123,41 @@ public record ElementTemplate(
     }
     if (configurationTemplates == null) {
       configurationTemplates = List.of();
+    }
+    updatePaths = updatePaths == null ? List.of() : List.copyOf(updatePaths);
+  }
+
+  /**
+   * Checks the {@code updatePaths} rules that the JSON schema cannot express: an update path
+   * ({@code beforeVersion}) must not point beyond this template's version, and update paths are
+   * listed oldest first, without duplicates.
+   */
+  private static void validateUpdatePaths(
+      long version, List<UpdatePath> updatePaths, List<String> errors) {
+    if (updatePaths == null) {
+      return;
+    }
+    long previous = 0;
+    for (var path : updatePaths) {
+      if (path.beforeVersion() == null) {
+        continue;
+      }
+      long beforeVersion = path.beforeVersion();
+      if (beforeVersion > version) {
+        errors.add(
+            "update path beforeVersion "
+                + beforeVersion
+                + " must not exceed the template version "
+                + version);
+      }
+      if (beforeVersion <= previous) {
+        errors.add(
+            "update paths must be listed oldest first with distinct beforeVersion values, but "
+                + beforeVersion
+                + " follows "
+                + previous);
+      }
+      previous = beforeVersion;
     }
   }
 

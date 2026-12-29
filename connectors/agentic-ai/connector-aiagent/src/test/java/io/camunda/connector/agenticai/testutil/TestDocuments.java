@@ -13,6 +13,7 @@ import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.DocumentMarkerCodec;
 import io.camunda.connector.agenticai.aiagent.document.DocumentRestorer;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
+import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
@@ -156,7 +157,7 @@ public final class TestDocuments {
    * stay as they are.
    */
   public static Stored storedForm(List<Message> messages, AgentContext agentContext) {
-    if (!agentContext.tracksDocuments()) {
+    if (!agentContext.supports(AgentFeatures.DOCUMENTS)) {
       return new Stored(messages, agentContext);
     }
     final var documents = new ArrayList<AgentDocument>();

@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openai.core.ObjectMappers;
 import com.openai.models.responses.Response;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
@@ -42,9 +41,7 @@ import org.junit.jupiter.api.Test;
  */
 class OpenAiResponsesResponseConverterTest {
 
-  private final ObjectMapper objectMapper = new ObjectMapper();
-  private final OpenAiResponsesResponseConverter converter =
-      new OpenAiResponsesResponseConverter(objectMapper);
+  private final OpenAiResponsesResponseConverter converter = new OpenAiResponsesResponseConverter();
 
   private static Response responseFromJson(String json) {
     try {
@@ -503,6 +500,37 @@ class OpenAiResponsesResponseConverterTest {
                 .build());
     assertThat(result.assistantMessage().content()).isEmpty();
     assertThat(result.assistantMessage().stopReason()).isEqualTo(StopReason.TOOL_USE);
+  }
+
+  @Test
+  void rejectsAFunctionCallWhoseArgumentsAreNotValidJson() {
+    final Response response =
+        baseResponse(
+            """
+            [
+              {
+                "type": "function_call",
+                "id": "fc_1",
+                "call_id": "call_1",
+                "name": "get_weather",
+                "arguments": "{\\"city\\":",
+                "status": "completed"
+              }
+            ]
+            """);
+
+    final ChatResult result = converter.toResult(response, Duration.ofMillis(100));
+
+    assertThat(result.assistantMessage().toolCalls())
+        .singleElement()
+        .satisfies(call -> {
+          assertThat(call.id()).isEqualTo("call_1");
+          assertThat(call.arguments()).isEmpty();
+          assertThat(call.rejection())
+              .startsWith(
+                  "The arguments of this call were not a JSON object and were discarded. The"
+                      + " tool did not run. You sent: {\"city\": (parser: ");
+        });
   }
 
   @Test

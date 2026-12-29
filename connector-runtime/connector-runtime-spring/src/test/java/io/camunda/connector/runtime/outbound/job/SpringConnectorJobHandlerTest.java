@@ -1509,6 +1509,33 @@ class SpringConnectorJobHandlerTest {
     }
 
     @Test
+    void shouldCreateBpmnError_UsingRetryExceptionErrorVariables() throws Exception {
+      // given
+      var errorExpression =
+          "if error.variables.response.body.reason = \"overloaded\" then "
+              + "bpmnError(error.code, error.message, error.variables) else null";
+      var errorVariables =
+          Map.<String, Object>of("response", Map.of("body", Map.of("reason", "overloaded")));
+      var jobHandler =
+          newConnectorJobHandler(context -> {
+            throw new ConnectorRetryExceptionBuilder()
+                .errorCode("503")
+                .message("exception message")
+                .errorVariables(errorVariables)
+                .retries(0)
+                .build();
+          });
+      // when
+      var result =
+          JobBuilder.create()
+              .withErrorExpressionHeader(errorExpression)
+              .executeAndCaptureResult(jobHandler, false, true);
+      // then
+      assertThat(result.getErrorCode()).isEqualTo("503");
+      assertThat(result.getVariables()).isEqualTo(errorVariables);
+    }
+
+    @Test
     void shouldCreateBpmnError_UsingCodeOnlyBpmnErrorFunction() throws Exception {
       // given
       var errorExpression =

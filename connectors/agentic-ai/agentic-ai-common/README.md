@@ -15,6 +15,8 @@ other agentic AI module.
   (`ExponentialBackoffRetry`).
 - `Experimental`: marks an API that may change in an incompatible way in a minor release.
 - `GatewayToolConstants`: the name of the BPMN extension property that marks a gateway tool element.
+- `GoogleCloudRegion`: validation annotation for a Google Cloud region that is part of a host name, with the
+  matching element template pattern.
 - `HttpUrl`: validation annotation for an absolute HTTP or HTTPS URL.
 - `JsonSchemaLimits`: the limits of the nesting depth and the size of a JSON schema.
 

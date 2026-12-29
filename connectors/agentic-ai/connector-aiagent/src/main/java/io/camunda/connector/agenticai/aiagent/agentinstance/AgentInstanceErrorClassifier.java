@@ -11,15 +11,13 @@ import io.camunda.connector.agenticai.common.retry.ErrorClassifier;
 import java.io.IOException;
 
 /**
- * Shared classifier for the agent-instance write endpoints (create, update, history item creation).
- * All three are {@code x-eventually-consistent: false} and are validated against primary processing
- * state, with Zeebe's key-based partition routing guaranteeing a create is visible to the same
- * partition before its key is ever returned to the caller. A {@code 404} from update/history means
- * the referenced agent instance genuinely doesn't exist (wrong/stale key, or since
- * completed/terminated); from create it means the referenced element instance doesn't exist. Either
- * way it reflects a genuinely missing entity rather than a not-yet-visible record, so it is
- * classified as permanent along with the other 4xx responses. {@code 429} is the exception: it
- * signals rate limiting rather than a semantic error, so it is retried like a 5xx.
+ * Classifies the errors of the agent-instance write endpoints (create, update, history items). The
+ * first matching error in the cause chain decides: a {@link ClientHttpException} with the status
+ * {@code 429} or {@code 5xx} is retryable, one with another {@code 4xx} status is permanent, and an
+ * {@link IOException} is retryable. Any other error is permanent.
+ *
+ * <p>The write endpoints are {@code x-eventually-consistent: false}, so a {@code 404} means that
+ * the referenced entity does not exist, not that it is not visible yet.
  */
 public enum AgentInstanceErrorClassifier implements ErrorClassifier {
   INSTANCE;

@@ -81,7 +81,7 @@ test method alone. (P4, P5)
 
 - **A unit test runs in-process.** It opens no socket and starts no server or container. Replace the I/O at the slice edge with an in-memory fake, for example the HTTP client
   seam of a vendor SDK. A test that uses WireMock, Testcontainers or a real network connection is an
-  integration test. Mark it with `@SlowTest`, so that a build with `-Dquickly` skips it.
+  integration test.
 - **Test a slice through its entry point.** A unit is a slice of behavior with one entry point: a
   domain type, a step, an adapter or the public types of a package. A unit is not each class. Test
   the classes inside a slice through its entry point. A test class is named after the entry point and

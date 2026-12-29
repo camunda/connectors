@@ -102,8 +102,7 @@ class MistralChatModelFactoryTest {
             new MistralDocumentUrlContentChunkStrategy(objectMapper),
             objectMapper,
             new MistralReasoningContentDialect()),
-        new OpenAiCompletionsResponseConverter(
-            MISTRAL_ID, objectMapper, new MistralReasoningContentDialect()),
+        new OpenAiCompletionsResponseConverter(MISTRAL_ID, new MistralReasoningContentDialect()),
         new MistralCompletionsStreamAssembler(),
         oAuthClientCredentialsTokenResolver);
   }

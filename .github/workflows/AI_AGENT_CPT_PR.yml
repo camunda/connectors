@@ -289,7 +289,7 @@ jobs:
         env:
           MAVEN_PROJECTS: ${{ matrix.maven-projects }}
         run: |
-          ./mvnw --batch-mode -T1C install -DskipTests -DskipChecks \
+          ./mvnw --batch-mode -T1C install -DskipTests -DskipChecks -Drevapi.skip=true \
             --projects "$MAVEN_PROJECTS" \
             --also-make
 

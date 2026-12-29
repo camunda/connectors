@@ -41,12 +41,67 @@ class ValidateRegistryTest(unittest.TestCase):
             row["groups"],
         )
 
+    def test_bedrock_document_row_selects_only_tool_result_tests(self):
+        matrix = validate_registry.render_ci_matrix(self.registry["rows"])
+        row = next(row for row in matrix if row["id"] == "bedrock-document-tools")
+
+        self.assertEqual("bedrock", row["provider-group"])
+        self.assertEqual("document-tool-results", row["groups"])
+        self.assertEqual(
+            ["bedrock-provider", "bedrock-documents"], row["credential-profiles"]
+        )
+
     def test_rejects_empty_ci_matrix(self):
         for row in self.registry["rows"]:
             row["ci"] = False
 
         with self.assertRaisesRegex(ValueError, "at least one ci=true row"):
             self.validate()
+
+    def test_temporary_skips_preserve_working_provider_rows(self):
+        for row in self.registry["rows"]:
+            row.pop("skipReason", None)
+            if row["id"] in {"bundle-e2e", "vertex-native", "bedrock-documents"}:
+                row["skipReason"] = "Restoring provider credentials and model access"
+        self.validate()
+        matrix = validate_registry.render_ci_matrix(self.registry["rows"])
+
+        self.assertEqual(
+            [
+                "openai-native",
+                "bedrock-native",
+                "bedrock-document-tools",
+                "openai-documents",
+            ],
+            [row["id"] for row in matrix],
+        )
+
+        for row in self.registry["rows"]:
+            row.pop("skipReason", None)
+        self.validate()
+        restored = validate_registry.render_ci_matrix(self.registry["rows"])
+        self.assertEqual(
+            [
+                "bundle-e2e",
+                "openai-native",
+                "vertex-native",
+                "bedrock-native",
+                "bedrock-document-tools",
+                "openai-documents",
+                "bedrock-documents",
+            ],
+            [row["id"] for row in restored],
+        )
+
+    def test_rejects_invalid_skip_reason(self):
+        row = next(row for row in self.registry["rows"] if row["id"] == "vertex-native")
+        for reason in ("", " ", True, None, 1):
+            with self.subTest(reason=reason):
+                row["skipReason"] = reason
+                with self.assertRaisesRegex(
+                    ValueError, "skipReason must be a non-empty string"
+                ):
+                    self.validate()
 
     def test_rejects_native_ci_row_without_provider_group(self):
         row = next(row for row in self.registry["rows"] if row["id"] == "openai-native")

@@ -518,6 +518,24 @@ class InboundConnectorContextImplTest {
   }
 
   @Test
+  void updateConnectorDetails_rejectsIncompatibleDetails() {
+    var scope = List.of("shared");
+    var context =
+        filteringContext(
+            detailsOf(scope, elementWithProperties("a", Map.of("shared", "x"))),
+            mock(SecretProvider.class));
+    var incompatible = detailsOf(scope, elementWithProperties("a", Map.of("shared", "y")));
+
+    var thrown =
+        assertThrows(
+            IllegalArgumentException.class, () -> context.updateConnectorDetails(incompatible));
+
+    assertThat(thrown.getMessage())
+        .startsWith("New InboundConnectorDetails are not compatible with the existing ones.")
+        .contains("properties mismatch");
+  }
+
+  @Test
   void secretFilterEnabled_leavesASecretOnlyASiblingElementDeclares() {
     var scope = List.of("shared");
     var bound = elementWithProperties("a", Map.of("shared", "x", "token", "secrets.OWN"));

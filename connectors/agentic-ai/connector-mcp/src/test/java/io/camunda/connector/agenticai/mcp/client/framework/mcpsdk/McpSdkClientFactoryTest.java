@@ -35,6 +35,7 @@ import io.camunda.connector.agenticai.mcp.client.execution.McpClientDelegate;
 import io.camunda.connector.agenticai.mcp.client.filters.AllowDenyList;
 import io.camunda.connector.agenticai.mcp.client.framework.bootstrap.McpClientHeadersSupplierFactory;
 import io.camunda.connector.agenticai.mcp.client.framework.mcpsdk.rpc.McpSdkMcpClientDelegate;
+import io.camunda.connector.agenticai.mcp.client.framework.mcpsdk.rpc.McpSyncClientHolder;
 import io.camunda.connector.agenticai.mcp.client.model.auth.BearerAuthentication;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -210,8 +211,9 @@ class McpSdkClientFactoryTest {
 
   private void assertClientIsOfCorrectType(McpClientDelegate clientDelegate) {
     assertThat(clientDelegate).isInstanceOf(McpSdkMcpClientDelegate.class);
-    var internalClient = ReflectionTestUtils.getField(clientDelegate, "delegate");
-    assertThat(internalClient).isInstanceOf(McpSyncClient.class);
+    var clientHolder = ReflectionTestUtils.getField(clientDelegate, "clientHolder");
+    assertThat(clientHolder).isInstanceOf(McpSyncClientHolder.class);
+    assertThat(((McpSyncClientHolder) clientHolder).get()).isInstanceOf(McpSyncClient.class);
   }
 
   private static McpClientConfiguration createMcpClientConfiguration(

@@ -1,0 +1,1281 @@
+{
+  "$schema" : "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
+  "name" : "PagerDuty Outbound Connector",
+  "id" : "io.camunda.connectors.PagerDuty.v1",
+  "description" : "Create, update and find PagerDuty incidents, and find who is on call",
+  "keywords" : [ "PagerDuty", "incident", "on-call", "alert", "page", "IT operations", "responder" ],
+  "documentationRef" : "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/pagerduty/",
+  "version" : 1,
+  "category" : {
+    "id" : "connectors",
+    "name" : "Connectors"
+  },
+  "appliesTo" : [ "bpmn:Task" ],
+  "elementType" : {
+    "value" : "bpmn:ServiceTask"
+  },
+  "engines" : {
+    "camunda" : "^8.11"
+  },
+  "groups" : [ {
+    "id" : "operation",
+    "label" : "Operation"
+  }, {
+    "id" : "authentication",
+    "label" : "Authentication"
+  }, {
+    "id" : "connector",
+    "label" : "Connector"
+  }, {
+    "id" : "output",
+    "label" : "Output mapping"
+  }, {
+    "id" : "error",
+    "label" : "Error handling"
+  }, {
+    "id" : "retries",
+    "label" : "Retries"
+  } ],
+  "properties" : [ {
+    "value" : "io.camunda:pagerduty:1",
+    "binding" : {
+      "property" : "type",
+      "type" : "zeebe:taskDefinition"
+    },
+    "type" : "Hidden"
+  }, {
+    "id" : "operation.type",
+    "label" : "Operation",
+    "description" : "The PagerDuty operation to run.",
+    "value" : "createIncident",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.type",
+      "type" : "zeebe:input"
+    },
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "Create incident",
+      "value" : "createIncident"
+    }, {
+      "name" : "Get incident",
+      "value" : "getIncident"
+    }, {
+      "name" : "List incidents",
+      "value" : "listIncidents"
+    }, {
+      "name" : "Update incident",
+      "value" : "updateIncident"
+    }, {
+      "name" : "Add incident note",
+      "value" : "addIncidentNote"
+    }, {
+      "name" : "Post status update",
+      "value" : "postStatusUpdate"
+    }, {
+      "name" : "Request responders",
+      "value" : "requestResponders"
+    }, {
+      "name" : "List on-calls",
+      "value" : "listOnCalls"
+    } ]
+  }, {
+    "id" : "operation.createIncidentFromEmail",
+    "label" : "From",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[^\\s@]+@[^\\s@]+)$",
+        "message" : "Enter the email address of a PagerDuty user."
+      }
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.fromEmail",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "createIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "Email address of a PagerDuty user on the account. PagerDuty records the change as made by this user.",
+    "placeholder" : "oncall-bot@example.com",
+    "type" : "String"
+  }, {
+    "id" : "operation.createIncidentServiceId",
+    "label" : "Service ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[A-Za-z0-9]+)$",
+        "message" : "Enter a PagerDuty ID: letters and digits only."
+      }
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.serviceId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "createIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the PagerDuty service the incident is for. It is the last part of the service's URL in PagerDuty.",
+    "placeholder" : "PWIXJZS",
+    "type" : "String"
+  }, {
+    "id" : "operation.createIncidentTitle",
+    "label" : "Title",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.title",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "createIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "A short description of the incident. Responders see it in notifications.",
+    "placeholder" : "Order processing is failing",
+    "type" : "String"
+  }, {
+    "id" : "operation.createIncidentUrgency",
+    "label" : "Urgency",
+    "optional" : false,
+    "value" : "default",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.urgency",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "createIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "High urgency notifies responders right away. Service default uses the service's urgency rules.",
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "Service default",
+      "value" : "default"
+    }, {
+      "name" : "High",
+      "value" : "high"
+    }, {
+      "name" : "Low",
+      "value" : "low"
+    } ]
+  }, {
+    "id" : "operation.createIncidentDetails",
+    "label" : "Details",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.details",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "createIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional details for responders, shown in the incident's description.",
+    "type" : "Text"
+  }, {
+    "id" : "operation.createIncidentKey",
+    "label" : "Incident key",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.incidentKey",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "createIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional key that identifies the incident. While an incident with the same key is open on the service, PagerDuty rejects a new one, so a retried or repeated request does not open a duplicate.",
+    "placeholder" : "order-4711",
+    "type" : "String"
+  }, {
+    "id" : "operation.createIncidentPriorityId",
+    "label" : "Priority ID",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.priorityId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "createIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional ID of a priority, if the account has priorities enabled. Enter the ID, such as P53ZZH5, not the priority name, such as P1.",
+    "placeholder" : "P53ZZH5",
+    "type" : "String"
+  }, {
+    "id" : "operation.createIncidentEscalationPolicyId",
+    "label" : "Escalation policy ID",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.escalationPolicyId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "createIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional escalation policy to assign instead of the service's. Leave empty when Assignees is set.",
+    "placeholder" : "PT20YPA",
+    "type" : "String"
+  }, {
+    "id" : "operation.createIncidentAssigneeIds",
+    "label" : "Assignees",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.assigneeIds",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "createIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional user IDs to assign the incident to, as a FEEL list. Leave empty when Escalation policy ID is set.",
+    "placeholder" : "[\"PXPGF42\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.getIncidentId",
+    "label" : "Incident ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[A-Za-z0-9]+)$",
+        "message" : "Enter a PagerDuty ID: letters and digits only."
+      }
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.incidentId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "getIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the incident, such as <code>Q2LMA8KXL3DEQ5</code>, or its number. Create incident and List incidents return it as <code>incident.id</code> and <code>incidents[].id</code>.",
+    "placeholder" : "Q2LMA8KXL3DEQ5",
+    "type" : "String"
+  }, {
+    "id" : "operation.listIncidentsStatuses",
+    "label" : "Statuses",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.statuses",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listIncidents",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional statuses to return, as a FEEL list of <code>triggered</code>, <code>acknowledged</code> and <code>resolved</code>. Leave empty for all.",
+    "placeholder" : "[\"triggered\", \"acknowledged\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.listIncidentsServiceIds",
+    "label" : "Service IDs",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.serviceIds",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listIncidents",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional IDs of the services whose incidents to return, as a FEEL list.",
+    "placeholder" : "[\"PWIXJZS\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.listIncidentsTeamIds",
+    "label" : "Team IDs",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.teamIds",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listIncidents",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional IDs of the teams whose incidents to return, as a FEEL list.",
+    "placeholder" : "[\"PQ9K7I8\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.listIncidentsKey",
+    "label" : "Incident key",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.incidentKey",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listIncidents",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional incident key, to find the incident that Create incident opened with it.",
+    "type" : "String"
+  }, {
+    "id" : "operation.listIncidentsDateRange",
+    "label" : "Date range",
+    "optional" : false,
+    "value" : "range",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.dateRange",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listIncidents",
+      "type" : "simple"
+    },
+    "tooltip" : "PagerDuty returns only the incidents created in the date range, the last month by default. All dates also finds older incidents that are still open.",
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "Since and until",
+      "value" : "range"
+    }, {
+      "name" : "All dates",
+      "value" : "all"
+    } ]
+  }, {
+    "id" : "operation.listIncidentsSince",
+    "label" : "Since",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.since",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listIncidents",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional start of the date range, at most 6 months before Until. Defaults to one month before Until. Ignored for All dates. An ISO 8601 date and time, such as 2026-12-01T09:00:00Z.",
+    "placeholder" : "2026-12-01T09:00:00Z",
+    "type" : "String"
+  }, {
+    "id" : "operation.listIncidentsUntil",
+    "label" : "Until",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.until",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listIncidents",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional end of the date range. Defaults to now. Ignored for All dates. An ISO 8601 date and time, such as 2026-12-01T09:00:00Z.",
+    "placeholder" : "2026-12-01T09:00:00Z",
+    "type" : "String"
+  }, {
+    "id" : "operation.listIncidentsLimit",
+    "label" : "Limit",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.limit",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listIncidents",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional number of results per page, up to 100. Defaults to 25.",
+    "type" : "Number"
+  }, {
+    "id" : "operation.listIncidentsOffset",
+    "label" : "Offset",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.offset",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listIncidents",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional number of results to skip. For the next page, add the limit while the response's <code>more</code> is true.",
+    "type" : "Number"
+  }, {
+    "id" : "operation.updateIncidentId",
+    "label" : "Incident ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[A-Za-z0-9]+)$",
+        "message" : "Enter a PagerDuty ID: letters and digits only."
+      }
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.incidentId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "updateIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the incident, such as <code>Q2LMA8KXL3DEQ5</code>, or its number. Create incident and List incidents return it as <code>incident.id</code> and <code>incidents[].id</code>.",
+    "placeholder" : "Q2LMA8KXL3DEQ5",
+    "type" : "String"
+  }, {
+    "id" : "operation.updateIncidentFromEmail",
+    "label" : "From",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[^\\s@]+@[^\\s@]+)$",
+        "message" : "Enter the email address of a PagerDuty user."
+      }
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.fromEmail",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "updateIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "Email address of a PagerDuty user on the account. PagerDuty records the change as made by this user.",
+    "placeholder" : "oncall-bot@example.com",
+    "type" : "String"
+  }, {
+    "id" : "operation.updateIncidentStatus",
+    "label" : "Status",
+    "optional" : false,
+    "value" : "unchanged",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.status",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "updateIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "The new status. Acknowledged stops the escalation and reopens a resolved incident. The service's acknowledgement timeout can return it to Triggered. Resolved closes the incident.",
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "Unchanged",
+      "value" : "unchanged"
+    }, {
+      "name" : "Acknowledged",
+      "value" : "acknowledged"
+    }, {
+      "name" : "Resolved",
+      "value" : "resolved"
+    } ]
+  }, {
+    "id" : "operation.updateIncidentResolution",
+    "label" : "Resolution",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.resolution",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "updateIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional resolution note, added to the incident's log when it is resolved.",
+    "type" : "Text"
+  }, {
+    "id" : "operation.updateIncidentAssigneeIds",
+    "label" : "Reassign to users",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.assigneeIds",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "updateIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional user IDs to reassign the incident to, as a FEEL list. Leave empty to keep the assignees.",
+    "placeholder" : "[\"PXPGF42\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.updateIncidentEscalationPolicyId",
+    "label" : "Reassign to escalation policy",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.escalationPolicyId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "updateIncident",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional ID of an escalation policy to reassign the incident to.",
+    "placeholder" : "PT20YPA",
+    "type" : "String"
+  }, {
+    "id" : "operation.addIncidentNoteId",
+    "label" : "Incident ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[A-Za-z0-9]+)$",
+        "message" : "Enter a PagerDuty ID: letters and digits only."
+      }
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.incidentId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "addIncidentNote",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the incident, such as <code>Q2LMA8KXL3DEQ5</code>, or its number. Create incident and List incidents return it as <code>incident.id</code> and <code>incidents[].id</code>.",
+    "placeholder" : "Q2LMA8KXL3DEQ5",
+    "type" : "String"
+  }, {
+    "id" : "operation.addIncidentNoteFromEmail",
+    "label" : "From",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[^\\s@]+@[^\\s@]+)$",
+        "message" : "Enter the email address of a PagerDuty user."
+      }
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.fromEmail",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "addIncidentNote",
+      "type" : "simple"
+    },
+    "tooltip" : "Email address of a PagerDuty user on the account. PagerDuty records the change as made by this user.",
+    "placeholder" : "oncall-bot@example.com",
+    "type" : "String"
+  }, {
+    "id" : "operation.addIncidentNoteContent",
+    "label" : "Note",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.note",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "addIncidentNote",
+      "type" : "simple"
+    },
+    "tooltip" : "The note to add to the incident's timeline.",
+    "type" : "Text"
+  }, {
+    "id" : "operation.postStatusUpdateIncidentId",
+    "label" : "Incident ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[A-Za-z0-9]+)$",
+        "message" : "Enter a PagerDuty ID: letters and digits only."
+      }
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.incidentId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "postStatusUpdate",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the incident, such as <code>Q2LMA8KXL3DEQ5</code>, or its number. Create incident and List incidents return it as <code>incident.id</code> and <code>incidents[].id</code>.",
+    "placeholder" : "Q2LMA8KXL3DEQ5",
+    "type" : "String"
+  }, {
+    "id" : "operation.postStatusUpdateFromEmail",
+    "label" : "From",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[^\\s@]+@[^\\s@]+)$",
+        "message" : "Enter the email address of a PagerDuty user."
+      }
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.fromEmail",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "postStatusUpdate",
+      "type" : "simple"
+    },
+    "tooltip" : "Email address of a PagerDuty user on the account. PagerDuty records the change as made by this user.",
+    "placeholder" : "oncall-bot@example.com",
+    "type" : "String"
+  }, {
+    "id" : "operation.postStatusUpdateMessage",
+    "label" : "Message",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.message",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "postStatusUpdate",
+      "type" : "simple"
+    },
+    "tooltip" : "The status update for the incident's stakeholders.",
+    "type" : "Text"
+  }, {
+    "id" : "operation.postStatusUpdateSubject",
+    "label" : "Email subject",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.subject",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "postStatusUpdate",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional subject of a custom HTML email. Set it together with HTML message.",
+    "type" : "String"
+  }, {
+    "id" : "operation.postStatusUpdateHtmlMessage",
+    "label" : "HTML message",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.htmlMessage",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "postStatusUpdate",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional HTML body of a custom email to the stakeholders. Set it together with Email subject.",
+    "type" : "Text"
+  }, {
+    "id" : "operation.requestRespondersIncidentId",
+    "label" : "Incident ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[A-Za-z0-9]+)$",
+        "message" : "Enter a PagerDuty ID: letters and digits only."
+      }
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.incidentId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "requestResponders",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the incident, such as <code>Q2LMA8KXL3DEQ5</code>, or its number. Create incident and List incidents return it as <code>incident.id</code> and <code>incidents[].id</code>.",
+    "placeholder" : "Q2LMA8KXL3DEQ5",
+    "type" : "String"
+  }, {
+    "id" : "operation.requestRespondersRequesterId",
+    "label" : "Requester ID",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true,
+      "pattern" : {
+        "value" : "^(=.*|[A-Za-z0-9]+)$",
+        "message" : "Enter a PagerDuty ID: letters and digits only."
+      }
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.requesterId",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "requestResponders",
+      "type" : "simple"
+    },
+    "tooltip" : "ID of the PagerDuty user who asks for help. PagerDuty shows the request as theirs.",
+    "placeholder" : "PL1JMK5",
+    "type" : "String"
+  }, {
+    "id" : "operation.requestRespondersMessage",
+    "label" : "Message",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.message",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "requestResponders",
+      "type" : "simple"
+    },
+    "tooltip" : "The message the responders receive, for example where to join.",
+    "type" : "Text"
+  }, {
+    "id" : "operation.requestRespondersUserIds",
+    "label" : "Users",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.userIds",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "requestResponders",
+      "type" : "simple"
+    },
+    "tooltip" : "IDs of the users to ask, as a FEEL list. Set this, Escalation policies, or both.",
+    "placeholder" : "[\"PJ25ZYX\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.requestRespondersEscalationPolicyIds",
+    "label" : "Escalation policies",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.escalationPolicyIds",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "requestResponders",
+      "type" : "simple"
+    },
+    "tooltip" : "IDs of the escalation policies to ask, as a FEEL list. Set this, Users, or both.",
+    "placeholder" : "[\"PT20YPA\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.listOnCallsScheduleIds",
+    "label" : "Schedule IDs",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.scheduleIds",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listOnCalls",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional IDs of the schedules whose on-calls to return, as a FEEL list. Add <code>null</code> to also return on-calls that escalation rules target directly, outside any schedule.",
+    "placeholder" : "[\"PI7DH85\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.listOnCallsEscalationPolicyIds",
+    "label" : "Escalation policy IDs",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.escalationPolicyIds",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listOnCalls",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional IDs of the escalation policies whose on-calls to return, as a FEEL list.",
+    "placeholder" : "[\"PT20YPA\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.listOnCallsUserIds",
+    "label" : "User IDs",
+    "optional" : true,
+    "feel" : "required",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.userIds",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listOnCalls",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional IDs of the users whose on-calls to return, as a FEEL list.",
+    "placeholder" : "[\"PXPGF42\"]",
+    "type" : "String"
+  }, {
+    "id" : "operation.listOnCallsSince",
+    "label" : "Since",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.since",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listOnCalls",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional start of the time range. Defaults to now: leave Since and Until empty to find who is on call now. For a time in the future, also set Until. An ISO 8601 date and time, such as 2026-12-01T09:00:00Z.",
+    "placeholder" : "2026-12-01T09:00:00Z",
+    "type" : "String"
+  }, {
+    "id" : "operation.listOnCallsUntil",
+    "label" : "Until",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.until",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listOnCalls",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional end of the time range. Defaults to now, so set it whenever Since is in the future: PagerDuty rejects an Until before Since. An ISO 8601 date and time, such as 2026-12-01T09:00:00Z.",
+    "placeholder" : "2026-12-01T09:00:00Z",
+    "type" : "String"
+  }, {
+    "id" : "operation.listOnCallsEarliest",
+    "label" : "Earliest only",
+    "optional" : false,
+    "value" : false,
+    "feel" : "static",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.earliest",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listOnCalls",
+      "type" : "simple"
+    },
+    "tooltip" : "Returns only the earliest on-call of each user for each escalation policy and level in the time range.",
+    "type" : "Boolean"
+  }, {
+    "id" : "operation.listOnCallsLimit",
+    "label" : "Limit",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.limit",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listOnCalls",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional number of results per page, up to 100. Defaults to 25.",
+    "type" : "Number"
+  }, {
+    "id" : "operation.listOnCallsOffset",
+    "label" : "Offset",
+    "optional" : true,
+    "feel" : "optional",
+    "group" : "operation",
+    "binding" : {
+      "name" : "operation.offset",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "operation.type",
+      "equals" : "listOnCalls",
+      "type" : "simple"
+    },
+    "tooltip" : "Optional number of results to skip. For the next page, add the limit while the response's <code>more</code> is true.",
+    "type" : "Number"
+  }, {
+    "id" : "pagerDutyCredential",
+    "label" : "PagerDuty credential",
+    "description" : "Choose a reusable PagerDuty credential, or enter an API key below.",
+    "optional" : false,
+    "group" : "authentication",
+    "binding" : {
+      "name" : "pagerDutyCredential",
+      "type" : "zeebe:input"
+    },
+    "type" : "Configuration",
+    "configurationTemplate" : "io.camunda.connectors:pagerduty-api-key:1"
+  }, {
+    "id" : "pagerDutyAuthentication.apiKey",
+    "label" : "API key",
+    "optional" : false,
+    "constraints" : {
+      "notEmpty" : true
+    },
+    "feel" : "optional",
+    "group" : "authentication",
+    "binding" : {
+      "name" : "pagerDutyAuthentication.apiKey",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "pagerDutyCredential",
+      "isEmpty" : true,
+      "type" : "simple"
+    },
+    "tooltip" : "A PagerDuty REST API key: a <a href='https://support.pagerduty.com/main/docs/api-access-keys' target='_blank'>general access key or a user token</a>. Enter the key only: the connector adds the <code>Token token=</code> prefix that PagerDuty expects. To use a secret that holds the key, enter <code>=camunda.secrets.NAME</code>.",
+    "type" : "String",
+    "secret" : true
+  }, {
+    "id" : "pagerDutyAuthentication.region",
+    "label" : "Service region",
+    "optional" : false,
+    "value" : "US",
+    "group" : "authentication",
+    "binding" : {
+      "name" : "pagerDutyAuthentication.region",
+      "type" : "zeebe:input"
+    },
+    "condition" : {
+      "property" : "pagerDutyCredential",
+      "isEmpty" : true,
+      "type" : "simple"
+    },
+    "tooltip" : "Where the PagerDuty account is hosted. Use EU only for accounts in the EU service region, which sign in on a .eu.pagerduty.com address.",
+    "type" : "Dropdown",
+    "choices" : [ {
+      "name" : "US",
+      "value" : "US"
+    }, {
+      "name" : "EU",
+      "value" : "EU"
+    } ]
+  }, {
+    "id" : "version",
+    "label" : "Version",
+    "description" : "Version of the element template",
+    "value" : "1",
+    "group" : "connector",
+    "binding" : {
+      "key" : "elementTemplateVersion",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "Hidden"
+  }, {
+    "id" : "id",
+    "label" : "ID",
+    "description" : "ID of the element template",
+    "value" : "io.camunda.connectors.PagerDuty.v1",
+    "group" : "connector",
+    "binding" : {
+      "key" : "elementTemplateId",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "Hidden"
+  }, {
+    "id" : "resultVariable",
+    "label" : "Result variable",
+    "description" : "Name of variable to store the response in. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-variable\" target=\"_blank\">documentation</a>.",
+    "group" : "output",
+    "binding" : {
+      "key" : "resultVariable",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "String"
+  }, {
+    "id" : "resultExpression",
+    "label" : "Result expression",
+    "description" : "Expression to map the response into process variables. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-expression\" target=\"_blank\">documentation</a>.",
+    "feel" : "required",
+    "group" : "output",
+    "binding" : {
+      "key" : "resultExpression",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "Text"
+  }, {
+    "id" : "errorExpression",
+    "label" : "Error expression",
+    "description" : "Expression to handle errors. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/\" target=\"_blank\">documentation</a>.",
+    "feel" : "required",
+    "group" : "error",
+    "binding" : {
+      "key" : "errorExpression",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "Text"
+  }, {
+    "id" : "retryCount",
+    "label" : "Retries",
+    "description" : "Number of retries",
+    "value" : "3",
+    "feel" : "optional",
+    "group" : "retries",
+    "binding" : {
+      "property" : "retries",
+      "type" : "zeebe:taskDefinition"
+    },
+    "type" : "String"
+  }, {
+    "id" : "retryBackoff",
+    "label" : "Retry backoff",
+    "description" : "ISO-8601 duration to wait between retries",
+    "value" : "PT30S",
+    "group" : "retries",
+    "binding" : {
+      "key" : "retryBackoff",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "String"
+  }, {
+    "id" : "jobTimeout",
+    "label" : "Job timeout",
+    "description" : "ISO-8601 duration after which Zeebe considers this job timed out if not yet completed. Leave empty to use the default timeout",
+    "optional" : true,
+    "group" : "retries",
+    "binding" : {
+      "key" : "jobTimeout",
+      "type" : "zeebe:taskHeader"
+    },
+    "type" : "String"
+  } ],
+  "steps" : [ {
+    "name" : "Create incident",
+    "description" : "Open a PagerDuty incident on a service",
+    "keywords" : [ "create incident", "open incident", "trigger", "page", "alert", "outage" ],
+    "presetId" : "type_createIncident"
+  }, {
+    "name" : "Get incident",
+    "description" : "Read a PagerDuty incident, for example to branch on its status",
+    "keywords" : [ "get incident", "incident status", "read incident" ],
+    "presetId" : "type_getIncident"
+  }, {
+    "name" : "List incidents",
+    "description" : "Find PagerDuty incidents by status, service or team",
+    "keywords" : [ "list incidents", "find incidents", "open incidents", "search" ],
+    "presetId" : "type_listIncidents"
+  }, {
+    "name" : "Update incident",
+    "description" : "Acknowledge, resolve or reassign a PagerDuty incident",
+    "keywords" : [ "acknowledge", "resolve", "reassign", "escalate", "update incident" ],
+    "presetId" : "type_updateIncident"
+  }, {
+    "name" : "Add incident note",
+    "description" : "Log a process step on a PagerDuty incident's timeline",
+    "keywords" : [ "note", "log", "timeline", "comment" ],
+    "presetId" : "type_addIncidentNote"
+  }, {
+    "name" : "Post status update",
+    "description" : "Tell the stakeholders of a PagerDuty incident about progress",
+    "keywords" : [ "status update", "stakeholders", "notify", "communication" ],
+    "presetId" : "type_postStatusUpdate"
+  }, {
+    "name" : "Request responders",
+    "description" : "Ask more users or escalation policies to join a PagerDuty incident",
+    "keywords" : [ "responders", "add responders", "page", "escalate", "help" ],
+    "presetId" : "type_requestResponders"
+  }, {
+    "name" : "List on-calls",
+    "description" : "Find who is on call for a PagerDuty schedule or escalation policy",
+    "keywords" : [ "on-call", "on call", "who is on call", "schedule", "rota" ],
+    "presetId" : "type_listOnCalls"
+  } ],
+  "presets" : [ {
+    "id" : "type_createIncident",
+    "properties" : {
+      "operation.type" : "createIncident"
+    }
+  }, {
+    "id" : "type_getIncident",
+    "properties" : {
+      "operation.type" : "getIncident"
+    }
+  }, {
+    "id" : "type_listIncidents",
+    "properties" : {
+      "operation.type" : "listIncidents"
+    }
+  }, {
+    "id" : "type_updateIncident",
+    "properties" : {
+      "operation.type" : "updateIncident"
+    }
+  }, {
+    "id" : "type_addIncidentNote",
+    "properties" : {
+      "operation.type" : "addIncidentNote"
+    }
+  }, {
+    "id" : "type_postStatusUpdate",
+    "properties" : {
+      "operation.type" : "postStatusUpdate"
+    }
+  }, {
+    "id" : "type_requestResponders",
+    "properties" : {
+      "operation.type" : "requestResponders"
+    }
+  }, {
+    "id" : "type_listOnCalls",
+    "properties" : {
+      "operation.type" : "listOnCalls"
+    }
+  } ],
+  "configurationTemplates" : [ {
+    "id" : "io.camunda.connectors:pagerduty-api-key:1",
+    "kind" : "CREDENTIAL",
+    "version" : 1,
+    "name" : "PagerDuty API Key",
+    "properties" : [ {
+      "id" : "apiKey",
+      "label" : "API key",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "group" : "authentication",
+      "binding" : {
+        "name" : "apiKey",
+        "type" : "property"
+      },
+      "tooltip" : "A PagerDuty REST API key: a <a href='https://support.pagerduty.com/main/docs/api-access-keys' target='_blank'>general access key or a user token</a>. Enter the key only: the connector adds the <code>Token token=</code> prefix that PagerDuty expects. To use a secret that holds the key, enter <code>camunda.secrets.NAME</code>.",
+      "type" : "String",
+      "secret" : true
+    }, {
+      "id" : "region",
+      "label" : "Service region",
+      "value" : "US",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "region",
+        "type" : "property"
+      },
+      "tooltip" : "Where the PagerDuty account is hosted. Use EU only for accounts in the EU service region, which sign in on a .eu.pagerduty.com address.",
+      "type" : "Dropdown",
+      "choices" : [ {
+        "name" : "US",
+        "value" : "US"
+      }, {
+        "name" : "EU",
+        "value" : "EU"
+      } ]
+    } ]
+  } ],
+  "icon" : {
+    "contents" : "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDI0IDI0Ij48cGF0aCBmaWxsPSIjMDZBQzM4IiBkPSJNMTYuOTY1IDEuMThDMTUuMDg1LjE2NCAxMy43NjkgMCAxMC42ODMgMEgzLjczdjE0LjU1aDYuOTI2YzIuNzQzIDAgNC44LS4xNjQgNi42MS0xLjM3IDEuOTc1LTEuMzAzIDMuMDA0LTMuNDg0IDMuMDA0LTYuMDA3IDAtMi43MTYtMS4yNjItNC44OTYtMy4zMDUtNS45OTR6bS01LjUgMTAuMzI2aC00LjIxVjMuMTEzbDMuOTc3LS4wMjdjMy42Mi0uMDI4IDUuNDMgMS4yMzQgNS40MyA0LjEyOCAwIDMuMTEzLTIuMjQ4IDQuMjkyLTUuMTk3IDQuMjkyek0zLjczIDE3LjYxaDMuNTI1VjI0SDMuNzNaIi8+PC9zdmc+Cg=="
+  }
+}

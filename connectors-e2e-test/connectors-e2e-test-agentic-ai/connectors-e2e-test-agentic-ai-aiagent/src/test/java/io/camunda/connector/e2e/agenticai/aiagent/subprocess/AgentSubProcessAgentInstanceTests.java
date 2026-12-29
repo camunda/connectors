@@ -16,6 +16,7 @@
  */
 package io.camunda.connector.e2e.agenticai.aiagent.subprocess;
 
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.COMPLEX_TOOL_ARGUMENTS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -242,7 +243,7 @@ class AgentSubProcessAgentInstanceTests extends BaseAgentSubProcessTest {
             10,
             20,
             ToolCall.of("fast-001", "SuperfluxProduct", "{\"a\": 5, \"b\": 3}"),
-            ToolCall.of("slow-001", SLOW_TOOL_ID, "{}")),
+            ToolCall.of("slow-001", SLOW_TOOL_ID, COMPLEX_TOOL_ARGUMENTS)),
         Turn.text("Done.", 15, 25));
 
     enqueueUserFeedback(userSatisfiedFeedback());
@@ -311,7 +312,7 @@ class AgentSubProcessAgentInstanceTests extends BaseAgentSubProcessTest {
             10,
             20,
             ToolCall.of("fast-002", "SuperfluxProduct", "{\"a\": 5, \"b\": 3}"),
-            ToolCall.of("slow-002", SLOW_TOOL_ID, "{}")),
+            ToolCall.of("slow-002", SLOW_TOOL_ID, COMPLEX_TOOL_ARGUMENTS)),
         Turn.text("Done.", 15, 25));
 
     enqueueUserFeedback(userSatisfiedFeedback());

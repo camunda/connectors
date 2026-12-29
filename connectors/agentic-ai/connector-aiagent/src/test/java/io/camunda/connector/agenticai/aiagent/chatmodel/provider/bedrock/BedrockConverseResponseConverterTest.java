@@ -23,6 +23,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.util.AssistantMessageMetadata;
 import io.camunda.connector.api.error.ConnectorException;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.document.Document;
 import software.amazon.awssdk.services.bedrockruntime.model.CachePointBlock;
@@ -210,6 +212,119 @@ class BedrockConverseResponseConverterTest {
         converter.toResult(response, EXECUTION_TIME).assistantMessage().toolCalls();
 
     assertThat(toolCalls).containsExactly(new ToolCall("tooluse_now", "now", Map.of(), null));
+  }
+
+  @Test
+  void rejectsAToolUseWhoseInputIsTextThatIsNotValidJson() {
+    final var response =
+        response(
+            List.of(
+                ContentBlock.fromToolUse(
+                    ToolUseBlock.builder()
+                        .toolUseId("tooluse_1")
+                        .name("get_weather")
+                        .input(Document.fromString("{\"city\":"))
+                        .build())),
+            StopReason.TOOL_USE,
+            usage(1, 1));
+
+    final var toolCalls =
+        converter.toResult(response, EXECUTION_TIME).assistantMessage().toolCalls();
+
+    assertThat(toolCalls)
+        .singleElement()
+        .satisfies(call -> {
+          assertThat(call.id()).isEqualTo("tooluse_1");
+          assertThat(call.arguments()).isEmpty();
+          assertThat(call.metadata()).isNullOrEmpty();
+          assertThat(call.rejection())
+              .startsWith(
+                  "The arguments of this call were not a JSON object and were discarded. The"
+                      + " tool did not run. You sent: {\"city\": (parser: ");
+        });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"[1]", "[{\"a\":1}]", "42", "true", "\"Berlin\"", "{\"a\":1}junk"})
+  void rejectsAToolUseWhoseInputIsTextThatIsNotOneJsonObject(String input) {
+    final var toolCalls = toolCallsOfToolUseInput(Document.fromString(input));
+
+    assertThat(toolCalls)
+        .singleElement()
+        .satisfies(call -> {
+          assertThat(call.arguments()).isEmpty();
+          assertThat(call.rejection()).contains("You sent: " + input + " (parser: ");
+        });
+  }
+
+  @Test
+  void readsAToolUseWhoseInputIsTextWithOneJsonObject() {
+    final var toolCalls =
+        toolCallsOfToolUseInput(Document.fromString("{\"city\":\"Berlin\",\"days\":3}"));
+
+    assertThat(toolCalls)
+        .containsExactly(
+            new ToolCall(
+                "tooluse_1",
+                "get_weather",
+                Map.of("city", "Berlin", "days", new BigDecimal("3")),
+                Map.of()));
+  }
+
+  @Test
+  void givesTheSameArgumentsForInputTextAndForTheSameInputAsDocumentTree() {
+    final var text =
+        "{\"a\":0.12345678901234567890123,\"i\":3,\"d\":2.50,\"nested\":{\"list\":[1,2.5,\"x\"]}}";
+    final var tree =
+        Document.mapBuilder()
+            .putNumber("a", new BigDecimal("0.12345678901234567890123"))
+            .putNumber("i", 3)
+            .putNumber("d", new BigDecimal("2.50"))
+            .putDocument(
+                "nested",
+                Document.mapBuilder()
+                    .putDocument(
+                        "list",
+                        Document.fromList(
+                            List.of(
+                                Document.fromNumber(1),
+                                Document.fromNumber(new BigDecimal("2.5")),
+                                Document.fromString("x"))))
+                    .build())
+            .build();
+
+    final var fromText = toolCallsOfToolUseInput(Document.fromString(text));
+    final var fromTree = toolCallsOfToolUseInput(tree);
+
+    assertThat(fromText)
+        .singleElement()
+        .extracting(ToolCall::arguments)
+        .isEqualTo(fromTree.getFirst().arguments());
+    assertThat(fromText.getFirst().arguments())
+        .containsEntry("a", new BigDecimal("0.12345678901234567890123"));
+  }
+
+  @Test
+  void dropsEmptyKeyFromToolUseArgumentsThatAreText() {
+    final var toolCalls = toolCallsOfToolUseInput(Document.fromString("{\"\": {}}"));
+
+    assertThat(toolCalls)
+        .containsExactly(new ToolCall("tooluse_1", "get_weather", Map.of(), Map.of()));
+  }
+
+  private List<ToolCall> toolCallsOfToolUseInput(Document input) {
+    final var response =
+        response(
+            List.of(
+                ContentBlock.fromToolUse(
+                    ToolUseBlock.builder()
+                        .toolUseId("tooluse_1")
+                        .name("get_weather")
+                        .input(input)
+                        .build())),
+            StopReason.TOOL_USE,
+            usage(1, 1));
+    return converter.toResult(response, EXECUTION_TIME).assistantMessage().toolCalls();
   }
 
   @Test

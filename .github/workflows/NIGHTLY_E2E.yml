@@ -57,4 +57,20 @@ jobs:
     uses: ./.github/workflows/E2E_BRANCH_RUN.yml
     with:
       branch: ${{ matrix.branch }}
+      retry-on-runner-shutdown: true
+    secrets: inherit
+
+  # Re-run E2E jobs killed by a preempted gcp-*-default runner. The notify job in
+  # E2E_BRANCH_RUN.yml stays quiet while this retry is coming (retry-on-runner-shutdown).
+  rerun-on-runner-shutdown:
+    needs: run-e2e-tests
+    if: failure() && fromJSON(github.run_attempt) < 3
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      pull-requests: read
+    uses: ./.github/workflows/RERUN_ON_RUNNER_SHUTDOWN.yml
+    with:
+      alert-on-dispatch-failure: ${{ github.event_name != 'pull_request' }}
     secrets: inherit

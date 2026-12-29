@@ -212,16 +212,13 @@ public class GeminiContentResponseConverter {
   }
 
   /**
-   * Gemini's Developer API leaves {@code FunctionCall.id} unset (it is populated on other surfaces,
-   * e.g. Vertex AI), while the domain {@link ToolCall} requires an id: the agent loop correlates
-   * each {@code ToolCallResult} back to its originating call by id, and {@code
-   * GeminiContentRequestConverter} echoes that id on every replayed turn of the conversation.
+   * Returns {@code FunctionCall.id} when set, otherwise a random UUID. Gemini's Developer API
+   * leaves {@code FunctionCall.id} unset (it is populated on other surfaces, e.g. Vertex AI), while
+   * the domain {@link ToolCall} requires an id.
    *
-   * <p>A random UUID is therefore synthesized rather than a value derived from the function name
-   * and part index: a derived id would be unique within the response but would repeat across turns,
-   * putting duplicate {@code functionCall}/{@code functionResponse} ids into a single replayed
-   * request. This matches what langchain4j's own {@code google-genai} integration does against the
-   * same SDK, and what {@code ToolCallConverterImpl} does for a blank framework-provided id.
+   * <p>A random UUID is synthesized rather than a value derived from the function name and part
+   * index: a derived id would be unique within the response but would repeat across turns, putting
+   * duplicate {@code functionCall}/{@code functionResponse} ids into a single replayed request.
    */
   private String toolCallId(FunctionCall functionCall) {
     return functionCall.id().orElseGet(() -> UUID.randomUUID().toString());
@@ -246,8 +243,7 @@ public class GeminiContentResponseConverter {
   /**
    * Maps a single non-tool-call {@link Part} to its domain {@link Content}, or returns {@code null}
    * for a part that carries nothing worth keeping (blank text and no other field) — {@link
-   * TextContent} rejects blank text, and the stream assembler can pass an empty-text part straight
-   * through from real SSE traffic.
+   * TextContent} rejects blank text, and a streamed response can carry an empty-text part.
    */
   private @Nullable Content toContent(Part part) {
     if (part.thought().orElse(false)) {
@@ -271,7 +267,10 @@ public class GeminiContentResponseConverter {
     return withoutText.isEmpty() ? null : new ProviderContent(GOOGLE_GEMINI_ID, raw, null);
   }
 
-  /** Preserves the raw part for durable history while lifting readable thinking text. */
+  /**
+   * Keeps the raw part as payload. Non-blank thinking text moves from the payload to {@link
+   * ReasoningContent#text()}.
+   */
   private ReasoningContent toReasoningContent(Part part) {
     final Map<String, Object> raw = new LinkedHashMap<>(rawPart(part));
 
@@ -285,8 +284,7 @@ public class GeminiContentResponseConverter {
 
   /**
    * The base64-encoded {@code thoughtSignature} as {@link Content#metadata()}, flat under {@link
-   * GeminiContentConverter#THOUGHT_SIGNATURE_METADATA_KEY} — the shape {@link
-   * GeminiContentConverter#toParts(List)} reads back on replay.
+   * GeminiContentConverter#THOUGHT_SIGNATURE_METADATA_KEY}.
    */
   private @Nullable Map<String, Object> thoughtSignatureMetadata(Part part) {
     return part.thoughtSignature()
@@ -299,9 +297,7 @@ public class GeminiContentResponseConverter {
    * Serializes a {@link Part} through the Gemini SDK's own {@link JsonSerializable#objectMapper()}
    * rather than an injected {@code ObjectMapper} — {@link Part}'s AutoValue fields are all {@code
    * Optional<...>}, which needs the SDK's {@code Jdk8Module} registration to (de)serialize as bare
-   * values. This is the exact mapper {@code GeminiContentConverter} converts the payload back with,
-   * and mirrors {@code AnthropicMessageResponseConverter} using the Anthropic SDK's mapper for the
-   * equivalent lossless round trip.
+   * values.
    */
   private Map<String, Object> rawPart(Part part) {
     return JsonSerializable.objectMapper()

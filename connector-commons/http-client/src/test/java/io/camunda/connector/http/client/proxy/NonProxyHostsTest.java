@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
 import uk.org.webcompere.systemstubs.jupiter.SystemStub;
@@ -117,7 +118,8 @@ public class NonProxyHostsTest {
     System.setProperty("http.nonProxyHosts", "localhost|*.example.com");
     assertThat(NonProxyHosts.getNonProxyHostRegexPatterns())
         .containsExactly(
-            Pattern.quote("localhost")
+            "(?i)"
+                + Pattern.quote("localhost")
                 + "|"
                 + Pattern.quote("")
                 + ".*"
@@ -130,7 +132,23 @@ public class NonProxyHostsTest {
     environmentVariables.set("CONNECTOR_HTTP_NON_PROXY_HOSTS", "*.example.com");
     assertThat(NonProxyHosts.getNonProxyHostRegexPatterns())
         .containsExactlyInAnyOrder(
-            Pattern.quote("localhost"), Pattern.quote("") + ".*" + Pattern.quote(".example.com"));
+            "(?i)" + Pattern.quote("localhost"),
+            "(?i)" + Pattern.quote("") + ".*" + Pattern.quote(".example.com"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "Mock-LLM, mock-llm, true",
+    "mock-llm, MOCK-llm, true",
+    "*.Example.com, api.example.COM, true",
+    "Mock-LLM, other-llm, false"
+  })
+  void shouldMatchRegexPatternsIgnoringCase(
+      String nonProxyHosts, String hostname, boolean expectedMatch) {
+    System.setProperty("http.nonProxyHosts", nonProxyHosts);
+    assertThat(NonProxyHosts.getNonProxyHostRegexPatterns())
+        .singleElement()
+        .satisfies(regex -> assertThat(hostname.matches(regex)).isEqualTo(expectedMatch));
   }
 
   @Test

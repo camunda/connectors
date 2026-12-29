@@ -40,7 +40,7 @@ public final class ContentTreeDocumentWalker {
 
     final var documents = new ArrayList<Document>();
     collectDocuments(content, documents);
-    return documents;
+    return List.copyOf(documents);
   }
 
   private static void collectDocuments(Object node, List<Document> documents) {

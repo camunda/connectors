@@ -40,8 +40,8 @@ public interface AgentConversationTurnInputComposer {
    * user prompt, followed by the event messages.
    *
    * <p>The changes of the agent the input asks for are not in the agent context of {@code ready}:
-   * the caller adds the documents of the input to the agent context it persists ({@link
-   * TurnInput#agentContextWithDocuments}).
+   * {@link TurnInput#agentContextWithDocuments} adds the documents of the input to an agent
+   * context.
    *
    * @throws IllegalStateException if a call of the batch has no result
    * @throws IllegalArgumentException if an effect of a result names a document that is neither

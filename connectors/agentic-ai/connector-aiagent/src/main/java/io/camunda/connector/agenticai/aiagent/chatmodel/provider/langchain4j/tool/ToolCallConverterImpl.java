@@ -8,12 +8,12 @@ package io.camunda.connector.agenticai.aiagent.chatmodel.provider.langchain4j.to
 
 import static dev.langchain4j.data.message.ToolExecutionResultMessage.toolExecutionResultMessage;
 import static io.camunda.connector.agenticai.common.json.JacksonExceptionMessageExtractor.humanReadableJsonProcessingExceptionMessage;
-import static io.camunda.connector.agenticai.common.json.ObjectMapperConstants.STRING_OBJECT_MAP_TYPE_REFERENCE;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.ToolCallArguments;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
@@ -25,7 +25,6 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -58,28 +57,12 @@ public class ToolCallConverterImpl implements ToolCallConverter {
 
   @Override
   public ToolCall asToolCall(ToolExecutionRequest toolExecutionRequest) {
-    return asToolCall(
+    return ToolCallArguments.toolCall(
         Optional.ofNullable(toolExecutionRequest.id())
             .filter(StringUtils::isNotBlank)
             .orElse(UUID.randomUUID().toString()),
         toolExecutionRequest.name(),
-        toolExecutionRequest.arguments());
-  }
-
-  private ToolCall asToolCall(String id, String name, String inputJson) {
-    try {
-      Map<String, Object> arguments =
-          objectMapper.readValue(inputJson, STRING_OBJECT_MAP_TYPE_REFERENCE);
-      return new ToolCall(id, name, arguments);
-    } catch (JsonProcessingException e) {
-      throw new ConnectorException(
-          "Failed to deserialize tool call results for tool '%s': %s"
-              .formatted(name, humanReadableJsonProcessingExceptionMessage(e)));
-    } catch (Exception e) {
-      throw new ConnectorException(
-          "Failed to deserialize tool call results for tool '%s': %s"
-              .formatted(name, e.getMessage()));
-    }
+        Optional.ofNullable(toolExecutionRequest.arguments()).orElse("{}"));
   }
 
   /**

@@ -110,8 +110,10 @@ public class AgenticAiConnectorsAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   public ToolCallAdmission aiAgentToolCallAdmission(
+      AgenticAiConnectorsConfigurationProperties configuration,
       DocumentParameterResolver documentParameterResolver) {
-    return new ToolCallAdmission(documentParameterResolver);
+    return new ToolCallAdmission(
+        documentParameterResolver, configuration.aiagent().toolArgumentValidation().enabled());
   }
 
   @Bean

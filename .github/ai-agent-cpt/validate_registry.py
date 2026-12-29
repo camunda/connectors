@@ -123,6 +123,10 @@ def validate(registry, rows):
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", row_id):
             fail(f"{row_id}: id must contain only lowercase letters, digits, and hyphens")
         ids.add(row_id)
+        if "skipReason" in row and (
+            not isinstance(row["skipReason"], str) or not row["skipReason"].strip()
+        ):
+            fail(f"{row_id}: skipReason must be a non-empty string")
         if not row["name"]:
             fail(f"{row_id}: name must be non-empty")
         if row.get("providerGroup") not in KNOWN_PROVIDER_GROUPS:
@@ -166,7 +170,7 @@ def render_ci_matrix(rows):
             "credential-profiles": row["credentialProfiles"],
         }
         for row in rows
-        if row.get("ci")
+        if row.get("ci") and not row.get("skipReason")
     ]
 
 
