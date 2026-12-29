@@ -76,6 +76,7 @@ Setup for out-of-the-box testing: ✅ done, ⏳ blocked, 💳 waiting for billin
 | aws-bedrock-agentcore-long-term-memory | Owned by Agentic AI team, not set up |
 | aws-bedrock-codeinterpreter | Owned by Agentic AI team, not set up |
 | aws-bedrock-knowledgebase | Owned by Agentic AI team, not set up |
+| aws-context | Owned by Agentic AI team, not set up. Needs an AWS Context agent context and `context:*` IAM permissions |
 | connector-aiagent | Owned by Agentic AI team, not set up |
 | connector-mcp | Owned by Agentic AI team, not set up |
 | connector-a2a | Owned by Agentic AI team, not set up |

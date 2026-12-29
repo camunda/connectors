@@ -71,9 +71,9 @@ public record GoogleVertexAiProviderConfiguration(
       @Valid @NotNull GoogleVertexAiProviderConfiguration.GoogleVertexAiModel model) {
 
     /**
-     * The four-argument constructor predates {@code endpoint} and {@code timeouts} being added to
-     * this record. Existing callers compiled against it must keep working, so it must remain as a
-     * delegating overload rather than disappearing when new components are added.
+     * Creates a connection without an {@code endpoint} and without {@code timeouts}. Keep this
+     * constructor for binary compatibility with the record before {@code endpoint} and {@code
+     * timeouts} existed.
      */
     public GoogleVertexAiConnection(
         String projectId,

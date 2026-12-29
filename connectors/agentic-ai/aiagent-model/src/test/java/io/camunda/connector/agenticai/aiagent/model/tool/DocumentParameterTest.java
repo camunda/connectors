@@ -163,6 +163,33 @@ class DocumentParameterTest {
   }
 
   @Test
+  void replaceDocumentSchemasReplacesTheSchemaOfEachDocumentParameterAndKeepsTheRest() {
+    final var replacement = Map.<String, Object>of("not", Map.of("type", "null"));
+    final var schema =
+        object(
+            "doc", withDescription(doc(), "A doc"),
+            "docs", Map.of("type", "array", "items", doc()),
+            "req", object("file", doc(), "note", string()),
+            "text", string());
+
+    assertThat(DocumentParameter.replaceDocumentSchemas(schema, replacement))
+        .isEqualTo(
+            object(
+                "doc", replacement,
+                "docs", Map.of("type", "array", "items", replacement),
+                "req", object("file", replacement, "note", string()),
+                "text", string()));
+  }
+
+  @Test
+  void replaceDocumentSchemasChangesNothingWithoutADocumentParameter() {
+    final var schema = object("text", string(), "rows", Map.of("type", "array", "items", string()));
+
+    assertThat(DocumentParameter.replaceDocumentSchemas(schema, Map.of("not", Map.of())))
+        .isEqualTo(schema);
+  }
+
+  @Test
   void fromDocumentTypeMapsTheDocumentTypeOfParametersItemsAndPropertiesToTheDocumentSchema() {
     final var inputSchema =
         object(

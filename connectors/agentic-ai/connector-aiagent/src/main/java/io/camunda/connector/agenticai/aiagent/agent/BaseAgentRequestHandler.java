@@ -536,8 +536,8 @@ public abstract class BaseAgentRequestHandler<
 
   /**
    * Surfaces the stop reason and any text the provider had already produced before the rejection as
-   * a nested {@code rejection} error variable, so a BPMN error boundary event can inspect what the
-   * model was doing when it was cut off. Empty when the provider rejected the request before
+   * a nested {@code rejection} error variable, so that a BPMN error boundary event can read what
+   * the model was doing when it was cut off. Empty when the provider rejected the request before
    * producing any partial result at all.
    */
   private static Map<String, Object> rejectionErrorVariables(ChatModelRejectedException e) {

@@ -40,7 +40,8 @@ public final class ProxyUtil {
     return proxyOptions;
   }
 
-  public static Optional<HttpClient> createAzureTokenHttpClient(ProxyConfiguration proxyConfig) {
+  /** Azure credential policies require HTTPS, so only the HTTPS proxy applies. */
+  public static Optional<HttpClient> createAzureHttpClient(ProxyConfiguration proxyConfig) {
     return proxyConfig
         .getProxyDetails(ProxyConfiguration.SCHEME_HTTPS)
         .map(ProxyUtil::toAzureProxyOptions)

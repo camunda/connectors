@@ -274,33 +274,6 @@ class AgentContextTest {
   }
 
   @Test
-  void anAgentInstanceWithTheDocumentsFeatureTracksItsDocuments() {
-    assertThat(
-            AgentContext.empty().withFeatures(List.of(AgentFeatures.DOCUMENTS)).tracksDocuments())
-        .isTrue();
-    assertThat(
-            AgentContext.empty()
-                .withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON)
-                .tracksDocuments())
-        .isTrue();
-    assertThat(AgentContext.empty().tracksDocuments()).isFalse();
-    assertThat(
-            AgentContext.empty()
-                .withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS))
-                .tracksDocuments())
-        .isFalse();
-  }
-
-  @Test
-  void whetherTheAgentInstanceTracksItsDocumentsIsNotPersisted() throws JsonProcessingException {
-    final var serialized =
-        objectMapper.writeValueAsString(
-            AgentContext.builder().features(List.of(AgentFeatures.DOCUMENTS)).build());
-
-    assertThat(serialized).doesNotContain("tracksDocuments");
-  }
-
-  @Test
   void responseDocumentsDefaultToEmptyAndAreOmittedFromJsonWhenEmpty()
       throws JsonProcessingException {
     final var context = AgentContext.empty();

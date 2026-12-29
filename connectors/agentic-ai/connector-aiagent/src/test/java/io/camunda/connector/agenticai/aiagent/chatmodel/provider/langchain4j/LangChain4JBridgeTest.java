@@ -138,7 +138,12 @@ class LangChain4JBridgeTest {
     assertThat(result.assistantMessage().content())
         .containsExactly(TextContent.textContent("It is noon."));
     assertThat(result.assistantMessage().toolCalls())
-        .containsExactly(new ToolCall("call-1", "GetTime", Map.of("zone", "UTC")));
+        .containsExactly(
+            ToolCall.builder()
+                .id("call-1")
+                .name("GetTime")
+                .arguments(Map.of("zone", "UTC"))
+                .build());
     assertThat(result.metrics())
         .usingRecursiveComparison()
         .ignoringFields("executionTime")

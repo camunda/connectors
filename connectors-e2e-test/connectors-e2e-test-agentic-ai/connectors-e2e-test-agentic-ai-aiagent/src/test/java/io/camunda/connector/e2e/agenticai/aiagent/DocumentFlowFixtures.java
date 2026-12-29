@@ -72,6 +72,13 @@ public final class DocumentFlowFixtures {
   public static final String SUPERFLUX_CALL_ID = "call_superflux";
   public static final String SUPERFLUX_RESULT = "24";
   public static final String COMPLEX_TOOL = "A_Complex_Tool";
+
+  /** Arguments for the required parameters of the complex tool. */
+  public static final String COMPLEX_TOOL_ARGUMENTS =
+      "{\"aSimpleValue\": \"value\", \"anEnumValue\": \"A\", \"anArrayValue\": [\"foo\"],"
+          + " \"urlPath\": \"path\", \"firstValue\": \"first\", \"secondValue\": 2,"
+          + " \"thirdValue\": \"third\"}";
+
   public static final String COMPLEX_TOOL_CALL_ID = "call_complex";
   public static final String FINAL_TEXT = "I uploaded the document and return it.";
 
@@ -267,7 +274,7 @@ public final class DocumentFlowFixtures {
             RETURN_CALL_ID,
             "c8__return_document",
             RETURN_ARGUMENTS.formatted(handle(documentId(0)))),
-        ToolCall.of(COMPLEX_TOOL_CALL_ID, COMPLEX_TOOL, "{}"));
+        ToolCall.of(COMPLEX_TOOL_CALL_ID, COMPLEX_TOOL, COMPLEX_TOOL_ARGUMENTS));
   }
 
   /**

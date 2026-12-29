@@ -32,6 +32,7 @@
     <module>aws-bedrock-codeinterpreter</module>
     <module>aws-bedrock-agentcore-runtime</module>
     <module>aws-bedrock-knowledgebase</module>
+    <module>aws-context</module>
   </modules>
 
   <properties>

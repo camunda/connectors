@@ -276,6 +276,20 @@ public record DocumentParameter(List<Step> path) {
   }
 
   /**
+   * The input schema of a tool with the schema of each document parameter replaced by {@code
+   * replacement}. The other entries keep their order and values.
+   */
+  public static Map<String, Object> replaceDocumentSchemas(
+      Map<String, Object> inputSchema, Map<String, Object> replacement) {
+    return mapChildren(
+        inputSchema,
+        (step, child) ->
+            AgentDocumentHandle.isSchema(child)
+                ? replacement
+                : replaceDocumentSchemas(child, replacement));
+  }
+
+  /**
    * Returns a copy of the schema node in which every child schema where a document parameter can
    * sit is replaced by what the mapper returns for it, given the step to the child. These are the
    * schemas of the object properties and, for a node without properties, the {@code items} schema.

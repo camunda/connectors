@@ -10,10 +10,10 @@ on every completion. Authoritative definition:
 **Features.** `AgentContext.features` is the set of features (an insertion-ordered JSON array of strings, omitted
 when empty) the agent instance was created with. A new agent instance gets the
 features of its execution when its context is created at its first job (`AgentInitializerImpl`, both flavors,
-`AgentExecutionContext.newInstanceFeatures()`). The v2 connectors give `runtimeTools`, and `documents` when the element has *Use document references* selected (`data.documents.references`). The
+`AgentExecutionContext.newInstanceFeatures()`). The v2 connectors give `runtimeTools`, and `documents` when the element has `data.documents.references` set to `true`, which the v2 templates do in a hidden property. The
 deprecated v1 connectors give no feature. The features are `runtimeTools` (`AgentFeatures.RUNTIME_TOOLS`, the runtime tool
 facility) and `documents` (`AgentFeatures.DOCUMENTS`, the agent documents); a feature is read with
-`AgentContext.supports(String)`, and whether the instance tracks its documents with `AgentContext.tracksDocuments()`.
+`AgentContext.supports(String)`, and `supports(AgentFeatures.DOCUMENTS)` tells whether the instance tracks its documents.
 A context that exists without `features` belongs to an instance created before the features, or by a v1 connector, and
 never gets features added later, so its behavior stays as it was created. The reasons are in [ADR 016](../../docs/adr/016-runtime-tools.md)
 and [ADR 018](../../docs/adr/018-document-flow.md); in short, an instance without
@@ -64,8 +64,8 @@ of a document is an `AgentDocumentId` (`aiagent.model.document`, persisted as a 
 connector runtime rejects (see the schema versions under
 [ToolCallResultContent](#toolcallresultcontent-persisted-tool-call-result-content)).
 
-**Document handling.** `AgentContext.tracksDocuments()` tells whether the agent instance tracks its documents. It
-is derived from the `documents` feature and not persisted. The request handler resolves the `DocumentHandling` of the
+**Document handling.** The `documents` feature (`AgentContext.supports(AgentFeatures.DOCUMENTS)`) tells whether the
+agent instance tracks its documents. The request handler resolves the `DocumentHandling` of the
 instance once per job (`DocumentHandlingResolver.resolve` in `connector-aiagent`). The handling checks the tools offered
 in the job: an instance that does not track its documents takes no document, so the job fails for an offered tool with
 a document parameter. The composer, the local tool call executor, the input of the tool call results, the expansion
@@ -120,10 +120,14 @@ and does not set it on the result of a process tool or of a cancelled call. A pr
 `toolCallError: true` is flagged too. `ToolCallResultContent.from` and `ToolCallResult#withMissingValuesFrom` carry the
 flag. It is stored as the top-level key `toolCallError` of the result, written only when it is `true`, so the
 in-process, Camunda document and AWS AgentCore stores keep it, and an older result without it reads as not flagged.
-Values that Jackson reads as a boolean, such as the strings `"true"` and `"false"` or an integer, count, and `null`
-reads as not flagged. Other values, such as an object, a decimal number or the string `"boom"`, fail the load of the
-result. See
-[ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md).
+A JSON boolean, an integer (`true` when not zero) and the strings `true` and `false` (in lower, title or upper case,
+after trimming) read as a flag, and `null` reads as not flagged. Any other value, such as an object, a decimal
+number or the string `"boom"`, is dropped, and a debug log names the id and name of the result. A built result
+reads a `toolCallError` entry of its `properties` the same way, so no result has a `toolCallError` entry in
+`properties`. The in-process, Camunda document and AWS AgentCore stores never flag a tool call result that 8.10 stored: they drop
+its `toolCallError` on read (see the schema versions below). A custom `ConversationStore` has no schema version and
+reads a stored value that reads as a flag as a flag. See [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md) and
+[ADR 026](../../docs/adr/026-drop-tool-call-error-values-that-are-no-flag.md).
 
 The sealed `Content` model gained two additive members alongside the existing `TextContent` /
 `DocumentContent` / `ObjectContent`:
@@ -178,9 +182,10 @@ it, since those blocks share the same `type` discriminators. The write path alwa
 current shape, so a conversation touched again after upgrading is migrated forward on its next write.
 
 Version 2 adds `AgentContext.features`, `AgentContext.documents` and `AgentContext.responseDocuments`, and the `kind`
-and `rejection` of a `ToolCall`. A version 1 root loads
-unchanged, because each of them binds to its empty value when it is missing. Every root migrates step by step: unversioned
-to 1 lifts the tool call result content, 1 to 2 changes nothing. A runtime that supports a lower version rejects a root
+and `rejection` of a `ToolCall`. A version 1 root binds each of them to its empty value when it is missing. Every root migrates step by step: unversioned
+to 1 lifts the tool call result content, 1 to 2 drops the `toolCallError` key of each stored tool call result, because a
+runtime without the tool call error flag wrote it. An AWS AgentCore blob of tool call results has version 2, and a blob of
+version 1 drops the same key on each load, because the store reads its events again and never rewrites them. A runtime that supports a lower version rejects a root
 with a higher one, so it fails on state that a newer connector wrote and never rewrites it.
 
 ## Message Identity

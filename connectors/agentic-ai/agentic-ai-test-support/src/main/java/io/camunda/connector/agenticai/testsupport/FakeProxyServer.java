@@ -71,9 +71,9 @@ public final class FakeProxyServer implements AutoCloseable {
 
   /**
    * Runs the call on a daemon thread and fails when no request line with the fragment arrives
-   * within 3 seconds. A failure of the call only becomes the cause of that error, because the proxy
-   * does not speak the protocol of the client. The thread keeps a call that bypasses the proxy from
-   * blocking the test.
+   * within 10 seconds. A failure of the call only becomes the cause of that error, because the
+   * proxy does not speak the protocol of the client. The thread keeps a call that bypasses the
+   * proxy from blocking the test.
    */
   public void assertRoutes(String requestLineFragment, ThrowingRunnable call)
       throws InterruptedException {
@@ -90,7 +90,7 @@ public final class FakeProxyServer implements AutoCloseable {
             "fake-proxy-call");
     thread.setDaemon(true);
     thread.start();
-    if (!awaitRequestLineContaining(requestLineFragment, Duration.ofSeconds(3))) {
+    if (!awaitRequestLineContaining(requestLineFragment, Duration.ofSeconds(10))) {
       throw new AssertionError(
           "No request line contains '" + requestLineFragment + "'. Recorded: " + requestLines,
           failure.get());

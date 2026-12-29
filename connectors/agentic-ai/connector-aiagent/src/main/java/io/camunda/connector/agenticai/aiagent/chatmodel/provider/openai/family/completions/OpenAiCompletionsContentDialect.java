@@ -13,28 +13,26 @@ import java.util.Optional;
 /**
  * Provider-specific hook for a Chat Completions {@code content} shape beyond OpenAI's own plain
  * string: some OpenAI-compatible endpoints send, and expect to have replayed, a {@code content}
- * array of typed chunks instead. Whether a given message's {@code content} is a plain string or a
- * chunked array is detected from the raw wire shape itself, unconditionally, by {@link
- * OpenAiCompletionsRequestConverter} and {@link OpenAiCompletionsResponseConverter}; this interface
- * only supplies what a provider that uses such chunks needs in order to build and interpret its own
- * chunk types. The default, {@link #none()}, never recognizes anything, matching plain OpenAI's
- * always-string content.
+ * array of typed chunks instead. Whether a response's {@code content} is a plain string or a
+ * chunked array is detected from its wire shape, independent of the dialect. An outgoing assistant
+ * message gets a chunked {@code content} array only when the dialect recognizes one of its entries
+ * as replayable. A dialect also supplies what a provider that uses such chunks needs in order to
+ * build and interpret its own chunk types. The default, {@link #none()}, never recognizes anything,
+ * matching plain OpenAI's always-string content.
  */
 public interface OpenAiCompletionsContentDialect {
 
   /**
    * If {@code content} is one this dialect replays verbatim as a chunk when rebuilding an assistant
-   * message's {@code content} as a chunked array (see {@link
-   * OpenAiCompletionsRequestConverter#assistantMessage}), the chunk to replay it as; empty if this
-   * dialect doesn't recognize it, so the caller falls back to a generic text chunk.
+   * message's {@code content} as a chunked array, the chunk to replay it as; empty if this dialect
+   * doesn't recognize it. Unrecognized plain content is then sent as a generic text chunk, and
+   * unrecognized reasoning or provider content is dropped.
    */
   Optional<Map<String, Object>> toReplayableChunk(Content content, String providerId);
 
   /**
-   * Maps one decoded chunk of a response's chunked {@code content} array (see {@link
-   * OpenAiCompletionsResponseConverter#mapChunkedContent}) to domain {@link Content} if it is one
-   * of this dialect's own chunk types; empty if this dialect doesn't recognize it, so the caller
-   * falls back to the generic {@code text}/other handling.
+   * Maps one decoded chunk of a response's chunked {@code content} array to domain {@link Content}
+   * if it is one of this dialect's own chunk types; empty if this dialect doesn't recognize it.
    */
   Optional<Content> mapChunk(Map<String, Object> raw, String providerId);
 

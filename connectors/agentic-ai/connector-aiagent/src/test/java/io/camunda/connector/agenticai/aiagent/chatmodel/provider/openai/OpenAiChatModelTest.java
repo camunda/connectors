@@ -156,18 +156,17 @@ class OpenAiChatModelTest {
 
   @Test
   void retainsOuterMessageWhenItIsNotTheGenericSdkWrapperMessage() {
-    // mirrors OpenAiToolCallArguments.parse: IllegalStateException("Failed to parse tool call
-    // arguments", cause) - the outer message is useful operation context, not a generic SDK
-    // wrapper, so it must be kept rather than replaced by the low-level cause message.
+    // the outer message is useful operation context, not a generic SDK wrapper, so it must be
+    // kept rather than replaced by the low-level cause message.
     when(strategy.call(eq(client), eq(configuration), eq(request)))
         .thenThrow(
             new IllegalStateException(
-                "Failed to parse tool call arguments",
+                "Failed to read the model response",
                 new RuntimeException("Unexpected token 'foo'")));
 
     assertThatThrownBy(() -> api.execute(request))
         .isInstanceOf(ConnectorException.class)
-        .hasMessageContaining("Failed to parse tool call arguments")
+        .hasMessageContaining("Failed to read the model response")
         .extracting(e -> ((ConnectorException) e).getErrorCode())
         .isEqualTo(AgentErrorCodes.ERROR_CODE_FAILED_MODEL_CALL);
   }

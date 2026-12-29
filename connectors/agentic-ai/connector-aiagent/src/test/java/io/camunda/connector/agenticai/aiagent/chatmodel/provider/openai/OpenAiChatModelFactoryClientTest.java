@@ -662,11 +662,11 @@ class OpenAiChatModelFactoryClientTest {
                     objectMapper,
                     OpenAiCompletionsContentDialect.none()),
                 new OpenAiCompletionsResponseConverter(
-                    OPENAI_ID, objectMapper, OpenAiCompletionsContentDialect.none()),
+                    OPENAI_ID, OpenAiCompletionsContentDialect.none()),
                 OpenAiCompletionsStreamAssembler.accumulating()),
             new OpenAiResponsesStrategy(
                 new OpenAiResponsesRequestConverter(contentConverter, objectMapper),
-                new OpenAiResponsesResponseConverter(objectMapper),
+                new OpenAiResponsesResponseConverter(),
                 OpenAiResponsesStreamAssembler.accumulating()),
             foundryCredentialResolver,
             oAuthClientCredentialsTokenResolver());

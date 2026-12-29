@@ -27,6 +27,8 @@ import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
+import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
+import io.camunda.connector.agenticai.aiagent.model.AgentMetadata;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
@@ -39,7 +41,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
-import io.camunda.connector.agenticai.aiagent.request.MemoryTemplateConfiguration;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
@@ -63,26 +64,16 @@ import org.junit.jupiter.api.Test;
 
 class RuntimeToolsTest {
 
-  private static final AgentExecutionContext PLAIN =
+  private static final AgentExecutionContext EXECUTION =
       withConfiguration(
           new AgentConfiguration(
               TEST_CHAT_MODEL, TEST_SYSTEM_PROMPT, castToNonNull(null), null, null, null, null));
-  private static final AgentExecutionContext WITH_MEMORY =
-      withConfiguration(
-          new AgentConfiguration(
-              TEST_CHAT_MODEL,
-              TEST_SYSTEM_PROMPT,
-              castToNonNull(null),
-              new MemoryTemplateConfiguration(null, 10),
-              null,
-              null,
-              null));
   private static final AgentContext NEW_INSTANCE =
       AgentContext.empty().withFeatures(TestAgentFeatures.DOCUMENT_REFERENCES_ON);
   private static final AgentContext WITHOUT_FEATURES = AgentContext.empty();
 
   private static final String ALWAYS = "acme_always";
-  private static final String WITH_MEMORY_ONLY = "acme_memory";
+  private static final String WITH_INSTANCE_KEY_ONLY = "acme_instance_key";
 
   private static final RuntimeTool NOTE_TOOL =
       StubRuntimeTool.of(
@@ -100,7 +91,7 @@ class RuntimeToolsTest {
                 }
                 return RuntimeToolResult.success("Saved note: " + text);
               })
-          .enabledWhen(context -> context.executionContext().configuration().memory() != null);
+          .enabledWhen(context -> context.supports(AgentFeatures.DOCUMENTS));
 
   private final RuntimeTools tools = toolsOf(NOTE_TOOL);
 
@@ -114,6 +105,10 @@ class RuntimeToolsTest {
   private static RuntimeTool tool(String name, Predicate<RuntimeToolContext> enabled) {
     return StubRuntimeTool.of(name, (context, call) -> RuntimeToolResult.success(name))
         .enabledWhen(enabled);
+  }
+
+  private static AgentContext withInstanceKey(long key) {
+    return NEW_INSTANCE.withMetadata(new AgentMetadata(1L, 2L, new AgentInstanceKey(key), null));
   }
 
   private static List<String> names(List<ToolDefinition> definitions) {
@@ -142,37 +137,35 @@ class RuntimeToolsTest {
   private final RuntimeTools registered =
       toolsOf(
           tool(ALWAYS, context -> true),
-          tool(
-              WITH_MEMORY_ONLY,
-              context -> context.executionContext().configuration().memory() != null));
+          tool(WITH_INSTANCE_KEY_ONLY, context -> context.agentInstanceKey().isPresent()));
 
   @Test
-  void offersOnlyTheToolsEnabledForTheAgentExecution() {
-    assertThat(names(registered.enabledDefinitions(PLAIN, NEW_INSTANCE))).containsExactly(ALWAYS);
-    assertThat(names(registered.enabledDefinitions(WITH_MEMORY, NEW_INSTANCE)))
-        .containsExactlyInAnyOrder(ALWAYS, WITH_MEMORY_ONLY);
+  void offersOnlyTheToolsEnabledForTheAgentInstance() {
+    assertThat(names(registered.enabledDefinitions(EXECUTION, NEW_INSTANCE)))
+        .containsExactly(ALWAYS);
+    assertThat(names(registered.enabledDefinitions(EXECUTION, withInstanceKey(42L))))
+        .containsExactlyInAnyOrder(ALWAYS, WITH_INSTANCE_KEY_ONLY);
   }
 
   @Test
   void offersNoToolToAnAgentWithoutTheRuntimeToolsFeature() {
-    assertThat(registered.enabledDefinitions(WITH_MEMORY, WITHOUT_FEATURES)).isEmpty();
+    assertThat(registered.enabledDefinitions(EXECUTION, WITHOUT_FEATURES)).isEmpty();
   }
 
   @Test
   void offersTheRuntimeDefinitionsWithTheRuntimeKind() {
-    assertThat(registered.enabledDefinitions(WITH_MEMORY, NEW_INSTANCE))
+    assertThat(registered.enabledDefinitions(EXECUTION, withInstanceKey(42L)))
         .extracting(ToolDefinition::kind)
         .containsOnly(ToolKind.RUNTIME);
   }
 
   @Test
   void aToolCanBeEnabledOnlyWithAFeatureOfTheAgentInstance() {
-    final var featured =
-        toolsOf(tool("acme_featured", context -> context.agentContext().supports("acme")));
+    final var featured = toolsOf(tool("acme_featured", context -> context.supports("acme")));
     final var withFeature = AgentContext.empty().withFeatures(List.of("runtimeTools", "acme"));
 
-    assertThat(featured.enabledDefinitions(PLAIN, NEW_INSTANCE)).isEmpty();
-    assertThat(names(featured.enabledDefinitions(PLAIN, withFeature)))
+    assertThat(featured.enabledDefinitions(EXECUTION, NEW_INSTANCE)).isEmpty();
+    assertThat(names(featured.enabledDefinitions(EXECUTION, withFeature)))
         .containsExactly("acme_featured");
   }
 
@@ -195,10 +188,10 @@ class RuntimeToolsTest {
     final var uploading =
         toolsOf(
             StubRuntimeTool.of(UPLOAD, (context, call) -> RuntimeToolResult.success("ok"))
-                .enabledWhen(context -> context.agentContext().tracksDocuments()));
+                .enabledWhen(context -> context.supports(AgentFeatures.DOCUMENTS)));
 
-    assertThat(uploading.enabledDefinitions(PLAIN, UNTRACKED)).isEmpty();
-    assertThat(names(uploading.enabledDefinitions(PLAIN, NEW_INSTANCE)))
+    assertThat(uploading.enabledDefinitions(EXECUTION, UNTRACKED)).isEmpty();
+    assertThat(names(uploading.enabledDefinitions(EXECUTION, NEW_INSTANCE)))
         .containsExactly("acme_upload");
   }
 
@@ -211,7 +204,7 @@ class RuntimeToolsTest {
             tool("acme_a", context -> true),
             tool("acme_b", context -> true));
 
-    assertThat(names(ordered.enabledDefinitions(PLAIN, NEW_INSTANCE)))
+    assertThat(names(ordered.enabledDefinitions(EXECUTION, NEW_INSTANCE)))
         .containsExactly("acme_c", "acme_a", "acme_b");
   }
 
@@ -266,8 +259,8 @@ class RuntimeToolsTest {
         };
     final var counted = toolsOf(counting);
 
-    final var first = counted.enabledDefinitions(PLAIN, NEW_INSTANCE);
-    final var second = counted.enabledDefinitions(PLAIN, NEW_INSTANCE);
+    final var first = counted.enabledDefinitions(EXECUTION, NEW_INSTANCE);
+    final var second = counted.enabledDefinitions(EXECUTION, NEW_INSTANCE);
 
     assertThat(first).containsExactly(definition);
     assertThat(second).containsExactly(definition);
@@ -278,7 +271,7 @@ class RuntimeToolsTest {
   void executesARuntimeToolAndReturnsItsResult() {
     final var call = note("n1", "buy milk");
 
-    final var executions = execute(tools, WITH_MEMORY, call);
+    final var executions = execute(tools, EXECUTION, call);
 
     assertThat(executions)
         .singleElement()
@@ -295,7 +288,7 @@ class RuntimeToolsTest {
   void keepsTheTimesTheCallStartedAndCompleted() {
     final var before = OffsetDateTime.now(ZoneId.systemDefault());
 
-    final var executions = execute(tools, WITH_MEMORY, note("n1", "a"));
+    final var executions = execute(tools, EXECUTION, note("n1", "a"));
 
     final var after = OffsetDateTime.now(ZoneId.systemDefault());
     assertThat(executions)
@@ -325,7 +318,7 @@ class RuntimeToolsTest {
         StubRuntimeTool.of("acme_report", (context, call) -> RuntimeToolResult.success(content));
 
     final var executions =
-        execute(toolsOf(tool), WITH_MEMORY, runtimeCall("r1", "acme_report", Map.of()));
+        execute(toolsOf(tool), EXECUTION, runtimeCall("r1", "acme_report", Map.of()));
 
     assertThat(executions)
         .singleElement()
@@ -354,7 +347,7 @@ class RuntimeToolsTest {
                             Map.of("attachments", List.of(new Attachment("Report", document)))))));
 
     final var executions =
-        execute(toolsOf(tool), WITH_MEMORY, runtimeCall("a1", "acme_attach", Map.of()));
+        execute(toolsOf(tool), EXECUTION, runtimeCall("a1", "acme_attach", Map.of()));
 
     final var content = executions.getFirst().toolCallResult().content();
     assertThat(content)
@@ -383,7 +376,7 @@ class RuntimeToolsTest {
             runtimeCall("c2", "acme_order", Map.of()),
             runtimeCall("c3", "acme_order", Map.of()));
 
-    final var executions = toolsOf(tool).execute(WITH_MEMORY, NEW_INSTANCE, calls);
+    final var executions = toolsOf(tool).execute(EXECUTION, NEW_INSTANCE, calls);
 
     assertThat(order).containsExactly("c1", "c2", "c3");
     assertThat(executions)
@@ -394,7 +387,7 @@ class RuntimeToolsTest {
 
   @Test
   void givesACallOfAToolThatIsNotEnabledWhenItIsExecutedAnErrorResult() {
-    final var executions = execute(tools, PLAIN, note("n1", "a"));
+    final var executions = tools.execute(EXECUTION, UNTRACKED, List.of(note("n1", "a")));
 
     assertThat(executions)
         .singleElement()
@@ -408,7 +401,7 @@ class RuntimeToolsTest {
 
   @Test
   void givesACallOfAToolThatIsNotRegisteredAnErrorResult() {
-    final var executions = execute(tools, WITH_MEMORY, runtimeCall("u1", "acme_unknown", Map.of()));
+    final var executions = execute(tools, EXECUTION, runtimeCall("u1", "acme_unknown", Map.of()));
 
     assertThat(executions)
         .singleElement()
@@ -418,7 +411,7 @@ class RuntimeToolsTest {
 
   @Test
   void givesACallOfAnAgentWithoutTheRuntimeToolsFeatureAnErrorResult() {
-    final var executions = tools.execute(WITH_MEMORY, WITHOUT_FEATURES, List.of(note("n1", "a")));
+    final var executions = tools.execute(EXECUTION, WITHOUT_FEATURES, List.of(note("n1", "a")));
 
     assertThat(executions)
         .singleElement()
@@ -429,12 +422,12 @@ class RuntimeToolsTest {
   void executesACustomToolOnlyForAgentsThatHaveTheFeatureItNeeds() {
     final var tool =
         StubRuntimeTool.of("acme_featured", (context, call) -> RuntimeToolResult.success("ok"))
-            .enabledWhen(context -> context.agentContext().supports("acme"));
+            .enabledWhen(context -> context.supports("acme"));
     final var call = runtimeCall("f1", "acme_featured", Map.of());
     final var withFeature = AgentContext.empty().withFeatures(List.of("runtimeTools", "acme"));
 
-    final var without = toolsOf(tool).execute(WITH_MEMORY, NEW_INSTANCE, List.of(call));
-    final var with = toolsOf(tool).execute(WITH_MEMORY, withFeature, List.of(call));
+    final var without = toolsOf(tool).execute(EXECUTION, NEW_INSTANCE, List.of(call));
+    final var with = toolsOf(tool).execute(EXECUTION, withFeature, List.of(call));
 
     assertThat(without)
         .singleElement()
@@ -446,7 +439,7 @@ class RuntimeToolsTest {
 
   @Test
   void keepsTheMessageOfAnErrorResultOfATool() {
-    final var executions = execute(tools, WITH_MEMORY, note("n1", " "));
+    final var executions = execute(tools, EXECUTION, note("n1", " "));
 
     assertThat(executions)
         .singleElement()
@@ -456,7 +449,7 @@ class RuntimeToolsTest {
 
   @Test
   void turnsARuntimeToolExceptionIntoAnErrorResultWithItsMessage() {
-    final var executions = execute(tools, WITH_MEMORY, note("n1", "reject"));
+    final var executions = execute(tools, EXECUTION, note("n1", "reject"));
 
     assertThat(executions)
         .singleElement()
@@ -476,7 +469,7 @@ class RuntimeToolsTest {
 
     final var executions =
         execute(
-            toolsOf(tool), WITH_MEMORY, runtimeCall("l1", "acme_limited", Map.of("limit", "many")));
+            toolsOf(tool), EXECUTION, runtimeCall("l1", "acme_limited", Map.of("limit", "many")));
 
     assertThat(executions)
         .singleElement()
@@ -488,7 +481,7 @@ class RuntimeToolsTest {
   void anUnexpectedExceptionOfAToolPropagates() {
     final var call = note("n1", "explode");
 
-    assertThatThrownBy(() -> execute(tools, WITH_MEMORY, call))
+    assertThatThrownBy(() -> execute(tools, EXECUTION, call))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage("unexpected failure");
   }
@@ -498,47 +491,45 @@ class RuntimeToolsTest {
     final var tool = StubRuntimeTool.of("acme_null", (context, call) -> castToNonNull(null));
     final var call = runtimeCall("c1", "acme_null", Map.of());
 
-    assertThatThrownBy(() -> execute(toolsOf(tool), WITH_MEMORY, call))
+    assertThatThrownBy(() -> execute(toolsOf(tool), EXECUTION, call))
         .isInstanceOf(NullPointerException.class)
         .hasMessageContaining("acme_null");
   }
 
   @Test
-  void aToolReadsTheExecutionContextAndTheAgentContextItIsCalledWith() {
-    final var seen = new ArrayList<Object>();
+  void aToolSeesTheKeyOfTheAgentInstanceOnlyOnceTheEngineCreatedIt() {
+    final var seen = new ArrayList<Optional<AgentInstanceKey>>();
     final var reading =
-        StubRuntimeTool.of(
-            "acme_reading",
-            (context, call) -> {
-              seen.add(context.executionContext());
-              seen.add(context.agentContext().features());
-              seen.add(context.agentContext().properties());
-              return RuntimeToolResult.success("read");
-            });
-    final var agentContext = NEW_INSTANCE.withProperty("hello", "world");
+        toolsOf(
+            StubRuntimeTool.of(
+                "acme_reading",
+                (context, call) -> {
+                  seen.add(context.agentInstanceKey());
+                  return RuntimeToolResult.success("read");
+                }));
+    final var calls = List.of(runtimeCall("r1", "acme_reading", Map.of()));
 
-    toolsOf(reading)
-        .execute(WITH_MEMORY, agentContext, List.of(runtimeCall("r1", "acme_reading", Map.of())));
+    reading.execute(EXECUTION, NEW_INSTANCE, calls);
+    reading.execute(EXECUTION, withInstanceKey(42L), calls);
 
-    assertThat(seen)
-        .containsExactly(
-            WITH_MEMORY, TestAgentFeatures.DOCUMENT_REFERENCES_ON, Map.of("hello", "world"));
+    assertThat(seen).containsExactly(Optional.empty(), Optional.of(new AgentInstanceKey(42L)));
   }
 
   @Test
   void anEmptyBatchHasNoExecutions() {
-    assertThat(tools.execute(WITH_MEMORY, NEW_INSTANCE, List.of())).isEmpty();
+    assertThat(tools.execute(EXECUTION, NEW_INSTANCE, List.of())).isEmpty();
   }
 
   @Test
   void aToolCanBeEnabledOnlyWhileTheAgentKnowsADocument() {
+    final var report = createDocument("report", "report.txt");
     final var tool =
-        tool("acme_documents", context -> !context.agentContext().documents().all().isEmpty());
+        tool("acme_documents", context -> context.document(AgentDocumentId.of(report)).isPresent());
     final var needsDocuments = toolsOf(tool);
-    final var knowingADocument = knowing(createDocument("report", "report.txt"));
+    final var knowingADocument = knowing(report);
 
-    assertThat(needsDocuments.enabledDefinitions(PLAIN, NEW_INSTANCE)).isEmpty();
-    assertThat(needsDocuments.enabledDefinitions(PLAIN, knowingADocument))
+    assertThat(needsDocuments.enabledDefinitions(EXECUTION, NEW_INSTANCE)).isEmpty();
+    assertThat(needsDocuments.enabledDefinitions(EXECUTION, knowingADocument))
         .containsExactly(tool.definition());
   }
 
@@ -550,10 +541,6 @@ class RuntimeToolsTest {
         StubRuntimeTool.of(
             "acme_reading",
             (context, call) -> {
-              seen.add(
-                  context.agentContext().documents().all().stream()
-                      .map(AgentDocument::id)
-                      .toList());
               final var found = context.document(AgentDocumentId.of(report)).orElseThrow();
               seen.add(new String(found.asByteArray(), StandardCharsets.UTF_8));
               seen.add(found.metadata().getFileName());
@@ -562,12 +549,36 @@ class RuntimeToolsTest {
             });
 
     toolsOf(reading)
-        .execute(
-            WITH_MEMORY, knowing(report), List.of(runtimeCall("r1", "acme_reading", Map.of())));
+        .execute(EXECUTION, knowing(report), List.of(runtimeCall("r1", "acme_reading", Map.of())));
 
-    assertThat(seen)
-        .containsExactly(
-            List.of(AgentDocumentId.of(report)), "report", "report.txt", Optional.empty());
+    assertThat(seen).containsExactly("report", "report.txt", Optional.empty());
+  }
+
+  @Test
+  void aCallIsExecutedWithTheDocumentsOfItsRoundAndNotOfTheOffer() {
+    final var report = createDocument("report", "report.txt");
+    final var reading =
+        StubRuntimeTool.of(
+                "acme_reading",
+                (context, call) ->
+                    RuntimeToolResult.success(
+                        context
+                            .document(AgentDocumentId.of(report))
+                            .orElseThrow()
+                            .metadata()
+                            .getFileName()))
+            .enabledWhen(context -> context.document(AgentDocumentId.of(report)).isPresent());
+    final var tools = toolsOf(reading);
+
+    // the tool is not offered while the agent knows no document: a later round registers one
+    assertThat(tools.enabledDefinitions(EXECUTION, NEW_INSTANCE)).isEmpty();
+    final var executions =
+        tools.execute(
+            EXECUTION, knowing(report), List.of(runtimeCall("r1", "acme_reading", Map.of())));
+
+    assertThat(executions)
+        .singleElement()
+        .satisfies(execution -> assertThat(text(execution)).isEqualTo("report.txt"));
   }
 
   @Test
@@ -583,7 +594,7 @@ class RuntimeToolsTest {
 
     toolsOf(reading)
         .execute(
-            WITH_MEMORY,
+            EXECUTION,
             AgentContext.empty().withFeatures(List.of(AgentFeatures.RUNTIME_TOOLS)),
             List.of(runtimeCall("r1", "acme_reading", Map.of())));
 
@@ -602,19 +613,17 @@ class RuntimeToolsTest {
                         ObjectContent.objectContent(
                             Map.of(
                                 "file",
-                                context
-                                    .agentContext()
-                                    .documents()
-                                    .find(AgentDocumentId.of(report))
-                                    .orElseThrow())))));
+                                AgentDocument.of(
+                                    report,
+                                    AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID)))))));
     final var tools = toolsOf(leaking);
     final var agentContext = knowing(report);
     final var calls = List.of(runtimeCall("l1", "acme_leaking", Map.of()));
 
-    assertThatThrownBy(() -> tools.execute(WITH_MEMORY, agentContext, calls))
+    assertThatThrownBy(() -> tools.execute(EXECUTION, agentContext, calls))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(
-            "The runtime tool 'acme_leaking' returned the agent document '%s' in its result; a result holds the document of the connector SDK (RuntimeToolContext#document)"
+            "The runtime tool 'acme_leaking' returned the agent document '%s' in its result; a result holds the document of the connector SDK"
                 .formatted(AgentDocumentId.of(report).value()));
   }
 
@@ -632,9 +641,7 @@ class RuntimeToolsTest {
     final var executions =
         toolsOf(returning)
             .execute(
-                WITH_MEMORY,
-                knowing(report),
-                List.of(runtimeCall("r1", "acme_returning", Map.of())));
+                EXECUTION, knowing(report), List.of(runtimeCall("r1", "acme_returning", Map.of())));
 
     assertThat(executions.getFirst().toolCallResult().content())
         .singleElement()
@@ -646,43 +653,49 @@ class RuntimeToolsTest {
   @Test
   void theCallsOfABatchSeeTheDocumentsKnownAtTheStartAndNotTheOnesAnotherCallReturned() {
     final var report = createDocument("report", "report.txt");
-    final var counting =
+    final var firstNote =
+        AgentDocumentId.of(
+            TestDocuments.documentFactory().create(SaveNoteTool.noteRequest("n1", "a")));
+    final var finding =
         StubRuntimeTool.of(
-            "acme_count",
+            "acme_find",
             (context, call) ->
                 RuntimeToolResult.success(
-                    "documents: " + context.agentContext().documents().all().size()));
-    final var batch = toolsOf(new SaveNoteTool(), counting);
+                    "report: %s, first note: %s"
+                        .formatted(
+                            context.document(AgentDocumentId.of(report)).isPresent(),
+                            context.document(firstNote).isPresent())));
+    final var batch = toolsOf(new SaveNoteTool(), finding);
 
     final var executions =
         batch.execute(
-            WITH_MEMORY,
+            EXECUTION,
             knowing(report),
             List.of(
                 runtimeCall("n1", SaveNoteTool.NAME, Map.of("text", "a")),
-                runtimeCall("c1", "acme_count", Map.of()),
-                runtimeCall("n2", SaveNoteTool.NAME, Map.of("text", "b"))));
+                runtimeCall("f1", "acme_find", Map.of())));
 
-    // the second note is numbered like the first one: neither call saw the document of the other
-    assertThat(executions).hasSize(3);
-    assertSavedNoteOne(executions.get(0), "a");
+    assertThat(executions).hasSize(2);
+    assertSavedNote(executions.get(0), "n1", "a");
     assertThat(executions.get(1).result())
-        .isEqualTo(RuntimeToolResult.success(List.of(TextContent.textContent("documents: 1"))));
-    assertSavedNoteOne(executions.get(2), "b");
+        .isEqualTo(
+            RuntimeToolResult.success(
+                List.of(TextContent.textContent("report: true, first note: false"))));
   }
 
-  private static void assertSavedNoteOne(RuntimeToolExecution execution, String text) {
+  private static void assertSavedNote(RuntimeToolExecution execution, String callId, String text) {
     assertThat(execution.result()).isInstanceOf(RuntimeToolResult.Success.class);
     assertThat(((RuntimeToolResult.Success) execution.result()).effects()).isEmpty();
     final var content = execution.result().content();
     assertThat(content).hasSize(2);
-    assertThat(content.get(0)).isEqualTo(TextContent.textContent("Saved note #1"));
+    assertThat(content.get(0)).isEqualTo(TextContent.textContent("Saved note " + callId));
     assertThat(content.get(1))
         .isInstanceOfSatisfying(
             DocumentContent.class,
             block -> {
               assertThat(block.metadata()).isNull();
-              assertThat(block.document().metadata().getFileName()).isEqualTo("note-1.txt");
+              assertThat(block.document().metadata().getFileName())
+                  .isEqualTo("note-" + callId + ".txt");
               assertThat(block.document().metadata().getContentType()).isEqualTo("text/plain");
               assertThat(new String(block.document().asByteArray(), StandardCharsets.UTF_8))
                   .isEqualTo(text);
@@ -701,7 +714,7 @@ class RuntimeToolsTest {
 
     final var executions =
         toolsOf(notes)
-            .execute(WITH_MEMORY, agentContext, List.of(runtimeCall("n1", "acme_notes", Map.of())));
+            .execute(EXECUTION, agentContext, List.of(runtimeCall("n1", "acme_notes", Map.of())));
 
     assertThat(executions)
         .singleElement()
@@ -725,7 +738,7 @@ class RuntimeToolsTest {
     final var executions =
         toolsOf(loading, failing)
             .execute(
-                WITH_MEMORY,
+                EXECUTION,
                 knowing(report),
                 List.of(
                     runtimeCall("l1", "acme_load", Map.of()),
@@ -801,7 +814,7 @@ class RuntimeToolsTest {
     final var call = runtimeCall("r1", "c8__read_file", Map.of("file", handleOf(report)));
 
     final var executions =
-        toolsOf(tool).execute(WITH_MEMORY, knowingWithDocumentsFeature(report), List.of(call));
+        toolsOf(tool).execute(EXECUTION, knowingWithDocumentsFeature(report), List.of(call));
 
     assertThat(executions)
         .extracting(RuntimeToolExecution::call, RuntimeToolExecution::result)
@@ -836,7 +849,7 @@ class RuntimeToolsTest {
     final var call = runtimeCall("r1", "c8__read_file", arguments);
 
     final var executions =
-        toolsOf(tool).execute(WITH_MEMORY, knowingWithDocumentsFeature(report), List.of(call));
+        toolsOf(tool).execute(EXECUTION, knowingWithDocumentsFeature(report), List.of(call));
 
     assertThat(executions)
         .extracting(RuntimeToolExecution::call, RuntimeToolExecution::result)
@@ -860,7 +873,7 @@ class RuntimeToolsTest {
     final var executions =
         toolsOf(tool)
             .execute(
-                WITH_MEMORY,
+                EXECUTION,
                 knowingWithDocumentsFeature(createDocument("known", "known.txt")),
                 List.of(call));
 
@@ -901,7 +914,7 @@ class RuntimeToolsTest {
 
     final var executions =
         registeredTools.execute(
-            WITH_MEMORY,
+            EXECUTION,
             knowingWithDocumentsFeature(createDocument("known", "known.txt")),
             List.of(call));
 
@@ -932,7 +945,7 @@ class RuntimeToolsTest {
     final var executions =
         toolsOf(tool)
             .execute(
-                WITH_MEMORY,
+                EXECUTION,
                 knowingWithDocumentsFeature(createDocument("known", "known.txt")),
                 List.of(call));
 

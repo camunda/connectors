@@ -193,6 +193,13 @@
       "enabled": false
     },
     {
+      "description": "Hold httpclient5 below 5.7. 5.7 removed the SystemDefaultCredentialsProvider fallback that read the http(s).proxyUser/proxyPassword JVM system properties, so connectors using the Apache client get 407 Proxy Authentication Required when proxy credentials are only given as system properties (CustomApacheHttpClientTest$ProxyTests fails). Remove once ProxyHandler reads those properties itself (camunda/connectors#11540).",
+      "matchPackageNames": [
+        "org.apache.httpcomponents.client5:httpclient5"
+      ],
+      "allowedVersions": "<5.7"
+    },
+    {
       "description": "google-auth-library 1.58.0 declares a compile dependency on com.google.api:api-common 2.74.0, which was never published to Maven Central. On stable/8.8, connector-commons/http-client uses the auth library without importing libraries-bom, so nothing manages api-common down to a published version and dependency resolution fails. Skip only this release on stable/8.8; later ones should reference a published api-common. Renovate reads this file from the default branch, so the rule has to live here (see camunda/connectors#10429).",
       "matchBaseBranches": [
         "stable/8.8"

@@ -86,7 +86,7 @@ class DocumentsConfigurationTest {
         .containsExactly(
             tuple(
                 "documents.userPromptDelivery",
-                "The user prompt delivery \"Reference\" requires the option \"Use document references\". Select this option, or select the user prompt delivery \"Content\"."));
+                "The document delivery \"Reference\" requires document references. Select the document delivery \"Content\", or turn on document references in the element template."));
   }
 
   @ParameterizedTest(name = "{0}")
