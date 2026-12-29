@@ -17,8 +17,6 @@
 package io.camunda.connector.runtime.bundle.security;
 
 import io.camunda.connector.runtime.ConnectorsAutoConfiguration;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
@@ -27,7 +25,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -42,8 +39,9 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.StringUtils;
 
 /**
- * {@code POST /configurations/validate} resolves stored secrets, so self-managed requires an OIDC
- * token on it, allows an explicit unsecured mode, and otherwise answers 404.
+ * Secures the self-managed management API with an OIDC token when {@code
+ * camunda.connector.auth.self-managed.secure-management-api} is set; the routes stay open
+ * otherwise.
  */
 @Configuration
 @EnableWebSecurity
@@ -51,10 +49,8 @@ import org.springframework.util.StringUtils;
 @ConditionalOnMissingBean(name = SelfManagedApiSecurityAutoConfiguration.SAAS_CONSOLE_CHAIN)
 public class SelfManagedApiSecurityAutoConfiguration {
 
-  /** The SaaS Console JWT chain already covers this route; back off wherever it is registered. */
+  /** The SaaS Console JWT chain already covers these routes; back off wherever it is registered. */
   static final String SAAS_CONSOLE_CHAIN = "connectorInstancesFilterChain";
-
-  private static final String PROTECTED_ROUTES = "/configurations/**";
 
   private static final String[] MANAGEMENT_ROUTES = {
     "/inbound", "/tenants/**", "/inbound-instances/**", "/outbound/**"
@@ -69,47 +65,15 @@ public class SelfManagedApiSecurityAutoConfiguration {
   @Value("${camunda.connector.auth.self-managed.audience:}")
   private String audience;
 
-  @Value("${camunda.connector.configuration.validation.unsecured:false}")
-  private boolean unsecured;
-
   @Value("${" + SECURE_MANAGEMENT_API_PROPERTY + ":false}")
   private boolean secureManagementApi;
 
   @Value("${spring.mvc.servlet.path:/}")
   private String servletPath;
 
-  private JwtDecoder jwtDecoder;
-
-  /** First in the chain order, so no catch-all chain can claim the route ahead of it. */
+  /** First in the chain order, so no catch-all chain can claim the routes ahead of it. */
   @Bean
   @Order(Ordered.HIGHEST_PRECEDENCE)
-  public SecurityFilterChain selfManagedConfigurationValidationFilterChain(HttpSecurity http)
-      throws Exception {
-    var protectedRoutes = matchers(PROTECTED_ROUTES);
-    http.csrf(csrf -> csrf.ignoringRequestMatchers(protectedRoutes))
-        .securityMatchers(matchers -> matchers.requestMatchers(protectedRoutes))
-        // Stateless, so a session from another route cannot satisfy authenticated() here.
-        .sessionManagement(
-            session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-    if (unsecured) {
-      rejectAuthenticationConfiguration();
-      http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
-    } else if (StringUtils.hasText(issuer)) {
-      http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
-          .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.decoder(jwtDecoder())));
-    } else {
-      http.authorizeHttpRequests(auth -> auth.anyRequest().denyAll())
-          .exceptionHandling(exceptionHandling ->
-              exceptionHandling
-                  .authenticationEntryPoint(
-                      SelfManagedApiSecurityAutoConfiguration::respondNotFound)
-                  .accessDeniedHandler(SelfManagedApiSecurityAutoConfiguration::respondNotFound));
-    }
-    return http.build();
-  }
-
-  @Bean
-  @Order(Ordered.HIGHEST_PRECEDENCE + 1)
   public SecurityFilterChain selfManagedManagementApiFilterChain(HttpSecurity http)
       throws Exception {
     if (!secureManagementApi) {
@@ -127,7 +91,7 @@ public class SelfManagedApiSecurityAutoConfiguration {
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
-        .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.decoder(jwtDecoder())));
+        .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.decoder(createJwtDecoder())));
     return http.build();
   }
 
@@ -138,24 +102,6 @@ public class SelfManagedApiSecurityAutoConfiguration {
       builder = builder.basePath(basePath);
     }
     return Arrays.stream(patterns).map(builder::matcher).toArray(RequestMatcher[]::new);
-  }
-
-  private void rejectAuthenticationConfiguration() {
-    if (!secureManagementApi && (StringUtils.hasText(issuer) || StringUtils.hasText(audience))) {
-      throw new IllegalStateException(
-          "camunda.connector.configuration.validation.unsecured cannot be enabled together with "
-              + "camunda.connector.auth.self-managed.issuer or "
-              + "camunda.connector.auth.self-managed.audience, unless "
-              + SECURE_MANAGEMENT_API_PROPERTY
-              + " is enabled");
-    }
-  }
-
-  private JwtDecoder jwtDecoder() {
-    if (jwtDecoder == null) {
-      jwtDecoder = createJwtDecoder();
-    }
-    return jwtDecoder;
   }
 
   private JwtDecoder createJwtDecoder() {
@@ -171,10 +117,5 @@ public class SelfManagedApiSecurityAutoConfiguration {
         new DelegatingOAuth2TokenValidator<>(
             JwtValidators.createDefaultWithIssuer(issuer), new AudienceValidator(audience)));
     return decoder;
-  }
-
-  private static void respondNotFound(
-      HttpServletRequest request, HttpServletResponse response, Exception ignoredException) {
-    response.setStatus(HttpStatus.NOT_FOUND.value());
   }
 }

@@ -17,24 +17,17 @@
 package io.camunda.connector.runtime.core.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonDeserializer;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import io.camunda.connector.api.annotation.Configuration;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.validation.ConfigurationValidationResult;
 import io.camunda.connector.api.validation.ConfigurationValidationResult.Status;
 import io.camunda.connector.api.validation.ConfigurationValidator;
-import io.camunda.connector.feel.FeelExpressionEvaluator;
 import io.camunda.connector.runtime.core.FeelEvaluationResultMapper;
-import io.camunda.connector.runtime.core.secret.LegacySecretSyntaxRejectingProcessor;
 import io.camunda.connector.runtime.core.validation.ValidationUtil;
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
@@ -46,7 +39,6 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -188,444 +180,15 @@ class ConfigurationValidationServiceTest {
     }
   }
 
-  private final ObjectMapper objectMapper = new ObjectMapper();
-
-  private FeelExpressionEvaluator feelReturning(String json) {
-    return new FeelExpressionEvaluator() {
-      @Override
-      public <T> T evaluate(String expression, Object... variables) {
-        throw new UnsupportedOperationException();
-      }
-
-      @Override
-      public <T> T evaluate(String expression, Class<T> targetType, Object... variables) {
-        throw new UnsupportedOperationException();
-      }
-
-      @Override
-      public <T> T evaluate(String expression, JavaType targetType, Object... variables) {
-        throw new UnsupportedOperationException();
-      }
-
-      @Override
-      public String evaluateToJson(String expression, Object... variables) {
-        // Mirrors production: the result processor sees the cluster's result and rejects legacy
-        // syntax before any secret value is substituted.
-        return new LegacySecretSyntaxRejectingProcessor((result, refs) -> result)
-                    .process(json, List.of())
-                == null
-            ? null
-            : json;
-      }
-    };
-  }
-
-  /** Records that it was asked to evaluate, so a test can tell which engine's evaluator ran. */
-  private FeelExpressionEvaluator feelRecording(String json, List<String> calls, String name) {
-    var delegate = feelReturning(json);
-    return new FeelExpressionEvaluator() {
-      @Override
-      public <T> T evaluate(String expression, Object... variables) {
-        throw new UnsupportedOperationException();
-      }
-
-      @Override
-      public <T> T evaluate(String expression, Class<T> targetType, Object... variables) {
-        throw new UnsupportedOperationException();
-      }
-
-      @Override
-      public <T> T evaluate(String expression, JavaType targetType, Object... variables) {
-        throw new UnsupportedOperationException();
-      }
-
-      @Override
-      public String evaluateToJson(String expression, Object... variables) {
-        calls.add(name);
-        return delegate.evaluateToJson(expression, variables);
-      }
-    };
-  }
-
-  /** Records the expression the service handed to the evaluator. */
-  private FeelExpressionEvaluator feelCapturing(String json, List<String> expressions) {
-    var delegate = feelReturning(json);
-    return new FeelExpressionEvaluator() {
-      @Override
-      public <T> T evaluate(String expression, Object... variables) {
-        throw new UnsupportedOperationException();
-      }
-
-      @Override
-      public <T> T evaluate(String expression, Class<T> targetType, Object... variables) {
-        throw new UnsupportedOperationException();
-      }
-
-      @Override
-      public <T> T evaluate(String expression, JavaType targetType, Object... variables) {
-        throw new UnsupportedOperationException();
-      }
-
-      @Override
-      public String evaluateToJson(String expression, Object... variables) {
-        expressions.add(expression);
-        return delegate.evaluateToJson(expression, variables);
-      }
-    };
-  }
-
-  private ConfigurationValidationService serviceWith(String resolvedJson) {
-    return serviceWith(Map.of("engine-a", feelReturning(resolvedJson)));
-  }
-
   private final RecordingValidator recordingValidator = new RecordingValidator();
-
-  private ConfigurationValidationService serviceWith(
-      Map<String, FeelExpressionEvaluator> evaluatorsByPhysicalTenantId) {
-    var registry =
-        new ConfigurationValidationRegistry(
-            List.of(
-                new OkValidator(),
-                new ThrowingValidator(),
-                new ConstrainedValidator(),
-                new NullReturningValidator(),
-                recordingValidator));
-    return new ConfigurationValidationService(
-        registry,
-        evaluatorsByPhysicalTenantId,
-        ValidationUtil.discoverDefaultValidationProviderImplementation(),
-        objectMapper);
-  }
-
-  @Test
-  void returnsSuccessWhenValidatorPasses() {
-    var service = serviceWith("{\"value\":\"x\"}");
-
-    var result =
-        service.validate(new ConfigurationValidationRequest("ok", "=ref", "tenant", "engine-a"));
-
-    assertThat(result.status()).isEqualTo(Status.SUCCESS);
-  }
-
-  @Test
-  void keepsThrownErrorCodeButDoesNotLeakThrownMessage() {
-    var service = serviceWith("{\"value\":\"x\"}");
-
-    var result =
-        service.validate(
-            new ConfigurationValidationRequest("throws", "=ref", "tenant", "engine-a"));
-
-    assertThat(result.status()).isEqualTo(Status.FAILURE);
-    assertThat(result.code()).isEqualTo("UNAUTHORIZED");
-    // The thrown exception's free-text message must never reach the client.
-    assertThat(result.message()).doesNotContain("invalid key");
-  }
-
-  @Test
-  void mapsNullValidatorResultToFailureInsteadOfNpe() {
-    var service = serviceWith("{\"value\":\"x\"}");
-
-    var result =
-        service.validate(new ConfigurationValidationRequest("null", "=ref", "tenant", "engine-a"));
-
-    assertThat(result).isNotNull();
-    assertThat(result.status()).isEqualTo(Status.FAILURE);
-    assertThat(result.code()).isEqualTo("ERROR");
-  }
-
-  @Test
-  void returnsUnsupportedForUnknownConfigurationId() {
-    var service = serviceWith("{\"value\":\"x\"}");
-
-    var result =
-        service.validate(
-            new ConfigurationValidationRequest("unknown", "=ref", "tenant", "engine-a"));
-
-    assertThat(result.status()).isEqualTo(Status.UNSUPPORTED);
-  }
-
-  @Test
-  void returnsResolutionFailureWithoutLeakingResolvedContent() {
-    // The resolved value is invalid JSON; Jackson's error would echo it, so it must be suppressed.
-    var service = serviceWith("this-is-not-json-and-could-be-a-secret");
-
-    var result =
-        service.validate(new ConfigurationValidationRequest("ok", "=ref", "tenant", "engine-a"));
-
-    assertThat(result.status()).isEqualTo(Status.FAILURE);
-    assertThat(result.code()).isEqualTo("RESOLUTION_ERROR");
-    assertThat(result.message()).doesNotContain("this-is-not-json-and-could-be-a-secret");
-  }
-
-  @Test
-  void evaluatesTheReferenceAgainstTheRequestedPhysicalTenantsEngine() {
-    // Each engine holds its own camunda.vars.env.*, so resolving against the wrong one would
-    // validate an entirely different configuration.
-    var service =
-        serviceWith(
-            Map.of(
-                "engine-a", feelReturning("{\"value\":\"from-engine-a\"}"),
-                "engine-b", feelReturning("{\"value\":\"from-engine-b\"}")));
-
-    var result =
-        service.validate(
-            new ConfigurationValidationRequest("recording", "=ref", "tenant", "engine-b"));
-
-    assertThat(result.status()).isEqualTo(Status.SUCCESS);
-    assertThat(recordingValidator.seen.value()).isEqualTo("from-engine-b");
-  }
-
-  @Test
-  void resolvesSecretsInTheRequestedPhysicalTenantsScope() {
-    // Secret resolution now rides on the evaluator: each physical tenant has its own, built from
-    // that engine's client, and a camunda.secrets.<name> reference is substituted into the result
-    // of that engine's evaluation. So the scoping property is that only the requested engine's
-    // evaluator runs.
-    var calls = new ArrayList<String>();
-    var service =
-        serviceWith(
-            Map.of(
-                "engine-a", feelRecording("{\"value\":\"a\"}", calls, "engine-a"),
-                "engine-b", feelRecording("{\"value\":\"b\"}", calls, "engine-b")));
-
-    service.validate(new ConfigurationValidationRequest("ok", "=ref", "tenant", "engine-b"));
-
-    assertThat(calls).containsExactly("engine-b");
-  }
-
-  @Test
-  void rejectsLegacySyntaxThroughTheRealEvaluator() {
-    // The other legacy-syntax tests use a FeelExpressionEvaluator double, which does not wrap
-    // exceptions the way CamundaClientFeelExpressionEvaluator does. This one goes through the real
-    // evaluator so the message the caller actually receives is what is asserted.
-    var client =
-        mock(io.camunda.client.CamundaClient.class, org.mockito.Mockito.RETURNS_DEEP_STUBS);
-    var step2 =
-        mock(
-            io.camunda.client.api.command.EvaluateExpressionCommandStep1
-                .EvaluateExpressionCommandStep2.class,
-            org.mockito.Mockito.RETURNS_DEEP_STUBS);
-    var response = mock(io.camunda.client.api.response.EvaluateExpressionResponse.class);
-    when(response.getResult()).thenReturn(Map.of("value", "{{secrets.TOKEN}}"));
-    when(response.getReferencedSecrets()).thenReturn(List.of());
-    when(client.newEvaluateExpressionCommand().expression(any())).thenReturn(step2);
-    when(step2.send().join()).thenReturn(response);
-
-    var evaluator =
-        io.camunda.connector.feel.FeelExpressionEvaluatorBuilder.camundaClient(client)
-            .resultProcessor(new LegacySecretSyntaxRejectingProcessor((result, refs) -> result))
-            .build();
-    var service = serviceWith(Map.of("engine-a", evaluator));
-
-    var result =
-        service.validate(new ConfigurationValidationRequest("ok", "=ref", "tenant", "engine-a"));
-
-    assertThat(result.status()).isEqualTo(Status.FAILURE);
-    assertThat(result.message()).contains("camunda.secrets.<name>");
-  }
-
-  @Test
-  void rejectsAConfigurationStillUsingTheLegacySecretSyntax() {
-    var service = serviceWith("{\"value\":\"{{secrets.TOKEN}}\"}");
-
-    var result =
-        service.validate(new ConfigurationValidationRequest("ok", "=ref", "tenant", "engine-a"));
-
-    assertThat(result.status()).isEqualTo(Status.FAILURE);
-    assertThat(result.code())
-        .isEqualTo(ConfigurationValidationResult.ErrorCode.RESOLUTION_ERROR.name());
-    assertThat(result.message()).contains("camunda.secrets.<name>");
-  }
-
-  @Test
-  void rejectsAConfigurationUsingTheBareLegacySecretSyntax() {
-    var service = serviceWith("{\"value\":\"secrets.TOKEN\"}");
-
-    var result =
-        service.validate(new ConfigurationValidationRequest("ok", "=ref", "tenant", "engine-a"));
-
-    assertThat(result.status()).isEqualTo(Status.FAILURE);
-    assertThat(result.message()).contains("camunda.secrets.<name>");
-  }
-
-  @Test
-  void leavesACamundaSecretsReferenceToTheEvaluatorToResolve() {
-    // The evaluator's result processor has already substituted the value by the time the service
-    // sees the JSON; nothing here re-reads or rejects it.
-    var service = serviceWith("{\"value\":\"resolved-token\"}");
-
-    var result =
-        service.validate(
-            new ConfigurationValidationRequest(
-                "recording", "=camunda.secrets.TOKEN", "tenant", "engine-a"));
-
-    assertThat(result.status()).isEqualTo(Status.SUCCESS);
-    assertThat(recordingValidator.seen.value()).isEqualTo("resolved-token");
-  }
-
-  @Test
-  void usesTheOnlyConfiguredEngineWhenThePhysicalTenantIsOmitted() {
-    // Single-engine deployments, and callers predating multi-engine support, omit the field.
-    var service = serviceWith(Map.of("engine-a", feelReturning("{\"value\":\"x\"}")));
-
-    var result = service.validate(new ConfigurationValidationRequest("ok", "=ref", "tenant", null));
-
-    assertThat(result.status()).isEqualTo(Status.SUCCESS);
-  }
-
-  @Test
-  void treatsABlankPhysicalTenantAsOmitted() {
-    // Clients report an unset physical tenant as an empty string.
-    var service = serviceWith(Map.of("engine-a", feelReturning("{\"value\":\"x\"}")));
-
-    var result = service.validate(new ConfigurationValidationRequest("ok", "=ref", "tenant", ""));
-
-    assertThat(result.status()).isEqualTo(Status.SUCCESS);
-  }
-
-  @Test
-  void failsInsteadOfGuessingAnEngineWhenSeveralAreConfigured() {
-    var service =
-        serviceWith(
-            Map.of(
-                "engine-a", feelReturning("{\"value\":\"x\"}"),
-                "engine-b", feelReturning("{\"value\":\"x\"}")));
-
-    var result = service.validate(new ConfigurationValidationRequest("ok", "=ref", "tenant", null));
-
-    assertThat(result.status()).isEqualTo(Status.FAILURE);
-    assertThat(result.code()).isEqualTo("RESOLUTION_ERROR");
-  }
-
-  @Test
-  void failsForAnUnknownPhysicalTenantWithoutLeakingConfiguredEngines() {
-    var service = serviceWith(Map.of("engine-a", feelReturning("{\"value\":\"x\"}")));
-
-    var result =
-        service.validate(new ConfigurationValidationRequest("ok", "=ref", "tenant", "engine-zzz"));
-
-    assertThat(result.status()).isEqualTo(Status.FAILURE);
-    assertThat(result.code()).isEqualTo("RESOLUTION_ERROR");
-    assertThat(result.message()).doesNotContain("engine-a");
-  }
-
-  @Test
-  void runsBeanValidationAndReturnsInvalidInputWithoutLeakingTheValue() {
-    // token exceeds @Size(max = 3); the offending value must never be echoed back.
-    var service = serviceWith("{\"token\":\"supersecretvalue\"}");
-
-    var result =
-        service.validate(
-            new ConfigurationValidationRequest("constrained", "=ref", "tenant", "engine-a"));
-
-    assertThat(result.status()).isEqualTo(Status.FAILURE);
-    assertThat(result.code()).isEqualTo("INVALID_INPUT");
-    assertThat(result.message()).doesNotContain("supersecretvalue");
-  }
-
-  @Test
-  void unquotesSecretReferencesSoTheClusterParsesThemAsReferences() {
-    var expressions = new ArrayList<String>();
-    var service = serviceWith(Map.of("engine-a", feelCapturing("{\"value\":\"x\"}", expressions)));
-
-    service.validate(
-        new ConfigurationValidationRequest(
-            "ok",
-            "={\"token\":\"camunda.secrets.MY-TOKEN_1\",\"user\":\"alice\"}",
-            "tenant",
-            "engine-a"));
-
-    assertThat(expressions)
-        .containsExactly("={\"token\":camunda.secrets.MY-TOKEN_1,\"user\":\"alice\"}");
-  }
-
-  @Test
-  void unquotesAPlainSecretNameInAValuePosition() {
-    var expressions = new ArrayList<String>();
-    var service = serviceWith(Map.of("engine-a", feelCapturing("{\"value\":\"x\"}", expressions)));
-
-    service.validate(
-        new ConfigurationValidationRequest(
-            "ok", "={\"token\":\"camunda.secrets.TOKEN\"}", "tenant", "engine-a"));
-
-    assertThat(expressions).containsExactly("={\"token\":camunda.secrets.TOKEN}");
-  }
-
-  @Test
-  void keepsTheCallersBacktickEscapingWhenUnquoting() {
-    // A dashed name is authored escaped (ADR-0007); the backticks must survive unquoting.
-    var expressions = new ArrayList<String>();
-    var service = serviceWith(Map.of("engine-a", feelCapturing("{\"value\":\"x\"}", expressions)));
-
-    service.validate(
-        new ConfigurationValidationRequest(
-            "ok", "={\"token\":\"camunda.secrets.`MY-TOKEN`\"}", "tenant", "engine-a"));
-
-    assertThat(expressions).containsExactly("={\"token\":camunda.secrets.`MY-TOKEN`}");
-  }
-
-  @Test
-  void leavesAReferenceShapedJsonKeyQuoted() {
-    var expressions = new ArrayList<String>();
-    var service = serviceWith(Map.of("engine-a", feelCapturing("{\"value\":\"x\"}", expressions)));
-
-    service.validate(
-        new ConfigurationValidationRequest(
-            "ok", "={\"camunda.secrets.TOKEN\" : \"literal\"}", "tenant", "engine-a"));
-
-    assertThat(expressions).containsExactly("={\"camunda.secrets.TOKEN\" : \"literal\"}");
-  }
-
-  @Test
-  void anIntrinsicFunctionShapedResolvedValueBindsAsPlainDataNotADispatchedCall() {
-    // Regression for security-testing-findings#275 on this service's own wiring: credentialRef is
-    // evaluated out of band with no process or element scope to derive an allow-list from, so the
-    // injected mapper must never carry live camunda.function.type dispatch (see this class's
-    // javadoc). Uses the exact mapper ConfigurationValidationConfiguration wires in production
-    // (FeelEvaluationResultMapper.create()) rather than the plain bare ObjectMapper the other tests
-    // in this file use, since the vulnerability was specifically in which mapper gets wired, not in
-    // anything this service itself does with it.
-    var validator = new ObjectFieldRecordingValidator();
-    var registry = new ConfigurationValidationRegistry(List.of(validator));
-    var service =
-        new ConfigurationValidationService(
-            registry,
-            Map.of(
-                "engine-a",
-                feelReturning(
-                    "{\"value\": {\"camunda.function.type\":\"createLink\","
-                        + "\"params\":[{\"camunda.document.type\":\"camunda\"},\"PT1H\"]}}")),
-            ValidationUtil.discoverDefaultValidationProviderImplementation(),
-            FeelEvaluationResultMapper.create());
-
-    var result =
-        service.validate(
-            new ConfigurationValidationRequest("objectField", "=ref", "tenant", "engine-a"));
-
-    assertThat(result.status()).isEqualTo(Status.SUCCESS);
-    assertThat(validator.seen.value()).isInstanceOf(Map.class);
-    @SuppressWarnings("unchecked")
-    var boundValue = (Map<String, Object>) validator.seen.value();
-    assertThat(boundValue).containsEntry("camunda.function.type", "createLink");
-  }
-
-  @Test
-  void leavesAPlainReferenceExpressionUntouched() {
-    var expressions = new ArrayList<String>();
-    var service = serviceWith(Map.of("engine-a", feelCapturing("{\"value\":\"x\"}", expressions)));
-
-    service.validate(
-        new ConfigurationValidationRequest(
-            "ok", "=camunda.vars.env.awsProd", "tenant", "engine-a"));
-
-    assertThat(expressions).containsExactly("=camunda.vars.env.awsProd");
-  }
 
   private ConfigurationValidationService resolvedService() {
     var registry =
         new ConfigurationValidationRegistry(
             List.of(
                 new OkValidator(),
+                new ThrowingValidator(),
+                new NullReturningValidator(),
                 new ConstrainedValidator(),
                 new OverflowingValidator(),
                 new BindingOverflowingValidator(),
@@ -714,5 +277,51 @@ class ConfigurationValidationServiceTest {
     assertThat(result.status()).isEqualTo(Status.FAILURE);
     assertThat(result.code()).isEqualTo("INVALID_INPUT");
     assertThat(result.message()).doesNotContain("supersecretvalue");
+  }
+
+  @Test
+  void keepsThrownErrorCodeButDoesNotLeakThrownMessage() {
+    var result = resolvedService().validate("throws", "{\"value\":\"x\"}");
+
+    assertThat(result.status()).isEqualTo(Status.FAILURE);
+    assertThat(result.code()).isEqualTo("UNAUTHORIZED");
+    // The thrown exception's free-text message must never reach the client.
+    assertThat(result.message()).doesNotContain("invalid key");
+  }
+
+  @Test
+  void mapsNullValidatorResultToFailureInsteadOfNpe() {
+    var result = resolvedService().validate("null", "{\"value\":\"x\"}");
+
+    assertThat(result).isNotNull();
+    assertThat(result.status()).isEqualTo(Status.FAILURE);
+    assertThat(result.code()).isEqualTo("ERROR");
+  }
+
+  @Test
+  void anIntrinsicFunctionShapedValueBindsAsPlainDataNotADispatchedCall() {
+    // Regression for security-testing-findings#275 on this service's own wiring: the configuration
+    // is written by whoever asked for the validation, with no process or element scope to derive an
+    // allow-list from, so the injected mapper must never carry live camunda.function.type dispatch
+    // (see this class's javadoc). Uses the mapper the probe path wires in production
+    // (FeelEvaluationResultMapper.create()).
+    var validator = new ObjectFieldRecordingValidator();
+    var service =
+        new ConfigurationValidationService(
+            new ConfigurationValidationRegistry(List.of(validator)),
+            ValidationUtil.discoverDefaultValidationProviderImplementation(),
+            FeelEvaluationResultMapper.create());
+
+    var result =
+        service.validate(
+            "objectField",
+            "{\"value\": {\"camunda.function.type\":\"createLink\","
+                + "\"params\":[{\"camunda.document.type\":\"camunda\"},\"PT1H\"]}}");
+
+    assertThat(result.status()).isEqualTo(Status.SUCCESS);
+    assertThat(validator.seen.value()).isInstanceOf(Map.class);
+    @SuppressWarnings("unchecked")
+    var boundValue = (Map<String, Object>) validator.seen.value();
+    assertThat(boundValue).containsEntry("camunda.function.type", "createLink");
   }
 }

@@ -245,11 +245,6 @@ class SelfManagedManagementApiSecurityTest {
       assertThat(statusOf(mvc, get("/actuator/health"))).isNotIn(401, 403);
     }
 
-    @Test
-    void configurationValidation_stillRequiresAToken() throws Exception {
-      mvc.perform(post("/configurations/validate")).andExpect(status().isUnauthorized());
-    }
-
     private static MockOidcServer.TokenBuilder acceptableToken() {
       return OIDC_SERVER.token().audience(AUDIENCE);
     }
@@ -354,52 +349,6 @@ class SelfManagedManagementApiSecurityTest {
   }
 
   @Nested
-  @SpringBootTest(
-      webEnvironment = WebEnvironment.RANDOM_PORT,
-      classes = ConnectorRuntimeApplication.class,
-      properties = {
-        "camunda.connector.configuration.validation.unsecured=true",
-        "camunda.connector.auth.self-managed.audience=" + AUDIENCE,
-        SECURE_MANAGEMENT_API + "=true"
-      })
-  @DirtiesContext
-  @AutoConfigureMockMvc
-  class WhenSecuredAlongsideUnsecuredValidation {
-
-    private static final MockOidcServer OIDC_SERVER = MockOidcServer.start();
-
-    @DynamicPropertySource
-    static void registerOidcProperties(DynamicPropertyRegistry registry) {
-      registry.add("camunda.connector.auth.self-managed.issuer", OIDC_SERVER::issuer);
-    }
-
-    @AfterAll
-    static void stopOidcServer() {
-      OIDC_SERVER.close();
-    }
-
-    @MockitoBean(answers = Answers.RETURNS_DEEP_STUBS)
-    public CamundaClient camundaClient;
-
-    @Autowired private MockMvc mvc;
-
-    @Test
-    void listing_withoutToken_isDenied() throws Exception {
-      mvc.perform(get("/inbound")).andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void configurationValidation_withoutToken_isAvailable() throws Exception {
-      mvc.perform(
-              post("/configurations/validate")
-                  .contentType(MediaType.APPLICATION_JSON)
-                  .content(
-                      "{\"credentialId\":\"unknown\",\"credentialRef\":\"=x\",\"tenantId\":\"t\"}"))
-          .andExpect(status().isOk());
-    }
-  }
-
-  @Nested
   class WhenSecuredWithoutIssuer {
 
     @Test
@@ -435,7 +384,6 @@ class SelfManagedManagementApiSecurityTest {
           .withUserConfiguration(SelfManagedApiSecurityAutoConfiguration.class)
           .withPropertyValues(
               SECURE_MANAGEMENT_API + "=true",
-              "camunda.connector.configuration.validation.unsecured=true",
               "camunda.connector.auth.self-managed.issuer=" + OIDC_SERVER.issuer())
           .run(context ->
               assertThat(context)

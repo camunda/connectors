@@ -38,42 +38,6 @@
 - Updated port configurations for both webhook and Operate interface
 - Improved compatibility with current connector implementations
 
-## Securing `POST /configurations/validate`
-
-The credential-validation endpoint resolves stored secrets in order to run a validator, so it is
-closed by default: with nothing configured it answers **404** to every request, which is the signal
-Camunda Hub reads as "this runtime does not support credential validation" — it hides the feature
-rather than reporting an error.
-
-To enable it, point the runtime at the identity provider whose tokens Hub forwards. `issuer` turns
-the feature on, and `audience` is required whenever `issuer` is set: an issuer alone **fails
-startup**, because it would accept every token that IdP signs for any of its clients. Setting only
-`audience` leaves the feature off, so the route keeps answering 404.
-
-| Property | Environment variable |
-|---|---|
-| `camunda.connector.auth.self-managed.issuer` | `CAMUNDA_CONNECTOR_AUTH_SELF_MANAGED_ISSUER` |
-| `camunda.connector.auth.self-managed.audience` | `CAMUNDA_CONNECTOR_AUTH_SELF_MANAGED_AUDIENCE` |
-| `camunda.connector.configuration.validation.unsecured` | `CAMUNDA_CONNECTOR_CONFIGURATION_VALIDATION_UNSECURED` |
-
-- `issuer` — OIDC issuer URL. Its discovery endpoint must be reachable from the runtime at startup,
-  and its JWKS endpoint must be reachable when tokens are validated. It must be the same IdP that
-  authenticates your Hub users.
-- `audience` — the `aud` claim carried by the tokens Hub forwards to this runtime.
-
-Requests are then accepted only with an `Authorization: Bearer <token>` that verifies against that
-issuer's keys, is unexpired, and carries the configured audience. There is no role or claim check
-beyond that, so keep the endpoint off untrusted networks.
-
-When the endpoint is isolated from untrusted networks, it can instead be enabled without
-authentication by setting `camunda.connector.configuration.validation.unsecured=true`. This cannot
-be combined with `issuer` or `audience` (unless `secure-management-api` is enabled, see below); the
-runtime fails to start if both modes are configured. Only use this mode when network controls
-prevent unauthorized access to the runtime.
-
-Only a `BEARER_TOKEN`-auth cluster registration can use secured mode. `NONE`- and `BASIC`-auth
-clusters require unsecured mode.
-
 ## Securing the management API
 
 The management API lists every active connector, including the raw properties of inbound connector
@@ -84,10 +48,21 @@ reset inbound executables. It is open by default. To require a token on it, set:
 |---|---|
 | `camunda.connector.auth.self-managed.secure-management-api` | `CAMUNDA_CONNECTOR_AUTH_SELF_MANAGED_SECURE_MANAGEMENT_API` |
 
-It uses the same `issuer` and `audience` as above, and the same token checks. Both must be set, or
-the runtime fails to start. Setting them also enables `POST /configurations/validate` with token
-authentication, unless `camunda.connector.configuration.validation.unsecured=true` is set. The
-protected routes are:
+It also needs the identity provider whose tokens callers send:
+
+| Property | Environment variable |
+|---|---|
+| `camunda.connector.auth.self-managed.issuer` | `CAMUNDA_CONNECTOR_AUTH_SELF_MANAGED_ISSUER` |
+| `camunda.connector.auth.self-managed.audience` | `CAMUNDA_CONNECTOR_AUTH_SELF_MANAGED_AUDIENCE` |
+
+- `issuer` — OIDC issuer URL. Its discovery endpoint must be reachable from the runtime at startup,
+  and its JWKS endpoint must be reachable when tokens are validated.
+- `audience` — the `aud` claim carried by the tokens sent to this runtime.
+
+Both must be set, or the runtime fails to start: an issuer alone would accept every token that IdP
+signs for any of its clients. Requests are then accepted only with an
+`Authorization: Bearer <token>` that verifies against that issuer's keys, is unexpired, and carries
+the configured audience. There is no role or claim check beyond that. The protected routes are:
 
 - `/inbound` (exact path only)
 - `/tenants/**`
@@ -101,6 +76,3 @@ Camunda Hub's connector management views call `/inbound-instances/**` and `/outb
 working only with a `BEARER_TOKEN`-auth cluster registration. With `NONE`-auth, Hub sends no
 token, so these views stop working once this property is enabled. Anything else that calls these
 routes, such as monitoring scripts, must send a bearer token from the configured issuer.
-
-This property may be combined with `camunda.connector.configuration.validation.unsecured=true`: the
-management API then requires a token while credential validation stays unsecured.

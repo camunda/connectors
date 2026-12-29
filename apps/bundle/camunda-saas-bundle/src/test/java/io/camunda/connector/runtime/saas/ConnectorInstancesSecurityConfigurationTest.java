@@ -19,7 +19,6 @@ package io.camunda.connector.runtime.saas;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.camunda.client.CamundaClient;
@@ -32,7 +31,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
-import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -72,7 +70,7 @@ public class ConnectorInstancesSecurityConfigurationTest {
     // Deliberately set: the self-managed auto-configuration must stay inert here.
     registry.add("camunda.connector.auth.self-managed.issuer", OIDC_SERVER::issuer);
     registry.add("camunda.connector.auth.self-managed.audience", () -> "connectors");
-    registry.add("camunda.connector.configuration.validation.unsecured", () -> "true");
+    registry.add("camunda.connector.auth.self-managed.secure-management-api", () -> "true");
   }
 
   @AfterAll
@@ -110,30 +108,12 @@ public class ConnectorInstancesSecurityConfigurationTest {
     mvc.perform(get("/outbound").with(jwt())).andExpect(status().isOk());
   }
 
-  @Test
-  public void configurationsEndpoint_noAuth_returns401() throws Exception {
-    mvc.perform(post("/configurations/validate")).andExpect(status().isUnauthorized());
-  }
-
   /**
    * The self-managed chain names connectorInstancesFilterChain in a string literal to back off.
-   * Renaming that bean would otherwise put a second chain on this route.
+   * Renaming that bean would otherwise put a second chain on these routes.
    */
   @Test
   public void selfManagedChain_backsOffBehindTheConsoleChain() {
-    assertThat(applicationContext.containsBean("selfManagedConfigurationValidationFilterChain"))
-        .isFalse();
     assertThat(applicationContext.containsBean("selfManagedManagementApiFilterChain")).isFalse();
-  }
-
-  @Test
-  public void configurationsEndpoint_withAuth_isNotUnauthorized() throws Exception {
-    mvc.perform(
-            post("/configurations/validate")
-                .with(jwt())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    "{\"credentialId\":\"unknown\",\"credentialRef\":\"=x\",\"tenantId\":\"t\"}"))
-        .andExpect(status().isOk());
   }
 }

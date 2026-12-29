@@ -80,15 +80,11 @@ public class ConnectorInstancesSecurityConfiguration {
   @Order(2)
   public SecurityFilterChain connectorInstancesFilterChain(HttpSecurity http) throws Exception {
     http.cors(Customizer.withDefaults())
-        .csrf(csrf ->
-            csrf.ignoringRequestMatchers(
-                "/inbound-instances/**", "/outbound/**", "/configurations/**"))
+        .csrf(csrf -> csrf.ignoringRequestMatchers("/inbound-instances/**", "/outbound/**"))
         .securityMatchers(requestMatcherConfigurer ->
-            requestMatcherConfigurer.requestMatchers(
-                "/inbound-instances/**", "/outbound/**", "/configurations/**"))
-        .authorizeHttpRequests(auth ->
-            auth.requestMatchers("/inbound-instances/**", "/outbound/**", "/configurations/**")
-                .authenticated())
+            requestMatcherConfigurer.requestMatchers("/inbound-instances/**", "/outbound/**"))
+        .authorizeHttpRequests(
+            auth -> auth.requestMatchers("/inbound-instances/**", "/outbound/**").authenticated())
         .oauth2ResourceServer(
             oauth2 -> oauth2.jwt(jwt -> jwt.decoder(connectorInstancesJwtDecoder())));
     return http.build();

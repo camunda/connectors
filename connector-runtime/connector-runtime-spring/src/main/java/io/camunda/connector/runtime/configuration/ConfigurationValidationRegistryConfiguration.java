@@ -25,9 +25,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Provides the {@link ConfigurationValidationRegistry}, shared by the configuration validation
- * route ({@link ConfigurationValidationConfiguration}) and the probe worker, which is registered
- * without that route.
+ * Provides the {@link ConfigurationValidationRegistry} the configuration validation probe worker
+ * answers from.
  */
 @Configuration
 public class ConfigurationValidationRegistryConfiguration {

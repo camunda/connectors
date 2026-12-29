@@ -292,10 +292,6 @@ public class OutboundConnectorRuntimeConfiguration {
         new ExternalDocumentHostPolicy(externalDocumentHostValidationEnabled, false));
   }
 
-  // clientNames / resolveClient / resolvePhysicalTenantId / toMapByPhysicalTenantId live in
-  // PhysicalTenantClients: the same four helpers are needed by the direction-agnostic
-  // ConfigurationValidationConfiguration, which builds one FEEL evaluator per physical tenant.
-
   /**
    * Plain (non-{@code @Bean}) helper so this can be called both from the {@code @Bean} method below
    * and directly from {@link #outboundConnectorManager}, without either call going through Spring's
@@ -840,9 +836,8 @@ public class OutboundConnectorRuntimeConfiguration {
 
   /**
    * Answers configuration validation probes wherever outbound connectors run. Binds with {@link
-   * FeelEvaluationResultMapper#create()}, as {@code ConfigurationValidationConfiguration} does, and
-   * not with the outbound mapper: a probe's input comes from its caller, with no process model to
-   * check an intrinsic function call against.
+   * FeelEvaluationResultMapper#create()}, not with the outbound mapper: a probe's input comes from
+   * its caller, with no process model to check an intrinsic function call against.
    */
   @Bean
   @ConditionalOnProperty(
