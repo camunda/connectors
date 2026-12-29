@@ -89,7 +89,7 @@ public class CodeInterpreterExecutor {
         StartCodeInterpreterSessionRequest.builder()
             .codeInterpreterIdentifier(ciId)
             .name(SESSION_NAME_PREFIX + elementInstanceKey)
-            .sessionTimeoutSeconds((int) timeout.getSeconds());
+            .sessionTimeoutSeconds((int) timeout.toSeconds());
 
     var sessionId = syncClient.startCodeInterpreterSession(builder.build()).sessionId();
     return new CodeInterpreterSession(sessionId, ciId, timeout);
@@ -258,6 +258,7 @@ public class CodeInterpreterExecutor {
 
   // --- Tool invocation ---
 
+  @SuppressWarnings("FutureReturnValueIgnored")
   private List<CodeInterpreterResult> invokeTool(
       CodeInterpreterSession session, ToolName toolName, ToolArguments arguments) {
     var request =

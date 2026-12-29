@@ -20,6 +20,7 @@ import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.aws.bedrock.codeinterpreter.model.request.CodeInterpreterInput;
 import io.camunda.connector.aws.bedrock.codeinterpreter.model.request.CodeInterpreterRequest;
 import io.camunda.connector.aws.bedrock.codeinterpreter.model.request.Language;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -448,7 +449,7 @@ class CodeInterpreterExecutorTest extends BaseTest {
     var mockDoc = mock(Document.class);
     when(createDocument.apply(any(DocumentCreationRequest.class))).thenReturn(mockDoc);
 
-    var blob = "blob-bytes".getBytes();
+    var blob = "blob-bytes".getBytes(StandardCharsets.UTF_8);
     new StreamStub()
         .withListResponses(List.of(), List.of("image.png"))
         .withReadFile(
