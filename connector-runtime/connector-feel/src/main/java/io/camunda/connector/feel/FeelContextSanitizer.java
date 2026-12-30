@@ -20,7 +20,6 @@ import io.camunda.connector.api.document.Document;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,9 +38,10 @@ import scala.jdk.javaapi.CollectionConverters;
  * convertValue} keeps binary values as {@code byte[]}, so connector responses carrying binary data
  * (DynamoDB, AMQP headers, Avro, JDBC, ...) would otherwise reach the engine as Java objects.
  *
- * <p>Only strings, booleans, numbers, {@code null}, maps, lists and documents are kept. A {@code
- * byte[]} becomes its Base64 string, the same value it has once written as a process variable. Any
- * other value becomes {@code null}.
+ * <p>Only strings, booleans, numbers, {@code null}, maps, lists, documents and {@code byte[]} are
+ * kept. Any other value becomes {@code null}. A {@code byte[]} is not encoded here: {@link
+ * CustomValueMapper} turns it into its Base64 string when the expression reads it, so that large
+ * binary values the expression does not use take no extra memory.
  */
 final class FeelContextSanitizer {
 
@@ -62,7 +62,7 @@ final class FeelContextSanitizer {
       case Boolean b -> b;
       case Byte b -> b.intValue();
       case Number n when isSupportedNumber(n) -> n;
-      case byte[] bytes -> Base64.getEncoder().encodeToString(bytes);
+      case byte[] bytes -> bytes;
       case Document document -> document;
       case Map<?, ?> map -> {
         final Map<String, Object> result = new LinkedHashMap<>();

@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import org.camunda.feel.syntaxtree.Val;
+import org.camunda.feel.syntaxtree.ValContext;
 import org.camunda.feel.syntaxtree.ValNull$;
 import org.camunda.feel.syntaxtree.ZonedTime;
 import org.camunda.feel.valuemapper.JavaCustomValueMapper;
@@ -77,6 +78,9 @@ public class CustomValueMapper extends JavaCustomValueMapper {
     }
     if (object instanceof Byte b) {
       return Optional.of(innerValueMapper.apply(b.intValue()));
+    }
+    if (object instanceof Map<?, ?> map && LazyBinaryContext.hasBinaryEntry(map)) {
+      return Optional.of(new ValContext(new LazyBinaryContext(map, innerValueMapper)));
     }
     if (isMappedByDefaultValueMapper(object)) {
       return Optional.empty();
