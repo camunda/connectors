@@ -59,7 +59,12 @@ public class NonProxyHostsTest {
         Arguments.of("*.example.de|*.camunda.io", "api.camunda.io", true),
         Arguments.of("*.example.de|*.camunda.io", "www.google.com", false),
         Arguments.of("localhost", "localhost", true),
-        Arguments.of("localhost", "example.com", false));
+        Arguments.of("localhost", "example.com", false),
+        // host names are case-insensitive
+        Arguments.of("*.example.de", "API.Example.DE", true),
+        Arguments.of("*.Example.DE", "api.example.de", true),
+        Arguments.of("example.de|*.Camunda.io", "API.camunda.io", true),
+        Arguments.of("Example.de", "example.com", false));
   }
 
   @ParameterizedTest
