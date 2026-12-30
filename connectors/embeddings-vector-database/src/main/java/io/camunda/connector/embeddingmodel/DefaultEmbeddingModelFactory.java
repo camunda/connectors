@@ -97,7 +97,7 @@ public class DefaultEmbeddingModelFactory {
     if (StringUtils.isNotBlank(auth.authorityHost())) {
       clientSecretCredentialBuilder.authorityHost(auth.authorityHost());
     }
-    ProxyUtil.createAzureTokenHttpClient(proxyConfig)
+    ProxyUtil.createAzureHttpClient(proxyConfig)
         .ifPresent(clientSecretCredentialBuilder::httpClient);
     return clientSecretCredentialBuilder.build();
   }
