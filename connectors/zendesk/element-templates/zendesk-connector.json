@@ -147,7 +147,7 @@
     },
     {
       "id" : "baseUrl",
-      "value" : "=if matches(string(zendeskSubdomain), \"^([A-Za-z0-9][A-Za-z0-9-]*|[{][{]\\\\s*secrets[.][A-Za-z0-9_-]+\\\\s*[}][}])$\") then \"https://\" + string(zendeskSubdomain) + \".zendesk.com\" else assert(null, false, \"Subdomain is empty or has characters other than letters, digits and -\")",
+      "value" : "=if matches(string(zendeskSubdomain), \"^([A-Za-z0-9][A-Za-z0-9-]*|[{][{]\\\\s*secrets[.][A-Za-z0-9_-]+\\\\s*[}][}]|camunda\\\\.secrets\\\\.[A-Za-z0-9_-]+)$\") then \"https://\" + string(zendeskSubdomain) + \".zendesk.com\" else assert(null, false, \"Subdomain is empty or has characters other than letters, digits and -\")",
       "group" : "authentication",
       "binding" : {
         "name" : "baseUrl",
@@ -1928,6 +1928,25 @@
       "type" : "String"
     },
     {
+      "id" : "search-users_brandId",
+      "label" : "Brand ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "brandId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-users",
+        "type" : "simple"
+      },
+      "tooltip" : "Only for accounts with brand separation: <code>all</code>, the ID of a brand, or <code>0</code> for users without a brand. Leave empty for the default of your account. If that default is <code>error</code>, Zendesk answers <code>400</code> without a value here.",
+      "placeholder" : "all",
+      "type" : "String"
+    },
+    {
       "id" : "search-users_page",
       "label" : "Page",
       "optional" : false,
@@ -2074,7 +2093,7 @@
         "equals" : "create-or-update-organization",
         "type" : "simple"
       },
-      "tooltip" : "Notes about the organization. Leave empty to keep the current one.",
+      "tooltip" : "Notes about the organization. Leave empty to keep the current ones. <b>Exception:</b> if the Zendesk user of the credential may not edit organizations, an empty field can clear the notes.",
       "type" : "Text"
     },
     {
@@ -2481,7 +2500,7 @@
     },
     {
       "id" : "create-or-update-user_body",
-      "value" : "=if (email = null or string(email) = \"\") and (externalId = null or string(externalId) = \"\") then assert(null, false, \"Create or update user needs an email address or an external ID\") else {user: context merge([context(get entries({email: email, external_id: string(externalId), name: string(name), phone: string(phone), organization_id: (if (organizationId = null or string(organizationId) = \"\") then null else if matches(string(organizationId), \"^[0-9]+$\") then number(string(organizationId)) else assert(null, false, \"Organization ID is not a number\")), tags: (if (tags = null or string(tags) = \"\") then null else if some v in flatten([tags]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Tags contains an empty value\") else for v in flatten([tags]) return string(v)), user_fields: (if (userFields = null or string(userFields) = \"\") then null else if userFields instance of context then userFields else assert(null, false, \"User fields is not a FEEL context\")), skip_verify_email: skipVerifyEmail = \"true\"})[value != null and string(value) != \"\"]), (if (additionalFields = null or string(additionalFields) = \"\") then {} else if additionalFields instance of context then additionalFields else assert(null, false, \"Additional fields is not a FEEL context\"))])}",
+      "value" : "={request: {user: context merge([context(get entries({email: email, external_id: string(externalId), name: string(name), phone: string(phone), organization_id: (if (organizationId = null or string(organizationId) = \"\") then null else if matches(string(organizationId), \"^[0-9]+$\") then number(string(organizationId)) else assert(null, false, \"Organization ID is not a number\")), tags: (if (tags = null or string(tags) = \"\") then null else if some v in flatten([tags]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Tags contains an empty value\") else for v in flatten([tags]) return string(v)), user_fields: (if (userFields = null or string(userFields) = \"\") then null else if userFields instance of context then userFields else assert(null, false, \"User fields is not a FEEL context\")), skip_verify_email: skipVerifyEmail = \"true\"})[value != null and string(value) != \"\"]), (if (additionalFields = null or string(additionalFields) = \"\") then {} else if additionalFields instance of context then additionalFields else assert(null, false, \"Additional fields is not a FEEL context\"))])}, object: get entries(request)[1].value, checked: if (object.id = null or string(object.id) = \"\") and (object.email = null or string(object.email) = \"\") and (object.external_id = null or string(object.external_id) = \"\") then assert(null, false, \"Create or update user needs an email address or an external ID\") else request}.checked",
       "group" : "parameters",
       "binding" : {
         "name" : "body",
@@ -2526,7 +2545,7 @@
     },
     {
       "id" : "search-users_$queryParameters",
-      "value" : "=context(get entries({query: if searchBy = \"externalId\" then null else query, external_id: if searchBy = \"externalId\" then externalId else null, page: page, per_page: perPage})[value != null and string(value) != \"\"])",
+      "value" : "=context(get entries({query: if searchBy = \"externalId\" then null else query, external_id: if searchBy = \"externalId\" then externalId else null, brand_id: brandId, page: page, per_page: perPage})[value != null and string(value) != \"\"])",
       "group" : "parameters",
       "binding" : {
         "name" : "queryParameters",
@@ -2601,7 +2620,7 @@
     },
     {
       "id" : "create-or-update-organization_body",
-      "value" : "=if (externalId = null or string(externalId) = \"\") and (organizationId = null or string(organizationId) = \"\") then assert(null, false, \"Create or update organization needs an external ID or an organization ID\") else {organization: context merge([context(get entries({id: (if (organizationId = null or string(organizationId) = \"\") then null else if matches(string(organizationId), \"^[0-9]+$\") then number(string(organizationId)) else assert(null, false, \"Organization ID is not a number\")), external_id: string(externalId), name: string(name), domain_names: (if (domainNames = null or string(domainNames) = \"\") then null else if some v in flatten([domainNames]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Domain names contains an empty value\") else for v in flatten([domainNames]) return string(v)), details: string(details), notes: string(notes), tags: (if (tags = null or string(tags) = \"\") then null else if some v in flatten([tags]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Tags contains an empty value\") else for v in flatten([tags]) return string(v)), organization_fields: (if (organizationFields = null or string(organizationFields) = \"\") then null else if organizationFields instance of context then organizationFields else assert(null, false, \"Organization fields is not a FEEL context\"))})[value != null and string(value) != \"\"]), (if (additionalFields = null or string(additionalFields) = \"\") then {} else if additionalFields instance of context then additionalFields else assert(null, false, \"Additional fields is not a FEEL context\"))])}",
+      "value" : "={request: {organization: context merge([context(get entries({id: (if (organizationId = null or string(organizationId) = \"\") then null else if matches(string(organizationId), \"^[0-9]+$\") then number(string(organizationId)) else assert(null, false, \"Organization ID is not a number\")), external_id: string(externalId), name: string(name), domain_names: (if (domainNames = null or string(domainNames) = \"\") then null else if some v in flatten([domainNames]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Domain names contains an empty value\") else for v in flatten([domainNames]) return string(v)), details: string(details), notes: string(notes), tags: (if (tags = null or string(tags) = \"\") then null else if some v in flatten([tags]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Tags contains an empty value\") else for v in flatten([tags]) return string(v)), organization_fields: (if (organizationFields = null or string(organizationFields) = \"\") then null else if organizationFields instance of context then organizationFields else assert(null, false, \"Organization fields is not a FEEL context\"))})[value != null and string(value) != \"\"]), (if (additionalFields = null or string(additionalFields) = \"\") then {} else if additionalFields instance of context then additionalFields else assert(null, false, \"Additional fields is not a FEEL context\"))])}, object: get entries(request)[1].value, checked: if (object.id = null or string(object.id) = \"\") and (object.external_id = null or string(object.external_id) = \"\") then assert(null, false, \"Create or update organization needs an external ID or an organization ID\") else request}.checked",
       "group" : "parameters",
       "binding" : {
         "name" : "body",

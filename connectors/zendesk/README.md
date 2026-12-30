@@ -56,6 +56,9 @@ changes with every use.
 - Empty fields are left out of the request, so an update keeps their current values. To clear a
   field, set it to `null` in **Additional fields**, a FEEL context that takes every other field of the
   Zendesk object and overrides the named ones.
+- Notes on Create or update organization are an exception: if the Zendesk user of the credential may
+  not edit organizations, Zendesk can clear the notes of an existing organization when the field is
+  empty. Use a user who may edit organizations.
 - Tags and domain names replace the current ones. An empty list removes them all.
 - **Prevent overwriting** on Update ticket sends `safe_update` with the last known `updated_at`.
   Zendesk answers `409` if somebody has changed the ticket since. Handle it with an error expression.
@@ -64,6 +67,8 @@ changes with every use.
   another ID that is not a number, or a list that holds null.
 - List ticket comments always uses Zendesk's cursor pagination. Search and Search users only have
   offset pagination, with at most 1,000 and 10,000 results per query.
+- Accounts with brand separation can require a brand for user searches. Set **Brand ID** on Search
+  users to `all`, `0` or the ID of a brand if Zendesk answers `400` without it.
 - New and changed records can take a few minutes to appear in Search. Use Get ticket to read a ticket
   that the process has just created.
 

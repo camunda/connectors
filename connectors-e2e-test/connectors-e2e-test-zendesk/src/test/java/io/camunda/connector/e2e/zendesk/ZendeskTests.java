@@ -330,7 +330,8 @@ class ZendeskTests {
         "byExternalId",
         apiTokenTemplate("search-users")
             .property("search-users_searchBy", "externalId")
-            .property("search-users_externalId", "=customer"));
+            .property("search-users_externalId", "=customer")
+            .property("search-users_brandId", "all"));
 
     // "page" is an empty field, and "query" and "externalId" are hidden in one search each.
     var test =
@@ -358,7 +359,8 @@ class ZendeskTests {
     assertThat(wm.findAll(getRequestedFor(urlPathEqualTo("/api/v2/users/search"))))
         .extracting(ZendeskTests::query)
         .containsExactlyInAnyOrder(
-            Map.of("query", "jane+vip@example.com"), Map.of("external_id", "4711"));
+            Map.of("query", "jane+vip@example.com"),
+            Map.of("external_id", "4711", "brand_id", "all"));
     assertNothingLeaked();
   }
 

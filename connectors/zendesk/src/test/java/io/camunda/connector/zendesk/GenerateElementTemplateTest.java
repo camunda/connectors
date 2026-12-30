@@ -368,6 +368,9 @@ class GenerateElementTemplateTest {
         .isEqualTo("https://acme.zendesk.com");
     assertThat(evaluateFeel("baseUrl", Map.of("zendeskSubdomain", "{{secrets.SUBDOMAIN}}")))
         .isEqualTo("https://{{secrets.SUBDOMAIN}}.zendesk.com");
+    // What =camunda.secrets.SUBDOMAIN gives before the engine replaces it at job activation.
+    assertThat(evaluateFeel("baseUrl", Map.of("zendeskSubdomain", "camunda.secrets.SUBDOMAIN")))
+        .isEqualTo("https://camunda.secrets.SUBDOMAIN.zendesk.com");
     for (String subdomain :
         Arrays.asList(
             null, "", "evil.example/", "evil.example#", "evil.example?a=", "a.b", "a b")) {
@@ -746,6 +749,18 @@ class GenerateElementTemplateTest {
             Map.entry("name", "Jane"),
             Map.entry("external_id", "4711"),
             Map.entry("skip_verify_email", true));
+    // The additional fields are part of the check: they can clear the only key or set one.
+    assertBodyFails(
+        "create-or-update-user",
+        variables,
+        "additionalFields",
+        Collections.singletonMap("external_id", null),
+        message);
+    Map<String, Object> byId = new HashMap<>(variables);
+    byId.put("externalId", null);
+    byId.put("additionalFields", Map.of("id", 35436));
+    assertThat(body("create-or-update-user", byId)).containsKeys("id", "name");
+
     variables.put("userFields", Map.of("plan", "gold"));
     assertThat(body("create-or-update-user", variables))
         .containsEntry("user_fields", Map.of("plan", "gold"));
@@ -771,6 +786,12 @@ class GenerateElementTemplateTest {
             Map.entry("name", "Acme"),
             Map.entry("external_id", "ACME-1"),
             Map.entry("domain_names", List.of("example.com")));
+    assertBodyFails(
+        "create-or-update-organization",
+        variables,
+        "additionalFields",
+        Collections.singletonMap("external_id", null),
+        "Create or update organization needs an external ID or an organization ID");
   }
 
   @Test
@@ -836,6 +857,9 @@ class GenerateElementTemplateTest {
     users.putAll(Map.of("searchBy", "query", "query", "jane", "externalId", "process variable"));
     assertThat(evaluate("search-users_$queryParameters", users))
         .containsOnly(Map.entry("query", "jane"));
+    users.put("brandId", 0);
+    assertThat(evaluate("search-users_$queryParameters", users))
+        .containsOnlyKeys("query", "brand_id");
   }
 
   @Test

@@ -208,7 +208,8 @@ public class GenerateElementTemplate {
 
   /**
    * A whole {@code camunda.secrets.<name>} reference, the only secret syntax the runtime resolves
-   * in a credential.
+   * in a credential. On a task, the expression {@code =camunda.secrets.<name>} gives this text
+   * while the input mappings are applied: the engine replaces it only when it activates the job.
    */
   private static final String SECRET_REFERENCE_PATTERN = "camunda\\.secrets\\.[A-Za-z0-9_-]+";
 
@@ -550,7 +551,8 @@ public class GenerateElementTemplate {
                 "=if matches(string(zendeskSubdomain), \"^("
                     + SUBDOMAIN_PATTERN
                     + "|"
-                    + CONNECTOR_SECRET_PATTERN.replace("\\", "\\\\")
+                    + (CONNECTOR_SECRET_PATTERN + "|" + SECRET_REFERENCE_PATTERN)
+                        .replace("\\", "\\\\")
                     + ")$\") then \"https://\" + string(zendeskSubdomain) + \".zendesk.com\" else "
                     + failure(
                         "Subdomain is empty or has characters other than letters, digits and -"))
@@ -1200,6 +1202,16 @@ public class GenerateElementTemplate {
             .constraints(required())
             .condition(allOf(SEARCH_USERS, new Equals(SEARCH_BY_PROPERTY_ID, "externalId")))
             .build(),
+        text(
+                SEARCH_USERS,
+                "brandId",
+                "Brand ID",
+                "Only for accounts with brand separation: <code>all</code>, the ID of a brand, or"
+                    + " <code>0</code> for users without a brand. Leave empty for the default of"
+                    + " your account. If that default is <code>error</code>, Zendesk answers"
+                    + " <code>400</code> without a value here.")
+            .placeholder("all")
+            .build(),
         page(SEARCH_USERS, "A query returns at most 10,000 users over all pages."),
         perPage(SEARCH_USERS));
   }
@@ -1248,7 +1260,9 @@ public class GenerateElementTemplate {
                 CREATE_OR_UPDATE_ORGANIZATION,
                 "notes",
                 "Notes",
-                "Notes about the organization." + KEEP_NOTE)
+                "Notes about the organization. Leave empty to keep the current ones. <b>Exception:</b>"
+                    + " if the Zendesk user of the credential may not edit organizations, an empty"
+                    + " field can clear the notes.")
             .build(),
         feel(
                 CREATE_OR_UPDATE_ORGANIZATION,
@@ -1345,6 +1359,7 @@ public class GenerateElementTemplate {
               + withoutEmpty(
                   "query: if searchBy = \"externalId\" then null else query,"
                       + " external_id: if searchBy = \"externalId\" then externalId else null,"
+                      + " brand_id: brandId,"
                       + " page: page, per_page: perPage");
       default -> "={}";
     };
@@ -1396,43 +1411,33 @@ public class GenerateElementTemplate {
                   + failure("Last known update is empty")
                   + " else string(updatedStamp)) else null");
       case CREATE_OR_UPDATE_USER ->
-          "=if "
-              + isEmpty("email")
-              + " and "
-              + isEmpty("externalId")
-              + " then "
-              + failure("Create or update user needs an email address or an external ID")
-              + " else "
-              + wrapped(
-                      "user",
-                      "email: email, external_id: string(externalId), name: string(name), phone:"
-                          + " string(phone), organization_id: "
-                          + id("organizationId", "Organization ID")
-                          + ", tags: "
-                          + list("tags", "Tags", "string(v)")
-                          + ", user_fields: "
-                          + context("userFields", "User fields", "null")
-                          + ", skip_verify_email: skipVerifyEmail = \"true\"")
-                  .substring(1);
+          identified(
+              "Create or update user needs an email address or an external ID",
+              List.of("id", "email", "external_id"),
+              wrapped(
+                  "user",
+                  "email: email, external_id: string(externalId), name: string(name), phone:"
+                      + " string(phone), organization_id: "
+                      + id("organizationId", "Organization ID")
+                      + ", tags: "
+                      + list("tags", "Tags", "string(v)")
+                      + ", user_fields: "
+                      + context("userFields", "User fields", "null")
+                      + ", skip_verify_email: skipVerifyEmail = \"true\""));
       case CREATE_OR_UPDATE_ORGANIZATION ->
-          "=if "
-              + isEmpty("externalId")
-              + " and "
-              + isEmpty("organizationId")
-              + " then "
-              + failure("Create or update organization needs an external ID or an organization ID")
-              + " else "
-              + wrapped(
-                      "organization",
-                      "id: "
-                          + id("organizationId", "Organization ID")
-                          + ", external_id: string(externalId), name: string(name), domain_names: "
-                          + list("domainNames", "Domain names", "string(v)")
-                          + ", details: string(details), notes: string(notes), tags: "
-                          + list("tags", "Tags", "string(v)")
-                          + ", organization_fields: "
-                          + context("organizationFields", "Organization fields", "null"))
-                  .substring(1);
+          identified(
+              "Create or update organization needs an external ID or an organization ID",
+              List.of("id", "external_id"),
+              wrapped(
+                  "organization",
+                  "id: "
+                      + id("organizationId", "Organization ID")
+                      + ", external_id: string(externalId), name: string(name), domain_names: "
+                      + list("domainNames", "Domain names", "string(v)")
+                      + ", details: string(details), notes: string(notes), tags: "
+                      + list("tags", "Tags", "string(v)")
+                      + ", organization_fields: "
+                      + context("organizationFields", "Organization fields", "null")));
       default -> "=null";
     };
   }
@@ -1461,6 +1466,21 @@ public class GenerateElementTemplate {
         + ", "
         + context("additionalFields", "Additional fields", "{}")
         + "])}";
+  }
+
+  /**
+   * The request body if its object has one of the keys that Zendesk matches existing records on.
+   * Otherwise the task fails, because each request would create another record. This checks the
+   * final object, as the additional fields can set or clear a key.
+   */
+  private static String identified(String message, List<String> keys, String body) {
+    return "={request: "
+        + body.substring(1)
+        + ", object: get entries(request)[1].value, checked: if "
+        + keys.stream().map(key -> isEmpty("object." + key)).collect(Collectors.joining(" and "))
+        + " then "
+        + failure(message)
+        + " else request}.checked";
   }
 
   /** The comment object, which fails the task if the text is empty. */
