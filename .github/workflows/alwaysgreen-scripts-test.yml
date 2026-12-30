@@ -3,7 +3,7 @@
 # else in CI executes them, and a silent break there means mis-triaged failures or
 # duplicate fix PRs rather than a red build.
 # type: CI
-# owner: @camunda/test-automation-team
+# owner: @camunda/qa-automation-platform
 ---
 name: AlwaysGreen scripts test
 
