@@ -12,12 +12,7 @@ import static io.camunda.connector.agenticai.common.json.ObjectMapperConstants.S
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aDocumentPart;
-import io.camunda.connector.agenticai.a2a.client.common.model.part.A2aPart;
-import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aArtifact;
-import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aMessage;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSendMessageResult;
-import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aTask;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration.FetchAgentCardOperationConfiguration;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
@@ -29,13 +24,10 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.common.util.CollectionUtils;
-import io.camunda.connector.api.document.Document;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -240,53 +232,6 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
             Objects.requireNonNull(toolCallResult.name(), "Tool call result name is required"));
 
     return toolCallResult.withName(identifier.fullyQualifiedName()).withContent(sendMessageResult);
-  }
-
-  @Override
-  public List<Document> extractDocuments(ToolCallResult toolCallResult) {
-    if (!(toolCallResult.content() instanceof A2aSendMessageResult result)) {
-      LOGGER.debug(
-          "A2A tool call result content is not an A2aSendMessageResult ({}), skipping document extraction. toolCallId={}, toolName={}",
-          toolCallResult.content() != null
-              ? toolCallResult.content().getClass().getSimpleName()
-              : null,
-          toolCallResult.id(),
-          toolCallResult.name());
-      return List.of();
-    }
-
-    final var documents = new ArrayList<Document>();
-    collectDocumentsFromResult(result, documents);
-    return List.copyOf(documents);
-  }
-
-  private void collectDocumentsFromResult(A2aSendMessageResult result, List<Document> documents) {
-    switch (result) {
-      case A2aMessage message -> collectDocumentsFromContents(message.contents(), documents);
-      case A2aTask task -> {
-        Optional.ofNullable(task.artifacts())
-            .ifPresent(artifacts ->
-                artifacts.forEach(artifact -> collectDocumentsFromArtifact(artifact, documents)));
-        Optional.ofNullable(task.history())
-            .ifPresent(history ->
-                history.forEach(message -> collectDocumentsFromResult(message, documents)));
-      }
-    }
-  }
-
-  private void collectDocumentsFromArtifact(A2aArtifact artifact, List<Document> documents) {
-    collectDocumentsFromContents(artifact.contents(), documents);
-  }
-
-  private void collectDocumentsFromContents(List<A2aPart> contents, List<Document> documents) {
-    if (contents == null) {
-      return;
-    }
-    for (A2aPart part : contents) {
-      if (part instanceof A2aDocumentPart documentPart && documentPart.document() != null) {
-        documents.add(documentPart.document());
-      }
-    }
   }
 
   /**

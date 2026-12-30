@@ -5,7 +5,7 @@
 
 ## Status
 
-**Implemented** (PR #6999). Extended by [ADR 018](018-document-flow.md), which makes the document a reference by default and the content an opt-in.
+**Implemented** (PR #6999). Extended by [ADR 018](018-document-flow.md), which makes the document a reference by default and the content an opt-in. Extended by [ADR 030](030-documents-of-gateway-tool-results-without-the-feature.md), which removes the per-handler document extraction.
 
 ## Context and Problem Statement
 

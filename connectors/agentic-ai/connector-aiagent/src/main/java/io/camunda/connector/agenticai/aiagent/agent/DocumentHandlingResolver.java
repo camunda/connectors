@@ -10,6 +10,7 @@ import io.camunda.connector.agenticai.aiagent.document.DocumentExpander;
 import io.camunda.connector.agenticai.aiagent.document.DocumentMarkerCodec;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 
 /**
  * Resolves the document handling of an agent instance. The handlings use the collaborators given to
@@ -22,10 +23,10 @@ public class DocumentHandlingResolver {
 
   public DocumentHandlingResolver(
       DocumentMarkerCodec documentMarkerCodec,
-      ToolCallResultDocumentExtractor documentExtractor,
+      GatewayToolHandlerRegistry gatewayToolHandlers,
       DocumentExpander documentExpander) {
     this.tracked = new TrackedDocumentHandling(documentMarkerCodec, documentExpander);
-    this.untracked = new UntrackedDocumentHandling(documentExtractor);
+    this.untracked = new UntrackedDocumentHandling(documentMarkerCodec, gatewayToolHandlers);
   }
 
   /**

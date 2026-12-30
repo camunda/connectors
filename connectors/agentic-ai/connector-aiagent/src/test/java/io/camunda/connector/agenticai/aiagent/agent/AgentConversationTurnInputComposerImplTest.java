@@ -17,9 +17,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
@@ -28,6 +28,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput;
 import io.camunda.connector.agenticai.aiagent.conversation.PreviousConversation;
 import io.camunda.connector.agenticai.aiagent.conversation.TurnReconstructor;
+import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess.InProcessConversationContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
@@ -683,11 +684,8 @@ class AgentConversationTurnInputComposerImplTest {
   record GatewayPart(Map<String, Object> data) {}
 
   private ToolCallResult gatewayResultWithNestedDocument(Document document) {
-    // the handler of the gateway extracts no document from the typed content
-    final var handler = mock(GatewayToolHandler.class);
-    when(handler.extractDocuments(any())).thenReturn(List.of());
     when(gatewayToolHandlers.handlerForToolDefinition("getWeather"))
-        .thenReturn(java.util.Optional.of(handler));
+        .thenReturn(java.util.Optional.of(mock(GatewayToolHandler.class)));
     return ToolCallResult.builder()
         .id("abcdef")
         .name("getWeather")
@@ -724,7 +722,7 @@ class AgentConversationTurnInputComposerImplTest {
 
   @Test
   void
-      toolResultTurn_documentNestedInTypedGatewayContent_withoutTheDocumentsFeature_followsTheHandler() {
+      toolResultTurn_documentNestedInTypedGatewayContent_withoutTheDocumentsFeature_isSentAsTagAndContent() {
     var weatherDoc = createDocument("weather data", "text/plain", "weather.txt");
     var legacyContext =
         AgentContext.builder()
@@ -748,9 +746,15 @@ class AgentConversationTurnInputComposerImplTest {
 
     var result = resolve(CONFIG, legacyContext, history, input);
 
-    // no document message: the handler extracts no document
     var nextTurn = inputOf(result);
-    assertThat(nextTurn.messages()).hasSize(1).first().isInstanceOf(ToolCallResultMessage.class);
+    assertThat(nextTurn.messages()).hasSize(2);
+    assertThat(nextTurn.messages().getFirst()).isInstanceOf(ToolCallResultMessage.class);
+    assertThat(((UserMessage) nextTurn.messages().getLast()).content())
+        .containsExactly(
+            TextContent.textContent(UntrackedDocumentHandling.TOOL_CALL_DOCUMENTS_PREAMBLE),
+            TextContent.textContent(
+                DocumentReferenceXmlTag.from(weatherDoc, "abcdef", "getWeather").toXml()),
+            DocumentContent.documentContent(weatherDoc));
     assertThat(nextTurn.documents()).isEmpty();
   }
 
@@ -1002,7 +1006,7 @@ class AgentConversationTurnInputComposerImplTest {
   }
 
   @Test
-  void eventTurn_documentInATypedRecordOfTheEvent_ofAnUntrackedInstance_isNotFound() {
+  void eventTurn_documentInATypedRecordOfTheEvent_ofAnUntrackedInstance_isSentAsTagAndContent() {
     var config =
         new AgentConfiguration(
             castToNonNull(null),
@@ -1027,7 +1031,11 @@ class AgentConversationTurnInputComposerImplTest {
 
     final var nextTurn = inputOf(result);
     assertThat(((UserMessage) nextTurn.messages().getLast()).content())
-        .containsExactly(ObjectContent.objectContent(payload));
+        .containsExactly(
+            ObjectContent.objectContent(payload),
+            TextContent.textContent(UntrackedDocumentHandling.EVENT_DOCUMENTS_PREAMBLE),
+            TextContent.textContent(DocumentReferenceXmlTag.from(eventDoc).toXml()),
+            DocumentContent.documentContent(eventDoc));
     assertThat(nextTurn.documents()).isEmpty();
   }
 
@@ -1300,7 +1308,7 @@ class AgentConversationTurnInputComposerImplTest {
         .extracting(ToolCallResultContent::content)
         .containsOnly(List.of(textContent(ToolCallResult.CONTENT_CANCELLED)));
     assertThat(turnInput.documents()).isEmpty();
-    verify(handler, never()).extractDocuments(any());
+    verifyNoInteractions(handler);
   }
 
   @Test

@@ -28,7 +28,6 @@ import io.camunda.connector.agenticai.aiagent.agent.DocumentHandlingResolver;
 import io.camunda.connector.agenticai.aiagent.agent.LocalToolCallExecutor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallAdmission;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultCompletedAtResolver;
-import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultDocumentExtractor;
 import io.camunda.connector.agenticai.aiagent.agent.ToolCallResultsInputBuilder;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceClient;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceHistoryMapper;
@@ -263,13 +262,6 @@ public class AgenticAiConnectorsAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public ToolCallResultDocumentExtractor aiAgentToolCallResultDocumentExtractor(
-      GatewayToolHandlerRegistry gatewayToolHandlers) {
-    return new ToolCallResultDocumentExtractor(gatewayToolHandlers);
-  }
-
-  @Bean
-  @ConditionalOnMissingBean
   public AgentConversationTurnInputComposer aiAgentConversationTurnInputComposer(
       GatewayToolHandlerRegistry gatewayToolHandlers,
       ToolCallResultsInputBuilder toolCallResultsInputBuilder) {
@@ -281,10 +273,9 @@ public class AgenticAiConnectorsAutoConfiguration {
   @ConditionalOnMissingBean
   public DocumentHandlingResolver aiAgentDocumentHandlingResolver(
       DocumentMarkerCodec documentMarkerCodec,
-      ToolCallResultDocumentExtractor toolCallResultDocumentExtractor,
+      GatewayToolHandlerRegistry gatewayToolHandlers,
       DocumentExpander documentExpander) {
-    return new DocumentHandlingResolver(
-        documentMarkerCodec, toolCallResultDocumentExtractor, documentExpander);
+    return new DocumentHandlingResolver(documentMarkerCodec, gatewayToolHandlers, documentExpander);
   }
 
   @Bean

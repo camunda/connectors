@@ -17,7 +17,7 @@
         {
           "code": "java.class.removed",
           "old": "class io.camunda.connector.agenticai.aiagent.agent.ContentTreeDocumentWalker",
-          "justification": "8.10 type moved to aiagent.api.document.ContentTreeDocumentWalker. Its other public members are unchanged. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+          "justification": "8.10 type removed. The agent finds the documents of a tool call result itself. See connectors/agentic-ai/docs/breaking-changes.md#gateway-tool-handlers"
         },
         {
           "code": "java.class.removed",
@@ -112,7 +112,7 @@
         {
           "code": "java.class.removed",
           "old": "interface io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandler",
-          "justification": "8.10 type moved to aiagent.api.tool.GatewayToolHandler. Its other public members are unchanged. It redeclares transformToolCallResults of GatewayToolCallTransformer, with no new obligation. See connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
+          "justification": "8.10 type moved to aiagent.api.tool.GatewayToolHandler. Its other public members are unchanged. It redeclares transformToolCallResults of GatewayToolCallTransformer, with no new obligation. The extractDocuments method is removed, see connectors/agentic-ai/docs/breaking-changes.md#gateway-tool-handlers. See also connectors/agentic-ai/docs/breaking-changes.md#moved-and-renamed-classes"
         }
       ]
     }

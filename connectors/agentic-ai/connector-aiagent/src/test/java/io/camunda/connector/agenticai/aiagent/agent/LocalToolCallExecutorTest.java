@@ -416,7 +416,7 @@ class LocalToolCallExecutorTest {
   }
 
   @Test
-  void anUntrackedInstanceFindsNoDocumentInATypedRecordOfAResult() {
+  void anUntrackedInstanceFindsTheDocumentInATypedRecordOfAResult() {
     final var document = TestDocuments.createDocument("content", "report.txt");
     final var content = ObjectContent.objectContent(new Attachment("report", document));
     final var now = OffsetDateTime.parse("2026-10-05T10:00:00Z");
@@ -438,7 +438,13 @@ class LocalToolCallExecutorTest {
                     .content(List.of(content))
                     .completedAt(now)
                     .build(),
-                ArrivedResultDocuments.none(),
+                new ArrivedResultDocuments(
+                    List.of(),
+                    List.of(
+                        TextContent.textContent(
+                            DocumentReferenceXmlTag.from(document, "runtime-1", "getWeather")
+                                .toXml()),
+                        DocumentContent.documentContent(document))),
                 List.of()));
   }
 }

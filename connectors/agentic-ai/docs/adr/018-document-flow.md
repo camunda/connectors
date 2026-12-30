@@ -9,7 +9,8 @@
 runtime tools of [ADR 016](016-runtime-tools.md). Extended by [ADR 021](021-document-handling-per-agent-instance.md),
 which resolves the document handling of an agent instance once per job, and by
 [ADR 022](022-stored-form-of-documents.md), which decides the stored form of documents and their expansion for the model,
-and by [ADR 024](024-document-references-by-default.md), which replaces the checkbox of the v2 templates with a hidden value.
+and by [ADR 024](024-document-references-by-default.md), which replaces the checkbox of the v2 templates with a hidden value,
+and by [ADR 030](030-documents-of-gateway-tool-results-without-the-feature.md), which decides the documents of gateway tool results in an instance without the feature.
 
 ## Context and Problem Statement
 

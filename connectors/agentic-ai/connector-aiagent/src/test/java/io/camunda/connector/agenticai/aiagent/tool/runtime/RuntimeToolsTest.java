@@ -11,11 +11,11 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_CH
 import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.TEST_SYSTEM_PROMPT;
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static io.camunda.connector.agenticai.testutil.TestDocuments.createDocument;
+import static io.camunda.connector.agenticai.testutil.TestDocuments.documentMarkerCodec;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
-import io.camunda.connector.agenticai.aiagent.api.document.ContentTreeDocumentWalker;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolCall;
 import io.camunda.connector.agenticai.aiagent.api.tool.RuntimeToolContext;
@@ -354,9 +354,7 @@ class RuntimeToolsTest {
         .containsExactly(
             ObjectContent.objectContent(
                 Map.of("attachments", List.of(Map.of("title", "Report", "file", document)))));
-    assertThat(
-            ContentTreeDocumentWalker.extractDocumentsFromContent(
-                ((ObjectContent) content.getFirst()).content()))
+    assertThat(documentMarkerCodec().documents(((ObjectContent) content.getFirst()).content()))
         .containsExactly(document);
   }
 

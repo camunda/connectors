@@ -11,33 +11,44 @@ import static io.camunda.connector.agenticai.aiagent.model.message.content.TextC
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
+import io.camunda.connector.agenticai.aiagent.document.DocumentMarkerCodec;
 import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ProviderContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.ReasoningContent;
+import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentFactory;
+import io.camunda.connector.api.document.DocumentReference;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The document handling of an agent instance that does not track its documents, the behavior of the
  * first release: a document is the {@link DocumentContent} it entered the conversation with, next
- * to its XML tag, and no document is registered. The documents of a process tool result are the
- * ones its gateway tool handler extracts, or the generic walker finds when it has none (see {@link
- * ToolCallResultDocumentExtractor}).
+ * to its XML tag, and no document is registered. The documents of a process tool result, a runtime
+ * tool result and an event are found at any depth and also inside a typed record ({@link
+ * DocumentMarkerCodec#documents}), of every kind, without a content check. In the result of a tool
+ * that a gateway tool handler manages, only the Camunda documents count: a reference of another
+ * kind stays reference JSON in the result, because a remote server names it, not the process.
  */
 final class UntrackedDocumentHandling implements DocumentHandling {
 
@@ -47,10 +58,13 @@ final class UntrackedDocumentHandling implements DocumentHandling {
   static final String TOOL_CALL_DOCUMENTS_PREAMBLE =
       "Documents extracted from tool calls (<doc /> tag + content pair):";
 
-  private final ToolCallResultDocumentExtractor documentExtractor;
+  private final DocumentMarkerCodec documentMarkerCodec;
+  private final GatewayToolHandlerRegistry gatewayToolHandlers;
 
-  UntrackedDocumentHandling(ToolCallResultDocumentExtractor documentExtractor) {
-    this.documentExtractor = documentExtractor;
+  UntrackedDocumentHandling(
+      DocumentMarkerCodec documentMarkerCodec, GatewayToolHandlerRegistry gatewayToolHandlers) {
+    this.documentMarkerCodec = documentMarkerCodec;
+    this.gatewayToolHandlers = gatewayToolHandlers;
   }
 
   /** No definition may have a document parameter: the instance accepts no document. */
@@ -79,18 +93,13 @@ final class UntrackedDocumentHandling implements DocumentHandling {
         : "The tool";
   }
 
-  /** A document tag followed by the document, for every document of every group. */
-  static List<Content> documentPairs(
-      List<ToolCallResultDocumentExtractor.ToolCallDocuments> documentGroups) {
+  /** A document tag followed by the document, for every document of the tool call. */
+  private static List<Content> documentPairs(
+      @Nullable String toolCallId, @Nullable String toolCallName, List<Document> documents) {
     final var content = new ArrayList<Content>();
-    for (var group : documentGroups) {
-      for (var doc : group.documents()) {
-        content.add(
-            textContent(
-                DocumentReferenceXmlTag.from(doc, group.toolCallId(), group.toolCallName())
-                    .toXml()));
-        content.add(DocumentContent.documentContent(doc));
-      }
+    for (var doc : documents) {
+      content.add(textContent(DocumentReferenceXmlTag.from(doc, toolCallId, toolCallName).toXml()));
+      content.add(DocumentContent.documentContent(doc));
     }
     return content;
   }
@@ -105,7 +114,7 @@ final class UntrackedDocumentHandling implements DocumentHandling {
 
   /**
    * The text or the object of the event as it arrived, followed by the preamble and the tag and the
-   * content of each document the extractor finds, when it finds one.
+   * content of each document it holds, when it holds one.
    */
   @Override
   public MessageDocuments eventContent(ToolCallResult event, MessageId messageId) {
@@ -116,30 +125,33 @@ final class UntrackedDocumentHandling implements DocumentHandling {
           case String text -> textContent(text);
           case Object object -> ObjectContent.objectContent(object);
         });
-    final var eventDocuments = documentExtractor.extractDocuments(List.of(event));
+    final var eventDocuments = documentsOf(Content.blocksOf(event.content()));
     if (!eventDocuments.isEmpty()) {
       content.add(textContent(EVENT_DOCUMENTS_PREAMBLE));
-      content.addAll(documentPairs(eventDocuments));
+      content.addAll(documentPairs(event.id(), event.name(), eventDocuments));
     }
     return new MessageDocuments(content, List.of());
   }
 
   /**
-   * The result as it arrived, with the tag and the document of each document its gateway tool
-   * handler or the walker extracts.
+   * The result as it arrived, with the tag and the document of each document it holds. For a tool
+   * that a gateway tool handler manages, only the Camunda documents count.
    */
   @Override
   public ToolCallBatch.Entry processToolCallEntry(ToolCallResult result) {
-    final var documents =
-        documentExtractor.extractDocuments(List.of(result)).stream()
-            .flatMap(group -> group.documents().stream())
-            .toList();
-    return entry(ToolCallResultContent.from(result), documents);
+    final var content = ToolCallResultContent.from(result);
+    final var documents = documentsOf(content.content());
+    final var name = result.name();
+    final var managed =
+        name != null && gatewayToolHandlers.handlerForToolDefinition(name).isPresent();
+    return entry(
+        content,
+        managed ? documents.stream().filter(AgentDocument::isSupported).toList() : documents);
   }
 
   /**
-   * The result as it arrived, with the tag and the document of each document the walker finds. An
-   * effect names a document by its id, which this handling does not register, so it accepts none.
+   * The result as it arrived, with the tag and the document of each document it holds. An effect
+   * names a document by its id, which this handling does not register, so it accepts none.
    */
   @Override
   public ToolCallBatch.Entry runtimeToolCallEntry(
@@ -149,7 +161,7 @@ final class UntrackedDocumentHandling implements DocumentHandling {
           "The runtime tool '%s' refers to a document by its id, which an agent instance that does not track its documents does not support"
               .formatted(result.name()));
     }
-    return entry(result, ToolCallResultDocumentExtractor.documentsOf(result.content()));
+    return entry(result, documentsOf(result.content()));
   }
 
   /**
@@ -183,18 +195,33 @@ final class UntrackedDocumentHandling implements DocumentHandling {
     return List.copyOf(messages);
   }
 
+  /**
+   * The documents of the blocks, in order of appearance: the document of a {@link DocumentContent}
+   * block and the documents in an {@link ObjectContent} block, of every kind. A document that
+   * occurs more than once is kept at its first occurrence, by its reference.
+   */
+  private List<Document> documentsOf(List<Content> blocks) {
+    final var documents = new ArrayList<Document>();
+    for (final var block : blocks) {
+      switch (block) {
+        case DocumentContent documentContent -> documents.add(documentContent.document());
+        case ObjectContent objectContent ->
+            documents.addAll(documentMarkerCodec.documents(objectContent.content()));
+        // only document and object blocks hold live documents
+        case TextContent ignored -> {}
+        case ReasoningContent ignored -> {}
+        case ProviderContent ignored -> {}
+      }
+    }
+    final var seen = new HashSet<DocumentReference>();
+    return documents.stream().filter(document -> seen.add(document.reference())).toList();
+  }
+
   /** The entry of an arrived result, without effects: the instance supports none. */
   private static ToolCallBatch.Entry entry(ToolCallResultContent result, List<Document> documents) {
     return new ToolCallBatch.Entry(
         result,
-        new ArrivedResultDocuments(
-            List.of(),
-            documents.isEmpty()
-                ? List.of()
-                : documentPairs(
-                    List.of(
-                        new ToolCallResultDocumentExtractor.ToolCallDocuments(
-                            result.id(), result.name(), documents)))),
+        new ArrivedResultDocuments(List.of(), documentPairs(result.id(), result.name(), documents)),
         List.of());
   }
 }

@@ -35,13 +35,15 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Writes and renders the stored form of the objects of an agent instance that tracks its documents.
- * {@link #mark} writes the stored form of an incoming object, with every document an {@link
- * AgentDocumentMarker} and every object with a reserved type a {@link ReservedTypeLiteral}. {@link
- * #render} turns the stored form into what the model and the agent instance history read, with
- * every marker the {@link AgentDocumentHandle} of its document. {@link #text} and {@link #tree}
- * render one handle. The shape of a marker belongs to {@link AgentDocumentMarker}, which the agent
- * also reads and writes without the codec.
+ * Writes and renders the stored form of the objects of an agent instance that tracks its documents,
+ * and finds the documents of an object. {@link #mark} writes the stored form of an incoming object,
+ * with every document an {@link AgentDocumentMarker} and every object with a reserved type a {@link
+ * ReservedTypeLiteral}. {@link #render} turns the stored form into what the model and the agent
+ * instance history read, with every marker the {@link AgentDocumentHandle} of its document. {@link
+ * #text} and {@link #tree} render one handle. {@link #documents} finds the documents the same way
+ * {@link #mark} does, for an agent instance that does not track its documents. The shape of a
+ * marker belongs to {@link AgentDocumentMarker}, which the agent also reads and writes without the
+ * codec.
  */
 public class DocumentMarkerCodec {
 
@@ -118,6 +120,27 @@ public class DocumentMarkerCodec {
   }
 
   /**
+   * The documents of an object at any depth, also inside a typed record, in order of appearance:
+   * the documents that {@link #mark} collects before it ingests them, of every kind (Camunda,
+   * external, inline). A document that occurs more than once is returned once per occurrence. It
+   * ingests nothing and rejects no document, so it serves an agent instance that does not track its
+   * documents.
+   *
+   * @param value the object as it arrived, such as the content of a tool call result or an event
+   */
+  public List<Document> documents(Object value) {
+    final var documents = new ArrayList<Document>();
+    try (var buffer = new TokenBuffer(markingMapper, false)) {
+      writeSlotted(buffer, value, documents);
+    } catch (JsonProcessingException e) {
+      throw new IllegalArgumentException("Failed to read the documents of the object", e);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    return List.copyOf(documents);
+  }
+
+  /**
    * The object as the model and the history read it: every marker at any depth becomes the handle
    * object of its document, read from {@code documents} (the id only for a document they do not
    * know), and every literal the object it wraps, whose fields are rendered like any other data. A
@@ -160,16 +183,22 @@ public class DocumentMarkerCodec {
    */
   private Object plainTree(Object value, List<Document> documents) {
     try (var buffer = new TokenBuffer(markingMapper, false)) {
-      markingMapper
-          .writer()
-          .withAttribute(COLLECTED_DOCUMENTS, documents)
-          .writeValue(buffer, value);
+      writeSlotted(buffer, value, documents);
       return PLAIN_READER.readValue(buffer.asParser(), Object.class);
     } catch (JsonProcessingException e) {
       throw new IllegalArgumentException("Failed to read the documents of the object", e);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  /**
+   * Writes the value to {@code buffer} with a {@link DocumentSlot} at the place of every document,
+   * and adds the documents to {@code documents} in order of appearance.
+   */
+  private void writeSlotted(TokenBuffer buffer, Object value, List<Document> documents)
+      throws IOException {
+    markingMapper.writer().withAttribute(COLLECTED_DOCUMENTS, documents).writeValue(buffer, value);
   }
 
   /** The place of a document in a plain tree, by its index in the documents of the tree. */

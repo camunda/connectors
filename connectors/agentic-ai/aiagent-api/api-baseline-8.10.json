@@ -70,10 +70,6 @@
           },
           {
             "matcher": "regex",
-            "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.api\\.document\\.ContentTreeDocumentWalker(\\..*)?"
-          },
-          {
-            "matcher": "regex",
             "match": "(class|interface|enum|@interface) io\\.camunda\\.connector\\.agenticai\\.aiagent\\.api\\.systemprompt\\.SystemPromptContributor(\\..*)?"
           },
           {

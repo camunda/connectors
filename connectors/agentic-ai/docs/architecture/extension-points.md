@@ -63,9 +63,9 @@ extensionProperties = {
   match the results, and `GatewayToolHandler#handleToolDiscoveryResults` turns them into tool definitions.
 - Migration: `GatewayToolHandler#resolveUpdatedGatewayToolDefinitions` compares the gateway tool definitions
   with the ones stored on the agent context.
-- Documents: `GatewayToolHandler#extractDocuments` runs after `transformToolCallResults`, only for agent
-  instances without the documents feature. The default walks
-  raw content trees with `ContentTreeDocumentWalker`; a handler with typed content must override it.
+- Documents: a handler extracts no documents. The agent finds every `Document` in the
+  content that `GatewayToolHandler#transformToolCallResults` sets, at any depth and also inside a typed record, in every
+  field that Jackson writes; a document in a field that Jackson skips, such as one marked `@JsonIgnore`, is not found ([Document extraction from tool call results](#document-extraction-from-tool-call-results)).
 - `GatewayToolCallTransformer#transformToolCalls` maps the tool calls of the LLM to the gateway element, and
   `GatewayToolCallTransformer#transformToolCallResults` maps the results back to the tool names of the LLM.
 
@@ -164,7 +164,8 @@ document as its marker (`AgentDocumentMarker`, `{"type":"camunda.agenticai.docum
 in the data, and the agent documents hold the references ([ADR 022](../adr/022-stored-form-of-documents.md)). One walk
 writes the stored form, `DocumentMarkerCodec.mark`: the document handling of the instance (`TrackedDocumentHandling`)
 calls it once per item when it arrives, and it finds every document at any depth and also inside a typed record,
-whatever gateway tool handler manages the result. The same holds for the result of a runtime tool and for the content of
+whatever gateway tool handler manages the result. It finds the documents in the fields that Jackson writes: a document in
+a field that Jackson skips, such as one marked `@JsonIgnore`, is not found. The same holds for the result of a runtime tool and for the content of
 an event. `mark` ingests the documents in one step, `AgentDocument.ingest`, before it writes a marker: the step rejects a
 document that is not a Camunda document and gives the agent documents to register, with their origin. An incoming object
 whose `type` is reserved (`camunda.agenticai.documentMarker` or `camunda.agenticai.literal`) is wrapped in a literal
@@ -176,7 +177,7 @@ behavior of [ADR-004](../adr/004-document-handling-in-tool-call-results.md): the
 `UserMessage` with native `DocumentContent` blocks so LLMs can interpret them. Design rationale:
 [ADR 018](../adr/018-document-flow.md), which extends [ADR 004](../adr/004-document-handling-in-tool-call-results.md).
 The documents of the result of a runtime tool ([Add a runtime tool](#add-a-runtime-tool)), in a batch of local tool calls only or in a mixed one, are collected from its
-content with `DocumentMarkerCodec.mark` for an instance with the feature and with `ContentTreeDocumentWalker` for one
+content with `DocumentMarkerCodec.mark` for an instance with the feature and with `DocumentMarkerCodec.documents` for one
 without it
 (`DocumentHandling.runtimeToolCallEntry`, which `LocalToolCallExecutor` calls), and are handled the same way. They are returned
 after all calls of the message ran, in the order of the calls and together with the documents of the process results, in the
@@ -244,7 +245,8 @@ With the delivery `content` the content of every document goes out with the prom
 check, and a document the provider cannot read fails the model call. Documents of events stay references, and so do
 those of the MCP and A2A gateway tools.
 In an instance without the `documents` feature every document, also those of the user prompt, events and tool results,
-is added as content.
+is added as content, except an external or an inline document in the result of a tool that a gateway tool handler
+manages, which stays reference JSON.
 
 **Only Camunda documents.** An instance with the `documents` feature accepts only Camunda documents
 (`AgentDocument.isSupported`). A document with an external reference (a URL) or an inline reference (the content is in the
@@ -267,7 +269,8 @@ document. The reason is in [ADR 018](../adr/018-document-flow.md).
 instance no feature) keeps the document handling of Camunda 8.10:
 
 - A user prompt document is a bare `DocumentContent`. The documents of tool results and events go into a synthetic
-  user message with a preamble (also for an external or an inline document), then per document the tag in the older attribute format
+  user message with a preamble, also an external or an inline document. In the result of a tool that a gateway tool
+  handler manages, only the Camunda documents go in (see below). The message holds per document the tag in the older attribute format
   (`DocumentReferenceXmlTag`: `toolName`, `toolCallId`, `documentId`, `storeId`, `contentType`, `fileName`, or `url`
   and `name` for an external document) and the `DocumentContent`, as in ADR-004. Nothing is registered.
 - `documents` and `responseDocuments` stay empty and the response has no `responseDocuments`; the expander expands nothing, and a `Document` in a tool result renders as its reference JSON.
@@ -288,32 +291,30 @@ evicted assistant message are not tracked, and handles the model writes in the f
 content type is not sniffed from the bytes for documents of unknown type. The follow-ups that close these limits are
 listed in [ADR 018](../adr/018-document-flow.md).
 
-Only for an instance without the `documents` feature, `ToolCallResultDocumentExtractor` is the entrypoint, called by
-the document handling of the instance (`UntrackedDocumentHandling`) for each process tool call result, also a cancelled one, and
-for each event, before `ToolCallResultsInputBuilder` builds the `ToolCallResultMessage`. The handling uses the
-`ToolCallResultDocumentExtractor` bean, so a replacement takes effect. For each result it asks the registry which
-handler manages the tool name (`GatewayToolHandlerRegistry.handlerForToolDefinition`) and either:
+Only for an instance without the `documents` feature, the document handling of the instance
+(`UntrackedDocumentHandling`) finds the documents of each process tool call result, also a cancelled one, of each
+runtime tool result and of each event, before `ToolCallResultsInputBuilder` builds the `ToolCallResultMessage`. No
+gateway tool handler takes part. For each block of the content, the document of a `DocumentContent` block counts, and
+`DocumentMarkerCodec.documents` finds the documents in an `ObjectContent` block: at any depth and also inside a typed
+record, of every kind, in order of appearance, as `DocumentMarkerCodec.mark` finds them for an instance with the
+feature. It ingests nothing and rejects no document. A document that occurs more than once counts once, by its
+reference, at its first occurrence. A `DocumentMarkerCodec` replacement therefore keeps `documents` returning the
+documents that `mark` finds, in the same order ([ADR 030](../adr/030-documents-of-gateway-tool-results-without-the-feature.md)).
 
-- delegates to that handler's `extractDocuments(ToolCallResult)` (called only for an instance without the `documents`
-  feature; an instance with it finds the documents of a result the way it renders them as handles) — handlers walk their own typed
-  content (sealed-type `switch` over `McpContent` / `A2aSendMessageResult`), so documents inside
-  typed records remain discoverable;
-- falls back to `ContentTreeDocumentWalker` (also only for an instance without the feature) — a stateless static utility that recursively walks
-  `Map`, `Collection`, `Object[]` and `Document` nodes. Used for plain BPMN tools whose content is
-  the raw FEEL tree from the engine.
-
-The default `GatewayToolHandler.extractDocuments` implementation also delegates to
-`ContentTreeDocumentWalker`, so third-party handlers that return raw maps work without overriding.
-Handlers whose typed content embeds raw user-generated subtrees can call the walker directly on
-those subtrees.
+For the result of a tool that a gateway tool handler manages
+(`GatewayToolHandlerRegistry.handlerForToolDefinition` finds a handler for the tool name), the instance keeps only the
+Camunda documents. A document with an external or an inline reference stays reference JSON in the result, without a
+tag, without content and without a download: a remote server names it, not the process. The process tool results that no
+handler manages, the runtime tool results and the events keep every kind. The Camunda documents that a remote server
+names are sent as content, like the documents that the process names; reading one needs the full reference, so a
+server can only name a document it holds a reference to.
 
 ```
-ToolCallResultDocumentExtractor.extractDocuments(results)
-  ├─ for each result:
-  │    GatewayToolHandlerRegistry.handlerForToolDefinition(result.name())
-  │      ├─ Some(handler) → handler.extractDocuments(result)        ── typed walk
-  │      └─ None          → ContentTreeDocumentWalker.extractDocumentsFromContent(content)
-  └─ groups documents by ToolCallDocuments(toolCallId, toolCallName, documents)
+UntrackedDocumentHandling (process result, runtime result, event)
+  ├─ for each DocumentContent block → its document
+  ├─ for each ObjectContent block   → DocumentMarkerCodec.documents(content)
+  ├─ drops duplicates by Document.reference(), the first occurrence wins
+  └─ process result of a tool that a gateway tool handler manages → keeps the Camunda documents only
 ```
 
 ## Extension Points

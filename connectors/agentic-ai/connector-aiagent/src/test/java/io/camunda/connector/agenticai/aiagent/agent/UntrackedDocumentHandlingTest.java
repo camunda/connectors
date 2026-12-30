@@ -11,8 +11,6 @@ import static io.camunda.connector.agenticai.aiagent.model.message.content.TextC
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
@@ -22,6 +20,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentCont
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
@@ -46,7 +45,12 @@ class UntrackedDocumentHandlingTest {
     gatewayToolHandlers = mock(GatewayToolHandlerRegistry.class);
     when(gatewayToolHandlers.handlerForToolDefinition(any())).thenReturn(Optional.empty());
     handling =
-        new UntrackedDocumentHandling(new ToolCallResultDocumentExtractor(gatewayToolHandlers));
+        new UntrackedDocumentHandling(TestDocuments.documentMarkerCodec(), gatewayToolHandlers);
+  }
+
+  private void manageByAGatewayToolHandler(String toolName) {
+    when(gatewayToolHandlers.handlerForToolDefinition(toolName))
+        .thenReturn(Optional.of(mock(GatewayToolHandler.class)));
   }
 
   private Document document(String name) {
@@ -109,7 +113,7 @@ class UntrackedDocumentHandlingTest {
   }
 
   @Test
-  void aProcessResultIsLiftedAndPairsTheDocumentsItsExtractorFinds() {
+  void aProcessResultIsLiftedAndPairsTheDocumentsOfItsContent() {
     var document = document("attachment");
     var result =
         ToolCallResult.builder()
@@ -136,25 +140,154 @@ class UntrackedDocumentHandlingTest {
   }
 
   @Test
-  void aProcessResultOfAGatewayToolPairsTheDocumentsOfItsHandler() {
-    var document = document("gateway");
+  void aProcessResultReferringToTheSameDocumentAtTwoPlacesHasOnePair() {
+    var document = document("attachment");
     var result =
-        ToolCallResult.builder().id("first").name("MCP_server").content("gateway content").build();
-    var handler = mock(GatewayToolHandler.class);
-    when(handler.extractDocuments(result)).thenReturn(List.of(document));
-    when(gatewayToolHandlers.handlerForToolDefinition("MCP_server"))
-        .thenReturn(Optional.of(handler));
+        ToolCallResult.builder()
+            .id("first")
+            .name("getWeather")
+            .content(Map.of("first", document, "second", List.of(document)))
+            .build();
+
+    var arrived = handling.processToolCallEntry(result);
+
+    assertThat(arrived.documents().documentMessagePairs())
+        .containsExactlyElementsOf(pairOf(document));
+  }
+
+  @Test
+  void aProcessResultWithTheSameDocumentAsTwoReadsOfOneReferenceHasOnePair() {
+    // two documents of the same reference: found twice, kept once
+    var first = document("attachment");
+    var second = documentFactory.resolve(first.reference());
+    var result =
+        ToolCallResult.builder()
+            .id("first")
+            .name("getWeather")
+            .content(List.of(Map.of("file", first), Map.of("file", second)))
+            .build();
+
+    var arrived = handling.processToolCallEntry(result);
+
+    assertThat(arrived.documents().documentMessagePairs()).containsExactlyElementsOf(pairOf(first));
+  }
+
+  @Test
+  void aProcessResultFindsTheDocumentsOfTypedContent() {
+    var document = document("typed");
+    var result =
+        ToolCallResult.builder()
+            .id("first")
+            .name("getWeather")
+            .content(new TypedContent("Sunny", new TypedPart(document)))
+            .build();
+
+    var arrived = handling.processToolCallEntry(result);
+
+    assertThat(arrived.documents().documentMessagePairs())
+        .containsExactlyElementsOf(pairOf(document));
+  }
+
+  @Test
+  void aProcessResultOfAGatewayToolPairsItsCamundaDocumentsAndKeepsAnExternalReferenceAsJson() {
+    var camundaDocument = document("gateway");
+    var result =
+        ToolCallResult.builder()
+            .id("first")
+            .name("MCP_server")
+            .content(
+                List.of(
+                    Map.of("file", camundaDocument),
+                    Map.of("link", TestDocuments.externalDocument())))
+            .build();
+    manageByAGatewayToolHandler("MCP_server");
 
     var arrived = handling.processToolCallEntry(result);
 
     assertThat(arrived.result()).isEqualTo(ToolCallResultContent.from(result));
     assertThat(arrived.documents().documentMessagePairs())
         .containsExactly(
-            textContent(DocumentReferenceXmlTag.from(document, "first", "MCP_server").toXml()),
-            DocumentContent.documentContent(document));
-    verify(handler).extractDocuments(result);
-    verifyNoMoreInteractions(handler);
+            textContent(
+                DocumentReferenceXmlTag.from(camundaDocument, "first", "MCP_server").toXml()),
+            DocumentContent.documentContent(camundaDocument));
   }
+
+  @Test
+  void aProcessResultOfAGatewayToolWithOnlyAnExternalReferenceHasNoPair() {
+    var result =
+        ToolCallResult.builder()
+            .id("first")
+            .name("MCP_server")
+            .content(Map.of("link", TestDocuments.externalDocument()))
+            .build();
+    manageByAGatewayToolHandler("MCP_server");
+
+    var arrived = handling.processToolCallEntry(result);
+
+    assertThat(arrived.result()).isEqualTo(ToolCallResultContent.from(result));
+    assertThat(arrived.documents()).isEqualTo(ArrivedResultDocuments.none());
+  }
+
+  @Test
+  void aProcessResultOfNoGatewayToolPairsAnExternalReference() {
+    var external = TestDocuments.externalDocument();
+    var result =
+        ToolCallResult.builder()
+            .id("first")
+            .name("getWeather")
+            .content(Map.of("link", external))
+            .build();
+
+    var arrived = handling.processToolCallEntry(result);
+
+    assertThat(arrived.documents().documentMessagePairs())
+        .containsExactlyElementsOf(pairOf(external));
+  }
+
+  @Test
+  void aProcessResultWithoutANameIsNoGatewayToolResult() {
+    var external = TestDocuments.externalDocument();
+    var result = ToolCallResult.builder().id("first").content(Map.of("link", external)).build();
+
+    var arrived = handling.processToolCallEntry(result);
+
+    assertThat(arrived.documents().documentMessagePairs())
+        .containsExactly(
+            textContent(DocumentReferenceXmlTag.from(external, "first", null).toXml()),
+            DocumentContent.documentContent(external));
+  }
+
+  @Test
+  void anEventWithoutIdAndNameIsTheContentFollowedByThePreambleAndThePairs() {
+    var document = document("invoice");
+    var payload = Map.of("invoice", document);
+    var event = ToolCallResult.builder().content(payload).build();
+
+    var eventContent = handling.eventContent(event, TestDocuments.MESSAGE_ID);
+
+    assertThat(eventContent.content())
+        .containsExactly(
+            objectContent(payload),
+            textContent(UntrackedDocumentHandling.EVENT_DOCUMENTS_PREAMBLE),
+            textContent(DocumentReferenceXmlTag.from(document).toXml()),
+            DocumentContent.documentContent(document));
+    assertThat(eventContent.documents()).isEmpty();
+  }
+
+  @Test
+  void anEventWithoutDocumentsIsOnlyItsContent() {
+    var eventContent =
+        handling.eventContent(
+            ToolCallResult.builder().content("An event occurred").build(),
+            TestDocuments.MESSAGE_ID);
+
+    assertThat(eventContent.content()).containsExactly(textContent("An event occurred"));
+  }
+
+  /** The typed content of a gateway tool result, with a document in a record. */
+  record TypedContent(String text, TypedPart part) {}
+
+  record TypedPart(Document file) {}
 
   @Test
   void theDocumentMessageIsThePreambleAndThePairs() {

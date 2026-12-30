@@ -86,13 +86,14 @@ Simpler than MCP because there's only one "tool" per A2A element (the agent itse
    - Deserializes content into the typed A2aSendMessageResult and sets it as the transformed
      ToolCallResult content
 7. LLM receives the response and decides next action based on task state
-8. For an agent instance without the documents feature,
-   A2aGatewayToolHandler.extractDocuments() walks the typed A2aSendMessageResult and collects
-   Camunda Documents from A2aDocumentPart entries: A2aMessage.contents at the root, plus
-   A2aTask.artifacts and (recursively) A2aTask.history. Documents flow into the synthetic
-   document UserMessage produced by ToolCallResultDocumentExtractor (see extension-points.md
-   "Document Extraction from Tool Call Results"). An instance with the feature registers the
-   documents the model reads as handles instead and does not call extractDocuments().
+8. The handler extracts no documents. The agent finds every Document in the typed
+   A2aSendMessageResult itself, at any depth: A2aDocumentPart entries of A2aMessage.contents,
+   A2aTask.artifacts and A2aTask.history, and Documents inside an A2aDataPart.
+   An agent instance without the documents feature sends only the Camunda Documents of the
+   result of a handler-managed tool as tag and content pairs (see extension-points.md "Document
+   Extraction from Tool Call Results" and ADR 030); an external or inline reference stays
+   reference JSON. An instance with the feature registers the documents the model reads as
+   handles instead.
 ```
 
 ## Fixed Tool Input Schema
