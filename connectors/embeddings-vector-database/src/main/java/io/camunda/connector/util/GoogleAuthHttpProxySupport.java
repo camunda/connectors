@@ -25,7 +25,10 @@ import org.apache.http.auth.AuthScope;
 import org.apache.http.auth.UsernamePasswordCredentials;
 import org.apache.http.impl.client.DefaultHttpClient;
 
-/** Provides HTTP proxy support for the token requests of google-auth-library credentials. */
+/**
+ * Provides HTTP proxy support for google-http-client requests, such as the token requests of
+ * google-auth-library credentials.
+ */
 public class GoogleAuthHttpProxySupport implements AutoCloseable {
 
   private final ProxyConfiguration proxyConfiguration;
@@ -36,7 +39,7 @@ public class GoogleAuthHttpProxySupport implements AutoCloseable {
     this.transport = createTransport();
   }
 
-  /** Returns the factory of the proxy-aware transport for credentials that fetch access tokens. */
+  /** Returns the factory of the proxy-aware transport. */
   public HttpTransportFactory httpTransportFactory() {
     return () -> transport;
   }
