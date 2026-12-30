@@ -59,16 +59,6 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
     return GATEWAY_TYPE;
   }
 
-  @Override
-  public boolean isGatewayManaged(String toolName) {
-    return McpToolCallIdentifier.isMcpToolCallIdentifier(toolName);
-  }
-
-  @Override
-  public String resolveElementId(String toolName) {
-    return McpToolCallIdentifier.fromToolCallName(toolName).elementId();
-  }
-
   /** Agents started before 8.11 named an MCP tool {@code MCP_<element id>___<tool name>}. */
   @Override
   public Optional<String> elementIdFromToolName(String toolName) {

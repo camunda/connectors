@@ -14,8 +14,8 @@ A gateway tool handler provides tools that the agent does not model as elements 
 handlers each turn one process element into many tool definitions. The agent must know, for a stored tool definition or
 a tool call, which handler owns it and which element it comes from.
 
-Until now the answer came from the tool name. Each handler recognized its own prefix (`GatewayToolHandler.isGatewayManaged`)
-and parsed the element ID out of it (`GatewayToolHandler.resolveElementId`). This has three problems:
+Until now the answer came from the tool name. Each handler recognized its own prefix and
+parsed the element ID out of it. This has three problems:
 
 * The prefix and the process share one name space. A tool element of the process whose ID looks like a prefixed name is
   taken for a gateway tool, and the agent sends its calls to the wrong place.
@@ -57,8 +57,8 @@ A handler cannot forget it or name another type. A lookup of the owner of a tool
 only this metadata. A tool definition without it is a tool of the process, whatever its name. The metadata is not part of
 the configuration fingerprint, because it does not change what the model sees.
 
-The registry has no name fallback anymore, and no lookup calls `GatewayToolHandler.isGatewayManaged(String)` or
-`GatewayToolHandler.resolveElementId(String)`.
+The registry has no name fallback anymore, and the handler interface has no method that recognizes a tool by its name:
+`GatewayToolHandler.isGatewayManaged(String)` and `GatewayToolHandler.resolveElementId(String)` are removed.
 
 ### One upgrade for agents started before 8.11
 
