@@ -259,7 +259,9 @@ Jackson polymorphic on `type` property:
 - `OAuthAuthentication` (`type = "oauth"`) — full OAuth2 config
 
 `McpClientHeadersSupplierFactory` builds a composite `Supplier<Map<String, String>>` merging static headers with auth
-headers (uses `OAuthService` + `CustomApacheHttpClient` for OAuth).
+headers (uses `OAuthService` + `CustomApacheHttpClient` for OAuth). Header names match case-insensitively, and a
+header from the authentication replaces a static header of the same name, so a static header such as `authorization` never
+survives next to the generated authorization header.
 
 When the OAuth token endpoint rejects the request, `OAuthHeadersSupplier` throws a `ConnectorException` that reports
 only the HTTP status. It omits the response body and headers, because a token endpoint can echo credentials. Find the
