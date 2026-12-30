@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 
+import io.camunda.connector.agenticai.aiagent.agentinstance.ToolCallArgumentDocument;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
@@ -20,6 +21,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -29,6 +31,7 @@ import io.camunda.connector.api.error.ConnectorException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -181,6 +184,13 @@ final class UntrackedDocumentHandling implements DocumentHandling {
   public List<Message> historyView(
       List<Message> messages, AgentContext agentContext, DocumentFactory documentFactory) {
     return List.copyOf(messages);
+  }
+
+  /** No call has an argument document: the instance does not know its documents. */
+  @Override
+  public Map<String, List<ToolCallArgumentDocument>> argumentDocuments(
+      List<ToolCall> toolCalls, AgentContext agentContext, DocumentFactory documentFactory) {
+    return Map.of();
   }
 
   /** The entry of an arrived result, without effects: the instance supports none. */

@@ -84,6 +84,27 @@ batched `update()` mechanism).
   `AgentInstanceClient.applyTurnStart` and `applyToolCallResults` take it and write it as it is; the client and the
   history mapper read no document setting and render no document. An agent instance that does not track its documents
   reports its messages as they are stored.
+- **The typed document block** ([ADR 029](../../docs/adr/029-document-blocks-in-the-agent-instance-history.md)). Each
+  document block of an instance that tracks its documents carries the `handle` that the model read for the document and
+  its `delivery`. The history view writes them as the metadata of its `DocumentContent` (`HistoryDocumentBlock`), and
+  `AgentInstanceHistoryMapper` maps them to the block. The `handle` has the `type` and the `id` of the handle that the
+  model read and no other field. The `delivery` is `CONTENT` for a document whose content the expansion puts next to its
+  handle in that message (`DocumentExpander.contentNextToHandle`), and `REFERENCE` for every other document of the item:
+  the result of `c8__load_document` has the `REFERENCE` block, and the derived message has the `CONTENT` block. A document
+  block without the metadata of the history view, which is a document of an instance that does not track its documents,
+  is reported with the delivery `CONTENT` and no handle. A document block of the history has no other delivery: a
+  document that a tool call took in its arguments is not a block of its result.
+- **Argument documents of a tool call.** The `toolCalls` entry of an `ASSISTANT` item and the single entry of a
+  `TOOL_RESULT` item have `argumentDocuments` next to `arguments`: the Camunda documents that the call got in its
+  arguments, each with its `handle` (`type` and `id`) and its `documentReference`. For an instance that tracks its
+  documents, `DocumentHandling.argumentDocuments` reads them from the arguments of each call that was not rejected: it
+  walks the arguments at any depth, in an object or in JSON text (`AgentDocumentHandle.idsIn`), and keeps each document
+  that the agent knows once, in the order of its first handle. It reads no tool definition and no tool name, so an
+  argument that is no document parameter counts too, and it never fails for an argument it cannot read. A rejected
+  call, an id that the agent does not know and an instance that does not track its documents give no
+  `argumentDocuments`. The request handler computes them once for the calls of the turn and once for the calls that the
+  results of the turn answer, and passes them to `AgentInstanceClient.applyTurnStart`, `applyTurnCompletion` and
+  `applyToolCallResults`; an event result has no call and no `argumentDocuments`.
 - An `ASSISTANT` item's content blocks preserve the order the model produced them in because
   `AgentInstanceHistoryMapper.assistantContent` maps the source list directly. An assistant message
   with neither text/object/etc.
@@ -106,11 +127,12 @@ items by `historyItemId`, so results that more than one job writes appear once.
 the system prompt has the `CONFIGURATION` item, a user message a `USER` item, an assistant message an `ASSISTANT` item and
 a tool result a `TOOL_RESULT` item. Process data stays in the variables of the tool elements. The history can show more
 than the model sees, never less. Where a document enters the conversation, the history shows its handle and a `DOCUMENT`
-block that the user can open. The model request holds the handle, and the content only when the content is delivered.
-The history API has no tool kind, no result status and no tool input schema. A runtime tool is therefore recognizable
-only by its missing element id, and an error result is plain text. A document that the agent returns gets no `DOCUMENT`
-block: the history shows the handle in the arguments of `c8__return_document` and the text of its result. The document
-itself is in `responseDocuments` of the final response.
+block that the user can open, with the `delivery` of the document. The model request holds the handle, and the content
+only when the content is delivered. The history API has no tool kind, no result status and no tool input schema. A
+runtime tool is therefore recognizable only by its missing element id, and an error result is plain text. A document
+that a tool call takes as a handle in its arguments, also `c8__return_document`, is in the `argumentDocuments` of the
+call, and its result has no `DOCUMENT` block for it: the history shows the handle in the arguments and the text of the
+result. A document that the agent returns is in `responseDocuments` of the final response.
 
 **`historyItemId` (`AgentInstanceHistoryItemIds`).** Every history item carries a `historyItemId` so a
 retried batch write, and the same result written by two jobs, dedup against the previous write (the engine keeps the first): `USER`/`ASSISTANT` items key off the domain
@@ -179,7 +201,7 @@ See [`agentic-loop.md`](../../docs/architecture/agentic-loop.md#concurrency-chal
 arrived so far as a batched, status-less `update()`, one `TOOL_RESULT` item per result, same mapping
 as above. The handler renders their history view with the same function as the turn start, against the agent documents
 of the job with the documents of the arrived results registered in call order, in memory only, so both writes carry the
-same item. The one exception is a known limit of [ADR 022](../../docs/adr/022-stored-form-of-documents.md#the-history-view-in-the-core):
+same item. It passes the argument documents of the calls of the previous turn, which the results answer. The one exception is a known limit of [ADR 022](../../docs/adr/022-stored-form-of-documents.md#the-history-view-in-the-core):
 a Camunda document that is new in the batch and that two results return with different metadata shows the metadata of
 its own result in this item, while the start of the turn shows the metadata of the first result in call order. The iteration key of this
 write (`previousTurn.iterationKey() + 1`) is best-effort, not authoritative — the

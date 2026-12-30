@@ -244,6 +244,7 @@ public abstract class BaseAgentRequestHandler<
     if (arrivedEntries.isEmpty() || previousConversation.turns().isEmpty()) {
       return;
     }
+    final var previousTurn = previousConversation.turns().getLast();
     agentInstanceClient.applyToolCallResults(
         executionContext,
         agentContext.agentInstanceKey(),
@@ -254,7 +255,9 @@ public abstract class BaseAgentRequestHandler<
                 .toList(),
             agentContext,
             executionContext.documentFactory()),
-        previousConversation.turns().getLast());
+        documentHandling.argumentDocuments(
+            previousTurn.toolCalls(), agentContext, executionContext.documentFactory()),
+        previousTurn);
   }
 
   private R proceed(
@@ -353,7 +356,11 @@ public abstract class BaseAgentRequestHandler<
       nextStep = nextStep(response.chatResult(), currentTurn);
 
       reportTurnCompletion(
-          executionContext, agentInstanceKey, workingConversation, nextStep != NextStep.STOP);
+          executionContext,
+          documentHandling,
+          agentInstanceKey,
+          workingConversation,
+          nextStep != NextStep.STOP);
 
       switch (nextStep) {
         case CONTINUE -> {
@@ -424,6 +431,7 @@ public abstract class BaseAgentRequestHandler<
    */
   private void reportTurnCompletion(
       C executionContext,
+      DocumentHandling documentHandling,
       @Nullable AgentInstanceKey agentInstanceKey,
       AgentConversation conversation,
       boolean anotherRoundFollows) {
@@ -435,6 +443,10 @@ public abstract class BaseAgentRequestHandler<
         executionContext,
         agentInstanceKey,
         conversation.currentTurn(),
+        documentHandling.argumentDocuments(
+            conversation.currentTurn().toolCalls(),
+            conversation.persistedContext(),
+            executionContext.documentFactory()),
         OffsetDateTime.now(ZoneId.systemDefault()),
         status);
   }
@@ -481,6 +493,10 @@ public abstract class BaseAgentRequestHandler<
         conversation.agentInstanceKey(),
         documentHandling.historyView(
             conversation.currentTurn().inputMessages(),
+            conversation.persistedContext(),
+            executionContext.documentFactory()),
+        documentHandling.argumentDocuments(
+            conversation.lastTurn().map(AgentConversationTurn::toolCalls).orElse(List.of()),
             conversation.persistedContext(),
             executionContext.documentFactory()),
         conversation.currentTurn(),

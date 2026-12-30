@@ -53,6 +53,7 @@ import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics.TokenUsage;
 import io.camunda.connector.agenticai.aiagent.model.chatmodel.ChatModelConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentOrigin;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocuments;
@@ -700,6 +701,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           null,
           inputHistoryView(userTurn("hi", configuration.fingerprint()), NEW_INSTANCE),
+          Map.of(),
           userTurn("hi", configuration.fingerprint()),
           Optional.empty(),
           TURN_INGESTION_TIMESTAMP);
@@ -722,6 +724,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(turn, NEW_INSTANCE),
+          Map.of(),
           turn,
           Optional.of(precedingTurn(configuration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -753,6 +756,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(userTurn("hi", configuration.fingerprint()), NEW_INSTANCE),
+          Map.of(),
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(configuration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -777,6 +781,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(userTurn("hi", configuration.fingerprint()), NEW_INSTANCE),
+          Map.of(),
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(configuration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -805,6 +810,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(userTurn("hi", configuration.fingerprint()), NEW_INSTANCE),
+          Map.of(),
           userTurn("hi", configuration.fingerprint()),
           Optional.empty(),
           TURN_INGESTION_TIMESTAMP);
@@ -852,6 +858,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(userTurn("hi", configuration.fingerprint()), NEW_INSTANCE),
+          Map.of(),
           userTurn("hi", configuration.fingerprint()),
           Optional.empty(),
           TURN_INGESTION_TIMESTAMP);
@@ -873,6 +880,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(userTurn("hi", configuration.fingerprint()), NEW_INSTANCE),
+          Map.of(),
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(previousConfiguration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -897,6 +905,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(userTurn("hi", configuration.fingerprint()), NEW_INSTANCE),
+          Map.of(),
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(previousConfiguration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -918,6 +927,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(userTurn("hi", configuration.fingerprint()), NEW_INSTANCE),
+          Map.of(),
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(previousConfiguration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -940,6 +950,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(userTurn("hi", configuration.fingerprint()), NEW_INSTANCE),
+          Map.of(),
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(previousConfiguration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -973,6 +984,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(userTurn("hi", configuration.fingerprint()), NEW_INSTANCE),
+          Map.of(),
           userTurn("hi", configuration.fingerprint()),
           Optional.of(precedingTurn(previousConfiguration.fingerprint())),
           TURN_INGESTION_TIMESTAMP);
@@ -1028,6 +1040,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(turn, NEW_INSTANCE),
+          Map.of(),
           turn,
           Optional.of(previousTurn),
           TURN_INGESTION_TIMESTAMP);
@@ -1105,6 +1118,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(turn, NEW_INSTANCE),
+          Map.of(),
           turn,
           Optional.of(previousTurn),
           TURN_INGESTION_TIMESTAMP);
@@ -1169,6 +1183,7 @@ class CamundaAgentInstanceClientTest {
                   configuration,
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
                   inputHistoryView(turn, NEW_INSTANCE),
+                  Map.of(),
                   turn,
                   Optional.empty(),
                   TURN_INGESTION_TIMESTAMP))
@@ -1199,10 +1214,59 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           null,
           turn,
+          Map.of(),
           PRODUCED_AT,
           AgentInstanceUpdateStatus.IDLE);
 
       verifyNoInteractions(camundaClient);
+    }
+
+    @Test
+    void shouldWriteTheArgumentDocumentsOfTheToolCallsOfTheAssistantItem() {
+      givenUpdateCommand();
+      final var document = TestDocuments.createDocument("report", "report.txt");
+      final var documentId = AgentDocumentId.of(document).value();
+      final var turn =
+          new AgentConversationTurn(
+              2,
+              List.of(),
+              AssistantMessage.builder()
+                  .toolCalls(
+                      List.of(
+                          ToolCall.builder()
+                              .id("tc-1")
+                              .name("upload")
+                              .arguments(Map.of("file", Map.of("id", documentId)))
+                              .build()))
+                  .build(),
+              AgentMetrics.empty(),
+              null);
+
+      client.applyTurnCompletion(
+          TestAgentExecutionContext.withLimits(),
+          AgentInstanceKey.of(AGENT_INSTANCE_KEY),
+          turn,
+          Map.of(
+              "tc-1",
+              List.of(
+                  new ToolCallArgumentDocument(
+                      new AgentDocumentHandle(
+                          AgentDocumentHandle.TYPE, documentId, "report.txt", null, null),
+                      document))),
+          PRODUCED_AT,
+          AgentInstanceUpdateStatus.TOOL_CALLING);
+
+      verify(updateCommandStep4).history(historyCaptor.capture());
+      assertThat(historyCaptor.getValue())
+          .singleElement()
+          .satisfies(item ->
+              assertThat(item.getToolCalls())
+                  .singleElement()
+                  .satisfies(toolCall ->
+                      assertThat(toolCall.getArgumentDocuments())
+                          .singleElement()
+                          .satisfies(entry ->
+                              assertThat(entry.getHandle().getId()).isEqualTo(documentId))));
     }
 
     @Test
@@ -1227,6 +1291,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           turn,
+          Map.of(),
           PRODUCED_AT,
           AgentInstanceUpdateStatus.TOOL_CALLING);
 
@@ -1265,6 +1330,7 @@ class CamundaAgentInstanceClientTest {
                   TestAgentExecutionContext.withLimits(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
                   turn,
+                  Map.of(),
                   PRODUCED_AT,
                   AgentInstanceUpdateStatus.IDLE))
           .isInstanceOf(IllegalArgumentException.class)
@@ -1306,6 +1372,7 @@ class CamundaAgentInstanceClientTest {
                   ToolCallResultContent.from(
                       ToolCallResult.builder().id("a").name("getWeather").build())),
               NEW_INSTANCE),
+          Map.of(),
           previousTurn);
 
       verifyNoInteractions(camundaClient);
@@ -1342,6 +1409,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           historyView(List.of(ToolCallResultContent.from(arrivedResult)), NEW_INSTANCE),
+          Map.of(),
           previousTurn);
 
       verify(updateCommandStep2, never()).status(any());
@@ -1416,6 +1484,7 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           historyView(List.of(runtimeResult), NEW_INSTANCE),
+          Map.of(),
           assistantTurn);
       // the other write carries it together with the result of the process, with the turn start
       client.applyTurnStart(
@@ -1423,6 +1492,7 @@ class CamundaAgentInstanceClientTest {
           configuration,
           AgentInstanceKey.of(AGENT_INSTANCE_KEY),
           inputHistoryView(nextTurn, NEW_INSTANCE),
+          Map.of(),
           nextTurn,
           Optional.of(assistantTurn),
           OffsetDateTime.parse("2026-07-02T10:00:00Z"));
@@ -1505,18 +1575,21 @@ class CamundaAgentInstanceClientTest {
           TestAgentExecutionContext.withLimits(),
           key,
           assistantTurn,
+          Map.of(),
           OffsetDateTime.parse("2026-07-02T09:59:30Z"),
           AgentInstanceUpdateStatus.TOOL_CALLING);
       client.applyToolCallResults(
           TestAgentExecutionContext.withLimits(),
           key,
           historyView(List.of(runtimeResult), first),
+          Map.of(),
           assistantTurn);
       client.applyTurnStart(
           TestAgentExecutionContext.withLimits(),
           configuration,
           key,
           inputHistoryView(nextTurn, later),
+          Map.of(),
           nextTurn,
           Optional.of(assistantTurn),
           OffsetDateTime.parse("2026-07-02T10:00:00Z"));
@@ -1584,6 +1657,7 @@ class CamundaAgentInstanceClientTest {
                           ToolCallResultContent.from(
                               ToolCallResult.builder().id("orphan").name("getWeather").build())),
                       NEW_INSTANCE),
+                  Map.of(),
                   previousTurn))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("No originating tool call found")
@@ -1633,6 +1707,7 @@ class CamundaAgentInstanceClientTest {
                   configuration(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
                   inputHistoryView(userMessageTurn(), NEW_INSTANCE),
+                  Map.of(),
                   userMessageTurn(),
                   Optional.empty(),
                   TURN_INGESTION_TIMESTAMP))
@@ -1662,6 +1737,7 @@ class CamundaAgentInstanceClientTest {
                   TestAgentExecutionContext.withLimits(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
                   turn,
+                  Map.of(),
                   TURN_INGESTION_TIMESTAMP,
                   AgentInstanceUpdateStatus.IDLE))
           .isInstanceOfSatisfying(
@@ -1695,6 +1771,7 @@ class CamundaAgentInstanceClientTest {
                                   .completedAt(TURN_INGESTION_TIMESTAMP)
                                   .build())),
                       NEW_INSTANCE),
+                  Map.of(),
                   previousTurn))
           .isInstanceOfSatisfying(
               ConnectorRetryException.class, e -> assertThat(e.getRetries()).isEqualTo(0));
@@ -1728,6 +1805,7 @@ class CamundaAgentInstanceClientTest {
                   configuration(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
                   inputHistoryView(userMessageTurn(), NEW_INSTANCE),
+                  Map.of(),
                   userMessageTurn(),
                   Optional.empty(),
                   TURN_INGESTION_TIMESTAMP))
@@ -1750,6 +1828,7 @@ class CamundaAgentInstanceClientTest {
                   configuration(),
                   AgentInstanceKey.of(AGENT_INSTANCE_KEY),
                   inputHistoryView(userMessageTurn(), NEW_INSTANCE),
+                  Map.of(),
                   userMessageTurn(),
                   Optional.empty(),
                   TURN_INGESTION_TIMESTAMP))

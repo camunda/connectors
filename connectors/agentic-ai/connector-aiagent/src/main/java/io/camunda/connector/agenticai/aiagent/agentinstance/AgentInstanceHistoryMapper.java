@@ -8,15 +8,19 @@ package io.camunda.connector.agenticai.aiagent.agentinstance;
 
 import static java.util.Objects.requireNonNullElse;
 
+import io.camunda.client.api.command.AgentInstanceDocumentEntry;
+import io.camunda.client.api.command.AgentInstanceDocumentHandle;
 import io.camunda.client.api.command.AgentInstanceHistoryContent;
 import io.camunda.client.api.command.AgentInstanceHistoryMetrics;
 import io.camunda.client.api.command.AgentInstanceHistoryToolCall;
+import io.camunda.client.api.search.enums.AgentInstanceDocumentDelivery;
 import io.camunda.client.api.search.enums.AgentInstanceHistoryRole;
 import io.camunda.client.impl.response.DocumentReferenceResponseImpl;
 import io.camunda.client.protocol.rest.DocumentMetadataResponse;
 import io.camunda.client.protocol.rest.DocumentReference;
 import io.camunda.client.protocol.rest.DocumentReference.CamundaDocumentTypeEnum;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -31,7 +35,6 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
-import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentMetadata;
 import io.camunda.connector.api.document.DocumentReference.CamundaDocumentReference;
 import io.camunda.connector.api.document.DocumentReference.ExternalDocumentReference;
@@ -78,6 +81,8 @@ public class AgentInstanceHistoryMapper {
    *     UserMessage}). Tool-call results use their own resolved {@link
    *     ToolCallResult#completedAt()} instead (see ADR 008).
    * @param historyView the history view of the message, with the content the history shows
+   * @param argumentDocuments the argument documents of the tool calls of the previous turn by tool
+   *     call id; a result is reported with the argument documents of the call it answers
    * @param toolCallsById the tool calls of the previous turn by id; a result of a local tool call
    *     is reported without a BPMN element
    * @throws IllegalArgumentException for a {@code historyView} or a tool call result that this
@@ -87,6 +92,7 @@ public class AgentInstanceHistoryMapper {
   public List<InputHistoryItem> inputHistoryItems(
       Message historyView,
       Map<String, ToolCall> toolCallsById,
+      Map<String, List<ToolCallArgumentDocument>> argumentDocuments,
       OffsetDateTime turnIngestionTimestamp) {
     return switch (historyView) {
       case UserMessage userMessage ->
@@ -99,7 +105,7 @@ public class AgentInstanceHistoryMapper {
                   AgentInstanceHistoryItemIds.forMessage(userMessage)));
       case ToolCallResultMessage toolCallResultMessage ->
           toolCallResultMessage.results().stream()
-              .map(result -> toolResultHistoryItem(result, toolCallsById))
+              .map(result -> toolResultHistoryItem(result, toolCallsById, argumentDocuments))
               .toList();
       default ->
           throw new IllegalArgumentException(
@@ -109,22 +115,26 @@ public class AgentInstanceHistoryMapper {
   }
 
   private InputHistoryItem toolResultHistoryItem(
-      ToolCallResultContent result, Map<String, ToolCall> toolCallsById) {
+      ToolCallResultContent result,
+      Map<String, ToolCall> toolCallsById,
+      Map<String, List<ToolCallArgumentDocument>> argumentDocuments) {
     // tool-call result id/name are nullable on the model (and partial/malformed results may omit
     // them); default to empty strings, which the client model accepts
     return new InputHistoryItem(
         AgentInstanceHistoryRole.TOOL_RESULT,
         contentBlocks(result.content()),
         List.of(
-            new AgentInstanceHistoryToolCall()
-                .toolCallId(StringUtils.defaultString(result.id()))
-                .toolName(StringUtils.defaultString(result.name()))
-                .elementId(
-                    elementIdFor(
-                        result.elementId(),
-                        result.name(),
-                        result.id() == null ? null : toolCallsById.get(result.id())))
-                .arguments(argumentsForResult(result, toolCallsById))),
+            toolCallEntry(
+                new AgentInstanceHistoryToolCall()
+                    .toolCallId(StringUtils.defaultString(result.id()))
+                    .toolName(StringUtils.defaultString(result.name()))
+                    .elementId(
+                        elementIdFor(
+                            result.elementId(),
+                            result.name(),
+                            result.id() == null ? null : toolCallsById.get(result.id())))
+                    .arguments(argumentsForResult(result, toolCallsById)),
+                argumentDocuments.getOrDefault(StringUtils.defaultString(result.id()), List.of()))),
         requireCompletedAt(result),
         AgentInstanceHistoryItemIds.forToolCallResult(result));
   }
@@ -168,20 +178,51 @@ public class AgentInstanceHistoryMapper {
     return contentBlocks(assistantMessage.content());
   }
 
+  /**
+   * The tool calls of an assistant message, each with its arguments and the documents that it got
+   * in them.
+   *
+   * @param argumentDocuments the argument documents of the tool calls by tool call id
+   */
   public @Nullable List<AgentInstanceHistoryToolCall> assistantToolCalls(
-      AssistantMessage assistantMessage) {
+      AssistantMessage assistantMessage,
+      Map<String, List<ToolCallArgumentDocument>> argumentDocuments) {
     final List<ToolCall> toolCalls = assistantMessage.toolCalls();
     if (toolCalls == null || toolCalls.isEmpty()) {
       return null;
     }
     return toolCalls.stream()
         .map(toolCall ->
-            new AgentInstanceHistoryToolCall()
-                .toolCallId(toolCall.id())
-                .toolName(toolCall.name())
-                .elementId(elementIdFor(null, toolCall.name(), toolCall))
-                .arguments(toolCall.arguments()))
+            toolCallEntry(
+                new AgentInstanceHistoryToolCall()
+                    .toolCallId(toolCall.id())
+                    .toolName(toolCall.name())
+                    .elementId(elementIdFor(null, toolCall.name(), toolCall))
+                    .arguments(toolCall.arguments()),
+                argumentDocuments.getOrDefault(toolCall.id(), List.of())))
         .toList();
+  }
+
+  /** The entry with its argument documents; an entry without them has none. */
+  private AgentInstanceHistoryToolCall toolCallEntry(
+      AgentInstanceHistoryToolCall entry, List<ToolCallArgumentDocument> argumentDocuments) {
+    return argumentDocuments.isEmpty()
+        ? entry
+        : entry.argumentDocuments(argumentDocuments.stream().map(this::toDocumentEntry).toList());
+  }
+
+  private AgentInstanceDocumentEntry toDocumentEntry(ToolCallArgumentDocument argumentDocument) {
+    final var document = argumentDocument.document();
+    if (!(document.reference() instanceof CamundaDocumentReference ref)) {
+      throw new IllegalArgumentException(
+          "Unsupported document reference type for a tool call argument document: "
+              + (document.reference() == null
+                  ? "null"
+                  : document.reference().getClass().getSimpleName()));
+    }
+    return new AgentInstanceDocumentEntry(
+        toClientHandle(argumentDocument.handle()),
+        toDocumentReferenceResponse(ref, document.metadata()));
   }
 
   /**
@@ -227,7 +268,7 @@ public class AgentInstanceHistoryMapper {
   private AgentInstanceHistoryContent toHistoryContent(Content content) {
     return switch (content) {
       case TextContent textContent -> AgentInstanceHistoryContent.text(textContent.text());
-      case DocumentContent documentContent -> documentHistoryContent(documentContent.document());
+      case DocumentContent documentContent -> documentHistoryContent(documentContent);
       case ObjectContent objectContent -> objectHistoryContent(objectContent.content());
       case ReasoningContent reasoningContent -> reasoningHistoryContent(reasoningContent);
       case ProviderContent providerContent -> providerHistoryContent(providerContent);
@@ -255,11 +296,16 @@ public class AgentInstanceHistoryMapper {
     return AgentInstanceHistoryContent.object(value);
   }
 
-  private AgentInstanceHistoryContent documentHistoryContent(Document document) {
+  private AgentInstanceHistoryContent documentHistoryContent(DocumentContent block) {
+    final var document = block.document();
     return switch (document.reference()) {
       case CamundaDocumentReference ref ->
           AgentInstanceHistoryContent.document(
-              toDocumentReferenceResponse(ref, document.metadata()));
+              toDocumentReferenceResponse(ref, document.metadata()),
+              HistoryDocumentBlock.handleOf(block)
+                  .map(AgentInstanceHistoryMapper::toClientHandle)
+                  .orElse(null),
+              toClientDelivery(HistoryDocumentBlock.deliveryOf(block)));
       // External document references are not yet representable as a document content block on the
       // engine; fall back to an object reference block (follow-up: team decision).
       case ExternalDocumentReference ref -> externalDocumentReferenceContent(ref);
@@ -270,6 +316,20 @@ public class AgentInstanceHistoryMapper {
                       ? "null"
                       : document.reference().getClass().getSimpleName()));
     };
+  }
+
+  /** A block without a delivery is a document that the agent does not track: the content. */
+  private static AgentInstanceDocumentDelivery toClientDelivery(
+      Optional<HistoryDocumentBlock.Delivery> delivery) {
+    return switch (delivery.orElse(HistoryDocumentBlock.Delivery.CONTENT)) {
+      case CONTENT -> AgentInstanceDocumentDelivery.CONTENT;
+      case REFERENCE -> AgentInstanceDocumentDelivery.REFERENCE;
+    };
+  }
+
+  /** The handle of the history carries the {@code type} and the {@code id} only. */
+  private static AgentInstanceDocumentHandle toClientHandle(AgentDocumentHandle handle) {
+    return new AgentInstanceDocumentHandle(handle.type(), handle.id());
   }
 
   private AgentInstanceHistoryContent externalDocumentReferenceContent(

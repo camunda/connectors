@@ -400,8 +400,8 @@ before it determined the batch was still incomplete, in their stored form and wi
 `BaseAgentRequestHandler.reportArrivedToolCallResults` renders their history view
 (`DocumentHandling.historyViewOfArrivedResults`) against the agent documents of the job with the documents of the
 entries registered in memory, and
-reports it to agent instance history via `AgentInstanceClient.applyToolCallResults`
-before completing the job, so history shows progress before the slowest tool call in a turn
+reports it to agent instance history via `AgentInstanceClient.applyToolCallResults`, with the argument documents of the
+calls of the previous turn (`DocumentHandling.argumentDocuments`), before completing the job, so history shows progress before the slowest tool call in a turn
 finishes — instead of only once the whole batch completes and `proceed()` runs. See
 [ADR 011](../adr/011-stream-tool-call-results-to-agent-instance-history.md) for the full design.
 

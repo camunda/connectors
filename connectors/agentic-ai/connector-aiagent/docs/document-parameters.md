@@ -72,7 +72,8 @@ Parameter 'message.attachments' must be an array.
 ```
 
 The agent resolves a call at three places. The tool call of the assistant message is never rewritten, so the stored
-conversation and the history keep what the model sent.
+conversation and the history keep what the model sent. The history also lists the documents that the handles in the
+arguments name, as the `argumentDocuments` of the call ([`agent-instance.md`](agent-instance.md)).
 
 - **Admission.** `ToolCallAdmission` rejects a call with an invalid value: the call gets the sentences
   (`DocumentParameterResolver.rejection`) as its `ToolCall.rejection` and is never executed or activated (see

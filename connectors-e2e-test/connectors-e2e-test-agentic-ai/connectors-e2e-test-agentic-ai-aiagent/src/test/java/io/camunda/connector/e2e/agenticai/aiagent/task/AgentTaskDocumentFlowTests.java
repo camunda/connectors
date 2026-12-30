@@ -17,6 +17,8 @@
 package io.camunda.connector.e2e.agenticai.aiagent.task;
 
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.assertContentLoadedTwiceAndPassedByIdFlow;
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.assertDocumentBlocksOfTheLoadFlowInHistory;
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.assertDocumentBlocksOfTheRoundTripInHistory;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.assertDownloadResultInHistory;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.assertNoDocumentInternalsInLlmRequests;
 import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.DOWNLOADED_FILE;
@@ -139,6 +141,8 @@ public class AgentTaskDocumentFlowTests extends BaseAgentTaskTest {
         });
 
     assertDownloadResultInHistory(camundaClient, agentInstanceKey.get(), recorded.requests());
+    assertDocumentBlocksOfTheLoadFlowInHistory(
+        camundaClient, agentInstanceKey.get(), recorded.requests());
   }
 
   /**
@@ -215,6 +219,8 @@ public class AgentTaskDocumentFlowTests extends BaseAgentTaskTest {
                             "description",
                             RETURN_DESCRIPTION)))
         .verify();
+    assertDocumentBlocksOfTheRoundTripInHistory(
+        camundaClient, agentInstanceKey.get(), parseDocumentHandle(downloadResult.content()));
 
     assertNoDocumentInternalsInLlmRequests(recorded.providerNeutralRequests());
   }

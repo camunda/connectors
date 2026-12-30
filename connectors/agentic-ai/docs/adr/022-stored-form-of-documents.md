@@ -6,7 +6,9 @@
 ## Status
 
 **Accepted**. Extends [ADR 021](021-document-handling-per-agent-instance.md) and [ADR 018](018-document-flow.md), which stay
-as they are.
+as they are. [ADR 029](029-document-blocks-in-the-agent-instance-history.md) extends it with the typed link between a
+handle and its document, which the clause "History contract for consumers" left as a request to the engine and Operate:
+the `handle` and the `delivery` of a document block, and the argument documents of a tool call.
 
 ## Context and Problem Statement
 

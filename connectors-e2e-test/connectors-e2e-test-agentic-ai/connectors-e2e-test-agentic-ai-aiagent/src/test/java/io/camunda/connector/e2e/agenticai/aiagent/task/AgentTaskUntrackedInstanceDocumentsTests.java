@@ -16,11 +16,14 @@
  */
 package io.camunda.connector.e2e.agenticai.aiagent.task;
 
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowAssertions.awaitCommittedHistory;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.EXTRACTED_DOCUMENTS_PREAMBLE;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentContentBlockJson;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.firstDocumentReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.camunda.client.api.command.AgentInstanceHistoryContent;
+import io.camunda.client.api.search.enums.AgentInstanceDocumentDelivery;
 import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag.CamundaDocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag.ExternalDocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.model.AgentFeatures;
@@ -35,6 +38,7 @@ import io.camunda.connector.test.utils.annotation.SlowTest;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -199,6 +203,8 @@ public class AgentTaskUntrackedInstanceDocumentsTests extends BaseAgentTaskTest 
     assertThat(parts.get(1).path("text").asText()).isEqualTo(expectedXmlTag);
     assertThat(parts.get(2).path("type").asText()).isEqualTo("file");
 
+    // an instance from before 8.11 has no agent instance key, so there is no history to read
+    final var agentInstanceKey = new AtomicLong();
     assertAgentResponse(
         zeebeTest,
         agentResponse -> {
@@ -208,6 +214,33 @@ public class AgentTaskUntrackedInstanceDocumentsTests extends BaseAgentTaskTest 
               .hasResponseText(aiFinalResponseText)
               .hasFeatures(instance.features())
               .hasNoAgentDocuments();
+          if (instance == UntrackedInstance.DOCUMENT_REFERENCES_OFF) {
+            agentInstanceKey.set(agentResponse.context().metadata().agentInstanceKey().value());
+          }
+        });
+
+    if (instance == UntrackedInstance.DOCUMENT_REFERENCES_OFF) {
+      assertHistoryDocumentBlocksHaveNoHandle(agentInstanceKey.get(), aiFinalResponseText);
+    }
+  }
+
+  /**
+   * The committed history holds every document of the instance as a block with the delivery content
+   * and no handle: the instance tracks no documents, so it has no handle to show.
+   */
+  private void assertHistoryDocumentBlocksHaveNoHandle(
+      long agentInstanceKey, String finalResponseText) {
+    final var documentBlocks =
+        awaitCommittedHistory(camundaClient, agentInstanceKey, finalResponseText).stream()
+            .flatMap(item -> item.getContent().stream())
+            .filter(AgentInstanceHistoryContent.DocumentContent.class::isInstance)
+            .map(AgentInstanceHistoryContent.DocumentContent.class::cast)
+            .toList();
+    assertThat(documentBlocks).isNotEmpty();
+    assertThat(documentBlocks)
+        .allSatisfy(block -> {
+          assertThat(block.getDelivery()).isEqualTo(AgentInstanceDocumentDelivery.CONTENT);
+          assertThat(block.getHandle()).isNull();
         });
   }
 
