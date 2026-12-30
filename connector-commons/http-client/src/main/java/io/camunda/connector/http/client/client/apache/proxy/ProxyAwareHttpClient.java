@@ -19,6 +19,7 @@ package io.camunda.connector.http.client.client.apache.proxy;
 import java.io.Closeable;
 import java.io.IOException;
 import javax.net.ssl.SSLContext;
+import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.DefaultRedirectStrategy;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
@@ -169,7 +170,12 @@ public class ProxyAwareHttpClient implements Closeable {
         PoolingHttpClientConnectionManagerBuilder.create()
             .setMaxConnTotal(Integer.MAX_VALUE)
             .setMaxConnPerRoute(Integer.MAX_VALUE)
-            .setDefaultSocketConfig(SocketConfig.custom().setSoKeepAlive(true).build());
+            .setDefaultSocketConfig(SocketConfig.custom().setSoKeepAlive(true).build())
+            .setDefaultConnectionConfig(
+                ConnectionConfig.custom()
+                    .setConnectTimeout(
+                        Timeout.ofSeconds(timeoutConfiguration.connectionTimeoutInSeconds()))
+                    .build());
     if (sslContext != null) {
       builder.setTlsSocketStrategy(new DefaultClientTlsStrategy(sslContext));
     }
