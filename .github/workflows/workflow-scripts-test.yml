@@ -1,0 +1,97 @@
+# description: Tests and lints the CI scripts and workflows under .github. Nothing else runs
+# these tests, so a broken script or an unpinned action would reach main unnoticed.
+# type: CI
+# owner: @camunda/connectors-core
+---
+name: Workflow scripts test
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/**'
+  pull_request:
+    paths:
+      - '.github/**'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      # Finds test_*.py and *_test.py under .github.
+      - name: Python tests
+        run: |
+          pip install --quiet pytest==9.2.0
+          pytest --color=yes --tb=short .github
+      - name: JavaScript tests
+        run: |
+          npm ci --prefix .github/actions/codeowners-slack-mentions
+          node --test '.github/**/*.test.js' '.github/**/*.test.mjs'
+
+  lint:
+    name: Lint changed workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # lists the files of the pull request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # The API lists the files of the PR itself. A git diff against the merge commit also
+      # lists what changed on the target branch, which breaks stacked PRs.
+      # actionlint checks whole changed workflow files. ShellCheck is off, because older
+      # workflows still have findings. The pin check reads only the added lines, so that an
+      # edit does not force a repin of the whole file.
+      - name: Find changed files
+        id: changed
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const fs = require('fs');
+            const { owner, repo } = context.repo;
+            const files = context.eventName === 'pull_request'
+              ? await github.paginate(github.rest.pulls.listFiles, {
+                  owner, repo, pull_number: context.payload.pull_request.number, per_page: 100,
+                })
+              : (await github.rest.repos.compareCommits({
+                  owner, repo, base: context.payload.before, head: context.payload.after,
+                })).data.files;
+            const kept = files.filter((file) => file.status !== 'removed');
+            const workflows = kept.filter((file) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(file.filename));
+            const actions = kept.filter((file) => /^\.github\/actions\/[^/]+\/action\.ya?ml$/.test(file.filename));
+            const addedLines = [...workflows, ...actions]
+              .flatMap((file) => (file.patch ?? '').split('\n'))
+              .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
+              .map((line) => line.slice(1));
+            fs.writeFileSync(`${process.env.RUNNER_TEMP}/added-lines.txt`, addedLines.join('\n') + '\n');
+            core.setOutput('workflows', workflows.map((file) => file.filename).join('\n'));
+      - name: Install actionlint
+        if: steps.changed.outputs.workflows != ''
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/914e7df21a07ef503a81201c76d2b11c789d3fca/scripts/download-actionlint.bash) 1.7.12
+      - name: actionlint
+        if: steps.changed.outputs.workflows != ''
+        env:
+          FILES: ${{ steps.changed.outputs.workflows }}
+        run: |
+          mapfile -t files <<< "$FILES"
+          ./actionlint -color -shellcheck= -pyflakes= "${files[@]}"
+      - name: Actions are pinned to a commit SHA
+        run: python3 .github/scripts/workflow-lint/check_pinned_actions.py - < "$RUNNER_TEMP/added-lines.txt"

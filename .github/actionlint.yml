@@ -1,0 +1,6 @@
+self-hosted-runner:
+  labels:
+    - gcp-core-2-default
+    - gcp-core-8-default
+    - gcp-core-8-release
+    - ubuntu-26.04
