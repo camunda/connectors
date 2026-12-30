@@ -1,0 +1,4244 @@
+{
+  "openapi" : "3.0.3",
+  "info" : {
+    "title" : "Support API",
+    "description" : "Zendesk Support API endpoints",
+    "version" : "2.0.0"
+  },
+  "servers" : [
+    {
+      "url" : "https://{subdomain}.{domain}.com",
+      "variables" : {
+        "domain" : {
+          "default" : "zendesk"
+        },
+        "subdomain" : {
+          "default" : "example"
+        }
+      }
+    }
+  ],
+  "security" : [
+    {
+      "basicAuth" : [ ]
+    }
+  ],
+  "paths" : {
+    "/api/v2/organizations/create_or_update" : {
+      "post" : {
+        "operationId" : "CreateOrUpdateOrganization",
+        "tags" : [
+          "Organizations"
+        ],
+        "summary" : "Create Or Update Organization",
+        "description" : "Creates an organization if it doesn't already exist, or updates\nan existing organization. Using this method means one less call\nto check if an organization exists before creating it. You need\nto specify the id or external id when updating\nan organization to avoid a duplicate error response. Name is\nnot available as a matching criteria.\n\n#### Allowed For\n\n* Agents, with restrictions on certain actions\n",
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateOrUpdateOrganizationRequest"
+              },
+              "examples" : {
+                "default" : {
+                  "$ref" : "#/components/examples/CreateOrUpdateOrganizationRequestExample"
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Success response",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizationResponse"
+                },
+                "examples" : {
+                  "default" : {
+                    "$ref" : "#/components/examples/CreatedOrganizationResponseExample"
+                  }
+                }
+              }
+            }
+          },
+          "201" : {
+            "description" : "Created response",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizationResponse"
+                },
+                "examples" : {
+                  "default" : {
+                    "$ref" : "#/components/examples/CreatedOrganizationResponseExample"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "oauth2" : [
+              "organizations:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v2/search" : {
+      "get" : {
+        "operationId" : "ListSearchResults",
+        "tags" : [
+          "Search"
+        ],
+        "summary" : "List Search Results",
+        "description" : "Returns the search results. See [Query syntax](#query-syntax) for details on the `query` parameter.\n\nUse the ampersand character (&) to append the `sort_by` or `sort_order` parameters to the URL.\n\nFor examples, see [Searching with Zendesk API](/documentation/ticketing/using-the-zendesk-api/searching-with-the-zendesk-api).\n\nThis endpoint has its own rate limit. The rate limit counts towards the global API rate limit. See [Limits](#limits).\n\n#### Allowed For\n\n* Agents\n\n#### Pagination\n\n* Offset pagination only\n\nOffset pagination may result in duplicate results when paging. You can also use the\n[Export Search Results](/api-reference/ticketing/ticket-management/search/#export-search-results) endpoint, which\nuses cursor-based pagination and doesn't return duplicate results. See\n[Using cursor pagination](/api-reference/introduction/pagination/#using-cursor-pagination) for more information.\n\n\n#### Errors JSON Format\n\nErrors are represented as JSON objects which have the following keys:\n\n| Name                  | Type                 | Comment\n| --------------------- | ---------------------| --------------------\n| error                 | string               | The type of error. Examples: \"unavailable\", \"invalid\"\n| description           | string               |\n\n##### Example Error\n```js\n{\n  \"error\": \"unavailable\",\n  \"description\": \"Sorry, we could not complete your search query. Please try again in a moment.\"\n}\n```\n",
+        "parameters" : [
+          {
+            "name" : "query",
+            "in" : "query",
+            "description" : "The search query. See [Query basics](#query-basics) above. For details on the query syntax, see the [Zendesk Support search reference](https://support.zendesk.com/hc/en-us/articles/4408886879258)",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            },
+            "example" : "https://subdomain.zendesk.com/api/v2/search?query=type:ticket status:closed&sort_by=status&sort_order=desc"
+          },
+          {
+            "name" : "sort_by",
+            "in" : "query",
+            "description" : "One of `updated_at`, `created_at`, `priority`, `status`, or `ticket_type`. Defaults to sorting by relevance",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "sort_order",
+            "in" : "query",
+            "description" : "One of `asc` or `desc`.  Defaults to `desc`",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "name" : "brand_id",
+            "in" : "query",
+            "description" : "When brand separation is enabled, scopes user results to the specified brand.\nThis parameter applies only when the account has brand separation enabled\n(`brand_user_separation_eap`). Non-user document types are unaffected.\n\nAccepted values:\n\n* \"all\" — apply no brand scoping.\n* 0 — return only account-scoped (brand-less) end users; all agents and admins remain visible.\n* A numeric brand id — if the brand has user separation enabled, return that\n  brand's end users plus the agents with membership in that brand and all admins.\n  If the brand's users are account-scoped, return the account-scoped end users, any end\n  users still indexed with the brand, and all agents and admins. A brand id that does\n  not exist on the account matches no users.\n\nAny other value returns 400 Bad Request, whether or not brand separation is enabled.\n\nOmitting `brand_id` applies no brand scoping; this endpoint does not fall back to the\naccount's default brand_id behavior. Use the users search and autocomplete endpoints\nfor that fallback.\n\nThe query keyword forms (`query=type:user brand_id:{brand_id}` and `brand:{brand_id}`)\ncontinue to work. They match the brand id as indexed on every document type, so agents\nand admins match only through their brand memberships. When brand separation is enabled\nand the brand's users are account-scoped, they also match every account-scoped end user,\nand a negated keyword (`-brand_id:{brand_id}`) excludes those end users too.\n",
+            "schema" : {
+              "oneOf" : [
+                {
+                  "type" : "string",
+                  "enum" : [
+                    "all"
+                  ]
+                },
+                {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              ]
+            },
+            "example" : "all"
+          },
+          {
+            "$ref" : "#/components/parameters/SearchInclude"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "Success response",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SearchResponse"
+                },
+                "examples" : {
+                  "default" : {
+                    "$ref" : "#/components/examples/SearchResponseExample"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "oauth2" : [
+              "read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v2/tickets" : {
+      "post" : {
+        "operationId" : "CreateTicket",
+        "tags" : [
+          "Tickets"
+        ],
+        "summary" : "Create Ticket",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/TicketsInclude"
+          }
+        ],
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TicketCreateRequest"
+              },
+              "examples" : {
+                "brand_separated" : {
+                  "value" : {
+                    "ticket" : {
+                      "brand_id" : 123,
+                      "comment" : {
+                        "body" : "The smoke is very colorful."
+                      },
+                      "priority" : "urgent",
+                      "subject" : "My printer is on fire!"
+                    }
+                  }
+                },
+                "default" : {
+                  "$ref" : "#/components/examples/TicketCreateRequestExample"
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Create ticket",
+            "headers" : {
+              "Location" : {
+                "description" : "The URL of the created ticket",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uri"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TicketResponse"
+                },
+                "examples" : {
+                  "brand_separated" : {
+                    "value" : {
+                      "ticket" : {
+                        "assignee_id" : 235323,
+                        "brand_id" : 123,
+                        "collaborator_ids" : [
+                          35334,
+                          234
+                        ],
+                        "created_at" : "2009-07-20T22:55:29Z",
+                        "custom_fields" : [
+                          {
+                            "id" : 27642,
+                            "value" : "745"
+                          },
+                          {
+                            "id" : 27648,
+                            "value" : "yes"
+                          }
+                        ],
+                        "custom_status_id" : 123,
+                        "description" : "The fire is very colorful.",
+                        "due_at" : null,
+                        "external_id" : "ahg35h3jh",
+                        "follower_ids" : [
+                          35334,
+                          234
+                        ],
+                        "from_messaging_channel" : false,
+                        "generated_timestamp" : 1304553600,
+                        "group_id" : 98738,
+                        "has_incidents" : false,
+                        "id" : 35436,
+                        "organization_id" : 509974,
+                        "priority" : "high",
+                        "problem_id" : 9873764,
+                        "raw_subject" : "{{dc.printer_on_fire}}",
+                        "recipient" : "support@company.com",
+                        "requester_id" : 20978392,
+                        "satisfaction_rating" : {
+                          "comment" : "Great support!",
+                          "id" : 1234,
+                          "score" : "good"
+                        },
+                        "sharing_agreement_ids" : [
+                          84432
+                        ],
+                        "status" : "open",
+                        "subject" : "Help, my printer is on fire!",
+                        "submitter_id" : 76872,
+                        "tags" : [
+                          "enterprise",
+                          "other_tag"
+                        ],
+                        "type" : "incident",
+                        "updated_at" : "2011-05-05T10:38:52Z",
+                        "url" : "https://company.zendesk.com/api/v2/tickets/35436",
+                        "via" : {
+                          "channel" : "web"
+                        }
+                      }
+                    }
+                  },
+                  "default" : {
+                    "$ref" : "#/components/examples/TicketResponseExample"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "oauth2" : [
+              "tickets:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v2/tickets/{ticket_id}" : {
+      "get" : {
+        "operationId" : "ShowTicket",
+        "tags" : [
+          "Tickets"
+        ],
+        "summary" : "Show Ticket",
+        "description" : "Returns a number of ticket properties, but doesn't include the full comment thread. The initial comment is available in the ticket's [description property](/api-reference/ticketing/tickets/tickets/#json-format). To retrieve all the ticket's comments, use [List Comments](/api-reference/ticketing/tickets/ticket_comments/#list-comments).\n\n#### Allowed For\n* Agents",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/TicketId"
+          },
+          {
+            "$ref" : "#/components/parameters/TicketsInclude"
+          },
+          {
+            "name" : "reduced_payload_size",
+            "in" : "query",
+            "description" : "When true, returns a reduced ticket payload (omits null custom fields).",
+            "schema" : {
+              "type" : "boolean"
+            }
+          },
+          {
+            "name" : "remove_duplicate_fields",
+            "in" : "query",
+            "description" : "When true, removes duplicate custom field entries from the response.",
+            "schema" : {
+              "type" : "boolean"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "Ticket",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TicketResponse"
+                },
+                "examples" : {
+                  "brand_separated" : {
+                    "value" : {
+                      "ticket" : {
+                        "assignee_id" : 235323,
+                        "brand_id" : 123,
+                        "collaborator_ids" : [
+                          35334,
+                          234
+                        ],
+                        "created_at" : "2009-07-20T22:55:29Z",
+                        "custom_fields" : [
+                          {
+                            "id" : 27642,
+                            "value" : "745"
+                          },
+                          {
+                            "id" : 27648,
+                            "value" : "yes"
+                          }
+                        ],
+                        "custom_status_id" : 123,
+                        "description" : "The fire is very colorful.",
+                        "due_at" : null,
+                        "external_id" : "ahg35h3jh",
+                        "follower_ids" : [
+                          35334,
+                          234
+                        ],
+                        "from_messaging_channel" : false,
+                        "generated_timestamp" : 1304553600,
+                        "group_id" : 98738,
+                        "has_incidents" : false,
+                        "id" : 35436,
+                        "organization_id" : 509974,
+                        "priority" : "high",
+                        "problem_id" : 9873764,
+                        "raw_subject" : "{{dc.printer_on_fire}}",
+                        "recipient" : "support@company.com",
+                        "requester_id" : 20978392,
+                        "satisfaction_rating" : {
+                          "comment" : "Great support!",
+                          "id" : 1234,
+                          "score" : "good"
+                        },
+                        "sharing_agreement_ids" : [
+                          84432
+                        ],
+                        "status" : "open",
+                        "subject" : "Help, my printer is on fire!",
+                        "submitter_id" : 76872,
+                        "tags" : [
+                          "enterprise",
+                          "other_tag"
+                        ],
+                        "type" : "incident",
+                        "updated_at" : "2011-05-05T10:38:52Z",
+                        "url" : "https://company.zendesk.com/api/v2/tickets/35436",
+                        "via" : {
+                          "channel" : "web"
+                        }
+                      }
+                    }
+                  },
+                  "default" : {
+                    "$ref" : "#/components/examples/TicketResponseExample"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "oauth2" : [
+              "tickets:read"
+            ]
+          }
+        ]
+      },
+      "put" : {
+        "operationId" : "UpdateTicket",
+        "tags" : [
+          "Tickets"
+        ],
+        "summary" : "Update Ticket",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/TicketId"
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TicketUpdateRequest"
+              },
+              "examples" : {
+                "brand_separated" : {
+                  "value" : {
+                    "ticket" : {
+                      "brand_id" : 123,
+                      "comment" : {
+                        "body" : "Thanks for choosing Acme Jet Motors.",
+                        "public" : true
+                      },
+                      "custom_status_id" : 321,
+                      "status" : "solved"
+                    }
+                  }
+                },
+                "default" : {
+                  "$ref" : "#/components/examples/TicketUpdateRequestExample"
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Successful request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TicketUpdateResponse"
+                },
+                "examples" : {
+                  "brand_separated" : {
+                    "value" : {
+                      "audit" : {
+                        "events" : [
+                          {
+                            "field_name" : "subject",
+                            "id" : 206091192546,
+                            "type" : "Create",
+                            "value" : "My printer is on fire!"
+                          },
+                          {
+                            "body" : "The smoke is very colorful.",
+                            "id" : 206091192547,
+                            "type" : "Comment"
+                          },
+                          {
+                            "field_name" : "status",
+                            "id" : 206091192548,
+                            "type" : "Create",
+                            "value" : "open"
+                          },
+                          {
+                            "field_name" : "custom_status_id",
+                            "id" : 206091192549,
+                            "type" : "Create",
+                            "value" : 123
+                          }
+                        ]
+                      },
+                      "ticket" : {
+                        "brand_id" : 123,
+                        "custom_status_id" : 123,
+                        "id" : 35436,
+                        "requester_id" : 123453,
+                        "status" : "open",
+                        "subject" : "My printer is on fire!"
+                      }
+                    }
+                  },
+                  "default" : {
+                    "$ref" : "#/components/examples/TicketUpdateResponseExample"
+                  }
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Ticket not found"
+          },
+          "409" : {
+            "description" : "Conflict - optimistic locking failure (database collision)"
+          }
+        },
+        "security" : [
+          {
+            "oauth2" : [
+              "tickets:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v2/tickets/{ticket_id}/comments" : {
+      "get" : {
+        "operationId" : "ListTicketComments",
+        "tags" : [
+          "Ticket Comments"
+        ],
+        "summary" : "List Comments",
+        "description" : "Returns the comments added to the ticket.\n\nEach comment may include a `content_url` for an attachment or a `recording_url` for a voice comment that points to a file that may be hosted externally. For security reasons, take care not to inadvertently send Zendesk authentication credentials to third parties when attempting to access these files. See [Working with url properties](/documentation/api-basics/best-practices/working-with-url-properties/).\n\n#### Pagination\n\n- Cursor pagination (recommended)\n- Offset pagination\n\nSee [Pagination](/api-reference/introduction/pagination/).\n\nReturns a maximum of 100 records per page.\n\n#### Sorting\n\nBy default, comments are sorted by creation date in ascending order.\n\nWhen using cursor pagination, use the following parameter to change the sort order:\n\n| Name   | Type   | Required | Comments\n| ------ | ------ | -------- | --------\n| `sort` | string | no       | Possible values are \"created_at\" (ascending order) or \"-created_at\" (descending order)\n\nWhen using offset pagination, use the following parameters to change the sort order:\n\n| Name         | Type   | Required | Comments\n| ------------ | ------ | -------- | --------\n| `sort_order` | string | no       | One of `asc`, `desc`. Defaults to `asc`\n\n#### Allowed For\n\n* Agents\n",
+        "parameters" : [
+          {
+            "name" : "include_inline_images",
+            "in" : "query",
+            "description" : "Default is false. When true, inline images are also listed as attachments in the response",
+            "schema" : {
+              "type" : "boolean"
+            }
+          },
+          {
+            "name" : "include",
+            "in" : "query",
+            "description" : "Accepts \"users\". Use this parameter to list email CCs by side-loading users. Example: `?include=users`. **Note**: If the comment source is email, a deleted user will be represented as the CCd email address. If the comment source is anything else, a deleted user will be represented as the user name.",
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "$ref" : "#/components/parameters/PerPage"
+          },
+          {
+            "name" : "sort_order",
+            "in" : "query",
+            "description" : "Sort order. Defaults to \"asc\"",
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name" : "sort",
+            "in" : "query",
+            "description" : "Cursor pagination sort value. Use `created_at` for ascending order or `-created_at` for descending order",
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "created_at",
+                "-created_at"
+              ]
+            }
+          },
+          {
+            "$ref" : "#/components/parameters/DualPaginationPage"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "Success response",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TicketCommentsResponse"
+                },
+                "examples" : {
+                  "default" : {
+                    "$ref" : "#/components/examples/TicketCommentsResponseExample"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "oauth2" : [
+              "tickets:read"
+            ]
+          }
+        ]
+      },
+      "parameters" : [
+        {
+          "$ref" : "#/components/parameters/TicketId"
+        }
+      ]
+    },
+    "/api/v2/users/create_or_update" : {
+      "post" : {
+        "operationId" : "CreateOrUpdateUser",
+        "tags" : [
+          "Users"
+        ],
+        "summary" : "Create Or Update User",
+        "description" : "Creates a user if the user does not already exist, or updates an existing user\nidentified by e-mail address or external ID.\n\nIf you don't specify a role parameter, the new user is assigned the role of end user.\n\nIf you need to create users without sending out a verification email, include a `\"skip_verify_email\": true` property in the body.\n\n#### External ID Case Sensitivity\n\nWhen providing an external id to identify an existing user to update, the search for the user record is not case sensitive.\n\nHowever, if an existing user is found, the system will update the user's external id to match the case of the external id used to find the user.\n\n#### Response Status Code\n\n- If the user already exists in Zendesk, a successful request returns a 200 OK status code.\n- If the user does not exist in Zendesk and is created, the request returns a 201 Created status code.\n- In both cases, the API responds with a JSON body containing the full user object, which includes the user's id and the fully-resolved URL to the user resource.\n\nExample response:\n```json\n{\n  \"user\": {\n    \"id\": 8929981612030,\n    \"url\": \"https://{subdomain}.zendesk.com/api/v2/users/8929981612030\",\n  ...\n  }\n}\n```\n\n#### Allowed For\n\n* Admins and [agents in custom roles with permission](https://support.zendesk.com/hc/en-us/articles/4408882153882#topic_cxn_hig_bd) to manage end users or team members\n",
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UserRequest"
+              },
+              "examples" : {
+                "default" : {
+                  "$ref" : "#/components/examples/UserRequestExample"
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Successful response, when user exits",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                },
+                "examples" : {
+                  "brand_separated" : {
+                    "value" : {
+                      "user" : {
+                        "custom_role_id" : 123456,
+                        "email" : "roge@example.org",
+                        "id" : 9873843,
+                        "name" : "Roger Wilco",
+                        "organization_id" : 57542,
+                        "role" : "agent",
+                        "role_type" : 0,
+                        "separation" : {
+                          "brand_id" : 123,
+                          "scope" : "brand"
+                        }
+                      }
+                    }
+                  },
+                  "default" : {
+                    "value" : {
+                      "user" : {
+                        "custom_role_id" : 123456,
+                        "email" : "roge@example.org",
+                        "id" : 9873843,
+                        "name" : "Roger Wilco",
+                        "organization_id" : 57542,
+                        "role" : "agent",
+                        "role_type" : 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201" : {
+            "description" : "Created response, when user is new",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserResponse"
+                },
+                "examples" : {
+                  "brand_separated" : {
+                    "value" : {
+                      "user" : {
+                        "custom_role_id" : 123456,
+                        "email" : "roge@example.org",
+                        "id" : 9873843,
+                        "name" : "Roger Wilco",
+                        "organization_id" : 57542,
+                        "role" : "agent",
+                        "role_type" : 0,
+                        "separation" : {
+                          "brand_id" : 123,
+                          "scope" : "brand"
+                        }
+                      }
+                    }
+                  },
+                  "default" : {
+                    "value" : {
+                      "user" : {
+                        "custom_role_id" : 123456,
+                        "email" : "roge@example.org",
+                        "id" : 9873843,
+                        "name" : "Roger Wilco",
+                        "organization_id" : 57542,
+                        "role" : "agent",
+                        "role_type" : 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "oauth2" : [
+              "users:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v2/users/search" : {
+      "get" : {
+        "operationId" : "SearchUsers",
+        "tags" : [
+          "Users"
+        ],
+        "summary" : "Search Users",
+        "description" : "Returns an array of users who meet the search criteria.\n\nReturns up to 100 records per page to a maximum of 10,000 records per query. See [Using offset pagination](/api-reference/introduction/pagination/#using-offset-pagination).\n\n#### Pagination\n\n* Offset pagination only\n\nSee [Using Offset Pagination](/api-reference/introduction/pagination/#using-offset-pagination).\n\n#### Allowed For\n\n* Agents\n",
+        "parameters" : [
+          {
+            "$ref" : "#/components/parameters/Page"
+          },
+          {
+            "$ref" : "#/components/parameters/PerPage"
+          },
+          {
+            "name" : "query",
+            "in" : "query",
+            "description" : "The `query` parameter supports the Zendesk search syntax for more advanced\nuser searches. It can specify a partial or full value of any\nuser property, including name, email address, notes, or phone. Example:\n`query=\"jdoe\"`.\nSee the [Search API](/api-reference/ticketing/ticket-management/search/).\n",
+            "schema" : {
+              "type" : "string"
+            },
+            "example" : "jdoe"
+          },
+          {
+            "name" : "external_id",
+            "in" : "query",
+            "description" : "The `external_id` parameter does not support the search syntax. It only accepts ids.\n",
+            "schema" : {
+              "type" : "string"
+            },
+            "example" : "abc124"
+          },
+          {
+            "name" : "brand_id",
+            "in" : "query",
+            "description" : "When brand separation is enabled, scopes the search to users belonging to\nthe specified brand. Only applicable when the account has brand separation enabled.\n\nAccepted values:\n\n* \"all\" — search all users across all brands (no brand filtering applied).\n* 0 — restrict the search to account-scoped (brand-less) users only.\n* A numeric brand id — if the brand has user separation enabled, search\n  returns end users belonging to that brand plus the agents with membership\n  in that brand and all admins. If the brand does not have user separation\n  enabled, the request falls back to account scope (0).\n\nIf `brand_id` is omitted, the account's `brand_user_separation_scope_query_default`\n[brand setting](/api-reference/ticketing/account-configuration/account_settings/#brands)\ndecides the scope. If it's set to `\"error\"`, the request is rejected with `400 Bad Request`.\nAgent Workspace, other signed-in Zendesk sessions and internal Zendesk requests always use `all`. The resolved\nscope is returned in the `X-Zendesk-Brand-Id-Scope-Resolved` response header.\n",
+            "schema" : {
+              "oneOf" : [
+                {
+                  "type" : "string",
+                  "enum" : [
+                    "all"
+                  ]
+                },
+                {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              ]
+            },
+            "example" : "all"
+          },
+          {
+            "$ref" : "#/components/parameters/IncludeSideloads"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "Success response",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsersResponse"
+                },
+                "examples" : {
+                  "brand_separated" : {
+                    "value" : {
+                      "users" : [
+                        {
+                          "id" : 35436,
+                          "name" : "Robert Jones",
+                          "notes" : "sigil issue",
+                          "separation" : {
+                            "brand_id" : 123,
+                            "scope" : "brand"
+                          }
+                        },
+                        {
+                          "id" : 9873843,
+                          "name" : "Terry Gilliam",
+                          "separation" : {
+                            "brand_id" : 123,
+                            "scope" : "brand"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "default" : {
+                    "value" : {
+                      "users" : [
+                        {
+                          "id" : 35436,
+                          "name" : "Robert Jones",
+                          "notes" : "sigil issue"
+                        },
+                        {
+                          "id" : 9873843,
+                          "name" : "Terry Gilliam"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security" : [
+          {
+            "oauth2" : [
+              "users:read"
+            ]
+          },
+          {
+            "oauth2" : [
+              "users:write"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "AttachmentBaseObject" : {
+        "type" : "object",
+        "properties" : {
+          "content_type" : {
+            "type" : "string",
+            "description" : "The content type of the image. Example value: \"image/png\"",
+            "readOnly" : true
+          },
+          "content_url" : {
+            "type" : "string",
+            "description" : "A full URL where the attachment image file can be downloaded. The file may be hosted externally so take care not to inadvertently send Zendesk authentication credentials. See [Working with url properties](/documentation/api-basics/best-practices/working-with-url-properties/)",
+            "readOnly" : true
+          },
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "If true, the attachment has been deleted",
+            "readOnly" : true
+          },
+          "file_name" : {
+            "type" : "string",
+            "description" : "The name of the image file",
+            "readOnly" : true
+          },
+          "height" : {
+            "type" : "integer",
+            "description" : "The height of the image file in pixels. If height is unknown, returns null",
+            "nullable" : true,
+            "readOnly" : true
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Automatically assigned when created",
+            "readOnly" : true
+          },
+          "inline" : {
+            "type" : "boolean",
+            "description" : "If true, the attachment is excluded from the attachment list and the attachment's URL\ncan be referenced within the comment of a ticket. Default is false\n",
+            "readOnly" : true
+          },
+          "malware_access_override" : {
+            "type" : "boolean",
+            "description" : "If true, you can download an attachment flagged as malware. If false, you can't download such an attachment.",
+            "readOnly" : true
+          },
+          "malware_scan_result" : {
+            "type" : "string",
+            "description" : "The result of the malware scan. There is a delay between the time the attachment is uploaded and when the malware scan is completed. Usually the scan is done within a few seconds, but high load conditions can delay the scan results. Possible values: \"malware_found\", \"malware_not_found\", \"failed_to_scan\", \"not_scanned\"",
+            "readOnly" : true
+          },
+          "mapped_content_url" : {
+            "type" : "string",
+            "description" : "The URL the attachment image file has been mapped to",
+            "readOnly" : true
+          },
+          "size" : {
+            "type" : "integer",
+            "description" : "The size of the image file in bytes",
+            "readOnly" : true
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "A URL to access the attachment details",
+            "readOnly" : true
+          },
+          "width" : {
+            "type" : "integer",
+            "description" : "The width of the image file in pixels. If width is unknown, returns null",
+            "nullable" : true,
+            "readOnly" : true
+          }
+        }
+      },
+      "AttachmentObject" : {
+        "type" : "object",
+        "description" : "A file represented as an [Attachment](/api-reference/ticketing/tickets/ticket-attachments/) object",
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/AttachmentBaseObject"
+          },
+          {
+            "$ref" : "#/components/schemas/AttachmentThumbnails"
+          }
+        ],
+        "example" : {
+          "content_type" : "image/png",
+          "content_url" : "https://company.zendesk.com/attachments/my_funny_profile_pic.png",
+          "file_name" : "my_funny_profile_pic.png",
+          "id" : 928374,
+          "size" : 166144,
+          "thumbnails" : [
+            {
+              "content_type" : "image/png",
+              "content_url" : "https://company.zendesk.com/attachments/my_funny_profile_pic_thumb.png",
+              "file_name" : "my_funny_profile_pic_thumb.png",
+              "id" : 928375,
+              "size" : 58298
+            }
+          ]
+        }
+      },
+      "AttachmentThumbnails" : {
+        "type" : "object",
+        "properties" : {
+          "thumbnails" : {
+            "type" : "array",
+            "description" : "An array of attachment objects. Note that photo thumbnails do not have thumbnails",
+            "items" : {
+              "$ref" : "#/components/schemas/AttachmentBaseObject"
+            },
+            "readOnly" : true
+          }
+        }
+      },
+      "AuditObject" : {
+        "type" : "object",
+        "properties" : {
+          "author_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "readOnly" : true
+          },
+          "created_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "readOnly" : true
+          },
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "properties" : {
+                "body" : {
+                  "type" : "string",
+                  "readOnly" : true
+                },
+                "field_name" : {
+                  "type" : "string",
+                  "readOnly" : true
+                },
+                "id" : {
+                  "type" : "integer",
+                  "format" : "int64",
+                  "readOnly" : true
+                },
+                "type" : {
+                  "type" : "string",
+                  "readOnly" : true
+                },
+                "value" : {
+                  "oneOf" : [
+                    {
+                      "type" : "string"
+                    },
+                    {
+                      "type" : "integer"
+                    }
+                  ]
+                }
+              }
+            },
+            "readOnly" : true
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "readOnly" : true
+          },
+          "metadata" : {
+            "type" : "object",
+            "readOnly" : true
+          },
+          "ticket_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "readOnly" : true
+          },
+          "via" : {
+            "$ref" : "#/components/schemas/ViaObject"
+          }
+        }
+      },
+      "CollaboratorObject" : {
+        "description" : "A collaborator can be specified as a user ID (integer or string), an email address string,\nor an object with name and email properties.\n",
+        "oneOf" : [
+          {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "User ID"
+          },
+          {
+            "type" : "string",
+            "description" : "Email address or user ID as a string"
+          },
+          {
+            "type" : "object",
+            "description" : "User with name and email",
+            "properties" : {
+              "email" : {
+                "type" : "string",
+                "format" : "email"
+              },
+              "name" : {
+                "type" : "string"
+              }
+            },
+            "additionalProperties" : true,
+            "required" : [
+              "email"
+            ]
+          }
+        ],
+        "example" : {
+          "email" : "someone@example.com",
+          "name" : "Someone Special"
+        }
+      },
+      "CreateOrUpdateOrganizationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "organization" : {
+            "$ref" : "#/components/schemas/OrganizationCreateOrUpdateInput"
+          }
+        },
+        "required" : [
+          "organization"
+        ]
+      },
+      "CursorPaginationMeta" : {
+        "type" : "object",
+        "properties" : {
+          "links" : {
+            "type" : "object",
+            "properties" : {
+              "next" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "prev" : {
+                "type" : "string",
+                "nullable" : true
+              }
+            },
+            "required" : [
+              "prev",
+              "next"
+            ]
+          },
+          "meta" : {
+            "type" : "object",
+            "properties" : {
+              "after_cursor" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "before_cursor" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "has_more" : {
+                "type" : "boolean"
+              }
+            },
+            "required" : [
+              "has_more",
+              "after_cursor",
+              "before_cursor"
+            ]
+          }
+        }
+      },
+      "EmailCCObject" : {
+        "type" : "object",
+        "allOf" : [
+          {
+            "$ref" : "#/components/schemas/FollowerObject"
+          },
+          {
+            "type" : "object",
+            "properties" : {
+              "action" : {
+                "type" : "string",
+                "enum" : [
+                  "put",
+                  "delete"
+                ]
+              },
+              "user_email" : {
+                "type" : "string"
+              },
+              "user_name" : {
+                "type" : "string"
+              }
+            }
+          }
+        ]
+      },
+      "FollowerObject" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [
+              "put",
+              "delete"
+            ]
+          },
+          "user_email" : {
+            "type" : "string",
+            "format" : "email"
+          },
+          "user_id" : {
+            "oneOf" : [
+              {
+                "type" : "integer",
+                "format" : "int64"
+              },
+              {
+                "type" : "string"
+              }
+            ]
+          },
+          "user_name" : {
+            "type" : "string",
+            "nullable" : true
+          }
+        }
+      },
+      "OffsetPaginationObject" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "description" : "the total record count"
+          },
+          "next_page" : {
+            "type" : "string",
+            "format" : "uri",
+            "description" : "the URL of the next page",
+            "nullable" : true
+          },
+          "previous_page" : {
+            "type" : "string",
+            "format" : "uri",
+            "description" : "the URL of the previous page",
+            "nullable" : true
+          }
+        }
+      },
+      "OrganizationCreateOrUpdateInput" : {
+        "type" : "object",
+        "description" : "Organization attributes to create with, or to apply to the matched organization. Matching is by `id` first and then by `external_id`; when neither matches, a new organization is created from these attributes and `name` becomes mandatory. When an organization is matched, every property is optional and omitting one leaves the stored value unchanged — but see the per-property notes, as several properties replace the stored value wholesale rather than merging into it.",
+        "properties" : {
+          "details" : {
+            "type" : "string",
+            "description" : "Any details about the organization, such as the address. `null` clears the stored value.",
+            "nullable" : true
+          },
+          "domain_names" : {
+            "description" : "Domain names and email addresses to associate with this organization. Accepts either an array of values or a single string of values separated by commas, semicolons or spaces. **Destructive on a matched organization:** the supplied list replaces the stored list wholesale, so every omitted domain and email is deleted; `null`, an empty array and an empty string all clear them all. Omit the property entirely to leave the stored list untouched.",
+            "oneOf" : [
+              {
+                "type" : "array",
+                "items" : {
+                  "type" : "string"
+                },
+                "nullable" : true
+              },
+              {
+                "type" : "string"
+              }
+            ]
+          },
+          "external_id" : {
+            "description" : "A unique external id to associate the organization to an external record. Used as the second matching criterion: when `id` matches nothing, a case-insensitive match on `external_id` selects the organization to update, so \"company1\" and \"Company1\" are considered the same. `null` or an empty string skips the match and clears the stored value; a value already used by another organization returns 422.",
+            "oneOf" : [
+              {
+                "type" : "string",
+                "nullable" : true
+              },
+              {
+                "type" : "integer"
+              }
+            ]
+          },
+          "group_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "New tickets from users in this organization are automatically put in this group. `null` unassigns the group.",
+            "nullable" : true
+          },
+          "id" : {
+            "description" : "The id of an existing organization to update. Accepts an integer or its decimal string form. If no organization has this id, matching falls back to `external_id`; only when neither matches is a new organization created. Omit it, or send `null`, to match on `external_id` alone.",
+            "oneOf" : [
+              {
+                "type" : "integer",
+                "format" : "int64"
+              },
+              {
+                "type" : "string",
+                "nullable" : true
+              }
+            ]
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "A unique name for the organization. **Mandatory when creating** — if neither `id` nor `external_id` matches an existing organization, omitting it fails with 422. Optional when an existing organization is matched. Cannot contain the `|` character and must be unique within the account; a duplicate returns 422. Cannot be cleared — an empty string or `null` fails the presence validation with 422."
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "Any notes you have about the organization. `null` clears the stored value. This is the only attribute applied for an agent restricted to `edit_notes` on a matched organization; for such an agent every other attribute here is silently ignored and the request still returns 200. `organization_fields` is the exception — it is applied for a restricted agent too. **Destructive exception:** for a caller without `edit` permission on organizations this is the only attribute applied, and it is assigned unconditionally — omitting `notes` on a matched organization clears the stored value (when `ocp_org_create_or_update_require_edit` is disabled; with it enabled such callers get 403 before matching).",
+            "nullable" : true
+          },
+          "organization_fields" : {
+            "type" : "object",
+            "description" : "Custom organization field values, keyed by field key. See [Custom organization fields](/api-reference/ticketing/organizations/organizations/#custom-organization-fields). Only keys matching an existing organization field take effect; unknown keys are silently ignored. Supplied keys are merged into the stored values, so omitted keys keep their value, and a `null` or blank value for a key deletes that field's stored value. `null` for the whole map is accepted and changes nothing. Requires the `user_and_organization_fields` account feature; without it the whole map is silently ignored.",
+            "additionalProperties" : true,
+            "nullable" : true
+          },
+          "shared_comments" : {
+            "type" : "boolean",
+            "description" : "End users in this organization are able to comment on each other's tickets. An explicit `null` is rejected with 400. Only takes effect when `shared_tickets` is `true` — the model resets it to `false` whenever the organization is not sharing tickets."
+          },
+          "shared_tickets" : {
+            "type" : "boolean",
+            "description" : "End users in this organization are able to see each other's tickets. An explicit `null` is rejected with 400. Setting this to `false` also forces `shared_comments` to `false`. Deprecated in favor of `ticket_restriction`, which takes precedence when both are sent in the same request: `shared_tickets` is then silently dropped from the request and, when the two contradict, the response carries a top-level `warnings` array saying so (this precedence behavior requires the `enable_sync_ticket_restriction` account feature). Sent on its own, it still applies: when the `enable_sync_ticket_restriction` account feature is enabled, the stored `ticket_restriction` is synchronized to `organization` for `true` or `restricted` for `false`; with the feature disabled a non-null stored `ticket_restriction` is left unchanged (a stored `null` always reads as derived from `shared_tickets`)."
+          },
+          "tags" : {
+            "description" : "The tags of the organization. Accepts either an array of tags or a single string of space-separated tags. Requires the `user_and_organization_tags` account feature; without it the value is accepted and silently ignored. **Destructive on a matched organization:** the supplied list replaces the stored list wholesale, so every omitted tag is deleted; `null`, an empty array and an empty string all remove every tag. Omit the property entirely to leave the stored tags untouched.",
+            "oneOf" : [
+              {
+                "type" : "array",
+                "items" : {
+                  "type" : "string"
+                },
+                "nullable" : true
+              },
+              {
+                "type" : "string"
+              }
+            ]
+          },
+          "ticket_restriction" : {
+            "type" : "string",
+            "description" : "Which tickets end users in this organization can see. `restricted` hides each end user's tickets from the other end users in the organization; `organization` lets them see each other's tickets; `organization_and_descendants` extends that to end users in descendant organizations and requires the organization hierarchy to be enabled on the account, otherwise it is rejected with 422. Any other value is rejected with 422. `null` clears the stored restriction, which then derives from `shared_tickets`. Takes precedence over `shared_tickets` — see that property for what happens when both are sent.",
+            "enum" : [
+              "restricted",
+              "organization",
+              "organization_and_descendants"
+            ],
+            "nullable" : true
+          }
+        }
+      },
+      "OrganizationObject" : {
+        "type" : "object",
+        "properties" : {
+          "children_count" : {
+            "type" : "integer",
+            "description" : "Number of direct children when organization hierarchy is enabled, 0 otherwise",
+            "readOnly" : true
+          },
+          "created_at" : {
+            "type" : "string",
+            "description" : "The time the organization was created",
+            "readOnly" : true
+          },
+          "details" : {
+            "type" : "string",
+            "description" : "Any details obout the organization, such as the address",
+            "nullable" : true
+          },
+          "domain_names" : {
+            "type" : "array",
+            "description" : "An array of domain names associated with this organization",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "external_id" : {
+            "type" : "string",
+            "description" : "A unique external id to associate organizations to an external record. The id is case-insensitive. For example, \"company1\" and \"Company1\" are considered the same",
+            "nullable" : true
+          },
+          "group_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "New tickets from users in this organization are automatically put in this group",
+            "nullable" : true
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Automatically assigned when the organization is created"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "A unique name for the organization"
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "Any notes you have about the organization",
+            "nullable" : true
+          },
+          "organization_fields" : {
+            "type" : "object",
+            "description" : "Custom fields for this organization. See [Custom organization fields](/api-reference/ticketing/organizations/organizations/#custom-organization-fields)",
+            "additionalProperties" : {
+              "oneOf" : [
+                {
+                  "type" : "string"
+                },
+                {
+                  "type" : "number"
+                },
+                {
+                  "type" : "boolean"
+                },
+                {
+                  "items" : {
+                    "type" : "string"
+                  },
+                  "type" : "array"
+                },
+                {
+                  "type" : "null"
+                }
+              ]
+            },
+            "nullable" : true
+          },
+          "shared_comments" : {
+            "type" : "boolean",
+            "description" : "End users in this organization are able to comment on each other's tickets"
+          },
+          "shared_tickets" : {
+            "type" : "boolean",
+            "description" : "End users in this organization are able to see each other's tickets. This property will be deprecated in the future. Use `ticket_restriction` instead."
+          },
+          "tags" : {
+            "type" : "array",
+            "description" : "The tags of the organization",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "ticket_restriction" : {
+            "type" : "string",
+            "description" : "Which tickets end users in this organization can see. Possible values are \"restricted\" or \"organization\". Takes precedence over the `shared_tickets` property.",
+            "enum" : [
+              "restricted",
+              "organization"
+            ]
+          },
+          "updated_at" : {
+            "type" : "string",
+            "description" : "The time of the last update of the organization",
+            "readOnly" : true
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "The API url of this organization",
+            "readOnly" : true
+          }
+        },
+        "example" : {
+          "created_at" : "2009-07-20T22:55:29Z",
+          "details" : "This is a kind of organization",
+          "domain_names" : [
+            "example.com",
+            "test.com"
+          ],
+          "external_id" : "ABC123",
+          "group_id" : null,
+          "id" : 35436,
+          "name" : "One Organization",
+          "notes" : "",
+          "organization_fields" : {
+            "org_decimal" : 5.2,
+            "org_dropdown" : "option_1"
+          },
+          "shared_comments" : true,
+          "shared_tickets" : true,
+          "tags" : [
+            "enterprise",
+            "other_tag"
+          ],
+          "ticket_restriction" : "organization",
+          "updated_at" : "2011-05-05T10:38:52Z",
+          "url" : "https://company.zendesk.com/api/v2/organizations/35436"
+        },
+        "required" : [
+          "name"
+        ]
+      },
+      "OrganizationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "organization" : {
+            "$ref" : "#/components/schemas/OrganizationObject"
+          }
+        }
+      },
+      "SearchResponse" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "description" : "The number of resources returned by the query corresponding to this page of results in the paginated response",
+            "readOnly" : true
+          },
+          "facets" : {
+            "type" : "string",
+            "description" : "The facets corresponding to the search query",
+            "nullable" : true,
+            "readOnly" : true
+          },
+          "next_page" : {
+            "type" : "string",
+            "description" : "URL to the next page of results",
+            "nullable" : true,
+            "readOnly" : true
+          },
+          "previous_page" : {
+            "type" : "string",
+            "description" : "URL to the previous page of results",
+            "nullable" : true,
+            "readOnly" : true
+          },
+          "results" : {
+            "type" : "array",
+            "description" : "May consist of tickets, users, groups, or organizations, as specified by the `result_type` property in each result object",
+            "items" : {
+              "$ref" : "#/components/schemas/SearchResultObject"
+            },
+            "readOnly" : true
+          }
+        },
+        "example" : {
+          "count" : 1,
+          "facets" : null,
+          "next_page" : null,
+          "previous_page" : null,
+          "results" : [
+            {
+              "created_at" : "2018-04-06T03:17:05Z",
+              "default" : false,
+              "deleted" : false,
+              "description" : "",
+              "id" : 1835972,
+              "name" : "Ragtail",
+              "result_type" : "group",
+              "updated_at" : "2018-04-06T03:17:05Z",
+              "url" : "https://example.zendesk.com/api/v2/groups/1835972"
+            }
+          ]
+        }
+      },
+      "SearchResultObject" : {
+        "type" : "object",
+        "properties" : {
+          "created_at" : {
+            "type" : "string",
+            "description" : "When the resource was created"
+          },
+          "default" : {
+            "type" : "boolean",
+            "description" : "Flag to indicate whether this is the default resource"
+          },
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "Flag to indicate whether or not resource has been deleted"
+          },
+          "description" : {
+            "type" : "string",
+            "description" : "The description of the resource"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The ID of the resource"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "The name of the resource"
+          },
+          "result_type" : {
+            "type" : "string",
+            "description" : "The type of the resource"
+          },
+          "updated_at" : {
+            "type" : "string",
+            "description" : "When the resource was last updated"
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "The url of the resource"
+          }
+        }
+      },
+      "SharingAgreementInput" : {
+        "type" : "object",
+        "description" : "A sharing agreement configuration to apply to a ticket",
+        "properties" : {
+          "custom_fields" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TicketFieldValueInput"
+            }
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The ID of the sharing agreement"
+          }
+        }
+      },
+      "TicketAuditViaObject" : {
+        "type" : "object",
+        "description" : "Describes how the object was created. See the [Via object reference](/documentation/ticketing/reference-guides/via-object-reference)",
+        "properties" : {
+          "channel" : {
+            "type" : "string",
+            "description" : "This tells you how the ticket or event was created. Examples: \"web\", \"mobile\", \"rule\", \"system\"",
+            "readOnly" : true
+          },
+          "source" : {
+            "type" : "object",
+            "description" : "For some channels a source object gives more information about how or why the ticket or event was created",
+            "additionalProperties" : true,
+            "readOnly" : true
+          }
+        }
+      },
+      "TicketCommentObject" : {
+        "type" : "object",
+        "properties" : {
+          "add_short_url" : {
+            "type" : "boolean",
+            "description" : "Internal flag for adding short URLs to the comment"
+          },
+          "attachments" : {
+            "type" : "array",
+            "description" : "Attachments, if any. See [Attachment](/api-reference/ticketing/tickets/ticket-attachments/)",
+            "items" : {
+              "$ref" : "#/components/schemas/AttachmentObject"
+            },
+            "readOnly" : true
+          },
+          "audit_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the ticket audit record. See [Show Audit](/api-reference/ticketing/tickets/ticket_audits/#show-audit)",
+            "readOnly" : true
+          },
+          "author_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the comment author. If null or omitted on create, defaults to the authenticated user. See [Author id](#author-id)",
+            "nullable" : true
+          },
+          "body" : {
+            "type" : "string",
+            "description" : "The comment string. See [Bodies](#bodies)"
+          },
+          "channel_back" : {
+            "type" : "string",
+            "description" : "Internal channel back identifier for the comment"
+          },
+          "channel_source_id" : {
+            "type" : "string",
+            "description" : "Internal channel source identifier for the comment",
+            "nullable" : true
+          },
+          "created_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The time the comment was created",
+            "readOnly" : true
+          },
+          "html_body" : {
+            "type" : "string",
+            "description" : "The comment formatted as HTML. See [Bodies](#bodies)"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Automatically assigned when the comment is created",
+            "readOnly" : true
+          },
+          "metadata" : {
+            "type" : "object",
+            "description" : "System information (web client, IP address, etc.) and comment flags, if any. See [Comment flags](#comment-flags)",
+            "additionalProperties" : true,
+            "readOnly" : true
+          },
+          "plain_body" : {
+            "type" : "string",
+            "description" : "The comment presented as plain text. See [Bodies](#bodies)",
+            "readOnly" : true
+          },
+          "public" : {
+            "type" : "boolean",
+            "description" : "true if a public comment; false if an internal note. The initial value set on ticket creation persists for any additional comment unless you change it"
+          },
+          "translate_to" : {
+            "type" : "string",
+            "description" : "The locale code to translate the comment body to.",
+            "nullable" : true
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "`Comment` or `VoiceComment`. The JSON object for adding voice comments to tickets is different. See [Adding voice comments to tickets](/documentation/ticketing/managing-tickets/adding-voice-comments-to-tickets)",
+            "readOnly" : true
+          },
+          "uploads" : {
+            "type" : "array",
+            "description" : "List of tokens received from [uploading files](/api-reference/ticketing/tickets/ticket-attachments/#upload-files) for comment attachments. The files are attached by creating or updating tickets with the tokens. See [Attaching files](/api-reference/ticketing/tickets/tickets/#attaching-files) in Tickets",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "via" : {
+            "$ref" : "#/components/schemas/TicketAuditViaObject"
+          }
+        },
+        "example" : {
+          "attachments" : [
+            {
+              "content_type" : "text/plain",
+              "content_url" : "https://company.zendesk.com/attachments/crash.log",
+              "file_name" : "crash.log",
+              "id" : 498483,
+              "size" : 2532,
+              "thumbnails" : [ ]
+            }
+          ],
+          "author_id" : 123123,
+          "body" : "Thanks for your help!",
+          "created_at" : "2009-07-20T22:55:29Z",
+          "id" : 1274,
+          "metadata" : {
+            "system" : {
+              "client" : "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_12_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/61.0.3163.100 Safari/537.36",
+              "ip_address" : "1.1.1.1",
+              "latitude" : -37.000000000001,
+              "location" : "Melbourne, 07, Australia",
+              "longitude" : 144.0000000000002
+            },
+            "via" : {
+              "channel" : "web",
+              "source" : {
+                "from" : { },
+                "rel" : "web_widget",
+                "to" : { }
+              }
+            }
+          },
+          "public" : true,
+          "type" : "Comment"
+        }
+      },
+      "TicketCommentsResponse" : {
+        "type" : "object",
+        "allOf" : [
+          {
+            "type" : "object",
+            "properties" : {
+              "comments" : {
+                "type" : "array",
+                "items" : {
+                  "$ref" : "#/components/schemas/TicketCommentObject"
+                }
+              }
+            }
+          },
+          {
+            "$ref" : "#/components/schemas/OffsetPaginationObject"
+          },
+          {
+            "$ref" : "#/components/schemas/CursorPaginationMeta"
+          }
+        ]
+      },
+      "TicketCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "system_metadata" : {
+            "type" : "object",
+            "description" : "System metadata for the request, typically set by internal clients",
+            "additionalProperties" : true
+          },
+          "ticket" : {
+            "$ref" : "#/components/schemas/TicketObject"
+          }
+        },
+        "required" : [
+          "ticket"
+        ]
+      },
+      "TicketFieldValueInput" : {
+        "type" : "object",
+        "description" : "A ticket custom field value assignment",
+        "properties" : {
+          "id" : {
+            "description" : "The ID of the custom field",
+            "oneOf" : [
+              {
+                "type" : "integer",
+                "format" : "int64"
+              },
+              {
+                "type" : "string"
+              }
+            ],
+            "example" : 27642
+          },
+          "value" : {
+            "description" : "The value to assign to the custom field.\nType depends on the field configuration:\n- Text/textarea: string\n- Checkbox: boolean or \"true\"/\"false\" string\n- Dropdown/tagger: string or array of strings (multi-select)\n- Number/decimal: number or string representation\n- Date: string (ISO 8601 format)\n- Lookup: the target record's id, or an id prefixed with `external_id:` or `name:`\n- Multi-lookup: an array of target record ids, up to `max_selections` entries. Each write replaces the\n  entire set of selections. Unresolved ids are silently dropped. See\n  [Setting multi-lookup field values](/api-reference/ticketing/lookup_relationships/lookup_relationships/#setting-multi-lookup-field-values)\n- null when the field has no value set\n",
+            "oneOf" : [
+              {
+                "type" : "string"
+              },
+              {
+                "type" : "number"
+              },
+              {
+                "type" : "boolean"
+              },
+              {
+                "type" : "array",
+                "items" : {
+                  "type" : "string"
+                }
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "example" : "745"
+          }
+        },
+        "required" : [
+          "id"
+        ]
+      },
+      "TicketObject" : {
+        "type" : "object",
+        "properties" : {
+          "additional_collaborators" : {
+            "type" : "array",
+            "description" : "Write only. An array of numeric IDs, emails, or objects containing name and email properties. See [Setting Collaborators](/api-reference/ticketing/tickets/tickets/#setting-collaborators). An email notification is sent to them when the ticket is updated",
+            "items" : {
+              "$ref" : "#/components/schemas/CollaboratorObject"
+            },
+            "writeOnly" : true
+          },
+          "allow_attachments" : {
+            "type" : "boolean",
+            "description" : "Permission for agents to add add attachments to a comment. Defaults to true",
+            "readOnly" : true
+          },
+          "allow_channelback" : {
+            "type" : "boolean",
+            "description" : "Is false if channelback is disabled, true otherwise. Only applicable for channels framework ticket",
+            "readOnly" : true
+          },
+          "assignee_email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "Write only. The email address of the agent to assign the ticket to",
+            "writeOnly" : true
+          },
+          "assignee_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The agent currently assigned to the ticket",
+            "nullable" : true
+          },
+          "attribute_value_ids" : {
+            "type" : "array",
+            "description" : "Write only. An array of the IDs of attribute values to be associated with the ticket",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "writeOnly" : true
+          },
+          "brand_id" : {
+            "description" : "The id of the brand this ticket is associated with. See [Setting up multiple brands](https://support.zendesk.com/hc/en-us/articles/4408829476378)",
+            "oneOf" : [
+              {
+                "type" : "integer",
+                "format" : "int64"
+              },
+              {
+                "type" : "string"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "collaborator_ids" : {
+            "type" : "array",
+            "description" : "The ids of users currently CC'ed on the ticket",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "collaborators" : {
+            "type" : "array",
+            "description" : "Write only. Users to add as cc's when creating a ticket. See [Setting Collaborators](/documentation/ticketing/managing-tickets/creating-and-updating-tickets#setting-collaborators)",
+            "items" : {
+              "$ref" : "#/components/schemas/CollaboratorObject"
+            },
+            "writeOnly" : true
+          },
+          "comment" : {
+            "$ref" : "#/components/schemas/TicketCommentObject"
+          },
+          "created_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When this record was created",
+            "readOnly" : true
+          },
+          "custom_fields" : {
+            "type" : "array",
+            "description" : "Custom field values to set on the ticket.\nEach entry specifies a field ID and its value.\nSee [Setting custom field values](/documentation/ticketing/managing-tickets/creating-and-updating-tickets#setting-custom-field-values)\n",
+            "items" : {
+              "oneOf" : [
+                {
+                  "$ref" : "#/components/schemas/TicketFieldValueInput"
+                },
+                {
+                  "type" : "object",
+                  "description" : "Alternative format using field ID as key, e.g. {\"123\": \"value\"}",
+                  "not" : {
+                    "required" : [
+                      "id"
+                    ]
+                  },
+                  "additionalProperties" : true,
+                  "minProperties" : 1
+                }
+              ]
+            }
+          },
+          "custom_status_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The custom ticket status id of the ticket. See [custom ticket statuses](#custom-ticket-statuses)",
+            "nullable" : true
+          },
+          "description" : {
+            "type" : "string",
+            "description" : "The first comment on the ticket. When [creating a ticket](#create-ticket), use `comment` to set the description.\nSee [Description and first comment](#description-and-first-comment).\nOn create, can be set directly as an alternative to `comment`. Silently ignored on update.\n"
+          },
+          "due_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "If this is a ticket of type \"task\" it has a due date.  Due date format uses [ISO 8601](http://en.wikipedia.org/wiki/ISO_8601) format",
+            "nullable" : true
+          },
+          "email_cc_ids" : {
+            "type" : "array",
+            "description" : "The ids of agents or end users currently CC'ed on the ticket. See [CCs and followers resources](https://support.zendesk.com/hc/en-us/articles/4408822451482) in the Support Help Center",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "readOnly" : true
+          },
+          "email_ccs" : {
+            "type" : "array",
+            "description" : "Write only. An array of objects that represent agent or end users email CCs to add or delete from the ticket. See [Setting email CCs](/documentation/ticketing/managing-tickets/creating-and-updating-tickets/#setting-email-ccs). Ignored when [CCs and followers](https://support.zendesk.com/hc/en-us/articles/4408822451482) is not enabled",
+            "items" : {
+              "$ref" : "#/components/schemas/EmailCCObject"
+            },
+            "nullable" : true,
+            "writeOnly" : true
+          },
+          "encoded_id" : {
+            "type" : "string",
+            "description" : "An encoded string representing the ticket's unique identifier",
+            "readOnly" : true
+          },
+          "external_id" : {
+            "type" : "string",
+            "description" : "An id you can use to link Zendesk Support tickets to local records",
+            "nullable" : true
+          },
+          "fields" : {
+            "type" : "array",
+            "description" : "Alias for custom_fields. Custom field values to set on the ticket.\nEach entry specifies a field ID and its value.\n",
+            "items" : {
+              "oneOf" : [
+                {
+                  "$ref" : "#/components/schemas/TicketFieldValueInput"
+                },
+                {
+                  "type" : "object",
+                  "description" : "Alternative format using field ID as key, e.g. {\"123\": \"value\"}",
+                  "not" : {
+                    "required" : [
+                      "id"
+                    ]
+                  },
+                  "additionalProperties" : true,
+                  "minProperties" : 1
+                }
+              ]
+            }
+          },
+          "follower_ids" : {
+            "type" : "array",
+            "description" : "The ids of agents currently following the ticket. Ignored when [CCs and followers](https://support.zendesk.com/hc/en-us/articles/4408822451482) is not enabled",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "readOnly" : true
+          },
+          "followers" : {
+            "type" : "array",
+            "description" : "Write only. An array of objects that represents agent followers to add or delete from the ticket. See [Setting followers](/documentation/ticketing/managing-tickets/creating-and-updating-tickets/#setting-followers). Ignored when [CCs and followers](https://support.zendesk.com/hc/en-us/articles/4408822451482) is not enabled",
+            "items" : {
+              "$ref" : "#/components/schemas/FollowerObject"
+            },
+            "writeOnly" : true
+          },
+          "followup_ids" : {
+            "type" : "array",
+            "description" : "The ids of the followups created from this ticket. Ids are only visible once the ticket is closed",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "readOnly" : true
+          },
+          "forum_topic_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The topic in the Zendesk Web portal this ticket originated from, if any. The Web portal is deprecated"
+          },
+          "from_messaging_channel" : {
+            "type" : "boolean",
+            "description" : "If true, the ticket's [via type](/documentation/ticketing/reference-guides/via-object-reference/) is a messaging channel.",
+            "readOnly" : true
+          },
+          "generated_timestamp" : {
+            "type" : "integer",
+            "description" : "A Unix timestamp that represents the most accurate reading of when this record was last updated. It is updated for all ticket updates, including system updates",
+            "readOnly" : true
+          },
+          "group_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The group this ticket is assigned to",
+            "nullable" : true
+          },
+          "has_incidents" : {
+            "type" : "boolean",
+            "description" : "Is true if a ticket is a problem type and has one or more incidents linked to it. Otherwise, the value is false.",
+            "readOnly" : true
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Automatically assigned when the ticket is created",
+            "readOnly" : true
+          },
+          "is_public" : {
+            "type" : "boolean",
+            "description" : "Is true if any comments are public, false otherwise",
+            "readOnly" : true
+          },
+          "macro_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Write only. A single macro ID to be recorded in the ticket audit",
+            "writeOnly" : true
+          },
+          "macro_ids" : {
+            "type" : "array",
+            "description" : "Write only. List of macro IDs to be recorded in the ticket audit",
+            "items" : {
+              "oneOf" : [
+                {
+                  "type" : "integer",
+                  "format" : "int64"
+                },
+                {
+                  "type" : "string"
+                }
+              ]
+            },
+            "writeOnly" : true
+          },
+          "metadata" : {
+            "type" : "object",
+            "description" : "Write only. Metadata for the audit. In the `audit` object, the data is specified in the `custom` property of the `metadata` object. See [Setting Metadata](/documentation/ticketing/managing-tickets/creating-and-updating-tickets/#setting-metadata)",
+            "additionalProperties" : true,
+            "writeOnly" : true
+          },
+          "organization_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The organization of the requester. You can only specify the ID of an organization associated with the requester. See [Organization Memberships](/api-reference/ticketing/organizations/organization_memberships/)",
+            "nullable" : true
+          },
+          "origin_zrn" : {
+            "type" : "string",
+            "description" : "Write only. The Zendesk Resource Name (ZRN) of the origin for this ticket",
+            "writeOnly" : true
+          },
+          "priority" : {
+            "type" : "string",
+            "description" : "The urgency with which the ticket should be addressed",
+            "enum" : [
+              "urgent",
+              "high",
+              "normal",
+              "low"
+            ],
+            "nullable" : true
+          },
+          "problem_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "For tickets of type \"incident\", the ID of the problem the incident is linked to",
+            "nullable" : true
+          },
+          "raw_subject" : {
+            "type" : "string",
+            "description" : "The dynamic content placeholder, if present, or the \"subject\" value, if not. See [Dynamic Content Items](/api-reference/ticketing/ticket-management/dynamic_content/).\nWhen set on create or update, overrides the `subject` field.\n"
+          },
+          "recipient" : {
+            "description" : "The original recipient e-mail address of the ticket. Notification emails for the ticket are sent from this address",
+            "oneOf" : [
+              {
+                "type" : "string"
+              },
+              {
+                "type" : "array",
+                "items" : {
+                  "type" : "string"
+                }
+              },
+              {
+                "type" : "object",
+                "properties" : {
+                  "email" : {
+                    "type" : "string",
+                    "format" : "email"
+                  },
+                  "name" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            ]
+          },
+          "requester" : {
+            "description" : "Write only. Alternative to requester_id for specifying the ticket requester.\n\nCan be provided as:\n- Email string: \"user@example.com\"\n- User ID integer: 12345\n- User object: {name: \"John Doe\", email: \"john@example.com\"}\n\nIf both requester and requester_id are provided, requester_id takes precedence.\n\nWhen creating a ticket, if the user doesn't exist, they may be created\nautomatically depending on account settings.\n",
+            "oneOf" : [
+              {
+                "type" : "string",
+                "description" : "Email address or username"
+              },
+              {
+                "type" : "integer",
+                "description" : "User ID"
+              },
+              {
+                "type" : "object",
+                "description" : "User creation attributes",
+                "properties" : {
+                  "email" : {
+                    "type" : "string",
+                    "format" : "email",
+                    "description" : "The user's primary email address"
+                  },
+                  "locale" : {
+                    "type" : "string",
+                    "description" : "The user's locale (e.g., \"en-US\")"
+                  },
+                  "locale_id" : {
+                    "type" : "integer",
+                    "format" : "int64",
+                    "description" : "The user's locale ID"
+                  },
+                  "name" : {
+                    "type" : "string",
+                    "description" : "The user's name"
+                  },
+                  "organization_id" : {
+                    "type" : "integer",
+                    "format" : "int64",
+                    "description" : "The organization ID to associate with the user"
+                  },
+                  "role" : {
+                    "type" : "string",
+                    "description" : "The user's role (e.g., \"end-user\", \"agent\", \"admin\")"
+                  },
+                  "verified" : {
+                    "type" : "boolean",
+                    "description" : "Whether the user's email is verified"
+                  }
+                }
+              }
+            ],
+            "writeOnly" : true
+          },
+          "requester_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The user who requested this ticket",
+            "nullable" : true
+          },
+          "safe_update" : {
+            "type" : "boolean",
+            "description" : "Write only. Optional boolean. When true and an `updated_stamp` date is included, protects against ticket update collisions and returns a message to let you know if one occurs. See [Protecting against ticket update collisions](/documentation/ticketing/managing-tickets/creating-and-updating-tickets/#protecting-against-ticket-update-collisions). A value of false has the same effect as true. Omit the property to force the updates to not be safe",
+            "writeOnly" : true
+          },
+          "satisfaction_probability" : {
+            "type" : "number",
+            "description" : "The predicted satisfaction probability score",
+            "readOnly" : true
+          },
+          "satisfaction_rating" : {
+            "type" : "object",
+            "description" : "The satisfaction rating of the ticket, if it exists, or the state of satisfaction, \"offered\" or \"unoffered\". The value is null for plan types that don't support CSAT",
+            "additionalProperties" : true,
+            "readOnly" : true
+          },
+          "sharing_agreement_ids" : {
+            "type" : "array",
+            "description" : "An array of the numeric IDs of sharing agreements. Note that this replaces any existing agreements",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "sharing_agreements" : {
+            "description" : "Write only. Sharing agreement configuration for the ticket.\nAccepts a single object or an array of objects.\n",
+            "oneOf" : [
+              {
+                "$ref" : "#/components/schemas/SharingAgreementInput"
+              },
+              {
+                "type" : "array",
+                "items" : {
+                  "$ref" : "#/components/schemas/SharingAgreementInput"
+                }
+              }
+            ],
+            "writeOnly" : true
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "The state of the ticket.\n\nIf your account has activated custom ticket statuses, this is the ticket's\nstatus category. See [custom ticket statuses](#custom-ticket-statuses)\n",
+            "enum" : [
+              "new",
+              "open",
+              "pending",
+              "hold",
+              "solved",
+              "closed"
+            ]
+          },
+          "subject" : {
+            "type" : "string",
+            "description" : "The value of the subject field for this ticket. See [Subject](/api-reference/ticketing/tickets/tickets/#subject)\n",
+            "nullable" : true
+          },
+          "submitter_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The user who submitted the ticket. The submitter always becomes the\nauthor of the first comment on the ticket.\n\nIf not specified, defaults to the authenticated user.\n",
+            "nullable" : true
+          },
+          "support_type" : {
+            "type" : "string",
+            "description" : "The type of support that handled the ticket",
+            "enum" : [
+              "agent",
+              "ai_agent"
+            ],
+            "nullable" : true
+          },
+          "suspended_ticket_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Write only. The ID of the suspended ticket being recovered",
+            "writeOnly" : true
+          },
+          "suspension_type_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Write only. The suspension type ID when recovering a suspended ticket",
+            "writeOnly" : true
+          },
+          "system_metadata" : {
+            "type" : "object",
+            "description" : "Write only. System metadata for the ticket, typically set by internal clients",
+            "properties" : {
+              "client" : {
+                "type" : "string"
+              },
+              "ip_address" : {
+                "type" : "string"
+              }
+            },
+            "writeOnly" : true
+          },
+          "tags" : {
+            "description" : "The tags applied to this ticket. Unless otherwise specified, the [set tag](/api-reference/ticketing/ticket-management/tags/#set-tags) behavior is used, which overwrites and replaces existing tags",
+            "oneOf" : [
+              {
+                "type" : "array",
+                "description" : "An array of tag strings",
+                "items" : {
+                  "type" : "string"
+                }
+              },
+              {
+                "type" : "string",
+                "description" : "A single tag string"
+              }
+            ]
+          },
+          "tde_workspace" : {
+            "type" : "object",
+            "description" : "Write only. TDE workspace information for the ticket",
+            "properties" : {
+              "previous_workspace" : {
+                "type" : "object",
+                "properties" : {
+                  "id" : {
+                    "type" : "integer",
+                    "format" : "int64"
+                  },
+                  "title" : {
+                    "type" : "string"
+                  }
+                }
+              },
+              "type" : {
+                "type" : "string",
+                "enum" : [
+                  "ADD",
+                  "CHANGE",
+                  "DELETE"
+                ]
+              },
+              "workspace" : {
+                "type" : "object",
+                "properties" : {
+                  "id" : {
+                    "type" : "integer",
+                    "format" : "int64"
+                  },
+                  "title" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "writeOnly" : true
+          },
+          "ticket_form_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Enterprise only. The id of the ticket form to render for the ticket",
+            "nullable" : true
+          },
+          "tpe_voice_comment" : {
+            "type" : "object",
+            "description" : "Write only. A TPE voice comment for Talk Partner Edition tickets",
+            "properties" : {
+              "agent_id" : {
+                "type" : "integer",
+                "format" : "int64",
+                "nullable" : true
+              },
+              "answering_machine_detection_status" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "app_id" : {
+                "type" : "integer",
+                "format" : "int64"
+              },
+              "app_name" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "author_id" : {
+                "type" : "integer",
+                "format" : "int64"
+              },
+              "call_connected_at" : {
+                "type" : "string",
+                "format" : "date-time",
+                "nullable" : true
+              },
+              "call_disposition" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "call_ended_at" : {
+                "type" : "string",
+                "format" : "date-time",
+                "nullable" : true
+              },
+              "call_id" : {
+                "type" : "integer",
+                "format" : "int64"
+              },
+              "call_recording_consent" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "call_recording_consent_action" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "call_recording_consent_keypress" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "call_started_at" : {
+                "type" : "string",
+                "format" : "date-time"
+              },
+              "call_type" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "callback_number" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "callback_requested_at" : {
+                "type" : "string",
+                "format" : "date-time",
+                "nullable" : true
+              },
+              "completion_status" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "connection_attempts" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "consultation_time" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "direction" : {
+                "type" : "string"
+              },
+              "disconnection_reason" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "dnis" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "duration" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "end_user_id" : {
+                "type" : "integer",
+                "format" : "int64",
+                "nullable" : true
+              },
+              "end_user_location" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "exceeded_queue_time" : {
+                "type" : "boolean",
+                "nullable" : true
+              },
+              "extension" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "external_id" : {
+                "type" : "string"
+              },
+              "from_line" : {
+                "type" : "string"
+              },
+              "from_line_nickname" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "hold_time" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "intent" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "ivr_destination_group_name" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "ivr_time_spent" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "language" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "line_type" : {
+                "type" : "string"
+              },
+              "longest_hold_time" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "number_of_holds" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "outside_business_hours" : {
+                "type" : "boolean",
+                "nullable" : true
+              },
+              "overflowed_to" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "phone_name" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "public" : {
+                "type" : "boolean"
+              },
+              "quality_score" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "queue_name" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "queue_time" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "recorded" : {
+                "type" : "boolean"
+              },
+              "recording_time" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "recording_type" : {
+                "type" : "string"
+              },
+              "recording_url" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "sentiment_agent" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "sentiment_call" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "sentiment_customer" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "sentiment_trend" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "short_summary" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "summary" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "talk_time" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "time_to_answer" : {
+                "type" : "integer",
+                "nullable" : true
+              },
+              "title" : {
+                "type" : "string"
+              },
+              "to_line" : {
+                "type" : "string"
+              },
+              "to_line_nickname" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "transcript" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "via_id" : {
+                "type" : "integer",
+                "format" : "int64"
+              },
+              "video_recording_url" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "voicemail" : {
+                "type" : "boolean",
+                "nullable" : true
+              },
+              "voicemail_requested_at" : {
+                "type" : "string",
+                "format" : "date-time",
+                "nullable" : true
+              },
+              "wait_time" : {
+                "type" : "integer",
+                "nullable" : true
+              }
+            },
+            "writeOnly" : true
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "The type of this ticket",
+            "enum" : [
+              "problem",
+              "incident",
+              "question",
+              "task"
+            ],
+            "nullable" : true
+          },
+          "updated_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When this record last got updated. It is updated only if the update generates a [ticket event](#incremental-ticket-event-export)",
+            "readOnly" : true
+          },
+          "updated_stamp" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Write only. Datetime of last update received from API. See the `safe_update` property",
+            "writeOnly" : true
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "The API url of this ticket",
+            "readOnly" : true
+          },
+          "via" : {
+            "$ref" : "#/components/schemas/ViaObject"
+          },
+          "via_followup_source_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Write only. The id of a closed ticket when creating a follow-up ticket. See [Creating a follow-up ticket](/documentation/ticketing/managing-tickets/creating-and-updating-tickets#creating-a-follow-up-ticket)",
+            "writeOnly" : true
+          },
+          "via_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Write only. For more information, see the [Via object reference](/documentation/ticketing/reference-guides/via-object-reference/)",
+            "writeOnly" : true
+          },
+          "voice_comment" : {
+            "type" : "object",
+            "description" : "Write only. A voice comment for Talk tickets. See [Adding voice comments to tickets](/documentation/ticketing/managing-tickets/adding-voice-comments-to-tickets/)",
+            "properties" : {
+              "answered_by_id" : {
+                "type" : "integer",
+                "format" : "int64",
+                "description" : "The agent who answered the call",
+                "nullable" : true
+              },
+              "call_duration" : {
+                "type" : "integer",
+                "description" : "Duration of the call in seconds"
+              },
+              "from" : {
+                "type" : "string",
+                "description" : "Incoming phone number"
+              },
+              "location" : {
+                "type" : "string",
+                "description" : "Location of the caller",
+                "nullable" : true
+              },
+              "recording_url" : {
+                "type" : "string",
+                "description" : "URL of the recording",
+                "nullable" : true
+              },
+              "to" : {
+                "type" : "string",
+                "description" : "Dialed phone number"
+              },
+              "transcription_text" : {
+                "type" : "string",
+                "description" : "Transcription of the call",
+                "nullable" : true
+              }
+            },
+            "additionalProperties" : true,
+            "writeOnly" : true
+          }
+        },
+        "example" : {
+          "assignee_id" : 235323,
+          "collaborator_ids" : [
+            35334,
+            234
+          ],
+          "created_at" : "2009-07-20T22:55:29Z",
+          "custom_fields" : [
+            {
+              "id" : 27642,
+              "value" : "745"
+            },
+            {
+              "id" : 27648,
+              "value" : "yes"
+            }
+          ],
+          "custom_status_id" : 123,
+          "description" : "The fire is very colorful.",
+          "due_at" : null,
+          "external_id" : "ahg35h3jh",
+          "follower_ids" : [
+            35334,
+            234
+          ],
+          "from_messaging_channel" : false,
+          "generated_timestamp" : 1304553600,
+          "group_id" : 98738,
+          "has_incidents" : false,
+          "id" : 35436,
+          "organization_id" : 509974,
+          "priority" : "high",
+          "problem_id" : 9873764,
+          "raw_subject" : "{{dc.printer_on_fire}}",
+          "recipient" : "support@company.com",
+          "requester_id" : 20978392,
+          "satisfaction_rating" : {
+            "comment" : "Great support!",
+            "id" : 1234,
+            "score" : "good"
+          },
+          "sharing_agreement_ids" : [
+            84432
+          ],
+          "status" : "open",
+          "subject" : "Help, my printer is on fire!",
+          "submitter_id" : 76872,
+          "tags" : [
+            "enterprise",
+            "other_tag"
+          ],
+          "type" : "incident",
+          "updated_at" : "2011-05-05T10:38:52Z",
+          "url" : "https://company.zendesk.com/api/v2/tickets/35436",
+          "via" : {
+            "channel" : "web"
+          }
+        }
+      },
+      "TicketResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ticket" : {
+            "$ref" : "#/components/schemas/TicketObject"
+          }
+        }
+      },
+      "TicketUpdateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "system_metadata" : {
+            "type" : "object",
+            "description" : "System metadata for the request, typically set by internal clients",
+            "additionalProperties" : true
+          },
+          "ticket" : {
+            "$ref" : "#/components/schemas/TicketObject"
+          }
+        },
+        "additionalProperties" : true
+      },
+      "TicketUpdateResponse" : {
+        "type" : "object",
+        "properties" : {
+          "audit" : {
+            "$ref" : "#/components/schemas/AuditObject"
+          },
+          "ticket" : {
+            "$ref" : "#/components/schemas/TicketObject"
+          }
+        }
+      },
+      "UserCreateInput" : {
+        "type" : "object",
+        "properties" : {
+          "active_brand_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the brand to assign to the user",
+            "nullable" : true
+          },
+          "agent_brand_ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "alias" : {
+            "type" : "string",
+            "description" : "An alias displayed to end users",
+            "nullable" : true
+          },
+          "auto_ownership" : {
+            "type" : "boolean",
+            "description" : "When true, creates the identity specified by `email` as \"owned\", or as \"shared\" if another user owns the address. Does not apply to `identities[]`. See [Shared email](/api-reference/ticketing/users/user_identities/#shared-email).",
+            "writeOnly" : true
+          },
+          "custom_role_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "A custom role if the user is an agent on the Enterprise plan or above",
+            "nullable" : true
+          },
+          "default_group_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the user's default group",
+            "nullable" : true
+          },
+          "details" : {
+            "type" : "string",
+            "description" : "Any details you want to store about the user, such as an address",
+            "nullable" : true
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "external_id" : {
+            "type" : "string",
+            "description" : "A unique identifier from another system",
+            "nullable" : true
+          },
+          "group_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the user's default group. Alias for default_group_id",
+            "nullable" : true
+          },
+          "group_ids" : {
+            "type" : "array",
+            "description" : "The ids of the groups to assign to the user",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "identities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UserIdentityInput"
+            }
+          },
+          "language" : {
+            "type" : "string",
+            "description" : "The user's language preference. Alias for locale.",
+            "nullable" : true
+          },
+          "locale" : {
+            "type" : "string",
+            "description" : "The user's locale. A BCP-47 compliant tag for the locale. If both \"locale\" and \"locale_id\" are present on create or update, \"locale_id\" is ignored and only \"locale\" is used.",
+            "nullable" : true
+          },
+          "locale_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The user's language identifier",
+            "nullable" : true
+          },
+          "moderator" : {
+            "type" : "boolean",
+            "description" : "Designates whether the user has forum moderation capabilities",
+            "nullable" : true
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "Any notes you want to store about the user",
+            "nullable" : true
+          },
+          "only_private_comments" : {
+            "type" : "boolean",
+            "description" : "true if the user can only create private comments",
+            "nullable" : true
+          },
+          "organization" : {
+            "type" : "object",
+            "properties" : {
+              "name" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "name"
+            ]
+          },
+          "organization_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the user's organization",
+            "nullable" : true
+          },
+          "organization_ids" : {
+            "type" : "array",
+            "description" : "The ids of the user's organizations",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "nullable" : true
+          },
+          "organization_name" : {
+            "type" : "string",
+            "description" : "The name of the user's organization (deprecated, use organization object instead)",
+            "deprecated" : true,
+            "nullable" : true
+          },
+          "password" : {
+            "type" : "string",
+            "description" : "The user's password"
+          },
+          "phone" : {
+            "type" : "string",
+            "description" : "The user's primary phone number",
+            "nullable" : true
+          },
+          "remote_photo_url" : {
+            "type" : "string",
+            "description" : "A URL pointing to the user's profile picture",
+            "nullable" : true
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "separation" : {
+            "description" : "Assigns the end user to a specific brand when brand separation is enabled.\nOnly applicable to end users (not agents or admins). Immutable after creation.\n",
+            "oneOf" : [
+              {
+                "title" : "AccountScope",
+                "type" : "object",
+                "description" : "Scopes the user to the full account.",
+                "properties" : {
+                  "scope" : {
+                    "type" : "string",
+                    "enum" : [
+                      "account"
+                    ],
+                    "example" : "account"
+                  }
+                },
+                "additionalProperties" : false,
+                "required" : [
+                  "scope"
+                ]
+              },
+              {
+                "title" : "BrandScope",
+                "type" : "object",
+                "description" : "Scopes the user to a specific brand.",
+                "properties" : {
+                  "brand_id" : {
+                    "type" : "integer",
+                    "format" : "int64",
+                    "description" : "The id of the brand to scope the end user to.",
+                    "example" : 123
+                  },
+                  "scope" : {
+                    "type" : "string",
+                    "enum" : [
+                      "brand"
+                    ],
+                    "example" : "brand"
+                  }
+                },
+                "additionalProperties" : false,
+                "required" : [
+                  "scope",
+                  "brand_id"
+                ]
+              }
+            ]
+          },
+          "shared_phone_number" : {
+            "type" : "boolean",
+            "description" : "Whether the phone number is shared or not",
+            "nullable" : true
+          },
+          "signature" : {
+            "type" : "string",
+            "description" : "The user's signature. Only agents and admins can have signatures",
+            "nullable" : true
+          },
+          "skip_verify_email" : {
+            "type" : "boolean",
+            "description" : "If true, the user won't receive a verification email",
+            "nullable" : true
+          },
+          "suspended" : {
+            "type" : "boolean",
+            "description" : "If the user is suspended",
+            "nullable" : true
+          },
+          "tags" : {
+            "type" : "array",
+            "description" : "The user's tags",
+            "items" : {
+              "type" : "string"
+            },
+            "nullable" : true
+          },
+          "ticket_restriction" : {
+            "type" : "string",
+            "description" : "Specifies which tickets the user has access to",
+            "nullable" : true
+          },
+          "time_zone" : {
+            "type" : "string",
+            "description" : "The user's time zone",
+            "nullable" : true
+          },
+          "user_fields" : {
+            "type" : "object",
+            "description" : "Values of custom fields in the user's profile",
+            "additionalProperties" : true,
+            "nullable" : true
+          },
+          "verified" : {
+            "type" : "boolean",
+            "description" : "Any of the user's identities is verified",
+            "nullable" : true
+          }
+        },
+        "required" : [
+          "name"
+        ]
+      },
+      "UserForAdmin" : {
+        "title" : "Users",
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean",
+            "description" : "false if the user has been deleted",
+            "readOnly" : true
+          },
+          "agent_brand_ids" : {
+            "type" : "array",
+            "description" : "PUT or POST requests only. Assigns agent or agents to a brand. For more information, see [Agent brand ids](#agent-brand-ids)",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "alias" : {
+            "type" : "string",
+            "description" : "An alias displayed to end users"
+          },
+          "chat_only" : {
+            "type" : "boolean",
+            "description" : "Whether or not the user is a chat-only agent",
+            "readOnly" : true
+          },
+          "created_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The time the user was created",
+            "readOnly" : true
+          },
+          "custom_role_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "A custom role if the user is an agent on the Enterprise plan or above",
+            "nullable" : true
+          },
+          "default_group_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the user's default group"
+          },
+          "details" : {
+            "type" : "string",
+            "description" : "Any details you want to store about the user, such as an address"
+          },
+          "email" : {
+            "type" : "string",
+            "description" : "In responses, the user's email address selected for notifications. This can differ from the primary email address if the primary email is unverified or undeliverable. Writeable on create only. On update, a secondary email is added. See [Email Address](#email-address)"
+          },
+          "external_id" : {
+            "type" : "string",
+            "description" : "A unique identifier from another system. The API treats the id as case insensitive. Example: \"ian1\" and \"IAN1\" are the same value.",
+            "nullable" : true
+          },
+          "iana_time_zone" : {
+            "type" : "string",
+            "description" : "The time zone for the user",
+            "readOnly" : true
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Automatically assigned when the user is created",
+            "readOnly" : true
+          },
+          "last_login_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Last time the user signed in to Zendesk Support or made an API request\nusing an API token\n",
+            "readOnly" : true
+          },
+          "locale" : {
+            "type" : "string",
+            "description" : "The user's locale. A BCP-47 compliant tag for the locale. If both \"locale\" and \"locale_id\" are present on create or update, \"locale_id\" is ignored and only \"locale\" is used."
+          },
+          "locale_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The user's language identifier"
+          },
+          "moderator" : {
+            "type" : "boolean",
+            "description" : "Designates whether the user has forum moderation capabilities"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "The user's name"
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "Any notes you want to store about the user"
+          },
+          "only_private_comments" : {
+            "type" : "boolean",
+            "description" : "true if the user can only create private comments"
+          },
+          "organization_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the user's organization. If the user has more than one [organization memberships](/api-reference/ticketing/organizations/organization_memberships/), the id of the user's default organization. If updating, see [Organization ID](#organization-id)",
+            "nullable" : true
+          },
+          "phone" : {
+            "type" : "string",
+            "description" : "The user's primary phone number. See [Phone Number](#phone-number) below",
+            "nullable" : true
+          },
+          "photo" : {
+            "type" : "object",
+            "description" : "The user's profile picture represented as an [Attachment](/api-reference/ticketing/tickets/ticket-attachments/) object",
+            "additionalProperties" : true,
+            "nullable" : true
+          },
+          "remote_photo_url" : {
+            "type" : "string",
+            "description" : "A URL pointing to the user's profile picture."
+          },
+          "report_csv" : {
+            "type" : "boolean",
+            "description" : "This parameter is inert and has no effect. It may be deprecated in the\nfuture.\n\nPreviously, this parameter determined whether a user could access a CSV\nreport in a legacy Guide dashboard. This dashboard has been removed. See\n[Announcing Guide legacy reporting upgrade to\nExplore](https://support.zendesk.com/hc/en-us/articles/4762263171610-Announcing-Guide-legacy-reporting-upgrade-to-Explore-)\n",
+            "readOnly" : true
+          },
+          "restricted_agent" : {
+            "type" : "boolean",
+            "description" : "If the agent has any restrictions; false for admins and unrestricted agents, true for other agents",
+            "readOnly" : true
+          },
+          "role" : {
+            "type" : "string",
+            "description" : "The user's role. Possible values are \"end-user\", \"agent\", or \"admin\""
+          },
+          "role_type" : {
+            "type" : "integer",
+            "description" : "The user's role id. 0 for a custom agent, 1 for a light agent, 2 for a chat agent, 3 for a chat agent added to the Support account as a contributor ([Chat Phase 4](https://support.zendesk.com/hc/en-us/articles/4408836197658#topic_p1h_sx4_pgb)), 4 for an admin, and 5 for a billing admin",
+            "nullable" : true,
+            "readOnly" : true
+          },
+          "separation" : {
+            "type" : "object",
+            "description" : "The brand separation scope for the user. Only present when the account has brand separation enabled.\nFor end users, indicates whether they are scoped to the full account or a specific brand.\nStaff users (agents and admins) always have `scope: \"account\"`.\n",
+            "properties" : {
+              "brand_id" : {
+                "type" : "integer",
+                "format" : "int64",
+                "description" : "The id of the brand the user is scoped to. Only present when \"scope\" is \"brand\".",
+                "readOnly" : true
+              },
+              "scope" : {
+                "type" : "string",
+                "description" : "The separation scope. \"account\" means account-level access; \"brand\" means access limited to a specific brand.",
+                "enum" : [
+                  "account",
+                  "brand"
+                ],
+                "readOnly" : true
+              }
+            },
+            "readOnly" : true,
+            "required" : [
+              "scope"
+            ]
+          },
+          "shared" : {
+            "type" : "boolean",
+            "description" : "If the user is shared from a different Zendesk Support instance. Shared users can be added to organizations but cannot be modified through update requests. Any attempt to update a shared user results in a 403 Forbidden error. Ticket sharing accounts only",
+            "readOnly" : true
+          },
+          "shared_agent" : {
+            "type" : "boolean",
+            "description" : "If the user is a shared agent from a different Zendesk Support instance. Ticket sharing accounts only",
+            "readOnly" : true
+          },
+          "shared_phone_number" : {
+            "type" : "boolean",
+            "description" : "Whether the `phone` number is shared or not. See [Phone Number](#phone-number) below",
+            "nullable" : true
+          },
+          "signature" : {
+            "type" : "string",
+            "description" : "The user's signature. Only agents and admins can have signatures"
+          },
+          "suspended" : {
+            "type" : "boolean",
+            "description" : "If the agent is suspended. Tickets from suspended users are also suspended, and these users cannot sign in to the end user portal"
+          },
+          "suspension_details" : {
+            "type" : "object",
+            "description" : "Channel-level suspension state for the user. The value is null if the user has no active channel-level suspension",
+            "properties" : {
+              "channels" : {
+                "type" : "array",
+                "description" : "Channels on which the user is suspended. `[\"all\"]` means suspended across every channel. If \"all\" is present, it must be the only element",
+                "items" : {
+                  "type" : "string",
+                  "enum" : [
+                    "all",
+                    "messaging"
+                  ]
+                },
+                "minItems" : 1
+              }
+            },
+            "nullable" : true,
+            "readOnly" : true,
+            "required" : [
+              "channels"
+            ]
+          },
+          "tags" : {
+            "type" : "array",
+            "description" : "The user's tags. Only present if your account has user tagging enabled",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "ticket_restriction" : {
+            "type" : "string",
+            "description" : "Specifies which tickets the user has access to. Possible values are: \"organization\", \"groups\", \"assigned\", \"requested\", null. \"groups\" and \"assigned\" are valid only for agents. If you pass an invalid value to an end user (for example, \"groups\"), they will be assigned to \"requested\", regardless of their previous access",
+            "nullable" : true
+          },
+          "time_zone" : {
+            "type" : "string",
+            "description" : "The user's time zone. See [Time Zone](#time-zone)"
+          },
+          "two_factor_auth_enabled" : {
+            "type" : "boolean",
+            "description" : "If two factor authentication is enabled",
+            "nullable" : true,
+            "readOnly" : true
+          },
+          "updated_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The time the user was last updated",
+            "readOnly" : true
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "The user's API url",
+            "readOnly" : true
+          },
+          "user_fields" : {
+            "type" : "object",
+            "description" : "Values of custom fields in the user's profile. See [User Fields](#user-fields)",
+            "additionalProperties" : true
+          },
+          "verified" : {
+            "type" : "boolean",
+            "description" : "Any of the user's identities is verified. See [User Identities](/api-reference/ticketing/users/user_identities)"
+          }
+        },
+        "example" : {
+          "active" : true,
+          "alias" : "Mr. Johnny",
+          "created_at" : "2009-07-20T22:55:29Z",
+          "custom_role_id" : 9373643,
+          "details" : "",
+          "email" : "johnny@example.com",
+          "external_id" : "sai989sur98w9",
+          "iana_time_zone" : "Pacific/Pago_Pago",
+          "id" : 35436,
+          "last_login_at" : "2011-05-05T10:38:52Z",
+          "locale" : "en-US",
+          "locale_id" : 1,
+          "moderator" : true,
+          "name" : "Johnny Agent",
+          "notes" : "Johnny is a nice guy!",
+          "only_private_comments" : false,
+          "organization_id" : 57542,
+          "phone" : "+15551234567",
+          "photo" : {
+            "content_type" : "image/png",
+            "content_url" : "https://company.zendesk.com/photos/my_funny_profile_pic.png",
+            "id" : 928374,
+            "name" : "my_funny_profile_pic.png",
+            "size" : 166144,
+            "thumbnails" : [
+              {
+                "content_type" : "image/png",
+                "content_url" : "https://company.zendesk.com/photos/my_funny_profile_pic_thumb.png",
+                "id" : 928375,
+                "name" : "my_funny_profile_pic_thumb.png",
+                "size" : 58298
+              }
+            ]
+          },
+          "restricted_agent" : true,
+          "role" : "agent",
+          "role_type" : 0,
+          "shared" : false,
+          "shared_agent" : false,
+          "signature" : "Have a nice day, Johnny",
+          "suspended" : true,
+          "tags" : [
+            "enterprise",
+            "other_tag"
+          ],
+          "ticket_restriction" : "assigned",
+          "time_zone" : "Copenhagen",
+          "updated_at" : "2011-05-05T10:38:52Z",
+          "url" : "https://company.zendesk.com/api/v2/users/35436",
+          "user_fields" : {
+            "user_date" : "2012-07-23T00:00:00Z",
+            "user_decimal" : 5.1,
+            "user_dropdown" : "option_1"
+          },
+          "verified" : true
+        },
+        "required" : [
+          "name"
+        ]
+      },
+      "UserForEndUser" : {
+        "type" : "object",
+        "properties" : {
+          "created_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The time the user was created",
+            "readOnly" : true
+          },
+          "email" : {
+            "type" : "string",
+            "description" : "The user's email address selected for notifications. This can differ from the primary email address if the primary email is unverified or undeliverable."
+          },
+          "iana_time_zone" : {
+            "type" : "string",
+            "description" : "The time zone for the user",
+            "readOnly" : true
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Automatically assigned when creating users",
+            "readOnly" : true
+          },
+          "locale" : {
+            "type" : "string",
+            "description" : "The locale for this user",
+            "readOnly" : true
+          },
+          "locale_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The language identifier for this user"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "The name of the user"
+          },
+          "organization_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the user's organization. If the user has more than one [organization memberships](/api-reference/ticketing/organizations/organization_memberships/), the id of the user's default organization. If updating, see [Organization ID](/api-reference/ticketing/users/users/#organization-id)"
+          },
+          "phone" : {
+            "type" : "string",
+            "description" : "The primary phone number of this user. See [Phone Number](/api-reference/ticketing/users/users/#phone-number) in the Users API"
+          },
+          "photo" : {
+            "type" : "object",
+            "description" : "The user's profile picture represented as an [Attachment](/api-reference/ticketing/tickets/ticket-attachments/) object",
+            "additionalProperties" : true
+          },
+          "role" : {
+            "type" : "string",
+            "description" : "The role of the user. Possible values: `\"end-user\"`, `\"agent\"`, `\"admin\"`"
+          },
+          "shared_phone_number" : {
+            "type" : "boolean",
+            "description" : "Whether the `phone` number is shared or not. See [Phone Number](/api-reference/ticketing/users/users/#phone-number) in the Users API"
+          },
+          "time_zone" : {
+            "type" : "string",
+            "description" : "The time-zone of this user"
+          },
+          "updated_at" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "The time of the last update of the user",
+            "readOnly" : true
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "The API url of this user",
+            "readOnly" : true
+          },
+          "verified" : {
+            "type" : "boolean",
+            "description" : "Any of the user's identities is verified. See [User Identities](/api-reference/ticketing/users/user_identities)"
+          }
+        },
+        "required" : [
+          "name"
+        ]
+      },
+      "UserIdentityInput" : {
+        "type" : "object",
+        "properties" : {
+          "auto_ownership" : {
+            "type" : "boolean",
+            "description" : "When true, creates the email identity as \"owned\", or as \"shared\" if another user owns the address. See [Shared email](/api-reference/ticketing/users/user_identities/#shared-email).",
+            "writeOnly" : true
+          },
+          "ownership" : {
+            "type" : "string",
+            "description" : "Sets the email identity to \"owned\" or \"shared\". Defaults to \"owned\". See [Shared email](/api-reference/ticketing/users/user_identities/#shared-email).",
+            "enum" : [
+              "owned",
+              "shared"
+            ],
+            "writeOnly" : true
+          },
+          "primary" : {
+            "type" : "boolean",
+            "description" : "If the identity is the primary identity. Writable only when creating, not when updating."
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [
+              "email",
+              "twitter",
+              "facebook",
+              "google",
+              "phone_number",
+              "agent_forwarding",
+              "any_channel",
+              "foreign",
+              "sdk",
+              "messaging"
+            ]
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "verification_method" : {
+            "type" : "string",
+            "description" : "Indicates the state of user identity verification.",
+            "enum" : [
+              "none",
+              "low",
+              "sso",
+              "embed",
+              "full"
+            ]
+          },
+          "verified" : {
+            "type" : "boolean",
+            "description" : "If the identity has been verified. Deprecated. Use `verification_method` as a more accurate representation of a user's state of verification.",
+            "deprecated" : true
+          }
+        },
+        "required" : [
+          "type",
+          "value"
+        ]
+      },
+      "UserInput" : {
+        "anyOf" : [
+          {
+            "$ref" : "#/components/schemas/UserCreateInput"
+          },
+          {
+            "$ref" : "#/components/schemas/UserMergeInput"
+          }
+        ],
+        "additionalProperties" : true
+      },
+      "UserMergeInput" : {
+        "type" : "object",
+        "description" : "Variant for create_or_update when identifying an existing user by id,\nemail, or external_id. No fields are strictly required since the caller\nmay use any of these identifiers.\n",
+        "properties" : {
+          "active_brand_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "nullable" : true
+          },
+          "agent_brand_ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "alias" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "custom_role_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "nullable" : true
+          },
+          "default_group_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "nullable" : true
+          },
+          "details" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "external_id" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "group_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "nullable" : true
+          },
+          "group_ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The user's id"
+          },
+          "identities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UserIdentityInput"
+            }
+          },
+          "language" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "locale" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "locale_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "nullable" : true
+          },
+          "moderator" : {
+            "type" : "boolean",
+            "nullable" : true
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "notes" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "only_private_comments" : {
+            "type" : "boolean",
+            "nullable" : true
+          },
+          "organization" : {
+            "type" : "object",
+            "properties" : {
+              "name" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "name"
+            ]
+          },
+          "organization_id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "nullable" : true
+          },
+          "organization_ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "nullable" : true
+          },
+          "organization_name" : {
+            "type" : "string",
+            "deprecated" : true,
+            "nullable" : true
+          },
+          "password" : {
+            "type" : "string",
+            "description" : "The user's password"
+          },
+          "phone" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "remote_photo_url" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "shared_phone_number" : {
+            "type" : "boolean",
+            "nullable" : true
+          },
+          "signature" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "skip_verify_email" : {
+            "type" : "boolean",
+            "nullable" : true
+          },
+          "suspended" : {
+            "type" : "boolean",
+            "nullable" : true
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "nullable" : true
+          },
+          "ticket_restriction" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "time_zone" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "user_fields" : {
+            "type" : "object",
+            "description" : "Values of custom fields in the user's profile",
+            "additionalProperties" : true,
+            "nullable" : true
+          },
+          "verified" : {
+            "type" : "boolean",
+            "nullable" : true
+          }
+        }
+      },
+      "UserObject" : {
+        "anyOf" : [
+          {
+            "$ref" : "#/components/schemas/UserForAdmin"
+          },
+          {
+            "$ref" : "#/components/schemas/UserForEndUser"
+          }
+        ],
+        "additionalProperties" : true
+      },
+      "UserRequest" : {
+        "type" : "object",
+        "properties" : {
+          "user" : {
+            "$ref" : "#/components/schemas/UserInput"
+          }
+        },
+        "required" : [
+          "user"
+        ]
+      },
+      "UserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "user" : {
+            "$ref" : "#/components/schemas/UserObject"
+          }
+        }
+      },
+      "UsersResponse" : {
+        "type" : "object",
+        "properties" : {
+          "users" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UserObject"
+            }
+          }
+        }
+      },
+      "ViaObject" : {
+        "type" : "object",
+        "description" : "An object explaining how the ticket was created. See the [Via object reference](/documentation/ticketing/reference-guides/via-object-reference)\n",
+        "properties" : {
+          "channel" : {
+            "description" : "This tells you how the ticket or event was created. Examples: \"web\", \"mobile\", \"rule\", \"system\".\nMay be a string name or an integer channel ID.\n",
+            "oneOf" : [
+              {
+                "type" : "string"
+              },
+              {
+                "type" : "integer"
+              }
+            ]
+          },
+          "source" : {
+            "type" : "object",
+            "description" : "For some channels a source object gives more information about how or why the ticket or event was created\n",
+            "properties" : {
+              "from" : {
+                "type" : "object",
+                "properties" : {
+                  "address" : {
+                    "type" : "string",
+                    "nullable" : true
+                  },
+                  "id" : {
+                    "type" : "integer",
+                    "format" : "int64",
+                    "nullable" : true
+                  },
+                  "name" : {
+                    "type" : "string",
+                    "nullable" : true
+                  },
+                  "title" : {
+                    "type" : "string",
+                    "nullable" : true
+                  }
+                }
+              },
+              "rel" : {
+                "type" : "string",
+                "nullable" : true
+              },
+              "to" : {
+                "type" : "object",
+                "properties" : {
+                  "address" : {
+                    "type" : "string"
+                  },
+                  "name" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "additionalProperties" : true
+          }
+        },
+        "example" : {
+          "channel" : "rule",
+          "source" : {
+            "from" : {
+              "id" : 22472716,
+              "title" : "Assign to first responder"
+            },
+            "rel" : "trigger",
+            "to" : { }
+          }
+        },
+        "readOnly" : true
+      }
+    },
+    "parameters" : {
+      "DualPaginationPage" : {
+        "name" : "page",
+        "in" : "query",
+        "description" : "Pagination parameter. Supports both traditional offset and cursor-based pagination:\n\n- Traditional: `?page=2` (integer page number)\n- Cursor: `?page[size]=50&page[after]=cursor` (deepObject with size, after, before)\n\nThese are mutually exclusive - use one format or the other, not both.\n",
+        "style" : "deepObject",
+        "explode" : true,
+        "schema" : {
+          "oneOf" : [
+            {
+              "type" : "integer",
+              "description" : "Traditional offset pagination page number (non-negative integer)",
+              "example" : 1
+            },
+            {
+              "type" : "object",
+              "description" : "Cursor pagination parameters (JSON:API style)",
+              "properties" : {
+                "after" : {
+                  "type" : "string",
+                  "description" : "Cursor token for next page",
+                  "example" : "eyJvIjoiaWQiLCJ2IjoiYVFFPSJ9"
+                },
+                "before" : {
+                  "type" : "string",
+                  "description" : "Cursor token for previous page",
+                  "example" : "eyJvIjoiaWQiLCJ2IjoiYVFFPSJ9"
+                },
+                "size" : {
+                  "type" : "integer",
+                  "description" : "Number of records per page",
+                  "example" : 50,
+                  "minimum" : 1
+                }
+              }
+            }
+          ]
+        }
+      },
+      "IncludeSideloads" : {
+        "name" : "include",
+        "in" : "query",
+        "description" : "A comma-separated list of sideloads to include in the response.\n",
+        "schema" : {
+          "type" : "string"
+        }
+      },
+      "Page" : {
+        "name" : "page",
+        "in" : "query",
+        "description" : "Page number for offset-based pagination (non-negative integer).",
+        "schema" : {
+          "type" : "integer"
+        },
+        "example" : 1
+      },
+      "PerPage" : {
+        "name" : "per_page",
+        "in" : "query",
+        "description" : "Number of records to return per page.\n\nNote: Default and maximum values vary by endpoint. Check endpoint-specific\ndocumentation for limits.\n",
+        "schema" : {
+          "type" : "integer",
+          "minimum" : 1
+        },
+        "example" : 50
+      },
+      "SearchInclude" : {
+        "name" : "include",
+        "in" : "query",
+        "description" : "Sideloads to include in the response. Accepts a comma-separated list of values.\nThe available sideloads depend on the search result types.\n",
+        "schema" : {
+          "type" : "string"
+        },
+        "example" : "users,organizations"
+      },
+      "TicketId" : {
+        "name" : "ticket_id",
+        "in" : "path",
+        "description" : "The ID of the ticket",
+        "required" : true,
+        "schema" : {
+          "type" : "integer",
+          "format" : "int64"
+        },
+        "example" : 123456
+      },
+      "TicketsInclude" : {
+        "name" : "include",
+        "in" : "query",
+        "description" : "Sideloads to include in the response. Accepts a comma-separated list of values.\nSee [Sideloading](/documentation/api-basics/working-with-data/side_loading/#supported-endpoints).\n",
+        "schema" : {
+          "type" : "string"
+        },
+        "example" : "users,groups,organizations"
+      }
+    },
+    "examples" : {
+      "CreateOrUpdateOrganizationRequestExample" : {
+        "value" : {
+          "organization" : {
+            "id" : "123",
+            "name" : "My Organization"
+          }
+        }
+      },
+      "CreatedOrganizationResponseExample" : {
+        "value" : {
+          "organization" : {
+            "created_at" : "2020-09-30T01:50:12Z",
+            "details" : null,
+            "domain_names" : [ ],
+            "external_id" : null,
+            "group_id" : null,
+            "id" : 23409462,
+            "name" : "My Organization",
+            "notes" : null,
+            "organization_fields" : null,
+            "shared_comments" : false,
+            "shared_tickets" : false,
+            "tags" : [ ],
+            "updated_at" : "2020-09-30T01:50:12Z",
+            "url" : "https://example.zendesk.com/api/v2/organizations/23409462"
+          }
+        }
+      },
+      "SearchResponseExample" : {
+        "value" : {
+          "count" : 1234,
+          "facets" : null,
+          "next_page" : "https://foo.zendesk.com/api/v2/search?query=\"type:Group hello\"&sort_by=created_at&sort_order=desc&page=2",
+          "previous_page" : null,
+          "results" : [
+            {
+              "created_at" : "2009-05-13T00:07:08Z",
+              "id" : 211,
+              "name" : "Hello DJs",
+              "result_type" : "group",
+              "updated_at" : "2011-07-22T00:11:12Z",
+              "url" : "https://foo.zendesk.com/api/v2/groups/211"
+            },
+            {
+              "created_at" : "2009-08-26T00:07:08Z",
+              "id" : 122,
+              "name" : "Hello MCs",
+              "result_type" : "group",
+              "updated_at" : "2010-05-13T00:07:08Z",
+              "url" : "https://foo.zendesk.com/api/v2/groups/122"
+            }
+          ]
+        }
+      },
+      "TicketCommentsResponseExample" : {
+        "value" : {
+          "comments" : [
+            {
+              "attachments" : [
+                {
+                  "content_type" : "text/plain",
+                  "content_url" : "https://company.zendesk.com/attachments/crash.log",
+                  "file_name" : "crash.log",
+                  "id" : 498483,
+                  "size" : 2532,
+                  "thumbnails" : [ ]
+                }
+              ],
+              "audit_id" : 432567,
+              "author_id" : 123123,
+              "body" : "Thanks for your help!",
+              "created_at" : "2009-07-20T22:55:29Z",
+              "id" : 1274,
+              "metadata" : {
+                "system" : {
+                  "client" : "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_12_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/61.0.3163.100 Safari/537.36",
+                  "ip_address" : "1.1.1.1",
+                  "latitude" : -37.000000000001,
+                  "location" : "Melbourne, 07, Australia",
+                  "longitude" : 144.0000000000002
+                },
+                "via" : {
+                  "channel" : "web",
+                  "source" : {
+                    "from" : { },
+                    "rel" : "web_widget",
+                    "to" : { }
+                  }
+                }
+              },
+              "public" : true,
+              "type" : "Comment"
+            }
+          ]
+        }
+      },
+      "TicketCreateRequestExample" : {
+        "value" : {
+          "ticket" : {
+            "comment" : {
+              "body" : "The smoke is very colorful."
+            },
+            "priority" : "urgent",
+            "subject" : "My printer is on fire!"
+          }
+        }
+      },
+      "TicketResponseExample" : {
+        "value" : {
+          "ticket" : {
+            "assignee_id" : 235323,
+            "collaborator_ids" : [
+              35334,
+              234
+            ],
+            "created_at" : "2009-07-20T22:55:29Z",
+            "custom_fields" : [
+              {
+                "id" : 27642,
+                "value" : "745"
+              },
+              {
+                "id" : 27648,
+                "value" : "yes"
+              }
+            ],
+            "custom_status_id" : 123,
+            "description" : "The fire is very colorful.",
+            "due_at" : null,
+            "external_id" : "ahg35h3jh",
+            "follower_ids" : [
+              35334,
+              234
+            ],
+            "from_messaging_channel" : false,
+            "generated_timestamp" : 1304553600,
+            "group_id" : 98738,
+            "has_incidents" : false,
+            "id" : 35436,
+            "organization_id" : 509974,
+            "priority" : "high",
+            "problem_id" : 9873764,
+            "raw_subject" : "{{dc.printer_on_fire}}",
+            "recipient" : "support@company.com",
+            "requester_id" : 20978392,
+            "satisfaction_rating" : {
+              "comment" : "Great support!",
+              "id" : 1234,
+              "score" : "good"
+            },
+            "sharing_agreement_ids" : [
+              84432
+            ],
+            "status" : "open",
+            "subject" : "Help, my printer is on fire!",
+            "submitter_id" : 76872,
+            "tags" : [
+              "enterprise",
+              "other_tag"
+            ],
+            "type" : "incident",
+            "updated_at" : "2011-05-05T10:38:52Z",
+            "url" : "https://company.zendesk.com/api/v2/tickets/35436",
+            "via" : {
+              "channel" : "web"
+            }
+          }
+        }
+      },
+      "TicketUpdateRequestExample" : {
+        "value" : {
+          "ticket" : {
+            "comment" : {
+              "body" : "Thanks for choosing Acme Jet Motors.",
+              "public" : true
+            },
+            "custom_status_id" : 321,
+            "status" : "solved"
+          }
+        }
+      },
+      "TicketUpdateResponseExample" : {
+        "value" : {
+          "audit" : {
+            "events" : [
+              {
+                "field_name" : "subject",
+                "id" : 206091192546,
+                "type" : "Create",
+                "value" : "My printer is on fire!"
+              },
+              {
+                "body" : "The smoke is very colorful.",
+                "id" : 206091192547,
+                "type" : "Comment"
+              },
+              {
+                "field_name" : "status",
+                "id" : 206091192548,
+                "type" : "Create",
+                "value" : "open"
+              },
+              {
+                "field_name" : "custom_status_id",
+                "id" : 206091192549,
+                "type" : "Create",
+                "value" : 123
+              }
+            ]
+          },
+          "ticket" : {
+            "custom_status_id" : 123,
+            "id" : 35436,
+            "requester_id" : 123453,
+            "status" : "open",
+            "subject" : "My printer is on fire!"
+          }
+        }
+      },
+      "UserRequestExample" : {
+        "value" : {
+          "user" : {
+            "agent_brand_ids" : [
+              8119246973690,
+              8119246973691,
+              8119246973692
+            ],
+            "custom_role_id" : 123456,
+            "email" : "roge@example.org",
+            "identities" : [
+              {
+                "type" : "email",
+                "value" : "test@user.com"
+              },
+              {
+                "type" : "twitter",
+                "value" : "tester84"
+              }
+            ],
+            "name" : "Roger Wilco",
+            "organization" : {
+              "name" : "VIP Customers"
+            },
+            "role" : "agent"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "basicAuth" : {
+        "type" : "http",
+        "scheme" : "basic"
+      },
+      "oauth2" : {
+        "type" : "oauth2",
+        "description" : "Zendesk OAuth 2.0 access tokens. When an operation lists multiple\nscopes, a token needs only one of the scopes to authorize the request.\nThis behavior differs from the OpenAPI specification, in which all\nscopes listed for a security scheme are required.\n",
+        "flows" : {
+          "authorizationCode" : {
+            "authorizationUrl" : "/oauth/authorizations/new",
+            "tokenUrl" : "/oauth/tokens",
+            "refreshUrl" : "/oauth/tokens",
+            "scopes" : {
+              "account_settings:read" : "View account settings. Includes account configuration, ticket and user fields, and workspaces.",
+              "account_settings:write" : "Create, edit, and delete account settings. Includes account configuration, ticket and user fields, and workspaces.",
+              "accounts:read" : "Accounts read scope.",
+              "accounts:write" : "Accounts write scope.",
+              "ai_agents:chat" : "Ai agents chat scope.",
+              "ai_agents:list" : "Ai agents list scope.",
+              "ai_agents:search" : "Ai agents search scope.",
+              "any_channel:write" : "Push messages from an external channel into Zendesk. Includes creating tickets, comments, and users from an integrated channel. Write only.",
+              "apps:read" : "View installed apps and their settings. Includes a list of installed apps and each app's settings.",
+              "apps:write" : "Install, configure, and remove apps. Includes installing and uninstalling apps, changing settings, and uploading custom app packages.",
+              "auditlogs:read" : "View audit logs, which provide an account-wide record of who changed what and when.",
+              "automations:read" : "View automations and their details.",
+              "automations:write" : "Create, edit, and delete automations.",
+              "brands:read" : "View brands and their agent assignments.",
+              "brands:write" : "Create, edit, and delete brands and their agent assignments.",
+              "custom_objects:read" : "View custom objects. Includes custom object definitions and record attachments.",
+              "custom_objects:write" : "Create, edit, and delete custom objects. Includes definitions and record attachments.",
+              "deletion_schedules:read" : "View deletion schedules. Includes data retention policies that automatically delete tickets, users, and other data.",
+              "deletion_schedules:write" : "Delete deletion schedules. Includes deleting data retention policies.",
+              "dynamic_content:read" : "View dynamic content items and language variants.",
+              "dynamic_content:write" : "Create, edit, and delete dynamic content items and language variants.",
+              "groups:read" : "View groups and their memberships.",
+              "groups:write" : "Create, edit, and delete groups and their memberships.",
+              "hc:read" : "View Help Center content. Includes articles, sections, categories, community posts and comments.",
+              "hc:write" : "Create, edit, and delete Help Center content. Includes articles, sections, categories, community posts and comments.",
+              "impersonate" : "Allows Zendesk Support admins to make requests on behalf of end users. See [Making API requests on behalf of end users](/documentation/ticketing/using-the-zendesk-api/making-api-requests-on-behalf-of-end-users/).",
+              "macros:read" : "View macros, their categories, and attachments.",
+              "macros:write" : "Create, edit, and delete macros and their attachments.",
+              "organizations:read" : "View organizations and their details. Includes memberships, subscriptions, and merge history.",
+              "organizations:write" : "Create, edit, and delete organizations and manage their memberships. Includes adding and removing users, managing subscriptions, and merging organizations.",
+              "qa:read" : "QA read scope.",
+              "qa:write" : "QA write scope.",
+              "read" : "Read all data. Gives access to GET endpoints, including permission to sideload related resources.",
+              "requests:read" : "View support requests and their comments.",
+              "requests:write" : "Submit and edit support requests. Includes creating new requests and adding comments to existing ones.",
+              "satisfaction_ratings:read" : "View satisfaction ratings, scores, and reasons.",
+              "satisfaction_ratings:write" : "Submit satisfaction ratings. Includes rating a ticket as good or bad with an optional reason.",
+              "security:read" : "View security and sign-in settings. Includes password policies, session timeouts, IP restrictions, and SSO configuration. Read only.",
+              "side_conversations:read" : "Side conversations read scope.",
+              "side_conversations:write" : "Side conversations write scope.",
+              "sla_policies:read" : "View SLA and group SLA policies.",
+              "sla_policies:write" : "Create, edit, delete, and reorder SLA and group SLA policies.",
+              "targets:read" : "View targets and their delivery failures.",
+              "targets:write" : "Create, edit, and delete targets.",
+              "themes:read" : "View Guide themes and their files.",
+              "themes:write" : "Create, edit, and delete Guide themes. Includes importing, updating, publishing, exporting, and deleting themes.",
+              "ticket_attachments:read" : "View files attached to tickets.",
+              "ticket_attachments:write" : "Upload, edit, and delete ticket attachments. Includes uploading files, updating and deleting attachments, and redacting them.",
+              "ticket_views:read" : "View ticket views and the tickets they return.",
+              "ticket_views:write" : "Create, edit, and delete ticket views.",
+              "tickets:read" : "View tickets. Includes ticket contents, comments and conversation history, tags, forms and fields, audits, events, and metrics.",
+              "tickets:write" : "Create, edit, and delete tickets. Includes adding comments, tags, merging tickets, marking spam, attachments, forms, and custom statuses.",
+              "triggers:read" : "View triggers, trigger categories, and their revision history.",
+              "triggers:write" : "Create, edit, delete, and reorder triggers and trigger categories.",
+              "users:read" : "View users. Includes identities, active sessions, group, organization, and brand memberships, roles, and settings.",
+              "users:write" : "Create, edit, and delete users and manage their access. Includes resetting passwords, ending sessions, adding identities, changing memberships, and managing custom roles.",
+              "web_widget:write" : "Edit Web Widget settings and configuration. Write only.",
+              "webhooks:read" : "View webhooks and their activity history.",
+              "webhooks:write" : "Create, edit, test, and delete webhooks.",
+              "write" : "Write all data. Gives access to POST, PUT, and DELETE endpoints.",
+              "zis:read" : "View private integrations. Includes configurations, connections, and inbound webhooks.",
+              "zis:write" : "Create, edit, and delete private integrations. Includes configurations, connections, and inbound webhooks."
+            }
+          }
+        }
+      }
+    }
+  }
+}

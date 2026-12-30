@@ -1,0 +1,74 @@
+{
+  "overlay": "1.0.0",
+  "info": {
+    "title": "Camunda additions to the Zendesk Support API spec",
+    "version": "1.0.0"
+  },
+  "actions": [
+    {
+      "target": "$.paths['/api/v2/tickets'].post",
+      "description": "The operation IDs become template property IDs, so this and the following actions give them the form of the other connectors.",
+      "update": { "operationId": "create-ticket" }
+    },
+    {
+      "target": "$.paths['/api/v2/tickets/{ticket_id}'].get",
+      "update": { "operationId": "get-ticket" }
+    },
+    {
+      "target": "$.paths['/api/v2/tickets/{ticket_id}'].put",
+      "update": { "operationId": "update-ticket" }
+    },
+    {
+      "target": "$.paths['/api/v2/tickets/{ticket_id}/comments'].get",
+      "update": { "operationId": "list-ticket-comments" }
+    },
+    {
+      "target": "$.paths['/api/v2/search'].get",
+      "update": { "operationId": "search" }
+    },
+    {
+      "target": "$.paths['/api/v2/users/create_or_update'].post",
+      "update": { "operationId": "create-or-update-user" }
+    },
+    {
+      "target": "$.paths['/api/v2/users/search'].get",
+      "update": { "operationId": "search-users" }
+    },
+    {
+      "target": "$.paths['/api/v2/organizations/create_or_update'].post",
+      "update": { "operationId": "create-or-update-organization" }
+    },
+    {
+      "target": "$.paths[*][*].security",
+      "description": "Each operation only declares OAuth's authorization code flow, which the runtime cannot use, and the OpenAPI generator skips operations with it. The credential type of the template offers OAuth client credentials and API tokens instead.",
+      "remove": true
+    },
+    {
+      "target": "$.paths['/api/v2/tickets'].post.parameters",
+      "description": "Zendesk documents the header outside the spec: https://developer.zendesk.com/api-reference/ticketing/introduction/#idempotency",
+      "update": [
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "description": "Key that makes a repeated request return the ticket of the first one, for two hours",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    {
+      "target": "$.paths['/api/v2/search'].get.parameters",
+      "description": "The spec describes the offset pagination of the search only in the text of the operation.",
+      "update": [
+        {
+          "$ref": "#/components/parameters/Page"
+        },
+        {
+          "$ref": "#/components/parameters/PerPage"
+        }
+      ]
+    }
+  ]
+}
