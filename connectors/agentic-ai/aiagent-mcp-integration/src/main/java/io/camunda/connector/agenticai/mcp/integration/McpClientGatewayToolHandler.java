@@ -14,6 +14,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.StoredStateUpgrade;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
@@ -32,6 +33,7 @@ import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -42,7 +44,8 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
   private static final Logger LOGGER = LoggerFactory.getLogger(McpClientGatewayToolHandler.class);
 
   public static final String GATEWAY_TYPE = McpClientConstants.GATEWAY_TYPE;
-  public static final String PROPERTY_MCP_CLIENTS = "mcpClients";
+  private static final String ELEMENT_IDS = "elementIds";
+  private static final String STORED_CLIENTS_KEY = "mcpClients";
   public static final String MCP_TOOLS_DISCOVERY_PREFIX = MCP_PREFIX + "toolsList_";
 
   private static final String ERROR_CODE_MCP_GATEWAY_INVALID_TOOL_DEFINITIONS =
@@ -74,15 +77,10 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
 
     // nothing to discover
     if (mcpGatewayToolDefinitions.isEmpty()) {
-      return new GatewayToolDiscoveryInitiationResult(agentContext, List.of());
+      return new GatewayToolDiscoveryInitiationResult(null, List.of());
     }
 
     validateMcpToolDefinitions(mcpGatewayToolDefinitions);
-
-    final var updatedAgentContext =
-        agentContext.withProperty(
-            PROPERTY_MCP_CLIENTS,
-            mcpGatewayToolDefinitions.stream().map(GatewayToolDefinition::name).toList());
 
     final var listToolsOperation =
         mcpClientOperationAsMap(McpClientOperationDefinitions.listTools());
@@ -95,7 +93,19 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
                     listToolsOperation))
             .toList();
 
-    return new GatewayToolDiscoveryInitiationResult(updatedAgentContext, discoveryToolCalls);
+    final var state =
+        Map.<String, Object>of(
+            ELEMENT_IDS,
+            mcpGatewayToolDefinitions.stream().map(GatewayToolDefinition::name).toList());
+    return new GatewayToolDiscoveryInitiationResult(state, discoveryToolCalls);
+  }
+
+  /** Agents started before 8.11 stored the ids of the client elements under {@code mcpClients}. */
+  @Override
+  public Optional<StoredStateUpgrade> upgradeStoredState(AgentContext agentContext) {
+    return Optional.ofNullable(agentContext.properties().get(STORED_CLIENTS_KEY))
+        .map(elementIds ->
+            new StoredStateUpgrade(Map.of(ELEMENT_IDS, elementIds), Set.of(STORED_CLIENTS_KEY)));
   }
 
   private void validateMcpToolDefinitions(List<GatewayToolDefinition> mcpGatewayToolDefinitions) {
@@ -263,7 +273,9 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
 
   @SuppressWarnings("unchecked")
   private List<String> getMcpClientIds(AgentContext agentContext) {
-    return (List<String>) agentContext.properties().getOrDefault(PROPERTY_MCP_CLIENTS, List.of());
+    final var state =
+        (Map<String, Object>) agentContext.properties().getOrDefault(type(), Map.of());
+    return (List<String>) state.getOrDefault(ELEMENT_IDS, List.of());
   }
 
   private ToolCallResult toolCallResultFromMcpToolCall(ToolCallResult toolCallResult) {

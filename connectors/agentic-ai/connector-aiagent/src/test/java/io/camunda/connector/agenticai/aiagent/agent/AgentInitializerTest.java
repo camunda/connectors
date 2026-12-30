@@ -28,7 +28,6 @@ import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.De
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.DiscoverTools;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.ReadyToConverse;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceClient;
-import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryResult;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
@@ -42,6 +41,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolDiscovery;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolOwnerNotFoundException;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
@@ -106,9 +106,15 @@ class AgentInitializerTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
   }
 
-  /** The tests of the upgrade itself are in {@link StoredToolDefinitionsUpgrade}. */
+  /**
+   * The tests of the upgrades themselves are in {@link StoredToolDefinitionsUpgrade} and {@link
+   * StoredHandlerStatesUpgrade}.
+   */
   @BeforeEach
-  void stubTheUpgradeOfStoredToolDefinitionsAsIdentity() {
+  void stubTheUpgradesOfTheStoredStateAsIdentity() {
+    lenient()
+        .when(gatewayToolHandlers.withUpgradedHandlerStates(any()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
     lenient()
         .when(gatewayToolHandlers.withMissingGatewayMetadata(any(), any(), anyBoolean()))
         .thenAnswer(invocation -> invocation.getArgument(0));
@@ -155,7 +161,7 @@ class AgentInitializerTest {
               });
 
       verifyNoInteractions(toolsResolver);
-      verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry();
+      verifyOnlyTheUpgradesOfTheStoredStateReachedTheRegistry();
     }
 
     @Test
@@ -265,7 +271,7 @@ class AgentInitializerTest {
               });
 
       verifyNoInteractions(toolsResolver);
-      verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry();
+      verifyOnlyTheUpgradesOfTheStoredStateReachedTheRegistry();
     }
   }
 
@@ -300,7 +306,7 @@ class AgentInitializerTest {
                 assertThat(res.toolCallResults()).isEmpty();
               });
 
-      verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry();
+      verifyOnlyTheUpgradesOfTheStoredStateReachedTheRegistry();
     }
 
     @ParameterizedTest
@@ -325,7 +331,7 @@ class AgentInitializerTest {
                 assertThat(res.toolCallResults()).isEmpty();
               });
 
-      verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry();
+      verifyOnlyTheUpgradesOfTheStoredStateReachedTheRegistry();
     }
 
     @ParameterizedTest
@@ -338,9 +344,9 @@ class AgentInitializerTest {
       when(gatewayToolHandlers.initiateToolDiscovery(
               any(AgentContext.class), eq(GATEWAY_TOOL_DEFINITIONS)))
           .thenAnswer(args ->
-              new GatewayToolDiscoveryInitiationResult(
+              new GatewayToolDiscovery(
                   args.getArgument(0, AgentContext.class)
-                      .withProperty("mcpClients", List.of("AnMcpClient")),
+                      .withProperty("mcpClient", Map.of("elementIds", List.of("AnMcpClient"))),
                   toolDiscoveryToolCalls));
 
       final var result = agentInitializer.initializeAgent(executionContext);
@@ -355,7 +361,8 @@ class AgentInitializerTest {
                         AGENT_CONTEXT
                             .withState(AgentState.READY)
                             .withToolDefinitions(TOOL_DEFINITIONS)
-                            .withProperty("mcpClients", List.of("AnMcpClient")));
+                            .withProperty(
+                                "mcpClient", Map.of("elementIds", List.of("AnMcpClient"))));
                 assertThat(res.toolCallResults()).isEmpty();
               });
     }
@@ -376,9 +383,9 @@ class AgentInitializerTest {
       when(gatewayToolHandlers.initiateToolDiscovery(
               any(AgentContext.class), eq(GATEWAY_TOOL_DEFINITIONS)))
           .thenAnswer(args ->
-              new GatewayToolDiscoveryInitiationResult(
+              new GatewayToolDiscovery(
                   args.getArgument(0, AgentContext.class)
-                      .withProperty("mcpClients", List.of("AnMcpClient")),
+                      .withProperty("mcpClient", Map.of("elementIds", List.of("AnMcpClient"))),
                   toolDiscoveryToolCalls));
 
       final var result = agentInitializer.initializeAgent(executionContext);
@@ -393,7 +400,8 @@ class AgentInitializerTest {
                         AGENT_CONTEXT
                             .withState(AgentState.TOOL_DISCOVERY)
                             .withToolDefinitions(TOOL_DEFINITIONS)
-                            .withProperty("mcpClients", List.of("AnMcpClient")));
+                            .withProperty(
+                                "mcpClient", Map.of("elementIds", List.of("AnMcpClient"))));
                 assertThat(res.toolDiscoveryToolCalls())
                     .containsExactlyElementsOf(toolDiscoveryToolCalls);
               });
@@ -407,7 +415,7 @@ class AgentInitializerTest {
         AgentContext.empty()
             .withState(AgentState.TOOL_DISCOVERY)
             .withToolDefinitions(TOOL_DEFINITIONS)
-            .withProperty("mcpClients", List.of("AnMcpClient"));
+            .withProperty("mcpClient", Map.of("elementIds", List.of("AnMcpClient")));
 
     private static final List<ToolDefinition> RESOLVED_GATEWAY_TOOL_DEFINITIONS =
         List.of(
@@ -464,7 +472,7 @@ class AgentInitializerTest {
                         AGENT_CONTEXT
                             .withState(AgentState.READY)
                             .withToolDefinitions(expectedToolDefinitions)
-                            .withProperty("mcpClients", List.of("AnMcpClient"))
+                            .withProperty("mcpClient", Map.of("elementIds", List.of("AnMcpClient")))
                             .withProperty("discovered", true));
 
                 // filtered out by the gateway tool handler
@@ -507,7 +515,7 @@ class AgentInitializerTest {
                         AGENT_CONTEXT
                             .withState(AgentState.READY)
                             .withToolDefinitions(expectedToolDefinitions)
-                            .withProperty("mcpClients", List.of("AnMcpClient"))
+                            .withProperty("mcpClient", Map.of("elementIds", List.of("AnMcpClient")))
                             .withProperty("discovered", true));
 
                 assertThat(res.toolCallResults()).containsExactlyElementsOf(TOOL_CALL_RESULTS);
@@ -688,7 +696,7 @@ class AgentInitializerTest {
               });
 
       verifyNoInteractions(toolsResolver);
-      verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry();
+      verifyOnlyTheUpgradesOfTheStoredStateReachedTheRegistry();
     }
   }
 
@@ -840,6 +848,74 @@ class AgentInitializerTest {
       agentInitializer.initializeAgent(executionContext);
 
       verify(gatewayToolHandlers, never()).withMissingGatewayMetadata(any(), any(), anyBoolean());
+    }
+  }
+
+  @Nested
+  class StoredHandlerStatesUpgrade {
+
+    private final AgentMetadata metadata = new AgentMetadata(1L, 2L, null, null);
+    private final AgentContext storedContext =
+        AgentContext.empty()
+            .withState(AgentState.READY)
+            .withMetadata(metadata)
+            .withProperty("mcpClients", List.of("files"));
+    private final AgentContext upgradedContext =
+        AgentContext.empty()
+            .withState(AgentState.READY)
+            .withMetadata(metadata)
+            .withProperty("mcpClient", Map.of("elementIds", List.of("files")));
+
+    @Test
+    void upgradesTheStoredHandlerStatesBeforeTheStoredToolDefinitions() {
+      when(executionContext.initialAgentContext()).thenReturn(storedContext);
+      when(gatewayToolHandlers.withUpgradedHandlerStates(storedContext))
+          .thenReturn(upgradedContext);
+
+      final var result = agentInitializer.initializeAgent(executionContext);
+
+      assertThat(result)
+          .isInstanceOfSatisfying(
+              ReadyToConverse.class,
+              res -> assertThat(res.agentContext()).isEqualTo(upgradedContext));
+      final var inOrder = inOrder(gatewayToolHandlers);
+      inOrder.verify(gatewayToolHandlers).withUpgradedHandlerStates(storedContext);
+      inOrder
+          .verify(gatewayToolHandlers)
+          .withMissingGatewayMetadata(eq(upgradedContext.toolDefinitions()), any(), anyBoolean());
+    }
+
+    @Test
+    void completesTheToolDiscoveryOfAContextStoredWithTheFormerKeys() {
+      final var discoveringStoredContext = storedContext.withState(AgentState.TOOL_DISCOVERY);
+      final var discoveringUpgradedContext = upgradedContext.withState(AgentState.TOOL_DISCOVERY);
+      when(executionContext.initialAgentContext()).thenReturn(discoveringStoredContext);
+      when(gatewayToolHandlers.withUpgradedHandlerStates(discoveringStoredContext))
+          .thenReturn(discoveringUpgradedContext);
+      when(gatewayToolHandlers.allToolDiscoveryResultsPresent(
+              eq(discoveringUpgradedContext), any()))
+          .thenReturn(true);
+      when(gatewayToolHandlers.handleToolDiscoveryResults(eq(discoveringUpgradedContext), any()))
+          .thenReturn(new GatewayToolDiscoveryResult(discoveringUpgradedContext, List.of()));
+
+      final var result = agentInitializer.initializeAgent(executionContext);
+
+      assertThat(result)
+          .isInstanceOfSatisfying(
+              ReadyToConverse.class,
+              res ->
+                  assertThat(res.agentContext())
+                      .isEqualTo(discoveringUpgradedContext.withState(AgentState.READY)));
+    }
+
+    @Test
+    void doesNotUpgradeTheContextOfANewAgent() {
+      when(toolsResolver.loadAdHocToolsSchema(any(AgentExecutionContext.class)))
+          .thenReturn(new AdHocToolsSchemaResponse(List.of(), castToNonNull(null)));
+
+      agentInitializer.initializeAgent(executionContext);
+
+      verify(gatewayToolHandlers, never()).withUpgradedHandlerStates(any());
     }
   }
 
@@ -1001,7 +1077,8 @@ class AgentInitializerTest {
     }
   }
 
-  private void verifyOnlyTheUpgradeOfStoredToolDefinitionsReachedTheRegistry() {
+  private void verifyOnlyTheUpgradesOfTheStoredStateReachedTheRegistry() {
+    verify(gatewayToolHandlers).withUpgradedHandlerStates(any());
     verify(gatewayToolHandlers).withMissingGatewayMetadata(any(), any(), anyBoolean());
     verifyNoMoreInteractions(gatewayToolHandlers);
   }

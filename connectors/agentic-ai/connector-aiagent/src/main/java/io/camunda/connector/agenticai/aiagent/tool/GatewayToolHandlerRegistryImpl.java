@@ -10,6 +10,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpda
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.StoredStateUpgrade;
 import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallRejection;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
@@ -162,7 +163,7 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
   }
 
   @Override
-  public GatewayToolDiscoveryInitiationResult initiateToolDiscovery(
+  public GatewayToolDiscovery initiateToolDiscovery(
       final AgentContext agentContext, final List<GatewayToolDefinition> gatewayToolDefinitions) {
     var updatedAgentContext = agentContext;
 
@@ -172,13 +173,38 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
       GatewayToolDiscoveryInitiationResult handlerResult =
           gatewayToolHandler.initiateToolDiscovery(updatedAgentContext, gatewayToolDefinitions);
 
-      // update agent context with updated context from discovery (e.g. added properties)
-      updatedAgentContext = handlerResult.agentContext();
+      final var handlerState = handlerResult.state();
+      if (handlerState != null) {
+        updatedAgentContext =
+            updatedAgentContext.withProperty(gatewayToolHandler.type(), handlerState);
+      }
       toolDiscoveryToolCalls.addAll(handlerResult.toolDiscoveryToolCalls());
     }
 
-    return new GatewayToolDiscoveryInitiationResult(
-        updatedAgentContext, List.copyOf(toolDiscoveryToolCalls));
+    return new GatewayToolDiscovery(updatedAgentContext, List.copyOf(toolDiscoveryToolCalls));
+  }
+
+  @Override
+  public AgentContext withUpgradedHandlerStates(AgentContext agentContext) {
+    // ask every handler with the context as stored, then remove the replaced keys of all upgrades
+    // and only then write the states, so the keys of one upgrade never remove a state that another
+    // upgrade writes
+    final var upgrades = new LinkedHashMap<String, StoredStateUpgrade>();
+    handlers.forEach((type, handler) -> {
+      if (!agentContext.properties().containsKey(type)) {
+        handler.upgradeStoredState(agentContext).ifPresent(upgrade -> upgrades.put(type, upgrade));
+      }
+    });
+
+    final var upgradedProperties = new LinkedHashMap<>(agentContext.properties());
+    upgrades
+        .values()
+        .forEach(upgrade -> upgradedProperties.keySet().removeAll(upgrade.replacedKeys()));
+    upgrades.forEach((type, upgrade) -> upgradedProperties.put(type, upgrade.state()));
+
+    return upgradedProperties.equals(agentContext.properties())
+        ? agentContext
+        : agentContext.withProperties(upgradedProperties);
   }
 
   @Override

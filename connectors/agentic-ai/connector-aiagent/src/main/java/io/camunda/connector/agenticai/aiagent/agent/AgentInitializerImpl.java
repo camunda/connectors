@@ -10,7 +10,6 @@ import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.De
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.DiscoverTools;
 import io.camunda.connector.agenticai.aiagent.agent.AgentInitializationResult.ReadyToConverse;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceClient;
-import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
@@ -20,6 +19,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.AdHocToolElement;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolDiscovery;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.api.outbound.JobContext;
 import java.util.List;
@@ -76,9 +76,10 @@ public class AgentInitializerImpl implements AgentInitializer {
   }
 
   /**
-   * Gives the stored tool definitions of an agent started before 8.11 their gateway metadata. It
-   * runs on every job before anything else reads the tool definitions, and changes nothing for an
-   * agent context that has no such definition.
+   * Moves the state that a gateway tool handler stored under other keys to the entry under its
+   * type, then gives the stored tool definitions of an agent started before 8.11 their gateway
+   * metadata. It runs on every job before anything else reads the agent context, and changes
+   * nothing for an agent context that needs neither.
    *
    * <p>It is not a step of the schema migration of the stored state ({@code
    * AgentContextSchemaMigration}): that migration changes the shape of the stored JSON while it is
@@ -87,19 +88,20 @@ public class AgentInitializerImpl implements AgentInitializer {
    */
   private AgentContext upgradeStoredAgentContext(
       AgentExecutionContext executionContext, AgentContext storedAgentContext) {
+    final var agentContext = gatewayToolHandlers.withUpgradedHandlerStates(storedAgentContext);
     final var processToolElementIds =
         executionContext.toolElements().stream()
             .map(AdHocToolElement::elementId)
             .collect(Collectors.toSet());
-    final var storedToolDefinitions = storedAgentContext.toolDefinitions();
+    final var storedToolDefinitions = agentContext.toolDefinitions();
     final var toolDefinitions =
         gatewayToolHandlers.withMissingGatewayMetadata(
             storedToolDefinitions,
             processToolElementIds,
             isProcessDefinitionChanged(executionContext, storedAgentContext));
     return toolDefinitions.equals(storedToolDefinitions)
-        ? storedAgentContext
-        : storedAgentContext.withToolDefinitions(toolDefinitions);
+        ? agentContext
+        : agentContext.withToolDefinitions(toolDefinitions);
   }
 
   /**
@@ -199,7 +201,7 @@ public class AgentInitializerImpl implements AgentInitializer {
       AgentContext agentContext,
       List<ToolCallResult> initialToolCallResults,
       List<GatewayToolDefinition> gatewayToolDefinitions) {
-    GatewayToolDiscoveryInitiationResult initiationResult =
+    GatewayToolDiscovery initiationResult =
         gatewayToolHandlers.initiateToolDiscovery(agentContext, gatewayToolDefinitions);
     agentContext = initiationResult.agentContext();
 

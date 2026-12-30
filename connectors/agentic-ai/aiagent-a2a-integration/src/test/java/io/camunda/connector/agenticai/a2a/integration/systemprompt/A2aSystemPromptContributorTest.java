@@ -6,7 +6,6 @@
  */
 package io.camunda.connector.agenticai.a2a.integration.systemprompt;
 
-import static io.camunda.connector.agenticai.a2a.client.common.A2aConstants.PROPERTY_A2A_CLIENTS;
 import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,7 +31,8 @@ class A2aSystemPromptContributorTest {
   @Test
   void shouldContributeWhenA2aToolsPresent() {
     A2aSystemPromptContributor contributor = newA2aSystemPromptContributor();
-    var agentContext = contextWithProperties(Map.of(PROPERTY_A2A_CLIENTS, List.of("RemoteAgent")));
+    var agentContext =
+        contextWithProperties(Map.of("a2aClient", Map.of("elementIds", List.of("RemoteAgent"))));
 
     String result = contributor.contribute(castToNonNull(null), agentContext);
 
@@ -55,8 +55,10 @@ class A2aSystemPromptContributorTest {
     return Stream.of(
         Arguments.of(Map.of()),
         Arguments.of(Map.of("someOtherProperty", "someValue")),
-        Arguments.of(Map.of(PROPERTY_A2A_CLIENTS, List.of())),
-        Arguments.of(Map.of(PROPERTY_A2A_CLIENTS, "NotAListButAString")));
+        Arguments.of(Map.of("a2aClient", Map.of("elementIds", List.of()))),
+        Arguments.of(Map.of("a2aClient", Map.of("elementIds", "NotAListButAString"))),
+        Arguments.of(Map.of("a2aClient", "NotAMap")),
+        Arguments.of(Map.of("a2aClients", List.of("RemoteAgent"))));
   }
 
   @Test

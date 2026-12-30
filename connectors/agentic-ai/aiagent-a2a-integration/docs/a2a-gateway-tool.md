@@ -54,7 +54,8 @@ Simpler than MCP because there's only one "tool" per A2A element (the agent itse
 1. Agent enters INITIALIZING state
 2. AdHocToolsSchemaResolver identifies A2A Client element via gateway type extension
 3. A2aGatewayToolHandler.initiateToolDiscovery():
-   - Stores A2A client element IDs in agentContext.properties.a2aClients
+   - Returns the A2A client element IDs as its state, which the agent stores in
+     agentContext.properties.a2aClient.elementIds
    - Creates tool call: id="A2A_fetchAgentCard_<elementId>", name="<elementId>",
      args={operation: "fetchAgentCard"}
 4. Agent completes job with activateElement("<elementId>")
@@ -122,7 +123,7 @@ All A2A tools share `a2a/tool-input-schema.json`:
 `A2aSystemPromptContributor` implements `SystemPromptContributor` (order = 100) and automatically injects A2A protocol
 instructions when A2A tools are detected.
 
-**Activation condition**: `agentContext.properties["a2aClients"]` is a non-empty list (i.e., A2A discovery completed).
+**Activation condition**: `agentContext.properties["a2aClient"]["elementIds"]` is a non-empty list (i.e., A2A discovery completed).
 
 **Content**: Loaded from `classpath:a2a/a2a-system-prompt.md`, covering:
 - How to interpret `kind: "message"` vs `kind: "task"` responses

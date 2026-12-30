@@ -19,6 +19,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.StoredStateUpgrade;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -42,6 +44,10 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
   private static final Logger LOGGER = LoggerFactory.getLogger(A2aGatewayToolHandler.class);
 
   public static final String A2A_PREFIX = "A2A_";
+
+  /** The key of the A2A state entry that holds the ids of the client elements. */
+  public static final String STATE_ELEMENT_IDS = "elementIds";
+
   private static final String A2A_TOOLS_DISCOVERY_PREFIX = A2A_PREFIX + "fetchAgentCard_";
   private static final String TOOL_INPUT_JSON_SCHEMA_RESOURCE = "a2a/tool-input-schema.json";
 
@@ -73,13 +79,8 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
 
     // nothing to discover
     if (a2aGatewayToolDefinitions.isEmpty()) {
-      return new GatewayToolDiscoveryInitiationResult(agentContext, List.of());
+      return new GatewayToolDiscoveryInitiationResult(null, List.of());
     }
-
-    final var updatedAgentContext =
-        agentContext.withProperty(
-            PROPERTY_A2A_CLIENTS,
-            a2aGatewayToolDefinitions.stream().map(GatewayToolDefinition::name).toList());
 
     Map<String, Object> fetchAgentCardOperation =
         Map.of("operation", FetchAgentCardOperationConfiguration.FETCH_AGENT_CARD_ID);
@@ -92,7 +93,20 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
                     fetchAgentCardOperation))
             .toList();
 
-    return new GatewayToolDiscoveryInitiationResult(updatedAgentContext, discoveryToolCalls);
+    final var state =
+        Map.<String, Object>of(
+            STATE_ELEMENT_IDS,
+            a2aGatewayToolDefinitions.stream().map(GatewayToolDefinition::name).toList());
+    return new GatewayToolDiscoveryInitiationResult(state, discoveryToolCalls);
+  }
+
+  /** Agents started before 8.11 stored the ids of the client elements under {@code a2aClients}. */
+  @Override
+  public Optional<StoredStateUpgrade> upgradeStoredState(AgentContext agentContext) {
+    return Optional.ofNullable(agentContext.properties().get(PROPERTY_A2A_CLIENTS))
+        .map(elementIds ->
+            new StoredStateUpgrade(
+                Map.of(STATE_ELEMENT_IDS, elementIds), Set.of(PROPERTY_A2A_CLIENTS)));
   }
 
   @Override
@@ -229,7 +243,9 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
 
   @SuppressWarnings("unchecked")
   private List<String> getA2aClientIds(AgentContext agentContext) {
-    return (List<String>) agentContext.properties().getOrDefault(PROPERTY_A2A_CLIENTS, List.of());
+    final var state =
+        (Map<String, Object>) agentContext.properties().getOrDefault(type(), Map.of());
+    return (List<String>) state.getOrDefault(STATE_ELEMENT_IDS, List.of());
   }
 
   private ToolCallResult toolCallResultFromA2aSendMessage(ToolCallResult toolCallResult) {

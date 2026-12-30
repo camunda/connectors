@@ -72,10 +72,23 @@ extensionProperties = {
   handler does and the job runs on the stored process definition. On a job of another process definition (a process
   instance migration), a definition that no handler claims stays as it is, and the migration check reports the missing
   tool. A context without such definitions calls no handler.
+- State: the state of a handler is the entry `properties[type()]` of `AgentContext#properties`, a map, and only the
+  agent writes it, from values that the handler returns. Every returned value is the whole new entry, and the agent
+  replaces the entry with it ([Agent Context Properties](#agent-context-properties)).
 - Discovery: `GatewayToolHandler#initiateToolDiscovery` returns a `GatewayToolDiscoveryInitiationResult` with the
-  updated `AgentContext` and the discovery tool calls,
+  state of the handler, a map or null, and the discovery tool calls. A map, also an empty one, replaces the
+  entry, null keeps the entry as it is, and a handler cannot write another key.
+  `GatewayToolHandlerRegistry#initiateToolDiscovery` writes the state of each handler under its type.
   `GatewayToolHandler#allToolDiscoveryResultsPresent` and `GatewayToolHandler#handlesToolDiscoveryResult`
   match the results, and `GatewayToolHandler#handleToolDiscoveryResults` turns them into discovered tools.
+- Upgrade of stored state: `GatewayToolHandler#upgradeStoredState` returns no state by default. Agents started before
+  8.11 stored the state of the MCP and A2A handlers under other keys. On every job, right after the agent loads its
+  stored context and before anything reads it, `GatewayToolHandlerRegistry#withUpgradedHandlerStates` asks each
+  handler whose entry `properties[type()]` is missing. The handler returns a `StoredStateUpgrade`, the new state and the
+  keys that it replaces; the agent asks every handler with the context as stored, removes the keys of all upgrades
+  and then writes each state under its `type()`. A context whose handlers
+  all have their entry, or return nothing, stays unchanged. A custom handler implements the method only when agents
+  started with an earlier version of the handler use it. No lookup calls it.
 - Migration: `GatewayToolHandler#resolveUpdatedGatewayToolDefinitions` compares the gateway tool definitions
   with the ones stored on the agent context.
 - Turn admission: `GatewayToolHandler#admitTurnToolCalls` rejects calls of the tools of the handler for a reason that
@@ -92,9 +105,7 @@ extensionProperties = {
   entry; it changes nothing by default. The agent replaces the entry with the returned map and never merges it, so a
   handler that changes one field starts from its current entry (`agentContext.properties().get(type())`) and returns it
   with the change. A handler touches only this entry: the registry writes the value under that key and
-  nothing else. The keys `mcpClients` and `a2aClients` ([Agent Context Properties](#agent-context-properties)) hold the
-  discovery-time state of the MCP and A2A handlers, which this hook does not touch. The agent
-  asks when the process results of a turn are complete, or the missing ones are cancelled because an event interrupts
+  nothing else. The agent asks when the process results of a turn are complete, or the missing ones are cancelled because an event interrupts
   the turn, and only when at least one result belongs to the handler. The handler gets the results of its own tools,
   after `transformToolCallResults`, in the order of the tool calls, without cancelled results, without the results of
   rejected calls and without runtime tool results. The agent writes the new value together with the documents of the
@@ -183,14 +194,16 @@ This mapping happens in `transformToolCalls()` (LLM → process) and `transformT
 
 ### Agent Context Properties
 
-Gateway handlers store per-handler state in `AgentContext.properties`:
+Each gateway handler keeps its state in one entry of `AgentContext.properties`, under its `GatewayToolHandler#type`:
 
-- MCP: `properties.mcpClients = ["elementId1", "elementId2"]` — list of MCP client element IDs
-- A2A: `properties.a2aClients = ["elementId1", "elementId2"]` — list of A2A client element IDs
+- MCP: `properties.mcpClient = {"elementIds": ["elementId1", "elementId2"]}`, the MCP client element IDs
+- A2A: `properties.a2aClient = {"elementIds": ["elementId1", "elementId2"]}`, the A2A client element IDs
 
-These are used during discovery checking and tool call result transformation. They are discovery-time state of the MCP
-and A2A handlers, written when the discovery starts. The entry that the turn state hook (`GatewayToolHandler#updatedStateAfterTurn`)
-can set is a different one, `properties[type()]`, the key being the `type` of the handler ([Gateway Tool Handler Interface](#gateway-tool-handler-interface)).
+They are used during discovery checking and tool call result transformation, and written when the discovery starts. Agents
+started before 8.11 stored these ids under `properties.mcpClients` and `properties.a2aClients`; the
+[upgrade of stored state](#gateway-tool-handler-interface) moves them. A handler returns its state from
+`GatewayToolHandler#initiateToolDiscovery` and `GatewayToolHandler#updatedStateAfterTurn`, always as the whole new
+entry.
 
 ### Documents and Gateway Tools
 
