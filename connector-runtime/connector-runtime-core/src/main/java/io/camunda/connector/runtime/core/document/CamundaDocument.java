@@ -73,4 +73,37 @@ public class CamundaDocument implements Document {
   public String generateLink(DocumentLinkParameters parameters) {
     return documentStore.generateLink(reference, parameters);
   }
+<<<<<<< HEAD
+=======
+
+  public void delete() {
+    documentStore.deleteDocument(reference);
+  }
+
+  /**
+   * Identifies the document in logs and failure messages without reading its content or exposing
+   * its file name, which is user-provided.
+   */
+  @Override
+  public String toString() {
+    return "CamundaDocument{documentId="
+        + reference.getDocumentId()
+        + ", storeId="
+        + reference.getStoreId()
+        + ", contentType="
+        + (metadata == null ? null : mediaType(metadata.getContentType()))
+        + ", size="
+        + (metadata == null ? null : metadata.getSize())
+        + "}";
+  }
+
+  /** Drops parameters such as {@code name=...}, which can carry a file name. */
+  private static String mediaType(String contentType) {
+    if (contentType == null) {
+      return null;
+    }
+    final int parameters = contentType.indexOf(';');
+    return (parameters < 0 ? contentType : contentType.substring(0, parameters)).trim();
+  }
+>>>>>>> c71a7fb7 (fix(runtime): report why an intrinsic function failed (#11046))
 }
