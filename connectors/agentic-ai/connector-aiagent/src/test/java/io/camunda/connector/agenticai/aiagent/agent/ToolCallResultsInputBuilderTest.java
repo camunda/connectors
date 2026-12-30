@@ -36,6 +36,7 @@ import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.document.Document;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -156,6 +157,36 @@ class ToolCallResultsInputBuilderTest {
         answerOf(result("c1", "alpha", textContent("one"), DocumentContent.documentContent(first))),
         answerOf(result("c2", "beta", textContent("two"))),
         answerOf(result("c3", "gamma", objectContent(files))));
+  }
+
+  @Test
+  void aResultKeepsAPropertyWithANullValue() {
+    final var withNull =
+        result("c1", "alpha", textContent("one"))
+            .withProperties(Collections.singletonMap("extra", null));
+
+    final var input = build(WITH_DOCUMENTS, batchOf(answerOf(withNull)));
+
+    final var results = ((ToolCallResultMessage) input.messages().getFirst()).results();
+    assertThat(results).singleElement().isEqualTo(withNull);
+    assertThat(results.getFirst().properties()).containsEntry("extra", null);
+  }
+
+  @Test
+  void aResultThatAsksForDocumentContentKeepsAPropertyWithANullValue() {
+    final var withNull =
+        result("c1", "alpha", textContent("one"))
+            .withProperties(Collections.singletonMap("extra", null));
+
+    final var input =
+        build(
+            knowing(known),
+            batchOf(new Answer(withNull, List.of(ToolCallEffect.addDocumentContent(idOf(known))))));
+
+    final var results = ((ToolCallResultMessage) input.messages().getFirst()).results();
+    assertThat(results).hasSize(1);
+    assertThat(results.getFirst().content()).contains(contentMarker(known));
+    assertThat(results.getFirst().properties()).containsEntry("extra", null);
   }
 
   @Test

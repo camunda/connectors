@@ -476,6 +476,10 @@ property does not turn it off.
   stored such a value with 8.10 now reads it as a flag. To avoid it, drop the `toolCallError` key of the tool call
   results that the store holds from 8.10. See
   [ADR 026](adr/026-drop-tool-call-error-values-that-are-no-flag.md).
+- A tool call result keeps a top-level key with a `null` value in its `properties`, for example an optional key of the
+  output element of a tool, and the stores write it as `"key": null`. 8.10 failed the job on such a result, so state
+  written by 8.10 holds no such key. An 8.10 runtime without this support cannot read a result that has one. A custom
+  `ConversationStore` must keep the `null` entry. A `null` value of `toolCallError` is no entry (see above).
 - The conversation of an agent instance with the `documents` feature stores each document as a document marker, a plain
   JSON object `{"type":"camunda.agenticai.documentMarker","id":"doc_…"}` (with `"delivery":"content"` for a document
   whose content goes to the model) inside the object content of a message, at the place of the document, and an

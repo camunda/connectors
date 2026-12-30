@@ -129,6 +129,14 @@ its `toolCallError` on read (see the schema versions below). A custom `Conversat
 reads a stored value that reads as a flag as a flag. See [ADR 023](../../docs/adr/023-flag-failed-tool-call-results.md) and
 [ADR 026](../../docs/adr/026-drop-tool-call-error-values-that-are-no-flag.md).
 
+**Properties with a `null` value.** The top-level keys of a tool call result that no component holds are its `properties`
+(`Map<String, @Nullable Object>`). A value can be `null`, for example an optional key that the output element of a tool
+returns as `null`. The result keeps such an entry: it is part of `equals`, of the copies of the `With` methods and of the merge of
+`ToolCallResult#withMissingValuesFrom` (the entries of the result win over those of the input). The `properties` map is
+an unmodifiable copy and does not follow the map that was passed in. A `null` entry is written back as `"key": null` and read
+as an entry again, so the stores keep it. A `null` value of `toolCallError` is the exception: it is no entry, the result reads as
+not flagged, and the key is not kept. See [persisted data](../../docs/breaking-changes.md#persisted-data-8-11).
+
 The sealed `Content` model gained two additive members alongside the existing `TextContent` /
 `DocumentContent` / `ObjectContent`:
 - **`ReasoningContent`** — an opaque provider reasoning payload (`provider`, `payload`, `text`,

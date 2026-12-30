@@ -36,6 +36,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -393,8 +394,51 @@ class AgentContextSchemaMigrationTest {
       assertThat(storedResultWithToolCallError("\"schemaVersion\": 2,", "true").error()).isTrue();
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = {"\"schemaVersion\": 2,|true", "\"schemaVersion\": 1,|false", "''|false"})
+    void aStoredResultKeepsAKeyWithANullValueOfAnySchemaVersion(
+        String schemaVersion, boolean expectedError) throws Exception {
+      ToolCallResultContent result =
+          storedResult(schemaVersion, "\"toolCallError\": true, \"extra\": null");
+
+      assertThat(result.properties()).containsOnlyKeys("extra").containsEntry("extra", null);
+      assertThat(result.error()).isEqualTo(expectedError);
+    }
+
+    @Test
+    void aKeyWithANullValueSurvivesPersistingAndReadingTheContextAgain() throws Exception {
+      ToolCallResultContent result = storedResult("\"schemaVersion\": 2,", "\"extra\": null");
+      var message = ToolCallResultMessage.builder().results(List.of(result)).build();
+      var context =
+          AgentContext.empty()
+              .withConversation(
+                  InProcessConversationContext.builder()
+                      .conversationId("test")
+                      .messages(List.of(message))
+                      .build());
+
+      JsonNode persisted = objectMapper.valueToTree(context);
+      AgentContext reread =
+          AgentContextSchemaMigration.migrateAndBindAgentContext(persisted, objectMapper);
+
+      assertThat(reread).isNotNull();
+      var conversation = (InProcessConversationContext) reread.conversation();
+      assertThat(conversation).isNotNull();
+      var rereadResult =
+          ((ToolCallResultMessage) conversation.messages().getFirst()).results().getFirst();
+      assertThat(rereadResult).isEqualTo(result);
+      assertThat(rereadResult.properties()).containsEntry("extra", null);
+    }
+
     private ToolCallResultContent storedResultWithToolCallError(
         String schemaVersion, String toolCallError) throws Exception {
+      return storedResult(schemaVersion, "\"toolCallError\": " + toolCallError);
+    }
+
+    private ToolCallResultContent storedResult(String schemaVersion, String extraResultFields)
+        throws Exception {
       JsonNode tree =
           objectMapper.readTree(
               """
@@ -410,7 +454,7 @@ class AgentContextSchemaMigrationTest {
                     {
                       "role": "tool_call_result",
                       "results": [
-                        {"id": "call-1", "name": "search", "content": [{"type": "text", "text": "hi"}], "toolCallError": %s}
+                        {"id": "call-1", "name": "search", "content": [{"type": "text", "text": "hi"}], %s}
                       ]
                     }
                   ]
@@ -418,7 +462,7 @@ class AgentContextSchemaMigrationTest {
                 "properties": {}
               }
               """
-                  .formatted(schemaVersion, toolCallError));
+                  .formatted(schemaVersion, extraResultFields));
 
       AgentContext agentContext =
           AgentContextSchemaMigration.migrateAndBindAgentContext(tree, objectMapper);
