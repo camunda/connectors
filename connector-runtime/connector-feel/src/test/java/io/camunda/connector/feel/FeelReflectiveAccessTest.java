@@ -25,17 +25,15 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import org.camunda.feel.FeelEngine;
 import org.camunda.feel.impl.JavaValueMapper;
-import org.camunda.feel.syntaxtree.Val;
-import org.camunda.feel.syntaxtree.ValContext;
 import org.camunda.feel.syntaxtree.ValNull$;
 import org.camunda.feel.syntaxtree.ValString;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import scala.jdk.javaapi.CollectionConverters;
 
 /**
@@ -143,9 +141,16 @@ class FeelReflectiveAccessTest {
               List.of(Map.of("id", 1L, "bin", BINARY_BASE64, "bins", List.of(BINARY_BASE64))));
     }
 
-    @Test
-    void contextsWithBinaryValuesAreEqualToTheirBase64Counterpart() {
-      Object result = evaluator.evaluate("response[1] = {bin: \"AQID\"}", context);
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "response[1] = {bin: \"AQID\"}",
+          "list contains(response, target)",
+          "list contains([target], response[1])"
+        })
+    void contextsWithBinaryValuesAreEqualToTheirBase64Counterpart(String expression) {
+      Object result =
+          evaluator.evaluate(expression, context, Map.of("target", Map.of("bin", BINARY_BASE64)));
 
       assertThat(result).isEqualTo(true);
     }
@@ -194,21 +199,19 @@ class FeelReflectiveAccessTest {
     }
 
     @Test
-    void binaryEntriesOfAMapAreMappedOnlyWhenRead() {
-      var row = Map.of("id", 1, "bin", BINARY, "bins", List.of(BINARY));
-      var mapped = new ArrayList<>();
-      Function<Object, Val> recordingMapper =
-          v -> {
-            mapped.add(v);
-            return v instanceof Val val ? val : new ValString("mapped");
-          };
+    void binaryIsEncodedOnlyOnce() {
+      var mapped = (ValString) mapper.toValue(BINARY, v -> null).orElseThrow();
 
-      var context = ((ValContext) mapper.toValue(row, recordingMapper).orElseThrow()).context();
-      assertThat(mapped).containsExactly(1);
+      assertThat(mapped.value()).isSameAs(mapped.value());
+    }
 
-      mapped.clear();
-      context.variableProvider().getVariable("bin");
-      assertThat(mapped).containsExactly(BINARY);
+    @Test
+    void mappedBinaryEqualsTheSameStringInBothDirections() {
+      var mapped = mapper.toValue(BINARY, v -> null).orElseThrow();
+      var string = new ValString(BINARY_BASE64);
+
+      assertThat(mapped).isEqualTo(string).hasSameHashCodeAs(string);
+      assertThat(string).isEqualTo(mapped);
     }
 
     @Test

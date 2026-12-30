@@ -30,14 +30,12 @@ import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.Period;
 import java.time.ZonedDateTime;
-import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import org.camunda.feel.syntaxtree.Val;
-import org.camunda.feel.syntaxtree.ValContext;
 import org.camunda.feel.syntaxtree.ValNull$;
 import org.camunda.feel.syntaxtree.ZonedTime;
 import org.camunda.feel.valuemapper.JavaCustomValueMapper;
@@ -74,13 +72,10 @@ public class CustomValueMapper extends JavaCustomValueMapper {
     }
     if (object instanceof byte[] bytes) {
       // Same value the bytes have once written as a process variable
-      return Optional.of(innerValueMapper.apply(Base64.getEncoder().encodeToString(bytes)));
+      return Optional.of(new LazyBase64String(bytes));
     }
     if (object instanceof Byte b) {
       return Optional.of(innerValueMapper.apply(b.intValue()));
-    }
-    if (object instanceof Map<?, ?> map && LazyBinaryContext.hasBinaryEntry(map)) {
-      return Optional.of(new ValContext(new LazyBinaryContext(map, innerValueMapper)));
     }
     if (isMappedByDefaultValueMapper(object)) {
       return Optional.empty();
