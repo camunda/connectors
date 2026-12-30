@@ -8,7 +8,6 @@ package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceHistoryMapper;
@@ -34,7 +33,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
-import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
@@ -78,7 +77,7 @@ class DocumentHistoryViewTest {
   private final DocumentHandling handling =
       TestDocuments.documentHandlingResolver().resolve(context);
   private final AgentInstanceHistoryMapper mapper =
-      new AgentInstanceHistoryMapper(mock(GatewayToolHandlerRegistry.class));
+      new AgentInstanceHistoryMapper(new GatewayToolHandlerRegistryImpl(List.of()));
 
   private static ToolCallResult raw(ToolCall call, Object content) {
     return ToolCallResult.builder()
@@ -91,7 +90,7 @@ class DocumentHistoryViewTest {
 
   /** The history item of a result written by a deferred completion of the job. */
   private InputHistoryItem deferredItem(ToolCallResult arrived) {
-    final var entry = handling.processToolCallEntry(arrived);
+    final var entry = handling.processToolCallEntry(context, arrived);
     final var view =
         handling.historyViewOfArrivedResults(
             List.of(entry.result()),
@@ -100,7 +99,7 @@ class DocumentHistoryViewTest {
             TestDocuments.documentFactory());
     return mapper
         .inputHistoryItems(
-            ToolCallResultMessage.builder().results(view).build(), CALLS, COMPLETED_AT)
+            ToolCallResultMessage.builder().results(view).build(), List.of(), CALLS, COMPLETED_AT)
         .getFirst();
   }
 
@@ -110,7 +109,7 @@ class DocumentHistoryViewTest {
         ToolCallBatch.of(List.of(FIRST_CALL, SECOND_CALL))
             .withEntries(
                 List.of(results).stream()
-                    .map(result -> handling.processToolCallEntry(result))
+                    .map(result -> handling.processToolCallEntry(context, result))
                     .toList());
     final var input =
         new ToolCallResultsInputBuilder()
@@ -121,7 +120,8 @@ class DocumentHistoryViewTest {
             input.agentContextWithDocuments(context),
             TestDocuments.documentFactory());
     final var items = new ArrayList<InputHistoryItem>();
-    view.forEach(message -> items.addAll(mapper.inputHistoryItems(message, CALLS, COMPLETED_AT)));
+    view.forEach(
+        message -> items.addAll(mapper.inputHistoryItems(message, List.of(), CALLS, COMPLETED_AT)));
     return items;
   }
 
@@ -146,6 +146,9 @@ class DocumentHistoryViewTest {
       final var atTurnStart = itemOf(turnStartItems(first, second), id);
 
       assertThat(deferred).usingRecursiveComparison().isEqualTo(atTurnStart);
+      assertThat(deferred.toolCalls())
+          .singleElement()
+          .satisfies(call -> assertThat(call.getElementId()).isEqualTo(arrived.name()));
       // the new document gets its full handle and its document block
       assertThat(documentBlockIds(deferred)).contains(AgentDocumentId.of(fresh).value());
     }
@@ -237,7 +240,8 @@ class DocumentHistoryViewTest {
         handling.historyView(turn.messages(), turn.registered(), TestDocuments.documentFactory());
 
     final var items = new ArrayList<InputHistoryItem>();
-    view.forEach(message -> items.addAll(mapper.inputHistoryItems(message, CALLS, COMPLETED_AT)));
+    view.forEach(
+        message -> items.addAll(mapper.inputHistoryItems(message, List.of(), CALLS, COMPLETED_AT)));
     // the user prompt, the event, the tool result and the derived message with the content
     assertThat(items).hasSize(4);
     final var markerShaped = new ArrayList<JsonNode>();

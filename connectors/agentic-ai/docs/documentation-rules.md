@@ -69,7 +69,7 @@ configuration property or an error code.
 ## No code excerpts
 
 Do not copy code into a doc. Name the type and member in backticks, for example
-`GatewayToolHandler#resolveElementId`, and write 1 or 2 sentences about the contract. JSON, YAML and
+`GatewayToolHandler#handleToolDiscoveryResults`, and write 1 or 2 sentences about the contract. JSON, YAML and
 Mermaid fences are allowed.
 
 ## Checks

@@ -7,7 +7,7 @@ ship all agentic AI connectors depend on it with `<type>pom</type>`.
 
 ## Key types
 
-None. The module has no code.
+None. The module has no production code. It tests how its bundled modules work together.
 
 ## Docs
 

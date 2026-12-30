@@ -10,11 +10,13 @@ import static io.camunda.connector.agenticai.mcp.integration.McpToolCallIdentifi
 import static io.camunda.connector.agenticai.mcp.integration.McpToolCallIdentifier.MCP_PREFIX;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -23,13 +25,13 @@ import io.camunda.connector.agenticai.common.util.CollectionUtils;
 import io.camunda.connector.agenticai.mcp.client.McpClientConstants;
 import io.camunda.connector.agenticai.mcp.client.model.McpClientOperation;
 import io.camunda.connector.agenticai.mcp.client.model.McpClientOperationDefinitions;
-import io.camunda.connector.agenticai.mcp.client.model.McpToolDefinition;
 import io.camunda.connector.agenticai.mcp.client.model.content.McpTextContent;
 import io.camunda.connector.agenticai.mcp.client.model.result.McpClientCallToolResult;
 import io.camunda.connector.agenticai.mcp.client.model.result.McpClientListToolsResult;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -65,6 +67,14 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
   @Override
   public String resolveElementId(String toolName) {
     return McpToolCallIdentifier.fromToolCallName(toolName).elementId();
+  }
+
+  /** Agents started before 8.11 named an MCP tool {@code MCP_<element id>___<tool name>}. */
+  @Override
+  public Optional<String> elementIdFromToolName(String toolName) {
+    return McpToolCallIdentifier.isMcpToolCallIdentifier(toolName)
+        ? Optional.of(McpToolCallIdentifier.fromToolCallName(toolName).elementId())
+        : Optional.empty();
   }
 
   @Override
@@ -162,7 +172,7 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
   }
 
   @Override
-  public List<ToolDefinition> handleToolDiscoveryResults(
+  public List<DiscoveredGatewayTool> handleToolDiscoveryResults(
       AgentContext agentContext, List<ToolCallResult> toolDiscoveryResults) {
 
     return toolDiscoveryResults.stream()
@@ -176,52 +186,66 @@ public class McpClientGatewayToolHandler implements GatewayToolHandler {
    * element activity. Each tool is prefixed with a MCP prefix and the activity name in order to
    * uniquely identify it.
    */
-  private List<ToolDefinition> toolDefinitionsFromDiscoveryResult(ToolCallResult toolCallResult) {
+  private List<DiscoveredGatewayTool> toolDefinitionsFromDiscoveryResult(
+      ToolCallResult toolCallResult) {
     final var listToolsResult =
         objectMapper.convertValue(toolCallResult.content(), McpClientListToolsResult.class);
     return listToolsResult.toolDefinitions().stream()
-        .map(toolDefinition ->
-            ToolDefinition.builder()
-                .name(fullyQualifiedToolName(toolCallResult, toolDefinition))
-                .description(toolDefinition.description())
-                .inputSchema(toolDefinition.inputSchema())
-                .build())
+        .map(toolDefinition -> {
+          final var elementId = elementId(toolCallResult);
+          return new DiscoveredGatewayTool(
+              elementId,
+              ToolDefinition.builder()
+                  .name(
+                      new McpToolCallIdentifier(elementId, toolDefinition.name())
+                          .fullyQualifiedName())
+                  .description(toolDefinition.description())
+                  .inputSchema(toolDefinition.inputSchema())
+                  .build());
+        })
         .toList();
   }
 
-  private String fullyQualifiedToolName(
-      ToolCallResult toolCallResult, McpToolDefinition toolDefinition) {
+  private String elementId(ToolCallResult toolCallResult) {
     final var name = toolCallResult.name();
     if (name == null) {
       throw new ConnectorException(
           ERROR_CODE_MCP_GATEWAY_INVALID_TOOL_DEFINITIONS, "Tool call result is missing name");
     }
-    return new McpToolCallIdentifier(name, toolDefinition.name()).fullyQualifiedName();
+    return name;
   }
 
   /**
-   * Transforms tool calls with the fully qualified MCP tool call identifier to route to the MCP
-   * client activity without the prefix. The actual tool name within the MCP client is extracted
-   * from the tool call name.
+   * Transforms the calls of the tools that this gateway defines to route to the MCP client activity
+   * named in the gateway metadata of the tool definition. The actual tool name within the MCP
+   * client is extracted from the tool call name.
    */
   @Override
   public List<ToolCall> transformToolCalls(AgentContext agentContext, List<ToolCall> toolCalls) {
     return toolCalls.stream()
         .map(toolCall -> {
-          String toolCallName = toolCall.name();
-          if (isGatewayManaged(toolCallName)) {
-            final var toolCallIdentifier = McpToolCallIdentifier.fromToolCallName(toolCallName);
+          final var elementId = elementIdOfMcpTool(agentContext, toolCall.name());
+          if (elementId.isPresent()) {
+            final var mcpToolName =
+                McpToolCallIdentifier.fromToolCallName(toolCall.name()).mcpToolName();
             return new ToolCall(
                 toolCall.id(),
-                toolCallIdentifier.elementId(),
+                elementId.get(),
                 mcpClientOperationAsMap(
-                    McpClientOperationDefinitions.callTool(
-                        toolCallIdentifier.mcpToolName(), toolCall.arguments())));
+                    McpClientOperationDefinitions.callTool(mcpToolName, toolCall.arguments())));
           }
 
           return toolCall;
         })
         .toList();
+  }
+
+  private Optional<String> elementIdOfMcpTool(AgentContext agentContext, String toolName) {
+    return agentContext
+        .toolDefinition(toolName)
+        .flatMap(ToolDefinition::gateway)
+        .filter(gateway -> GATEWAY_TYPE.equals(gateway.type()))
+        .map(GatewayToolMetadata::elementId);
   }
 
   @Override

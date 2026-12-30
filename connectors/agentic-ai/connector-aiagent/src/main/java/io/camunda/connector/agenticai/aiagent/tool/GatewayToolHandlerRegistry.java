@@ -13,10 +13,13 @@ import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryResul
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Wrapper around multiple tool handlers, implementing distributing and merging gateway operations
@@ -27,25 +30,73 @@ public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
   /**
    * Determines whether a tool definition is managed by any registered gateway handler.
    *
-   * @param toolName The name of the tool to check
+   * @param toolDefinition the tool definition to check
    * @return true if any handler manages the tool definition, false otherwise
    */
-  default boolean isGatewayManaged(String toolName) {
-    return handlerForToolDefinition(toolName).isPresent();
+  default boolean isGatewayManaged(ToolDefinition toolDefinition) {
+    return handlerForToolDefinition(toolDefinition).isPresent();
   }
 
   /**
-   * Resolves the BPMN element id for a gateway-managed tool name by delegating to the handler that
-   * manages it.
+   * The BPMN element id of the tool called {@code toolName}: the element of its definition among
+   * the given tool definitions if a gateway manages it, otherwise the tool name itself, which is
+   * the element id of an ad-hoc tool.
    *
-   * @param toolName the (namespaced) tool name
-   * @return the resolved element id, or empty if the tool is not gateway-managed
+   * @param toolDefinitions the tool definitions of the agent
+   * @param toolName the name of the tool
    */
-  default Optional<String> resolveElementId(String toolName) {
-    return handlerForToolDefinition(toolName).map(handler -> handler.resolveElementId(toolName));
+  default String elementIdOfTool(List<ToolDefinition> toolDefinitions, String toolName) {
+    return toolDefinitions.stream()
+        .filter(tool -> tool.name().equals(toolName))
+        .findFirst()
+        .map(this::elementIdOf)
+        .orElse(toolName);
   }
 
-  Optional<GatewayToolHandler> handlerForToolDefinition(String toolName);
+  /**
+   * The BPMN element id of a tool definition: the element that the gateway metadata names if a
+   * registered handler manages the tool, or the tool name itself, which is the element id of an
+   * ad-hoc tool.
+   */
+  default String elementIdOf(ToolDefinition toolDefinition) {
+    return handlerForToolDefinition(toolDefinition)
+        .flatMap(handler -> toolDefinition.gateway())
+        .map(GatewayToolMetadata::elementId)
+        .orElse(toolDefinition.name());
+  }
+
+  /**
+   * The handler of the gateway that the metadata of the tool definition names.
+   *
+   * @return the handler, or empty if the definition has no gateway metadata or no handler is
+   *     registered for the type that the metadata names
+   */
+  Optional<GatewayToolHandler> handlerForToolDefinition(ToolDefinition toolDefinition);
+
+  /**
+   * The given stored tool definitions of an agent started before 8.11 with the gateway metadata
+   * written into each definition that has none. It leaves a definition that has the gateway
+   * metadata and a tool of the process unchanged, and returns the given list when nothing needs it.
+   *
+   * <p>The owner of a definition is the handler that claims the tool name with {@link
+   * GatewayToolHandler#elementIdFromToolName}. Running it again on its result changes nothing, and
+   * no lookup of this registry calls the handlers by tool name.
+   *
+   * @param toolDefinitions the tool definitions as stored
+   * @param processToolElementIds the ids of the tool elements of the process, which name the tools
+   *     of the process
+   * @param processDefinitionChanged whether the job runs on another process definition than the one
+   *     that the tool definitions were stored for. A name that no handler claims is then most
+   *     likely a tool that the new process definition removed, and stays unchanged for the check of
+   *     the tool definitions to report.
+   * @throws GatewayToolOwnerNotFoundException if more than one handler claims the name of a stored
+   *     tool definition that has no gateway metadata and is not a tool of the process, or if no
+   *     handler claims it and the process definition has not changed
+   */
+  List<ToolDefinition> withMissingGatewayMetadata(
+      List<ToolDefinition> toolDefinitions,
+      Set<String> processToolElementIds,
+      boolean processDefinitionChanged);
 
   /**
    * Passes the tool call results through each registered handler in turn.
@@ -58,7 +109,9 @@ public interface GatewayToolHandlerRegistry extends GatewayToolCallTransformer {
    * returned result has none, the {@code error} flag, which is set when the returned result or the
    * input result is flagged, and the {@code properties} of the input result, with the entries of
    * the returned result winning on the same key. For each returned result with a {@code name} and
-   * without an {@code elementId}, resolves the {@code elementId} from the {@code name}.
+   * without an {@code elementId}, resolves the {@code elementId} from the tool definition of that
+   * {@code name} in the agent context, or uses the {@code name} when the context has no gateway
+   * tool definition of it.
    */
   @Override
   List<ToolCallResult> transformToolCallResults(

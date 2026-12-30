@@ -77,6 +77,8 @@ public interface AgentInstanceClient {
    * tool-call metrics — to the conversation history. Silently skips when {@code agentInstanceKey}
    * is {@code null}.
    *
+   * @param configuration the configuration of the agent, whose tool definitions name the BPMN
+   *     element of each tool call
    * @param producedAt when the assistant response was produced
    * @throws ConnectorException with code {@code AGENT_INSTANCE_UPDATE_FAILED} when retries are
    *     exhausted or a non-retryable error occurs
@@ -85,6 +87,7 @@ public interface AgentInstanceClient {
    */
   void applyTurnCompletion(
       AgentExecutionContext executionContext,
+      AgentConfiguration configuration,
       @Nullable AgentInstanceKey agentInstanceKey,
       AgentConversationTurn turn,
       OffsetDateTime producedAt,
@@ -95,6 +98,8 @@ public interface AgentInstanceClient {
    * without changing the agent instance's status. Silently skips when {@code agentInstanceKey} is
    * {@code null}.
    *
+   * @param configuration the configuration of the agent, whose tool definitions name the BPMN
+   *     element of each tool call result
    * @param historyView the history view of the tool call results, the content the history shows for
    *     each of them; the client writes it as it is
    * @throws ConnectorException with code {@code AGENT_INSTANCE_UPDATE_FAILED} when retries are
@@ -104,6 +109,7 @@ public interface AgentInstanceClient {
    */
   void applyToolCallResults(
       AgentExecutionContext executionContext,
+      AgentConfiguration configuration,
       @Nullable AgentInstanceKey agentInstanceKey,
       List<ToolCallResultContent> historyView,
       AgentConversationTurn previousTurn);

@@ -138,9 +138,9 @@ use a timestamp `BaseAgentRequestHandler.proceed` captures and passes down.
 Each `toolCalls` entry carries the BPMN **`elementId`** alongside the (LLM-visible, possibly
 namespaced) `toolName`. For tool results it is resolved once on the model (`ToolCallResult.elementId`) in
 `GatewayToolHandlerRegistry#transformToolCallResults`, which `AgentConversationTurnInputComposerImpl` calls, and
-read directly; for assistant tool calls the mapper resolves it from the namespaced name via `GatewayToolHandlerRegistry.resolveElementId`.
+read directly; for assistant tool calls the mapper looks up the `ToolDefinition` of the tool and resolves it via `GatewayToolHandlerRegistry.elementIdOfTool`.
 For ad-hoc tools the element id equals the tool name; for gateway tools (MCP/A2A) it is the BPMN
-gateway element id parsed from the namespaced name; for runtime tools (calls, results and the tool entry
+gateway element id of the `metadata.gateway` of the tool definition; for runtime tools (calls, results and the tool entry
 of the `CONFIGURATION` item) and for rejected calls it is `null`, because the engine field is nullable and neither has a
 BPMN element. For calls and results the mapper reads `ToolCall.isLocal()` of the originating tool call; for
 the tool list it reads the `kind` of the `ToolDefinition`, which is `RUNTIME` for the runtime tools the agent offers

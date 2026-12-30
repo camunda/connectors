@@ -55,12 +55,28 @@ extensionProperties = {
 `GatewayToolHandler` is the core interface that each gateway type implements:
 
 - `GatewayToolHandler#type` names the gateway type (for example `mcpClient` or `a2aClient`).
-  `GatewayToolHandler#isGatewayManaged` tells whether a tool name belongs to this handler, and
-  `GatewayToolHandler#resolveElementId` returns the BPMN element id from a namespaced tool name.
+  `GatewayToolHandler#handleToolDiscoveryResults` returns each discovered tool as a `DiscoveredGatewayTool` with the
+  BPMN element id that it comes from. The registry stores each definition with `metadata.gateway`, the type of the
+  handler and the element id (`GatewayToolMetadata#toToolMetadata`), so a handler cannot forget it or name another
+  type, and `ToolDefinition#gateway` reads it. The registry resolves the handler and the element of a tool from
+  that metadata only: a tool name says nothing about its owner, and a tool of the process that is named like a gateway
+  tool stays a tool of the process. A handler also finds its own calls in `GatewayToolCallTransformer#transformToolCalls`
+  with the metadata of `AgentContext#toolDefinition`. No lookup calls `GatewayToolHandler#isGatewayManaged` or
+  `GatewayToolHandler#resolveElementId`.
+- Name to element id: `GatewayToolHandler#elementIdFromToolName` returns no element id by default. Agents started
+  before 8.11 stored the tool definitions of a gateway without the metadata. On every job, right after the agent loads its
+  stored context, `GatewayToolHandlerRegistry#withMissingGatewayMetadata` asks each handler about each stored definition that
+  has no `metadata.gateway` and whose name is not the element id of a tool of the process, and writes the metadata of the
+  one handler that returns an element id. The built-in MCP and A2A handlers implement it with their name prefixes. A custom
+  handler implements it only when agents started before 8.11 use it. The agent fails the job with
+  `GATEWAY_TOOL_OWNER_NOT_FOUND` when more than one handler returns an element id for a stored definition, or when no
+  handler does and the job runs on the stored process definition. On a job of another process definition (a process
+  instance migration), a definition that no handler claims stays as it is, and the migration check reports the missing
+  tool. No lookup calls the method, and a context without such definitions calls no handler.
 - Discovery: `GatewayToolHandler#initiateToolDiscovery` returns a `GatewayToolDiscoveryInitiationResult` with the
   updated `AgentContext` and the discovery tool calls,
   `GatewayToolHandler#allToolDiscoveryResultsPresent` and `GatewayToolHandler#handlesToolDiscoveryResult`
-  match the results, and `GatewayToolHandler#handleToolDiscoveryResults` turns them into tool definitions.
+  match the results, and `GatewayToolHandler#handleToolDiscoveryResults` turns them into discovered tools.
 - Migration: `GatewayToolHandler#resolveUpdatedGatewayToolDefinitions` compares the gateway tool definitions
   with the ones stored on the agent context.
 - Documents: a handler extracts no documents. The agent finds every `Document` in the
@@ -77,15 +93,19 @@ input results must be unique. For each returned result whose `id` matches an inp
 that the handlers left out (`ToolCallResult#withMissingValuesFrom`): the `completedAt` of the input result when the
 returned result has none, the `error` flag when the input result is flagged, and the `properties` of the input
 result, with the entries of the returned result winning on the same key. The
-registry fills a missing `elementId` from the `name`.
+registry fills a missing `elementId` from the gateway metadata of the tool definition of the `name`, and with the `name`
+itself when no gateway manages the tool.
 
 ### Gateway Tool Handler Registry
 
 `GatewayToolHandlerRegistryImpl` wraps multiple `GatewayToolHandler` instances and distributes operations:
 
+- **Missing gateway metadata**: Writes `metadata.gateway` into the stored definitions of agents started before
+  8.11, from the one handler that claims the tool name; no other operation asks a handler by tool name
 - **Discovery initiation**: Iterates all handlers, collects discovery tool calls, merges agent context updates
 - **Discovery result check**: All handlers must report all results present
-- **Discovery result processing**: Groups results by handler type, merges discovered tool definitions into agent context
+- **Discovery result processing**: Groups results by handler type, writes the gateway metadata of the handler into each
+  discovered tool definition and merges the definitions into the agent context
 - **Tool call transformation**: Chains through all handlers (each transforms its own tool calls, passes others through)
 - **Tool call result transformation**: Same chaining for results, then fills the `completedAt` and the `properties`
   that the handlers left out from the input result, and fills a missing `elementId`
@@ -302,7 +322,7 @@ reference, at its first occurrence. A `DocumentMarkerCodec` replacement therefor
 documents that `mark` finds, in the same order ([ADR 030](../adr/030-documents-of-gateway-tool-results-without-the-feature.md)).
 
 For the result of a tool that a gateway tool handler manages
-(`GatewayToolHandlerRegistry.handlerForToolDefinition` finds a handler for the tool name), the instance keeps only the
+(`GatewayToolHandlerRegistry.handlerForToolDefinition` finds the handler of the tool definition), the instance keeps only the
 Camunda documents. A document with an external or an inline reference stays reference JSON in the result, without a
 tag, without content and without a download: a remote server names it, not the process. The process tool results that no
 handler manages, the runtime tool results and the events keep every kind. The Camunda documents that a remote server
@@ -418,7 +438,7 @@ module of the AI Agent is a small example.
 **To add a tool**
 
 1. Pick a name with a vendor prefix such as `acme_`; `c8__` is the prefix of the built-in tools. A tool of the process must
-   not have the name while the tool is enabled: the agent job fails with `ERROR_CODE_RUNTIME_TOOL_NAME_CONFLICT`. No prefix
+   not have the name while the tool is enabled: the agent job fails with `ERROR_CODE_TOOL_NAME_CONFLICT`. No prefix
    is checked or reserved, only the exact name.
 2. Build the definition with `ToolDefinition.runtime(...)` and `LinkedHashMap`s for the schema: the order of a map such
    as `Map.of` differs between JVMs, and the order of the parameters is part of the configuration fingerprint.

@@ -138,12 +138,17 @@ final class UntrackedDocumentHandling implements DocumentHandling {
    * that a gateway tool handler manages, only the Camunda documents count.
    */
   @Override
-  public ToolCallBatch.Entry processToolCallEntry(ToolCallResult result) {
+  public ToolCallBatch.Entry processToolCallEntry(
+      AgentContext agentContext, ToolCallResult result) {
     final var content = ToolCallResultContent.from(result);
     final var documents = documentsOf(content.content());
     final var name = result.name();
     final var managed =
-        name != null && gatewayToolHandlers.handlerForToolDefinition(name).isPresent();
+        name != null
+            && agentContext
+                .toolDefinition(name)
+                .flatMap(gatewayToolHandlers::handlerForToolDefinition)
+                .isPresent();
     return entry(
         content,
         managed ? documents.stream().filter(AgentDocument::isSupported).toList() : documents);

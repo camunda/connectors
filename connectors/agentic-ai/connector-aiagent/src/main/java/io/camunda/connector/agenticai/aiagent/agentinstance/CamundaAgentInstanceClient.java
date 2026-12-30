@@ -229,7 +229,11 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
     }
     historyItems.addAll(
         inputHistoryItems(
-            inputHistoryView, previousTurn, turnIngestionTimestamp, turn.iterationKey()));
+            inputHistoryView,
+            configuration,
+            previousTurn,
+            turnIngestionTimestamp,
+            turn.iterationKey()));
 
     applyBatchedUpdate(
         executionContext,
@@ -264,6 +268,7 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
 
   private List<AgentInstanceHistoryItem> inputHistoryItems(
       List<Message> inputHistoryView,
+      AgentConfiguration configuration,
       Optional<AgentConversationTurn> previousTurn,
       OffsetDateTime turnIngestionTimestamp,
       int iterationKey) {
@@ -272,7 +277,8 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
     final List<AgentInstanceHistoryItem> items = new ArrayList<>();
     for (final Message message : inputHistoryView) {
       for (final var item :
-          historyMapper.inputHistoryItems(message, toolCallsById, turnIngestionTimestamp)) {
+          historyMapper.inputHistoryItems(
+              message, configuration.toolDefinitions(), toolCallsById, turnIngestionTimestamp)) {
         items.add(toHistoryItem(item, iterationKey));
       }
     }
@@ -293,6 +299,7 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
   @Override
   public void applyTurnCompletion(
       AgentExecutionContext executionContext,
+      AgentConfiguration configuration,
       @Nullable AgentInstanceKey agentInstanceKey,
       AgentConversationTurn turn,
       OffsetDateTime producedAt,
@@ -308,7 +315,8 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
           "Cannot create assistant history item for a turn without an assistant message");
     }
     final var content = historyMapper.assistantContent(assistantMessage);
-    final var toolCalls = historyMapper.assistantToolCalls(assistantMessage);
+    final var toolCalls =
+        historyMapper.assistantToolCalls(assistantMessage, configuration.toolDefinitions());
     if (content.isEmpty() && (toolCalls == null || toolCalls.isEmpty())) {
       throw new IllegalArgumentException(
           "Cannot create assistant history item with neither content nor tool calls");
@@ -330,6 +338,7 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
   @Override
   public void applyToolCallResults(
       AgentExecutionContext executionContext,
+      AgentConfiguration configuration,
       @Nullable AgentInstanceKey agentInstanceKey,
       List<ToolCallResultContent> historyView,
       AgentConversationTurn previousTurn) {
@@ -347,7 +356,10 @@ public class CamundaAgentInstanceClient implements AgentInstanceClient {
     // completedAt
     for (final var item :
         historyMapper.inputHistoryItems(
-            syntheticMessage, toolCallsById, OffsetDateTime.now(ZoneId.systemDefault()))) {
+            syntheticMessage,
+            configuration.toolDefinitions(),
+            toolCallsById,
+            OffsetDateTime.now(ZoneId.systemDefault()))) {
       items.add(toHistoryItem(item, iteration));
     }
 

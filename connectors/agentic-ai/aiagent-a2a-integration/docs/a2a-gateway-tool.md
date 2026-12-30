@@ -66,7 +66,9 @@ Simpler than MCP because there's only one "tool" per A2A element (the agent itse
      name: "A2A_<elementId>"
      description: serialized agent card JSON (the LLM reads agent capabilities from this)
      inputSchema: fixed schema from a2a/tool-input-schema.json
-9. Tools merged into agentContext.toolDefinitions
+     returned as a DiscoveredGatewayTool with the elementId
+9. The registry writes metadata.gateway = {type: "a2aClient", elementId: <elementId>} into the tool and merges
+   it into agentContext.toolDefinitions
 10. State → READY
 ```
 
@@ -75,7 +77,9 @@ Simpler than MCP because there's only one "tool" per A2A element (the agent itse
 ```
 1. LLM requests: "A2A_WeatherAgent" with args {text: "What's the weather?"}
 2. A2aGatewayToolHandler.transformToolCalls():
-   - Parses A2aToolCallIdentifier: elementName="WeatherAgent"
+   - Finds the tool definition with the name of the call in the agent context and reads its
+     `metadata.gateway` (type `a2aClient`, elementId="WeatherAgent"). A call whose tool definition has no
+     such metadata is not an A2A call and passes through unchanged
    - Transforms to: ToolCall(name="WeatherAgent",
      args={operation: "sendMessage", params: {text: "What's the weather?"}})
 3. Agent completes job with activateElement("WeatherAgent")

@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -137,7 +138,7 @@ public class AgentToolsResolverImpl implements AgentToolsResolver {
         agentContext.toolDefinitions().stream().collect(ORDERED_MAP_COLLECTOR);
     final var existingNonGatewayToolDefinitions =
         agentContext.toolDefinitions().stream()
-            .filter(toolDefinition -> !gatewayToolHandlers.isGatewayManaged(toolDefinition.name()))
+            .filter(toolDefinition -> !gatewayToolHandlers.isGatewayManaged(toolDefinition))
             .collect(ORDERED_MAP_COLLECTOR);
     final var newToolDefinitions =
         adHocToolsSchema.toolDefinitions().stream().collect(ORDERED_MAP_COLLECTOR);
@@ -158,6 +159,15 @@ public class AgentToolsResolverImpl implements AgentToolsResolver {
           """
               .formatted(String.join(", ", removedToolNames)));
     }
+
+    // a new tool must not replace a tool of a gateway by its name; the merge below keys the
+    // definitions by name, so a check after it would not see the duplicate
+    UniqueToolNames.requireUnique(
+        Stream.concat(
+                agentContext.toolDefinitions().stream()
+                    .filter(gatewayToolHandlers::isGatewayManaged),
+                adHocToolsSchema.toolDefinitions().stream())
+            .toList());
 
     // overwrite existing tool definitions which have changed + add new ones
     final var updatedToolDefinitions = new LinkedHashMap<>(existingToolDefinitions);

@@ -14,14 +14,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -29,6 +36,8 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -142,6 +151,11 @@ class GatewayToolHandlerRegistryTest {
                 .name("BSecondTool")
                 .description("Gateway B second tool")
                 .build());
+
+    private static ToolDefinition withGateway(
+        ToolDefinition definition, String type, String elementId) {
+      return definition.withMetadata(new GatewayToolMetadata(type, elementId).toToolMetadata());
+    }
 
     @Mock private GatewayToolHandler handlerA;
     @Mock private GatewayToolHandler handlerB;
@@ -294,7 +308,10 @@ class GatewayToolHandlerRegistryTest {
               return id.startsWith("handlerA_");
             });
         when(handlerA.handleToolDiscoveryResults(AGENT_CONTEXT, handlerAToolCallResults))
-            .thenReturn(GATEWAY_A_TOOL_DEFINITIONS);
+            .thenReturn(
+                List.of(
+                    new DiscoveredGatewayTool("GatewayA1", GATEWAY_A_TOOL_DEFINITIONS.get(0)),
+                    new DiscoveredGatewayTool("GatewayA2", GATEWAY_A_TOOL_DEFINITIONS.get(1))));
 
         when(handlerB.handlesToolDiscoveryResult(any(ToolCallResult.class)))
             .thenAnswer(i -> {
@@ -303,13 +320,20 @@ class GatewayToolHandlerRegistryTest {
               return id.startsWith("handlerB_");
             });
         when(handlerB.handleToolDiscoveryResults(AGENT_CONTEXT, handlerBToolCallResults))
-            .thenReturn(GATEWAY_B_TOOL_DEFINITIONS);
+            .thenReturn(
+                GATEWAY_B_TOOL_DEFINITIONS.stream()
+                    .map(definition -> new DiscoveredGatewayTool("GatewayB", definition))
+                    .toList());
 
         final var result = registry.handleToolDiscoveryResults(AGENT_CONTEXT, toolCallResults);
 
         final var expectedToolDefinitions = new ArrayList<>(TOOL_DEFINITIONS);
-        expectedToolDefinitions.addAll(GATEWAY_A_TOOL_DEFINITIONS);
-        expectedToolDefinitions.addAll(GATEWAY_B_TOOL_DEFINITIONS);
+        expectedToolDefinitions.add(
+            withGateway(GATEWAY_A_TOOL_DEFINITIONS.get(0), "handlerA", "GatewayA1"));
+        expectedToolDefinitions.add(
+            withGateway(GATEWAY_A_TOOL_DEFINITIONS.get(1), "handlerA", "GatewayA2"));
+        GATEWAY_B_TOOL_DEFINITIONS.forEach(definition ->
+            expectedToolDefinitions.add(withGateway(definition, "handlerB", "GatewayB")));
 
         assertThat(result.agentContext())
             .usingRecursiveComparison()
@@ -321,6 +345,36 @@ class GatewayToolHandlerRegistryTest {
         assertThat(result.remainingToolCallResults())
             .hasSize(nonDiscoveryToolCallResults.size())
             .containsExactlyElementsOf(nonDiscoveryToolCallResults);
+      }
+
+      @Test
+      void writesTheGatewayOfTheHandlerOverItsOwnAndKeepsTheOtherMetadata() {
+        final var toolCallResults =
+            List.of(ToolCallResult.builder().id("handlerA_discovery").name("GatewayA1").build());
+        final var discovered =
+            ToolDefinition.builder()
+                .name("AFirstTool")
+                .metadata(
+                    Map.of(
+                        "other",
+                        "value",
+                        "gateway",
+                        Map.of("type", "someOtherHandler", "elementId", "someOtherElement")))
+                .build();
+        when(handlerA.handlesToolDiscoveryResult(any(ToolCallResult.class))).thenReturn(true);
+        when(handlerA.handleToolDiscoveryResults(AGENT_CONTEXT, toolCallResults))
+            .thenReturn(List.of(new DiscoveredGatewayTool("GatewayA1", discovered)));
+
+        final var result = registry.handleToolDiscoveryResults(AGENT_CONTEXT, toolCallResults);
+
+        assertThat(result.agentContext().toolDefinitions())
+            .contains(
+                discovered.withMetadata(
+                    Map.of(
+                        "other",
+                        "value",
+                        "gateway",
+                        Map.of("type", "handlerA", "elementId", "GatewayA1"))));
       }
     }
 
@@ -730,19 +784,215 @@ class GatewayToolHandlerRegistryTest {
     class ResolveElementId {
 
       @Test
-      void resolvesElementIdViaManagingHandler() {
-        when(handlerA.isGatewayManaged("GW_myElement")).thenReturn(true);
-        when(handlerA.resolveElementId("GW_myElement")).thenReturn("myElement");
+      void resolvesHandlerAndElementIdFromTheGatewayMetadata() {
+        final var tool =
+            new ToolDefinition("sandbox_exec", null, Map.of())
+                .withMetadata(new GatewayToolMetadata("handlerB", "sandbox1").toToolMetadata());
 
-        assertThat(registry.resolveElementId("GW_myElement")).contains("myElement");
+        assertThat(registry.handlerForToolDefinition(tool)).containsSame(handlerB);
+        assertThat(registry.isGatewayManaged(tool)).isTrue();
+        assertThat(registry.elementIdOf(tool)).isEqualTo("sandbox1");
       }
 
       @Test
-      void returnsEmpty_whenNotGatewayManaged() {
-        when(handlerA.isGatewayManaged("plainTool")).thenReturn(false);
-        when(handlerB.isGatewayManaged("plainTool")).thenReturn(false);
+      void aToolWithoutGatewayMetadataIsNoGatewayToolWhateverItsNameAndNoHandlerIsAsked() {
+        final var tool = new ToolDefinition("GW_myElement", null, Map.of());
+        lenient()
+            .when(handlerA.elementIdFromToolName("GW_myElement"))
+            .thenReturn(Optional.of("myElement"));
 
-        assertThat(registry.resolveElementId("plainTool")).isEmpty();
+        assertThat(registry.handlerForToolDefinition(tool)).isEmpty();
+        assertThat(registry.isGatewayManaged(tool)).isFalse();
+        assertThat(registry.elementIdOf(tool)).isEqualTo("GW_myElement");
+        assertThat(registry.elementIdOfTool(List.of(tool), "GW_myElement"))
+            .isEqualTo("GW_myElement");
+        verify(handlerA, never()).elementIdFromToolName(any());
+        verify(handlerB, never()).elementIdFromToolName(any());
+      }
+
+      @Test
+      void aToolWhoseMetadataNamesAnUnregisteredGatewayIsNoGatewayTool() {
+        final var tool =
+            new ToolDefinition("sandbox_exec", null, Map.of())
+                .withMetadata(new GatewayToolMetadata("unknown", "sandbox1").toToolMetadata());
+
+        assertThat(registry.handlerForToolDefinition(tool)).isEmpty();
+        assertThat(registry.isGatewayManaged(tool)).isFalse();
+        assertThat(registry.elementIdOf(tool)).isEqualTo("sandbox_exec");
+      }
+
+      @Test
+      void resultOfAGatewayToolGetsTheElementIdOfItsDefinitionInTheAgentContext() {
+        final var context =
+            AgentContext.empty()
+                .withToolDefinitions(
+                    List.of(
+                        new ToolDefinition("sandbox_exec", null, Map.of())
+                            .withMetadata(
+                                new GatewayToolMetadata("handlerB", "sandbox1").toToolMetadata())));
+        when(handlerA.transformToolCallResults(any(), anyList())).thenAnswer(i -> i.getArgument(1));
+        when(handlerB.transformToolCallResults(any(), anyList())).thenAnswer(i -> i.getArgument(1));
+
+        final var transformed =
+            registry.transformToolCallResults(
+                context,
+                List.of(
+                    ToolCallResult.builder().id("c1").name("sandbox_exec").content("out").build()));
+
+        assertThat(transformed).extracting(ToolCallResult::elementId).containsExactly("sandbox1");
+      }
+    }
+
+    @Nested
+    class WithMissingGatewayMetadata {
+
+      private static final ToolDefinition PROCESS_TOOL =
+          new ToolDefinition("processTool", "A process tool", Map.of("type", "object"));
+      private static final ToolDefinition STORED_A_TOOL =
+          new ToolDefinition("GWA_elementA", "A tool of gateway A", Map.of("type", "object"));
+      private static final ToolDefinition STORED_B_TOOL =
+          new ToolDefinition("GWB_elementB", "A tool of gateway B", Map.of("type", "object"));
+
+      @BeforeEach
+      void claimTheNamesOfTheGateways() {
+        lenient()
+            .when(handlerA.elementIdFromToolName(any()))
+            .thenAnswer(i ->
+                i.getArgument(0, String.class).startsWith("GWA_")
+                    ? Optional.of(i.getArgument(0, String.class).substring("GWA_".length()))
+                    : Optional.empty());
+        lenient()
+            .when(handlerB.elementIdFromToolName(any()))
+            .thenAnswer(i ->
+                i.getArgument(0, String.class).startsWith("GWB_")
+                    ? Optional.of(i.getArgument(0, String.class).substring("GWB_".length()))
+                    : Optional.empty());
+      }
+
+      @Test
+      void writesTheMetadataOfTheClaimingHandlerAndKeepsTheOrderAndEverythingElse() {
+        final var stored = List.of(STORED_B_TOOL, PROCESS_TOOL, STORED_A_TOOL);
+
+        final var upgraded =
+            registry.withMissingGatewayMetadata(stored, Set.of("processTool"), false);
+
+        assertThat(upgraded)
+            .containsExactly(
+                STORED_B_TOOL.withMetadata(
+                    new GatewayToolMetadata("handlerB", "elementB").toToolMetadata()),
+                PROCESS_TOOL,
+                STORED_A_TOOL.withMetadata(
+                    new GatewayToolMetadata("handlerA", "elementA").toToolMetadata()));
+        // only the metadata changes, and the fingerprint of the configuration does not read it
+        assertThat(upgraded)
+            .extracting(tool -> tool.withMetadata(Map.of()))
+            .containsExactlyElementsOf(stored);
+      }
+
+      @Test
+      void aSecondRunChangesNothingAndAsksNoHandler() {
+        final var stored = List.of(PROCESS_TOOL, STORED_A_TOOL);
+        final var upgraded =
+            registry.withMissingGatewayMetadata(stored, Set.of("processTool"), false);
+        clearInvocations(handlerA, handlerB);
+
+        final var again =
+            registry.withMissingGatewayMetadata(upgraded, Set.of("processTool"), false);
+
+        assertThat(again).isSameAs(upgraded);
+        verify(handlerA, never()).elementIdFromToolName(any());
+        verify(handlerB, never()).elementIdFromToolName(any());
+      }
+
+      @Test
+      void definitionsThatAllHaveTheMetadataAskNoHandler() {
+        final var stored =
+            List.of(
+                PROCESS_TOOL,
+                STORED_A_TOOL.withMetadata(
+                    new GatewayToolMetadata("handlerA", "elementA").toToolMetadata()));
+
+        final var result =
+            registry.withMissingGatewayMetadata(stored, Set.of("processTool"), false);
+
+        assertThat(result).isSameAs(stored);
+        verify(handlerA, never()).elementIdFromToolName(any());
+        verify(handlerB, never()).elementIdFromToolName(any());
+      }
+
+      @Test
+      void aToolOfTheProcessWhoseElementIdLooksLikeAGatewayToolNameStaysAProcessTool() {
+        final var stored = List.of(STORED_A_TOOL);
+
+        final var result =
+            registry.withMissingGatewayMetadata(stored, Set.of("GWA_elementA"), false);
+
+        assertThat(result).isSameAs(stored);
+        assertThat(result.getFirst().gateway()).isEmpty();
+        verify(handlerA, never()).elementIdFromToolName(any());
+      }
+
+      @Test
+      void failsNamingTheToolWhenNoHandlerClaimsAStoredDefinitionWithoutMetadata() {
+        final var stored =
+            List.of(STORED_A_TOOL, new ToolDefinition("unclaimedTool", null, Map.of()));
+
+        assertThatThrownBy(() -> registry.withMissingGatewayMetadata(stored, Set.of(), false))
+            .isInstanceOfSatisfying(
+                GatewayToolOwnerNotFoundException.class,
+                e -> {
+                  assertThat(e.getErrorCode()).isEqualTo("GATEWAY_TOOL_OWNER_NOT_FOUND");
+                  assertThat(e.getMessage()).contains("unclaimedTool");
+                });
+      }
+
+      @Test
+      void
+          whenTheProcessDefinitionChangedItUpgradesTheClaimedDefinitionsAndLeavesTheUnclaimedOne() {
+        final var unclaimed = new ToolDefinition("unclaimedTool", null, Map.of());
+        final var stored = List.of(STORED_A_TOOL, unclaimed);
+
+        final var result = registry.withMissingGatewayMetadata(stored, Set.of(), true);
+
+        assertThat(result)
+            .containsExactly(
+                STORED_A_TOOL.withMetadata(
+                    new GatewayToolMetadata("handlerA", "elementA").toToolMetadata()),
+                unclaimed);
+      }
+
+      @Test
+      void whenTheProcessDefinitionChangedTwoClaimsStillFail() {
+        lenient()
+            .when(handlerB.elementIdFromToolName("GWA_elementA"))
+            .thenReturn(Optional.of("other"));
+        final var stored = List.of(STORED_A_TOOL);
+
+        assertThatThrownBy(() -> registry.withMissingGatewayMetadata(stored, Set.of(), true))
+            .isInstanceOf(GatewayToolOwnerNotFoundException.class);
+      }
+
+      @Test
+      void failsNamingTheToolWhenTwoHandlersClaimAStoredDefinitionWithoutMetadata() {
+        lenient()
+            .when(handlerB.elementIdFromToolName("GWA_elementA"))
+            .thenReturn(Optional.of("other"));
+        final var stored = List.of(STORED_A_TOOL);
+
+        assertThatThrownBy(() -> registry.withMissingGatewayMetadata(stored, Set.of(), false))
+            .isInstanceOfSatisfying(
+                GatewayToolOwnerNotFoundException.class,
+                e -> {
+                  assertThat(e.getErrorCode()).isEqualTo("GATEWAY_TOOL_OWNER_NOT_FOUND");
+                  assertThat(e.getMessage()).contains("GWA_elementA");
+                });
+      }
+
+      @Test
+      void theDefaultOfTheHandlerClaimsNoName() {
+        final var handler = mock(GatewayToolHandler.class, CALLS_REAL_METHODS);
+
+        assertThat(handler.elementIdFromToolName("GWA_elementA")).isEmpty();
       }
     }
   }

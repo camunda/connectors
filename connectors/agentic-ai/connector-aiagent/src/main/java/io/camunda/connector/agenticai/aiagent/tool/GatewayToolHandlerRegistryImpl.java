@@ -12,6 +12,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryResul
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -22,11 +23,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistry {
+  private static final Logger LOGGER =
+      LoggerFactory.getLogger(GatewayToolHandlerRegistryImpl.class);
+
   private static final String DEFAULT_TYPE = "_default";
 
   private final Map<String, GatewayToolHandler> handlers = new LinkedHashMap<>();
@@ -54,10 +62,59 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
   }
 
   @Override
-  public Optional<GatewayToolHandler> handlerForToolDefinition(String toolName) {
-    return handlers.values().stream()
-        .filter(handler -> handler.isGatewayManaged(toolName))
-        .findFirst();
+  public Optional<GatewayToolHandler> handlerForToolDefinition(ToolDefinition toolDefinition) {
+    return toolDefinition.gateway().map(gateway -> handlers.get(gateway.type()));
+  }
+
+  @Override
+  public List<ToolDefinition> withMissingGatewayMetadata(
+      List<ToolDefinition> toolDefinitions,
+      Set<String> processToolElementIds,
+      boolean processDefinitionChanged) {
+    final Predicate<ToolDefinition> needsMetadata =
+        toolDefinition ->
+            toolDefinition.gateway().isEmpty()
+                && !processToolElementIds.contains(toolDefinition.name());
+    if (toolDefinitions.stream().noneMatch(needsMetadata)) {
+      return toolDefinitions;
+    }
+
+    return toolDefinitions.stream()
+        .map(toolDefinition ->
+            needsMetadata.test(toolDefinition)
+                ? withClaimedGateway(toolDefinition, processDefinitionChanged)
+                : toolDefinition)
+        .toList();
+  }
+
+  private ToolDefinition withClaimedGateway(
+      ToolDefinition toolDefinition, boolean processDefinitionChanged) {
+    final var claims =
+        handlers.values().stream()
+            .flatMap(handler ->
+                handler.elementIdFromToolName(toolDefinition.name()).stream()
+                    .map(elementId -> Map.entry(handler.type(), elementId)))
+            .toList();
+    if (claims.isEmpty() && processDefinitionChanged) {
+      return toolDefinition;
+    }
+    if (claims.size() != 1) {
+      LOGGER.warn(
+          "The stored tool '{}' has no gateway metadata and is not a tool of the process, and {} gateway tool handlers claim its name with elementIdFromToolName. Restore the tool element in the process if it was removed. For a tool of a custom gateway, implement elementIdFromToolName in its handler. Two handlers must not claim the same name.",
+          toolDefinition.name(),
+          claims.size());
+      throw new GatewayToolOwnerNotFoundException(toolDefinition.name());
+    }
+
+    final var claim = claims.getFirst();
+    return withGateway(toolDefinition, new GatewayToolMetadata(claim.getKey(), claim.getValue()));
+  }
+
+  private static ToolDefinition withGateway(
+      ToolDefinition toolDefinition, GatewayToolMetadata gateway) {
+    final var metadata = new LinkedHashMap<>(toolDefinition.metadata());
+    metadata.putAll(gateway.toToolMetadata());
+    return toolDefinition.withMetadata(metadata);
   }
 
   @Override
@@ -118,9 +175,11 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
               Objects.requireNonNull(
                   handlers.get(entry.getKey()),
                   "No handler registered for gateway type: " + entry.getKey());
-          final var gatewayToolDefinitions =
-              handler.handleToolDiscoveryResults(agentContext, entry.getValue());
-          mergedToolDefinitions.addAll(gatewayToolDefinitions);
+          handler.handleToolDiscoveryResults(agentContext, entry.getValue()).stream()
+              .map(tool ->
+                  withGateway(
+                      tool.definition(), new GatewayToolMetadata(handler.type(), tool.elementId())))
+              .forEach(mergedToolDefinitions::add);
         });
 
     // remaining tool call results not being part of tool discovery
@@ -176,14 +235,14 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
           final var input = inputsById.get(result.id());
           return input == null ? result : result.withMissingValuesFrom(input);
         })
-        .map(this::withElementId)
+        .map(result -> withElementId(agentContext, result))
         .toList();
   }
 
-  private ToolCallResult withElementId(ToolCallResult result) {
+  private ToolCallResult withElementId(AgentContext agentContext, ToolCallResult result) {
     if (result.elementId() != null || result.name() == null) {
       return result;
     }
-    return result.withElementId(resolveElementId(result.name()).orElse(result.name()));
+    return result.withElementId(elementIdOfTool(agentContext.toolDefinitions(), result.name()));
   }
 }

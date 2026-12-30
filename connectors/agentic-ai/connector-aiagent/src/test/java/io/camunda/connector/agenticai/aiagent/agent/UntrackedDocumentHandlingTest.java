@@ -15,10 +15,12 @@ import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
+import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
 import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.document.Document;
@@ -37,6 +39,9 @@ class UntrackedDocumentHandlingTest {
   private final DocumentFactoryImpl documentFactory =
       new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE);
 
+  private static final AgentContext CONTEXT =
+      AgentContext.empty().withToolDefinitions(List.of(tool("getWeather"), tool("MCP_server")));
+
   private GatewayToolHandlerRegistry gatewayToolHandlers;
   private UntrackedDocumentHandling handling;
 
@@ -48,8 +53,12 @@ class UntrackedDocumentHandlingTest {
         new UntrackedDocumentHandling(TestDocuments.documentMarkerCodec(), gatewayToolHandlers);
   }
 
+  private static ToolDefinition tool(String name) {
+    return new ToolDefinition(name, null, Map.of());
+  }
+
   private void manageByAGatewayToolHandler(String toolName) {
-    when(gatewayToolHandlers.handlerForToolDefinition(toolName))
+    when(gatewayToolHandlers.handlerForToolDefinition(tool(toolName)))
         .thenReturn(Optional.of(mock(GatewayToolHandler.class)));
   }
 
@@ -122,7 +131,7 @@ class UntrackedDocumentHandlingTest {
             .content(Map.of("result", "Sunny", "attachment", document))
             .build();
 
-    var arrived = handling.processToolCallEntry(result);
+    var arrived = handling.processToolCallEntry(CONTEXT, result);
 
     assertThat(arrived.result()).isEqualTo(ToolCallResultContent.from(result));
     assertThat(arrived.documents())
@@ -133,7 +142,7 @@ class UntrackedDocumentHandlingTest {
   void aProcessResultWithoutDocumentsHasNone() {
     var result = ToolCallResult.builder().id("first").name("getWeather").content("Sunny").build();
 
-    var arrived = handling.processToolCallEntry(result);
+    var arrived = handling.processToolCallEntry(CONTEXT, result);
 
     assertThat(arrived.result()).isEqualTo(ToolCallResultContent.from(result));
     assertThat(arrived.documents()).isEqualTo(ArrivedResultDocuments.none());
@@ -149,7 +158,7 @@ class UntrackedDocumentHandlingTest {
             .content(Map.of("first", document, "second", List.of(document)))
             .build();
 
-    var arrived = handling.processToolCallEntry(result);
+    var arrived = handling.processToolCallEntry(CONTEXT, result);
 
     assertThat(arrived.documents().documentMessagePairs())
         .containsExactlyElementsOf(pairOf(document));
@@ -167,7 +176,7 @@ class UntrackedDocumentHandlingTest {
             .content(List.of(Map.of("file", first), Map.of("file", second)))
             .build();
 
-    var arrived = handling.processToolCallEntry(result);
+    var arrived = handling.processToolCallEntry(CONTEXT, result);
 
     assertThat(arrived.documents().documentMessagePairs()).containsExactlyElementsOf(pairOf(first));
   }
@@ -182,7 +191,7 @@ class UntrackedDocumentHandlingTest {
             .content(new TypedContent("Sunny", new TypedPart(document)))
             .build();
 
-    var arrived = handling.processToolCallEntry(result);
+    var arrived = handling.processToolCallEntry(CONTEXT, result);
 
     assertThat(arrived.documents().documentMessagePairs())
         .containsExactlyElementsOf(pairOf(document));
@@ -202,7 +211,7 @@ class UntrackedDocumentHandlingTest {
             .build();
     manageByAGatewayToolHandler("MCP_server");
 
-    var arrived = handling.processToolCallEntry(result);
+    var arrived = handling.processToolCallEntry(CONTEXT, result);
 
     assertThat(arrived.result()).isEqualTo(ToolCallResultContent.from(result));
     assertThat(arrived.documents().documentMessagePairs())
@@ -222,7 +231,7 @@ class UntrackedDocumentHandlingTest {
             .build();
     manageByAGatewayToolHandler("MCP_server");
 
-    var arrived = handling.processToolCallEntry(result);
+    var arrived = handling.processToolCallEntry(CONTEXT, result);
 
     assertThat(arrived.result()).isEqualTo(ToolCallResultContent.from(result));
     assertThat(arrived.documents()).isEqualTo(ArrivedResultDocuments.none());
@@ -238,7 +247,7 @@ class UntrackedDocumentHandlingTest {
             .content(Map.of("link", external))
             .build();
 
-    var arrived = handling.processToolCallEntry(result);
+    var arrived = handling.processToolCallEntry(CONTEXT, result);
 
     assertThat(arrived.documents().documentMessagePairs())
         .containsExactlyElementsOf(pairOf(external));
@@ -249,7 +258,7 @@ class UntrackedDocumentHandlingTest {
     var external = TestDocuments.externalDocument();
     var result = ToolCallResult.builder().id("first").content(Map.of("link", external)).build();
 
-    var arrived = handling.processToolCallEntry(result);
+    var arrived = handling.processToolCallEntry(CONTEXT, result);
 
     assertThat(arrived.documents().documentMessagePairs())
         .containsExactly(

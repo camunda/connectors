@@ -35,7 +35,7 @@ public class AgentInstanceToolMapper {
     if (toolDefinition.kind() == ToolKind.RUNTIME) {
       return AgentTool.of(name, toolDefinition.description(), null);
     }
-    final var elementId = gatewayToolHandlers.resolveElementId(name).orElse(name);
+    final var elementId = gatewayToolHandlers.elementIdOf(toolDefinition);
     return AgentTool.of(name, toolDefinition.description(), elementId);
   }
 }

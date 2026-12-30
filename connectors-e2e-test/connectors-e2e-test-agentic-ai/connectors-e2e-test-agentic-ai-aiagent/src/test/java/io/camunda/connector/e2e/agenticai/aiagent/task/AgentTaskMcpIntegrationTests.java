@@ -16,6 +16,7 @@
  */
 package io.camunda.connector.e2e.agenticai.aiagent.task;
 
+import static io.camunda.connector.e2e.agenticai.aiagent.AgentToolSpecifications.EXPECTED_MCP_STORED_TOOL_DEFINITIONS;
 import static io.camunda.connector.e2e.agenticai.aiagent.AgentToolSpecifications.EXPECTED_MCP_TOOL_SPECIFICATIONS;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertHandleOf;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.parseDocumentHandle;
@@ -96,7 +97,7 @@ class AgentTaskMcpIntegrationTests extends BaseAgentTaskTest {
                   .hasResponseText(HAIKU_TEXT)
                   .hasNoResponseJson();
               assertThat(agentResponse.context().toolDefinitions())
-                  .containsExactlyInAnyOrderElementsOf(EXPECTED_MCP_TOOL_SPECIFICATIONS);
+                  .containsExactlyInAnyOrderElementsOf(EXPECTED_MCP_STORED_TOOL_DEFINITIONS);
             });
 
     CamundaAssert.assertThat(zeebeTest.getProcessInstanceEvent())

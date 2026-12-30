@@ -86,12 +86,14 @@ public sealed interface DocumentHandling
    * The entry of a result of a process tool call, also of a call that an event cancelled, when it
    * arrives: its stored form and its documents, without effects.
    *
+   * @param agentContext the context of the agent, whose tool definitions tell which tools a gateway
+   *     tool handler manages
    * @param result the result as the process returned it, after the transformation of its gateway
    *     tool handler
    * @throws UnsupportedDocumentReferenceException if the handling does not accept a document of the
    *     result
    */
-  ToolCallBatch.Entry processToolCallEntry(ToolCallResult result);
+  ToolCallBatch.Entry processToolCallEntry(AgentContext agentContext, ToolCallResult result);
 
   /**
    * The entry of a result of a runtime tool call, when it arrives: its stored form, its documents

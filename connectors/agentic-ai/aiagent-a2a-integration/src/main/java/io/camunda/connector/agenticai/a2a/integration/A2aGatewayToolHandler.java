@@ -15,11 +15,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.connector.agenticai.a2a.client.common.model.result.A2aSendMessageResult;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration;
 import io.camunda.connector.agenticai.a2a.client.outbound.model.A2aStandaloneOperationConfiguration.FetchAgentCardOperationConfiguration;
+import io.camunda.connector.agenticai.aiagent.api.tool.DiscoveredGatewayTool;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpdates;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
+import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
@@ -28,6 +30,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -63,6 +66,14 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
   @Override
   public String resolveElementId(String toolName) {
     return A2aToolCallIdentifier.fromToolCallName(toolName).elementId();
+  }
+
+  /** Agents started before 8.11 named an A2A tool {@code A2A_<element id>}. */
+  @Override
+  public Optional<String> elementIdFromToolName(String toolName) {
+    return A2aToolCallIdentifier.isA2aToolCallIdentifier(toolName)
+        ? Optional.of(A2aToolCallIdentifier.fromToolCallName(toolName).elementId())
+        : Optional.empty();
   }
 
   @Override
@@ -141,13 +152,13 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
   }
 
   @Override
-  public List<ToolDefinition> handleToolDiscoveryResults(
+  public List<DiscoveredGatewayTool> handleToolDiscoveryResults(
       AgentContext agentContext, List<ToolCallResult> toolDiscoveryResults) {
 
     return toolDiscoveryResults.stream().map(this::toolDefinitionsFromDiscoveryResult).toList();
   }
 
-  private ToolDefinition toolDefinitionsFromDiscoveryResult(ToolCallResult toolCallResult) {
+  private DiscoveredGatewayTool toolDefinitionsFromDiscoveryResult(ToolCallResult toolCallResult) {
     if (toolCallResult.content() == null) {
       throw new IllegalArgumentException(
           "Tool call result content for A2A client tool discovery is null.");
@@ -158,31 +169,30 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
           "Tool call result content for A2A client tool discovery is not a map.");
     }
 
-    String toolName =
-        new A2aToolCallIdentifier(
-                Objects.requireNonNull(toolCallResult.name(), "Tool call result name is required"))
-            .fullyQualifiedName();
-    return ToolDefinition.builder()
-        .name(toolName)
-        .description(createToolDefinitionDescription(toolCallResult))
-        .inputSchema(toolInputSchema)
-        .build();
+    final var elementId =
+        Objects.requireNonNull(toolCallResult.name(), "Tool call result name is required");
+    return new DiscoveredGatewayTool(
+        elementId,
+        ToolDefinition.builder()
+            .name(new A2aToolCallIdentifier(elementId).fullyQualifiedName())
+            .description(createToolDefinitionDescription(toolCallResult))
+            .inputSchema(toolInputSchema)
+            .build());
   }
 
   /**
-   * Transforms tool calls with the fully qualified tool call identifier to route to the A2A client
-   * activity without the prefix.
+   * Transforms the calls of the tools that this gateway defines to route to the A2A client activity
+   * named in the gateway metadata of the tool definition.
    */
   @Override
   public List<ToolCall> transformToolCalls(AgentContext agentContext, List<ToolCall> toolCalls) {
     return toolCalls.stream()
         .map(toolCall -> {
-          String toolCallName = toolCall.name();
-          if (isGatewayManaged(toolCallName)) {
-            final var toolCallIdentifier = A2aToolCallIdentifier.fromToolCallName(toolCallName);
+          final var elementId = elementIdOfA2aTool(agentContext, toolCall.name());
+          if (elementId.isPresent()) {
             return new ToolCall(
                 toolCall.id(),
-                toolCallIdentifier.elementId(),
+                elementId.get(),
                 Map.of(
                     "operation",
                     A2aStandaloneOperationConfiguration.SendMessageOperationConfiguration
@@ -194,6 +204,14 @@ public class A2aGatewayToolHandler implements GatewayToolHandler {
           return toolCall;
         })
         .toList();
+  }
+
+  private Optional<String> elementIdOfA2aTool(AgentContext agentContext, String toolName) {
+    return agentContext
+        .toolDefinition(toolName)
+        .flatMap(ToolDefinition::gateway)
+        .filter(gateway -> A2A_GATEWAY_TYPE.equals(gateway.type()))
+        .map(GatewayToolMetadata::elementId);
   }
 
   @Override

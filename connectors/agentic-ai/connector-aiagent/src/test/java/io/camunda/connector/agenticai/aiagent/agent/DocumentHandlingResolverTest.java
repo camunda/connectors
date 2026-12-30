@@ -9,6 +9,7 @@ package io.camunda.connector.agenticai.aiagent.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -86,13 +87,16 @@ class DocumentHandlingResolverTest {
             .content(Map.of("report", document, "link", external))
             .build();
     final var gatewayToolHandlers = mock(GatewayToolHandlerRegistry.class);
-    when(gatewayToolHandlers.handlerForToolDefinition("MCP_server"))
+    when(gatewayToolHandlers.handlerForToolDefinition(any()))
         .thenReturn(Optional.of(mock(GatewayToolHandler.class)));
 
     final var arrived =
         TestDocuments.documentHandlingResolver(gatewayToolHandlers)
             .resolve(UNTRACKED)
-            .processToolCallEntry(result);
+            .processToolCallEntry(
+                UNTRACKED.withToolDefinitions(
+                    List.of(new ToolDefinition("MCP_server", null, Map.of()))),
+                result);
 
     assertThat(arrived.documents().documentMessagePairs())
         .containsExactly(

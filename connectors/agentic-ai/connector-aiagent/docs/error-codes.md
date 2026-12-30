@@ -6,8 +6,9 @@ The codes are defined in
 [`AgentErrorCodes`](../../connector-aiagent/src/main/java/io/camunda/connector/agenticai/aiagent/agent/AgentErrorCodes.java)
 and thrown as `ConnectorException(errorCode, message)`. `DOCUMENT_ID_COLLISION` and `UNSUPPORTED_DOCUMENT_REFERENCE` are
 the codes of `AgentDocumentIdCollisionException` and `UnsupportedDocumentReferenceException` of `aiagent-model`
-(`ERROR_CODE`), which are `ConnectorException`s themselves. Only the error code is stable: the `error.type` of an
-incident is the class of the exception, so it names these two classes for their codes. To find a code's current throw site, search the
+(`ERROR_CODE`), and `GATEWAY_TOOL_OWNER_NOT_FOUND` is the code of `GatewayToolOwnerNotFoundException` of
+`connector-aiagent`; these are `ConnectorException`s themselves. Only the error code is stable: the `error.type` of an
+incident is the class of the exception, so it names these classes for their codes. To find a code's current throw site, search the
 codebase for its constant. `Value` is the externally visible error code (what BPMN error handling keys
 on).
 
@@ -32,7 +33,8 @@ on).
 | `ERROR_CODE_RESPONSE_SCHEMA_INVALID`                    | `RESPONSE_SCHEMA_INVALID`                      | the response JSON schema is nested deeper than 64 levels or is larger than 262144 bytes (256 KiB) as JSON, checked when the agent configuration is built at the start of each job. Not configurable: fix the input of the connector. An AI Agent Sub-process keeps the input it started with, so correct the input variable in Operate, or cancel it and start a new instance |
 | `ERROR_CODE_AGENT_INSTANCE_CREATION_FAILED`             | `AGENT_INSTANCE_CREATION_FAILED`               | agent instance creation failed (retries exhausted or non-retryable)     |
 | `ERROR_CODE_AGENT_INSTANCE_UPDATE_FAILED`               | `AGENT_INSTANCE_UPDATE_FAILED`                 | agent instance update failed (retries exhausted or non-retryable)       |
-| `ERROR_CODE_RUNTIME_TOOL_NAME_CONFLICT`                 | `RUNTIME_TOOL_NAME_CONFLICT`                   | a tool of the process of an agent instance with the `runtimeTools` feature has the name of an enabled runtime tool |
+| `ERROR_CODE_TOOL_NAME_CONFLICT`                         | `TOOL_NAME_CONFLICT`                           | two tools offered by the agent have the same name, whether they come from the process, a gateway or the runtime, checked on every job and when a process instance migration merges the tools |
+| `ERROR_CODE_GATEWAY_TOOL_OWNER_NOT_FOUND`               | `GATEWAY_TOOL_OWNER_NOT_FOUND`                 | a tool that the agent stored before 8.11 has no gateway metadata, is not a tool of the process, and no gateway tool handler, or more than one, claims its name with `GatewayToolHandler.elementIdFromToolName`; checked on every job when the agent loads its stored context, before the tools are read. The message names the tool. On a job that runs on another process definition than the stored one (a process instance migration), a name that no handler claims does not end here: the migration check reports it with `ERROR_CODE_MIGRATION_MISSING_TOOLS`. Two claims end here on every job |
 | `ERROR_CODE_AGENT_INSTANCE_SUPERSEDED`                  | `AGENT_INSTANCE_SUPERSEDED`                    | a batched agent instance update was rejected because the job activation was superseded (zero retries) |
 
 Additional errors from `CamundaClientProcessDefinitionAdHocToolElementsResolver`:

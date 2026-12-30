@@ -94,10 +94,22 @@ response settings that shape the turn. Authoritative definition:
 
 ## ToolDefinition (a tool offered to the model)
 
-`ToolDefinition` holds the `name`, the `description`, the JSON `inputSchema` and the `kind` (`ToolKind`: a BPMN element of
-the process or a runtime tool) of one tool. `ToolDefinition.documentParameters()` lists the document parameters of the
-input schema (`DocumentParameter`); see
+`ToolDefinition` holds the `name`, the `description`, the JSON `inputSchema`, the `kind` (`ToolKind`: a BPMN element of
+the process or a runtime tool) and the `metadata` of one tool. `ToolDefinition.documentParameters()` lists the document
+parameters of the input schema (`DocumentParameter`); see
 [Document parameters](../../connector-aiagent/docs/document-parameters.md).
+
+The `metadata` is empty for the tools of the process and for runtime tools, and the JSON omits it then, so their stored
+definitions keep their shape. The agent writes `metadata.gateway`, the gateway `type` and the BPMN `elementId`
+(`GatewayToolMetadata#toToolMetadata`), into each definition that a gateway tool handler discovers;
+`ToolDefinition.gateway()` reads it as a `GatewayToolMetadata`. The metadata is not part of the configuration fingerprint.
+
+The gateway definitions that an agent started before 8.11 stored have no metadata. The agent writes it on every job,
+right after it loads the stored agent context, into each stored definition that has no `metadata.gateway` and whose
+name is not the element id of a tool of the process, from the gateway tool handler that claims the name
+(`GatewayToolHandler.elementIdFromToolName`). The upgrade stores no marker and does not change the schema version
+of the agent context: a context that has the metadata everywhere is returned unchanged, and a job that does not persist
+the context repeats the same upgrade. The owner of a tool is never derived from its name after that.
 
 ## ToolCallResultContent (persisted tool-call-result content)
 

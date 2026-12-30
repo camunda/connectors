@@ -30,6 +30,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
+import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentMetadata;
@@ -78,6 +79,8 @@ public class AgentInstanceHistoryMapper {
    *     UserMessage}). Tool-call results use their own resolved {@link
    *     ToolCallResult#completedAt()} instead (see ADR 008).
    * @param historyView the history view of the message, with the content the history shows
+   * @param toolDefinitions the tool definitions of the agent, which name the BPMN element of each
+   *     tool
    * @param toolCallsById the tool calls of the previous turn by id; a result of a local tool call
    *     is reported without a BPMN element
    * @throws IllegalArgumentException for a {@code historyView} or a tool call result that this
@@ -86,6 +89,7 @@ public class AgentInstanceHistoryMapper {
    */
   public List<InputHistoryItem> inputHistoryItems(
       Message historyView,
+      List<ToolDefinition> toolDefinitions,
       Map<String, ToolCall> toolCallsById,
       OffsetDateTime turnIngestionTimestamp) {
     return switch (historyView) {
@@ -99,7 +103,7 @@ public class AgentInstanceHistoryMapper {
                   AgentInstanceHistoryItemIds.forMessage(userMessage)));
       case ToolCallResultMessage toolCallResultMessage ->
           toolCallResultMessage.results().stream()
-              .map(result -> toolResultHistoryItem(result, toolCallsById))
+              .map(result -> toolResultHistoryItem(result, toolDefinitions, toolCallsById))
               .toList();
       default ->
           throw new IllegalArgumentException(
@@ -109,7 +113,9 @@ public class AgentInstanceHistoryMapper {
   }
 
   private InputHistoryItem toolResultHistoryItem(
-      ToolCallResultContent result, Map<String, ToolCall> toolCallsById) {
+      ToolCallResultContent result,
+      List<ToolDefinition> toolDefinitions,
+      Map<String, ToolCall> toolCallsById) {
     // tool-call result id/name are nullable on the model (and partial/malformed results may omit
     // them); default to empty strings, which the client model accepts
     return new InputHistoryItem(
@@ -121,6 +127,7 @@ public class AgentInstanceHistoryMapper {
                 .toolName(StringUtils.defaultString(result.name()))
                 .elementId(
                     elementIdFor(
+                        toolDefinitions,
                         result.elementId(),
                         result.name(),
                         result.id() == null ? null : toolCallsById.get(result.id())))
@@ -169,7 +176,7 @@ public class AgentInstanceHistoryMapper {
   }
 
   public @Nullable List<AgentInstanceHistoryToolCall> assistantToolCalls(
-      AssistantMessage assistantMessage) {
+      AssistantMessage assistantMessage, List<ToolDefinition> toolDefinitions) {
     final List<ToolCall> toolCalls = assistantMessage.toolCalls();
     if (toolCalls == null || toolCalls.isEmpty()) {
       return null;
@@ -179,7 +186,7 @@ public class AgentInstanceHistoryMapper {
             new AgentInstanceHistoryToolCall()
                 .toolCallId(toolCall.id())
                 .toolName(toolCall.name())
-                .elementId(elementIdFor(null, toolCall.name(), toolCall))
+                .elementId(elementIdFor(toolDefinitions, null, toolCall.name(), toolCall))
                 .arguments(toolCall.arguments()))
         .toList();
   }
@@ -187,13 +194,18 @@ public class AgentInstanceHistoryMapper {
   /**
    * Resolves the BPMN element id for a tool call history entry. Prefers an already-resolved {@code
    * elementId} carried on the model (tool call results); otherwise derives it from the (namespaced)
-   * tool name via the gateway handlers, falling back to the name itself for ad-hoc tools. A call of
-   * a runtime tool and a rejected call have no BPMN element: their element id is {@code null}.
+   * tool definition via the gateway handlers, falling back to the name itself for ad-hoc tools. A
+   * call of a runtime tool and a rejected call have no BPMN element: their element id is {@code
+   * null}.
    *
+   * @param toolDefinitions the tool definitions of the agent
    * @param toolCall the originating tool call, {@code null} if it is not known
    */
   private @Nullable String elementIdFor(
-      @Nullable String elementId, @Nullable String toolName, @Nullable ToolCall toolCall) {
+      List<ToolDefinition> toolDefinitions,
+      @Nullable String elementId,
+      @Nullable String toolName,
+      @Nullable ToolCall toolCall) {
     if (elementId != null) {
       return elementId;
     }
@@ -204,7 +216,7 @@ public class AgentInstanceHistoryMapper {
     if (toolCall != null && toolCall.isLocal()) {
       return null;
     }
-    return gatewayToolHandlers.resolveElementId(toolName).orElse(toolName);
+    return gatewayToolHandlers.elementIdOfTool(toolDefinitions, toolName);
   }
 
   public AgentInstanceHistoryMetrics historyMetrics(AgentMetrics metrics) {

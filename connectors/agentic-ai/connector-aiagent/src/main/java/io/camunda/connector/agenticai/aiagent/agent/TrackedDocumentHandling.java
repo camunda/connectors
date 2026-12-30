@@ -96,7 +96,8 @@ final class TrackedDocumentHandling implements DocumentHandling {
   }
 
   @Override
-  public ToolCallBatch.Entry processToolCallEntry(ToolCallResult result) {
+  public ToolCallBatch.Entry processToolCallEntry(
+      AgentContext agentContext, ToolCallResult result) {
     return entry(ToolCallResultContent.from(result), List.of());
   }
 

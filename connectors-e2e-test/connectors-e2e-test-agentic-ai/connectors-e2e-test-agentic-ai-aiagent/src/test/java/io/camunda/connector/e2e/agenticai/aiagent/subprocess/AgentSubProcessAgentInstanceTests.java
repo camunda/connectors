@@ -27,6 +27,7 @@ import io.camunda.client.api.search.enums.AgentInstanceHistoryRole;
 import io.camunda.client.api.search.enums.AgentInstanceStatus;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceClient;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn;
+import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
@@ -78,6 +79,7 @@ class AgentSubProcessAgentInstanceTests extends BaseAgentSubProcessTest {
     verify(agentInstanceClient, timeout(30_000))
         .applyToolCallResults(
             any(AgentExecutionContext.class),
+            any(AgentConfiguration.class),
             any(AgentInstanceKey.class),
             argThat((List<ToolCallResultContent> results) ->
                 results.size() == 1 && fastToolCallId.equals(results.getFirst().id())),

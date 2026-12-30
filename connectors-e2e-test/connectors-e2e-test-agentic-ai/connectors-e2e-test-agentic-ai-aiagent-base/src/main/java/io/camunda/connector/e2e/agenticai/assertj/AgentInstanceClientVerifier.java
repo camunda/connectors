@@ -105,7 +105,7 @@ public class AgentInstanceClientVerifier {
         .applyTurnStart(any(), any(), any(), any(), beforeChatTurns.capture(), any(), any());
     inOrder
         .verify(client)
-        .applyTurnCompletion(any(), any(), afterChatTurns.capture(), any(), eq(endStatus));
+        .applyTurnCompletion(any(), any(), any(), afterChatTurns.capture(), any(), eq(endStatus));
 
     final var expectedIterationKey = ++turnCount;
     final var before = lastValue(beforeChatTurns);
