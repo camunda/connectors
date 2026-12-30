@@ -44,6 +44,27 @@ class CompositionResultTest {
   }
 
   @Test
+  void readyOfChangesNoPropertyAndWithResultsKeepsTheChangesOfTheTurn() {
+    final var batch = ToolCallBatch.of(List.of(new ToolCall("call-1", "getWeather", Map.of())));
+
+    assertThat(
+            CompositionResult.Ready.of(AGENT_CONTEXT, DOCUMENT_HANDLING, batch).propertyChanges())
+        .isEmpty();
+
+    final var ready =
+        new CompositionResult.Ready(
+            AGENT_CONTEXT,
+            DOCUMENT_HANDLING,
+            batch,
+            TurnInput.empty(),
+            TurnInput.empty(),
+            Map.of("files", Map.of("cursor", "state")));
+
+    assertThat(ready.withResults(List.of()).propertyChanges())
+        .isEqualTo(Map.of("files", Map.of("cursor", "state")));
+  }
+
+  @Test
   void readyRejectsToolCallsTogetherWithAUserPrompt() {
     final var batch = ToolCallBatch.of(List.of(new ToolCall("call-1", "getWeather", Map.of())));
 

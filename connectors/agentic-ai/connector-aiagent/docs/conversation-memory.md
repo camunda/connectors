@@ -31,7 +31,8 @@ invocation and transformed through copy-on-write methods.
   the job with the tool call results of the local tool calls, and the messages that follow them, as its input, and
   continues with `agentContext`: the persisted context with the documents of the input added. The request handler takes
   the messages from `TurnInput.messages()` and the context from `TurnInput.agentContextWithDocuments(persistedContext)`, which
-  registers the documents of the input and selects its response documents.
+  registers the documents of the input, selects its response documents and sets the `properties` entries that the
+  gateway tool handlers changed.
 - `toAgentContext()`: reduces back to the serialized `AgentContext`, incrementing the durable
   `AgentContext.metrics` by the current turn's delta and, once the current turn has been `ingest`ed,
   stamping `AgentMetadata.lastIterationKey` with its `iterationKey` (when metadata is present).

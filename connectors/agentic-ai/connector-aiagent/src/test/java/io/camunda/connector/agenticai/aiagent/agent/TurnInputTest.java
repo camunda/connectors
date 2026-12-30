@@ -19,6 +19,7 @@ import io.camunda.connector.agenticai.aiagent.model.document.ResponseDocumentSel
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.api.document.Document;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -84,6 +85,53 @@ class TurnInputTest {
 
     assertThat(input)
         .isEqualTo(new TurnInput(List.of(firstMessage, secondMessage), List.of(first, second)));
+  }
+
+  @Test
+  void setsItsPropertiesInTheContextAndKeepsTheOtherEntries() {
+    final var context =
+        CONTEXT
+            .withProperty("kept", "as it is")
+            .withProperty("files", Map.of("cursor", "before", "stale", true));
+    final var input =
+        new TurnInput(List.of(userMessage("hi")))
+            .withProperties(
+                Map.of("files", Map.of("cursor", "after"), "mail", Map.of("ids", List.of("a"))));
+
+    final var updated = input.agentContextWithDocuments(context);
+
+    assertThat(updated.properties())
+        .containsOnly(
+            Map.entry("kept", "as it is"),
+            // the entry is replaced as a whole
+            Map.entry("files", Map.of("cursor", "after")),
+            Map.entry("mail", Map.of("ids", List.of("a"))));
+    assertThat(context.properties())
+        .containsEntry("files", Map.of("cursor", "before", "stale", true));
+    // the same input gives the same context
+    assertThat(input.agentContextWithDocuments(context)).isEqualTo(updated);
+  }
+
+  @Test
+  void followedByMergesThePropertiesOfBothInputsAndTheLaterValueWins() {
+    final var first =
+        new TurnInput(List.of(userMessage("a")))
+            .withProperties(Map.of("x", Map.of("n", 1), "y", Map.of("n", 1)));
+    final var second =
+        new TurnInput(List.of(userMessage("b"))).withProperties(Map.of("y", Map.of("n", 2)));
+
+    assertThat(first.followedBy(second).properties())
+        .containsOnly(Map.entry("x", Map.of("n", 1)), Map.entry("y", Map.of("n", 2)));
+    assertThat(first.followedBy(TurnInput.empty()).properties()).isEqualTo(first.properties());
+  }
+
+  @Test
+  void anInputWithoutPropertiesChangesNoProperty() {
+    assertThat(TurnInput.empty().properties()).isEmpty();
+    assertThat(
+            new TurnInput(List.of(userMessage("a")), List.of(), List.of())
+                .agentContextWithDocuments(CONTEXT.withProperty("x", 1)))
+        .isEqualTo(CONTEXT.withProperty("x", 1));
   }
 
   private static ResponseDocumentSelection selection(

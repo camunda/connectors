@@ -8,12 +8,15 @@ package io.camunda.connector.agenticai.aiagent.agent;
 
 import static io.camunda.connector.agenticai.aiagent.configuration.AgenticAiConnectorsConfigurationProperties.TOOL_ARGUMENT_VALIDATION_ENABLED_PROPERTY;
 
+import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallRejection;
 import io.camunda.connector.agenticai.aiagent.document.DocumentParameterResolver;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistry;
 import io.camunda.connector.api.error.ConnectorException;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,8 +33,11 @@ import org.slf4j.LoggerFactory;
  * tool has the name, when its arguments do not match the input schema of the tool (unless the check
  * of the arguments is switched off), or, for an agent instance that tracks its documents, when a
  * document parameter does not name a known document. A call of an offered tool that has a rejection
- * already, because its arguments were not a JSON object, keeps it and gets no other check. The
- * decision is persisted with the call and never made again.
+ * already, because its arguments were not a JSON object, keeps it and gets no other check. Then the
+ * gateway tool handlers can reject calls of their own tools across the calls of the message ({@link
+ * GatewayToolHandler#admitTurnToolCalls}); they are asked with the calls that have no rejection
+ * yet, so they never replace a rejection. The decision is persisted with the call and never made
+ * again.
  */
 public class ToolCallAdmission {
 
@@ -43,9 +49,12 @@ public class ToolCallAdmission {
   private static final Map<String, Object> NOT_NULL = Map.of("not", Map.of("type", "null"));
 
   private final DocumentParameterResolver documentParameterResolver;
+  private final GatewayToolHandlerRegistry gatewayToolHandlers;
   private final boolean argumentValidationEnabled;
 
   /**
+   * @param gatewayToolHandlers the registry that asks the gateway tool handlers for the rejections
+   *     of the calls of one message
    * @param argumentValidationEnabled whether the arguments of a call are checked against the input
    *     schema of its tool. When it is {@code false}, no schema is compiled, no call is rejected
    *     because its arguments do not match the input schema of its tool, and the constructor logs a
@@ -54,8 +63,11 @@ public class ToolCallAdmission {
    *     object, are still rejected.
    */
   public ToolCallAdmission(
-      DocumentParameterResolver documentParameterResolver, boolean argumentValidationEnabled) {
+      DocumentParameterResolver documentParameterResolver,
+      GatewayToolHandlerRegistry gatewayToolHandlers,
+      boolean argumentValidationEnabled) {
     this.documentParameterResolver = documentParameterResolver;
+    this.gatewayToolHandlers = gatewayToolHandlers;
     this.argumentValidationEnabled = argumentValidationEnabled;
     if (!argumentValidationEnabled) {
       LOGGER.warn(
@@ -96,9 +108,29 @@ public class ToolCallAdmission {
             .collect(
                 Collectors.toMap(
                     ToolDefinition::name, Function.identity(), (first, second) -> first));
-    return message.withToolCalls(
+    final var admitted =
         message.toolCalls().stream()
             .map(call -> admit(agentContext, definitionsByName.get(call.name()), call))
+            .toList();
+    final var turnRejections =
+        gatewayToolHandlers
+            .admitTurnToolCalls(
+                agentContext, admitted.stream().filter(call -> call.rejection() == null).toList())
+            .stream()
+            .collect(
+                Collectors.toMap(
+                    ToolCallRejection::toolCallId,
+                    ToolCallRejection::reason,
+                    (first, second) -> first));
+    if (turnRejections.isEmpty()) {
+      return message.withToolCalls(admitted);
+    }
+    return message.withToolCalls(
+        admitted.stream()
+            .map(call -> {
+              final var reason = turnRejections.get(call.id());
+              return reason == null ? call : call.withRejection(reason);
+            })
             .toList());
   }
 

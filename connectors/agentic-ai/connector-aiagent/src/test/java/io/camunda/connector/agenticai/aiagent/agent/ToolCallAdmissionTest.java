@@ -23,6 +23,7 @@ import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolKind;
+import io.camunda.connector.agenticai.aiagent.tool.GatewayToolHandlerRegistryImpl;
 import io.camunda.connector.agenticai.testutil.TestAgentFeatures;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
@@ -90,7 +91,10 @@ class ToolCallAdmissionTest {
               Map.of("code", Map.of("type", "string", "pattern", "(["))));
 
   private final ToolCallAdmission admission =
-      new ToolCallAdmission(new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE), true);
+      new ToolCallAdmission(
+          new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+          new GatewayToolHandlerRegistryImpl(),
+          true);
 
   @Test
   void eachCallGetsTheKindOfTheOfferedToolOfItsName() {
@@ -546,7 +550,9 @@ class ToolCallAdmissionTest {
   void withoutTheArgumentCheckNoSchemaIsCompiledOrChecked() {
     final var unchecked =
         new ToolCallAdmission(
-            new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE), false);
+            new DocumentParameterResolver(TestObjectMapperSupplier.INSTANCE),
+            new GatewayToolHandlerRegistryImpl(),
+            false);
     final var wrongCall = new ToolCall("p1", "tag", Map.of("tags", "a, b"));
     final var brokenCall = new ToolCall("p2", "check", Map.of("code", 5));
     final var unknownCall = new ToolCall("x1", "acme_unknown", Map.of());

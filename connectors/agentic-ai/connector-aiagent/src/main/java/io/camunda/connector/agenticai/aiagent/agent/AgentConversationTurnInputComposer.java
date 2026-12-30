@@ -22,7 +22,9 @@ public interface AgentConversationTurnInputComposer {
   /**
    * Resolves the next turn. When the previous turn has tool calls, the results of its process tool
    * calls must all have arrived (or the missing ones be cancelled by an interrupting event), else
-   * the result is {@link CompositionResult.Deferred}.
+   * the result is {@link CompositionResult.Deferred}. Once they are complete, the gateway tool
+   * handlers are asked for the new state of their own properties entry with the arrived results,
+   * before the cancelled results are added; a {@link CompositionResult.Deferred} asks them nothing.
    *
    * @param documentHandling the document handling of the agent instance, which turns the documents
    *     of the user prompt, the events and the tool call results into the input; a {@link
@@ -41,7 +43,8 @@ public interface AgentConversationTurnInputComposer {
    *
    * <p>The changes of the agent the input asks for are not in the agent context of {@code ready}:
    * {@link TurnInput#agentContextWithDocuments} adds the documents of the input to an agent
-   * context.
+   * context, and sets the properties that the gateway tool handlers changed from the arrived
+   * process results.
    *
    * @throws IllegalStateException if a call of the batch has no result
    * @throws IllegalArgumentException if an effect of a result names a document that is neither

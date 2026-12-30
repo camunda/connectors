@@ -10,6 +10,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDefinitionUpda
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryInitiationResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolDiscoveryResult;
 import io.camunda.connector.agenticai.aiagent.api.tool.GatewayToolHandler;
+import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallRejection;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolDefinition;
 import io.camunda.connector.agenticai.aiagent.model.tool.GatewayToolMetadata;
@@ -28,6 +29,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -115,6 +117,48 @@ public class GatewayToolHandlerRegistryImpl implements GatewayToolHandlerRegistr
     final var metadata = new LinkedHashMap<>(toolDefinition.metadata());
     metadata.putAll(gateway.toToolMetadata());
     return toolDefinition.withMetadata(metadata);
+  }
+
+  @Override
+  public List<ToolCallRejection> admitTurnToolCalls(
+      AgentContext agentContext, List<ToolCall> toolCalls) {
+    final var rejections = new ArrayList<ToolCallRejection>();
+    groupByOwner(agentContext, toolCalls, ToolCall::name)
+        .forEach((handler, ownedCalls) -> {
+          final var ownedIds = ownedCalls.stream().map(ToolCall::id).collect(Collectors.toSet());
+          handler.admitTurnToolCalls(agentContext, ownedCalls).stream()
+              .filter(rejection -> ownedIds.contains(rejection.toolCallId()))
+              .forEach(rejections::add);
+        });
+    return rejections;
+  }
+
+  @Override
+  public Map<String, Map<String, Object>> updatedStatesAfterTurn(
+      AgentContext agentContext, List<ToolCallResult> toolCallResults) {
+    final var updatedStates = new LinkedHashMap<String, Map<String, Object>>();
+    groupByOwner(agentContext, toolCallResults, ToolCallResult::name)
+        .forEach((handler, ownedResults) ->
+            handler
+                .updatedStateAfterTurn(agentContext, ownedResults)
+                .ifPresent(state -> updatedStates.put(handler.type(), state)));
+    return updatedStates;
+  }
+
+  /**
+   * The items by the handler that owns the tool of their name, in the order of the first item of
+   * each handler. An item of a tool that no registered handler owns is left out.
+   */
+  private <T> Map<GatewayToolHandler, List<T>> groupByOwner(
+      AgentContext agentContext, List<T> items, Function<T, @Nullable String> toolNameOf) {
+    final var grouped = new LinkedHashMap<GatewayToolHandler, List<T>>();
+    for (final var item : items) {
+      Optional.ofNullable(toolNameOf.apply(item))
+          .flatMap(agentContext::toolDefinition)
+          .flatMap(this::handlerForToolDefinition)
+          .ifPresent(handler -> grouped.computeIfAbsent(handler, h -> new ArrayList<>()).add(item));
+    }
+    return grouped;
   }
 
   @Override
