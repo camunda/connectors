@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,6 +31,9 @@ import org.camunda.feel.syntaxtree.ValNull$;
 import org.camunda.feel.syntaxtree.ValString;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import scala.jdk.javaapi.CollectionConverters;
 
 /**
@@ -89,6 +93,72 @@ class FeelReflectiveAccessTest {
 
       assertThat(json).isEqualTo("{\"b\":\"" + BINARY_BASE64 + "\"}");
     }
+
+    @Test
+    void unreadBinaryValuesAreNotEncoded() {
+      int size = 20_000_000;
+      Object large = Map.of("response", List.of(Map.of("id", 1, "bin", new byte[size])));
+      evaluator.evaluate("count(response)", context);
+      var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+
+      long before = threads.getCurrentThreadAllocatedBytes();
+      Object result = evaluator.evaluate("count(response)", large);
+      long allocated = threads.getCurrentThreadAllocatedBytes() - before;
+
+      assertThat(result).isEqualTo(1L);
+      // Jackson's conversion copies the bytes once; Base64 would need at least 1.33x more
+      assertThat(allocated).isLessThan(2L * size);
+    }
+
+    @Test
+    void topLevelBinaryValueIsSeenAsBase64String() {
+      Object result = evaluator.evaluate("bin", Map.of("bin", BINARY));
+
+      assertThat(result).isEqualTo(BINARY_BASE64);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '~',
+        value = {
+          "response",
+          "response[id = 1]",
+          "response[bin = \"AQID\"]",
+          "for r in response return r",
+          "for r in response return {id: r.id, bin: r.bin, bins: r.bins}",
+          "[context put(response[1], \"id\", 1)]",
+          "[context merge([response[1], {id: 1}])]",
+          "[context(get entries(response[1]))]",
+          "distinct values(concatenate(response, response))"
+        })
+    void binaryValuesNeverLeaveAnExpressionAsRawBytes(String expression) {
+      var row = Map.of("id", 1, "bin", BINARY, "bins", List.of(BINARY));
+
+      Object result = evaluator.evaluate(expression, Map.of("response", List.of(row)));
+
+      assertThat(result)
+          .isEqualTo(
+              List.of(Map.of("id", 1L, "bin", BINARY_BASE64, "bins", List.of(BINARY_BASE64))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "response[1] = {bin: \"AQID\"}",
+          "list contains(response, target)",
+          "list contains([target], response[1])"
+        })
+    void contextsWithBinaryValuesAreEqualToTheirBase64Counterpart(String expression) {
+      Object result =
+          evaluator.evaluate(expression, context, Map.of("target", Map.of("bin", BINARY_BASE64)));
+
+      assertThat(result).isEqualTo(true);
+    }
+
+    @Test
+    void missingEntryNextToABinaryValueIsNull() {
+      assertThat((Object) evaluator.evaluate("response[1].missing", context)).isNull();
+    }
   }
 
   @Nested
@@ -126,6 +196,22 @@ class FeelReflectiveAccessTest {
     void binaryIsMappedToBase64String() {
       assertThat(mapper.toValue(BINARY, v -> new ValString((String) v)))
           .contains(new ValString(BINARY_BASE64));
+    }
+
+    @Test
+    void binaryIsEncodedOnlyOnce() {
+      var mapped = (ValString) mapper.toValue(BINARY, v -> null).orElseThrow();
+
+      assertThat(mapped.value()).isSameAs(mapped.value());
+    }
+
+    @Test
+    void mappedBinaryEqualsTheSameStringInBothDirections() {
+      var mapped = mapper.toValue(BINARY, v -> null).orElseThrow();
+      var string = new ValString(BINARY_BASE64);
+
+      assertThat(mapped).isEqualTo(string).hasSameHashCodeAs(string);
+      assertThat(string).isEqualTo(mapped);
     }
 
     @Test
