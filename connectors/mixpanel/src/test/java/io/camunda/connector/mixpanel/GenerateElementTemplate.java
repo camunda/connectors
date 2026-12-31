@@ -104,7 +104,7 @@ public class GenerateElementTemplate {
       OPERATIONS.stream().map(Operation::id).collect(Collectors.toCollection(LinkedHashSet::new));
 
   static final String TEMPLATE_ID = "io.camunda.connectors.Mixpanel.v1";
-  static final long TEMPLATE_VERSION = 1L;
+  static final long TEMPLATE_VERSION = 2L;
 
   static final String CREDENTIAL_ID = "io.camunda.connectors:mixpanel-authentication:1";
   static final String CREDENTIAL_CHOOSER_ID = "serviceAuthenticationConfiguration";
@@ -524,7 +524,8 @@ public class GenerateElementTemplate {
                     + " automatically; set them here to override.")
             .feel(FeelMode.required)
             .placeholder("{orderId: orderId, amount: total}")
-            .optional(true)
+            // Not optional: the body expression reads it, and an empty optional field creates no
+            // input mapping, so a process variable of the same name would be sent instead.
             .build(),
         HiddenProperty.builder()
             .id("import-events_eventTime")
@@ -547,7 +548,7 @@ public class GenerateElementTemplate {
                 "Workspace ID",
                 "ID of the workspace, if the project uses workspaces. It is the number after /view/"
                     + " in the Mixpanel URL.")
-            .optional(true)
+            // Not optional, for the same reason as the event properties above.
             .build());
   }
 

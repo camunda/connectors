@@ -28,8 +28,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The UiPath and Blue Prism templates build parts of the request (body, URL, OAuth token endpoint)
- * in hidden FEEL expressions that read other inputs of the template.
+ * The UiPath, Blue Prism, ServiceNow and Mixpanel templates build parts of the request (body, URL,
+ * query parameters, OAuth token endpoint) in hidden FEEL expressions that read other inputs of the
+ * template.
  */
 class TemplateHiddenExpressionInputsTest {
 
@@ -43,7 +44,10 @@ class TemplateHiddenExpressionInputsTest {
   @ValueSource(
       strings = {
         "uipath/element-templates/uipath-connector.json",
-        "blue-prism/element-templates/blue-prism-connector.json"
+        "blue-prism/element-templates/blue-prism-connector.json",
+        "servicenow/element-templates/servicenow-connector.json",
+        "servicenow/element-templates/servicenow-incident-connector.json",
+        "mixpanel/element-templates/mixpanel-connector.json"
       })
   void inputsReadByHiddenExpressionsAreNotOptional(String templateFile) throws Exception {
     List<JsonNode> inputs = inputs(templateFile);
@@ -68,7 +72,10 @@ class TemplateHiddenExpressionInputsTest {
   @ValueSource(
       strings = {
         "uipath/element-templates/uipath-connector.json",
-        "blue-prism/element-templates/blue-prism-connector.json"
+        "blue-prism/element-templates/blue-prism-connector.json",
+        "servicenow/element-templates/servicenow-connector.json",
+        "servicenow/element-templates/servicenow-incident-connector.json",
+        "mixpanel/element-templates/mixpanel-connector.json"
       })
   void inputsReadByHiddenExpressionsAreDefinedAboveThem(String templateFile) throws Exception {
     List<JsonNode> inputs = inputs(templateFile);

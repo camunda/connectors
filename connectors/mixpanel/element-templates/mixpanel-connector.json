@@ -12,7 +12,7 @@
     "report"
   ],
   "documentationRef" : "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/mixpanel/",
-  "version" : 1,
+  "version" : 2,
   "category" : {
     "id" : "connectors",
     "name" : "Connectors"
@@ -266,7 +266,6 @@
     {
       "id" : "import-events_eventProperties",
       "label" : "Event properties",
-      "optional" : true,
       "feel" : "required",
       "group" : "parameters",
       "binding" : {
@@ -320,7 +319,6 @@
     {
       "id" : "insights-query_workspaceId",
       "label" : "Workspace ID",
-      "optional" : true,
       "feel" : "optional",
       "group" : "parameters",
       "binding" : {
