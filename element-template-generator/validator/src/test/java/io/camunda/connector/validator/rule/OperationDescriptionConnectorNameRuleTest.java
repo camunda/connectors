@@ -112,6 +112,20 @@ class OperationDescriptionConnectorNameRuleTest {
   }
 
   @Test
+  void nameWithADot_matchesOnlyTheFullName() throws Exception {
+    Path file = Path.of("connectors/incident-io/element-templates/foo.json");
+    String template =
+        """
+        { "name": "incident.io Outbound Connector",
+          "steps": [ { "name": "op", "presetId": "p", "description": "%s" } ] }
+        """;
+
+    assertThat(rule.apply(file, read(template.formatted("Declare an incident in incident.io"))))
+        .isEmpty();
+    assertThat(rule.apply(file, read(template.formatted("Declare an incident")))).hasSize(1);
+  }
+
+  @Test
   void parentheticalSuffixStripped() throws Exception {
     JsonNode template =
         read(

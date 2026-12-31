@@ -28,6 +28,7 @@
     <module>email</module>
     <module>google</module>
     <module>http</module>
+    <module>incident-io</module>
     <module>jdbc</module>
     <module>kafka</module>
     <module>managed-script</module>
