@@ -205,8 +205,8 @@ public class GenerateElementTemplate {
 
   /**
    * A whole {@code camunda.secrets.<name>} reference, the only secret syntax the runtime resolves
-   * in a credential. On a task, the expression {@code =camunda.secrets.<name>} gives this text
-   * while the input mappings are applied: the engine replaces it only when it activates the job.
+   * in a credential. The subdomain of a task cannot be one: the engine only replaces a reference in
+   * the input that names it, and the base URL is another input that reads the subdomain.
    */
   private static final String SECRET_REFERENCE_PATTERN = "camunda\\.secrets\\.[A-Za-z0-9_-]+";
 
@@ -524,8 +524,13 @@ public class GenerateElementTemplate {
                     .notEmpty(true)
                     .pattern(
                         new PropertyConstraints.Pattern(
-                            "^(=.*|" + SUBDOMAIN_PATTERN + "|" + CONNECTOR_SECRET_PATTERN + ")$",
-                            "Enter only the subdomain, without https:// and .zendesk.com."))
+                            "^(=(?!\\s*camunda[.]secrets[.]).*|"
+                                + SUBDOMAIN_PATTERN
+                                + "|"
+                                + CONNECTOR_SECRET_PATTERN
+                                + ")$",
+                            "Enter only the subdomain, without https:// and .zendesk.com. A"
+                                + " camunda.secrets reference does not work here."))
                     .build())
             .condition(NO_CREDENTIAL)
             .build(),
@@ -536,11 +541,11 @@ public class GenerateElementTemplate {
                 "=if matches(string(zendeskSubdomain), \"^("
                     + SUBDOMAIN_PATTERN
                     + "|"
-                    + (CONNECTOR_SECRET_PATTERN + "|" + SECRET_REFERENCE_PATTERN)
-                        .replace("\\", "\\\\")
+                    + CONNECTOR_SECRET_PATTERN.replace("\\", "\\\\")
                     + ")$\") then \"https://\" + string(zendeskSubdomain) + \".zendesk.com\" else "
                     + failure(
-                        "Subdomain is empty or has characters other than letters, digits and -"))
+                        "Subdomain is empty, a camunda.secrets reference, or has characters other than"
+                            + " letters, digits and -"))
             .binding(new ZeebeInput("baseUrl"))
             .condition(NO_CREDENTIAL)
             .build(),
@@ -639,7 +644,10 @@ public class GenerateElementTemplate {
             credentialHidden(
                 "authentication.oauthTokenEndpoint",
                 "https://${subdomain}.zendesk.com/oauth/tokens"),
-            credentialText("authentication.clientId", "Client ID", CLIENT_ID_TOOLTIP).build(),
+            // Not confidential, but the credential editor only suggests secrets for secret fields.
+            credentialText("authentication.clientId", "Client ID", CLIENT_ID_TOOLTIP)
+                .secret(true)
+                .build(),
             credentialText("authentication.clientSecret", "Client secret", CLIENT_SECRET_TOOLTIP)
                 .secret(true)
                 .build(),

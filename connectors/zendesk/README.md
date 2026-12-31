@@ -21,7 +21,8 @@ organizations in step with your own records. It has no runtime code: it runs as 
 
 Choose a reusable `io.camunda.connectors:zendesk-authentication:1` credential, or enter the same
 values on the task: the subdomain of your Zendesk account, and the identifier and secret of a
-confidential OAuth client from Zendesk Admin Center.
+confidential OAuth client from Zendesk Admin Center. On a task, enter the subdomain as text: a
+`camunda.secrets` reference only works there for the identifier and the secret.
 
 Requests act as the user the client belongs to, and fail once that user is deleted or loses
 permissions. The runtime gets an access token from `https://<subdomain>.zendesk.com/oauth/tokens`

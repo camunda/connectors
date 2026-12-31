@@ -260,7 +260,7 @@ class GenerateElementTemplateTest {
     assertThat(credential.properties())
         .filteredOn(p -> Boolean.TRUE.equals(p.getSecret()))
         .extracting(Property::getId)
-        .containsExactly("authentication.clientSecret");
+        .containsExactly("authentication.clientId", "authentication.clientSecret");
 
     assertThat(property(GenerateElementTemplate.CREDENTIAL_CHOOSER_ID))
         .isInstanceOfSatisfying(
@@ -332,6 +332,8 @@ class GenerateElementTemplateTest {
   @CsvSource({
     "acme,true",
     "=subdomain,true",
+    "=camunda.secrets.ZENDESK_SUBDOMAIN,false",
+    "= camunda.secrets.ZENDESK_SUBDOMAIN,false",
     "{{secrets.ZENDESK_SUBDOMAIN}},true",
     "{{ secrets.ZENDESK_SUBDOMAIN }},true",
     "https://acme.zendesk.com,false",
@@ -360,17 +362,24 @@ class GenerateElementTemplateTest {
         .isEqualTo("https://acme.zendesk.com");
     assertThat(evaluateFeel("baseUrl", Map.of("zendeskSubdomain", "{{secrets.SUBDOMAIN}}")))
         .isEqualTo("https://{{secrets.SUBDOMAIN}}.zendesk.com");
-    // What =camunda.secrets.SUBDOMAIN gives before the engine replaces it at job activation.
-    assertThat(evaluateFeel("baseUrl", Map.of("zendeskSubdomain", "camunda.secrets.SUBDOMAIN")))
-        .isEqualTo("https://camunda.secrets.SUBDOMAIN.zendesk.com");
     for (String subdomain :
         Arrays.asList(
-            null, "", "evil.example/", "evil.example#", "evil.example?a=", "a.b", "a b")) {
+            null,
+            "",
+            "evil.example/",
+            "evil.example#",
+            "evil.example?a=",
+            "a.b",
+            "a b",
+            // What =camunda.secrets.SUBDOMAIN gives. The engine would not replace it in the URL.
+            "camunda.secrets.SUBDOMAIN")) {
       Map<String, Object> variables = new HashMap<>();
       variables.put("zendeskSubdomain", subdomain);
       assertThat(failureMessage("baseUrl", variables))
           .as(String.valueOf(subdomain))
-          .contains("Subdomain is empty or has characters other than letters, digits and -");
+          .contains(
+              "Subdomain is empty, a camunda.secrets reference, or has characters other than"
+                  + " letters, digits and -");
     }
     assertThat(
             evaluateFeel(

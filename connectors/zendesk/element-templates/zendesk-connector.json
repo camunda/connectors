@@ -126,8 +126,8 @@
       "constraints" : {
         "notEmpty" : true,
         "pattern" : {
-          "value" : "^(=.*|[A-Za-z0-9][A-Za-z0-9-]*|[{][{]\\s*secrets[.][A-Za-z0-9_-]+\\s*[}][}])$",
-          "message" : "Enter only the subdomain, without https:// and .zendesk.com."
+          "value" : "^(=(?!\\s*camunda[.]secrets[.]).*|[A-Za-z0-9][A-Za-z0-9-]*|[{][{]\\s*secrets[.][A-Za-z0-9_-]+\\s*[}][}])$",
+          "message" : "Enter only the subdomain, without https:// and .zendesk.com. A camunda.secrets reference does not work here."
         }
       },
       "feel" : "optional",
@@ -147,7 +147,7 @@
     },
     {
       "id" : "baseUrl",
-      "value" : "=if matches(string(zendeskSubdomain), \"^([A-Za-z0-9][A-Za-z0-9-]*|[{][{]\\\\s*secrets[.][A-Za-z0-9_-]+\\\\s*[}][}]|camunda\\\\.secrets\\\\.[A-Za-z0-9_-]+)$\") then \"https://\" + string(zendeskSubdomain) + \".zendesk.com\" else assert(null, false, \"Subdomain is empty or has characters other than letters, digits and -\")",
+      "value" : "=if matches(string(zendeskSubdomain), \"^([A-Za-z0-9][A-Za-z0-9-]*|[{][{]\\\\s*secrets[.][A-Za-z0-9_-]+\\\\s*[}][}])$\") then \"https://\" + string(zendeskSubdomain) + \".zendesk.com\" else assert(null, false, \"Subdomain is empty, a camunda.secrets reference, or has characters other than letters, digits and -\")",
       "group" : "authentication",
       "binding" : {
         "name" : "baseUrl",
@@ -2907,7 +2907,8 @@
             "type" : "property"
           },
           "tooltip" : "The <b>Identifier</b> of an OAuth client with the client kind <b>Confidential</b>. Create it in Zendesk Admin Center under <b>Apps and integrations</b> > <b>APIs</b> > <b>OAuth clients</b>. Requests act as the user the client belongs to, and fail once that user is deleted or loses permissions.",
-          "type" : "String"
+          "type" : "String",
+          "secret" : true
         },
         {
           "id" : "authentication.clientSecret",
