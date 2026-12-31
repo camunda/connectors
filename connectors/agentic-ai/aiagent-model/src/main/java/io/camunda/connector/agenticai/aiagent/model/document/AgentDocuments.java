@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.model.document;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -79,6 +80,23 @@ public final class AgentDocuments {
     return byId.size() == documentsById.size()
         ? this
         : new AgentDocuments(Collections.unmodifiableMap(byId));
+  }
+
+  /**
+   * The collection with the documents of the given ids marked as unavailable, in the same order. An
+   * id the collection does not know is ignored. The collection itself when no document changes.
+   */
+  public AgentDocuments markUnavailable(Collection<AgentDocumentId> ids) {
+    final var byId = new LinkedHashMap<>(documentsById);
+    var changed = false;
+    for (final var id : ids) {
+      final var known = byId.get(id);
+      if (known != null && !known.unavailable()) {
+        byId.put(id, known.asUnavailable());
+        changed = true;
+      }
+    }
+    return changed ? new AgentDocuments(Collections.unmodifiableMap(byId)) : this;
   }
 
   @Override

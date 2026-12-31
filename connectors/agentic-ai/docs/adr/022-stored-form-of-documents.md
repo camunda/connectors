@@ -6,7 +6,8 @@
 ## Status
 
 **Accepted**. Extends [ADR 021](021-document-handling-per-agent-instance.md) and [ADR 018](018-document-flow.md), which stay
-as they are.
+as they are. Extended by [ADR 029](029-unavailable-documents.md), which handles a document whose content is no longer
+available.
 
 ## Context and Problem Statement
 

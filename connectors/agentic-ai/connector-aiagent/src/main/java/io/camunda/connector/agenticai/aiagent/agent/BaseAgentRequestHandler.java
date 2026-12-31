@@ -28,12 +28,15 @@ import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput;
 import io.camunda.connector.agenticai.aiagent.conversation.PreviousConversation;
 import io.camunda.connector.agenticai.aiagent.conversation.TurnReconstructor;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnavailableException;
+import io.camunda.connector.agenticai.aiagent.document.UnavailableDocumentProbe;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistry;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageUtil;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
@@ -54,6 +57,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -391,6 +395,15 @@ public abstract class BaseAgentRequestHandler<
         : NextStep.STOP;
   }
 
+  /**
+   * Calls the chat model once, or twice when a document whose content is sent is not in its store:
+   * the first call then fails with an {@link AgentDocumentUnavailableException}, possibly wrapped
+   * by the provider. The call checks the other documents of the window whose content is sent, marks
+   * every missing document in the agent documents of the conversation and calls the model once more
+   * with the window expanded again. A failure of the second call propagates. The retry has no side
+   * effects to undo: the metrics, the turn and the documents of the response are handled with the
+   * response.
+   */
   private ModelResponse callModel(
       C executionContext,
       AgentConfiguration agentConfiguration,
@@ -400,20 +413,52 @@ public abstract class BaseAgentRequestHandler<
     LOGGER.debug(
         "Sending turn (iterationKey={}) to the model", conversation.currentTurn().iterationKey());
 
-    final var snapshot =
+    var callConversation = conversation;
+    var snapshot =
         documentHandling.forModel(
-            conversation.window(agentConfiguration.contextWindowSize()),
-            conversation.persistedContext(),
+            callConversation.window(agentConfiguration.contextWindowSize()),
+            callConversation.persistedContext(),
             executionContext.documentFactory());
-    final var chatResult = executeChatModel(chatModel, executionContext, snapshot);
+    ChatResult chatResult;
+    try {
+      chatResult = executeChatModel(chatModel, executionContext, snapshot);
+    } catch (RuntimeException e) {
+      final var unavailable =
+          ExceptionUtils.throwableOfType(e, AgentDocumentUnavailableException.class);
+      if (unavailable == null) {
+        throw e;
+      }
+      callConversation = markUnavailableDocuments(conversation, snapshot, unavailable.documentId());
+      snapshot =
+          documentHandling.forModel(
+              callConversation.window(agentConfiguration.contextWindowSize()),
+              callConversation.persistedContext(),
+              executionContext.documentFactory());
+      chatResult = executeChatModel(chatModel, executionContext, snapshot);
+    }
 
     final var assistantMessage =
         toolCallAdmission.admit(
-            conversation.persistedContext(),
+            callConversation.persistedContext(),
             agentConfiguration.toolDefinitions(),
             chatResult.assistantMessage());
     return new ModelResponse(
-        conversation.ingest(assistantMessage, chatResult.metrics()), chatResult);
+        callConversation.ingest(assistantMessage, chatResult.metrics()), chatResult);
+  }
+
+  /**
+   * The conversation with every missing document of {@code snapshot} marked unavailable: the
+   * document the model call failed on and the other documents whose content the store does not
+   * serve.
+   */
+  private static AgentConversation markUnavailableDocuments(
+      AgentConversation conversation, ConversationSnapshot snapshot, AgentDocumentId failedId) {
+    final var unavailable = UnavailableDocumentProbe.find(snapshot, failedId);
+    LOGGER.info(
+        "The content of the documents {} is not in the document store, marking them as unavailable",
+        unavailable.stream().map(AgentDocumentId::value).toList());
+    return conversation.withDocuments(
+        conversation.persistedContext().documents().markUnavailable(unavailable));
   }
 
   /**

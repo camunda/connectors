@@ -27,15 +27,18 @@ import static io.camunda.connector.e2e.agenticai.aiagent.wiremock.DocumentIdPlac
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import io.camunda.client.CamundaClient;
 import io.camunda.connector.agenticai.aiagent.agent.ReturnedDocument;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolDefinition;
+import io.camunda.connector.e2e.ZeebeTest;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs.ToolCall;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsChatModelStubs.Turn;
 import io.camunda.connector.e2e.agenticai.aiagent.wiremock.openai.OpenAiCompletionsRecordedConversation;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
+import io.camunda.process.test.api.CamundaAssert;
 import io.camunda.zeebe.model.bpmn.BpmnModelInstance;
 import io.camunda.zeebe.model.bpmn.instance.AdHocSubProcess;
 import io.camunda.zeebe.model.bpmn.instance.ServiceTask;
@@ -44,6 +47,7 @@ import java.io.UncheckedIOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.json.JSONException;
 import org.jspecify.annotations.Nullable;
@@ -304,6 +308,27 @@ public final class DocumentFlowFixtures {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  /**
+   * Deletes the one document that the process downloaded ({@code downloadedFiles}) from the store
+   * that holds it, so that reading its content answers 404 as it does for an expired document.
+   */
+  public static void deleteDownloadedDocument(CamundaClient camundaClient, ZeebeTest zeebeTest) {
+    final var reference = new AtomicReference<Map<?, ?>>();
+    CamundaAssert.assertThat(zeebeTest.getProcessInstanceEvent())
+        .hasVariableSatisfies(
+            "downloadedFiles",
+            List.class,
+            files -> {
+              assertThat(files).hasSize(1);
+              reference.set((Map<?, ?>) files.get(0));
+            });
+    camundaClient
+        .newDeleteDocumentCommand(String.valueOf(reference.get().get("documentId")))
+        .storeId(String.valueOf(reference.get().get("storeId")))
+        .send()
+        .join();
   }
 
   /**

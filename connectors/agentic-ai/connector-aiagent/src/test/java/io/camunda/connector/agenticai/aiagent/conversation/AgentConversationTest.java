@@ -463,6 +463,72 @@ class AgentConversationTest {
   }
 
   @Test
+  void withDocumentsReplacesTheDocumentsOfThePersistedContextAndKeepsTheRest() {
+    var entry =
+        new AgentDocument(
+            AgentDocumentId.of("doc-1"),
+            AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID),
+            new CamundaDocumentReferenceModel("store", "doc-1", null, null));
+    var context =
+        BASE_CONTEXT
+            .withDocuments(AgentDocuments.of(List.of(entry)))
+            .withMetrics(new AgentMetrics(7, new TokenUsage(1, 1), 0));
+    var conv =
+        AgentConversation.rehydrate(
+            CONFIG,
+            context,
+            TurnReconstructor.reconstruct(
+                List.of(userMessage("before"), assistantMessage("answer"))),
+            SYSTEM_MESSAGE,
+            List.of(userMessage("hi")));
+
+    var marked =
+        conv.withDocuments(
+            conv.persistedContext().documents().markUnavailable(List.of(entry.id())));
+
+    assertThat(marked.persistedContext().documents().all()).containsExactly(entry.asUnavailable());
+    assertThat(conv.persistedContext().documents().all()).containsExactly(entry);
+    assertThat(marked.persistedContext().withDocuments(conv.persistedContext().documents()))
+        .isEqualTo(conv.persistedContext());
+    assertThat(marked.turns()).isEqualTo(conv.turns());
+    assertThat(marked.currentTurn()).isEqualTo(conv.currentTurn());
+    assertThat(marked.systemMessage()).isEqualTo(conv.systemMessage());
+    assertThat(marked.allMessages()).isEqualTo(conv.allMessages());
+    assertThat(marked.window(10)).isEqualTo(conv.window(10));
+  }
+
+  @Test
+  void theMarkOfWithDocumentsIsInTheContextOfEveryLaterRoundAndOfTheJobResult() {
+    var entry =
+        new AgentDocument(
+            AgentDocumentId.of("doc-1"),
+            AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID),
+            new CamundaDocumentReferenceModel("store", "doc-1", null, null));
+    var conv =
+        AgentConversation.rehydrate(
+            CONFIG,
+            BASE_CONTEXT.withDocuments(AgentDocuments.of(List.of(entry))),
+            TurnReconstructor.reconstruct(List.of()),
+            SYSTEM_MESSAGE,
+            List.of(userMessage("hi")));
+
+    var marked =
+        conv.withDocuments(conv.persistedContext().documents().markUnavailable(List.of(entry.id())))
+            .ingest(assistantMessage("hello"), AgentMetrics.empty());
+
+    assertThat(marked.toAgentContext().documents().all()).containsExactly(entry.asUnavailable());
+    assertThat(marked.nextContinuationRound().persistedContext().documents().all())
+        .containsExactly(entry.asUnavailable());
+    assertThat(
+            marked
+                .nextRuntimeToolRound(List.of(userMessage("next")), marked.persistedContext())
+                .toAgentContext()
+                .documents()
+                .all())
+        .containsExactly(entry.asUnavailable());
+  }
+
+  @Test
   void toAgentContext_updatesCurrentTurnMetricsFromIngestedTurns() {
     var conv =
         rehydrate(List.of(), List.of(userMessage("hi")))

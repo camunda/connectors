@@ -43,6 +43,12 @@ replaced through `AgentContext.documents()` and `withDocuments(...)`. `origin` i
 connector SDK (`DocumentReferenceModel`), in the JSON the standard `DocumentSerializer` emits; the model module depends
 on the SDK for it. The file name, content type and size shown in handles are read from it
 (`AgentDocument.Descriptors.of(reference)`), never stored. `AgentDocument.toDocument(DocumentFactory)` restores the live document.
+An entry has the mark `unavailable` (`AgentDocument.asUnavailable`) when reading the content of its document for a
+model call answered 404 ([ADR 029](../../docs/adr/029-unavailable-documents.md)): the field is `true`, and omitted when it is `false`,
+so an entry without it reads as available. `AgentDocuments.markUnavailable(ids)` returns the collection with the documents of the given ids marked, in
+the same order; it ignores an id the agent does not know and returns the collection itself when nothing changes. A mark is never removed, and
+registering a known id again keeps its mark. The expansion renders the content of a marked document as a sentence and never reads it
+([Conversation memory](../../connector-aiagent/docs/conversation-memory.md#agentconversation-conversationsnapshot--messagewindowfilter)).
 A document enters the conversation of an agent instance with the `documents` feature through
 `AgentDocument.ingest(documents, origin)`, for the user prompt, an event and the results of process tools and runtime
 tools alike: it fails with an `UnsupportedDocumentReferenceException` that names the kind of the first document that is not

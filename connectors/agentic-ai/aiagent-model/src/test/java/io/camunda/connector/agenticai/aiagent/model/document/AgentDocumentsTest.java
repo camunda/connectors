@@ -8,6 +8,7 @@ package io.camunda.connector.agenticai.aiagent.model.document;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -115,6 +116,67 @@ class AgentDocumentsTest {
     assertThat(documents.all())
         .extracting(AgentDocument::id)
         .containsExactly(AgentDocumentId.of(first), AgentDocumentId.of(second));
+  }
+
+  @Test
+  void marksTheDocumentsOfTheGivenIdsAndKeepsTheOrder() {
+    final var first = document("one", "one.txt");
+    final var second = document("two", "two.txt");
+    final var third = document("three", "three.txt");
+    final var origin = AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID);
+    final var documents =
+        AgentDocuments.empty()
+            .register(
+                List.of(
+                    AgentDocument.of(first, origin),
+                    AgentDocument.of(second, origin),
+                    AgentDocument.of(third, origin)));
+
+    final var marked =
+        documents.markUnavailable(
+            List.of(AgentDocumentId.of(third), AgentDocumentId.of(first), AgentDocumentId.of("x")));
+
+    assertThat(marked.all())
+        .extracting(AgentDocument::id, AgentDocument::unavailable)
+        .containsExactly(
+            tuple(AgentDocumentId.of(first), true),
+            tuple(AgentDocumentId.of(second), false),
+            tuple(AgentDocumentId.of(third), true));
+    assertThat(documents.all()).noneMatch(AgentDocument::unavailable);
+  }
+
+  @Test
+  void markingReturnsTheSameCollectionWhenNothingChanges() {
+    final var known = document("one", "one.txt");
+    final var documents =
+        AgentDocuments.empty()
+            .register(
+                List.of(
+                    AgentDocument.of(
+                        known, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID))));
+    final var marked = documents.markUnavailable(List.of(AgentDocumentId.of(known)));
+
+    assertThat(documents.markUnavailable(List.of())).isSameAs(documents);
+    assertThat(documents.markUnavailable(List.of(AgentDocumentId.of("unknown"))))
+        .isSameAs(documents);
+    assertThat(marked.markUnavailable(List.of(AgentDocumentId.of(known)))).isSameAs(marked);
+  }
+
+  @Test
+  void registeringAMarkedDocumentAgainKeepsTheMark() {
+    final var known = document("one", "one.txt");
+    final var agentDocument =
+        AgentDocument.of(known, AgentDocumentOrigin.userMessage(TestDocuments.MESSAGE_ID));
+    final var marked =
+        AgentDocuments.empty()
+            .register(List.of(agentDocument))
+            .markUnavailable(List.of(agentDocument.id()));
+
+    final var registeredAgain = marked.register(List.of(agentDocument));
+
+    assertThat(registeredAgain).isSameAs(marked);
+    assertThat(registeredAgain.find(agentDocument.id()))
+        .hasValueSatisfying(found -> assertThat(found.unavailable()).isTrue());
   }
 
   @Test

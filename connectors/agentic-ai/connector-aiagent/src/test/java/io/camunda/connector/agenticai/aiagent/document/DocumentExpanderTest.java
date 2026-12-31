@@ -10,8 +10,14 @@ import static io.camunda.connector.agenticai.aiagent.TestMessagesFixture.assista
 import static io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent.objectContent;
 import static io.camunda.connector.agenticai.aiagent.model.message.content.TextContent.textContent;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import io.camunda.client.api.command.ClientHttpException;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
 import io.camunda.connector.agenticai.aiagent.model.document.AgentDocument;
@@ -31,6 +37,7 @@ import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
 import io.camunda.connector.agenticai.testutil.TestDocuments;
 import io.camunda.connector.agenticai.testutil.TestObjectMapperSupplier;
 import io.camunda.connector.api.document.Document;
+import io.camunda.connector.api.document.DocumentFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -331,6 +338,136 @@ class DocumentExpanderTest {
     assertThat(((UserMessage) expanded.messages().getFirst()).content())
         .containsExactly(textContent(TestDocuments.handleText(document)));
     assertThat(expanded.toolDefinitions()).isEqualTo(snapshot.toolDefinitions());
+  }
+
+  private static final String UNAVAILABLE_SENTENCE =
+      "The content of this document is no longer available.";
+
+  private static AgentDocuments unavailable(AgentDocuments documents, Document... missing) {
+    return documents.markUnavailable(List.of(missing).stream().map(AgentDocumentId::of).toList());
+  }
+
+  /** A document factory that fails the test when a document is restored, so none is read. */
+  private static DocumentFactory untouchedDocumentFactory() {
+    return mock(DocumentFactory.class);
+  }
+
+  @Test
+  void aUserPromptDocumentMarkedUnavailableHasTheSentenceAfterItsHandleAndIsNeverRead() {
+    final var document = TestDocuments.createDocument("data", "report.txt");
+    final var documentFactory = untouchedDocumentFactory();
+
+    final var expanded =
+        expander.expandMessages(
+            List.of(
+                UserMessage.builder()
+                    .content(
+                        List.of(textContent("see"), marker(document, DocumentDelivery.CONTENT)))
+                    .build()),
+            unavailable(documentsOf(document), document),
+            documentFactory);
+
+    assertThat(((UserMessage) expanded.getFirst()).content())
+        .containsExactly(
+            textContent("see"),
+            textContent(TestDocuments.handleText(document)),
+            textContent(UNAVAILABLE_SENTENCE));
+    verifyNoInteractions(documentFactory);
+  }
+
+  @Test
+  void aDocumentMarkedUnavailableWithTheDeliveryReferenceStaysItsHandleOnly() {
+    final var document = TestDocuments.createDocument("data", "report.txt");
+
+    final var expanded =
+        expand(
+            unavailable(documentsOf(document), document),
+            UserMessage.builder()
+                .content(List.of(marker(document, DocumentDelivery.REFERENCE)))
+                .build());
+
+    assertThat(((UserMessage) expanded.getFirst()).content())
+        .containsExactly(textContent(TestDocuments.handleText(document)));
+  }
+
+  @Test
+  void aLoadedDocumentMarkedUnavailableHasTheSentenceAfterItsHandleInTheDerivedMessage() {
+    final var missing = TestDocuments.createDocument("missing", "missing.txt");
+    final var present = TestDocuments.createDocument("present", "present.txt");
+    final var results =
+        resultMessage(
+            result(
+                "c1",
+                textContent("loaded"),
+                marker(missing, DocumentDelivery.CONTENT),
+                marker(present, DocumentDelivery.CONTENT)));
+
+    final var expanded = expand(unavailable(documentsOf(missing, present), missing), results);
+
+    assertThat(expanded).hasSize(2);
+    assertThat(((ToolCallResultMessage) expanded.getFirst()).results().getFirst().content())
+        .containsExactly(
+            textContent("loaded"),
+            textContent(TestDocuments.handleText(missing)),
+            textContent(TestDocuments.handleText(present)));
+    final var derived = ((UserMessage) expanded.get(1)).content();
+    assertThat(derived).hasSize(5);
+    assertThat(derived.get(0)).isEqualTo(textContent(DERIVED_CONTENT_PREAMBLE));
+    assertThat(derived.get(1)).isEqualTo(textContent(TestDocuments.handleText(missing)));
+    assertThat(derived.get(2)).isEqualTo(textContent(UNAVAILABLE_SENTENCE));
+    assertThat(derived.get(3)).isEqualTo(textContent(TestDocuments.handleText(present)));
+    assertDocumentOf(derived.get(4), present);
+  }
+
+  @Test
+  void theExpansionIsPureAndTheSameInputsGiveEqualOutput() {
+    final var missing = TestDocuments.createDocument("missing", "missing.txt");
+    final var present = TestDocuments.createDocument("present", "present.txt");
+    final var documents = unavailable(documentsOf(missing, present), missing);
+    final var messages =
+        List.<Message>of(
+            UserMessage.builder()
+                .content(
+                    List.of(
+                        marker(missing, DocumentDelivery.CONTENT),
+                        marker(present, DocumentDelivery.CONTENT)))
+                .build(),
+            resultMessage(result("c1", marker(present, DocumentDelivery.CONTENT))));
+
+    final var first = expander.expandMessages(messages, documents, TestDocuments.documentFactory());
+    final var again = expander.expandMessages(messages, documents, TestDocuments.documentFactory());
+
+    assertThat(again).isEqualTo(first);
+    assertThat(((UserMessage) first.getFirst()).content())
+        .contains(textContent(UNAVAILABLE_SENTENCE));
+  }
+
+  @Test
+  void theDocumentOfAnotherDocumentThatIsNotMarkedNamesItsAgentDocumentWhenTheStoreAnswers404() {
+    final var document = TestDocuments.createDocument("data", "report.txt");
+    final var stored = mock(Document.class);
+    when(stored.asByteArray()).thenThrow(new ClientHttpException(404, "Not Found"));
+    final var documentFactory = mock(DocumentFactory.class);
+    when(documentFactory.resolve(any())).thenReturn(stored);
+
+    final var expanded =
+        expander.expandMessages(
+            List.of(
+                UserMessage.builder()
+                    .content(List.of(marker(document, DocumentDelivery.CONTENT)))
+                    .build()),
+            documentsOf(document),
+            documentFactory);
+
+    final var content = ((UserMessage) expanded.getFirst()).content().get(1);
+    assertThat(content)
+        .isInstanceOfSatisfying(
+            DocumentContent.class,
+            documentContent ->
+                assertThatThrownBy(documentContent.document()::asByteArray)
+                    .isInstanceOfSatisfying(
+                        AgentDocumentUnavailableException.class,
+                        e -> assertThat(e.documentId()).isEqualTo(AgentDocumentId.of(document))));
   }
 
   @Test

@@ -284,6 +284,52 @@ class AgentDocumentTest {
 
     assertThat(AgentDocumentId.of(camunda.reference())).isEqualTo(camunda.id());
     assertThat(camunda.reference()).isInstanceOf(CamundaDocumentReferenceModel.class);
+    assertThat(camunda.unavailable()).as("a stored document without the mark").isFalse();
+  }
+
+  @Test
+  void aDocumentIsNotMarkedUnavailableByDefault() throws JsonProcessingException {
+    final var agentDocument =
+        AgentDocument.of(
+            camundaDocument("hello"), AgentDocumentOrigin.event(TestDocuments.MESSAGE_ID));
+
+    assertThat(agentDocument.unavailable()).isFalse();
+    assertThat(
+            objectMapper
+                .readTree(objectMapper.writeValueAsString(agentDocument))
+                .has("unavailable"))
+        .as("the mark is omitted from the JSON when it is not set")
+        .isFalse();
+  }
+
+  @Test
+  void theMarkIsPersistedAndReadBack() throws JsonProcessingException {
+    final var marked =
+        AgentDocument.of(
+                camundaDocument("hello"), AgentDocumentOrigin.event(TestDocuments.MESSAGE_ID))
+            .asUnavailable();
+
+    final var json = objectMapper.readTree(objectMapper.writeValueAsString(marked));
+    final var read = objectMapper.readValue(json.toString(), AgentDocument.class);
+
+    assertThat(json.get("unavailable").asBoolean()).isTrue();
+    assertThat(read).isEqualTo(marked);
+    assertThat(read.unavailable()).isTrue();
+  }
+
+  @Test
+  void aMarkedCopyKeepsTheIdTheOriginAndTheReference() {
+    final var agentDocument =
+        AgentDocument.of(
+            camundaDocument("hello"), AgentDocumentOrigin.toolCall("search", "call-1"));
+
+    final var marked = agentDocument.asUnavailable();
+
+    assertThat(marked.id()).isEqualTo(agentDocument.id());
+    assertThat(marked.origin()).isEqualTo(agentDocument.origin());
+    assertThat(marked.reference()).isEqualTo(agentDocument.reference());
+    assertThat(marked.asUnavailable()).isSameAs(marked);
+    assertThat(marked.isSameDocumentAs(agentDocument)).isTrue();
   }
 
   @Test

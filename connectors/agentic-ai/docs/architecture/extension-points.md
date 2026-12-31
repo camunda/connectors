@@ -246,6 +246,20 @@ those of the MCP and A2A gateway tools.
 In an instance without the `documents` feature every document, also those of the user prompt, events and tool results,
 is added as content.
 
+**A document that is no longer in its store.** A Camunda document has a time to live, and a document can be deleted.
+The content of a document with the delivery `content` is read from its store in every model call while its message is in
+the context window. When the store answers 404 for the content, the document that `DocumentRestorer.restoreForModel`
+returns throws an `AgentDocumentUnavailableException`, which the model call catches also when the provider wrapped it.
+The request handler then opens the content of the other documents of the window whose content is sent
+(`UnavailableDocumentProbe.find`), marks each document that answers 404 as unavailable in the agent documents
+(`AgentDocuments.markUnavailable`), expands the window again and calls the model once more. The expansion renders the content of
+a marked document as the sentence `The content of this document is no longer available.` after its handle, in a user
+message and in the derived message after the tool results, and never reads it. The mark stays for the lifetime of the
+agent instance and every later model call of the job and of the next jobs carries it. Only a 404 sets the mark: any other
+error of the read, and a failure of the second call, fails the job as before. An instance without the `documents`
+feature has no agent documents to hold the mark, so its expired documents keep failing the job
+([ADR 029](../adr/029-unavailable-documents.md)).
+
 **Only Camunda documents.** An instance with the `documents` feature accepts only Camunda documents
 (`AgentDocument.isSupported`). A document with an external reference (a URL) or an inline reference (the content is in the
 reference) fails the job with the error code `UNSUPPORTED_DOCUMENT_REFERENCE` ([Error Codes](../../connector-aiagent/docs/error-codes.md)) wherever it enters the conversation: in
@@ -283,10 +297,10 @@ instance no feature) keeps the document handling of Camunda 8.10:
 
 `LegacyDocumentConversationTest` pins this behavior with a conversation persisted by Camunda 8.10.
 
-**Limits.** A document that expires in its store is not noticed by the agent. Documents named only in the content of an
-evicted assistant message are not tracked, and handles the model writes in the final text are not interpreted. A
-content type is not sniffed from the bytes for documents of unknown type. The follow-ups that close these limits are
-listed in [ADR 018](../adr/018-document-flow.md).
+**Limits.** The agent notices a document that expires in its store only when a model call reads its content. Documents
+named only in the content of an evicted assistant message are not tracked, and handles the model writes in the final text
+are not interpreted. A content type is not sniffed from the bytes for documents of unknown type. The follow-ups that
+close these limits are listed in [ADR 018](../adr/018-document-flow.md).
 
 Only for an instance without the `documents` feature, `ToolCallResultDocumentExtractor` is the entrypoint, called by
 the document handling of the instance (`UntrackedDocumentHandling`) for each process tool call result, also a cancelled one, and
