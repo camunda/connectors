@@ -69,6 +69,8 @@ process. It has no runtime code: it runs as the [REST Connector](./../http/rest)
   so the template always sends `type: "admin"`. Assigning a team removes the assigned admin;
   assigning an admin keeps the team; `0` unassigns both.
 - Get conversation can return the messages as plain text, for example to pass them to an AI agent.
+  It returns the 500 most recent conversation parts: the template sends no `page`, and without it
+  Intercom leaves older parts out.
 - Search contacts has a **Names and emails** dropdown (`escape_identity`). **As stored**, the
   default, returns names and emails exactly as saved, so they can be sent back unchanged.
   **HTML-escaped**, Intercom's own default, returns `&` as `&amp;`, ready for an HTML message body.

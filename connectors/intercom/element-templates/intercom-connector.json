@@ -1436,7 +1436,7 @@
         "equals" : "retrieveConversation",
         "type" : "simple"
       },
-      "tooltip" : "Plain text returns the messages without HTML, for example to pass them to an AI agent. Links are kept as <code>label (url)</code>.",
+      "tooltip" : "Plain text returns the messages without HTML, for example to pass them to an AI agent. Links are kept as <code>label (url)</code>. The response holds the 500 most recent conversation parts; older ones are left out.",
       "type" : "Dropdown",
       "choices" : [
         {
@@ -1782,7 +1782,7 @@
         "type" : "simple"
       },
       "tooltip" : "Optional ticket attributes as a FEEL context, keyed by attribute name. Set the title and description as <code>_default_title_</code> and <code>_default_description_</code>. A list attribute takes the label or the ID of an option. Intercom ignores a value that matches neither, without an error.",
-      "placeholder" : "{\"_default_title_\": \"Refund for order \" + orderId, \"_default_description_\": reason}",
+      "placeholder" : "{\"_default_title_\": \"Refund for order \" + string(orderId), \"_default_description_\": reason}",
       "type" : "Text"
     },
     {
@@ -1820,7 +1820,7 @@
         "type" : "simple"
       },
       "tooltip" : "Optional ticket attributes as a FEEL context, keyed by attribute name. Set the title and description as <code>_default_title_</code> and <code>_default_description_</code>. A list attribute takes the label or the ID of an option. Intercom ignores a value that matches neither, without an error.",
-      "placeholder" : "{\"_default_title_\": \"Refund for order \" + orderId, \"_default_description_\": reason}",
+      "placeholder" : "{\"_default_title_\": \"Refund for order \" + string(orderId), \"_default_description_\": reason}",
       "type" : "Text"
     },
     {

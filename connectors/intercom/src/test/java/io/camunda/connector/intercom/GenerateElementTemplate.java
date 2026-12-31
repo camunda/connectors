@@ -213,6 +213,11 @@ public class GenerateElementTemplate {
 
   private static final String ADMIN_ID_PLACEHOLDER = "991267459";
 
+  /** The Ticket attributes placeholder, checked by GenerateElementTemplateTest. */
+  static final String TICKET_ATTRIBUTES_EXAMPLE =
+      "{\"_default_title_\": \"Refund for order \" + string(orderId),"
+          + " \"_default_description_\": reason}";
+
   /** FEEL for one day from now as Unix seconds, shown in the Snooze until tooltip. */
   static final String SNOOZE_EXAMPLE =
       "=floor((now() + duration(\"P1D\") - date and time(\"1970-01-01T00:00:00Z\"))"
@@ -787,8 +792,11 @@ public class GenerateElementTemplate {
                 GET_CONVERSATION,
                 "displayAs",
                 "Message format",
+                // The spec: without page, the response holds the 500 most recent conversation
+                // parts. The template sends no page, so older parts are not returned.
                 "Plain text returns the messages without HTML, for example to pass them to an AI"
-                    + " agent. Links are kept as <code>label (url)</code>.",
+                    + " agent. Links are kept as <code>label (url)</code>. The response holds the"
+                    + " 500 most recent conversation parts; older ones are left out.",
                 List.of(
                     new DropdownChoice("HTML", "html"),
                     new DropdownChoice("Plain text", "plaintext")))
@@ -1197,8 +1205,9 @@ public class GenerateElementTemplate {
                 + " of an option. Intercom ignores a value that matches neither, without an"
                 + " error.")
         .placeholder(
-            "{\"_default_title_\": \"Refund for order \" + orderId,"
-                + " \"_default_description_\": reason}")
+            // string(): in FEEL a string plus a number is null, and a null title in Update
+            // ticket clears the existing one.
+            TICKET_ATTRIBUTES_EXAMPLE)
         .build();
   }
 

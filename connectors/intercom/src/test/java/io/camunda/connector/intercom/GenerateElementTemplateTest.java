@@ -678,6 +678,27 @@ class GenerateElementTemplateTest {
   }
 
   @Test
+  void ticketAttributesExampleKeepsTheTitleForANumericOrderId() {
+    // In FEEL a string plus a number is null, and a null title in Update ticket clears the
+    // existing one, so the copied example must work with a numeric order ID.
+    var result =
+        FEEL.evaluateExpression(
+            GenerateElementTemplate.TICKET_ATTRIBUTES_EXAMPLE,
+            Map.of("orderId", 42, "reason", "Damaged"));
+
+    assertThat(result.isSuccess()).as(String.valueOf(result.failure())).isTrue();
+    assertThat(result.result())
+        .isEqualTo(
+            Map.of("_default_title_", "Refund for order 42", "_default_description_", "Damaged"));
+    assertThat(template.properties())
+        .filteredOn(p -> p.getId() != null && p.getId().endsWith("_ticketAttributes"))
+        .hasSize(2)
+        .allSatisfy(p ->
+            assertThat(p.getPlaceholder())
+                .isEqualTo(GenerateElementTemplate.TICKET_ATTRIBUTES_EXAMPLE));
+  }
+
+  @Test
   void retriesDefaultToZero() {
     assertThat(property("retryCount").getValue()).isEqualTo("0");
   }
