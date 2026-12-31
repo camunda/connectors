@@ -1,0 +1,14 @@
+{
+  "overlay": "1.0.0",
+  "info": {
+    "title": "Camunda additions to the Intercom OpenAPI spec",
+    "version": "1.0.0"
+  },
+  "actions": [
+    {
+      "target": "$.paths.*.*.parameters[?(@.name == 'Intercom-Version')]",
+      "description": "Every operation takes an optional Intercom-Version header. The template sends it as a hidden constant, so it is not a task field.",
+      "remove": true
+    }
+  ]
+}

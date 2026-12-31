@@ -1,0 +1,2597 @@
+{
+  "$schema" : "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
+  "name" : "Intercom Outbound Connector",
+  "id" : "io.camunda.connectors.Intercom.v1",
+  "description" : "Manage Intercom contacts, conversations, messages and tickets",
+  "keywords" : [
+    "Intercom",
+    "customer support",
+    "conversation",
+    "ticket",
+    "contact",
+    "message",
+    "helpdesk"
+  ],
+  "documentationRef" : "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/intercom/",
+  "version" : 1,
+  "category" : {
+    "id" : "connectors",
+    "name" : "Connectors"
+  },
+  "appliesTo" : [
+    "bpmn:Task"
+  ],
+  "elementType" : {
+    "value" : "bpmn:ServiceTask"
+  },
+  "engines" : {
+    "camunda" : "^8.11"
+  },
+  "groups" : [
+    {
+      "id" : "operation",
+      "label" : "Operation"
+    },
+    {
+      "id" : "authentication",
+      "label" : "Authentication"
+    },
+    {
+      "id" : "parameters",
+      "label" : "Parameters"
+    },
+    {
+      "id" : "url",
+      "label" : "URL"
+    },
+    {
+      "id" : "output",
+      "label" : "Output mapping"
+    },
+    {
+      "id" : "error",
+      "label" : "Error handling"
+    },
+    {
+      "id" : "retries",
+      "label" : "Retries"
+    }
+  ],
+  "properties" : [
+    {
+      "id" : "operationId",
+      "label" : "Operation",
+      "value" : "CreateContact",
+      "group" : "operation",
+      "binding" : {
+        "name" : "operationId",
+        "type" : "zeebe:input"
+      },
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Create contact",
+          "value" : "CreateContact"
+        },
+        {
+          "name" : "Search contacts",
+          "value" : "SearchContacts"
+        },
+        {
+          "name" : "Update contact",
+          "value" : "UpdateContact"
+        },
+        {
+          "name" : "Add contact note",
+          "value" : "createNote"
+        },
+        {
+          "name" : "Send message",
+          "value" : "createMessage"
+        },
+        {
+          "name" : "Get conversation",
+          "value" : "retrieveConversation"
+        },
+        {
+          "name" : "Search conversations",
+          "value" : "searchConversations"
+        },
+        {
+          "name" : "Reply to conversation",
+          "value" : "replyConversation"
+        },
+        {
+          "name" : "Manage conversation",
+          "value" : "manageConversation"
+        },
+        {
+          "name" : "Create ticket",
+          "value" : "createTicket"
+        },
+        {
+          "name" : "Get ticket",
+          "value" : "getTicket"
+        },
+        {
+          "name" : "Update ticket",
+          "value" : "updateTicket"
+        }
+      ]
+    },
+    {
+      "id" : "serviceAuthenticationConfiguration",
+      "label" : "Authentication credential",
+      "optional" : false,
+      "group" : "authentication",
+      "binding" : {
+        "name" : "serviceAuthenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "tooltip" : "Choose a reusable Intercom credential, which holds the region and the access token, or enter both below.",
+      "type" : "Configuration",
+      "configurationTemplate" : "io.camunda.connectors:intercom-authentication:1"
+    },
+    {
+      "id" : "authType",
+      "value" : "bearer",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "bearer",
+      "value" : "bearer",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.type",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "authentication.token",
+      "label" : "Access token",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.token",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "The access token of an Intercom app, from the app's <b>Authentication</b> page in the <a href='https://developers.intercom.com/docs/build-an-integration/learn-more/authentication' target='_blank'>Developer Hub</a>. The app needs the permissions of the operations you use, such as reading and writing users, conversations and tickets.",
+      "type" : "String",
+      "secret" : true
+    },
+    {
+      "id" : "baseUrl",
+      "label" : "Region",
+      "value" : "https://api.intercom.io",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "baseUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "Where your Intercom workspace is hosted. Use Europe or Australia only if the workspace is hosted there: its address is then app.eu.intercom.com or app.au.intercom.com.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "US",
+          "value" : "https://api.intercom.io"
+        },
+        {
+          "name" : "Europe",
+          "value" : "https://api.eu.intercom.io"
+        },
+        {
+          "name" : "Australia",
+          "value" : "https://api.au.intercom.io"
+        }
+      ]
+    },
+    {
+      "id" : "authenticationConfiguration",
+      "value" : "=null",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createNote_path_contact_id",
+      "label" : "Contact ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "contact_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createNote",
+        "type" : "simple"
+      },
+      "tooltip" : "Intercom ID of the contact: the <code>id</code> that <b>Create contact</b> and <b>Search contacts</b> return. Not your external ID.",
+      "placeholder" : "6762f0ad1bb69f9f2193bb62",
+      "type" : "String"
+    },
+    {
+      "id" : "createNote_$path",
+      "value" : "=\"/contacts/\"+string(contact_id)+\"/notes\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createNote",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createNote_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createNote",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createNote_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createNote",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "UpdateContact_path_contact_id",
+      "label" : "Contact ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "contact_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "UpdateContact",
+        "type" : "simple"
+      },
+      "tooltip" : "Intercom ID of the contact: the <code>id</code> that <b>Create contact</b> and <b>Search contacts</b> return. Not your external ID.",
+      "placeholder" : "6762f0ad1bb69f9f2193bb62",
+      "type" : "String"
+    },
+    {
+      "id" : "UpdateContact_$path",
+      "value" : "=\"/contacts/\"+string(contact_id)",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "UpdateContact",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "UpdateContact_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "UpdateContact",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "UpdateContact_$method",
+      "value" : "PUT",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "UpdateContact",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "SearchContacts_$path",
+      "value" : "=\"/contacts/search\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "SearchContacts",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "SearchContacts_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "SearchContacts",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "SearchContacts_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "SearchContacts",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "CreateContact_$path",
+      "value" : "=\"/contacts\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "CreateContact",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "CreateContact_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "CreateContact",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "CreateContact_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "CreateContact",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieveConversation_path_conversation_id",
+      "label" : "Conversation ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "conversation_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieveConversation",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the conversation: the <code>id</code> that <b>Search conversations</b> returns.",
+      "placeholder" : "215467493583812",
+      "type" : "String"
+    },
+    {
+      "id" : "retrieveConversation_$path",
+      "value" : "=\"/conversations/\"+string(conversation_id)",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieveConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieveConversation_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieveConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieveConversation_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieveConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "searchConversations_$path",
+      "value" : "=\"/conversations/search\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "searchConversations",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "searchConversations_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "searchConversations",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "searchConversations_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "searchConversations",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "replyConversation_path_conversation_id",
+      "label" : "Conversation ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "conversation_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "replyConversation",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the conversation: the <code>id</code> that <b>Search conversations</b> returns.",
+      "placeholder" : "215467493583812",
+      "type" : "String"
+    },
+    {
+      "id" : "replyConversation_$path",
+      "value" : "=\"/conversations/\"+string(conversation_id)+\"/reply\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "replyConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "replyConversation_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "replyConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "replyConversation_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "replyConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "manageConversation_path_conversation_id",
+      "label" : "Conversation ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "conversation_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "manageConversation",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the conversation: the <code>id</code> that <b>Search conversations</b> returns.",
+      "placeholder" : "215467493583812",
+      "type" : "String"
+    },
+    {
+      "id" : "manageConversation_$path",
+      "value" : "=\"/conversations/\"+string(conversation_id)+\"/parts\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "manageConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "manageConversation_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "manageConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "manageConversation_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "manageConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createMessage_$path",
+      "value" : "=\"/messages\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createMessage",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createMessage_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createMessage",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createMessage_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createMessage",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createTicket_$path",
+      "value" : "=\"/tickets\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createTicket_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createTicket_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "getTicket_path_ticket_id",
+      "label" : "Ticket ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "ticket_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "getTicket",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the ticket: the <code>id</code> that <b>Create ticket</b> returns. Not the ticket number shown in the Intercom inbox.",
+      "placeholder" : "42",
+      "type" : "String"
+    },
+    {
+      "id" : "getTicket_$path",
+      "value" : "=\"/tickets/\"+string(ticket_id)",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "getTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "getTicket_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "getTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "getTicket_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "getTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "updateTicket_path_ticket_id",
+      "label" : "Ticket ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "ticket_id",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "updateTicket",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the ticket: the <code>id</code> that <b>Create ticket</b> returns. Not the ticket number shown in the Intercom inbox.",
+      "placeholder" : "42",
+      "type" : "String"
+    },
+    {
+      "id" : "updateTicket_$path",
+      "value" : "=\"/tickets/\"+string(ticket_id)",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "updateTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "updateTicket_$headers",
+      "value" : "={Accept: \"application/json\", \"Intercom-Version\": \"2.18\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "updateTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "updateTicket_$method",
+      "value" : "PUT",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "updateTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "CreateContact_role",
+      "label" : "Role",
+      "value" : "user",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "role",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "CreateContact",
+        "type" : "simple"
+      },
+      "tooltip" : "A user is a customer with an account and needs an email or an external ID. A lead is a prospect and needs neither. If a user with the same email or external ID exists, Intercom answers HTTP 409 and the error message holds that contact's ID.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "User",
+          "value" : "user"
+        },
+        {
+          "name" : "Lead",
+          "value" : "lead"
+        }
+      ]
+    },
+    {
+      "id" : "CreateContact_email",
+      "label" : "Email",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "email",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "CreateContact",
+        "type" : "simple"
+      },
+      "tooltip" : "Email address of the contact. A user needs an email or an external ID. The response returns it HTML-escaped (<code>&amp;</code> as <code>&amp;amp;</code>): do not send that value back, as Intercom stores it as text.",
+      "placeholder" : "ada@example.com",
+      "type" : "String"
+    },
+    {
+      "id" : "CreateContact_externalId",
+      "label" : "External ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "externalId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "CreateContact",
+            "type" : "simple"
+          },
+          {
+            "property" : "CreateContact_role",
+            "equals" : "user",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Your own unique ID for the contact, for example the customer ID in your CRM. A user needs an email or an external ID.",
+      "type" : "String"
+    },
+    {
+      "id" : "CreateContact_name",
+      "label" : "Name",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "name",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "CreateContact",
+        "type" : "simple"
+      },
+      "tooltip" : "Full name of the contact. The response returns it HTML-escaped (<code>&amp;</code> as <code>&amp;amp;</code>): do not send that value back, as Intercom stores it as text.",
+      "type" : "String"
+    },
+    {
+      "id" : "CreateContact_phone",
+      "label" : "Phone",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "phone",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "CreateContact",
+        "type" : "simple"
+      },
+      "tooltip" : "Phone number of the contact.",
+      "type" : "String"
+    },
+    {
+      "id" : "CreateContact_customAttributes",
+      "label" : "Custom attributes",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "customAttributes",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "CreateContact",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional custom attributes as a FEEL context, keyed by attribute name. Create the attributes in Intercom first: Intercom rejects attributes it does not know.",
+      "placeholder" : "{onboarding_status: \"completed\", plan: plan}",
+      "type" : "Text"
+    },
+    {
+      "id" : "SearchContacts_query",
+      "label" : "Query",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "query",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "SearchContacts",
+        "type" : "simple"
+      },
+      "tooltip" : "The search query as a FEEL context: a filter with <code>field</code>, <code>operator</code> and <code>value</code>, or <code>operator: \"AND\"</code> or <code>\"OR\"</code> with a list of filters as <code>value</code>. See the <a href='https://developers.intercom.com/docs/references/rest-api/api.intercom.io/contacts/searchcontacts' target='_blank'>API reference</a> for the fields and operators. Intercom's search index can lag by a few minutes, so a contact created or changed just before may be missing. Exact matches (<code>=</code>) on <code>email</code>, <code>external_id</code> or <code>id</code> find it at once. To read one contact, search by <code>id</code> or <code>external_id</code>.",
+      "placeholder" : "{field: \"email\", operator: \"=\", value: customerEmail}",
+      "type" : "Text"
+    },
+    {
+      "id" : "SearchContacts_perPage",
+      "label" : "Results per page",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "perPage",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "SearchContacts",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional number of results per page, up to 150. Defaults to 50.",
+      "type" : "Number"
+    },
+    {
+      "id" : "SearchContacts_startingAfter",
+      "label" : "Start cursor",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "startingAfter",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "SearchContacts",
+        "type" : "simple"
+      },
+      "tooltip" : "Leave empty for the first page. For the next page, use <code>pages.next.starting_after</code> of the previous response.",
+      "type" : "String"
+    },
+    {
+      "id" : "SearchContacts_escapeIdentity",
+      "label" : "Names and emails",
+      "value" : "false",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "escapeIdentity",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "SearchContacts",
+        "type" : "simple"
+      },
+      "tooltip" : "<b>As stored</b> returns names and emails exactly as saved, so they can be sent back to Intercom or to another system unchanged. <b>HTML-escaped</b> is Intercom's default: it returns <code>&amp;</code> as <code>&amp;amp;</code>, ready to put into an HTML message body. Do not send an escaped value back: Intercom stores it as text.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "As stored",
+          "value" : "false"
+        },
+        {
+          "name" : "HTML-escaped",
+          "value" : "true"
+        }
+      ]
+    },
+    {
+      "id" : "UpdateContact_email",
+      "label" : "Email",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "email",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "UpdateContact",
+        "type" : "simple"
+      },
+      "tooltip" : "Email address of the contact. Intercom does not check that the email is unique: another user may already have it. Leave empty to keep the current value. The response returns it HTML-escaped (<code>&amp;</code> as <code>&amp;amp;</code>): do not send that value back, as Intercom stores it as text.",
+      "placeholder" : "ada@example.com",
+      "type" : "String"
+    },
+    {
+      "id" : "UpdateContact_externalId",
+      "label" : "External ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "externalId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "UpdateContact",
+        "type" : "simple"
+      },
+      "tooltip" : "Your own unique ID for the contact, for example the customer ID in your CRM. Users only: Intercom ignores it for a lead, without an error. Leave empty to keep the current value.",
+      "type" : "String"
+    },
+    {
+      "id" : "UpdateContact_name",
+      "label" : "Name",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "name",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "UpdateContact",
+        "type" : "simple"
+      },
+      "tooltip" : "Full name of the contact. Leave empty to keep the current value. The response returns it HTML-escaped (<code>&amp;</code> as <code>&amp;amp;</code>): do not send that value back, as Intercom stores it as text.",
+      "type" : "String"
+    },
+    {
+      "id" : "UpdateContact_phone",
+      "label" : "Phone",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "phone",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "UpdateContact",
+        "type" : "simple"
+      },
+      "tooltip" : "Phone number of the contact. Leave empty to keep the current value.",
+      "type" : "String"
+    },
+    {
+      "id" : "UpdateContact_customAttributes",
+      "label" : "Custom attributes",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "customAttributes",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "UpdateContact",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional custom attributes as a FEEL context, keyed by attribute name. Create the attributes in Intercom first: Intercom rejects attributes it does not know.",
+      "placeholder" : "{onboarding_status: \"completed\", plan: plan}",
+      "type" : "Text"
+    },
+    {
+      "id" : "createNote_noteText",
+      "label" : "Note",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "noteText",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createNote",
+        "type" : "simple"
+      },
+      "tooltip" : "Text of the note. Some HTML is accepted.",
+      "type" : "Text"
+    },
+    {
+      "id" : "createNote_adminId",
+      "label" : "Author admin ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "adminId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createNote",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional ID of the admin shown as the note's author. Defaults to the admin the access token belongs to.",
+      "placeholder" : "991267459",
+      "type" : "String"
+    },
+    {
+      "id" : "createMessage_messageType",
+      "label" : "Message type",
+      "value" : "in_app",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "messageType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createMessage",
+        "type" : "simple"
+      },
+      "tooltip" : "An in-app message shows in the Intercom Messenger. An email is sent to the contact's email address.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "In-app",
+          "value" : "in_app"
+        },
+        {
+          "name" : "Email",
+          "value" : "email"
+        }
+      ]
+    },
+    {
+      "id" : "createMessage_adminId",
+      "label" : "Sender admin ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "adminId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createMessage",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the admin who sends it. Find admin IDs in Intercom's <code>GET /admins</code>.",
+      "placeholder" : "991267459",
+      "type" : "String"
+    },
+    {
+      "id" : "createMessage_recipientId",
+      "label" : "Recipient contact ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "recipientId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createMessage",
+        "type" : "simple"
+      },
+      "tooltip" : "Intercom ID of the contact to send the message to, a user or a lead.",
+      "placeholder" : "6762f0ad1bb69f9f2193bb62",
+      "type" : "String"
+    },
+    {
+      "id" : "createMessage_subject",
+      "label" : "Subject",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "subject",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "createMessage",
+            "type" : "simple"
+          },
+          {
+            "property" : "createMessage_messageType",
+            "equals" : "email",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Subject of the email.",
+      "type" : "String"
+    },
+    {
+      "id" : "createMessage_emailTemplate",
+      "label" : "Email style",
+      "value" : "plain",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "emailTemplate",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "createMessage",
+            "type" : "simple"
+          },
+          {
+            "property" : "createMessage_messageType",
+            "equals" : "email",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Plain sends a plain email. Personal shows the sender's name and avatar.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Plain",
+          "value" : "plain"
+        },
+        {
+          "name" : "Personal",
+          "value" : "personal"
+        }
+      ]
+    },
+    {
+      "id" : "createMessage_messageText",
+      "label" : "Message",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "messageText",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createMessage",
+        "type" : "simple"
+      },
+      "tooltip" : "The message, as HTML or plain text.",
+      "type" : "Text"
+    },
+    {
+      "id" : "retrieveConversation_displayAs",
+      "label" : "Message format",
+      "value" : "html",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "displayAs",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieveConversation",
+        "type" : "simple"
+      },
+      "tooltip" : "Plain text returns the messages without HTML, for example to pass them to an AI agent. Links are kept as <code>label (url)</code>. The response holds the 500 most recent conversation parts; older ones are left out.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "HTML",
+          "value" : "html"
+        },
+        {
+          "name" : "Plain text",
+          "value" : "plaintext"
+        }
+      ]
+    },
+    {
+      "id" : "searchConversations_query",
+      "label" : "Query",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "query",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "searchConversations",
+        "type" : "simple"
+      },
+      "tooltip" : "The search query as a FEEL context: a filter with <code>field</code>, <code>operator</code> and <code>value</code>, or <code>operator: \"AND\"</code> or <code>\"OR\"</code> with a list of filters as <code>value</code>. See the <a href='https://developers.intercom.com/docs/references/rest-api/api.intercom.io/conversations/searchconversations' target='_blank'>API reference</a> for the fields and operators.",
+      "placeholder" : "{operator: \"AND\", value: [\n  {field: \"contact_ids\", operator: \"=\", value: contactId},\n  {field: \"state\", operator: \"=\", value: \"open\"}\n]}",
+      "type" : "Text"
+    },
+    {
+      "id" : "searchConversations_perPage",
+      "label" : "Results per page",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "perPage",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "searchConversations",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional number of results per page, up to 150. Defaults to 50.",
+      "type" : "Number"
+    },
+    {
+      "id" : "searchConversations_startingAfter",
+      "label" : "Start cursor",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "startingAfter",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "searchConversations",
+        "type" : "simple"
+      },
+      "tooltip" : "Leave empty for the first page. For the next page, use <code>pages.next.starting_after</code> of the previous response.",
+      "type" : "String"
+    },
+    {
+      "id" : "replyConversation_replyType",
+      "label" : "Reply type",
+      "value" : "comment",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "replyType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "replyConversation",
+        "type" : "simple"
+      },
+      "tooltip" : "A reply is sent to the customer. An internal note is visible to admins only.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Reply to customer",
+          "value" : "comment"
+        },
+        {
+          "name" : "Internal note",
+          "value" : "note"
+        }
+      ]
+    },
+    {
+      "id" : "replyConversation_adminId",
+      "label" : "Admin ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "adminId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "replyConversation",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the admin who writes the reply. Find admin IDs in Intercom's <code>GET /admins</code>.",
+      "placeholder" : "991267459",
+      "type" : "String"
+    },
+    {
+      "id" : "replyConversation_replyText",
+      "label" : "Reply",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "replyText",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "replyConversation",
+        "type" : "simple"
+      },
+      "tooltip" : "The reply, as HTML or plain text.",
+      "type" : "Text"
+    },
+    {
+      "id" : "manageConversation_action",
+      "label" : "Action",
+      "value" : "assignment",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "action",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "manageConversation",
+        "type" : "simple"
+      },
+      "tooltip" : "Assign the conversation, close it, snooze it until a given time, or open it again.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Assign",
+          "value" : "assignment"
+        },
+        {
+          "name" : "Close",
+          "value" : "close"
+        },
+        {
+          "name" : "Snooze",
+          "value" : "snoozed"
+        },
+        {
+          "name" : "Open",
+          "value" : "open"
+        }
+      ]
+    },
+    {
+      "id" : "manageConversation_adminId",
+      "label" : "Admin ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "adminId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "manageConversation",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the admin who performs the action. Find admin IDs in Intercom's <code>GET /admins</code>.",
+      "placeholder" : "991267459",
+      "type" : "String"
+    },
+    {
+      "id" : "manageConversation_assigneeId",
+      "label" : "Assignee ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "assigneeId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "manageConversation",
+            "type" : "simple"
+          },
+          {
+            "property" : "manageConversation_action",
+            "equals" : "assignment",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "ID of an admin or a team: Intercom tells which from the ID. Assigning a team removes the assigned admin; assigning an admin keeps the team. Use 0 to unassign both.",
+      "placeholder" : "814860",
+      "type" : "String"
+    },
+    {
+      "id" : "manageConversation_snoozedUntil",
+      "label" : "Snooze until",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "snoozedUntil",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "manageConversation",
+            "type" : "simple"
+          },
+          {
+            "property" : "manageConversation_action",
+            "equals" : "snoozed",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "When the conversation opens again, as a Unix timestamp in seconds, for example 1767225600. For one day from now, use <code>=floor((now() + duration(&quot;P1D&quot;) - date and time(&quot;1970-01-01T00:00:00Z&quot;)) / duration(&quot;PT1S&quot;))</code>.",
+      "type" : "Number"
+    },
+    {
+      "id" : "manageConversation_messageText",
+      "label" : "Message",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "messageText",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "manageConversation",
+            "type" : "simple"
+          },
+          {
+            "property" : "manageConversation_action",
+            "oneOf" : [
+              "assignment",
+              "close"
+            ],
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Optional message to leave in the conversation, as HTML or plain text.",
+      "type" : "Text"
+    },
+    {
+      "id" : "createTicket_ticketTypeId",
+      "label" : "Ticket type ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "ticketTypeId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createTicket",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the ticket type. List the ticket types and their IDs with Intercom's <code>GET /ticket_types</code>.",
+      "placeholder" : "1234",
+      "type" : "String"
+    },
+    {
+      "id" : "createTicket_contacts",
+      "label" : "Contacts",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "contacts",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createTicket",
+        "type" : "simple"
+      },
+      "tooltip" : "The contact the ticket is about, as a FEEL list with one item: <code>{id: ...}</code>, <code>{external_id: ...}</code> or <code>{email: ...}</code>. An email that Intercom does not know creates a contact. Required for Customer and Back-office tickets. Leave empty for Tracker tickets.",
+      "placeholder" : "[{email: customerEmail}]",
+      "type" : "Text"
+    },
+    {
+      "id" : "createTicket_ticketAttributes",
+      "label" : "Ticket attributes",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "ticketAttributes",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createTicket",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional ticket attributes as a FEEL context, keyed by attribute name. Set the title and description as <code>_default_title_</code> and <code>_default_description_</code>. A list attribute takes the label or the ID of an option. Intercom ignores a value that matches neither, without an error.",
+      "placeholder" : "{\"_default_title_\": \"Refund for order \" + string(orderId), \"_default_description_\": reason}",
+      "type" : "Text"
+    },
+    {
+      "id" : "updateTicket_ticketStateId",
+      "label" : "Ticket state ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "ticketStateId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "updateTicket",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional ID of the new ticket state. The ticket type lists its states. Setting the state the ticket already has fails.",
+      "placeholder" : "7493",
+      "type" : "String"
+    },
+    {
+      "id" : "updateTicket_ticketAttributes",
+      "label" : "Ticket attributes",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "ticketAttributes",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "updateTicket",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional ticket attributes as a FEEL context, keyed by attribute name. Set the title and description as <code>_default_title_</code> and <code>_default_description_</code>. A list attribute takes the label or the ID of an option. Intercom ignores a value that matches neither, without an error.",
+      "placeholder" : "{\"_default_title_\": \"Refund for order \" + string(orderId), \"_default_description_\": reason}",
+      "type" : "Text"
+    },
+    {
+      "id" : "updateTicket_assigneeId",
+      "label" : "Assignee ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "assigneeId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "updateTicket",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional ID of an admin or a team: Intercom tells which from the ID. Assigning a team removes the assigned admin; assigning an admin keeps the team. Use 0 to unassign both.",
+      "placeholder" : "814860",
+      "type" : "String"
+    },
+    {
+      "id" : "updateTicket_adminId",
+      "label" : "Admin ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "adminId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "updateTicket",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional ID of the admin who makes the change. Intercom runs workflows and attributes the change to this admin.",
+      "placeholder" : "991267459",
+      "type" : "String"
+    },
+    {
+      "id" : "CreateContact_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "CreateContact",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "SearchContacts_$queryParameters",
+      "value" : "={escape_identity: escapeIdentity}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "SearchContacts",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "UpdateContact_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "UpdateContact",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createNote_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createNote",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createMessage_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createMessage",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "retrieveConversation_$queryParameters",
+      "value" : "=if displayAs = \"plaintext\" then {display_as: \"plaintext\"} else {}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "retrieveConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "searchConversations_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "searchConversations",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "replyConversation_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "replyConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "manageConversation_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "manageConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createTicket_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "getTicket_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "getTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "updateTicket_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "updateTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "CreateContact_body",
+      "value" : "=context(get entries({role: role, email: email, external_id: if role = \"user\" then externalId else null, name: name, phone: phone, custom_attributes: customAttributes})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "CreateContact",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "SearchContacts_body",
+      "value" : "=context(get entries({query: query, pagination: if perPage = null and startingAfter = null then null else context(get entries({per_page: perPage, starting_after: startingAfter})[value != null])})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "SearchContacts",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "UpdateContact_body",
+      "value" : "=context(get entries({email: email, external_id: externalId, name: name, phone: phone, custom_attributes: customAttributes})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "UpdateContact",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createNote_body",
+      "value" : "=context(get entries({body: noteText, admin_id: (if adminId = null then null else string(adminId))})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createNote",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createMessage_body",
+      "value" : "=context(get entries({message_type: messageType, from: {type: \"admin\", id: (if adminId = null then null else string(adminId))}, to: {type: \"user\", id: recipientId}, subject: if messageType = \"email\" then subject else null, template: if messageType = \"email\" then emailTemplate else null, body: messageText})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createMessage",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "searchConversations_body",
+      "value" : "=context(get entries({query: query, pagination: if perPage = null and startingAfter = null then null else context(get entries({per_page: perPage, starting_after: startingAfter})[value != null])})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "searchConversations",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "replyConversation_body",
+      "value" : "={message_type: replyType, type: \"admin\", admin_id: (if adminId = null then null else string(adminId)), body: replyText}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "replyConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "manageConversation_body",
+      "value" : "=context(get entries({message_type: action, type: if action = \"assignment\" or action = \"close\" then \"admin\" else null, admin_id: (if adminId = null then null else string(adminId)), assignee_id: if action = \"assignment\" then (if assigneeId = null then null else string(assigneeId)) else null, snoozed_until: if action = \"snoozed\" then snoozedUntil else null, body: if action = \"assignment\" or action = \"close\" then messageText else null})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "manageConversation",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "createTicket_body",
+      "value" : "=context(get entries({ticket_type_id: (if ticketTypeId = null then null else string(ticketTypeId)), contacts: contacts, ticket_attributes: ticketAttributes})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "createTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "updateTicket_body",
+      "value" : "=context(get entries({ticket_state_id: (if ticketStateId = null then null else string(ticketStateId)), ticket_attributes: ticketAttributes, assignee_id: (if assigneeId = null then null else string(assigneeId)), admin_id: (if adminId = null then null else if number(string(adminId)) = null then adminId else number(string(adminId)))})[value != null])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "updateTicket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "url",
+      "value" : "= baseUrl + operationPath",
+      "group" : "url",
+      "binding" : {
+        "name" : "url",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "relativeUrl",
+      "value" : "=operationPath",
+      "group" : "url",
+      "binding" : {
+        "name" : "relativeUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "urlFromCredential",
+      "value" : "=null",
+      "group" : "url",
+      "binding" : {
+        "name" : "url",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "resultVariable",
+      "label" : "Result variable",
+      "description" : "Name of variable to store the response in. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-variable\" target=\"_blank\">documentation</a>.",
+      "group" : "output",
+      "binding" : {
+        "key" : "resultVariable",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "resultExpression",
+      "label" : "Result expression",
+      "description" : "Expression to map the response into process variables. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-expression\" target=\"_blank\">documentation</a>.",
+      "feel" : "required",
+      "group" : "output",
+      "binding" : {
+        "key" : "resultExpression",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "Text"
+    },
+    {
+      "id" : "errorExpression",
+      "label" : "Error expression",
+      "description" : "Expression to handle errors. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/\" target=\"_blank\">documentation</a>.",
+      "feel" : "required",
+      "group" : "error",
+      "binding" : {
+        "key" : "errorExpression",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "Text"
+    },
+    {
+      "id" : "retryCount",
+      "label" : "Retries",
+      "value" : "0",
+      "feel" : "optional",
+      "group" : "retries",
+      "binding" : {
+        "property" : "retries",
+        "type" : "zeebe:taskDefinition"
+      },
+      "tooltip" : "Number of retries. Defaults to 0: a retried request to create a contact or ticket, send a message, reply or add a note would do it twice.",
+      "type" : "String"
+    },
+    {
+      "id" : "retryBackoff",
+      "label" : "Retry backoff",
+      "description" : "ISO-8601 duration to wait between retries",
+      "value" : "PT30S",
+      "group" : "retries",
+      "binding" : {
+        "key" : "retryBackoff",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "jobTimeout",
+      "label" : "Job timeout",
+      "description" : "ISO-8601 duration after which Zeebe considers this job timed out if not yet completed. Leave empty to use the default timeout",
+      "optional" : true,
+      "group" : "retries",
+      "binding" : {
+        "key" : "jobTimeout",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "value" : "io.camunda:http-json:1",
+      "binding" : {
+        "property" : "type",
+        "type" : "zeebe:taskDefinition"
+      },
+      "type" : "Hidden"
+    }
+  ],
+  "steps" : [
+    {
+      "name" : "Create contact",
+      "description" : "Register a new customer or lead in Intercom",
+      "keywords" : [
+        "create contact",
+        "new customer",
+        "lead",
+        "user",
+        "register"
+      ],
+      "presetId" : "CreateContact"
+    },
+    {
+      "name" : "Search contacts",
+      "description" : "Find Intercom contacts by ID, email, external ID or another attribute",
+      "keywords" : [
+        "search contacts",
+        "find contact",
+        "lookup",
+        "email",
+        "external ID"
+      ],
+      "presetId" : "SearchContacts"
+    },
+    {
+      "name" : "Update contact",
+      "description" : "Set the attributes of an Intercom contact, for example the onboarding status",
+      "keywords" : [
+        "update contact",
+        "custom attributes",
+        "sync",
+        "onboarding"
+      ],
+      "presetId" : "UpdateContact"
+    },
+    {
+      "name" : "Add contact note",
+      "description" : "Record a process outcome as a note on an Intercom contact",
+      "keywords" : [
+        "note",
+        "contact note",
+        "record outcome",
+        "log"
+      ],
+      "presetId" : "createNote"
+    },
+    {
+      "name" : "Send message",
+      "description" : "Send an in-app message or an email to an Intercom contact",
+      "keywords" : [
+        "message",
+        "email",
+        "in-app",
+        "notify customer",
+        "outbound"
+      ],
+      "presetId" : "createMessage"
+    },
+    {
+      "name" : "Get conversation",
+      "description" : "Read an Intercom conversation with its parts, for example for routing or AI triage",
+      "keywords" : [
+        "get conversation",
+        "read conversation",
+        "triage",
+        "AI agent",
+        "support"
+      ],
+      "presetId" : "retrieveConversation"
+    },
+    {
+      "name" : "Search conversations",
+      "description" : "Find Intercom conversations by contact, state or another attribute",
+      "keywords" : [
+        "search conversations",
+        "find conversation",
+        "open conversations"
+      ],
+      "presetId" : "searchConversations"
+    },
+    {
+      "name" : "Reply to conversation",
+      "description" : "Answer the customer in an Intercom conversation, or add an internal note",
+      "keywords" : [
+        "reply",
+        "answer",
+        "respond",
+        "internal note",
+        "support"
+      ],
+      "presetId" : "replyConversation"
+    },
+    {
+      "name" : "Manage conversation",
+      "description" : "Assign an Intercom conversation to an admin or team, or close, snooze or reopen it",
+      "keywords" : [
+        "assign",
+        "close",
+        "snooze",
+        "reopen",
+        "route",
+        "conversation state"
+      ],
+      "presetId" : "manageConversation"
+    },
+    {
+      "name" : "Create ticket",
+      "description" : "Open an Intercom ticket for a tracked case or back-office work",
+      "keywords" : [
+        "create ticket",
+        "case",
+        "back-office",
+        "support ticket"
+      ],
+      "presetId" : "createTicket"
+    },
+    {
+      "name" : "Get ticket",
+      "description" : "Read an Intercom ticket, for example to branch on its state",
+      "keywords" : [
+        "get ticket",
+        "ticket state",
+        "read ticket"
+      ],
+      "presetId" : "getTicket"
+    },
+    {
+      "name" : "Update ticket",
+      "description" : "Set the state, assignee or attributes of an Intercom ticket",
+      "keywords" : [
+        "update ticket",
+        "ticket state",
+        "assign ticket",
+        "resolve"
+      ],
+      "presetId" : "updateTicket"
+    }
+  ],
+  "presets" : [
+    {
+      "id" : "CreateContact",
+      "properties" : {
+        "operationId" : "CreateContact"
+      }
+    },
+    {
+      "id" : "SearchContacts",
+      "properties" : {
+        "operationId" : "SearchContacts"
+      }
+    },
+    {
+      "id" : "UpdateContact",
+      "properties" : {
+        "operationId" : "UpdateContact"
+      }
+    },
+    {
+      "id" : "createNote",
+      "properties" : {
+        "operationId" : "createNote"
+      }
+    },
+    {
+      "id" : "createMessage",
+      "properties" : {
+        "operationId" : "createMessage"
+      }
+    },
+    {
+      "id" : "retrieveConversation",
+      "properties" : {
+        "operationId" : "retrieveConversation"
+      }
+    },
+    {
+      "id" : "searchConversations",
+      "properties" : {
+        "operationId" : "searchConversations"
+      }
+    },
+    {
+      "id" : "replyConversation",
+      "properties" : {
+        "operationId" : "replyConversation"
+      }
+    },
+    {
+      "id" : "manageConversation",
+      "properties" : {
+        "operationId" : "manageConversation"
+      }
+    },
+    {
+      "id" : "createTicket",
+      "properties" : {
+        "operationId" : "createTicket"
+      }
+    },
+    {
+      "id" : "getTicket",
+      "properties" : {
+        "operationId" : "getTicket"
+      }
+    },
+    {
+      "id" : "updateTicket",
+      "properties" : {
+        "operationId" : "updateTicket"
+      }
+    }
+  ],
+  "configurationTemplates" : [
+    {
+      "id" : "io.camunda.connectors:intercom-authentication:1",
+      "kind" : "CREDENTIAL",
+      "version" : 1,
+      "name" : "Intercom Authentication",
+      "properties" : [
+        {
+          "id" : "authentication.type",
+          "value" : "bearer",
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.type",
+            "type" : "property"
+          },
+          "type" : "Hidden"
+        },
+        {
+          "id" : "baseUrl",
+          "label" : "Region",
+          "value" : "https://api.intercom.io",
+          "group" : "authentication",
+          "binding" : {
+            "name" : "baseUrl",
+            "type" : "property"
+          },
+          "tooltip" : "Where your Intercom workspace is hosted. Use Europe or Australia only if the workspace is hosted there: its address is then app.eu.intercom.com or app.au.intercom.com.",
+          "type" : "Dropdown",
+          "choices" : [
+            {
+              "name" : "US",
+              "value" : "https://api.intercom.io"
+            },
+            {
+              "name" : "Europe",
+              "value" : "https://api.eu.intercom.io"
+            },
+            {
+              "name" : "Australia",
+              "value" : "https://api.au.intercom.io"
+            }
+          ]
+        },
+        {
+          "id" : "authentication.token",
+          "label" : "Access token",
+          "constraints" : {
+            "notEmpty" : true
+          },
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.token",
+            "type" : "property"
+          },
+          "tooltip" : "The access token of an Intercom app, from the app's <b>Authentication</b> page in the <a href='https://developers.intercom.com/docs/build-an-integration/learn-more/authentication' target='_blank'>Developer Hub</a>. The app needs the permissions of the operations you use, such as reading and writing users, conversations and tickets.",
+          "type" : "String",
+          "secret" : true
+        }
+      ]
+    }
+  ],
+  "icon" : {
+    "contents" : "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDI0IDI0Ij48cGF0aCBmaWxsPSIjMDAwMDAwIiBkPSJNMjEgMEgzQzEuMzQzIDAgMCAxLjM0MyAwIDN2MThjMCAxLjY1OCAxLjM0MyAzIDMgM2gxOGMxLjY1OCAwIDMtMS4zNDIgMy0zVjNjMC0xLjY1Ny0xLjM0Mi0zLTMtM3ptLTUuODAxIDQuMzk5YzAtLjQ0LjM2LS44LjgwMi0uOC40NCAwIC44LjM2LjguOHYxMC42ODhjMCAuNDQyLS4zNi44MDEtLjguODAxLS40NDMgMC0uODAyLS4zNTktLjgwMi0uODAxVjQuMzk5ek0xMS4yIDMuOTk0YzAtLjQ0LjM1Ny0uNzk5LjgtLjc5OXMuOC4zNTkuOC43OTl2MTEuNjAyYzAgLjQ0LS4zNTcuOC0uOC44cy0uOC0uMzYtLjgtLjhWMy45OTR6bS00IC40MDVjMC0uNDQuMzU5LS44Ljc5OS0uOC40NDMgMCAuODAyLjM2LjgwMi44djEwLjY4OGMwIC40NDItLjM2LjgwMS0uODAyLjgwMS0uNDQgMC0uNzk5LS4zNTktLjc5OS0uODAxVjQuMzk5ek0zLjE5OSA2YzAtLjQ0Mi4zNi0uOC44MDItLjguNDQgMCAuNzk5LjM1OC43OTkuOHY3LjE5NWMwIC40NDEtLjM1OS44LS43OTkuOC0uNDQzIDAtLjgwMi0uMzYtLjgwMi0uOFY2ek0yMC41MiAxOC4yMDJjLS4xMjMuMTA1LTMuMDg2IDIuNTkzLTguNTIgMi41OTMtNS40MzMgMC04LjM5Ny0yLjQ4Ni04LjUyMS0yLjU5My0uMzM1LS4yODgtLjM3NS0uNzkyLS4wODYtMS4xMjguMjg1LS4zMzQuNzktLjM3NSAxLjEyNS0uMDkuMDQ3LjA0MSAyLjY5MyAyLjIxMSA3LjQ4MSAyLjIxMSA0Ljg0OCAwIDcuNDU2LTIuMTg2IDcuNDc5LTIuMjA3LjMzNC0uMjg5LjgzOS0uMjUgMS4xMjguMDg2LjI4OS4zMzYuMjUuODQtLjA4NiAxLjEyOHptLjI4MS01LjAwN2MwIC40NDEtLjM2LjgtLjgwMS44LS40NDEgMC0uODAxLS4zNi0uODAxLS44VjZjMC0uNDQyLjM2MS0uOC44MDEtLjguNDQxIDAgLjgwMS4zNTcuODAxLjh2Ny4xOTV6Ii8+PC9zdmc+"
+  }
+}
