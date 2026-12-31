@@ -16,6 +16,7 @@
  */
 package io.camunda.connector.e2e.agenticai.aiagent.subprocess;
 
+import static io.camunda.connector.e2e.agenticai.aiagent.DocumentFlowFixtures.COMPLEX_TOOL_ARGUMENTS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -25,7 +26,6 @@ import static org.mockito.Mockito.verify;
 import io.camunda.client.api.search.enums.AgentInstanceHistoryRole;
 import io.camunda.client.api.search.enums.AgentInstanceStatus;
 import io.camunda.connector.agenticai.aiagent.agentinstance.AgentInstanceClient;
-import io.camunda.connector.agenticai.aiagent.agentinstance.HistoryDocuments;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn;
 import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
 import io.camunda.connector.agenticai.aiagent.model.AgentInstanceKey;
@@ -79,7 +79,6 @@ class AgentSubProcessAgentInstanceTests extends BaseAgentSubProcessTest {
         .applyToolCallResults(
             any(AgentExecutionContext.class),
             any(AgentInstanceKey.class),
-            any(HistoryDocuments.class),
             argThat((List<ToolCallResultContent> results) ->
                 results.size() == 1 && fastToolCallId.equals(results.getFirst().id())),
             any(AgentConversationTurn.class));
@@ -244,7 +243,7 @@ class AgentSubProcessAgentInstanceTests extends BaseAgentSubProcessTest {
             10,
             20,
             ToolCall.of("fast-001", "SuperfluxProduct", "{\"a\": 5, \"b\": 3}"),
-            ToolCall.of("slow-001", SLOW_TOOL_ID, "{}")),
+            ToolCall.of("slow-001", SLOW_TOOL_ID, COMPLEX_TOOL_ARGUMENTS)),
         Turn.text("Done.", 15, 25));
 
     enqueueUserFeedback(userSatisfiedFeedback());
@@ -313,7 +312,7 @@ class AgentSubProcessAgentInstanceTests extends BaseAgentSubProcessTest {
             10,
             20,
             ToolCall.of("fast-002", "SuperfluxProduct", "{\"a\": 5, \"b\": 3}"),
-            ToolCall.of("slow-002", SLOW_TOOL_ID, "{}")),
+            ToolCall.of("slow-002", SLOW_TOOL_ID, COMPLEX_TOOL_ARGUMENTS)),
         Turn.text("Done.", 15, 25));
 
     enqueueUserFeedback(userSatisfiedFeedback());

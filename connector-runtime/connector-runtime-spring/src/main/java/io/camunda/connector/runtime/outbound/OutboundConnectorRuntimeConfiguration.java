@@ -42,8 +42,12 @@ import io.camunda.connector.feel.jackson.JacksonModuleFeelFunction;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.connector.runtime.annotation.ConnectorsObjectMapper;
 import io.camunda.connector.runtime.annotation.OutboundConnectorObjectMapper;
+import io.camunda.connector.runtime.configuration.ConfigurationValidationRegistryConfiguration;
 import io.camunda.connector.runtime.core.FeelEvaluationResultMapper;
+import io.camunda.connector.runtime.core.configuration.ConfigurationValidationRegistry;
+import io.camunda.connector.runtime.core.configuration.ConfigurationValidationService;
 import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
+import io.camunda.connector.runtime.core.document.ExternalDocumentHostPolicy;
 import io.camunda.connector.runtime.core.document.store.CamundaDocumentStore;
 import io.camunda.connector.runtime.core.document.store.CamundaDocumentStoreImpl;
 import io.camunda.connector.runtime.core.intrinsic.DefaultIntrinsicFunctionExecutor;
@@ -62,6 +66,8 @@ import io.camunda.connector.runtime.outbound.job.ConfigurableSecretFilterFactory
 import io.camunda.connector.runtime.outbound.job.ConfigurableSecretFilterFactory.SecretFilterMode;
 import io.camunda.connector.runtime.outbound.jobstream.BrokerJobStreamClient;
 import io.camunda.connector.runtime.outbound.lifecycle.OutboundConnectorManager;
+import io.camunda.connector.runtime.outbound.lifecycle.ProbeWorkerManager;
+import io.camunda.connector.runtime.outbound.lifecycle.RejectedJob;
 import io.camunda.connector.runtime.outbound.secret.ProcessDefinitionIntrinsicFunctionAllowListCache;
 import io.camunda.connector.runtime.outbound.secret.ProcessDefinitionModelCache;
 import io.camunda.connector.runtime.outbound.secret.ProcessDefinitionSecretKeyCache;
@@ -83,6 +89,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.cache.Cache;
 import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.cache.support.NoOpCache;
@@ -92,7 +100,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 @Configuration
-@Import({OutboundConnectorsRestController.class, InstanceForwardingConfiguration.class})
+@Import({
+  OutboundConnectorsRestController.class,
+  InstanceForwardingConfiguration.class,
+  ConfigurationValidationRegistryConfiguration.class
+})
 public class OutboundConnectorRuntimeConfiguration {
 
   /**
@@ -271,8 +283,13 @@ public class OutboundConnectorRuntimeConfiguration {
   }
 
   @Bean
-  public DocumentFactory documentFactory(CamundaDocumentStore documentStore) {
-    return new DocumentFactoryImpl(documentStore);
+  public DocumentFactory documentFactory(
+      CamundaDocumentStore documentStore,
+      @Value("${" + ExternalDocumentHostPolicy.ENABLED_PROPERTY + ":true}")
+          boolean externalDocumentHostValidationEnabled) {
+    return new DocumentFactoryImpl(
+        documentStore,
+        new ExternalDocumentHostPolicy(externalDocumentHostValidationEnabled, false));
   }
 
   // clientNames / resolveClient / resolvePhysicalTenantId / toMapByPhysicalTenantId live in
@@ -320,7 +337,8 @@ public class OutboundConnectorRuntimeConfiguration {
   private static Map<String, DocumentFactory> buildDocumentFactoriesByPhysicalTenantId(
       CamundaClientRegistry registry,
       CamundaClient legacyCamundaClient,
-      DocumentFactory injectedDocumentFactory) {
+      DocumentFactory injectedDocumentFactory,
+      ExternalDocumentHostPolicy externalDocumentHostPolicy) {
     if (injectedDocumentFactory != null && clientNames(registry, legacyCamundaClient).size() <= 1) {
       return clientNames(registry, legacyCamundaClient).stream()
           .collect(
@@ -328,7 +346,10 @@ public class OutboundConnectorRuntimeConfiguration {
                   registry, legacyCamundaClient, name -> injectedDocumentFactory));
     }
     return buildDocumentStoresByPhysicalTenantId(registry, legacyCamundaClient).entrySet().stream()
-        .collect(Collectors.toMap(Map.Entry::getKey, e -> new DocumentFactoryImpl(e.getValue())));
+        .collect(
+            Collectors.toMap(
+                Map.Entry::getKey,
+                e -> new DocumentFactoryImpl(e.getValue(), externalDocumentHostPolicy)));
   }
 
   @Bean
@@ -342,9 +363,14 @@ public class OutboundConnectorRuntimeConfiguration {
   public Map<String, DocumentFactory> documentFactoriesByPhysicalTenantId(
       @Autowired(required = false) CamundaClientRegistry registry,
       ObjectProvider<CamundaClient> camundaClientProvider,
-      @Autowired(required = false) DocumentFactory documentFactory) {
+      @Autowired(required = false) DocumentFactory documentFactory,
+      @Value("${" + ExternalDocumentHostPolicy.ENABLED_PROPERTY + ":true}")
+          boolean externalDocumentHostValidationEnabled) {
     return buildDocumentFactoriesByPhysicalTenantId(
-        registry, legacyClient(camundaClientProvider), documentFactory);
+        registry,
+        legacyClient(camundaClientProvider),
+        documentFactory,
+        new ExternalDocumentHostPolicy(externalDocumentHostValidationEnabled, false));
   }
 
   @Bean
@@ -760,10 +786,17 @@ public class OutboundConnectorRuntimeConfiguration {
       @Value("${camunda.connector.intrinsic-function.allow-list.mode:ENABLED}")
           IntrinsicFunctionAllowListMode intrinsicFunctionAllowListMode,
       @OutboundConnectorObjectMapper ObjectMapper outboundConnectorObjectMapper,
-      Optional<MeterRegistry> meterRegistry) {
+      Optional<MeterRegistry> meterRegistry,
+      @Value("${" + ExternalDocumentHostPolicy.ENABLED_PROPERTY + ":true}")
+          boolean externalDocumentHostValidationEnabled,
+      Environment environment) {
     var legacyCamundaClient = legacyClient(camundaClientProvider);
     var documentFactoriesByPhysicalTenantId =
-        buildDocumentFactoriesByPhysicalTenantId(registry, legacyCamundaClient, documentFactory);
+        buildDocumentFactoriesByPhysicalTenantId(
+            registry,
+            legacyCamundaClient,
+            documentFactory,
+            new ExternalDocumentHostPolicy(externalDocumentHostValidationEnabled, false));
     var processDefinitionModelCachesByPhysicalTenantId =
         buildProcessDefinitionModelCachesByPhysicalTenantId(
             registry, legacyCamundaClient, bpmnModelCacheStore.cache());
@@ -791,7 +824,46 @@ public class OutboundConnectorRuntimeConfiguration {
         metricsRecorder,
         secretFilterFactoriesByPhysicalTenantId,
         intrinsicFunctionAllowListFactoriesByPhysicalTenantId,
-        meterRegistry.orElse(null));
+        meterRegistry.orElse(null),
+        rejectedJobs(environment));
+  }
+
+  /**
+   * The job types listed in {@value RejectedJob#PROPERTY}, whose jobs fail with an incident
+   * carrying the configured reason instead of reaching a connector or waiting for a worker.
+   */
+  private static List<RejectedJob> rejectedJobs(Environment environment) {
+    return Binder.get(environment)
+        .bind(RejectedJob.PROPERTY, Bindable.listOf(RejectedJob.class))
+        .orElse(List.of());
+  }
+
+  /**
+   * Answers configuration validation probes wherever outbound connectors run. Binds with {@link
+   * FeelEvaluationResultMapper#create()}, as {@code ConfigurationValidationConfiguration} does, and
+   * not with the outbound mapper: a probe's input comes from its caller, with no process model to
+   * check an intrinsic function call against.
+   */
+  @Bean
+  @ConditionalOnProperty(
+      name = "camunda.connector.probes.enabled",
+      havingValue = "true",
+      matchIfMissing = true)
+  public ProbeWorkerManager probeWorkerManager(
+      ConfigurationValidationRegistry configurationValidationRegistry,
+      ValidationProvider validationProvider,
+      @Value(
+              "${camunda.connector.probes.probe-id-prefix:"
+                  + ProbeWorkerManager.DEFAULT_PROBE_ID_PREFIX
+                  + "}")
+          String probeIdPrefix) {
+    return new ProbeWorkerManager(
+        configurationValidationRegistry,
+        new ConfigurationValidationService(
+            configurationValidationRegistry,
+            validationProvider,
+            FeelEvaluationResultMapper.create()),
+        probeIdPrefix);
   }
 
   /**

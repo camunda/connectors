@@ -2,9 +2,9 @@
   "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
   "name": "GitHub Outbound Connector",
   "id": "io.camunda.connectors.GitHub.v1",
-  "version": 15,
+  "version": 17,
   "engines": {
-    "camunda": "^8.7"
+    "camunda": "^8.11"
   },
   "description": "Manage GitHub issues, branches, releases, and more",
   "keywords": [
@@ -13,6 +13,7 @@
     "update issue",
     "search issues",
     "create issue comment",
+    "update issue comment",
     "create pull request",
     "list commits",
     "create release",
@@ -40,6 +41,12 @@
     "get label",
     "list labels",
     "update label"
+  ],
+  "updatePaths": [
+    {
+      "beforeVersion": 17,
+      "changes": "Update operations no longer clear fields that you leave empty. To remove a milestone from an issue, select \"Remove milestone\". \"Update an issue\" now applies the issue state: it defaults to \"Don't change\", so select \"Open\" or \"Closed\" again if you need it."
+    }
   ],
   "icon": {
     "contents": "data:image/svg+xml;utf8,%3Csvg width='98' height='96' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M48.854 0C21.839 0 0 22 0 49.217c0 21.756 13.993 40.172 33.405 46.69 2.427.49 3.316-1.059 3.316-2.362 0-1.141-.08-5.052-.08-9.127-13.59 2.934-16.42-5.867-16.42-5.867-2.184-5.704-5.42-7.17-5.42-7.17-4.448-3.015.324-3.015.324-3.015 4.934.326 7.523 5.052 7.523 5.052 4.367 7.496 11.404 5.378 14.235 4.074.404-3.178 1.699-5.378 3.074-6.6-10.839-1.141-22.243-5.378-22.243-24.283 0-5.378 1.94-9.778 5.014-13.2-.485-1.222-2.184-6.275.486-13.038 0 0 4.125-1.304 13.426 5.052a46.97 46.97 0 0 1 12.214-1.63c4.125 0 8.33.571 12.213 1.63 9.302-6.356 13.427-5.052 13.427-5.052 2.67 6.763.97 11.816.485 13.038 3.155 3.422 5.015 7.822 5.015 13.2 0 18.905-11.404 23.06-22.324 24.283 1.78 1.548 3.316 4.481 3.316 9.126 0 6.6-.08 11.897-.08 13.526 0 1.304.89 2.853 3.316 2.364 19.412-6.52 33.405-24.935 33.405-46.691C97.707 22 75.788 0 48.854 0z' fill='%2324292f'/%3E%3C/svg%3E"
@@ -181,6 +188,10 @@
         {
           "name": "Update an issue",
           "value": "updateIssue"
+        },
+        {
+          "name": "Update an issue comment",
+          "value": "updateIssueComment"
         }
       ],
       "condition": {
@@ -478,6 +489,19 @@
       }
     },
     {
+      "id": "serviceAuthenticationConfiguration",
+      "label": "Authentication credential",
+      "tooltip": "Choose a reusable GitHub credential, or configure the one-time authentication below. A credential holds a personal access token; GitHub App authentication is only available below.",
+      "optional": true,
+      "group": "authentication",
+      "binding": {
+        "name": "serviceAuthenticationConfiguration",
+        "type": "zeebe:input"
+      },
+      "type": "Configuration",
+      "configurationTemplate": "io.camunda.connectors:github-authentication:1"
+    },
+    {
       "label": "Authentication type",
       "id": "authentication.authType",
       "group": "authentication",
@@ -496,6 +520,11 @@
       "binding": {
         "type": "zeebe:input",
         "name": "githubAuthType"
+      },
+      "condition": {
+        "property": "serviceAuthenticationConfiguration",
+        "isEmpty": true,
+        "type": "simple"
       }
     },
     {
@@ -515,8 +544,17 @@
         "notEmpty": false
       },
       "condition": {
-        "property": "authentication.authType",
-        "equals": "pat"
+        "allMatch": [
+          {
+            "property": "authentication.authType",
+            "equals": "pat"
+          },
+          {
+            "property": "serviceAuthenticationConfiguration",
+            "isEmpty": true,
+            "type": "simple"
+          }
+        ]
       }
     },
     {
@@ -536,8 +574,17 @@
         "notEmpty": false
       },
       "condition": {
-        "property": "authentication.authType",
-        "equals": "github_app"
+        "allMatch": [
+          {
+            "property": "authentication.authType",
+            "equals": "github_app"
+          },
+          {
+            "property": "serviceAuthenticationConfiguration",
+            "isEmpty": true,
+            "type": "simple"
+          }
+        ]
       }
     },
     {
@@ -557,8 +604,17 @@
         "notEmpty": false
       },
       "condition": {
-        "property": "authentication.authType",
-        "equals": "github_app"
+        "allMatch": [
+          {
+            "property": "authentication.authType",
+            "equals": "github_app"
+          },
+          {
+            "property": "serviceAuthenticationConfiguration",
+            "isEmpty": true,
+            "type": "simple"
+          }
+        ]
       }
     },
     {
@@ -578,8 +634,17 @@
         "notEmpty": false
       },
       "condition": {
-        "property": "authentication.authType",
-        "equals": "github_app"
+        "allMatch": [
+          {
+            "property": "authentication.authType",
+            "equals": "github_app"
+          },
+          {
+            "property": "serviceAuthenticationConfiguration",
+            "isEmpty": true,
+            "type": "simple"
+          }
+        ]
       }
     },
     {
@@ -591,6 +656,11 @@
       "binding": {
         "type": "zeebe:input",
         "name": "authentication.type"
+      },
+      "condition": {
+        "property": "serviceAuthenticationConfiguration",
+        "isEmpty": true,
+        "type": "simple"
       }
     },
     {
@@ -602,8 +672,17 @@
         "name": "authentication.token"
       },
       "condition": {
-        "property": "authentication.authType",
-        "equals": "github_app"
+        "allMatch": [
+          {
+            "property": "authentication.authType",
+            "equals": "github_app"
+          },
+          {
+            "property": "serviceAuthenticationConfiguration",
+            "isEmpty": true,
+            "type": "simple"
+          }
+        ]
       }
     },
     {
@@ -615,8 +694,17 @@
         "name": "authentication.token"
       },
       "condition": {
-        "property": "authentication.authType",
-        "equals": "pat"
+        "allMatch": [
+          {
+            "property": "authentication.authType",
+            "equals": "pat"
+          },
+          {
+            "property": "serviceAuthenticationConfiguration",
+            "isEmpty": true,
+            "type": "simple"
+          }
+        ]
       }
     },
     {
@@ -793,7 +881,8 @@
       "condition": {
         "property": "issueOperationType",
         "oneOf": [
-          "updateIssue"
+          "updateIssue",
+          "updateIssueComment"
         ]
       }
     },
@@ -1191,6 +1280,7 @@
           "getIssue",
           "updateIssue",
           "createIssueComment",
+          "updateIssueComment",
           "listCommits"
         ]
       }
@@ -1420,6 +1510,7 @@
           "getIssue",
           "updateIssue",
           "createIssueComment",
+          "updateIssueComment",
           "listCommits"
         ]
       }
@@ -1600,6 +1691,27 @@
       }
     },
     {
+      "label": "Comment ID",
+      "tooltip": "ID of the comment to update. \"Create an issue comment\" returns it as <code>response.body.id</code>.",
+      "id": "issueCommentId",
+      "feel": "optional",
+      "group": "input",
+      "type": "Number",
+      "binding": {
+        "type": "zeebe:input",
+        "name": "issueCommentId"
+      },
+      "constraints": {
+        "notEmpty": true
+      },
+      "condition": {
+        "property": "issueOperationType",
+        "oneOf": [
+          "updateIssueComment"
+        ]
+      }
+    },
+    {
       "label": "Release ID",
       "tooltip": "The unique identifier of the release",
       "feel": "optional",
@@ -1732,7 +1844,8 @@
       "condition": {
         "property": "issueOperationType",
         "oneOf": [
-          "createIssueComment"
+          "createIssueComment",
+          "updateIssueComment"
         ]
       }
     },
@@ -1811,8 +1924,53 @@
       "condition": {
         "property": "issueOperationType",
         "oneOf": [
-          "createIssue",
+          "createIssue"
+        ]
+      }
+    },
+    {
+      "label": "Remove milestone",
+      "tooltip": "Removes the current milestone from the issue",
+      "id": "removeMilestone",
+      "group": "input",
+      "type": "Boolean",
+      "feel": "static",
+      "value": false,
+      "binding": {
+        "type": "zeebe:input",
+        "name": "removeMilestone"
+      },
+      "condition": {
+        "property": "issueOperationType",
+        "oneOf": [
           "updateIssue"
+        ]
+      }
+    },
+    {
+      "label": "Milestone",
+      "tooltip": "The number of the milestone to associate this issue with. Leave empty to keep the current milestone.",
+      "group": "input",
+      "type": "String",
+      "feel": "optional",
+      "value": "",
+      "binding": {
+        "type": "zeebe:input",
+        "name": "issueMilestone"
+      },
+      "optional": true,
+      "condition": {
+        "allMatch": [
+          {
+            "property": "issueOperationType",
+            "oneOf": [
+              "updateIssue"
+            ]
+          },
+          {
+            "property": "removeMilestone",
+            "equals": false
+          }
         ]
       }
     },
@@ -2254,12 +2412,16 @@
     },
     {
       "label": "Issue state",
-      "tooltip": "The open or closed state of the issue",
-      "id": "issueState",
+      "tooltip": "Whether to open or close the issue",
+      "id": "newIssueState",
       "group": "input",
       "type": "Dropdown",
-      "value": "open",
+      "value": "unchanged",
       "choices": [
+        {
+          "name": "Don't change",
+          "value": "unchanged"
+        },
         {
           "name": "Open",
           "value": "open"
@@ -2271,7 +2433,7 @@
       ],
       "binding": {
         "type": "zeebe:input",
-        "name": "issueState"
+        "name": "newIssueState"
       },
       "condition": {
         "property": "issueOperationType",
@@ -2282,8 +2444,8 @@
     },
     {
       "label": "State reason",
-      "tooltip": "The reason for the state change. Ignored unless state is changed.",
-      "id": "issueStateReason",
+      "tooltip": "The reason for closing the issue",
+      "id": "newIssueStateReason",
       "group": "input",
       "type": "Dropdown",
       "value": "completed",
@@ -2295,20 +2457,24 @@
         {
           "name": "Not planned",
           "value": "not_planned"
-        },
-        {
-          "name": "Reopened",
-          "value": "reopened"
         }
       ],
       "binding": {
         "type": "zeebe:input",
-        "name": "issueStateReason"
+        "name": "newIssueStateReason"
       },
       "condition": {
-        "property": "issueOperationType",
-        "oneOf": [
-          "updateIssue"
+        "allMatch": [
+          {
+            "property": "issueOperationType",
+            "oneOf": [
+              "updateIssue"
+            ]
+          },
+          {
+            "property": "newIssueState",
+            "equals": "closed"
+          }
         ]
       }
     },
@@ -2864,7 +3030,22 @@
       "condition": {
         "property": "issueOperationType",
         "oneOf": [
-          "createIssue",
+          "createIssue"
+        ]
+      },
+      "optional": true
+    },
+    {
+      "group": "input",
+      "type": "Hidden",
+      "value": "=context merge(if issueTitle != null then {\"title\": issueTitle} else {}, if githubBody != null then {\"body\": githubBody} else {}, if issueAssignees != null then {\"assignees\": issueAssignees} else {}, if removeMilestone = true then {\"milestone\": null} else if issueMilestone != null then {\"milestone\": issueMilestone} else {}, if issueLabels != null then {\"labels\": issueLabels} else {}, if newIssueState = \"open\" then {\"state\": \"open\"} else if newIssueState = \"closed\" then {\"state\": \"closed\", \"state_reason\": newIssueStateReason} else {})",
+      "binding": {
+        "type": "zeebe:input",
+        "name": "body"
+      },
+      "condition": {
+        "property": "issueOperationType",
+        "oneOf": [
           "updateIssue"
         ]
       },
@@ -2881,7 +3062,8 @@
       "condition": {
         "property": "issueOperationType",
         "oneOf": [
-          "createIssueComment"
+          "createIssueComment",
+          "updateIssueComment"
         ]
       },
       "optional": true
@@ -3035,6 +3217,67 @@
     {
       "group": "input",
       "type": "Hidden",
+      "value": "=true",
+      "binding": {
+        "type": "zeebe:input",
+        "name": "ignoreNullValues"
+      },
+      "condition": {
+        "property": "releaseOperationType",
+        "oneOf": [
+          "createRelease",
+          "updateRelease"
+        ]
+      }
+    },
+    {
+      "group": "input",
+      "type": "Hidden",
+      "value": "=true",
+      "binding": {
+        "type": "zeebe:input",
+        "name": "ignoreNullValues"
+      },
+      "condition": {
+        "property": "issueOperationType",
+        "oneOf": [
+          "createIssue"
+        ]
+      }
+    },
+    {
+      "group": "input",
+      "type": "Hidden",
+      "value": "=true",
+      "binding": {
+        "type": "zeebe:input",
+        "name": "ignoreNullValues"
+      },
+      "condition": {
+        "property": "reposOperationType",
+        "oneOf": [
+          "updateRepo"
+        ]
+      }
+    },
+    {
+      "group": "input",
+      "type": "Hidden",
+      "value": "=true",
+      "binding": {
+        "type": "zeebe:input",
+        "name": "ignoreNullValues"
+      },
+      "condition": {
+        "property": "labelOperationType",
+        "oneOf": [
+          "updateLabel"
+        ]
+      }
+    },
+    {
+      "group": "input",
+      "type": "Hidden",
       "value": "={\"type\": repoType, \"sort\": repoSort, \"direction\": repoSortOrder}",
       "binding": {
         "type": "zeebe:input",
@@ -3123,6 +3366,25 @@
     },
     {
       "label": "Result expression",
+      "id": "resultExpressionCreateIssueComment",
+      "tooltip": "Expression to map the response into process variables. <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-expression\" target=\"_blank\">result expression documentation</a>",
+      "group": "output",
+      "type": "String",
+      "feel": "required",
+      "value": "={createdComment: response.body}",
+      "binding": {
+        "type": "zeebe:taskHeader",
+        "key": "resultExpression"
+      },
+      "condition": {
+        "property": "issueOperationType",
+        "oneOf": [
+          "createIssueComment"
+        ]
+      }
+    },
+    {
+      "label": "Result expression",
       "id": "resultExpressionUpdateIssue",
       "tooltip": "Expression to map the response into process variables. <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-expression\" target=\"_blank\">result expression documentation</a>",
       "group": "output",
@@ -3137,6 +3399,25 @@
         "property": "issueOperationType",
         "oneOf": [
           "updateIssue"
+        ]
+      }
+    },
+    {
+      "label": "Result expression",
+      "id": "resultExpressionUpdateIssueComment",
+      "tooltip": "Expression to map the response into process variables. <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-expression\" target=\"_blank\">result expression documentation</a>",
+      "group": "output",
+      "type": "String",
+      "feel": "required",
+      "value": "={updatedComment: response.body}",
+      "binding": {
+        "type": "zeebe:taskHeader",
+        "key": "resultExpression"
+      },
+      "condition": {
+        "property": "issueOperationType",
+        "oneOf": [
+          "updateIssueComment"
         ]
       }
     },
@@ -3664,6 +3945,20 @@
     },
     {
       "type": "Hidden",
+      "value": "=baseUrl + \"/repos/\" + owner + \"/\" + repo + \"/issues/comments/\" + string(issueCommentId)",
+      "binding": {
+        "type": "zeebe:input",
+        "name": "url"
+      },
+      "condition": {
+        "property": "issueOperationType",
+        "oneOf": [
+          "updateIssueComment"
+        ]
+      }
+    },
+    {
+      "type": "Hidden",
       "value": "=baseUrl + \"/repos/\" + owner + \"/\" + repo + \"/releases\"",
       "binding": {
         "type": "zeebe:input",
@@ -3979,7 +4274,7 @@
       "id": "version",
       "label": "Version",
       "description": "Version of the element template",
-      "value": "15",
+      "value": "17",
       "group": "connector",
       "binding": {
         "key": "elementTemplateVersion",
@@ -4201,6 +4496,17 @@
             "change issue"
           ],
           "presetId": "issues_updateIssue"
+        },
+        {
+          "name": "Update issue comment",
+          "description": "Update the body of an existing GitHub issue comment.",
+          "keywords": [
+            "update comment",
+            "edit comment",
+            "modify comment",
+            "change comment"
+          ],
+          "presetId": "issues_updateIssueComment"
         }
       ]
     },
@@ -4544,6 +4850,13 @@
       }
     },
     {
+      "id": "issues_updateIssueComment",
+      "properties": {
+        "operationGroup": "issues",
+        "issueOperationType": "updateIssueComment"
+      }
+    },
+    {
       "id": "labels_createLabel",
       "properties": {
         "operationGroup": "labels",
@@ -4689,6 +5002,41 @@
         "operationGroup": "repositories",
         "reposOperationType": "updateRepo"
       }
+    }
+  ],
+  "configurationTemplates": [
+    {
+      "id": "io.camunda.connectors:github-authentication:1",
+      "kind": "CREDENTIAL",
+      "version": 1,
+      "name": "GitHub Authentication",
+      "properties": [
+        {
+          "id": "authentication.type",
+          "value": "bearer",
+          "group": "authentication",
+          "binding": {
+            "name": "authentication.type",
+            "type": "property"
+          },
+          "type": "Hidden"
+        },
+        {
+          "id": "authentication.token",
+          "label": "GitHub personal token",
+          "tooltip": "Needs repository and workflow scope.",
+          "constraints": {
+            "notEmpty": true
+          },
+          "group": "authentication",
+          "binding": {
+            "name": "authentication.token",
+            "type": "property"
+          },
+          "type": "String",
+          "secret": true
+        }
+      ]
     }
   ]
 }

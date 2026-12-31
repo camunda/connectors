@@ -33,7 +33,14 @@ import java.util.function.Function;
     name = "Google Cloud Storage Outbound Connector",
     description = "Upload and download files from Google Cloud Storage.",
     inputDataClass = ObjectStorageRequest.class,
-    version = 6,
+    version = 7,
+    updatePaths =
+        @ElementTemplate.UpdatePath(
+            beforeVersion = 7,
+            changes =
+                "Fixes documents not reaching the connector with versions 5 and 6 of this"
+                    + " template (https://github.com/camunda/connectors/issues/10618)."
+                    + " If your process uses one of these versions, update it and redeploy."),
     configurations = {GcsCredentialConfiguration.class},
     propertyGroups = {
       @ElementTemplate.PropertyGroup(id = "operation", label = "Operation"),

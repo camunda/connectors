@@ -234,6 +234,7 @@ Jackson polymorphic on `type` property:
 - **STDIO**: `StdioClientTransport(ServerParameters.builder(command).args(args).build())`
 - **Streamable HTTP**: `HttpClientStreamableHttpTransport.builder(url)` with custom headers supplier
 - **SSE**: `HttpClientSseClientTransport.builder(url)` with custom headers supplier
+  - The SDK does not recover an SSE client after the server lost its session, for example after a restart: the client keeps posting to the old session endpoint and every request fails with `404`. `McpSdkClientFactory` wraps the transport (`SessionLostAwareTransport`), and `McpSyncClientHolder` replaces the SDK client with a new one when the server answers a send with `404`. `McpSdkMcpClientDelegate` runs the request that met the lost session once more on the new client. The server rejected that request, so it did not run it. The loss is tracked per client, so a request that fails on the same client at the same time, for example because the restart closed its event stream, runs again too, and the server may have run it before. A second failure is not retried. Other send failures leave the client in place.
 
 ### McpRemoteClientTransportConfiguration (sealed interface)
 
@@ -259,6 +260,10 @@ Jackson polymorphic on `type` property:
 
 `McpClientHeadersSupplierFactory` builds a composite `Supplier<Map<String, String>>` merging static headers with auth
 headers (uses `OAuthService` + `CustomApacheHttpClient` for OAuth).
+
+When the OAuth token endpoint rejects the request, `OAuthHeadersSupplier` throws a `ConnectorException` that reports
+only the HTTP status. It omits the response body and headers, because a token endpoint can echo credentials. Find the
+reason for the rejection in the identity provider's logs.
 
 ## Filtering
 

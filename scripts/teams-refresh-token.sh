@@ -45,7 +45,8 @@ if command -v xdg-open >/dev/null; then xdg-open "$SIGNIN" >/dev/null 2>&1 &
 elif command -v open >/dev/null; then open "$SIGNIN" >/dev/null 2>&1 &
 else echo "Open this URL: $SIGNIN" >&2; fi
 printf 'Paste the address here: ' >&2
-read -r pasted
+read -rs pasted
+echo >&2
 
 CODE="$(printf '%s' "$pasted" | sed -nE 's/.*[?&]code=([^&#]+).*/\1/p')"
 [ -n "$CODE" ] || CODE="$pasted"

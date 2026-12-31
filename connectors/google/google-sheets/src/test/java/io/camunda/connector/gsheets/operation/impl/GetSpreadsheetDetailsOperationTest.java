@@ -52,12 +52,12 @@ class GetSpreadsheetDetailsOperationTest extends BaseTest {
 
       // When
       new GetSpreadsheetDetailsOperation(model)
-          .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null));
+          .execute(new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null));
 
       // Then
       mockedServiceSupplier.verify(() ->
           GoogleSheetsServiceSupplier.getGoogleSheetsService(
-              new Authentication(AuthenticationType.BEARER, "abc", null, null, null)));
+              new Authentication(AuthenticationType.BEARER, "abc", null, null, null, null)));
       verify(service.spreadsheets().get(SPREADSHEET_ID)).execute();
     }
   }

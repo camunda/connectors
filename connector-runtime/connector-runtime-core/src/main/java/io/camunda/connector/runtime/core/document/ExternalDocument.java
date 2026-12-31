@@ -20,6 +20,7 @@ import io.camunda.connector.api.document.Document;
 import io.camunda.connector.api.document.DocumentLinkParameters;
 import io.camunda.connector.api.document.DocumentMetadata;
 import io.camunda.connector.api.document.DocumentReference;
+import io.camunda.connector.api.error.ConnectorExceptionBuilder;
 import io.camunda.connector.http.client.mapper.HttpResponse;
 import io.camunda.connector.http.client.utils.HeadersHelper;
 import java.io.ByteArrayInputStream;
@@ -53,11 +54,38 @@ public class ExternalDocument implements Document {
 
   private HttpResponse<byte[]> getResult() {
     if (result == null) {
-      this.result = downloadDocument.apply(url);
+      HttpResponse<byte[]> downloaded = downloadDocument.apply(url);
       LOGGER.debug(
-          "Downloading external document completed with status code: {}", this.result.status());
+          "Downloading external document completed with status code: {}", downloaded.status());
+      validateStatus(downloaded);
+      this.result = downloaded;
     }
     return result;
+  }
+
+  private static void validateStatus(HttpResponse<byte[]> response) {
+    int status = response.status();
+    if (status >= 300 && status < 400) {
+      String location =
+          response.headers() != null
+              ? HeadersHelper.getHeaderIgnoreCase(response.headers(), HttpHeaders.LOCATION)
+              : null;
+      String message =
+          location != null && !location.isBlank()
+              ? "External document download failed with HTTP "
+                  + status
+                  + " redirect to '"
+                  + location
+                  + "'. Redirects are not followed for external documents."
+              : "External document download failed with HTTP "
+                  + status
+                  + ". Redirects and non-content 3xx responses are not supported for external"
+                  + " documents.";
+      throw new ConnectorExceptionBuilder()
+          .errorCode(String.valueOf(status))
+          .message(message)
+          .build();
+    }
   }
 
   @Override
@@ -81,15 +109,17 @@ public class ExternalDocument implements Document {
           @Override
           public Long getSize() {
             try {
-              return HeadersHelper.getHeaderIgnoreCase(
-                          getResult().headers(), HttpHeaders.CONTENT_LENGTH)
-                      instanceof String sizeStr
-                  ? Long.parseLong(sizeStr)
-                  : -1L;
+              if (HeadersHelper.getHeaderIgnoreCase(
+                      getResult().headers(), HttpHeaders.CONTENT_LENGTH)
+                  instanceof String sizeStr) {
+                return Long.parseLong(sizeStr);
+              }
             } catch (NumberFormatException e) {
-              LOGGER.debug("Could not parse content-length header, falling back to -1L");
-              return -1L;
+              LOGGER.debug("Could not parse content-length header, using the body length");
             }
+            // The body is already downloaded, so its length is known even without the header.
+            byte[] body = getResult().entity();
+            return body != null ? body.length : -1L;
           }
 
           @Override
@@ -125,7 +155,17 @@ public class ExternalDocument implements Document {
 
   @Override
   public InputStream asInputStream() {
-    byte[] resultBody = getResult().entity();
+    HttpResponse<byte[]> response = getResult();
+    byte[] resultBody = response.entity();
+    if (resultBody == null) {
+      throw new ConnectorExceptionBuilder()
+          .errorCode(String.valueOf(response.status()))
+          .message(
+              "External document download returned no response body (HTTP status "
+                  + response.status()
+                  + ").")
+          .build();
+    }
     return new ByteArrayInputStream(resultBody);
   }
 

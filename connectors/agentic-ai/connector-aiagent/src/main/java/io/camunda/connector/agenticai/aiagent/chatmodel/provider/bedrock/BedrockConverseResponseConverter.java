@@ -15,6 +15,7 @@ import io.camunda.connector.agenticai.aiagent.api.chatmodel.ChatResult;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContentFilteredException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.ContextWindowExceededException;
 import io.camunda.connector.agenticai.aiagent.api.chatmodel.GuardrailInterventionException;
+import io.camunda.connector.agenticai.aiagent.chatmodel.provider.ToolCallArguments;
 import io.camunda.connector.agenticai.aiagent.model.AgentMetrics;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
@@ -42,11 +43,11 @@ import software.amazon.awssdk.services.bedrockruntime.model.ToolUseBlock;
 
 /**
  * {@code text} blocks become {@link TextContent}, {@code toolUse} blocks become {@link ToolCall}s,
- * {@code reasoningContent} blocks become {@link ReasoningContent} carrying the full raw block as
- * payload so it round-trips losslessly (see {@link BedrockConverseContentConverter}), and every
- * other block type is captured as {@link ProviderContent} via {@link BedrockConverseSdkPojoCodec}
- * rather than dropped. Only {@link ContentBlock.Type#UNKNOWN_TO_SDK_VERSION} cannot be captured
- * (the SDK surfaces no field data for it), so it fails the call instead.
+ * {@code reasoningContent} blocks become {@link ReasoningContent} carrying the raw block as payload
+ * so it round-trips losslessly, and every other block type is captured as {@link ProviderContent}
+ * via {@link BedrockConverseSdkPojoCodec} rather than dropped. Only {@link
+ * ContentBlock.Type#UNKNOWN_TO_SDK_VERSION} cannot be captured (the SDK surfaces no field data for
+ * it), so it fails the call instead.
  *
  * <p>Some stop reasons reject the turn instead of completing it, throwing a matching {@link
  * ChatModelRejectedException} subtype with the assistant message and metrics already built for the
@@ -160,16 +161,27 @@ public class BedrockConverseResponseConverter {
    *
    * <p>{@link ToolCall#metadata()} is populated from {@link ToolUseBlock}'s unmapped fields, most
    * notably {@code type}, which Converse's server-tool-use feature sets.
+   *
+   * <p>An {@code input} that is a string is the JSON text of the arguments, which {@link
+   * BedrockConverseStreamAssembler} gives for any streamed input that is not blank. {@link
+   * ToolCallArguments#toolCallWithDecimalNumbers} reads it, so a text that is not one JSON object
+   * gives a rejected call. The arguments of either kind of {@code input} hold numbers as {@link
+   * java.math.BigDecimal} and have no entry keyed by the empty string.
    */
   private ToolCall toToolCall(ToolUseBlock toolUse) {
     // Captured once and reused for both arguments and residual metadata below, rather than each
     // independently walking the same ToolUseBlock's sdkFields() via
     // BedrockConverseSdkPojoCodec.capture().
     final Map<String, Object> captured = BedrockConverseSdkPojoCodec.capture(toolUse);
-    final Map<String, Object> arguments = toolUseArguments(captured);
     final Map<String, Object> metadata =
         residualMetadataFromCapture(captured, "toolUseId", "name", "input");
-    return new ToolCall(toolUse.toolUseId(), toolUse.name(), arguments, metadata);
+    if (captured.get("input") instanceof String argumentsJson) {
+      final ToolCall call =
+          ToolCallArguments.toolCallWithDecimalNumbers(
+              toolUse.toolUseId(), toolUse.name(), argumentsJson);
+      return call.withArguments(withoutEmptyKey(call.arguments())).withMetadata(metadata);
+    }
+    return new ToolCall(toolUse.toolUseId(), toolUse.name(), toolUseArguments(captured), metadata);
   }
 
   /**
@@ -178,22 +190,11 @@ public class BedrockConverseResponseConverter {
    * {@code Document}) to the domain {@code arguments} map. Numbers survive round-trip precision
    * because the capture already used {@link java.math.BigDecimal} as the plain-Java stand-in for a
    * Document number (see {@link BedrockConverseSdkPojoCodec} for why).
-   *
-   * <p>An entry keyed by the empty string is dropped: some models (observed with gpt-oss on
-   * Bedrock) emit one for a tool whose input schema declares no properties, instead of an empty
-   * object. Bedrock's own Converse API accepts that malformed shape as output but rejects it as
-   * input, so replaying it verbatim on the next request fails the whole call.
    */
   private Map<String, Object> toolUseArguments(Map<String, Object> captured) {
     final Object input = captured.get("input");
     if (input instanceof Map<?, ?> map) {
-      final Map<String, Object> arguments = new LinkedHashMap<>();
-      map.forEach((k, v) -> {
-        if (!String.valueOf(k).isEmpty()) {
-          arguments.put(String.valueOf(k), v);
-        }
-      });
-      return arguments;
+      return withoutEmptyKey(map);
     }
     // Converse always supplies a Document for `input` (an empty object for a no-argument tool
     // call), so this is defensive rather than a case reachable through the real API.
@@ -201,11 +202,28 @@ public class BedrockConverseResponseConverter {
   }
 
   /**
+   * The entries of {@code arguments} without the one keyed by the empty string: some models
+   * (observed with gpt-oss on Bedrock) emit one for a tool whose input schema declares no
+   * properties, instead of an empty object. Bedrock's own Converse API accepts that malformed shape
+   * as output but rejects it as input, so replaying it verbatim on the next request fails the whole
+   * call.
+   */
+  private Map<String, Object> withoutEmptyKey(Map<?, ?> arguments) {
+    final Map<String, Object> kept = new LinkedHashMap<>();
+    arguments.forEach((k, v) -> {
+      if (!String.valueOf(k).isEmpty()) {
+        kept.put(String.valueOf(k), v);
+      }
+    });
+    return kept;
+  }
+
+  /**
    * Maps a {@code reasoningContent} block to {@link ReasoningContent}. {@code reasoningText.text}
-   * is lifted out into {@link ReasoningContent#text()} so it isn't persisted twice, while the full
-   * raw block -- including {@code signature} (on a {@code reasoningText} member) and {@code
-   * redactedContent} -- is preserved verbatim in the payload for {@link
-   * BedrockConverseContentConverter} to replay byte-identically.
+   * is moved out of the payload into {@link ReasoningContent#text()}, while the rest of the raw
+   * block -- including {@code signature} (on a {@code reasoningText} member) and {@code
+   * redactedContent} -- is preserved verbatim in the payload, so the block can be replayed
+   * byte-identically.
    *
    * <p>This round-trip is <strong>mandatory, not optional</strong>: reasoning arrives unbidden
    * (DeepSeek R1 always reasons; Claude Opus 4.6+ defaults to adaptive thinking), and AWS is
@@ -239,10 +257,8 @@ public class BedrockConverseResponseConverter {
   }
 
   /**
-   * Same as {@link #residualMetadata(SdkPojo, String...)}, but starting from an already-{@link
-   * BedrockConverseSdkPojoCodec#capture(SdkPojo) captured} map, so a caller that also needs the
-   * capture for another purpose (e.g. {@link #toToolCall(ToolUseBlock)} extracting {@code input})
-   * doesn't walk the same pojo's {@code sdkFields()} twice.
+   * Same as {@link #residualMetadata(SdkPojo, String...)}, but takes an already-{@link
+   * BedrockConverseSdkPojoCodec#capture(SdkPojo) captured} map instead of the pojo.
    */
   private @Nullable Map<String, Object> residualMetadataFromCapture(
       Map<String, Object> captured, String... mappedKeys) {

@@ -10,6 +10,45 @@ mvn clean package
 
 ## API
 
+### Service account key
+
+Any operation can authenticate with the JSON key of a Google service account:
+
+```json
+{
+  "authentication": {
+    "authType": "service_account",
+    "serviceAccountKey": "{{secrets.GSHEETS_SERVICE_ACCOUNT_KEY}}"
+  }
+}
+```
+
+Share each spreadsheet the connector should access with the service account's email address as Editor.
+Domain-wide delegation is not supported.
+
+**Create spreadsheet does not work with a service account.** The request fails with
+`403 The caller does not have permission`. Use a bearer token or refresh token for that operation, or create the
+spreadsheet yourself and share it with the service account.
+
+### Application default credentials
+
+Any operation can instead use the Google identity of the environment the connector runtime runs in. No secret is
+configured on the task:
+
+```json
+{
+  "authentication": {
+    "authType": "adc"
+  }
+}
+```
+
+Where the credentials are found is up to the runtime's environment, see Google's
+[How Application Default Credentials works](https://docs.cloud.google.com/docs/authentication/application-default-credentials).
+They are available in Self-Managed and Hybrid only: the connector refuses them when the runtime runs in SaaS
+(`CAMUNDA_CONNECTOR_RUNTIME_SAAS` is set), because the identity there is not the tenant's. When the identity is a
+service account, the sharing and Create spreadsheet notes above apply too.
+
 ### Create spreadsheet
 
 #### Input with bearer token

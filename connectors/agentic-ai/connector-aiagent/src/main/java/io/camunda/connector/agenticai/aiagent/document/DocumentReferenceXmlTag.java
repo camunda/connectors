@@ -17,24 +17,15 @@ import org.apache.commons.text.StringEscapeUtils;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The self-closing XML tag that labels a document in the synthetic user message of an agent
- * instance created without the documents feature, e.g.:
+ * A self-closing XML tag that labels a document, e.g.:
  *
  * <pre>{@code
  * <doc toolName="search" toolCallId="call_abc" documentId="25ece9fa-aeea-..." storeId="in-memory" contentType="application/pdf" fileName="report.pdf" />
  * }</pre>
  *
- * <p>Attribute names mirror the JSON field names emitted by the standard {@code DocumentSerializer}
- * so the model can correlate references in the tool result JSON with the actual document content
- * blocks 1:1 without inferring partial-id matches. Blank/null attributes are omitted. An agent
- * instance with the documents feature shows a document as its handle instead (see {@link
- * io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle}).
- *
- * <p>Only {@link CamundaDocumentReferenceXmlTag} carries {@code contentType} and {@code fileName}:
- * Camunda references read their metadata in-memory from the document store on resolve, so surfacing
- * those fields here is free. External documents would have to HTTP-fetch the response headers to
- * learn their content type or filename — the tag deliberately omits the metadata block for those to
- * avoid a download just to render a label.
+ * <p>The attribute names are the JSON field names of a serialized document reference. Blank and
+ * null attributes are omitted. Only {@link CamundaDocumentReferenceXmlTag} has {@code contentType}
+ * and {@code fileName}.
  */
 public sealed interface DocumentReferenceXmlTag {
 
@@ -74,7 +65,7 @@ public sealed interface DocumentReferenceXmlTag {
     };
   }
 
-  /** Creates a tag from a document without tool call context (e.g. for event documents). */
+  /** Creates a tag from a document without tool call context. */
   static DocumentReferenceXmlTag from(Document document) {
     return from(document, null, null);
   }

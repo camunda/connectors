@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.chatmodel.provider.gemini;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -17,6 +18,7 @@ import com.google.genai.types.FunctionDeclaration;
 import com.google.genai.types.GenerateContentResponse;
 import com.google.genai.types.Part;
 import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationSnapshot;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentHandle;
 import io.camunda.connector.agenticai.aiagent.model.message.AssistantMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.SystemMessage;
 import io.camunda.connector.agenticai.aiagent.model.message.ToolCallResultMessage;
@@ -25,7 +27,6 @@ import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentCont
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.JsonResponseFormatConfiguration;
 import io.camunda.connector.agenticai.aiagent.model.request.ResponseFormatConfiguration.TextResponseFormatConfiguration;
-import io.camunda.connector.agenticai.aiagent.model.tool.DocumentParameter;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCall;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResult;
 import io.camunda.connector.agenticai.aiagent.model.tool.ToolCallResultContent;
@@ -427,6 +428,95 @@ class GeminiContentRequestConverterTest {
   }
 
   @Test
+  void restoresThoughtSignatureFromLegacyVertexAiNamespace() {
+    final var signatureBytes = "legacy-sig".getBytes(StandardCharsets.UTF_8);
+    final var metadata =
+        Map.<String, Object>of(
+            "google-vertex-ai",
+            Map.of(
+                GeminiContentConverter.THOUGHT_SIGNATURE_METADATA_KEY,
+                Base64.getEncoder().encodeToString(signatureBytes)));
+
+    final var contents = converter.toContents(snapshotWithToolCallMetadata(metadata));
+
+    assertThat(contents)
+        .usingRecursiveComparison()
+        .isEqualTo(List.of(modelContentWithFunctionCall(signatureBytes)));
+  }
+
+  @Test
+  void prefersGoogleGeminiNamespaceOverLegacyVertexAiNamespace() {
+    final var geminiSignatureBytes = "gemini-sig".getBytes(StandardCharsets.UTF_8);
+    final var legacySignatureBytes = "legacy-sig".getBytes(StandardCharsets.UTF_8);
+    final var metadata =
+        Map.<String, Object>of(
+            GeminiChatModelConfiguration.GOOGLE_GEMINI_ID,
+            Map.of(
+                GeminiContentConverter.THOUGHT_SIGNATURE_METADATA_KEY,
+                Base64.getEncoder().encodeToString(geminiSignatureBytes)),
+            "google-vertex-ai",
+            Map.of(
+                GeminiContentConverter.THOUGHT_SIGNATURE_METADATA_KEY,
+                Base64.getEncoder().encodeToString(legacySignatureBytes)));
+
+    final var contents = converter.toContents(snapshotWithToolCallMetadata(metadata));
+
+    assertThat(contents)
+        .usingRecursiveComparison()
+        .isEqualTo(List.of(modelContentWithFunctionCall(geminiSignatureBytes)));
+  }
+
+  @Test
+  void omitsThoughtSignatureWhenOnlyAnUnrelatedNamespaceIsPresentOnToolCallMetadata() {
+    final var metadata =
+        Map.<String, Object>of(
+            "some-other-provider",
+            Map.of(
+                GeminiContentConverter.THOUGHT_SIGNATURE_METADATA_KEY,
+                Base64.getEncoder().encodeToString("other-sig".getBytes(StandardCharsets.UTF_8))));
+
+    final var contents = converter.toContents(snapshotWithToolCallMetadata(metadata));
+
+    assertThat(contents).containsExactly(modelContentWithFunctionCall(null));
+  }
+
+  private static ConversationSnapshot snapshotWithToolCallMetadata(Map<String, Object> metadata) {
+    return new ConversationSnapshot(
+        List.of(
+            AssistantMessage.builder()
+                .toolCalls(
+                    List.of(
+                        ToolCall.builder()
+                            .id("call-1")
+                            .name("getWeather")
+                            .arguments(Map.of("city", "Berlin"))
+                            .metadata(metadata)
+                            .build()))
+                .build()),
+        List.of());
+  }
+
+  private static Content modelContentWithFunctionCall(byte @Nullable [] thoughtSignature) {
+    final var functionCallPart =
+        Part.builder()
+            .functionCall(
+                FunctionCall.builder()
+                    .id("call-1")
+                    .name("getWeather")
+                    .args(Map.of("city", "Berlin"))
+                    .build())
+            .build();
+    return Content.builder()
+        .role("model")
+        .parts(
+            List.of(
+                thoughtSignature == null
+                    ? functionCallPart
+                    : functionCallPart.toBuilder().thoughtSignature(thoughtSignature).build()))
+        .build();
+  }
+
+  @Test
   void mapsToolCallResultMessageToUserRoleContentWithFunctionResponsePart() {
     final var snapshot =
         new ConversationSnapshot(
@@ -580,9 +670,9 @@ class GeminiContentRequestConverterTest {
     final var parts = contents.get(0).parts().orElseThrow();
     assertThat(parts).hasSize(1);
 
-    // a null/blank tool result normalizes to an empty content list (ToolCallResultContent
-    // #contentFromObject); without a fallback, that produces no parts at all here, leaving the
-    // preceding functionCall without a correlated response
+    // a null/blank tool result normalizes to an empty content list (Content#blocksOf); without a
+    // fallback, that produces no parts at all here, leaving the preceding functionCall without a
+    // correlated response
     final var functionResponse = parts.get(0).functionResponse().orElseThrow();
     assertThat(functionResponse.id()).contains("call-1");
     assertThat(functionResponse.name()).contains("noOpTool");
@@ -646,20 +736,16 @@ class GeminiContentRequestConverterTest {
   @Test
   void passesTheSchemaOfDocumentParametersToGeminiUnchanged() {
     final var properties = new LinkedHashMap<String, Object>();
-    properties.put("file", DocumentParameter.documentSchema("The file"));
+    properties.put("file", AgentDocumentHandle.schema("The file"));
     properties.put(
-        "files", Map.of("type", "array", "items", DocumentParameter.documentSchema("The files")));
+        "files", Map.of("type", "array", "items", AgentDocumentHandle.schema("The files")));
     properties.put(
         "message",
         Map.of(
             "type",
             "object",
             "properties",
-            Map.of(
-                "file",
-                DocumentParameter.documentSchema(null),
-                "caption",
-                Map.of("type", "string"))));
+            Map.of("file", AgentDocumentHandle.schema(null), "caption", Map.of("type", "string"))));
     final Map<String, Object> schema =
         Map.of(
             "type",
@@ -715,7 +801,8 @@ class GeminiContentRequestConverterTest {
   @Test
   void configuresJsonResponseFormatWithoutSchema() {
     final var response =
-        new AgentTaskResponseConfiguration(new JsonResponseFormatConfiguration(null, null), null);
+        new AgentTaskResponseConfiguration(
+            new JsonResponseFormatConfiguration(null, castToNonNull(null)), null);
     final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
     final var config = converter.toGenerateContentConfig(model(null), response, snapshot);
@@ -728,7 +815,7 @@ class GeminiContentRequestConverterTest {
   void treatsEmptyJsonSchemaAsNoSchema() {
     final var response =
         new AgentTaskResponseConfiguration(
-            new JsonResponseFormatConfiguration(Map.of(), null), null);
+            new JsonResponseFormatConfiguration(Map.of(), castToNonNull(null)), null);
     final var snapshot = new ConversationSnapshot(List.of(), List.of());
 
     final var config = converter.toGenerateContentConfig(model(null), response, snapshot);

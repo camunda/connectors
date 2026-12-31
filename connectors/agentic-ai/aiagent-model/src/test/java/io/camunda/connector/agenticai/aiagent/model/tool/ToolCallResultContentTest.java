@@ -8,76 +8,25 @@ package io.camunda.connector.agenticai.aiagent.model.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
-import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
-import io.camunda.connector.agenticai.aiagent.model.document.DocumentDelivery;
-import io.camunda.connector.agenticai.aiagent.model.message.content.AgentDocumentContent;
-import io.camunda.connector.agenticai.aiagent.model.message.content.Content;
-import io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent;
-import io.camunda.connector.agenticai.aiagent.model.message.content.ObjectContent;
 import io.camunda.connector.agenticai.aiagent.model.message.content.TextContent;
-import io.camunda.connector.api.document.Document;
-import io.camunda.connector.api.document.DocumentCreationRequest;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
-import io.camunda.connector.runtime.core.document.DocumentFactoryImpl;
-import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
-import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 
 class ToolCallResultContentTest {
 
   private final ObjectMapper objectMapper = ConnectorsObjectMapperSupplier.getCopy();
-
-  @Nested
-  class ContentFromObject {
-
-    @Test
-    void stringContentBecomesSingleTextContent() {
-      assertThat(ToolCallResultContent.contentFromObject("hello"))
-          .containsExactly(TextContent.textContent("hello"));
-    }
-
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = "   ")
-    void nullOrBlankStringContentBecomesEmptyList(String content) {
-      assertThat(ToolCallResultContent.contentFromObject(content)).isEmpty();
-    }
-
-    @Test
-    void mapContentBecomesSingleObjectContentPreservingTheMap() {
-      Map<String, Object> map = Map.of("key", "value", "count", 3);
-      assertThat(ToolCallResultContent.contentFromObject(map))
-          .containsExactly(ObjectContent.objectContent(map));
-    }
-
-    @Test
-    void listContentBecomesSingleObjectContentPreservingTheList() {
-      List<String> list = List.of("a", "b", "c");
-      assertThat(ToolCallResultContent.contentFromObject(list))
-          .containsExactly(ObjectContent.objectContent(list));
-    }
-
-    @Test
-    void documentContentBecomesSingleDocumentContent() {
-      // a bare Document is lifted to a first-class DocumentContent, matching every other
-      // content-lift path; the native tool-result converters (not this lift) are responsible for
-      // not double-sending it against the composer's synthetic <doc/> fallback message
-      Document document = mock(Document.class);
-      assertThat(ToolCallResultContent.contentFromObject(document))
-          .containsExactly(DocumentContent.documentContent(document));
-    }
-  }
 
   @Nested
   class From {
@@ -92,6 +41,7 @@ class ToolCallResultContentTest {
               .elementId("search-element")
               .content("Found 3 items")
               .completedAt(completedAt)
+              .error(true)
               .properties(Map.of("custom", "value"))
               .build();
 
@@ -101,8 +51,196 @@ class ToolCallResultContentTest {
       assertThat(result.name()).isEqualTo("search");
       assertThat(result.elementId()).isEqualTo("search-element");
       assertThat(result.completedAt()).isEqualTo(completedAt);
+      assertThat(result.error()).isTrue();
       assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
       assertThat(result.content()).containsExactly(TextContent.textContent("Found 3 items"));
+    }
+  }
+
+  @Nested
+  class ToolCallError {
+
+    private final ToolCallResultContent unflagged =
+        ToolCallResultContent.builder()
+            .id("call-1")
+            .content(List.of(TextContent.textContent("x")))
+            .build();
+
+    @Test
+    void anUnflaggedResultWritesNoKeyAndAFlaggedResultRoundTrips() throws Exception {
+      ToolCallResultContent flagged = unflagged.withError(true);
+
+      String flaggedJson = objectMapper.writeValueAsString(flagged);
+
+      JSONAssert.assertEquals(
+          "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}]}",
+          objectMapper.writeValueAsString(unflagged),
+          JSONCompareMode.STRICT);
+      JSONAssert.assertEquals(
+          "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}],"
+              + "\"toolCallError\":true}",
+          flaggedJson,
+          JSONCompareMode.STRICT);
+      assertThat(objectMapper.readValue(flaggedJson, ToolCallResultContent.class))
+          .isEqualTo(flagged);
+    }
+
+    @Test
+    void theKeyBindsToTheFlagAndNotToTheProperties() throws Exception {
+      String json =
+          """
+          {"id": "call-1", "content": [{"type": "text", "text": "x"}], "toolCallError": true}
+          """;
+
+      ToolCallResultContent result = objectMapper.readValue(json, ToolCallResultContent.class);
+
+      assertThat(result.error()).isTrue();
+      assertThat(result.properties()).isEmpty();
+    }
+
+    @Test
+    void theErrorKeyBindsToThePropertiesAndNotToTheFlag() throws Exception {
+      String json =
+          """
+          {"id": "call-1", "content": [{"type": "text", "text": "x"}], "error": true}
+          """;
+
+      ToolCallResultContent result = objectMapper.readValue(json, ToolCallResultContent.class);
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEqualTo(Map.of("error", true));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {"\"boom\"", "\"yes\"", "\"1\"", "\"\"", "{\"a\":1}", "1.5", "[true]", "[1,2]"})
+    void aValueThatIsNoFlagIsDropped(String value) throws Exception {
+      ToolCallResultContent result =
+          objectMapper.readValue(jsonWith(value), ToolCallResultContent.class);
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEmpty();
+      JSONAssert.assertEquals(
+          "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}]}",
+          objectMapper.writeValueAsString(result),
+          JSONCompareMode.STRICT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "\"true\"", "\"TRUE\"", "\" true \"", "1", "2"})
+    void aValueThatReadsAsTrueFlagsTheResult(String value) throws Exception {
+      ToolCallResultContent result =
+          objectMapper.readValue(jsonWith(value), ToolCallResultContent.class);
+
+      assertThat(result.error()).isTrue();
+      assertThat(result.properties()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"false", "\"false\"", "\"False\"", "\" false \"", "0", "null"})
+    void aValueThatReadsAsFalseLeavesTheResultUnflagged(String value) throws Exception {
+      ToolCallResultContent result =
+          objectMapper.readValue(jsonWith(value), ToolCallResultContent.class);
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEmpty();
+    }
+
+    @Test
+    void aFlaggedResultDropsTheToolCallErrorEntryOfItsProperties() {
+      ToolCallResultContent result =
+          unflagged
+              .withError(true)
+              .withProperties(Map.of("toolCallError", "boom", "custom", "value"));
+
+      assertThat(result.error()).isTrue();
+      assertThat(result.properties()).isEqualTo(Map.of("custom", "value"));
+    }
+
+    @Test
+    void aFlaggedResultStaysFlaggedWhenTheToolCallErrorEntryReadsAsFalse() {
+      ToolCallResultContent result =
+          unflagged.withError(true).withProperties(Map.of("toolCallError", false));
+
+      assertThat(result.error()).isTrue();
+      assertThat(result.properties()).isEmpty();
+    }
+
+    @Test
+    void fromCarriesTheFlagOfTheResult() {
+      ToolCallResult result =
+          ToolCallResult.builder()
+              .id("call-1")
+              .content("x")
+              .properties(Map.of("toolCallError", "true"))
+              .build();
+
+      ToolCallResultContent lifted = ToolCallResultContent.from(result);
+
+      assertThat(lifted.error()).isTrue();
+      assertThat(lifted.properties()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "\"true\"", "1"})
+    void aBuiltEntryThatReadsAsTrueFlagsTheResultAndEqualsItsRoundTrip(String value)
+        throws Exception {
+      Object entry = objectMapper.readValue(value, Object.class);
+
+      ToolCallResultContent result =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(List.of())
+              .properties(Map.of("toolCallError", entry))
+              .build();
+
+      assertThat(result.error()).isTrue();
+      assertThat(result.properties()).isEmpty();
+      assertThat(
+              objectMapper.readValue(
+                  objectMapper.writeValueAsString(result), ToolCallResultContent.class))
+          .isEqualTo(result);
+    }
+
+    @Test
+    void aBuiltEntryThatReadsAsFalseIsDroppedAndEqualsItsRoundTrip() throws Exception {
+      ToolCallResultContent result =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(List.of())
+              .properties(Map.of("toolCallError", "false"))
+              .build();
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEmpty();
+      assertThat(
+              objectMapper.readValue(
+                  objectMapper.writeValueAsString(result), ToolCallResultContent.class))
+          .isEqualTo(result);
+    }
+
+    @Test
+    void aBuiltEntryThatIsNoFlagIsDroppedAndEqualsItsRoundTrip() throws Exception {
+      ToolCallResultContent result =
+          ToolCallResultContent.builder()
+              .id("call-1")
+              .content(List.of())
+              .properties(Map.of("toolCallError", "boom"))
+              .build();
+
+      assertThat(result.error()).isFalse();
+      assertThat(result.properties()).isEmpty();
+      assertThat(
+              objectMapper.readValue(
+                  objectMapper.writeValueAsString(result), ToolCallResultContent.class))
+          .isEqualTo(result);
+    }
+
+    private static String jsonWith(String value) {
+      return "{\"id\":\"call-1\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}],"
+          + "\"toolCallError\":"
+          + value
+          + "}";
     }
   }
 
@@ -124,6 +262,7 @@ class ToolCallResultContentTest {
                   .content(
                       List.of(TextContent.textContent("The tool 'acme_unknown' does not exist.")))
                   .completedAt(completedAt)
+                  .error(true)
                   .build());
     }
 
@@ -131,8 +270,9 @@ class ToolCallResultContentTest {
     void aCallWithoutRejectionIsNotAccepted() {
       ToolCall toolCall = new ToolCall("call-1", "search", Map.of());
 
-      assertThatThrownBy(
-              () -> ToolCallResultContent.forRejectedToolCall(toolCall, OffsetDateTime.now()))
+      assertThatThrownBy(() ->
+              ToolCallResultContent.forRejectedToolCall(
+                  toolCall, OffsetDateTime.now(ZoneId.systemDefault())))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("The tool call 'call-1' is not rejected");
     }
@@ -206,72 +346,6 @@ class ToolCallResultContentTest {
           objectMapper.readValue(json, ToolCallResultContent.class);
 
       assertThat(deserialized.completedAt()).isEqualTo(completedAt);
-    }
-  }
-
-  @Nested
-  class WithDocumentsAsReferences {
-
-    private final Document document =
-        new DocumentFactoryImpl(InMemoryDocumentStore.INSTANCE)
-            .create(
-                DocumentCreationRequest.from("content".getBytes(StandardCharsets.UTF_8))
-                    .contentType("text/plain")
-                    .fileName("report.txt")
-                    .build());
-
-    private ToolCallResultContent result(Content... content) {
-      return ToolCallResultContent.builder()
-          .id("call-1")
-          .name("fetch")
-          .content(List.of(content))
-          .elementId("Fetch_Task")
-          .completedAt(OffsetDateTime.parse("2026-07-02T11:55:00.522622+02:00"))
-          .properties(Map.of("custom", "value"))
-          .build();
-    }
-
-    @Test
-    void aTopLevelDocumentBecomesItsReferenceWithoutASource() {
-      final var converted =
-          result(DocumentContent.documentContent(document)).withDocumentsAsReferences();
-
-      assertThat(converted)
-          .isEqualTo(
-              result(
-                  new AgentDocumentContent(
-                      AgentDocumentId.of(document), DocumentDelivery.REFERENCE, null)));
-    }
-
-    @Test
-    void aTopLevelDocumentKeepsTheMetadataOfItsContentBlock() {
-      final var converted =
-          result(new DocumentContent(document, Map.of("source", "crm")))
-              .withDocumentsAsReferences();
-
-      assertThat(converted)
-          .isEqualTo(
-              result(
-                  new AgentDocumentContent(
-                      AgentDocumentId.of(document),
-                      DocumentDelivery.REFERENCE,
-                      Map.of("source", "crm"))));
-    }
-
-    @Test
-    void aNestedDocumentStaysADocument() {
-      final var nested = ObjectContent.objectContent(Map.of("file", document));
-      final var original = result(TextContent.textContent("text"), nested);
-
-      assertThat(original.withDocumentsAsReferences()).isSameAs(original);
-    }
-
-    @Test
-    void convertingTwiceGivesTheSameResult() {
-      final var once =
-          result(DocumentContent.documentContent(document)).withDocumentsAsReferences();
-
-      assertThat(once.withDocumentsAsReferences()).isSameAs(once);
     }
   }
 }

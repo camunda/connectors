@@ -51,6 +51,33 @@ class ConnectorResultHandlerTest {
       new ConnectorResultHandler(objectMapper, documentFactory);
 
   @Test
+  void binaryValueInResponseIsBase64AndExposesNoJavaObjectInResultExpression() {
+    // A binary value (DynamoDB B attribute, AMQP header, Avro bytes, JDBC binary column) must not
+    // reach FEEL as a Java object: from a raw object an expression can walk to a class loader.
+    Object response = List.of(Map.of("bin", new byte[] {1, 2, 3}));
+
+    var result =
+        connectorResultHandler.createOutputVariables(
+            response, null, "={b: response[1].bin, t: response[1].bin.class.name}", null);
+
+    assertThat(result).containsEntry("b", "AQID");
+    assertThat(result.get("t")).isNull();
+  }
+
+  @Test
+  void binaryValueInResponseCannotReachAClassLoaderInResultExpression() {
+    Object response = List.of(Map.of("bin", new byte[] {1, 2, 3}));
+    String expression =
+        "={n: {c: response[1].bin.class, l: c.module.layer, pl: l.findLoader(\"java.sql\"), "
+            + "tc: pl.loadClass(\"java.lang.Thread\"), t: tc.newInstance, "
+            + "cl: t.contextClassLoader, n: cl.toString}.n}";
+
+    assertThrows(
+        ConnectorInputException.class,
+        () -> connectorResultHandler.createOutputVariables(response, null, expression, null));
+  }
+
+  @Test
   void createDocumentStillSerializesARealReferenceWhenTheCallerMapperOmitsTheSerializerModule() {
     // The constructor's own precondition — objectMapper must have JacksonModuleDocumentSerializer
     // registered — must be enforced internally, not merely documented: a caller mapper without it

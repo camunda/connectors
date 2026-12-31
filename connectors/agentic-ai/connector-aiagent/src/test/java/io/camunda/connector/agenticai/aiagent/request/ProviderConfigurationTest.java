@@ -6,6 +6,7 @@
  */
 package io.camunda.connector.agenticai.aiagent.request;
 
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.connector.agenticai.aiagent.request.MemoryStorageTemplateConfiguration.AwsAgentCoreAuthentication;
@@ -33,6 +34,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.time.Duration;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Import;
@@ -126,7 +129,8 @@ class ProviderConfigurationTest {
           .contains(HTTP_URL_VALIDATION_MESSAGE);
     }
 
-    private BedrockConnection createConnection(String endpoint, AwsAuthentication authentication) {
+    private BedrockConnection createConnection(
+        @Nullable String endpoint, AwsAuthentication authentication) {
       return new BedrockConnection(
           "eu-central-1",
           endpoint,
@@ -152,7 +156,7 @@ class ProviderConfigurationTest {
               endpoint,
               new AnthropicAuthentication("key"),
               TIMEOUT,
-              new AnthropicModel("model", null));
+              new AnthropicModel("model", castToNonNull(null)));
       assertThat(validator.validate(connection)).isEmpty();
     }
 
@@ -165,7 +169,7 @@ class ProviderConfigurationTest {
               endpoint,
               new AnthropicAuthentication("key"),
               TIMEOUT,
-              new AnthropicModel("model", null));
+              new AnthropicModel("model", castToNonNull(null)));
       assertThat(validator.validate(connection))
           .extracting(ConstraintViolation::getMessage)
           .contains(HTTP_URL_VALIDATION_MESSAGE);
@@ -184,7 +188,7 @@ class ProviderConfigurationTest {
               endpoint,
               new AzureAuthentication.AzureApiKeyAuthentication("key"),
               TIMEOUT,
-              new AzureOpenAiModel("deployment", null));
+              new AzureOpenAiModel("deployment", castToNonNull(null)));
       assertThat(validator.validate(connection)).isEmpty();
     }
 
@@ -197,7 +201,7 @@ class ProviderConfigurationTest {
               endpoint,
               new AzureAuthentication.AzureApiKeyAuthentication("key"),
               TIMEOUT,
-              new AzureOpenAiModel("deployment", null));
+              new AzureOpenAiModel("deployment", castToNonNull(null)));
       assertThat(validator.validate(connection))
           .extracting(ConstraintViolation::getMessage)
           .contains(HTTP_URL_VALIDATION_MESSAGE);
@@ -211,7 +215,7 @@ class ProviderConfigurationTest {
               endpoint,
               new AzureAuthentication.AzureApiKeyAuthentication("key"),
               TIMEOUT,
-              new AzureOpenAiModel("deployment", null));
+              new AzureOpenAiModel("deployment", castToNonNull(null)));
       assertThat(validator.validate(connection))
           .extracting(ConstraintViolation::getMessage)
           .contains("must not be blank");
@@ -229,10 +233,10 @@ class ProviderConfigurationTest {
           new OpenAiCompatibleConnection(
               endpoint,
               new OpenAiCompatibleAuthentication("key"),
-              null,
-              null,
+              castToNonNull(null),
+              castToNonNull(null),
               TIMEOUT,
-              new OpenAiCompatibleModel("model", null));
+              new OpenAiCompatibleModel("model", castToNonNull(null)));
       assertThat(validator.validate(connection)).isEmpty();
     }
 
@@ -244,10 +248,10 @@ class ProviderConfigurationTest {
           new OpenAiCompatibleConnection(
               endpoint,
               new OpenAiCompatibleAuthentication("key"),
-              null,
-              null,
+              castToNonNull(null),
+              castToNonNull(null),
               TIMEOUT,
-              new OpenAiCompatibleModel("model", null));
+              new OpenAiCompatibleModel("model", castToNonNull(null)));
       assertThat(validator.validate(connection))
           .extracting(ConstraintViolation::getMessage)
           .contains(HTTP_URL_VALIDATION_MESSAGE);
@@ -260,10 +264,10 @@ class ProviderConfigurationTest {
           new OpenAiCompatibleConnection(
               endpoint,
               new OpenAiCompatibleAuthentication("key"),
-              null,
-              null,
+              castToNonNull(null),
+              castToNonNull(null),
               TIMEOUT,
-              new OpenAiCompatibleModel("model", null));
+              new OpenAiCompatibleModel("model", castToNonNull(null)));
       assertThat(validator.validate(connection))
           .extracting(ConstraintViolation::getMessage)
           .contains("must not be blank");
@@ -321,6 +325,20 @@ class ProviderConfigurationTest {
           .contains(HTTP_URL_VALIDATION_MESSAGE);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"us-central1", "europe-west4", "global", "Global", "US", "EU", "UPPER"})
+    void shouldAcceptHostLabelRegion(String region) {
+      assertThat(validator.validate(createConnectionWithRegion(region))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"10.0.0.5:8443/x#", "x@10.0.0.5", "a.b", ""})
+    void shouldRejectRegionThatIsNotHostLabel(String region) {
+      assertThat(validator.validate(createConnectionWithRegion(region)))
+          .extracting(v -> v.getPropertyPath().toString())
+          .contains("region");
+    }
+
     @Test
     void shouldAcceptNullTimeouts() {
       assertThat(validator.validate(createConnection(null, null))).isEmpty();
@@ -350,13 +368,24 @@ class ProviderConfigurationTest {
     }
 
     private static GoogleVertexAiConnection createConnection(
-        String endpoint, TimeoutConfiguration timeouts) {
+        @Nullable String endpoint, @Nullable TimeoutConfiguration timeouts) {
       return new GoogleVertexAiConnection(
           "my-project-id",
           "us-central1",
           endpoint,
           new ServiceAccountCredentialsAuthentication("{}"),
           timeouts,
+          new GoogleVertexAiModel(
+              "gemini-1.5-flash", new GoogleVertexAiModelParameters(null, null, null, null)));
+    }
+
+    private static GoogleVertexAiConnection createConnectionWithRegion(String region) {
+      return new GoogleVertexAiConnection(
+          "my-project-id",
+          region,
+          null,
+          new ServiceAccountCredentialsAuthentication("{}"),
+          null,
           new GoogleVertexAiModel(
               "gemini-1.5-flash", new GoogleVertexAiModelParameters(null, null, null, null)));
     }
@@ -418,7 +447,7 @@ class ProviderConfigurationTest {
     private AwsAgentCoreMemoryStorageConfiguration createConfig(
         AwsAgentCoreAuthentication authentication) {
       return new AwsAgentCoreMemoryStorageConfiguration(
-          "us-east-1", null, authentication, "mem-123", "actor-1");
+          "us-east-1", castToNonNull(null), authentication, "mem-123", "actor-1");
     }
   }
 

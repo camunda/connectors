@@ -21,31 +21,34 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * How the AI Agent of a test gives documents to the model: the checkbox "Use document references"
- * ({@code data.documents.references}) and the user prompt delivery ({@code
+ * How the AI Agent of a test gives documents to the model: the document references ({@code
+ * data.documents.references}) and the user prompt delivery ({@code
  * data.documents.userPromptDelivery}). Apply it to the v2 element template of the test.
  *
- * <p>{@link #REFERENCES_ON} and {@link #USER_PROMPT_CONTENT} keep the default of the checkbox,
- * which is on. The template sets it as a Boolean, and its delivery dropdown shows only while it is
- * {@code true}.
+ * <p>{@link #REFERENCES_ON} and {@link #USER_PROMPT_CONTENT} keep the hidden value of the template,
+ * {@code =true}. {@link #REFERENCES_OFF} sets the hidden value to {@code =false}, as a custom
+ * element template does.
  */
 public enum DocumentSetup implements Function<ElementTemplate, ElementTemplate> {
 
   /**
-   * "Use document references" cleared: the model gets the content of every document, no handle and
-   * no built-in document tool. The delivery dropdown is hidden, so the element has no delivery.
+   * Document references off: the model gets the content of every document, no handle and no
+   * built-in document tool. The delivery is "Content", because the delivery "Reference" needs
+   * document references.
    */
-  REFERENCES_OFF(Map.of("data.documents.references", "false")),
+  REFERENCES_OFF(
+      Map.of(
+          "data.documents.references", "=false", "data.documents.userPromptDelivery", "content")),
 
   /**
-   * "Use document references" selected with the delivery "Reference" for the user prompt: the model
-   * gets the handle of every document.
+   * Document references on with the delivery "Reference" for the user prompt: the model gets the
+   * handle of every document.
    */
   REFERENCES_ON(Map.of("data.documents.userPromptDelivery", "reference")),
 
   /**
-   * "Use document references" selected with the delivery "Content" for the user prompt: the model
-   * gets the handle and the content of a document of the user prompt, and the handle of every other
+   * Document references on with the delivery "Content" for the user prompt: the model gets the
+   * handle and the content of a document of the user prompt, and the handle of every other
    * document.
    */
   USER_PROMPT_CONTENT(Map.of("data.documents.userPromptDelivery", "content"));

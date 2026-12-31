@@ -13,9 +13,9 @@ import static org.mockito.Mockito.mockStatic;
 import io.camunda.connector.http.client.proxy.NonProxyHosts;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration;
 import io.camunda.connector.http.client.proxy.ProxyConfiguration.ProxyDetails;
-import java.net.InetSocketAddress;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
@@ -45,8 +45,8 @@ class AzureHttpProxySupportTest {
 
       assertThat(result).isPresent();
       var proxyOptions = result.get();
-      assertThat(proxyOptions.getAddress())
-          .isEqualTo(new InetSocketAddress("proxy.example.com", 8080));
+      assertThat(proxyOptions.getAddress().getHostString()).isEqualTo("proxy.example.com");
+      assertThat(proxyOptions.getAddress().getPort()).isEqualTo(8080);
       assertThat(proxyOptions.getNonProxyHosts()).contains("localhost").contains("127");
       assertThat(proxyOptions.getUsername()).isNull();
       assertThat(proxyOptions.getPassword()).isNull();
@@ -71,7 +71,7 @@ class AzureHttpProxySupportTest {
   }
 
   private static ProxyConfiguration testProxyConfiguration(
-      String host, int port, String user, String password) {
+      String host, int port, @Nullable String user, @Nullable String password) {
     return protocol -> {
       if (ProxyConfiguration.SCHEME_HTTP.equals(protocol)
           || ProxyConfiguration.SCHEME_HTTPS.equals(protocol)) {

@@ -13,9 +13,12 @@ import io.camunda.connector.generator.java.annotation.TemplateProperty;
 import io.camunda.connector.generator.java.annotation.TemplateProperty.NullableBoolean;
 import io.camunda.connector.generator.java.annotation.TemplateProperty.PropertyType;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertFalse;
 import jakarta.validation.constraints.AssertTrue;
 
 public abstract class GoogleBaseRequest {
+
+  private static final String SAAS_ENV_VAR = "CAMUNDA_CONNECTOR_RUNTIME_SAAS";
 
   @TemplateProperty(
       id = "googleCredential",
@@ -57,6 +60,20 @@ public abstract class GoogleBaseRequest {
   @JsonIgnore
   public boolean isAuthenticationPresent() {
     return getAuthentication() != null;
+  }
+
+  /**
+   * Application default credentials are the Google identity of the runtime's own environment. In
+   * SaaS that is not the tenant's, so they are not allowed. The effective authentication is
+   * checked, so a bound credential is covered as well as the inline fields.
+   */
+  @AssertFalse(message = "Application default credentials are not available in SaaS")
+  @JsonIgnore
+  public boolean isApplicationDefaultCredentialsUsedInSaaS() {
+    Authentication effective = getAuthentication();
+    return System.getenv().containsKey(SAAS_ENV_VAR)
+        && effective != null
+        && effective.authType() == AuthenticationType.ADC;
   }
 
   @Valid

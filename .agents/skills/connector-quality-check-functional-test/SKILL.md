@@ -5,7 +5,7 @@ description: Use when a connector quality check needs proof that every operation
 
 # Connector quality check: functional test
 
-Use the `test-connector` skill for everything about secrets, the canary, BPMN structure and deploying. Its rules apply unchanged: never read or print secret values, never start the runtime yourself, use only the resources named in the table row.
+Use the `test-connector` skill for everything about secrets, the runtime, BPMN structure and deploying. Its rules apply unchanged: never read or print secret values, use only the resources named in the table row.
 
 ## Procedure
 

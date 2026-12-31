@@ -5,7 +5,7 @@ description: Use when checking that the most common connector failures (missing 
 
 # Connector quality check: incident messages
 
-Uses the `test-connector` skill for secrets, the canary, BPMN structure, deploying and incident lookup. Its rules apply: never read or print secret values, never create or touch resources other than those in the table row.
+Uses the `test-connector` skill for secrets, the runtime, BPMN structure, deploying and incident lookup. Its rules apply: never read or print secret values, never create or touch resources other than those in the table row.
 
 ## 1. Choose the pitfalls
 
@@ -31,7 +31,7 @@ Run each case as its own BPMN, changing one input (start from the BPMNs in `conn
 
 **Retry check (required, observed not inferred).** Run the bad-credentials case and the missing-resource case once more with the template's default retries. Record the seconds until the incident appears and compare with the same case at `retries="0"`. If it is slower by roughly the template's retry backoff or more, the error is being retried: a finding, because these errors cannot succeed on retry.
 
-**Cleanup (required).** Cancel every instance you started. Then try `POST /v2/resources/<processDefinitionKey>/deletion` for each definition you deployed. Delete only definitions you deployed in this run, and never `secret-canary`. Deleted definitions still appear in `/v2/process-definitions/search` and in incident searches, so ignore entries whose `state` is `DELETED`, and verify yours reach that state. List in the report every definition id that is not.
+**Cleanup (required).** Cancel every instance you started. Then try `POST /v2/resources/<processDefinitionKey>/deletion` for each definition you deployed. Delete only definitions you deployed in this run. Deleted definitions still appear in `/v2/process-definitions/search` and in incident searches, so ignore entries whose `state` is `DELETED`, and verify yours reach that state. List in the report every definition id that is not.
 
 ## 3. Grade each message
 

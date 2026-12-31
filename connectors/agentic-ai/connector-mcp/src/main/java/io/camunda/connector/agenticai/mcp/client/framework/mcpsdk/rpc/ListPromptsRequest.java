@@ -73,6 +73,8 @@ final class ListPromptsRequest {
 
   private PromptDescription.PromptArgument from(McpSchema.PromptArgument mcpPromptArgument) {
     return new PromptDescription.PromptArgument(
-        mcpPromptArgument.name(), mcpPromptArgument.description(), mcpPromptArgument.required());
+        mcpPromptArgument.name(),
+        mcpPromptArgument.description(),
+        Boolean.TRUE.equals(mcpPromptArgument.required()));
   }
 }

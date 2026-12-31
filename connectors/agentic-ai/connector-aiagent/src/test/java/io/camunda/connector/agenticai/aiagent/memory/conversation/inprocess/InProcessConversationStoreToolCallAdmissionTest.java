@@ -1,0 +1,27 @@
+/*
+ * Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH
+ * under one or more contributor license agreements. Licensed under a proprietary license.
+ * See the License.txt file for more information. You may not use this file
+ * except in compliance with the proprietary license.
+ */
+package io.camunda.connector.agenticai.aiagent.memory.conversation.inprocess;
+
+import static org.mockito.Mockito.mock;
+
+import io.camunda.connector.agenticai.aiagent.api.conversation.ConversationStore;
+import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreToolCallAdmissionTest;
+import io.camunda.connector.agenticai.aiagent.model.AgentExecutionContext;
+
+class InProcessConversationStoreToolCallAdmissionTest
+    extends ConversationStoreToolCallAdmissionTest {
+
+  @Override
+  protected ConversationStore store() {
+    return new InProcessConversationStore();
+  }
+
+  @Override
+  protected AgentExecutionContext executionContext() {
+    return mock(AgentExecutionContext.class);
+  }
+}

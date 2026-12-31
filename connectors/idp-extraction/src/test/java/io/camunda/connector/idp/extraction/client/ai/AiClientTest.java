@@ -9,11 +9,21 @@ package io.camunda.connector.idp.extraction.client.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.langchain4j.data.image.Image;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.Content;
+import dev.langchain4j.data.message.ImageContent;
+import dev.langchain4j.data.message.PdfFileContent;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.data.pdf.PdfFile;
+import dev.langchain4j.model.bedrock.BedrockChatModel;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
@@ -22,15 +32,30 @@ import io.camunda.connector.api.document.DocumentLinkParameters;
 import io.camunda.connector.api.document.DocumentMetadata;
 import io.camunda.connector.idp.extraction.client.ai.base.AiClient;
 import io.camunda.connector.idp.extraction.model.ConverseData;
+import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.awscore.DefaultAwsResponseMetadata;
+import software.amazon.awssdk.awscore.util.AwsHeader;
+import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeClient;
+import software.amazon.awssdk.services.bedrockruntime.model.ContentBlock;
+import software.amazon.awssdk.services.bedrockruntime.model.ConversationRole;
+import software.amazon.awssdk.services.bedrockruntime.model.ConverseOutput;
+import software.amazon.awssdk.services.bedrockruntime.model.ConverseRequest;
+import software.amazon.awssdk.services.bedrockruntime.model.ConverseResponse;
+import software.amazon.awssdk.services.bedrockruntime.model.DocumentBlock;
+import software.amazon.awssdk.services.bedrockruntime.model.Message;
+import software.amazon.awssdk.services.bedrockruntime.model.StopReason;
 
 @ExtendWith(MockitoExtension.class)
 class AiClientTest {
@@ -89,136 +114,145 @@ class AiClientTest {
     }
 
     @Test
-    void chat_shouldSucceed_withDocumentUsingLink_whenPdfContentType() throws Exception {
+    void chat_shouldSendPdfAsBase64_evenWhenDocumentLinkIsAvailable() {
       // given
       TestAiClient client = new TestAiClient(mockChatModel);
-      String systemMessage = "You are a helpful assistant";
-      String userMessage = "Extract data from this PDF";
-      String documentLink = "https://example.com/document.pdf";
-
       when(mockDocument.metadata()).thenReturn(mockMetadata);
       when(mockMetadata.getContentType()).thenReturn("application/pdf");
-      when(mockDocument.generateLink(any(DocumentLinkParameters.class))).thenReturn(documentLink);
-
-      ChatResponse chatResponse = createChatResponse("Extracted data");
+      lenient()
+          .when(mockDocument.generateLink(any(DocumentLinkParameters.class)))
+          .thenReturn("https://example.com/document.pdf");
+      when(mockDocument.asBase64()).thenReturn("base64pdf");
       when(mockChatModel.chat(any(ChatMessage.class), any(ChatMessage.class)))
-          .thenReturn(chatResponse);
+          .thenReturn(createChatResponse("Extracted data"));
 
       // when
-      ChatResponse response = client.chat(systemMessage, userMessage, mockDocument);
+      ChatResponse response =
+          client.chat("You are a helpful assistant", "Extract data from this PDF", mockDocument);
 
       // then
-      assertThat(response).isNotNull();
       assertThat(response.aiMessage().text()).isEqualTo("Extracted data");
-      verify(mockDocument).generateLink(any(DocumentLinkParameters.class));
-      verify(mockChatModel).chat(any(ChatMessage.class), any(ChatMessage.class));
+      verify(mockDocument, never()).generateLink(any(DocumentLinkParameters.class));
+      PdfFile pdfFile = sentContent(PdfFileContent.class).pdfFile();
+      assertThat(pdfFile.url()).isNull();
+      assertThat(pdfFile.base64Data()).isEqualTo("base64pdf");
+      assertThat(pdfFile.mimeType()).isEqualTo("application/pdf");
     }
 
     @Test
-    void chat_shouldSucceed_withDocumentUsingLink_whenImageContentType() throws Exception {
+    void chat_shouldSendImageAsBase64_evenWhenDocumentLinkIsAvailable() {
       // given
       TestAiClient client = new TestAiClient(mockChatModel);
-      String systemMessage = "You are a helpful assistant";
-      String userMessage = "Extract data from this image";
-      String documentLink = "https://example.com/image.png";
-
       when(mockDocument.metadata()).thenReturn(mockMetadata);
       when(mockMetadata.getContentType()).thenReturn("image/png");
-      when(mockDocument.generateLink(any(DocumentLinkParameters.class))).thenReturn(documentLink);
-
-      ChatResponse chatResponse = createChatResponse("Extracted data");
+      lenient()
+          .when(mockDocument.generateLink(any(DocumentLinkParameters.class)))
+          .thenReturn("https://example.com/image.png");
+      when(mockDocument.asBase64()).thenReturn("base64image");
       when(mockChatModel.chat(any(ChatMessage.class), any(ChatMessage.class)))
-          .thenReturn(chatResponse);
+          .thenReturn(createChatResponse("Extracted data"));
 
       // when
-      ChatResponse response = client.chat(systemMessage, userMessage, mockDocument);
+      ChatResponse response =
+          client.chat("You are a helpful assistant", "Extract data from this image", mockDocument);
 
       // then
-      assertThat(response).isNotNull();
       assertThat(response.aiMessage().text()).isEqualTo("Extracted data");
-      verify(mockDocument).generateLink(any(DocumentLinkParameters.class));
-      verify(mockChatModel).chat(any(ChatMessage.class), any(ChatMessage.class));
+      verify(mockDocument, never()).generateLink(any(DocumentLinkParameters.class));
+      Image image = sentContent(ImageContent.class).image();
+      assertThat(image.url()).isNull();
+      assertThat(image.base64Data()).isEqualTo("base64image");
+      assertThat(image.mimeType()).isEqualTo("image/png");
     }
 
     @Test
-    void chat_shouldFallbackToBase64_whenLinkGenerationFails() {
+    void chat_shouldSendDocumentAsPdf_whenContentTypeIsNull() {
       // given
       TestAiClient client = new TestAiClient(mockChatModel);
-      String systemMessage = "You are a helpful assistant";
-      String userMessage = "Extract data from this document";
-      String base64Content = "base64encodedcontent";
+      when(mockDocument.metadata()).thenReturn(null);
+      when(mockDocument.asBase64()).thenReturn("base64content");
+      when(mockChatModel.chat(any(ChatMessage.class), any(ChatMessage.class)))
+          .thenReturn(createChatResponse("Extracted data"));
 
+      // when
+      client.chat("You are a helpful assistant", "Extract data from this document", mockDocument);
+
+      // then
+      PdfFile pdfFile = sentContent(PdfFileContent.class).pdfFile();
+      assertThat(pdfFile.base64Data()).isEqualTo("base64content");
+      assertThat(pdfFile.mimeType()).isEqualTo("application/pdf");
+    }
+
+    private <T extends Content> T sentContent(Class<T> type) {
+      ArgumentCaptor<ChatMessage> userMessage = ArgumentCaptor.forClass(ChatMessage.class);
+      verify(mockChatModel).chat(any(ChatMessage.class), userMessage.capture());
+      List<Content> contents = ((UserMessage) userMessage.getValue()).contents();
+      assertThat(contents).hasSize(2);
+      assertThat(contents.get(1)).isInstanceOf(type);
+      return type.cast(contents.get(1));
+    }
+  }
+
+  @Nested
+  class BedrockDocumentTests {
+
+    @Test
+    void chat_shouldSendDocumentBytesToBedrock_whenDocumentLinkIsAvailable() {
+      // given: the real langchain4j Bedrock model, which rejects media given by URL
+      BedrockRuntimeClient bedrockRuntimeClient = mock(BedrockRuntimeClient.class);
+      when(bedrockRuntimeClient.converse(any(ConverseRequest.class)))
+          .thenReturn(
+              (ConverseResponse)
+                  ConverseResponse.builder()
+                      .output(
+                          ConverseOutput.builder()
+                              .message(
+                                  Message.builder()
+                                      .role(ConversationRole.ASSISTANT)
+                                      .content(ContentBlock.fromText("Extracted data"))
+                                      .build())
+                              .build())
+                      .stopReason(StopReason.END_TURN)
+                      .usage(
+                          software.amazon.awssdk.services.bedrockruntime.model.TokenUsage.builder()
+                              .inputTokens(10)
+                              .outputTokens(5)
+                              .totalTokens(15)
+                              .build())
+                      .responseMetadata(
+                          DefaultAwsResponseMetadata.create(
+                              Map.of(AwsHeader.AWS_REQUEST_ID, "test-request-id")))
+                      .build());
+      TestAiClient client =
+          new TestAiClient(
+              BedrockChatModel.builder()
+                  .client(bedrockRuntimeClient)
+                  .modelId("anthropic.claude-3-5-sonnet-20240620-v1:0")
+                  .build());
+
+      byte[] pdfBytes = "%PDF-1.4 test".getBytes();
       when(mockDocument.metadata()).thenReturn(mockMetadata);
       when(mockMetadata.getContentType()).thenReturn("application/pdf");
-      when(mockDocument.generateLink(any(DocumentLinkParameters.class)))
-          .thenThrow(new RuntimeException("Link generation failed"));
-      when(mockDocument.asBase64()).thenReturn(base64Content);
-
-      ChatResponse chatResponse = createChatResponse("Extracted data");
-      when(mockChatModel.chat(any(ChatMessage.class), any(ChatMessage.class)))
-          .thenReturn(chatResponse);
+      lenient()
+          .when(mockDocument.generateLink(any(DocumentLinkParameters.class)))
+          .thenReturn("https://example.com/document.pdf");
+      when(mockDocument.asBase64()).thenReturn(Base64.getEncoder().encodeToString(pdfBytes));
 
       // when
-      ChatResponse response = client.chat(systemMessage, userMessage, mockDocument);
+      ChatResponse response =
+          client.chat("You are a helpful assistant", "Extract data from this PDF", mockDocument);
 
       // then
-      assertThat(response).isNotNull();
       assertThat(response.aiMessage().text()).isEqualTo("Extracted data");
-      verify(mockDocument).asBase64();
-      verify(mockChatModel).chat(any(ChatMessage.class), any(ChatMessage.class));
-    }
-
-    @Test
-    void chat_shouldDefaultToPdf_whenContentTypeIsNull() {
-      // given
-      TestAiClient client = new TestAiClient(mockChatModel);
-      String systemMessage = "You are a helpful assistant";
-      String userMessage = "Extract data from this document";
-      String base64Content = "base64encodedcontent";
-
-      when(mockDocument.metadata()).thenReturn(null);
-      when(mockDocument.generateLink(any(DocumentLinkParameters.class)))
-          .thenThrow(new RuntimeException("Link generation failed"));
-      when(mockDocument.asBase64()).thenReturn(base64Content);
-
-      ChatResponse chatResponse = createChatResponse("Extracted data");
-      when(mockChatModel.chat(any(ChatMessage.class), any(ChatMessage.class)))
-          .thenReturn(chatResponse);
-
-      // when
-      ChatResponse response = client.chat(systemMessage, userMessage, mockDocument);
-
-      // then
-      assertThat(response).isNotNull();
-      verify(mockDocument).asBase64();
-      verify(mockChatModel).chat(any(ChatMessage.class), any(ChatMessage.class));
-    }
-
-    @Test
-    void chat_shouldHandleImageContentTypes() {
-      // given
-      TestAiClient client = new TestAiClient(mockChatModel);
-      String systemMessage = "You are a helpful assistant";
-      String userMessage = "Extract data from this image";
-      String base64Content = "base64encodedimage";
-
-      when(mockDocument.metadata()).thenReturn(mockMetadata);
-      when(mockMetadata.getContentType()).thenReturn("image/jpeg");
-      when(mockDocument.generateLink(any(DocumentLinkParameters.class)))
-          .thenThrow(new RuntimeException("Link generation failed"));
-      when(mockDocument.asBase64()).thenReturn(base64Content);
-
-      ChatResponse chatResponse = createChatResponse("Extracted data");
-      when(mockChatModel.chat(any(ChatMessage.class), any(ChatMessage.class)))
-          .thenReturn(chatResponse);
-
-      // when
-      ChatResponse response = client.chat(systemMessage, userMessage, mockDocument);
-
-      // then
-      assertThat(response).isNotNull();
-      verify(mockDocument).asBase64();
-      verify(mockChatModel).chat(any(ChatMessage.class), any(ChatMessage.class));
+      ArgumentCaptor<ConverseRequest> request = ArgumentCaptor.forClass(ConverseRequest.class);
+      verify(bedrockRuntimeClient).converse(request.capture());
+      DocumentBlock document =
+          request.getValue().messages().getFirst().content().stream()
+              .map(ContentBlock::document)
+              .filter(Objects::nonNull)
+              .findFirst()
+              .orElseThrow();
+      assertThat(document.source().bytes().asByteArray()).isEqualTo(pdfBytes);
     }
   }
 

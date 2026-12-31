@@ -8,11 +8,14 @@ package io.camunda.connector.agenticai.mcp.client.handler;
 
 import static io.camunda.connector.agenticai.mcp.client.model.McpClientOperation.McpMethod.*;
 import static io.camunda.connector.agenticai.mcp.client.model.content.McpTextContent.textContent;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.assertArg;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import io.camunda.connector.agenticai.mcp.client.McpClientRegistry;
@@ -30,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.assertj.core.api.InstanceOfAssertFactories;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -93,7 +97,7 @@ class DefaultMcpClientHandlerTest {
             new McpClientRequestData(
                 CLIENT_CONFIG,
                 new ToolModeConfiguration(
-                    LIST_TOOLS_OPERATION, null, null))); // No filters provided
+                    LIST_TOOLS_OPERATION, null, castToNonNull(null)))); // No filters provided
 
     when(clientRegistry.getClient(CLIENT_ID)).thenReturn(mcpClient);
     when(clientExecutor.execute(eq(mcpClient), any(McpClientOperation.class), eq(EMPTY_FILTER)))
@@ -123,6 +127,29 @@ class DefaultMcpClientHandlerTest {
       final var result = handler.handle(context, request);
 
       assertThat(result).isEqualTo(expectedResult);
+    }
+
+    @Test
+    void forwardsConfiguredMetaToExecutor_whenListingTools() {
+      final Map<String, Object> meta = Map.of("exampleMetaKey", "exampleMetaValue");
+      final var request = createToolModeRequest(LIST_TOOLS_OPERATION, meta);
+      final var expectedResult = new McpClientListToolsResult(List.of());
+
+      when(clientRegistry.getClient(CLIENT_ID)).thenReturn(mcpClient);
+      when(clientExecutor.execute(
+              eq(mcpClient),
+              assertArg(operation ->
+                  assertThat(operation)
+                      .isEqualTo(McpClientOperation.of("tools/list", Map.of(), meta))),
+              eq(EMPTY_FILTER)))
+          .thenReturn(expectedResult);
+
+      final var result = handler.handle(context, request);
+
+      assertThat(result).isEqualTo(expectedResult);
+      verify(clientExecutor)
+          .execute(eq(mcpClient), any(McpClientOperation.class), eq(EMPTY_FILTER));
+      verifyNoMoreInteractions(clientExecutor);
     }
 
     @ParameterizedTest
@@ -225,7 +252,7 @@ class DefaultMcpClientHandlerTest {
       final var request =
           createStandaloneModeRequest(
               new McpStandaloneOperationConfiguration.CallToolOperationConfiguration(
-                  "test-tool", null));
+                  "test-tool", castToNonNull(null)));
       final var expectedResult =
           new McpClientCallToolResult("test-tool", List.of(textContent("Success")), false);
 
@@ -389,12 +416,17 @@ class DefaultMcpClientHandlerTest {
   }
 
   private McpClientRequest createToolModeRequest(McpClientOperationConfiguration operation) {
+    return createToolModeRequest(operation, null);
+  }
+
+  private McpClientRequest createToolModeRequest(
+      McpClientOperationConfiguration operation, @Nullable Map<String, Object> meta) {
     return new McpClientRequest(
         new McpClientRequestData(
             CLIENT_CONFIG,
             new ToolModeConfiguration(
                 operation,
-                null,
+                meta,
                 new McpClientToolModeFiltersConfiguration(EMPTY_FILTER_CONFIGURATION))));
   }
 

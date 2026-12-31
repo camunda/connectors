@@ -32,6 +32,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.camunda.client.api.response.ActivatedJob;
 import io.camunda.connector.api.error.ConnectorException;
 import io.camunda.connector.api.error.ConnectorInputException;
+import io.camunda.connector.api.error.ConnectorRetryException;
 import io.camunda.connector.api.secret.SecretContext;
 import io.camunda.connector.api.secret.SecretProvider;
 import io.camunda.connector.runtime.core.outbound.ConnectorResult;
@@ -843,6 +844,31 @@ class OutboundConnectorExceptionHandlerTest {
     var masked = maskedErrorVariables(Map.of("super-secret", "harmless"));
 
     assertThat(masked).containsOnlyKeys("***");
+  }
+
+  @Test
+  void errorVariables_ofARetryExceptionArePublishedAndMasked() {
+    var job = jobOnEngine("engine-1");
+    when(job.getRetries()).thenReturn(3);
+    when(secretProvider.fetchAll(any(), any())).thenReturn(List.of("super-secret"));
+
+    var result =
+        handler.manageConnectorJobHandlerException(
+            ConnectorRetryException.builder()
+                .errorCode("503")
+                .message("Service unavailable")
+                .errorVariables(Map.of("response", Map.of("body", "token super-secret rejected")))
+                .retries(0)
+                .build(),
+            job,
+            Duration.ofSeconds(1),
+            SecretFilter.allowAll(),
+            List.of());
+
+    assertThat(result.retries()).isZero();
+    assertThat(error(result))
+        .containsEntry("code", "503")
+        .containsEntry("variables", Map.of("response", Map.of("body", "token *** rejected")));
   }
 
   /** Processes branch on these, so rewriting them into strings would change behaviour. */

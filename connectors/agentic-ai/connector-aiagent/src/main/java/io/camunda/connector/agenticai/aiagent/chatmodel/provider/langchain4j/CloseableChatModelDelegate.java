@@ -19,10 +19,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Pairs a {@link ChatModel} with an {@link AutoCloseable} resource (e.g. a {@code
- * BedrockRuntimeClient}) so both can be treated as a single {@link CloseableChatModel}. {@link
- * #close()} releases the resource and swallows any exception to avoid masking LLM failures in the
- * caller's {@code finally} block.
+ * Pairs a {@link ChatModel} with an {@link AutoCloseable} resource so both can be treated as a
+ * single {@link CloseableChatModel}. {@link #close()} releases the resource and logs any exception
+ * instead of throwing it, so closing cannot mask a failure of the model call.
  */
 public record CloseableChatModelDelegate(ChatModel delegate, AutoCloseable resource)
     implements CloseableChatModel {

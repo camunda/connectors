@@ -31,7 +31,7 @@ import io.camunda.connector.agenticai.aiagent.agent.AgentSubProcessResponse;
 import io.camunda.connector.e2e.BpmnFile;
 import io.camunda.connector.e2e.ElementTemplate;
 import io.camunda.connector.e2e.ZeebeTest;
-import io.camunda.connector.e2e.agenticai.assertj.AgentSubProcessResponseAssert;
+import io.camunda.connector.e2e.agenticai.aiagent.fixtures.DocumentSetup;
 import io.camunda.connector.e2e.app.TestConnectorRuntimeApplication;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
 import io.camunda.process.test.api.CamundaProcessTestContext;
@@ -124,7 +124,8 @@ abstract class RealProviderApiSmokeSupport {
     STRUCTURED_OUTPUT_WITH_TOOLS,
     REASONING,
     PROMPT_CACHING,
-    MULTIMODAL_USER_MESSAGE
+    MULTIMODAL_USER_MESSAGE,
+    TOOL_ERROR_FLAG
   }
 
   /**
@@ -484,6 +485,7 @@ abstract class RealProviderApiSmokeSupport {
         anthropicV2(
             "claude-sonnet-5-5",
             Map.of(
+                Capability.TOOL_ERROR_FLAG, Map.of(),
                 Capability.STRUCTURED_OUTPUT, Map.of(),
                 Capability.STRUCTURED_OUTPUT_WITH_TOOLS, Map.of(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
@@ -499,6 +501,7 @@ abstract class RealProviderApiSmokeSupport {
         anthropicBedrockMantleV2(
             "claude-sonnet-5",
             Map.of(
+                Capability.TOOL_ERROR_FLAG, Map.of(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
                 Capability.PROMPT_CACHING,
                     Map.of("provider.anthropic.model.parameters.promptCaching.enabled", "true"),
@@ -509,6 +512,7 @@ abstract class RealProviderApiSmokeSupport {
         anthropicFoundryV2(
             "claude-sonnet-5-5",
             Map.of(
+                Capability.TOOL_ERROR_FLAG, Map.of(),
                 Capability.STRUCTURED_OUTPUT, Map.of(),
                 Capability.STRUCTURED_OUTPUT_WITH_TOOLS, Map.of(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
@@ -647,24 +651,26 @@ abstract class RealProviderApiSmokeSupport {
                 Capability.STRUCTURED_OUTPUT, Map.of(),
                 Capability.STRUCTURED_OUTPUT_WITH_TOOLS, Map.of(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of())),
-        // Gemini 3.8 produces schema-conforming JSON without tools, but can repeatedly reissue an
-        // already-completed tool call when tools and a response schema are combined.
+        // Gemini 3.7+ Flash calls tools instead of answering when JSON mode and tools are combined,
+        // so the structured output check turns document references off: the agent then has no
+        // built-in document tools.
         googleGeminiV2(
             "gemini-3.8-flash",
             Map.of(
                 Capability.STRUCTURED_OUTPUT,
-                Map.of(),
+                DocumentSetup.REFERENCES_OFF.properties(),
                 Capability.MULTIMODAL_USER_MESSAGE,
                 Map.of(),
                 Capability.PROMPT_CACHING,
                 Map.of(),
                 Capability.REASONING,
                 Map.of("provider.googleGemini.model.parameters.thinking.thinkingLevel", "high"))),
+        // Structured output with document references off, as for the row above.
         googleGeminiVertexAiV2(
             "gemini-3.8-flash",
             "global",
             Map.of(
-                Capability.STRUCTURED_OUTPUT, Map.of(),
+                Capability.STRUCTURED_OUTPUT, DocumentSetup.REFERENCES_OFF.properties(),
                 Capability.MULTIMODAL_USER_MESSAGE, Map.of(),
                 Capability.PROMPT_CACHING, Map.of(),
                 Capability.REASONING,
@@ -777,7 +783,9 @@ abstract class RealProviderApiSmokeSupport {
     var template =
         ElementTemplate.from(templatePath)
             .property("data.systemPrompt.prompt", "=systemPrompt")
-            .property("data.userPrompt.prompt", "=userPrompt")
+            .property(
+                "data.userPrompt.prompt",
+                "=if (is defined(followUpInput)) then followUpInput else userPrompt")
             .property("data.memory.storage.type", "in-process")
             .property("data.memory.contextWindowSize", "=50")
             .property("data.response.includeAssistantMessage", "=true");
@@ -869,12 +877,9 @@ abstract class RealProviderApiSmokeSupport {
 
   /**
    * Same completion-wait/one-shot-assertion split as {@link #assertAgentResponse}, but reads {@code
-   * responseText} directly off the raw output map instead of deserializing the whole response: the
-   * multimodal scenario's persisted agent context contains a {@link
-   * io.camunda.connector.agenticai.aiagent.model.message.content.DocumentContent} whose abstract
-   * {@code Document} the plain test {@code ObjectMapper} (no document-deserialization module
-   * registered) cannot reconstruct, so going through {@link AgentSubProcessResponseAssert} here
-   * isn't an option.
+   * responseText} directly off the raw output map instead of deserializing the whole response, so
+   * the check does not depend on how the agent context of a multimodal scenario stores its
+   * documents.
    */
   protected void assertResponseTextContains(
       ProcessInstanceEvent instance, String... expectedSubstrings) {

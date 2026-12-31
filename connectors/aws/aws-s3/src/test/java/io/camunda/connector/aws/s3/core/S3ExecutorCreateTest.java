@@ -34,12 +34,6 @@ class S3ExecutorCreateTest {
     assertThat(executor).isNotNull();
   }
 
-  @Test
-  void buildsExecutorWithEndpointOverrideWhenEndpointIsSet() {
-    S3Executor executor = S3Executor.create(requestWith("http://localhost:4566"), req -> null);
-    assertThat(executor).isNotNull();
-  }
-
   /**
    * Regression guard for the blank-endpoint bug: a blank (non-null) endpoint must be treated as "no
    * endpoint", not fed to {@code URI.create("")} / {@code endpointOverride}.

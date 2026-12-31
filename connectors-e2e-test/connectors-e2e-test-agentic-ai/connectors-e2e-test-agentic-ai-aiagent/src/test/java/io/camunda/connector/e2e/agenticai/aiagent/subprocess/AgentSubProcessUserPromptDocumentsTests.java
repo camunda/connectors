@@ -25,7 +25,6 @@ import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentA
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentContentUserMessage;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertDocumentHandlePart;
 import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.assertHandleOf;
-import static io.camunda.connector.e2e.agenticai.aiagent.ToolCallResultDocumentAssertions.contentFollowsSentence;
 import static io.camunda.connector.e2e.agenticai.aiagent.fixtures.AgentTestFixtures.AI_AGENT_ELEMENT_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -143,7 +142,8 @@ public class AgentSubProcessUserPromptDocumentsTests extends BaseAgentSubProcess
     assertThat(secondMessages.get(0).content()).isEqualTo(SYSTEM_PROMPT);
     assertThat(secondMessages.get(1).contentParts()).isEqualTo(promptParts);
     assertThat(secondMessages.get(3).toolCallId()).isEqualTo(GET_CALL_ID);
-    assertThat(secondMessages.get(3).content()).isEqualTo(contentFollowsSentence(handle));
+    assertThat(secondMessages.get(3).content())
+        .isEqualTo("The content of the document follows.\n" + handle.text());
     assertDocumentContentUserMessage(
         secondMessages.get(4),
         DocumentWithContent.of(handle, block -> assertDocumentContentBlockJson(block, "test.txt")));

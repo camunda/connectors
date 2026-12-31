@@ -12,6 +12,7 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.camunda.connector.agenticai.aiagent.request.shared.TimeoutConfiguration;
 import io.camunda.connector.agenticai.aiagent.util.ConnectorUtils;
+import io.camunda.connector.agenticai.common.validation.GoogleCloudRegion;
 import io.camunda.connector.agenticai.common.validation.HttpUrl;
 import io.camunda.connector.generator.java.annotation.FeelMode;
 import io.camunda.connector.generator.java.annotation.TemplateDiscriminatorProperty;
@@ -31,16 +32,6 @@ public record GoogleVertexAiProviderConfiguration(
   @TemplateProperty(ignore = true)
   public static final String GOOGLE_VERTEX_AI_ID = "google-vertex-ai";
 
-  @Override
-  public String provider() {
-    return GOOGLE_VERTEX_AI_ID;
-  }
-
-  @Override
-  public String model() {
-    return googleVertexAi.model.model();
-  }
-
   public record GoogleVertexAiConnection(
       @NotBlank
           @TemplateProperty(
@@ -52,13 +43,20 @@ public record GoogleVertexAiProviderConfiguration(
               constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
           String projectId,
       @NotBlank
+          @GoogleCloudRegion
           @TemplateProperty(
               group = "provider",
               label = "Region",
               description = "Specify the region where AI inference should take place",
               type = TemplateProperty.PropertyType.String,
               feel = FeelMode.optional,
-              constraints = @TemplateProperty.PropertyConstraints(notEmpty = true))
+              constraints =
+                  @TemplateProperty.PropertyConstraints(
+                      notEmpty = true,
+                      pattern =
+                          @TemplateProperty.Pattern(
+                              value = GoogleCloudRegion.TEMPLATE_PATTERN,
+                              message = GoogleCloudRegion.TEMPLATE_MESSAGE)))
           String region,
       @HttpUrl
           @TemplateProperty(
@@ -73,9 +71,9 @@ public record GoogleVertexAiProviderConfiguration(
       @Valid @NotNull GoogleVertexAiProviderConfiguration.GoogleVertexAiModel model) {
 
     /**
-     * The four-argument constructor predates {@code endpoint} and {@code timeouts} being added to
-     * this record. Existing callers compiled against it must keep working, so it must remain as a
-     * delegating overload rather than disappearing when new components are added.
+     * Creates a connection without an {@code endpoint} and without {@code timeouts}. Keep this
+     * constructor for binary compatibility with the record before {@code endpoint} and {@code
+     * timeouts} existed.
      */
     public GoogleVertexAiConnection(
         String projectId,

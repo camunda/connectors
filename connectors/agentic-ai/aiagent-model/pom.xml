@@ -109,6 +109,12 @@
       <artifactId>jsonassert</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>io.camunda.connector.agenticai</groupId>
+      <artifactId>agentic-ai-test-support</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -143,6 +149,27 @@
       <plugin>
         <groupId>org.revapi</groupId>
         <artifactId>revapi-maven-plugin</artifactId>
+        <!-- Until 8.11.0 is the baseline: compare with the 8.10 counterparts of the types, see docs/api-compatibility.md -->
+        <configuration>
+          <oldArtifacts>
+            <artifact>io.camunda.connector:connector-agentic-ai:${api.baseline.version.agentic-ai}</artifact>
+          </oldArtifacts>
+          <analysisConfiguration combine.self="override">
+            <revapi.filter>
+              <archives>
+                <include>
+                  <item>${project.groupId}:${project.artifactId}:.*</item>
+                  <item>io\.camunda\.connector:connector-agentic-ai:.*</item>
+                </include>
+              </archives>
+            </revapi.filter>
+          </analysisConfiguration>
+          <analysisConfigurationFiles combine.children="append">
+            <configurationFile>
+              <path>${project.basedir}/api-baseline-8.10.json</path>
+            </configurationFile>
+          </analysisConfigurationFiles>
+        </configuration>
       </plugin>
     </plugins>
   </build>

@@ -30,6 +30,13 @@ on:
         type: string
         required: false
         default: '{"connectors-e2e-test-agentic-ai":"gcp-core-8-default","connectors-e2e-test-agentic-ai/connectors-e2e-test-agentic-ai-aiagent":"gcp-core-8-default"}'
+      retry-on-runner-shutdown:
+        description: >-
+          Set when the caller re-runs jobs killed by a runner shutdown (RERUN_ON_RUNNER_SHUTDOWN.yml):
+          the Slack alert is then skipped while that retry is coming.
+        type: boolean
+        required: false
+        default: false
 
 jobs:
 
@@ -422,7 +429,7 @@ jobs:
              }]
           mirrors: '[{"url": "https://repository.nexus.camunda.cloud/content/groups/internal/", "id": "camunda-nexus", "mirrorOf": "*,!confluent,!shibboleth", "name": "camunda Nexus"}]'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -509,7 +516,7 @@ jobs:
 
       - name: Publish Test Report
         if: always()
-        uses: ScalableCapital/action-surefire-report@v2
+        uses: ScalableCapital/action-surefire-report@4004a71652495d6ed111f5b717c2cf9aa0f37627 # v2.0.5
         with:
           check_name: Tests (${{ inputs.branch }} / ${{ matrix.entry.module }})
           report_mode: check-run
@@ -549,15 +556,47 @@ jobs:
           build_status: ${{ job.status }}
           job_name_override: ${{ steps.build-status-name.outputs.value }}
 
+  # A job killed by a preempted runner is re-run by the caller's retry job; alerting now would page
+  # for a failure that retry is about to clear. A real failure alerts on the last attempt.
+  shutdown-check:
+    name: Runner shutdown check
+    needs: [ build, test ]
+    if: |
+      always()
+      && inputs.retry-on-runner-shutdown
+      && (needs.build.result == 'failure' || needs.test.result == 'failure')
+      && (inputs.branch == 'main' || startsWith(inputs.branch, 'stable/'))
+    runs-on: ubuntu-latest
+    # Must stay within what every caller grants (NIGHTLY_E2E.yml, RELEASE.yaml).
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      should-retry: ${{ steps.detect.outputs.should-retry }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/actions/detect-runner-shutdown
+          persist-credentials: false
+
+      - name: Decide whether this branch's failure will be retried
+        id: detect
+        uses: ./.github/actions/detect-runner-shutdown
+        with:
+          github-token: ${{ github.token }}
+          job-name-prefix: "(${{ inputs.branch }}) / "
+
   # Slack notification on build OR test failure (a build failure skips the test job, so
-  # both results are checked). main/stable only, not PR runs.
+  # both results are checked). main/stable only, not PR runs. Skipped while a runner-shutdown
+  # retry is pending; a failed shutdown-check leaves the output empty, so the alert still goes out.
   notify:
     name: Notify
-    needs: [ build, test ]
+    needs: [ build, test, shutdown-check ]
     if: |
       always()
       && (needs.build.result == 'failure' || needs.test.result == 'failure')
       && (inputs.branch == 'main' || startsWith(inputs.branch, 'stable/'))
+      && needs.shutdown-check.outputs.should-retry != 'true'
     runs-on: ubuntu-latest
     steps:
       # checkout brings CODEOWNERS + the local action
@@ -609,7 +648,7 @@ jobs:
       - name: Derive Slack mentions from CODEOWNERS
         id: mentions
         continue-on-error: true
-        uses: camunda/connectors/.github/actions/codeowners-slack-mentions@main
+        uses: camunda/connectors/.github/actions/codeowners-slack-mentions@82a9cdf82be63d3f059efa434c310ada54a08095 # main
         with:
           paths: ${{ steps.modules.outputs.module_paths }}
           team-slack-map: |
@@ -644,6 +683,9 @@ jobs:
         if: always()
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
+          # fail the job when Slack rejects the post (e.g. invalid_auth, not_in_channel);
+          # otherwise a lost alert shows only as a warning on a green job
+          errors: true
           token: ${{ secrets.CONNECTORS_SLACK_BOT_TOKEN }}
           method: chat.postMessage
           payload: |

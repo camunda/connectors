@@ -10,20 +10,6 @@ Don't overengineer — follow YAGNI and KISS. No abstractions for single-use cod
 for impossible scenarios, no unrequested flexibility. Touch only what the task requires; don't
 "improve" adjacent code or delete pre-existing dead code you didn't cause.
 
-**Path map:**
-
-| Module                        | Description                                                        |
-|--------------------------------|---------------------------------------------------------------------|
-| `connector-sdk/`               | SDK for building connectors (Java 17): `core/`, `validation/`, `test/` |
-| `connector-runtime/`           | Execution environment — `connector-runtime-core/`, `-spring/`, `spring-boot-starter-camunda-connectors/` |
-| `connectors/`                  | Out-of-the-box connectors (one Maven module per connector)          |
-| `element-template-generator/`  | Generates Camunda Modeler element templates from annotations        |
-| `apps/`                        | Docker images and runtime application (bundles runtime + connectors) |
-| `connector-commons/`           | Shared utilities: `connector-object-mapper/`, `connector-test-utils/`, `http-client/` |
-| `secret-providers/`            | Secret provider implementations                                     |
-| `connectors-e2e-test/`         | End-to-end test modules                                              |
-| `docs/adr/`                    | Architecture decision records                                       |
-
 **License split:** Apache 2.0 (SDK, Runtime, HTTP REST connector, Element Template Generator) vs.
 Camunda Self-Managed Free Edition (most out-of-the-box connectors) — check a module's `pom.xml`/`LICENSE`
 before copying code across the boundary.
@@ -36,22 +22,24 @@ checked out locally (often a sibling directory, e.g. `../camunda`), read the sou
 
 ## Build & test
 
-```bash
-mvn clean package                    # full build
-mvn clean package -Dquickly          # skip long-running tests
-mvn test -pl connectors/http/rest -Dtest=HttpJsonFunctionTest   # single test class
-mvn verify -pl connectors/kafka      # integration tests (requires Docker)
-```
-
-- Root `pom.xml` orchestrates all modules; `parent/pom.xml` defines shared versions/config.
-- `e2eExcluded` Maven profile skips E2E tests.
+- `mvn clean package -Dquickly` skips long-running tests; integration tests (`mvn verify`) require
+  Docker; the `e2eExcluded` Maven profile skips E2E tests.
 - After changing an SDK model class, regenerate its template via the connector's
   `GenerateElementTemplate` test class.
 - Docker-based tests use `io.camunda.connector.test.utils.DockerImages` — add the image to
   `docker-images.properties` in `src/test/resources`, then a constant in `DockerImages`.
 - API-gated modules (e.g. `connector-sdk/core`) fail `verify` on an incompatible API change; accept
   an intended break in the module's `api-changes.json` — see
-  [docs/api-compatibility.md](../docs/api-compatibility.md).
+  `docs/api-compatibility.md`.
+
+## Testing connectors with real secrets
+
+Never ask for, read, or print credentials. Use the `test-connector` skill: if the runtime is not up,
+it starts it with `scripts/runtime-with-secrets.sh` (secrets live only in that process's env) and the
+developer approves the Vault login in the browser. Read `.available-secrets.md` (names only) and
+reference them in BPMN as `{{secrets.NAME}}`, then deploy and start instances against the local
+engine. Never read the script's output beyond its status lines, and do not inspect the runtime
+process environment.
 
 ## Testing connectors with real secrets
 
@@ -74,7 +62,7 @@ script. Do not run the script yourself, and do not inspect the runtime process e
   `@TemplateDiscriminatorProperty` (see any connector's `Authentication` interface for the shape).
 - **Reusable credentials (`Configuration` chooser)**: adding or changing a credential chooser on a
   connector's element template? Read
-  [docs/credentials-in-element-templates.md](../docs/credentials-in-element-templates.md) first — the
+  `docs/credentials-in-element-templates.md` first — the
   chooser/fallback/effective-value pattern, field-ordering and validation pitfalls, and versioning
   rules are easy to get subtly wrong without it.
 - **Property validation**: Jakarta Bean Validation (`@NotEmpty`, `@NotBlank`, `@NotNull`, `@Size`,
@@ -86,6 +74,9 @@ script. Do not run the script yourself, and do not inspect the runtime process e
   it configures `JavaTimeModule`, case-insensitive enums, and lenient array/unknown-property handling.
 - **Errors**: throw `ConnectorException` (fatal) or `ConnectorRetryException` (transient, configurable
   retries/backoff); throw `BpmnError` only when a boundary event should catch it.
+- **Success-or-failure results**: return `io.camunda.connector.util.Either` (`connector-utils`;
+  right = success, left = failure, same API as camunda/camunda's) instead of an `Optional` of errors
+  or a one-off result record.
 - **Secrets**: reference them as `{{secrets.NAME}}` in connector inputs; `bindVariables(...)` and
   `bindProperties(...)` resolve them through registered `SecretProvider`s. SDK dependencies stay
   `<scope>provided</scope>` in connector modules.
@@ -117,7 +108,7 @@ script. Do not run the script yourself, and do not inspect the runtime process e
 - **A `version` bump is not needed for content that doesn't change how a template applies** (e.g.
   correcting a URL). `CurrentVersionBumpRule` requires the current template's `version` to equal the
   highest `versioned/` snapshot plus one, so bumping without archiving a snapshot *breaks* it. See
-  [docs/connector-template-versioning.md](../docs/connector-template-versioning.md).
+  `docs/connector-template-versioning.md`.
 - **Verify locally before pushing** — these are all enforced by CI:
 
   ```bash
@@ -153,9 +144,7 @@ in the third-party `domain-modeling` skill (`.agents/skills/domain-modeling`).
 ## Pull requests & commits
 
 - Use the PR template (`.github/PULL_REQUEST_TEMPLATE.md`).
-- PR title should be clear and descriptive; reference the issue number in the description
-  (e.g. `closes #1234`).
-- Keep PRs focused on a single concern.
+- Reference the issue number in the description (e.g. `closes #1234`).
 - Describe why the change is necessary and note alternatives considered — keep it brief and concise.
 - Write for the reader, not the diff: avoid leaking implementation details (variable names, internal
   function names, code structure) into the description — say what changed and why in plain terms;
@@ -189,19 +178,8 @@ Connector-development-pattern, runtime-configuration, or testing-strategy change
 ## Agent skills
 
 All skills live in `.agents/skills/`; `.claude/skills/<name>` are symlinks to them so Claude Code
-picks them up. Third-party skills (`grill-me`, `grill-with-docs`, `grilling`, `domain-modeling`,
-`handoff`) are managed with [`npx skills`](https://github.com/vercel-labs/skills) and tracked in
-`skills-lock.json`; the others (`connectors-cve-triage-v3`, `fix-backports`, `ready-for-review`,
-`update-salesforce-api-version`, `babysit-pr`) are authored in this repo.
-
-```bash
-npx skills experimental_install                                  # reinstall the locked skills from their upstream source
-npx skills add mattpocock/skills --skill <name> --agent claude-code  # add a skill (updates lock file)
-npx skills update                                                # update to latest versions
-npx skills list                                                  # list installed skills
-```
-
-The CLI does not pin revisions or enforce the recorded hashes, so a reinstall or update fetches
-the current upstream content; review the resulting diff. Commit `skills-lock.json` and
-`.agents/skills/` together. After adding a skill, make sure the
-`.claude/skills/<name>` symlink exists.
+picks them up — create the symlink when adding one. Third-party skills are managed with
+[`npx skills`](https://github.com/vercel-labs/skills) and tracked in `skills-lock.json`. The CLI does
+not pin revisions or enforce the recorded hashes, so a reinstall or update fetches the current
+upstream content; review the resulting diff, and commit `skills-lock.json` and `.agents/skills/`
+together.

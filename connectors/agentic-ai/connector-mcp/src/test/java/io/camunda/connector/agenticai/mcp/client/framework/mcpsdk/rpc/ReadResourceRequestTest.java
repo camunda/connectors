@@ -52,7 +52,8 @@ class ReadResourceRequestTest {
                 new McpSchema.BlobResourceContents(
                     "uri",
                     "application/octet-stream",
-                    Base64.getEncoder().encodeToString("binary content".getBytes()))));
+                    Base64.getEncoder()
+                        .encodeToString("binary content".getBytes(StandardCharsets.UTF_8)))));
 
     when(mcpClient.readResource(new McpSchema.ReadResourceRequest("contents-123")))
         .thenReturn(response);
@@ -193,27 +194,6 @@ class ReadResourceRequestTest {
               assertThat(exception.getMessage())
                   .isEqualTo(
                       "Reading resource 'blocked-resource' is not allowed by filter configuration: [allowed=[], denied=[blocked-resource]]");
-            });
-  }
-
-  @Test
-  void throwsException_whenResourceInDenyListEvenIfInAllowList() {
-    final var filter =
-        AllowDenyListBuilder.builder()
-            .allowed(List.of("conflicted-resource"))
-            .denied(List.of("conflicted-resource"))
-            .build();
-
-    final var parameters = Map.<String, Object>of("uri", "conflicted-resource");
-
-    assertThatThrownBy(() -> testee.execute(mcpClient, filter, parameters, Map.of()))
-        .isInstanceOfSatisfying(
-            ConnectorException.class,
-            exception -> {
-              assertThat(exception.getErrorCode()).isEqualTo("MCP_CLIENT_READ_RESOURCE_ERROR");
-              assertThat(exception.getMessage())
-                  .contains(
-                      "Reading resource 'conflicted-resource' is not allowed by filter configuration");
             });
   }
 

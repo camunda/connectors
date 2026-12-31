@@ -36,6 +36,7 @@ import io.camunda.connector.api.inbound.ProcessInstanceContext;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ScheduledFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -103,7 +104,7 @@ class A2aPollingProcessInstancesFetcherTaskTest {
         .reportHealth(
             argThat(health ->
                 health.getStatus() == Health.Status.UP
-                    && health.getDetails().get("Process instances").equals(0)));
+                    && Objects.equals(health.getDetails().get("Process instances"), 0)));
   }
 
   @Test
@@ -128,7 +129,7 @@ class A2aPollingProcessInstancesFetcherTaskTest {
         .reportHealth(
             argThat(health ->
                 health.getStatus() == Health.Status.UP
-                    && health.getDetails().get("Process instances").equals(1)));
+                    && Objects.equals(health.getDetails().get("Process instances"), 1)));
   }
 
   @Test
@@ -178,7 +179,7 @@ class A2aPollingProcessInstancesFetcherTaskTest {
           .reportHealth(
               argThat(health ->
                   health.getStatus() == Health.Status.UP
-                      && health.getDetails().get("Process instances").equals(3)));
+                      && Objects.equals(health.getDetails().get("Process instances"), 3)));
     }
   }
 

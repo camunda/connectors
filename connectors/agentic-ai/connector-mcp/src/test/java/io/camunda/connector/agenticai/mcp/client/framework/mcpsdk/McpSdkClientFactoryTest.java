@@ -11,6 +11,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static io.camunda.connector.agenticai.testsupport.TestNulls.castToNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -34,6 +35,7 @@ import io.camunda.connector.agenticai.mcp.client.execution.McpClientDelegate;
 import io.camunda.connector.agenticai.mcp.client.filters.AllowDenyList;
 import io.camunda.connector.agenticai.mcp.client.framework.bootstrap.McpClientHeadersSupplierFactory;
 import io.camunda.connector.agenticai.mcp.client.framework.mcpsdk.rpc.McpSdkMcpClientDelegate;
+import io.camunda.connector.agenticai.mcp.client.framework.mcpsdk.rpc.McpSyncClientHolder;
 import io.camunda.connector.agenticai.mcp.client.model.auth.BearerAuthentication;
 import io.camunda.connector.http.client.client.jdk.proxy.JdkHttpClientProxyConfigurator;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -44,6 +46,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -147,7 +150,8 @@ class McpSdkClientFactoryTest {
     assertClientIsOfCorrectType(client);
     verify(httpClientProxyConfigurator).configure(any());
 
-    assertThatThrownBy(() -> client.listTools(AllowDenyList.allowingEverything(), null))
+    assertThatThrownBy(
+            () -> client.listTools(AllowDenyList.allowingEverything(), castToNonNull(null)))
         .hasMessage("Client failed to initialize listing tools");
 
     await()
@@ -177,7 +181,8 @@ class McpSdkClientFactoryTest {
     assertClientIsOfCorrectType(client);
     verify(httpClientProxyConfigurator).configure(any());
 
-    assertThatThrownBy(() -> client.listTools(AllowDenyList.allowingEverything(), null))
+    assertThatThrownBy(
+            () -> client.listTools(AllowDenyList.allowingEverything(), castToNonNull(null)))
         .hasMessage("Client failed to initialize listing tools");
 
     await()
@@ -206,15 +211,16 @@ class McpSdkClientFactoryTest {
 
   private void assertClientIsOfCorrectType(McpClientDelegate clientDelegate) {
     assertThat(clientDelegate).isInstanceOf(McpSdkMcpClientDelegate.class);
-    var internalClient = ReflectionTestUtils.getField(clientDelegate, "delegate");
-    assertThat(internalClient).isInstanceOf(McpSyncClient.class);
+    var clientHolder = ReflectionTestUtils.getField(clientDelegate, "clientHolder");
+    assertThat(clientHolder).isInstanceOf(McpSyncClientHolder.class);
+    assertThat(((McpSyncClientHolder) clientHolder).get()).isInstanceOf(McpSyncClient.class);
   }
 
   private static McpClientConfiguration createMcpClientConfiguration(
       McpClientType type,
-      StdioMcpClientTransportConfiguration stdioConfig,
-      StreamableHttpMcpClientTransportConfiguration httpConfig,
-      SseHttpMcpClientTransportConfiguration sseConfig) {
+      @Nullable StdioMcpClientTransportConfiguration stdioConfig,
+      @Nullable StreamableHttpMcpClientTransportConfiguration httpConfig,
+      @Nullable SseHttpMcpClientTransportConfiguration sseConfig) {
     return new McpClientConfiguration(
         true,
         type,
