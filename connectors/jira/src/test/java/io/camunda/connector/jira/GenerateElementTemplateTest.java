@@ -281,6 +281,12 @@ class GenerateElementTemplateTest {
     "= camunda.secrets.JIRA_URL,false",
     "{{secrets.JIRA_URL}},true",
     "{{ secrets.JIRA_URL }},true",
+    "{{secrets.jira.url}},true",
+    "{{secrets.jira/base-url}},true",
+    "{{secrets.}},false",
+    "{{secrets.jira url}},false",
+    "{{secrets.JIRA_URL}}/jira,false",
+    "{{secrets.JIRA_URL}}{{secrets.JIRA_PATH}},false",
     "https://acme.atlassian.net/,false",
     "acme.atlassian.net,false",
     "https://acme.atlassian.net?x,false",
@@ -307,7 +313,9 @@ class GenerateElementTemplateTest {
         List.of(
             "https://acme.atlassian.net",
             "https://api.atlassian.com/ex/jira/11223344-a1b2",
-            "{{secrets.JIRA_URL}}")) {
+            "{{secrets.JIRA_URL}}",
+            "{{ secrets.jira.url }}",
+            "{{secrets.jira/base-url}}")) {
       assertThat(evaluateFeel("baseUrl", Map.of("siteUrl", siteUrl))).isEqualTo(siteUrl);
     }
     for (String siteUrl :
@@ -319,6 +327,8 @@ class GenerateElementTemplateTest {
             "https://acme.atlassian.net/",
             "https://acme.atlassian.net?a=",
             "https://acme.atlassian.net#",
+            "{{secrets.JIRA_URL}}/jira",
+            "{{secrets.JIRA_URL}}{{secrets.JIRA_PATH}}",
             // What =camunda.secrets.JIRA_URL gives. The engine would not replace it in the URL.
             "camunda.secrets.JIRA_URL")) {
       Map<String, Object> variables = new HashMap<>();

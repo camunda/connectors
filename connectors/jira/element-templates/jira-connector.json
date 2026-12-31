@@ -134,7 +134,7 @@
       "constraints" : {
         "notEmpty" : true,
         "pattern" : {
-          "value" : "^(=(?!\\s*camunda[.]secrets[.]).*|https://[A-Za-z0-9.-]+(/ex/jira/[A-Za-z0-9-]+)?|[{][{]\\s*secrets[.][A-Za-z0-9_-]+\\s*[}][}])$",
+          "value" : "^(=(?!\\s*camunda[.]secrets[.]).*|https://[A-Za-z0-9.-]+(/ex/jira/[A-Za-z0-9-]+)?|[{][{]\\s*secrets[.][^\\s{}]+\\s*[}][}])$",
           "message" : "Enter a URL like https://acme.atlassian.net without a trailing slash. A camunda.secrets reference does not work here."
         }
       },
@@ -155,7 +155,7 @@
     },
     {
       "id" : "baseUrl",
-      "value" : "=if matches(string(siteUrl), \"^(https://[A-Za-z0-9.-]+(/ex/jira/[A-Za-z0-9-]+)?|[{][{]\\\\s*secrets[.][A-Za-z0-9_-]+\\\\s*[}][}])$\") then string(siteUrl) else assert(null, false, \"Site URL is empty, a camunda.secrets reference, or not a URL like https://acme.atlassian.net without a trailing slash\")",
+      "value" : "=if matches(string(siteUrl), \"^(https://[A-Za-z0-9.-]+(/ex/jira/[A-Za-z0-9-]+)?|[{][{]\\\\s*secrets[.][^\\\\s{}]+\\\\s*[}][}])$\") then string(siteUrl) else assert(null, false, \"Site URL is empty, a camunda.secrets reference, or not a URL like https://acme.atlassian.net without a trailing slash\")",
       "group" : "authentication",
       "binding" : {
         "name" : "baseUrl",

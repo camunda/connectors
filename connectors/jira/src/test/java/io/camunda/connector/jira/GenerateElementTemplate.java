@@ -226,9 +226,12 @@ public class GenerateElementTemplate {
   /** An issue ID or key. Nothing else may go into a path. */
   private static final String ISSUE_PATTERN = "^[A-Za-z0-9_-]+$";
 
-  /** A whole connector secret reference, which the runtime resolves in the inputs of a task. */
-  private static final String CONNECTOR_SECRET_PATTERN =
-      "[{][{]\\s*secrets[.][A-Za-z0-9_-]+\\s*[}][}]";
+  /**
+   * A whole connector secret reference, which the runtime resolves in the inputs of a task. Its
+   * name may have any character but whitespace, as in the runtime, and no braces, so that this
+   * matches a single reference only.
+   */
+  private static final String CONNECTOR_SECRET_PATTERN = "[{][{]\\s*secrets[.][^\\s{}]+\\s*[}][}]";
 
   private static final String SITE_URL_PLACEHOLDER = "https://acme.atlassian.net";
 
