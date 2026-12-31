@@ -20,6 +20,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
@@ -506,6 +507,17 @@ class IntercomTests {
         .deploy(apply(singleTask("get"), read, "get"))
         .createInstance()
         .waitForActiveIncidents();
+
+    // The incident must come from Intercom's 401, not from validation, a wrong path or a missing
+    // header: the request reached the stub with the token and the pinned version, and got 401.
+    wm.verify(
+        1,
+        getRequestedFor(urlPathEqualTo("/tickets/642"))
+            .withHeader("Authorization", equalTo("Bearer " + TOKEN))
+            .withHeader("Intercom-Version", equalTo("2.18")));
+    assertThat(wm.getAllServeEvents())
+        .singleElement()
+        .satisfies(event -> assertThat(event.getResponse().getStatus()).isEqualTo(401));
   }
 
   /**
