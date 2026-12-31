@@ -48,6 +48,7 @@
     <module>snowflake</module>
     <module>soap</module>
     <module>webhook</module>
+    <module>zendesk</module>
     <module>idp-extraction</module>
     <module>idp-extraction/element-templates-artifact</module>
     <module>embeddings-vector-database</module>

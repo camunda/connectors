@@ -1,0 +1,2959 @@
+{
+  "$schema" : "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
+  "name" : "Zendesk Support Outbound Connector",
+  "id" : "io.camunda.connectors.Zendesk.v1",
+  "description" : "Create, update and find Zendesk Support tickets, users and organizations",
+  "keywords" : [
+    "Zendesk",
+    "Zendesk Support",
+    "ticket",
+    "help desk",
+    "customer service",
+    "support case",
+    "customer"
+  ],
+  "documentationRef" : "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/zendesk/",
+  "version" : 1,
+  "category" : {
+    "id" : "connectors",
+    "name" : "Connectors"
+  },
+  "appliesTo" : [
+    "bpmn:Task"
+  ],
+  "elementType" : {
+    "value" : "bpmn:ServiceTask"
+  },
+  "engines" : {
+    "camunda" : "^8.11"
+  },
+  "groups" : [
+    {
+      "id" : "operation",
+      "label" : "Operation"
+    },
+    {
+      "id" : "authentication",
+      "label" : "Authentication"
+    },
+    {
+      "id" : "parameters",
+      "label" : "Parameters"
+    },
+    {
+      "id" : "url",
+      "label" : "URL"
+    },
+    {
+      "id" : "timeout",
+      "label" : "Timeout"
+    },
+    {
+      "id" : "output",
+      "label" : "Output mapping"
+    },
+    {
+      "id" : "error",
+      "label" : "Error handling"
+    },
+    {
+      "id" : "retries",
+      "label" : "Retries"
+    }
+  ],
+  "properties" : [
+    {
+      "id" : "operationId",
+      "label" : "Operation",
+      "value" : "create-ticket",
+      "group" : "operation",
+      "binding" : {
+        "name" : "operationId",
+        "type" : "zeebe:input"
+      },
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Create ticket",
+          "value" : "create-ticket"
+        },
+        {
+          "name" : "Get ticket",
+          "value" : "get-ticket"
+        },
+        {
+          "name" : "Update ticket",
+          "value" : "update-ticket"
+        },
+        {
+          "name" : "List ticket comments",
+          "value" : "list-ticket-comments"
+        },
+        {
+          "name" : "Search",
+          "value" : "search"
+        },
+        {
+          "name" : "Create or update user",
+          "value" : "create-or-update-user"
+        },
+        {
+          "name" : "Search users",
+          "value" : "search-users"
+        },
+        {
+          "name" : "Create or update organization",
+          "value" : "create-or-update-organization"
+        }
+      ]
+    },
+    {
+      "id" : "serviceAuthenticationConfiguration",
+      "label" : "Authentication credential",
+      "optional" : false,
+      "group" : "authentication",
+      "binding" : {
+        "name" : "serviceAuthenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "tooltip" : "Choose a reusable Zendesk credential, which holds the subdomain and the authentication, or enter both below.",
+      "type" : "Configuration",
+      "configurationTemplate" : "io.camunda.connectors:zendesk-authentication:1"
+    },
+    {
+      "id" : "zendeskSubdomain",
+      "label" : "Subdomain",
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^(=(?!\\s*camunda[.]secrets[.]).*|[A-Za-z0-9][A-Za-z0-9-]*|[{][{]\\s*secrets[.][A-Za-z0-9_-]+\\s*[}][}])$",
+          "message" : "Enter only the subdomain, without https:// and .zendesk.com. A camunda.secrets reference does not work here."
+        }
+      },
+      "feel" : "optional",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "zendeskSubdomain",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "The first part of your Zendesk URL: <code>acme</code> for <code>https://acme.zendesk.com</code>.",
+      "placeholder" : "acme",
+      "type" : "String"
+    },
+    {
+      "id" : "baseUrl",
+      "value" : "=if matches(string(zendeskSubdomain), \"^([A-Za-z0-9][A-Za-z0-9-]*|[{][{]\\\\s*secrets[.][A-Za-z0-9_-]+\\\\s*[}][}])$\") then \"https://\" + string(zendeskSubdomain) + \".zendesk.com\" else assert(null, false, \"Subdomain is empty, a camunda.secrets reference, or has characters other than letters, digits and -\")",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "baseUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "authentication.type",
+      "value" : "oauth-client-credentials-flow",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.type",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "authentication.oauthTokenEndpoint",
+      "value" : "=baseUrl + \"/oauth/tokens\"",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.oauthTokenEndpoint",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "authentication.clientId",
+      "label" : "Client ID",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.clientId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "The <b>Identifier</b> of an OAuth client with the client kind <b>Confidential</b>. Create it in Zendesk Admin Center under <b>Apps and integrations</b> > <b>APIs</b> > <b>OAuth clients</b>. Requests act as the user the client belongs to, and fail once that user is deleted or loses permissions.",
+      "type" : "String"
+    },
+    {
+      "id" : "authentication.clientSecret",
+      "label" : "Client secret",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.clientSecret",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "The <b>Secret</b> of the OAuth client. Zendesk shows it in full only once.",
+      "type" : "String",
+      "secret" : true
+    },
+    {
+      "id" : "authentication.scopes",
+      "label" : "Scopes",
+      "value" : "tickets:read tickets:write users:read users:write organizations:read organizations:write read",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.scopes",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "Space-separated scopes of the access token. The default covers every operation. <b>Search</b> needs <code>read</code>, which gives read access to all of Zendesk: remove it if you do not use that operation. If the OAuth client has allowed scopes, only use those.",
+      "type" : "String"
+    },
+    {
+      "id" : "authentication.clientAuthentication",
+      "value" : "credentialsBody",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.clientAuthentication",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "authenticationFromCredential",
+      "value" : "=null",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "authenticationConfiguration",
+      "value" : "=null",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-or-update-organization_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-ticket_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-ticket_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-ticket_$method",
+      "value" : "PUT",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-ticket-comments_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-ticket-comments",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-or-update-user_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search-users_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-ticket_subject",
+      "label" : "Subject",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "subject",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Subject of the ticket.",
+      "placeholder" : "Printer offline",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_comment",
+      "label" : "Description",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "comment",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "The first comment of the ticket, which is its description.",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-ticket_commentFormat",
+      "label" : "Format",
+      "value" : "text",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "commentFormat",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Zendesk renders Markdown in plain text only if the author is an agent, and removes HTML tags from it.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Plain text",
+          "value" : "text"
+        },
+        {
+          "name" : "HTML",
+          "value" : "html"
+        }
+      ]
+    },
+    {
+      "id" : "create-ticket_commentType",
+      "label" : "Visibility",
+      "value" : "public",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "commentType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Whether the requester sees the description. Later comments keep this visibility unless they set their own.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Public",
+          "value" : "public"
+        },
+        {
+          "name" : "Internal note",
+          "value" : "internal"
+        }
+      ]
+    },
+    {
+      "id" : "create-ticket_requesterType",
+      "label" : "Requester",
+      "value" : "email",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "requesterType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "The customer who asks for support. Zendesk's triggers usually send the requester an email about a new public ticket.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "By email address",
+          "value" : "email"
+        },
+        {
+          "name" : "By user ID",
+          "value" : "id"
+        },
+        {
+          "name" : "User of the credential",
+          "value" : "apiUser"
+        }
+      ]
+    },
+    {
+      "id" : "create-ticket_requesterEmail",
+      "label" : "Requester email",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "requesterEmail",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "create-ticket",
+            "type" : "simple"
+          },
+          {
+            "property" : "create-ticket_requesterType",
+            "equals" : "email",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Email address of the requester. If no user has it, Zendesk creates one, depending on your account settings.",
+      "placeholder" : "jane@example.com",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_requesterName",
+      "label" : "Requester name",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "requesterName",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "create-ticket",
+            "type" : "simple"
+          },
+          {
+            "property" : "create-ticket_requesterType",
+            "equals" : "email",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Name of the requester. Zendesk needs it to create a new user.",
+      "placeholder" : "Jane Doe",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_requesterId",
+      "label" : "Requester ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "requesterId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "create-ticket",
+            "type" : "simple"
+          },
+          {
+            "property" : "create-ticket_requesterType",
+            "equals" : "id",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "User ID of the requester. <b>Search users</b> and <b>Create or update user</b> return it as <code>id</code>.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_status",
+      "label" : "Status",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "status",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Status of the new ticket: <code>new</code>, <code>open</code>, <code>pending</code>, <code>hold</code>, <code>solved</code> or <code>closed</code>. Leave empty for Zendesk's default.",
+      "placeholder" : "open",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_priority",
+      "label" : "Priority",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "priority",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "<code>low</code>, <code>normal</code>, <code>high</code> or <code>urgent</code>.",
+      "placeholder" : "normal",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_type",
+      "label" : "Type",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "type",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "<code>question</code>, <code>incident</code>, <code>problem</code> or <code>task</code>.",
+      "placeholder" : "question",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_assigneeId",
+      "label" : "Assignee ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "assigneeId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "User ID of the agent to assign the ticket to.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_assigneeEmail",
+      "label" : "Assignee email",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "assigneeEmail",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Email address of the agent to assign the ticket to, instead of the assignee ID.",
+      "placeholder" : "agent@example.com",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_groupId",
+      "label" : "Group ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "groupId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the group to assign the ticket to.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_organizationId",
+      "label" : "Organization ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "organizationId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of an organization that the requester belongs to.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_externalId",
+      "label" : "External ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "externalId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the ticket in your own records. <b>Search</b> finds the ticket with <code>type:ticket external_id:ORDER-4711</code>.",
+      "placeholder" : "ORDER-4711",
+      "type" : "String"
+    },
+    {
+      "id" : "create-ticket_tags",
+      "label" : "Tags",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "tags",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Tags of the ticket as a FEEL list.",
+      "placeholder" : "[\"vip\", \"billing\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-ticket_customFields",
+      "label" : "Custom fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "customFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Values of custom ticket fields as a FEEL list. Find the field IDs in Zendesk Admin Center under <b>Objects and rules</b> > <b>Tickets</b> > <b>Fields</b>.",
+      "placeholder" : "[{id: 27642, value: \"745\"}]",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-ticket_additionalFields",
+      "label" : "Additional fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "additionalFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Other fields of the <a href='https://developer.zendesk.com/api-reference/ticketing/tickets/tickets/#json-format' target='_blank'>ticket</a> as a FEEL context. They override the fields above. Use <code>null</code> as the value to clear a field.",
+      "placeholder" : "{ticket_form_id: 47, brand_id: 123}",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-ticket_idempotencyKey",
+      "label" : "Idempotency key",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "idempotencyKey",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional. Zendesk returns the existing ticket if a request repeats a key with the same content within two hours. Use a new value for each new ticket, also in each iteration of a loop, and the same value only for retries of that ticket. The same key with different content fails with <code>400</code>.",
+      "placeholder" : "\"ticket-\" + string(orderId)",
+      "type" : "Text"
+    },
+    {
+      "id" : "get-ticket_ticketId",
+      "label" : "Ticket ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "ticketId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Number of the ticket. <b>Create ticket</b> returns it as <code>ticket.id</code>.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "update-ticket_ticketId",
+      "label" : "Ticket ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "ticketId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Number of the ticket. <b>Create ticket</b> returns it as <code>ticket.id</code>.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "update-ticket_commentType",
+      "label" : "Comment",
+      "value" : "none",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "commentType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Add a comment to the ticket. A public reply is visible to the requester, and Zendesk's triggers usually send it by email. Only agents see an internal note.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "No comment",
+          "value" : "none"
+        },
+        {
+          "name" : "Public reply",
+          "value" : "public"
+        },
+        {
+          "name" : "Internal note",
+          "value" : "internal"
+        }
+      ]
+    },
+    {
+      "id" : "update-ticket_comment",
+      "label" : "Comment text",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "comment",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "update-ticket",
+            "type" : "simple"
+          },
+          {
+            "property" : "update-ticket_commentType",
+            "oneOf" : [
+              "public",
+              "internal"
+            ],
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Text of the comment.",
+      "type" : "Text"
+    },
+    {
+      "id" : "update-ticket_commentFormat",
+      "label" : "Format",
+      "value" : "text",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "commentFormat",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "update-ticket",
+            "type" : "simple"
+          },
+          {
+            "property" : "update-ticket_commentType",
+            "oneOf" : [
+              "public",
+              "internal"
+            ],
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Zendesk renders Markdown in plain text only if the author is an agent, and removes HTML tags from it.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Plain text",
+          "value" : "text"
+        },
+        {
+          "name" : "HTML",
+          "value" : "html"
+        }
+      ]
+    },
+    {
+      "id" : "update-ticket_subject",
+      "label" : "Subject",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "subject",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "New subject. Leave empty to keep the current one.",
+      "type" : "String"
+    },
+    {
+      "id" : "update-ticket_status",
+      "label" : "Status",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "status",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "New status: <code>open</code>, <code>pending</code>, <code>hold</code>, <code>solved</code> or <code>closed</code>. Leave empty to keep the current one. <code>open</code> reopens a solved ticket. A closed ticket cannot be changed or reopened.",
+      "placeholder" : "open",
+      "type" : "String"
+    },
+    {
+      "id" : "update-ticket_priority",
+      "label" : "Priority",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "priority",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "<code>low</code>, <code>normal</code>, <code>high</code> or <code>urgent</code>. Leave empty to keep the current one.",
+      "placeholder" : "normal",
+      "type" : "String"
+    },
+    {
+      "id" : "update-ticket_type",
+      "label" : "Type",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "type",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "<code>question</code>, <code>incident</code>, <code>problem</code> or <code>task</code>. Leave empty to keep the current one.",
+      "placeholder" : "question",
+      "type" : "String"
+    },
+    {
+      "id" : "update-ticket_assigneeId",
+      "label" : "Assignee ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "assigneeId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "User ID of the agent to assign the ticket to. Leave empty to keep the current one.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "update-ticket_assigneeEmail",
+      "label" : "Assignee email",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "assigneeEmail",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Email address of the agent to assign the ticket to, instead of the assignee ID.",
+      "placeholder" : "agent@example.com",
+      "type" : "String"
+    },
+    {
+      "id" : "update-ticket_groupId",
+      "label" : "Group ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "groupId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the group to assign the ticket to. Leave empty to keep the current one.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "update-ticket_organizationId",
+      "label" : "Organization ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "organizationId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of an organization that the requester belongs to. Leave empty to keep the current one.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "update-ticket_externalId",
+      "label" : "External ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "externalId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the ticket in your own records. <b>Search</b> finds the ticket with <code>type:ticket external_id:ORDER-4711</code>. Leave empty to keep the current one.",
+      "placeholder" : "ORDER-4711",
+      "type" : "String"
+    },
+    {
+      "id" : "update-ticket_tags",
+      "label" : "Tags",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "tags",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "New tags as a FEEL list. They replace all current tags, and an empty list removes them. Leave empty to keep the current ones.",
+      "placeholder" : "[\"vip\", \"billing\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "update-ticket_customFields",
+      "label" : "Custom fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "customFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Values of custom ticket fields as a FEEL list. Find the field IDs in Zendesk Admin Center under <b>Objects and rules</b> > <b>Tickets</b> > <b>Fields</b>.",
+      "placeholder" : "[{id: 27642, value: \"745\"}]",
+      "type" : "Text"
+    },
+    {
+      "id" : "update-ticket_additionalFields",
+      "label" : "Additional fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "additionalFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Other fields of the <a href='https://developer.zendesk.com/api-reference/ticketing/tickets/tickets/#json-format' target='_blank'>ticket</a> as a FEEL context. They override the fields above. Use <code>null</code> as the value to clear a field.",
+      "placeholder" : "{ticket_form_id: 47, brand_id: 123}",
+      "type" : "Text"
+    },
+    {
+      "id" : "update-ticket_safeUpdate",
+      "label" : "Prevent overwriting",
+      "value" : "false",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "safeUpdate",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "tooltip" : "Whether to reject the update with <code>409</code> if somebody changed the ticket after your process read it.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "No",
+          "value" : "false"
+        },
+        {
+          "name" : "Yes",
+          "value" : "true"
+        }
+      ]
+    },
+    {
+      "id" : "update-ticket_updatedStamp",
+      "label" : "Last known update",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "updatedStamp",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "update-ticket",
+            "type" : "simple"
+          },
+          {
+            "property" : "update-ticket_safeUpdate",
+            "equals" : "true",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "The <code>updated_at</code> of the ticket when your process read it, for example with <b>Get ticket</b>.",
+      "placeholder" : "2026-01-31T16:53:51Z",
+      "type" : "String"
+    },
+    {
+      "id" : "list-ticket-comments_ticketId",
+      "label" : "Ticket ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "ticketId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-ticket-comments",
+        "type" : "simple"
+      },
+      "tooltip" : "Number of the ticket. <b>Create ticket</b> returns it as <code>ticket.id</code>.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "list-ticket-comments_sort",
+      "label" : "Sort order",
+      "value" : "created_at",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "sort",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-ticket-comments",
+        "type" : "simple"
+      },
+      "tooltip" : "Order of the comments by creation date. The oldest comment is the description of the ticket.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Oldest first",
+          "value" : "created_at"
+        },
+        {
+          "name" : "Newest first",
+          "value" : "-created_at"
+        }
+      ]
+    },
+    {
+      "id" : "list-ticket-comments_pageSize",
+      "label" : "Page size",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "pageSize",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-ticket-comments",
+        "type" : "simple"
+      },
+      "tooltip" : "Number of comments to return, up to 100. Defaults to 100.",
+      "placeholder" : "100",
+      "type" : "String"
+    },
+    {
+      "id" : "list-ticket-comments_pageAfter",
+      "label" : "Start after",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "pageAfter",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-ticket-comments",
+        "type" : "simple"
+      },
+      "tooltip" : "Leave empty for the first page. If <code>meta.has_more</code> of the response is <code>true</code>, use its <code>meta.after_cursor</code> for the next page.",
+      "type" : "String"
+    },
+    {
+      "id" : "search_query",
+      "label" : "Query",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "query",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search",
+        "type" : "simple"
+      },
+      "tooltip" : "Query in the <a href='https://support.zendesk.com/hc/en-us/articles/4408886879258' target='_blank'>Zendesk search syntax</a>, for example <code>type:ticket status:open requester:jane@example.com</code> or <code>type:organization external_id:ACME-1</code>. New and changed records can take a few minutes to appear in the results.",
+      "placeholder" : "type:ticket status:open",
+      "type" : "String"
+    },
+    {
+      "id" : "search_sortBy",
+      "label" : "Sort by",
+      "value" : "relevance",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "sortBy",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search",
+        "type" : "simple"
+      },
+      "tooltip" : "Order of the results.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Relevance",
+          "value" : "relevance"
+        },
+        {
+          "name" : "Created",
+          "value" : "created_at"
+        },
+        {
+          "name" : "Updated",
+          "value" : "updated_at"
+        },
+        {
+          "name" : "Priority",
+          "value" : "priority"
+        },
+        {
+          "name" : "Status",
+          "value" : "status"
+        },
+        {
+          "name" : "Ticket type",
+          "value" : "ticket_type"
+        }
+      ]
+    },
+    {
+      "id" : "search_sortOrder",
+      "label" : "Sort order",
+      "value" : "desc",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "sortOrder",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search",
+        "type" : "simple"
+      },
+      "tooltip" : "Direction of the order. Not used when you sort by relevance.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Descending",
+          "value" : "desc"
+        },
+        {
+          "name" : "Ascending",
+          "value" : "asc"
+        }
+      ]
+    },
+    {
+      "id" : "search_page",
+      "label" : "Page",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "page",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search",
+        "type" : "simple"
+      },
+      "tooltip" : "Page to return. Defaults to 1. A query returns at most 1,000 results over all pages.",
+      "placeholder" : "1",
+      "type" : "String"
+    },
+    {
+      "id" : "search_perPage",
+      "label" : "Page size",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "perPage",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search",
+        "type" : "simple"
+      },
+      "tooltip" : "Number of results per page, up to 100. Defaults to 100.",
+      "placeholder" : "100",
+      "type" : "String"
+    },
+    {
+      "id" : "create-or-update-user_email",
+      "label" : "Email",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "email",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "tooltip" : "Email address of the user. Set it, the external ID or both: Zendesk updates the user that matches and otherwise creates one. If the external ID matches a user with another address, this one is added as a secondary address.",
+      "placeholder" : "jane@example.com",
+      "type" : "String"
+    },
+    {
+      "id" : "create-or-update-user_externalId",
+      "label" : "External ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "externalId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the user in your own records, such as a CRM. Upper and lower case do not matter for the match.",
+      "placeholder" : "CUSTOMER-4711",
+      "type" : "String"
+    },
+    {
+      "id" : "create-or-update-user_name",
+      "label" : "Name",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "name",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "tooltip" : "Name of the user. Zendesk needs it to create a user. Leave empty to keep the current one.",
+      "placeholder" : "Jane Doe",
+      "type" : "String"
+    },
+    {
+      "id" : "create-or-update-user_phone",
+      "label" : "Phone",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "phone",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "tooltip" : "Phone number of the user. Leave empty to keep the current one.",
+      "placeholder" : "+15551234567",
+      "type" : "String"
+    },
+    {
+      "id" : "create-or-update-user_organizationId",
+      "label" : "Organization ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "organizationId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the organization the user belongs to. <b>Create or update organization</b> returns it as <code>organization.id</code>. Leave empty to keep the current one.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "create-or-update-user_tags",
+      "label" : "Tags",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "tags",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "tooltip" : "Tags of the user as a FEEL list. They replace all current tags, and an empty list removes them.",
+      "placeholder" : "[\"vip\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-or-update-user_userFields",
+      "label" : "User fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "userFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "tooltip" : "Values of custom user fields as a FEEL context with the field keys.",
+      "placeholder" : "{plan: \"gold\"}",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-or-update-user_skipVerifyEmail",
+      "label" : "Verification email",
+      "value" : "false",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "skipVerifyEmail",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "tooltip" : "Zendesk sends new users an email to verify their address, depending on your account settings. Skip it when you sync customers who did not ask for an account.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Send",
+          "value" : "false"
+        },
+        {
+          "name" : "Skip",
+          "value" : "true"
+        }
+      ]
+    },
+    {
+      "id" : "create-or-update-user_additionalFields",
+      "label" : "Additional fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "additionalFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "tooltip" : "Other fields of the <a href='https://developer.zendesk.com/api-reference/ticketing/users/users/#json-format' target='_blank'>user</a> as a FEEL context. They override the fields above. Use <code>null</code> as the value to clear a field.",
+      "placeholder" : "{notes: \"Prefers phone calls\", locale: \"en-US\"}",
+      "type" : "Text"
+    },
+    {
+      "id" : "search-users_searchBy",
+      "label" : "Search by",
+      "value" : "query",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "searchBy",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-users",
+        "type" : "simple"
+      },
+      "tooltip" : "Find users with a query, or the user with an external ID.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Query",
+          "value" : "query"
+        },
+        {
+          "name" : "External ID",
+          "value" : "externalId"
+        }
+      ]
+    },
+    {
+      "id" : "search-users_query",
+      "label" : "Query",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "query",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "search-users",
+            "type" : "simple"
+          },
+          {
+            "property" : "search-users_searchBy",
+            "equals" : "query",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Part of the name, an email address, or a query in the <a href='https://support.zendesk.com/hc/en-us/articles/4408886879258' target='_blank'>Zendesk search syntax</a>. The response holds the matches in the <code>users</code> list, which is empty if nobody matches.",
+      "placeholder" : "jane@example.com",
+      "type" : "String"
+    },
+    {
+      "id" : "search-users_externalId",
+      "label" : "External ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "externalId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "search-users",
+            "type" : "simple"
+          },
+          {
+            "property" : "search-users_searchBy",
+            "equals" : "externalId",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "ID of the user in your own records.",
+      "placeholder" : "CUSTOMER-4711",
+      "type" : "String"
+    },
+    {
+      "id" : "search-users_brandId",
+      "label" : "Brand ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "brandId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-users",
+        "type" : "simple"
+      },
+      "tooltip" : "Only for accounts with brand separation: <code>all</code>, the ID of a brand, or <code>0</code> for users without a brand. Leave empty for the default of your account. If that default is <code>error</code>, Zendesk answers <code>400</code> without a value here.",
+      "placeholder" : "all",
+      "type" : "String"
+    },
+    {
+      "id" : "search-users_page",
+      "label" : "Page",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "page",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-users",
+        "type" : "simple"
+      },
+      "tooltip" : "Page to return. Defaults to 1. A query returns at most 10,000 users over all pages.",
+      "placeholder" : "1",
+      "type" : "String"
+    },
+    {
+      "id" : "search-users_perPage",
+      "label" : "Page size",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "perPage",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-users",
+        "type" : "simple"
+      },
+      "tooltip" : "Number of results per page, up to 100. Defaults to 100.",
+      "placeholder" : "100",
+      "type" : "String"
+    },
+    {
+      "id" : "create-or-update-organization_externalId",
+      "label" : "External ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "externalId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the organization in your own records, such as a CRM. Set it, the organization ID or both: Zendesk updates the organization that matches and otherwise creates one. The name is not used to find a match.",
+      "placeholder" : "ACME-1",
+      "type" : "String"
+    },
+    {
+      "id" : "create-or-update-organization_organizationId",
+      "label" : "Organization ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "organizationId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "tooltip" : "Zendesk's ID of an existing organization. It is matched before the external ID.",
+      "placeholder" : "35436",
+      "type" : "String"
+    },
+    {
+      "id" : "create-or-update-organization_name",
+      "label" : "Name",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "name",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "tooltip" : "Unique name of the organization. Zendesk needs it to create an organization. Leave empty to keep the current one.",
+      "placeholder" : "Acme Inc.",
+      "type" : "String"
+    },
+    {
+      "id" : "create-or-update-organization_domainNames",
+      "label" : "Domain names",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "domainNames",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "tooltip" : "Email domains of the organization as a FEEL list. They replace all current domain names, and an empty list removes them.",
+      "placeholder" : "[\"example.com\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-or-update-organization_details",
+      "label" : "Details",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "details",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "tooltip" : "Details about the organization, such as the address. Leave empty to keep the current one.",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-or-update-organization_notes",
+      "label" : "Notes",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "notes",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "tooltip" : "Notes about the organization. Leave empty to keep the current ones. <b>Exception:</b> if the Zendesk user of the credential may not edit organizations, an empty field can clear the notes.",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-or-update-organization_tags",
+      "label" : "Tags",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "tags",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "tooltip" : "Tags of the organization as a FEEL list. They replace all current tags, and an empty list removes them.",
+      "placeholder" : "[\"enterprise\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-or-update-organization_organizationFields",
+      "label" : "Organization fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "organizationFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "tooltip" : "Values of custom organization fields as a FEEL context with the field keys. Zendesk ignores unknown keys.",
+      "placeholder" : "{plan: \"gold\"}",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-or-update-organization_additionalFields",
+      "label" : "Additional fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "additionalFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "tooltip" : "Other fields of the <a href='https://developer.zendesk.com/api-reference/ticketing/organizations/organizations/#json-format' target='_blank'>organization</a> as a FEEL context. They override the fields above. Use <code>null</code> as the value to clear a field.",
+      "placeholder" : "{ticket_restriction: \"organization\"}",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-ticket_$path",
+      "value" : "/api/v2/tickets",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-ticket_$headers",
+      "value" : "=context(get entries({Accept: \"application/json\", \"Idempotency-Key\": string(idempotencyKey)})[value != null and string(value) != \"\"])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-ticket_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-ticket_body",
+      "value" : "={ticket: context merge([context(get entries({subject: string(subject), comment: (if (comment = null or string(comment) = \"\") then assert(null, false, \"Create ticket needs a description\") else if commentFormat = \"html\" then {html_body: string(comment), public: commentType = \"public\"} else {body: string(comment), public: commentType = \"public\"}), requester: if requesterType = \"email\" then (if (requesterEmail = null or string(requesterEmail) = \"\") then assert(null, false, \"Requester email is empty\") else context(get entries({name: string(requesterName), email: requesterEmail})[value != null and string(value) != \"\"])) else null, requester_id: if requesterType = \"id\" then (if (requesterId = null or string(requesterId) = \"\") then assert(null, false, \"Requester ID is empty\") else (if (requesterId = null or string(requesterId) = \"\") then null else if matches(string(requesterId), \"^[0-9]+$\") then number(string(requesterId)) else assert(null, false, \"Requester ID is not a number\"))) else null, status: status, priority: priority, type: type, assignee_id: (if (assigneeId = null or string(assigneeId) = \"\") then null else if matches(string(assigneeId), \"^[0-9]+$\") then number(string(assigneeId)) else assert(null, false, \"Assignee ID is not a number\")), assignee_email: assigneeEmail, group_id: (if (groupId = null or string(groupId) = \"\") then null else if matches(string(groupId), \"^[0-9]+$\") then number(string(groupId)) else assert(null, false, \"Group ID is not a number\")), organization_id: (if (organizationId = null or string(organizationId) = \"\") then null else if matches(string(organizationId), \"^[0-9]+$\") then number(string(organizationId)) else assert(null, false, \"Organization ID is not a number\")), external_id: string(externalId), tags: (if (tags = null or string(tags) = \"\") then null else if some v in flatten([tags]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Tags contains an empty value\") else for v in flatten([tags]) return string(v)), custom_fields: (if (customFields = null or string(customFields) = \"\") then null else if some v in flatten([customFields]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Custom fields contains an empty value\") else for v in flatten([customFields]) return v)})[value != null and string(value) != \"\"]), (if (additionalFields = null or string(additionalFields) = \"\") then {} else if additionalFields instance of context then additionalFields else assert(null, false, \"Additional fields is not a FEEL context\"))])}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-ticket_$path",
+      "value" : "=if matches(string(ticketId), \"^[0-9]+$\") then \"/api/v2/tickets/\" + string(ticketId) else assert(null, false, \"Ticket ID is empty or not a number\")",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-ticket_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-ticket_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-ticket_body",
+      "value" : "=null",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-ticket_$path",
+      "value" : "=if matches(string(ticketId), \"^[0-9]+$\") then \"/api/v2/tickets/\" + string(ticketId) else assert(null, false, \"Ticket ID is empty or not a number\")",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-ticket_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-ticket_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "update-ticket_body",
+      "value" : "={ticket: context merge([context(get entries({comment: if commentType = \"none\" then null else (if (comment = null or string(comment) = \"\") then assert(null, false, \"Comment text is empty\") else if commentFormat = \"html\" then {html_body: string(comment), public: commentType = \"public\"} else {body: string(comment), public: commentType = \"public\"}), subject: string(subject), status: status, priority: priority, type: type, assignee_id: (if (assigneeId = null or string(assigneeId) = \"\") then null else if matches(string(assigneeId), \"^[0-9]+$\") then number(string(assigneeId)) else assert(null, false, \"Assignee ID is not a number\")), assignee_email: assigneeEmail, group_id: (if (groupId = null or string(groupId) = \"\") then null else if matches(string(groupId), \"^[0-9]+$\") then number(string(groupId)) else assert(null, false, \"Group ID is not a number\")), organization_id: (if (organizationId = null or string(organizationId) = \"\") then null else if matches(string(organizationId), \"^[0-9]+$\") then number(string(organizationId)) else assert(null, false, \"Organization ID is not a number\")), external_id: string(externalId), tags: (if (tags = null or string(tags) = \"\") then null else if some v in flatten([tags]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Tags contains an empty value\") else for v in flatten([tags]) return string(v)), custom_fields: (if (customFields = null or string(customFields) = \"\") then null else if some v in flatten([customFields]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Custom fields contains an empty value\") else for v in flatten([customFields]) return v), safe_update: if safeUpdate = \"true\" then true else null, updated_stamp: if safeUpdate = \"true\" then (if (updatedStamp = null or string(updatedStamp) = \"\") then assert(null, false, \"Last known update is empty\") else string(updatedStamp)) else null})[value != null and string(value) != \"\"]), (if (additionalFields = null or string(additionalFields) = \"\") then {} else if additionalFields instance of context then additionalFields else assert(null, false, \"Additional fields is not a FEEL context\"))])}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "update-ticket",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-ticket-comments_$path",
+      "value" : "=if matches(string(ticketId), \"^[0-9]+$\") then \"/api/v2/tickets/\" + string(ticketId) + \"/comments\" else assert(null, false, \"Ticket ID is empty or not a number\")",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-ticket-comments",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-ticket-comments_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-ticket-comments",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-ticket-comments_$queryParameters",
+      "value" : "=context(get entries({sort: sort, \"page[size]\": if (pageSize = null or string(pageSize) = \"\") then 100 else pageSize, \"page[after]\": pageAfter})[value != null and string(value) != \"\"])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-ticket-comments",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "list-ticket-comments_body",
+      "value" : "=null",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "list-ticket-comments",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search_$path",
+      "value" : "=if (query = null or string(query) = \"\") then assert(null, false, \"Search needs a query\") else \"/api/v2/search\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search_$queryParameters",
+      "value" : "=context(get entries({query: query, sort_by: if sortBy = \"relevance\" then null else sortBy, sort_order: if sortBy = \"relevance\" then null else sortOrder, page: page, per_page: perPage})[value != null and string(value) != \"\"])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search_body",
+      "value" : "=null",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-or-update-user_$path",
+      "value" : "/api/v2/users/create_or_update",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-or-update-user_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-or-update-user_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-or-update-user_body",
+      "value" : "={request: {user: context merge([context(get entries({email: email, external_id: string(externalId), name: string(name), phone: string(phone), organization_id: (if (organizationId = null or string(organizationId) = \"\") then null else if matches(string(organizationId), \"^[0-9]+$\") then number(string(organizationId)) else assert(null, false, \"Organization ID is not a number\")), tags: (if (tags = null or string(tags) = \"\") then null else if some v in flatten([tags]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Tags contains an empty value\") else for v in flatten([tags]) return string(v)), user_fields: (if (userFields = null or string(userFields) = \"\") then null else if userFields instance of context then userFields else assert(null, false, \"User fields is not a FEEL context\")), skip_verify_email: skipVerifyEmail = \"true\"})[value != null and string(value) != \"\"]), (if (additionalFields = null or string(additionalFields) = \"\") then {} else if additionalFields instance of context then additionalFields else assert(null, false, \"Additional fields is not a FEEL context\"))])}, object: get entries(request)[1].value, checked: if (object.email = null or string(object.email) = \"\") and (object.external_id = null or string(object.external_id) = \"\") then assert(null, false, \"Create or update user needs an email address or an external ID\") else request}.checked",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-user",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search-users_$path",
+      "value" : "=if ((if searchBy = \"externalId\" then externalId else query) = null or string((if searchBy = \"externalId\" then externalId else query)) = \"\") then assert(null, false, \"Search users needs a query or an external ID\") else \"/api/v2/users/search\"",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search-users_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search-users_$queryParameters",
+      "value" : "=context(get entries({query: if searchBy = \"externalId\" then null else query, external_id: if searchBy = \"externalId\" then externalId else null, brand_id: brandId, page: page, per_page: perPage})[value != null and string(value) != \"\"])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search-users_body",
+      "value" : "=null",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-or-update-organization_$path",
+      "value" : "/api/v2/organizations/create_or_update",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-or-update-organization_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-or-update-organization_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-or-update-organization_body",
+      "value" : "={request: {organization: context merge([context(get entries({id: (if (organizationId = null or string(organizationId) = \"\") then null else if matches(string(organizationId), \"^[0-9]+$\") then number(string(organizationId)) else assert(null, false, \"Organization ID is not a number\")), external_id: string(externalId), name: string(name), domain_names: (if (domainNames = null or string(domainNames) = \"\") then null else if some v in flatten([domainNames]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Domain names contains an empty value\") else for v in flatten([domainNames]) return string(v)), details: string(details), notes: string(notes), tags: (if (tags = null or string(tags) = \"\") then null else if some v in flatten([tags]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Tags contains an empty value\") else for v in flatten([tags]) return string(v)), organization_fields: (if (organizationFields = null or string(organizationFields) = \"\") then null else if organizationFields instance of context then organizationFields else assert(null, false, \"Organization fields is not a FEEL context\"))})[value != null and string(value) != \"\"]), (if (additionalFields = null or string(additionalFields) = \"\") then {} else if additionalFields instance of context then additionalFields else assert(null, false, \"Additional fields is not a FEEL context\"))])}, object: get entries(request)[1].value, checked: if (object.id = null or string(object.id) = \"\") and (object.external_id = null or string(object.external_id) = \"\") then assert(null, false, \"Create or update organization needs an external ID or an organization ID\") else request}.checked",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-or-update-organization",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "url",
+      "value" : "= baseUrl + operationPath",
+      "group" : "url",
+      "binding" : {
+        "name" : "url",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "relativeUrl",
+      "value" : "=operationPath",
+      "group" : "url",
+      "binding" : {
+        "name" : "relativeUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "urlFromCredential",
+      "value" : "=null",
+      "group" : "url",
+      "binding" : {
+        "name" : "url",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "relativeUrlWithoutCredential",
+      "value" : "=null",
+      "group" : "url",
+      "binding" : {
+        "name" : "relativeUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "connectionTimeoutInSeconds",
+      "label" : "Connection timeout in seconds",
+      "optional" : false,
+      "value" : 20,
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^\\d+$",
+          "message" : "Must be a number"
+        }
+      },
+      "feel" : "static",
+      "group" : "timeout",
+      "binding" : {
+        "name" : "connectionTimeoutInSeconds",
+        "type" : "zeebe:input"
+      },
+      "tooltip" : "Time to establish the connection. Use 0 for an infinite timeout.",
+      "type" : "Number"
+    },
+    {
+      "id" : "readTimeoutInSeconds",
+      "label" : "Read timeout in seconds",
+      "optional" : false,
+      "value" : 20,
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^\\d+$",
+          "message" : "Must be a number"
+        }
+      },
+      "feel" : "static",
+      "group" : "timeout",
+      "binding" : {
+        "name" : "readTimeoutInSeconds",
+        "type" : "zeebe:input"
+      },
+      "tooltip" : "Time to wait for the response. Increase it if complex triggers make <b>Create ticket</b> slow: after a timeout, the ticket may exist although the task fails. Use 0 for an infinite timeout.",
+      "type" : "Number"
+    },
+    {
+      "id" : "resultVariable",
+      "label" : "Result variable",
+      "description" : "Name of variable to store the response in. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-variable\" target=\"_blank\">documentation</a>.",
+      "group" : "output",
+      "binding" : {
+        "key" : "resultVariable",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "resultExpression",
+      "label" : "Result expression",
+      "description" : "Expression to map the response into process variables. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-expression\" target=\"_blank\">documentation</a>.",
+      "feel" : "required",
+      "group" : "output",
+      "binding" : {
+        "key" : "resultExpression",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "Text"
+    },
+    {
+      "id" : "errorExpression",
+      "label" : "Error expression",
+      "description" : "Expression to handle errors. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/\" target=\"_blank\">documentation</a>.",
+      "feel" : "required",
+      "group" : "error",
+      "binding" : {
+        "key" : "errorExpression",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "Text"
+    },
+    {
+      "id" : "retryCount",
+      "label" : "Retries",
+      "description" : "Number of retries",
+      "value" : "3",
+      "feel" : "optional",
+      "group" : "retries",
+      "binding" : {
+        "property" : "retries",
+        "type" : "zeebe:taskDefinition"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "oneOf" : [
+          "get-ticket",
+          "list-ticket-comments",
+          "search",
+          "create-or-update-user",
+          "search-users",
+          "create-or-update-organization"
+        ],
+        "type" : "simple"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "retryCountNotIdempotent",
+      "label" : "Retries",
+      "value" : "0",
+      "feel" : "optional",
+      "group" : "retries",
+      "binding" : {
+        "property" : "retries",
+        "type" : "zeebe:taskDefinition"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "oneOf" : [
+          "create-ticket",
+          "update-ticket"
+        ],
+        "type" : "simple"
+      },
+      "tooltip" : "Number of retries. Defaults to 0: a repeated request may create a second ticket or comment. <b>Create ticket</b> is safe to retry with an idempotency key. Even with 0, the request is sent once more if Zendesk answers 429 or 503, and <b>Update ticket</b> also if the connection is lost.",
+      "type" : "String"
+    },
+    {
+      "id" : "retryBackoff",
+      "label" : "Retry backoff",
+      "description" : "ISO-8601 duration to wait between retries",
+      "value" : "PT30S",
+      "group" : "retries",
+      "binding" : {
+        "key" : "retryBackoff",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "jobTimeout",
+      "label" : "Job timeout",
+      "description" : "ISO-8601 duration after which Zeebe considers this job timed out if not yet completed. Leave empty to use the default timeout",
+      "optional" : true,
+      "group" : "retries",
+      "binding" : {
+        "key" : "jobTimeout",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "value" : "io.camunda:http-json:1",
+      "binding" : {
+        "property" : "type",
+        "type" : "zeebe:taskDefinition"
+      },
+      "type" : "Hidden"
+    }
+  ],
+  "steps" : [
+    {
+      "name" : "Create ticket",
+      "description" : "Open a support ticket in Zendesk",
+      "keywords" : [
+        "create ticket",
+        "open ticket",
+        "support case",
+        "complaint",
+        "escalation"
+      ],
+      "presetId" : "create-ticket"
+    },
+    {
+      "name" : "Get ticket",
+      "description" : "Read a Zendesk ticket, for example to branch on its status",
+      "keywords" : [
+        "get ticket",
+        "read ticket",
+        "ticket status",
+        "show ticket"
+      ],
+      "presetId" : "get-ticket"
+    },
+    {
+      "name" : "Update ticket",
+      "description" : "Change a Zendesk ticket, or add a public reply or an internal note",
+      "keywords" : [
+        "update ticket",
+        "reply",
+        "internal note",
+        "add comment",
+        "assign ticket",
+        "solve ticket"
+      ],
+      "presetId" : "update-ticket"
+    },
+    {
+      "name" : "List ticket comments",
+      "description" : "Read the conversation of a Zendesk ticket",
+      "keywords" : [
+        "list comments",
+        "ticket comments",
+        "conversation",
+        "replies"
+      ],
+      "presetId" : "list-ticket-comments"
+    },
+    {
+      "name" : "Search",
+      "description" : "Find Zendesk tickets, users or organizations with a search query",
+      "keywords" : [
+        "search",
+        "find ticket",
+        "find organization",
+        "query"
+      ],
+      "presetId" : "search"
+    },
+    {
+      "name" : "Create or update user",
+      "description" : "Sync a customer to a Zendesk user",
+      "keywords" : [
+        "create user",
+        "update user",
+        "upsert user",
+        "sync customer",
+        "end user"
+      ],
+      "presetId" : "create-or-update-user"
+    },
+    {
+      "name" : "Search users",
+      "description" : "Find a Zendesk user by email address, name or external ID",
+      "keywords" : [
+        "search users",
+        "find user",
+        "find customer",
+        "user ID",
+        "lookup"
+      ],
+      "presetId" : "search-users"
+    },
+    {
+      "name" : "Create or update organization",
+      "description" : "Sync a customer account to a Zendesk organization",
+      "keywords" : [
+        "create organization",
+        "update organization",
+        "upsert organization",
+        "sync account",
+        "company"
+      ],
+      "presetId" : "create-or-update-organization"
+    }
+  ],
+  "presets" : [
+    {
+      "id" : "create-ticket",
+      "properties" : {
+        "operationId" : "create-ticket"
+      }
+    },
+    {
+      "id" : "get-ticket",
+      "properties" : {
+        "operationId" : "get-ticket"
+      }
+    },
+    {
+      "id" : "update-ticket",
+      "properties" : {
+        "operationId" : "update-ticket"
+      }
+    },
+    {
+      "id" : "list-ticket-comments",
+      "properties" : {
+        "operationId" : "list-ticket-comments"
+      }
+    },
+    {
+      "id" : "search",
+      "properties" : {
+        "operationId" : "search"
+      }
+    },
+    {
+      "id" : "create-or-update-user",
+      "properties" : {
+        "operationId" : "create-or-update-user"
+      }
+    },
+    {
+      "id" : "search-users",
+      "properties" : {
+        "operationId" : "search-users"
+      }
+    },
+    {
+      "id" : "create-or-update-organization",
+      "properties" : {
+        "operationId" : "create-or-update-organization"
+      }
+    }
+  ],
+  "configurationTemplates" : [
+    {
+      "id" : "io.camunda.connectors:zendesk-authentication:1",
+      "kind" : "CREDENTIAL",
+      "version" : 1,
+      "name" : "Zendesk Authentication",
+      "properties" : [
+        {
+          "id" : "subdomain",
+          "label" : "Subdomain",
+          "constraints" : {
+            "notEmpty" : true,
+            "pattern" : {
+              "value" : "^([A-Za-z0-9][A-Za-z0-9-]*|camunda\\.secrets\\.[A-Za-z0-9_-]+)$",
+              "message" : "Enter only the subdomain, without https:// and .zendesk.com, or a secret reference camunda.secrets.NAME."
+            }
+          },
+          "group" : "authentication",
+          "binding" : {
+            "name" : "parameters.subdomain",
+            "type" : "property"
+          },
+          "tooltip" : "The first part of your Zendesk URL: <code>acme</code> for <code>https://acme.zendesk.com</code>.",
+          "placeholder" : "acme",
+          "type" : "String"
+        },
+        {
+          "id" : "baseUrl",
+          "value" : "https://${subdomain}.zendesk.com",
+          "group" : "authentication",
+          "binding" : {
+            "name" : "baseUrl",
+            "type" : "property"
+          },
+          "type" : "Hidden"
+        },
+        {
+          "id" : "authentication.type",
+          "value" : "oauth-client-credentials-flow",
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.type",
+            "type" : "property"
+          },
+          "type" : "Hidden"
+        },
+        {
+          "id" : "authentication.oauthTokenEndpoint",
+          "value" : "https://${subdomain}.zendesk.com/oauth/tokens",
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.oauthTokenEndpoint",
+            "type" : "property"
+          },
+          "type" : "Hidden"
+        },
+        {
+          "id" : "authentication.clientId",
+          "label" : "Client ID",
+          "constraints" : {
+            "notEmpty" : true
+          },
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.clientId",
+            "type" : "property"
+          },
+          "tooltip" : "The <b>Identifier</b> of an OAuth client with the client kind <b>Confidential</b>. Create it in Zendesk Admin Center under <b>Apps and integrations</b> > <b>APIs</b> > <b>OAuth clients</b>. Requests act as the user the client belongs to, and fail once that user is deleted or loses permissions.",
+          "type" : "String",
+          "secret" : true
+        },
+        {
+          "id" : "authentication.clientSecret",
+          "label" : "Client secret",
+          "constraints" : {
+            "notEmpty" : true
+          },
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.clientSecret",
+            "type" : "property"
+          },
+          "tooltip" : "The <b>Secret</b> of the OAuth client. Zendesk shows it in full only once.",
+          "type" : "String",
+          "secret" : true
+        },
+        {
+          "id" : "authentication.scopes",
+          "label" : "Scopes",
+          "value" : "tickets:read tickets:write users:read users:write organizations:read organizations:write read",
+          "constraints" : {
+            "notEmpty" : true
+          },
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.scopes",
+            "type" : "property"
+          },
+          "tooltip" : "Space-separated scopes of the access token. The default covers every operation. <b>Search</b> needs <code>read</code>, which gives read access to all of Zendesk: remove it if you do not use that operation. If the OAuth client has allowed scopes, only use those.",
+          "type" : "String"
+        },
+        {
+          "id" : "authentication.clientAuthentication",
+          "value" : "credentialsBody",
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.clientAuthentication",
+            "type" : "property"
+          },
+          "type" : "Hidden"
+        }
+      ]
+    }
+  ],
+  "icon" : {
+    "contents" : "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDI2IDI2Ij48cGF0aCBmaWxsPSIjMDMzNjNEIiBkPSJNMTIgOC4ydjE0LjVIMHpNMTIgM2MwIDMuMy0yLjcgNi02IDZTMCA2LjMgMCAzaDEyem0yIDE5LjdjMC0zLjMgMi43LTYgNi02czYgMi43IDYgNkgxNHptMC01LjJWM2gxMnoiLz48L3N2Zz4="
+  }
+}
