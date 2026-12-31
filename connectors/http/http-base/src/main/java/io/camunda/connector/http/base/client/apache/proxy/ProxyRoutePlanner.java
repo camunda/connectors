@@ -52,10 +52,8 @@ public class ProxyRoutePlanner extends DefaultProxyRoutePlanner {
   }
 
   private String sanitizedNonProxyHostsRegex(String nonProxyHosts) {
-    return nonProxyHosts != null
-        ? nonProxyHosts.replace(
-            "*", ".*") // This is required as the nonProxyHosts property uses * as a wildcard
-        : null;
+    // Host names are case-insensitive, and the nonProxyHosts property uses * as a wildcard
+    return nonProxyHosts != null ? "(?i)" + nonProxyHosts.replace("*", ".*") : null;
   }
 
   private Stream<String> getNonProxyHosts() {

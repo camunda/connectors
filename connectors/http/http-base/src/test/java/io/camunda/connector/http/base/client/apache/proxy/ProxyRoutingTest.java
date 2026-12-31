@@ -170,6 +170,22 @@ class ProxyRoutingTest {
   }
 
   @Test
+  void hostInNonProxyHostsGoesDirect_ignoringCase(WireMockRuntimeInfo wm) throws Exception {
+    stubFor(get("/direct").willReturn(ok("direct")));
+    withProxyEnv(
+        () -> {
+          HttpCommonResult result =
+              new CustomApacheHttpClient()
+                  .execute(getRequest("http://LOCALHOST:" + wm.getHttpPort() + "/direct"));
+
+          assertThat(result.body()).isEqualTo("direct");
+          assertThat(proxy.requestLines()).isEmpty();
+          verify(getRequestedFor(urlEqualTo("/direct")));
+        },
+        Map.of("CONNECTOR_HTTP_NON_PROXY_HOSTS", "localhost"));
+  }
+
+  @Test
   void nothingSet_requestGoesDirect(WireMockRuntimeInfo wm) {
     stubFor(get("/direct").willReturn(ok("direct")));
 

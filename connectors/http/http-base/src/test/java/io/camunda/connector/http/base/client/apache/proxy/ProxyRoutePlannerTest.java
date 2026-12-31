@@ -54,7 +54,13 @@ public class ProxyRoutePlannerTest {
         Arguments.of("*.example.de", "http://example.com", false),
         Arguments.of("*.example.de|*.camunda.io", "http://sub.example.de", true),
         Arguments.of("*.example.de|*.camunda.io", "http://api.camunda.io", true),
-        Arguments.of("*.example.de|*.camunda.io", "http://www.google.com", false));
+        Arguments.of("*.example.de|*.camunda.io", "http://www.google.com", false),
+        // host names are case-insensitive
+        Arguments.of("example.de", "http://EXAMPLE.DE", true),
+        Arguments.of("Example.DE", "http://example.de", true),
+        Arguments.of("*.example.de|*.camunda.io", "http://API.Camunda.io", true),
+        Arguments.of("*.Example.de|*.Camunda.io", "http://api.camunda.io", true),
+        Arguments.of("Example.de", "http://EXAMPLE.com", false));
   }
 
   @AfterEach
