@@ -13,6 +13,7 @@ import io.camunda.connector.agenticai.aiagent.api.tool.ToolCallEffect;
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput.UserPrompt;
 import io.camunda.connector.agenticai.aiagent.document.DocumentReferenceXmlTag;
 import io.camunda.connector.agenticai.aiagent.model.AgentContext;
+import io.camunda.connector.agenticai.aiagent.model.document.AgentDocumentId;
 import io.camunda.connector.agenticai.aiagent.model.message.Message;
 import io.camunda.connector.agenticai.aiagent.model.message.MessageId;
 import io.camunda.connector.agenticai.aiagent.model.message.UserMessage;
@@ -31,6 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The document handling of an agent instance that does not track its documents, the behavior of the
@@ -172,7 +174,10 @@ final class UntrackedDocumentHandling implements DocumentHandling {
   /** The window as it is: its documents are content already. */
   @Override
   public ConversationSnapshot forModel(
-      ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
+      ConversationSnapshot window,
+      AgentContext agentContext,
+      DocumentFactory documentFactory,
+      Set<AgentDocumentId> unreadable) {
     return window;
   }
 

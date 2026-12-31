@@ -28,7 +28,9 @@ import io.camunda.connector.agenticai.aiagent.conversation.AgentConversationTurn
 import io.camunda.connector.agenticai.aiagent.conversation.AgentInput;
 import io.camunda.connector.agenticai.aiagent.conversation.PreviousConversation;
 import io.camunda.connector.agenticai.aiagent.conversation.TurnReconstructor;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentContentException;
 import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnavailableException;
+import io.camunda.connector.agenticai.aiagent.document.AgentDocumentUnreadableException;
 import io.camunda.connector.agenticai.aiagent.document.UnavailableDocumentProbe;
 import io.camunda.connector.agenticai.aiagent.memory.conversation.ConversationStoreRegistry;
 import io.camunda.connector.agenticai.aiagent.model.AgentConfiguration;
@@ -52,8 +54,10 @@ import io.camunda.connector.api.outbound.JobCompletionFailure;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
@@ -396,13 +400,23 @@ public abstract class BaseAgentRequestHandler<
   }
 
   /**
-   * Calls the chat model once, or twice when a document whose content is sent is not in its store:
-   * the first call then fails with an {@link AgentDocumentUnavailableException}, possibly wrapped
-   * by the provider. The call checks the other documents of the window whose content is sent, marks
-   * every missing document in the agent documents of the conversation and calls the model once more
-   * with the window expanded again. A failure of the second call propagates. The retry has no side
-   * effects to undo: the metrics, the turn and the documents of the response are handled with the
-   * response.
+   * Calls the chat model, and again when a document in the window makes the call fail, each time
+   * with the window expanded again:
+   *
+   * <ul>
+   *   <li>A document whose content is sent is not in its store: the call fails with an {@link
+   *       AgentDocumentUnavailableException}, possibly wrapped by the provider. The call checks the
+   *       other documents of the window whose content is sent and marks every missing document in
+   *       the agent documents of the conversation. It does this once per model call.
+   *   <li>The converter of the provider cannot read the content type of a document: the call fails
+   *       with an {@link AgentDocumentUnreadableException}, possibly wrapped by the provider. The
+   *       expansion then sends a note in place of the content of that document in the rest of this
+   *       model call. Nothing is marked or stored, so the next model call decides again.
+   * </ul>
+   *
+   * Each retry follows a failure for a document that this call has not handled yet; any other
+   * failure propagates. A retry has no side effects to undo: the metrics, the turn and the
+   * documents of the response are handled with the response.
    */
   private ModelResponse callModel(
       C executionContext,
@@ -414,27 +428,35 @@ public abstract class BaseAgentRequestHandler<
         "Sending turn (iterationKey={}) to the model", conversation.currentTurn().iterationKey());
 
     var callConversation = conversation;
-    var snapshot =
-        documentHandling.forModel(
-            callConversation.window(agentConfiguration.contextWindowSize()),
-            callConversation.persistedContext(),
-            executionContext.documentFactory());
+    var unavailableHandled = false;
+    final var unreadable = new LinkedHashSet<AgentDocumentId>();
     ChatResult chatResult;
-    try {
-      chatResult = executeChatModel(chatModel, executionContext, snapshot);
-    } catch (RuntimeException e) {
-      final var unavailable =
-          ExceptionUtils.throwableOfType(e, AgentDocumentUnavailableException.class);
-      if (unavailable == null) {
-        throw e;
-      }
-      callConversation = markUnavailableDocuments(conversation, snapshot, unavailable.documentId());
-      snapshot =
+    while (true) {
+      final var snapshot =
           documentHandling.forModel(
               callConversation.window(agentConfiguration.contextWindowSize()),
               callConversation.persistedContext(),
-              executionContext.documentFactory());
-      chatResult = executeChatModel(chatModel, executionContext, snapshot);
+              executionContext.documentFactory(),
+              Set.copyOf(unreadable));
+      try {
+        chatResult = executeChatModel(chatModel, executionContext, snapshot);
+        break;
+      } catch (RuntimeException e) {
+        final var failure = ExceptionUtils.throwableOfType(e, AgentDocumentContentException.class);
+        if (failure instanceof AgentDocumentUnavailableException unavailable
+            && !unavailableHandled) {
+          unavailableHandled = true;
+          callConversation =
+              markUnavailableDocuments(callConversation, snapshot, unavailable.documentId());
+        } else if (failure instanceof AgentDocumentUnreadableException
+            && unreadable.add(failure.documentId())) {
+          LOGGER.warn(
+              "The model provider cannot read the content of the document {}, sending a note in its place",
+              failure.documentId().value());
+        } else {
+          throw e;
+        }
+      }
     }
 
     final var assistantMessage =

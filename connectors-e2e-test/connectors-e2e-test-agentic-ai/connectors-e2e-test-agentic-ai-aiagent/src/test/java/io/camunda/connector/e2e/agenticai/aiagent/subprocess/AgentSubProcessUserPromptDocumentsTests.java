@@ -47,6 +47,9 @@ import org.junit.jupiter.params.provider.EnumSource;
 @SlowTest
 public class AgentSubProcessUserPromptDocumentsTests extends BaseAgentSubProcessTest {
 
+  private static final String UNREADABLE_SENTENCE =
+      "The model provider cannot read the content of this document (content type application/zip).";
+
   @Test
   void handlesMultipleDocuments() throws Exception {
     final var initialUserPrompt = "Summarize the following documents";
@@ -261,17 +264,64 @@ public class AgentSubProcessUserPromptDocumentsTests extends BaseAgentSubProcess
   }
 
   /**
-   * Without a user prompt delivery the content of every prompt document goes out with the prompt,
-   * so a document of a type the model provider cannot read fails the model call and raises an
-   * incident.
+   * Without a user prompt delivery the content of every prompt document goes out with the prompt.
+   * The model provider cannot read a document of the type {@code application/zip}: the agent sends
+   * the handle of the document and a note in place of its content, and continues. The note is not
+   * stored, so the document is not marked unavailable.
    */
   @Test
-  void raisesIncidentWhenDocumentTypeIsNotSupportedWithoutADelivery() throws Exception {
+  void continuesWithANoteWhenTheModelProviderCannotReadTheDocumentType() throws Exception {
+    final var initialUserPrompt = "Summarize the following document";
+    final var responseText = "I cannot read the document.";
+
+    OpenAiCompletionsChatModelStubs.stubConversation(Turn.text(responseText, 10, 20));
+    enqueueUserFeedback(userSatisfiedFeedback());
+
     final var zeebeTest =
-        awaitActiveIncidents(
+        awaitProcessCompletion(
             createProcessInstance(
                 elementTemplate ->
                     elementTemplate.withoutProperty("data.documents.userPromptDelivery"),
+                Map.of(
+                    "userPrompt",
+                    initialUserPrompt,
+                    "downloadUrls",
+                    List.of(wireMock.getHttpBaseUrl() + "/unsupported.zip"))));
+
+    final var recorded = OpenAiCompletionsRecordedConversation.recorded();
+    assertNoDocumentInternalsInLlmRequests(recorded.providerNeutralRequests());
+    assertThat(recorded.modelCallCount()).isEqualTo(1);
+    final var parts = recorded.lastRequest().messages().get(1).contentParts();
+    assertThat(parts).as("prompt text + handle + note").hasSize(3);
+    assertThat(parts.get(0).path("text").asText()).isEqualTo(initialUserPrompt);
+    assertDocumentHandlePart(parts.get(1), "unsupported.zip");
+    assertThat(parts.get(2).path("type").asText()).isEqualTo("text");
+    assertThat(parts.get(2).path("text").asText()).isEqualTo(UNREADABLE_SENTENCE);
+
+    assertAgentResponse(
+        zeebeTest,
+        agentResponse ->
+            AgentSubProcessResponseAssert.assertThat(agentResponse)
+                .isReady()
+                .hasResponseText(responseText)
+                .hasOnlyAgentDocumentSatisfying(document ->
+                    assertThat(document.unavailable())
+                        .as("the agent document in agent.context is not marked")
+                        .isFalse()));
+  }
+
+  /**
+   * Without document references the agent does not track its documents and the model gets the
+   * content of every document. A document of a type that the model provider cannot read fails the
+   * model call and raises an incident.
+   */
+  @Test
+  void raisesIncidentWhenTheModelProviderCannotReadTheDocumentTypeWithoutDocumentReferences()
+      throws Exception {
+    final var zeebeTest =
+        awaitActiveIncidents(
+            createProcessInstance(
+                DocumentSetup.REFERENCES_OFF,
                 Map.of(
                     "userPrompt",
                     "Summarize the following document",

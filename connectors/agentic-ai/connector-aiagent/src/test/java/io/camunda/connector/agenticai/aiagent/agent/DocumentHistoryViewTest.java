@@ -47,6 +47,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -272,7 +273,8 @@ class DocumentHistoryViewTest {
             .forModel(
                 new ConversationSnapshot(turn.messages(), List.of()),
                 turn.registered(),
-                TestDocuments.documentFactory())
+                TestDocuments.documentFactory(),
+                Set.of())
             .messages();
     final var view =
         handling.historyView(turn.messages(), turn.registered(), TestDocuments.documentFactory());

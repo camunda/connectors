@@ -298,8 +298,8 @@ bean, inject the `AgentTaskExecutionContextFactory` or `AgentSubProcessExecution
 ### Conversation window
 
 `AgentConversation.window(int size)` keeps its signature. The request handler hands the snapshot to
-`DocumentHandling.forModel(snapshot, agentContext, documentFactory)` before it calls the model, with the document factory
-of the job.
+`DocumentHandling.forModel(snapshot, agentContext, documentFactory, unreadable)` before it calls the model, with the document factory
+of the job and the documents that the model provider cannot read in this model call.
 `AgentConversation.nextRuntimeToolRound` takes the `AgentContext` the next round continues with as a second parameter.
 
 ### Tool call error flag

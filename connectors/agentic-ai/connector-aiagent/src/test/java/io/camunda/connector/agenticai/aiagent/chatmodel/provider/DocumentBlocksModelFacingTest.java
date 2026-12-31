@@ -56,6 +56,7 @@ import io.camunda.connector.runtime.core.document.store.InMemoryDocumentStore;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class DocumentBlocksModelFacingTest {
@@ -136,7 +137,8 @@ class DocumentBlocksModelFacingTest {
         .forModel(
             conversation.window(100),
             conversation.persistedContext(),
-            TestDocuments.documentFactory())
+            TestDocuments.documentFactory(),
+            Set.of())
         .messages();
   }
 

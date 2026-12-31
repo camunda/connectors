@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -58,9 +59,15 @@ import java.util.UUID;
  * blocks of the other documents read their content in a way that throws an {@link
  * AgentDocumentUnavailableException} when the store answers 404.
  *
- * <p>The expansion of a message depends only on the message and the agent documents, never on time,
- * call order or later messages, so it is stable across requests (prompt caching). Nothing that is
- * stored is changed.
+ * <p>The content of a document that the model provider cannot read in this model call ({@code
+ * unreadable}) is the sentence {@value #UNREADABLE_CONTENT_TEXT} after its handle, in the same
+ * places; such a document is never read either. The content of a document that is both marked
+ * unavailable and unreadable is the unavailable sentence.
+ *
+ * <p>The expansion of a message depends only on the message, the agent documents and the documents
+ * that the model provider cannot read in this model call, never on time, call order or later
+ * messages. It is stable across requests (prompt caching) as long as that set of documents is the
+ * same. Nothing that is stored is changed.
  */
 public class DocumentExpander {
 
@@ -71,6 +78,13 @@ public class DocumentExpander {
   /** The text that takes the place of the content of a document that is marked unavailable. */
   static final String UNAVAILABLE_CONTENT_TEXT =
       "The content of this document is no longer available.";
+
+  /**
+   * The text that takes the place of the content of a document that the model provider cannot read,
+   * with the content type of the handle or "no content type".
+   */
+  static final String UNREADABLE_CONTENT_TEXT =
+      "The model provider cannot read the content of this document (%s).";
 
   private final DocumentMarkerCodec documentMarkerCodec;
 
@@ -85,11 +99,16 @@ public class DocumentExpander {
    *
    * @param documentFactory the document factory of the job, which restores the documents in the
    *     document store of the physical tenant of the job
+   * @param unreadable the documents whose content the model provider cannot read in this model
+   *     call, which get a note in place of their content
    */
   public ConversationSnapshot expand(
-      ConversationSnapshot window, AgentContext agentContext, DocumentFactory documentFactory) {
+      ConversationSnapshot window,
+      AgentContext agentContext,
+      DocumentFactory documentFactory,
+      Set<AgentDocumentId> unreadable) {
     return window.withMessages(
-        expandMessages(window.messages(), agentContext.documents(), documentFactory));
+        expandMessages(window.messages(), agentContext.documents(), documentFactory, unreadable));
   }
 
   /**
@@ -114,25 +133,32 @@ public class DocumentExpander {
   }
 
   List<Message> expandMessages(
-      List<Message> messages, AgentDocuments documents, DocumentFactory documentFactory) {
+      List<Message> messages,
+      AgentDocuments documents,
+      DocumentFactory documentFactory,
+      Set<AgentDocumentId> unreadable) {
     final var restorer = new DocumentRestorer(documentFactory);
     return withDerivedMessages(messages).stream()
-        .map(message -> expandMessage(message, documents, restorer))
+        .map(message -> expandMessage(message, documents, restorer, unreadable))
         .toList();
   }
 
   private Message expandMessage(
-      Message message, AgentDocuments documents, DocumentRestorer restorer) {
+      Message message,
+      AgentDocuments documents,
+      DocumentRestorer restorer,
+      Set<AgentDocumentId> unreadable) {
     return switch (message) {
       case UserMessage userMessage ->
           userMessage.withContent(
-              expandContent(userMessage, userMessage.content(), documents, restorer));
+              expandContent(userMessage, userMessage.content(), documents, restorer, unreadable));
       case ToolCallResultMessage resultMessage ->
           resultMessage.withResults(
               resultMessage.results().stream()
                   .map(result ->
                       result.withContent(
-                          expandContent(resultMessage, result.content(), documents, restorer)))
+                          expandContent(
+                              resultMessage, result.content(), documents, restorer, unreadable)))
                   .toList());
       default -> message;
     };
@@ -147,7 +173,8 @@ public class DocumentExpander {
       Message message,
       List<Content> contents,
       AgentDocuments documents,
-      DocumentRestorer restorer) {
+      DocumentRestorer restorer,
+      Set<AgentDocumentId> unreadable) {
     final var expanded = new ArrayList<Content>(contents.size());
     for (final var content : contents) {
       switch (content) {
@@ -161,7 +188,8 @@ public class DocumentExpander {
                           objectContent.metadata()))
                   .orElseGet(() -> new ObjectContent(rendered.tree(), objectContent.metadata())));
           contentNextToHandle(message, rendered.markers()).stream()
-              .map(id -> documents.find(id).map(document -> contentOf(document, restorer)))
+              .map(id ->
+                  documents.find(id).map(document -> contentOf(document, restorer, unreadable)))
               .flatMap(Optional::stream)
               .forEach(expanded::add);
         }
@@ -175,13 +203,24 @@ public class DocumentExpander {
   }
 
   /**
-   * The content block of a document for the model: its content, or the fixed sentence for a
-   * document that is marked unavailable, which is never read.
+   * The content block of a document for the model: its content, or a fixed sentence for a document
+   * that is marked unavailable or that the model provider cannot read in this model call, which is
+   * never read. Unavailable wins.
    */
-  private static Content contentOf(AgentDocument document, DocumentRestorer restorer) {
-    return document.unavailable()
-        ? textContent(UNAVAILABLE_CONTENT_TEXT)
-        : DocumentContent.documentContent(restorer.restoreForModel(document));
+  private static Content contentOf(
+      AgentDocument document, DocumentRestorer restorer, Set<AgentDocumentId> unreadable) {
+    if (document.unavailable()) {
+      return textContent(UNAVAILABLE_CONTENT_TEXT);
+    }
+    if (unreadable.contains(document.id())) {
+      return textContent(unreadableContentText(AgentDocumentHandle.of(document)));
+    }
+    return DocumentContent.documentContent(restorer.restoreForModel(document));
+  }
+
+  private static String unreadableContentText(AgentDocumentHandle handle) {
+    return UNREADABLE_CONTENT_TEXT.formatted(
+        handle.contentType() == null ? "no content type" : "content type " + handle.contentType());
   }
 
   /**

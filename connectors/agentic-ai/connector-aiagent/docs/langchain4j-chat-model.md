@@ -61,7 +61,8 @@ Key converters:
   `ProviderContent` with an UnsupportedOperationException.
 - `DocumentToContentConverter`: dispatches on the MIME type. Text types (`text/*`, XML, JSON, YAML) become
   `TextContent`, `application/pdf` becomes LangChain4j PDF content, and JPEG, PNG, GIF and WebP images become
-  LangChain4j image content. Other types throw `DocumentConversionException`.
+  LangChain4j image content. Other types, and an unset content type, throw `DocumentConversionException` with an
+  `AgentDocumentUnreadableException` as its cause (see [ADR 031](../../docs/adr/031-unreadable-documents.md)).
 - `ToolSpecificationConverter`: converts the input schema of a tool with `JsonSchemaConverter`. It throws
   `ToolSpecificationConverterImpl.ParseSchemaException` when the schema cannot be parsed or is not an
   object.

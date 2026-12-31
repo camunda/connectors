@@ -29,6 +29,7 @@ import io.camunda.connector.api.error.ConnectorException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class DocumentHandlingResolverTest {
@@ -115,7 +116,7 @@ class DocumentHandlingResolverTest {
     assertThat(
             TestDocuments.documentHandlingResolver()
                 .resolve(UNTRACKED)
-                .forModel(window, UNTRACKED, TestDocuments.documentFactory()))
+                .forModel(window, UNTRACKED, TestDocuments.documentFactory(), Set.of()))
         .isSameAs(window);
   }
 

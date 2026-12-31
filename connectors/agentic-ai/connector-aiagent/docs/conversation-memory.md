@@ -20,9 +20,9 @@ invocation and transformed through copy-on-write methods.
 - `withStoredConversation(ref)`: updates the base context's persistence cursor after storing.
 - `window(int size)`: applies `MessageWindowFilter.apply(allMessages(), size)` and returns a read-only
   `ConversationSnapshot` whose tool definitions are those of `AgentConfiguration.toolDefinitions()`. The request handler
-  hands the snapshot to `DocumentHandling.forModel(snapshot, agentContext, documentFactory)` of the document handling of
+  hands the snapshot to `DocumentHandling.forModel(snapshot, agentContext, documentFactory, unreadable)` of the document handling of
   the job before the model is called; for an agent instance with the `documents` feature it calls
-  `DocumentExpander.expand(snapshot, agentContext, documentFactory)`. The
+  `DocumentExpander.expand(snapshot, agentContext, documentFactory, unreadable)`. The
   document factory is the one of the job
   (`AgentExecutionContext.documentFactory()`): it restores the documents from the document store of the physical tenant
   of the job.
@@ -78,12 +78,13 @@ have no document specific code. A literal becomes the object it wraps. The conte
 the agent document follows the handle; for a tool result it goes into one derived user message after the tool result
 message, which the expansion adds and never stores (`DocumentExpander.withDerivedMessages`). A marker whose document
 the agent does not know becomes its handle text (the id only), and the expansion never fails the request. The
-expansion of a message depends only on the message and the agent documents, so the request bytes are
-stable across requests (prompt caching). For an agent instance
+expansion of a message depends only on the message, the agent documents and the documents that the model provider cannot read in
+this model call, so the request bytes are stable across requests (prompt caching) as long as that set is the same. For an agent instance
 that does not track its documents the expander is not called: its document handling (`UntrackedDocumentHandling`) hands the snapshot to the model as it is, the messages are left as they
 are and a `Document` in a tool result is serialized as its Camunda reference JSON. No provider receives a document inside a
 tool result, so the content of a document reaches the model only in a user message. The content of a document stays in every request until
-the message that holds its marker leaves the window, or until its agent document is marked unavailable; there is no other removal.
+the message that holds its marker leaves the window, or until its agent document is marked unavailable; there is no other removal, except that a document that the model provider cannot
+read has the note in place of its content in that model call only.
 
 A marked agent document (`AgentDocument.unavailable`) renders as its handle followed by the text
 `The content of this document is no longer available.`, in a user message and in the derived message after the tool results,
@@ -92,9 +93,20 @@ and the expansion never restores or reads it. A document is marked in the model 
 `DocumentRestorer.restoreForModel` makes the document throw when its content read answers 404, also inside the exception of a provider, the
 handler opens the content of the other documents of the snapshot whose content is sent (`UnavailableDocumentProbe.find`) and marks each document that
 answers 404 with `AgentConversation.withDocuments`, which keeps the turns, the system message and the iteration key of the conversation. It expands the
-window again with `DocumentHandling.forModel` and calls the model once more, with no second retry. The turn start, the metrics and the admission of
+window again with `DocumentHandling.forModel` and calls the model once more; a missing document of that call fails the job. The turn start, the metrics and the admission of
 the tool calls are not repeated, and the later rounds of the job and the job completion carry the mark in the agent context. An agent
 instance without the `documents` feature never marks a document (see [ADR 029](../../docs/adr/029-unavailable-documents.md)).
+
+A document whose content type the converter of the model provider cannot convert renders the same way with the text
+`The model provider cannot read the content of this document (content type <type>).`, or `(no content type)` when the
+agent document has none; the type is the one of the handle. The converter throws its own exception with an
+`AgentDocumentUnreadableException` as its cause. When a model call fails with it, also inside the exception of a provider,
+`BaseAgentRequestHandler` adds the document to the set `unreadable` of this model call, expands the window again with
+`DocumentHandling.forModel` and calls the model again, once for each such document. Nothing is marked or stored: the set
+ends with the model call, and the next model call decides again; each note logs a warning that names the agent document.
+A document that is unavailable and unreadable renders the
+unavailable text. A failure for a document that the model call has handled already, and any other failure, fails the job.
+An agent instance without the `documents` feature never sends the note (see [ADR 031](../../docs/adr/031-unreadable-documents.md)).
 
 The window never announces a document whose message it hides. The agent documents still resolve the handle of such a document,
 so a handle that is still in the model's context, in its own text for example, can be passed to a tool or loaded again.

@@ -62,6 +62,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.json.JSONException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1018,7 +1019,8 @@ class AwsAgentCoreConversationStoreTest {
             .forModel(
                 conversation.window(20),
                 conversation.persistedContext(),
-                TestDocuments.documentFactory())
+                TestDocuments.documentFactory(),
+                Set.of())
             .messages();
 
     assertThat(windowed.get(0))

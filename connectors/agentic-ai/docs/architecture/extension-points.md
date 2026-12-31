@@ -260,6 +260,19 @@ error of the read, and a failure of the second call, fails the job as before. An
 feature has no agent documents to hold the mark, so its expired documents keep failing the job
 ([ADR 029](../adr/029-unavailable-documents.md)).
 
+**A document whose content type the model provider cannot read.** The converter of a built-in provider, and the default
+`DocumentToContentConverter` of the LangChain4j bridge, cannot convert a document whose content type is not one it converts or
+is unset. It throws its usual exception (error code `FAILED_MODEL_CALL` where it has one) with an
+`AgentDocumentUnreadableException` for the document as its cause. The model call catches it, also when the provider wrapped it,
+adds the document to the documents that the provider cannot read in this model call, expands the window again and calls the model
+again. The expansion renders the content of such a document as the sentence `The model provider cannot read the content of this document (content type <type>).`
+after its handle, or `(no content type)` when it has none, in a user message and in the derived message after the tool results. Nothing is
+marked or stored, so every model call decides again, and a failure for a document that the call has handled already fails the job. A document that the
+converter accepts and the API of the provider rejects (its size, its pages, a model without image or PDF input, a broken file) still fails the job, as
+does an agent instance without the `documents` feature, an unparseable content type in the LangChain4j bridge, a custom `DocumentToContentConverter` bean
+that does not attach the exception, and a custom chat model provider that does not keep it as the cause
+([ADR 031](../adr/031-unreadable-documents.md)).
+
 **Only Camunda documents.** An instance with the `documents` feature accepts only Camunda documents
 (`AgentDocument.isSupported`). A document with an external reference (a URL) or an inline reference (the content is in the
 reference) fails the job with the error code `UNSUPPORTED_DOCUMENT_REFERENCE` ([Error Codes](../../connector-aiagent/docs/error-codes.md)) wherever it enters the conversation: in
