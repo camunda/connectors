@@ -25,6 +25,7 @@ import io.camunda.connector.generator.java.annotation.BpmnType;
 import io.camunda.connector.generator.java.annotation.ElementTemplate;
 import io.camunda.connector.generator.java.util.TemplateGenerationContext.Inbound;
 import io.camunda.connector.generator.java.util.TemplateGenerationContext.Outbound;
+import io.camunda.connector.generator.java.util.TemplateGenerationContext.UserTask;
 import java.util.Set;
 
 public class TemplateGenerationContextUtil {
@@ -76,9 +77,26 @@ public class TemplateGenerationContextUtil {
 
     if (outboundAnnotation != null) {
       return createOutboundContext(connectorDefinition, configuration, outboundAnnotation);
-    } else {
+    }
+    if (inboundAnnotation != null) {
       return createInboundContext(connectorDefinition, configuration, inboundAnnotation);
     }
+
+    var template = getRequiredAnnotation(connectorDefinition, ElementTemplate.class);
+    var mergedConfig = ConfigurationUtil.fromAnnotation(template, configuration);
+    var elementTypes = mergedConfig.elementTypes();
+    if (elementTypes.stream().noneMatch(t -> t.elementType() == BpmnType.USER_TASK)) {
+      throw new IllegalArgumentException(
+          "Standalone template definitions must target bpmn:UserTask");
+    }
+    if (mergedConfig.connectorMode() == GeneratorConfiguration.ConnectorMode.HYBRID) {
+      throw new IllegalArgumentException("Hybrid mode is not supported for UserTask templates");
+    }
+    if (elementTypes.stream().anyMatch(t -> t.elementType() != BpmnType.USER_TASK)) {
+      throw new IllegalArgumentException(
+          "Standalone UserTask templates cannot target other BPMN element types");
+    }
+    return new UserTask(elementTypes);
   }
 
   private static Outbound createOutboundContext(

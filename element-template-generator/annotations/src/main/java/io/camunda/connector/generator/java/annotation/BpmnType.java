@@ -19,6 +19,7 @@ package io.camunda.connector.generator.java.annotation;
 public enum BpmnType {
   TASK("bpmn:Task", false, "Task"),
   SERVICE_TASK("bpmn:ServiceTask", false, "ServiceTask"),
+  USER_TASK("bpmn:UserTask", false, "UserTask"),
   RECEIVE_TASK("bpmn:ReceiveTask", true, "ReceiveTask"),
   SCRIPT_TASK("bpmn:ScriptTask", false, "ScriptTask"),
   SEND_TASK("bpmn:SendTask", false, "SendTask"),

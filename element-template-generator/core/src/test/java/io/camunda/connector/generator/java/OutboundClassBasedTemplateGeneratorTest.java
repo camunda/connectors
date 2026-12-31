@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.camunda.connector.api.annotation.Header;
 import io.camunda.connector.api.annotation.Operation;
 import io.camunda.connector.api.annotation.OutboundConnector;
 import io.camunda.connector.api.annotation.Variable;
@@ -2685,5 +2686,55 @@ public class OutboundClassBasedTemplateGeneratorTest extends BaseTest {
       assertThat(discriminator.getDescription())
           .isEqualTo("Choose the mechanism this operation provides.");
     }
+  }
+
+  record HeaderInputs(
+      String title,
+      @TemplateProperty(
+              binding =
+                  @TemplateProperty.PropertyBinding(
+                      type = TemplateProperty.BindingType.ZEEBE_TASK_HEADER,
+                      key = "task-tag"))
+          String tag) {}
+
+  @OutboundConnector(name = "Headers", type = "test:headers")
+  @ElementTemplate(id = "headers", name = "Headers")
+  static class HeaderOperationConnector implements OutboundConnectorProvider {
+    @Operation(id = "op", name = "Op")
+    public Object run(@Variable(name = "input") HeaderInputs inputs) {
+      return null;
+    }
+  }
+
+  @Test
+  void rejectsTaskHeaderBindingInsideOperationVariable() {
+    assertThatThrownBy(() -> generator.generate(HeaderOperationConnector.class))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("ZEEBE_TASK_HEADER")
+        .hasMessageContaining("Outbound");
+  }
+
+  @OutboundConnector(name = "Explicit header", type = "test:explicit")
+  @ElementTemplate(id = "explicit", name = "Explicit header")
+  static class ExplicitHeaderConnector implements OutboundConnectorProvider {
+    @Operation(id = "op", name = "Op")
+    public Object run(
+        @Header("original")
+            @TemplateProperty(
+                binding =
+                    @TemplateProperty.PropertyBinding(
+                        type = TemplateProperty.BindingType.ZEEBE_TASK_HEADER,
+                        key = "original"))
+            String value) {
+      return null;
+    }
+  }
+
+  @Test
+  void rejectsExplicitBindingEvenWhenItMatchesOperationHeader() {
+    assertThatThrownBy(() -> generator.generate(ExplicitHeaderConnector.class))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("ZEEBE_TASK_HEADER")
+        .hasMessageContaining("Outbound");
   }
 }

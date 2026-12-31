@@ -16,7 +16,7 @@
  */
 package io.camunda.connector.generator.java.processor;
 
-import static io.camunda.connector.generator.java.util.TemplatePropertiesUtil.isOutbound;
+import static io.camunda.connector.generator.java.util.TemplatePropertiesUtil.usesInputMappings;
 
 import io.camunda.connector.generator.dsl.*;
 import io.camunda.connector.generator.dsl.PropertyConstraints;
@@ -189,7 +189,7 @@ public class TemplatePropertyAnnotationProcessor implements AnnotationProcessor 
       builder.language(language);
     }
     if (!annotation.defaultValue().isBlank()) {
-      builder.value(getValue(annotation, type, isOutbound(context)));
+      builder.value(getValue(annotation, type, usesInputMappings(context)));
     }
     if (!annotation.group().isBlank()) {
       builder.group(annotation.group());
@@ -201,13 +201,14 @@ public class TemplatePropertyAnnotationProcessor implements AnnotationProcessor 
     }
   }
 
-  public static Object getValue(TemplateProperty annotation, Class<?> type, boolean isOutbound) {
+  public static Object getValue(
+      TemplateProperty annotation, Class<?> type, boolean usesInputMappings) {
     var defaultValue = annotation.defaultValue();
     return switch (annotation.defaultValueType()) {
       case Boolean -> Boolean.parseBoolean(defaultValue);
       case String -> defaultValue;
       case Number -> {
-        if (isOutbound) {
+        if (usesInputMappings) {
           yield parseNumber(defaultValue, type);
         } else {
           yield defaultValue;

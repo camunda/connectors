@@ -22,6 +22,7 @@ import java.util.Set;
 
 public sealed interface TemplateGenerationContext {
 
+  /** The runtime connector type, or null for a standalone template. */
   String connectorType();
 
   Set<GeneratorConfiguration.ConnectorElementType> elementTypes();
@@ -31,4 +32,11 @@ public sealed interface TemplateGenerationContext {
 
   record Outbound(String connectorType, Set<ConnectorElementType> elementTypes)
       implements TemplateGenerationContext {}
+
+  record UserTask(Set<ConnectorElementType> elementTypes) implements TemplateGenerationContext {
+    @Override
+    public String connectorType() {
+      return null;
+    }
+  }
 }

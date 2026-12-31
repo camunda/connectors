@@ -17,6 +17,7 @@
 package io.camunda.connector.generator.dsl;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.Set;
 
 public sealed interface PropertyBinding {
 
@@ -52,6 +53,30 @@ public sealed interface PropertyBinding {
     @Override
     public String type() {
       return "zeebe:taskHeader";
+    }
+  }
+
+  record ZeebeUserTask() implements PropertyBinding {
+
+    @Override
+    public String type() {
+      return "zeebe:userTask";
+    }
+  }
+
+  record ZeebeTaskListener(String eventType) implements PropertyBinding {
+
+    public ZeebeTaskListener {
+      if (eventType == null
+          || !Set.of("creating", "assigning", "updating", "completing", "canceling")
+              .contains(eventType)) {
+        throw new IllegalArgumentException("Unsupported task listener eventType: " + eventType);
+      }
+    }
+
+    @Override
+    public String type() {
+      return "zeebe:taskListener";
     }
   }
 

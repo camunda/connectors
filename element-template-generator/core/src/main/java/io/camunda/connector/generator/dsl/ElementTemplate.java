@@ -36,6 +36,7 @@ import java.util.Set;
   "keywords",
   "documentationRef",
   "version",
+  "entriesVisible",
   "category",
   "appliesTo",
   "elementType",
@@ -52,6 +53,7 @@ public record ElementTemplate(
     String id,
     String name,
     long version,
+    Boolean entriesVisible,
     ElementTemplateCategory category,
     String documentationRef,
     Engines engines,
@@ -70,6 +72,84 @@ public record ElementTemplate(
   static final String SCHEMA_FIELD_NAME = "$schema";
   static final String SCHEMA_URL =
       "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json";
+
+  /** Compatibility constructor for templates predating updatePaths. */
+  public ElementTemplate(
+      String id,
+      String name,
+      long version,
+      ElementTemplateCategory category,
+      String documentationRef,
+      Engines engines,
+      String description,
+      String[] keywords,
+      Set<String> appliesTo,
+      ElementTypeWrapper elementType,
+      List<PropertyGroup> groups,
+      List<Property> properties,
+      ElementTemplateIcon icon,
+      List<Step> steps,
+      List<Preset> presets,
+      List<ConfigurationTemplate> configurationTemplates) {
+    this(
+        id,
+        name,
+        version,
+        category,
+        documentationRef,
+        engines,
+        description,
+        keywords,
+        appliesTo,
+        elementType,
+        groups,
+        properties,
+        icon,
+        steps,
+        presets,
+        configurationTemplates,
+        List.of());
+  }
+
+  /** Compatibility constructor for templates that do not specify entriesVisible. */
+  public ElementTemplate(
+      String id,
+      String name,
+      long version,
+      ElementTemplateCategory category,
+      String documentationRef,
+      Engines engines,
+      String description,
+      String[] keywords,
+      Set<String> appliesTo,
+      ElementTypeWrapper elementType,
+      List<PropertyGroup> groups,
+      List<Property> properties,
+      ElementTemplateIcon icon,
+      List<Step> steps,
+      List<Preset> presets,
+      List<ConfigurationTemplate> configurationTemplates,
+      List<UpdatePath> updatePaths) {
+    this(
+        id,
+        name,
+        version,
+        null,
+        category,
+        documentationRef,
+        engines,
+        description,
+        keywords,
+        appliesTo,
+        elementType,
+        groups,
+        properties,
+        icon,
+        steps,
+        presets,
+        configurationTemplates,
+        updatePaths);
+  }
 
   public ElementTemplate {
     List<String> errors = new ArrayList<>();
@@ -101,6 +181,18 @@ public record ElementTemplate(
     if (properties == null) {
       errors.add("properties is required");
     } else {
+      boolean userTask =
+          elementType != null && BpmnType.USER_TASK.getName().equals(elementType.value);
+      validateUserTaskBindings(userTask, properties, errors);
+      if (userTask) {
+        properties =
+            properties.stream()
+                .map(p ->
+                    p instanceof HiddenProperty && p.getFeel() != null
+                        ? p.toBuilder().feel(null).build()
+                        : p)
+                .toList();
+      }
       Set<String> propIdOccurrences = new HashSet<>();
       for (var property : properties) {
         if (property.id == null) {
@@ -125,6 +217,47 @@ public record ElementTemplate(
       configurationTemplates = List.of();
     }
     updatePaths = updatePaths == null ? List.of() : List.copyOf(updatePaths);
+  }
+
+  private static void validateUserTaskBindings(
+      boolean userTask, List<Property> properties, List<String> errors) {
+    int markerCount = 0;
+    boolean hasListeners = false;
+    for (var property : properties) {
+      var binding = property.getBinding();
+      if (binding instanceof PropertyBinding.ZeebeUserTask) {
+        markerCount++;
+      } else if (binding instanceof PropertyBinding.ZeebeTaskListener) {
+        hasListeners = true;
+        var generated = property.getGeneratedValue();
+        if (generated != null && !"uuid".equals(generated.type())) {
+          errors.add("zeebe:taskListener generatedValue type must be uuid");
+        } else if (generated == null
+            && (!(property.getValue() instanceof String jobType) || jobType.isBlank())) {
+          errors.add("zeebe:taskListener requires a job type or generatedValue");
+        }
+      } else {
+        if (userTask && binding instanceof PropertyBinding.ZeebeTaskDefinition) {
+          errors.add("UserTask templates cannot use zeebe:taskDefinition bindings");
+        }
+        continue;
+      }
+      if (!(property instanceof HiddenProperty)) {
+        errors.add(binding.type() + " requires a Hidden property");
+      }
+      if (Boolean.TRUE.equals(property.isOptional())) {
+        errors.add(binding.type() + " does not support optional=true");
+      }
+    }
+    if (!userTask && (markerCount > 0 || hasListeners)) {
+      errors.add("UserTask markers and task listeners require bpmn:UserTask");
+    }
+    if (markerCount > 1) {
+      errors.add("Only one zeebe:userTask marker is allowed");
+    }
+    if (hasListeners && markerCount == 0) {
+      errors.add("Task listeners require an explicit zeebe:userTask marker");
+    }
   }
 
   /**
@@ -159,6 +292,11 @@ public record ElementTemplate(
       }
       previous = beforeVersion;
     }
+  }
+
+  @JsonIgnore
+  public boolean isUserTask() {
+    return elementType != null && BpmnType.USER_TASK.getName().equals(elementType.value);
   }
 
   public static ElementTemplateBuilder builderForOutbound() {

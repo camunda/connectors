@@ -45,8 +45,8 @@ public @interface TemplateProperty {
   /** Custom label of the property */
   String label() default "";
 
-  /** Custom binding name of the property */
-  PropertyBinding binding() default @PropertyBinding(name = "");
+  /** Selects the Zeebe binding and its parameters. Defaults to the context-specific binding. */
+  PropertyBinding binding() default @PropertyBinding;
 
   /** Description of the property */
   String description() default "";
@@ -70,15 +70,19 @@ public @interface TemplateProperty {
   DropdownPropertyChoice[] choices() default {};
 
   /**
-   * Defines the support for FEEL expressions in the property. By default, for inbound connectors,
-   * FEEL is disabled; for outbound connectors, FEEL is optional.
+   * For string and text fields, FEEL defaults to optional on outbound Connectors and User Tasks and
+   * disabled on inbound Connectors. Number and Boolean properties default to static FEEL. Hidden
+   * User Task properties omit FEEL metadata.
    */
   FeelMode feel() default FeelMode.system_default;
 
   /** Default value for the property */
   String defaultValue() default "";
 
-  /** Resulting JSON type for the default value */
+  /**
+   * JSON type of the default value. Numeric defaults for outbound Connectors and User Tasks require
+   * a numeric Java type with a String constructor, such as Integer.
+   */
   DefaultValueType defaultValueType() default DefaultValueType.String;
 
   String exampleValue() default "";
@@ -164,8 +168,40 @@ public @interface TemplateProperty {
     Number
   }
 
+  /** Zeebe bindings supported by annotated properties. */
+  enum BindingType {
+    /** Input mapping for User Tasks and outbound Connectors, property for inbound Connectors. */
+    DEFAULT,
+    /** Task header. Requires an explicit, non-blank {@link PropertyBinding#key()}. */
+    ZEEBE_TASK_HEADER,
+    /** Hidden marker for a Camunda-managed User Task. Cannot be optional. */
+    ZEEBE_USER_TASK,
+    /**
+     * Hidden User Task listener. Cannot be optional. Supply the job type via {@link
+     * TemplateProperty#defaultValue()}.
+     */
+    ZEEBE_TASK_LISTENER
+  }
+
+  /** Configures the binding of one template property. */
   @interface PropertyBinding {
-    String name();
+    /** Defaults to the binding selected by the generation context. */
+    BindingType type() default BindingType.DEFAULT;
+
+    /** Overrides the binding name derived from the field. Blank uses the field name. */
+    String name() default "";
+
+    /**
+     * Required for {@link BindingType#ZEEBE_TASK_HEADER}. The generator uses the non-blank key
+     * unchanged, without adding a nested path.
+     */
+    String key() default "";
+
+    /**
+     * Required for task listeners. Supported events are creating, assigning, updating, completing
+     * and canceling.
+     */
+    String eventType() default "";
   }
 
   enum EqualsBoolean {

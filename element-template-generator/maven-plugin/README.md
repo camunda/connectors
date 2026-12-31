@@ -54,6 +54,22 @@ By default, the generated element template will be placed in `element-templates`
 your project's base directory. You can change the output directory by setting the `outputDirectory`
 configuration parameter.
 
+## Standalone User Tasks
+
+Set `connectorClass` to the fully qualified name of a
+[User Task descriptor](../annotations/README.md#user-task-templates).
+For example, use the following entry inside `<connectors>`:
+
+```xml
+<connector>
+  <connectorClass>org.example.ManagedTask</connectorClass>
+</connector>
+```
+
+The plugin automatically skips Connector SPI registration in `META-INF/services`
+for both User Task implementations. Leave `generateHybridTemplates` at its default
+of `false`. Hybrid generation is unsupported for User Tasks.
+
 ## Accessing classes from other modules
 
 If your Connector definition references classes from other modules, the plugin will not be able
@@ -140,4 +156,5 @@ This can be done like this:
 </configuration>
 ```
 
-Otherwise, the according META-INF file is created.
+By default, the plugin creates the corresponding META-INF file for Connectors.
+It automatically skips SPI registration for [standalone User Tasks](#standalone-user-tasks).

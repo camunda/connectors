@@ -2,7 +2,7 @@
 
 This module (`element-template-generator-annotations`) contains the annotations that drive the
 [element template](https://docs.camunda.io/docs/8.10/components/connectors/custom-built-connectors/connector-templates/)
-generation from Connector Java code. It is the single reference for the annotation DSL.
+generation from Connector Java code and standalone User Task descriptors. It is the single reference for the annotation DSL.
 For the generator itself (invocation, default properties, programmatic DSL), see the
 [core module](../core).
 
@@ -19,7 +19,7 @@ All annotations live in the package `io.camunda.connector.generator.java.annotat
 
 | Annotation / type                                                | Target                            | Purpose                                                                      |
 |------------------------------------------------------------------|-----------------------------------|------------------------------------------------------------------------------|
-| [`@ElementTemplate`](#elementtemplate)                           | Connector class                   | Enables template generation and defines template-level metadata              |
+| [`@ElementTemplate`](#elementtemplate)                           | Connector class or User Task descriptor | Enables template generation and defines template-level metadata              |
 | [`@TemplateProperty`](#templateproperty)                         | Field, parameter, record component | Customizes a single generated property                                      |
 | [`@DropdownItem`](#dropdownitem)                                 | Enum constant                     | Customizes label and order of a dropdown choice                              |
 | [`FeelMode`](#feelmode)                                          | (enum, used by `@TemplateProperty`) | FEEL support of a property                                                 |
@@ -44,9 +44,14 @@ To make use of the Template Generator, your Connector must:
 The points above define the minimum requirements.
 You can customize and extend the functionality by using more annotations (see below).
 
+For a [standalone User Task](#user-task-templates), annotate a plain Java class with
+`@ElementTemplate` and specify `BpmnType.USER_TASK` in `elementTypes`. Declare any input models
+in `inputDataClass`. The descriptor does not need to implement a Connector interface.
+
 ## ElementTemplate
 
 `@ElementTemplate` enables template generation for a Connector. It is placed on the Connector class.
+For a standalone User Task, place it on the descriptor class.
 
 ```java
 @ElementTemplate(
@@ -62,13 +67,14 @@ public class MyConnectorFunction implements OutboundConnectorFunction { }
 
 | Attribute                 | Required | Default                                  | Description                                                                                                                                                                  |
 |---------------------------|----------|------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `id`                      | Yes      | —                                        | Element template ID. Must be unique among the connector templates used in your project.                                                                                      |
+| `id`                      | Yes      | —                                        | Element template ID. Must be unique among the templates used in your project.                                                                                      |
 | `name`                    | Yes      | —                                        | Element template name, displayed in Camunda Modeler.                                                                                                                         |
-| `inputDataClass`          | No       | `{}`                                     | Connector input data class(es). The template is generated from their properties, merged in declaration order. A single class can be given without braces.                    |
+| `inputDataClass`          | No       | `{}`                                     | Template input data classes. The template is generated from their properties, merged in declaration order. A single class can be given without braces.                    |
 | `outputDataClass`         | No       | `Void.class`                             | Connector output data class. Used to look up a [`@DataExample`](#dataexample) for the result expression tooltip.                                                              |
 | `extensionProperties`     | No       | `{}`                                     | `@ExtensionProperty(name, value, condition)` entries added to the template as hidden properties.                                                                             |
 | `configurations`          | No       | `{}`                                     | Classes annotated with `@Configuration` whose templates are embedded in the generated template. All model fields are included, `@TemplateProperty` only customizes them. A non-empty list requires an `engineVersion` with a lower bound of at least 8.10, otherwise generation fails. |
 | `version`                 | No       | `0`                                      | Template version. Increment whenever a non-cosmetic change is shipped (e.g. new properties, a changed icon or changed default bindings) to make use of the Modeler's version upgrade mechanism. Set it explicitly for production templates.                              |
+| `entriesVisible`          | No       | `EntriesVisible.DEFAULT`                 | Controls the visibility of standard properties panel entries. `DEFAULT` omits the root field. `TRUE` and `FALSE` emit the corresponding JSON boolean. |
 | `category`                | No       | `@Category(id = "connectors", name = "Connectors")` | Template category, see [Category](#category).                                                                                                               |
 | `documentationRef`        | No       | `""`                                     | Link to the documentation page. If empty, the Modeler does not display the documentation button.                                                                             |
 | `engineVersion`           | No       | `""`                                     | Semantic version range of the supported engine.                                                                                                                              |
@@ -76,7 +82,7 @@ public class MyConnectorFunction implements OutboundConnectorFunction { }
 | `keywords`                | No       | `{}`                                     | Search keywords, emitted at the root level of the template JSON.                                                                                                             |
 | `propertyGroups`          | No       | `{}`                                     | `@PropertyGroup(id, label, tooltip, openByDefault)` entries defining group labels and order, see [Property groups](#property-groups). `openByDefault` defaults to `true`.   |
 | `icon`                    | No       | `""`                                     | Classpath resource path of an SVG or PNG icon, see [Icons](#icons).                                                                                                          |
-| `elementTypes`            | No       | `{}`                                     | `@ConnectorElementType` entries, see [BpmnType](#bpmntype).                                                                                                                  |
+| `elementTypes`            | For standalone User Tasks | `{}`                                     | `@ConnectorElementType` entries, see [BpmnType](#bpmntype). Standalone descriptors must specify a User Task target.                                                                                                                  |
 | `defaultResultVariable`   | No       | `""`                                     | Default value of the result variable property. If empty, no default is set.                                                                                                  |
 | `defaultResultExpression` | No       | `""`                                     | Default value of the result expression property. If empty, no default is set.                                                                                                |
 | `updatePaths`             | No       | `{}`                                     | The template's changelog, emitted as `updatePaths`, see [Update paths](#update-paths).                                                                                       |
@@ -90,7 +96,7 @@ using the default rules.
 | Java field type                         | Generated template property type |
 |-----------------------------------------|----------------------------------|
 | `String`                                | `String`                         |
-| `short`, `int`, `long`, `float`, `double` and boxed `Number` types | `Number` (outbound connectors), `String` (inbound connectors) |
+| `short`, `int`, `long`, `float`, `double` and boxed `Number` types | `Number` (outbound connectors and User Tasks), `String` (inbound connectors) |
 | `Boolean`                               | `Boolean`                        |
 | Enums                                   | `Dropdown`                       |
 | Collections, Maps, `Object`, `JsonNode` | `String` with `feel: required`   |
@@ -129,7 +135,7 @@ All attributes are optional.
 |--------------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `id`               | `""` (field name)                | Custom property ID. Set it explicitly for properties referenced in conditions.                                                                                                                                               |
 | `label`            | `""` (derived from field name)   | Custom label.                                                                                                                                                                                                                |
-| `binding`          | `@PropertyBinding(name = "")`    | Custom binding name. Defaults to the field name (with the nested path for nested properties).                                                                                                                                |
+| `binding`          | `@PropertyBinding`               | Overrides the binding name or selects a binding type and its parameters. See [Property bindings](#property-bindings). |
 | `description`      | `""`                             | Property description.                                                                                                                                                                                                        |
 | `optional`         | `false`                          | Marks the property as optional.                                                                                                                                                                                              |
 | `type`             | `PropertyType.Unknown` (derived) | Overrides the property type, see [Property types](#property-types). Values: `Boolean`, `Number`, `Dropdown`, `Hidden`, `String`, `Text`, `Configuration`, `Unknown`.                                                          |
@@ -151,7 +157,8 @@ All attributes are optional.
 Notes:
 - For `Number` and `Boolean` properties, `feel = FeelMode.disabled` is rejected, and `system_default` results in `staticFeel`.
 - For `Dropdown` and `Configuration` properties, `feel` is not applied.
-- With `defaultValueType = Number`, for outbound connectors the default is parsed through the `String` constructor of the field's number type, so the field must be a boxed type such as `Integer` or `Long` (primitive fields fail generation); for inbound connectors it stays a string. Primitive `byte` fields are mapped to `String`.
+- With `defaultValueType = Number`, for outbound connectors and User Tasks the default is parsed through the `String` constructor of the field's number type, so the field must be a boxed type such as `Integer` or `Long` (primitive fields fail generation); for inbound connectors it stays a string. Primitive `byte` fields are mapped to `String`.
+- Hidden User Task properties omit `feel`, including execution markers and listeners.
 
 ```java
 @TemplateProperty(
@@ -225,6 +232,23 @@ public enum DocumentLocationType {
 The choice value written to the template stays the enum constant name (`UPLOADED`, `S3`).
 Constants without `@DropdownItem` get a derived label and order `0`.
 
+## Property bindings
+
+`@TemplateProperty(binding = @TemplateProperty.PropertyBinding(...))` selects
+how a property is stored. The `type` attribute accepts these `BindingType` values.
+Binding types other than `DEFAULT` are supported only for standalone User Tasks.
+
+| Type | Meaning |
+| --- | --- |
+| `DEFAULT` | Uses `zeebe:input` for User Tasks and outbound Connectors, or `zeebe:property` for inbound Connectors. |
+| `ZEEBE_TASK_HEADER` | Writes a `zeebe:taskHeader`. Requires an explicit, non-blank `key`. |
+| `ZEEBE_USER_TASK` | Marks a User Task as Camunda-managed. Declare one hidden property without a value. Duplicate markers are rejected. |
+| `ZEEBE_TASK_LISTENER` | Binds a lifecycle listener. Declare a hidden property and set `eventType` on the binding and the worker job type in the property's `defaultValue`. |
+
+- Use `name` to override the binding name. By default (`""`), the generator uses the field name, including the path for nested properties.
+- `key` defaults to `""` for bindings that do not use it. For `ZEEBE_TASK_HEADER`, the generator rejects missing or blank keys. It uses the key exactly as supplied, even for nested properties. Neither the field name nor `name` supplies a fallback.
+- `eventType` defaults to an empty string. A task listener requires `creating`, `assigning`, `updating`, `completing` or `canceling`.
+
 ## FeelMode
 
 `FeelMode` is set through `@TemplateProperty#feel` and defines the
@@ -236,7 +260,7 @@ Constants without `@DropdownItem` get a derived label and order `0`.
 | `required`       | The value is always a FEEL expression.                                                                                              |
 | `staticFeel`     | The field accepts a static value, but is rendered with FEEL-based editing. Default for `Number` and `Boolean` properties.           |
 | `disabled`       | No FEEL support. Not valid for `Number` and `Boolean` properties.                                                                   |
-| `system_default` | Default. The generator picks the mode from the context: `disabled` for inbound connectors, `optional` for outbound connectors.      |
+| `system_default` | For annotated string and text properties, FEEL is optional on outbound Connectors and User Tasks and disabled on inbound Connectors. |
 
 ```java
 @TemplateProperty(feel = FeelMode.required)
@@ -637,7 +661,7 @@ the default `connectors`/`Connectors` category is used.
 | Attribute              | Required | Default      | Description                                                                                                                                                       |
 |------------------------|----------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `elementType`          | Yes      | —            | Type the element is transformed into when the template is applied, e.g. `SERVICE_TASK`.                                                                           |
-| `appliesTo`            | No       | `{}`         | Types the template can be applied to. If empty, the generator implementation picks the default.                                                                   |
+| `appliesTo`            | No       | `{}`         | Types the template can be applied to. If empty, the generator implementation picks the default (`TASK` for standalone User Tasks).                                                                   |
 | `templateNameOverride` | No       | `""`         | Overrides the template name for this element type. Default: the class-level name, suffixed with the element type (e.g. `My Connector (Service Task)`) only if the template declares more than one element type.              |
 | `templateIdOverride`   | No       | `""`         | Overrides the template ID for this element type. Default: the class-level ID, suffixed with the element type (e.g. `my-connector:ServiceTask`) only if the template declares more than one element type.                     |
 
@@ -664,6 +688,7 @@ the `Message type` column shows the enum's own message classification; the gener
 | Value                      | BPMN type                       | Message type |
 |----------------------------|---------------------------------|--------------|
 | `TASK`                     | `bpmn:Task`                     | No           |
+| `USER_TASK`                | `bpmn:UserTask`                 | No           |
 | `SERVICE_TASK`             | `bpmn:ServiceTask`              | No           |
 | `RECEIVE_TASK`             | `bpmn:ReceiveTask`              | Yes          |
 | `SCRIPT_TASK`              | `bpmn:ScriptTask`               | No           |
@@ -675,6 +700,69 @@ the `Message type` column shows the enum's own message classification; the gener
 | `END_EVENT`                | `bpmn:EndEvent`                 | No           |
 | `MESSAGE_END_EVENT`        | `bpmn:EndEvent`                 | Yes          |
 | `BOUNDARY_EVENT`           | `bpmn:BoundaryEvent`            | Yes          |
+
+## User Task templates
+
+A standalone descriptor is a class annotated with `@ElementTemplate`. The two
+descriptors below share their input mappings. The managed descriptor adds its
+execution marker and a listener job type through a second input class.
+
+```java
+import io.camunda.connector.generator.java.annotation.BpmnType;
+import io.camunda.connector.generator.java.annotation.ElementTemplate;
+import io.camunda.connector.generator.java.annotation.TemplateProperty;
+
+@ElementTemplate(
+    id = "example.job-worker-task",
+    name = "Job worker-based User Task",
+    version = 1,
+    entriesVisible = ElementTemplate.EntriesVisible.FALSE,
+    inputDataClass = TaskInputs.class,
+    elementTypes = @ElementTemplate.ConnectorElementType(
+        elementType = BpmnType.USER_TASK))
+class JobWorkerTask {}
+
+@ElementTemplate(
+    id = "example.managed-user-task",
+    name = "Managed User Task",
+    version = 2,
+    entriesVisible = ElementTemplate.EntriesVisible.FALSE,
+    inputDataClass = {TaskInputs.class, ManagedExecution.class},
+    elementTypes = @ElementTemplate.ConnectorElementType(
+        appliesTo = BpmnType.TASK, elementType = BpmnType.USER_TASK))
+class ManagedTask {}
+
+record TaskInputs(
+    String title,
+    @TemplateProperty(binding = @TemplateProperty.PropertyBinding(
+        type = TemplateProperty.BindingType.ZEEBE_TASK_HEADER, key = "task-tag"))
+    String tag) {}
+
+record ManagedExecution(
+    @TemplateProperty(
+        type = TemplateProperty.PropertyType.Hidden,
+        binding = @TemplateProperty.PropertyBinding(
+            type = TemplateProperty.BindingType.ZEEBE_USER_TASK))
+    String execution,
+    @TemplateProperty(
+        type = TemplateProperty.PropertyType.Hidden,
+        defaultValue = "on-create",
+        binding = @TemplateProperty.PropertyBinding(
+            type = TemplateProperty.BindingType.ZEEBE_TASK_LISTENER,
+            eventType = "creating"))
+    String creatingListener) {}
+```
+
+The legacy job worker-based template omits the execution marker and listeners. The engine
+uses the implicit job type `io.camunda.zeebe:userTask`. The Camunda-managed template
+declares one hidden marker and can include any subset of the five lifecycle events.
+Each listener requires a nonblank job type in `defaultValue`. Both the marker and
+the listeners must be `Hidden` and cannot use `optional = true`.
+
+Standalone descriptors must target only `USER_TASK`. Hybrid mode, mixed BPMN targets
+and `zeebe:taskDefinition` bindings are unsupported. Declare each input and header
+explicitly. Connector-specific properties are skipped. See [Java usage](../core/README.md#usage)
+and [Maven configuration](../maven-plugin/README.md#standalone-user-tasks).
 
 ## DataExample
 

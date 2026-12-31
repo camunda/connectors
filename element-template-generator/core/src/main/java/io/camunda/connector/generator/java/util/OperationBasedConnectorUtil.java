@@ -108,6 +108,8 @@ public class OperationBasedConnectorUtil {
                     buildLinkedResourceProperties(parameter.getType(), operation).stream())
                 .toList();
           } else {
+            TemplatePropertiesUtil.validateBinding(
+                parameter.getAnnotation(TemplateProperty.class), context);
             return List.of(buildHeaderProperty(operation, parameter));
           }
         })

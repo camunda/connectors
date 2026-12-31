@@ -41,6 +41,22 @@ public class ElementTypeSupportTest extends BaseTest {
   }
 
   @Test
+  void userTask() {
+    ElementTemplate template =
+        ElementTemplateBuilder.createUserTask()
+            .id("id")
+            .name("name")
+            .userTask()
+            .appliesTo(BpmnType.TASK)
+            .elementType(BpmnType.USER_TASK)
+            .build();
+
+    assertThat(template.appliesTo()).containsExactly(BpmnType.TASK.getName());
+    assertThat(template.elementType().value()).isEqualTo(BpmnType.USER_TASK.getName());
+    assertThat(template.elementType().eventDefinition()).isNull();
+  }
+
+  @Test
   void intermediateThrowEvent() {
     ElementTemplate template =
         ElementTemplateBuilder.createOutbound()
