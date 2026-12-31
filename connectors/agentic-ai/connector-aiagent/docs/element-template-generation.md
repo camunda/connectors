@@ -11,6 +11,30 @@ generated dropdowns. Edit preset defaults in
 [`../bin/transform-ai-agent-provider-steps.groovy`](../bin/transform-ai-agent-provider-steps.groovy), not
 the generated JSON.
 
+## Migration paths
+
+The `@ElementTemplate` annotation owns the same-template `updatePaths`, for example the
+`beforeVersion = 5` note about document references. The annotation cannot declare a migration from
+another template ID.
+[`../bin/inject-update-paths.groovy`](../bin/inject-update-paths.groovy) therefore appends one
+cross-template path to the generated `updatePaths` of all four v2 templates. Each path uses the
+`templateId` of the matching v1 variant. The script never replaces the paths from the annotation.
+The script also appends the same path to the `versioned/*.v2-1.json` snapshots for Camunda 8.10.
+These snapshots get no document references note. Both target sets share one list of rules.
+The migration sets no prompt caching value, so caching follows the v2 template default.
+The existing `metadata.migratesFrom` recipes remain for c8ctl until
+[camunda/c8ctl#775](https://github.com/camunda/c8ctl/issues/775) provides a released shared-engine
+integration and a migration plan for their additional rules. Until then, the two engines can produce
+different results.
+The 8.9 Task regression fixture stores its system prompt as literal text. The browser engine prefixes
+it with `=` when migrating, so wrap it as a FEEL string (`="..."`) before deployment.
+The tests compare the raw migration output, and apply this correction only to the e2e fixture.
+The hint keeps older saved default prompts instead of replacing them with the v2 default.
+The [migration regression tests](../src/test/element-template-migration/) use the released browser
+engine and generated templates. Run `npm ci` and then `npm test` in that directory. Set
+`CHROME_BIN` if Chrome is not at the default path for macOS or Linux. Set
+`UPDATE_REGRESSION_FIXTURES=1` to rewrite the migrated e2e fixtures.
+
 ## Properties the frozen templates leave out
 
 A template can leave out properties of the request data it shares with other templates. The frozen v1
@@ -26,8 +50,8 @@ too, so the template has no empty group.
 
 The generated AI Agent Task and Sub-process templates in `element-templates/` and in
 `element-templates/hybrid/` (v1 and v2) carry a hidden `zeebe:agentDefinition` property so the engine
-detects a native agent at deploy time (camunda/connectors#8176). The snapshots in
-`element-templates/versioned/` do not carry it. A job from such a template has no agent definition key
+detects a native agent at deploy time (camunda/connectors#8176). Older snapshots made before that
+marker was introduced do not carry it. A job from such a template has no agent definition key
 header, so the connector creates no agent instance for it.
 [`../bin/transform-ai-agent-task-template.groovy`](../bin/transform-ai-agent-task-template.groovy) adds it
 to each task template (`agentType=aiAgentTask`);

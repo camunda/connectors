@@ -1,0 +1,16 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test migration.test.js"
+  },
+  "devDependencies": {
+    "bpmn-js": "18.33.1",
+    "bpmn-js-element-templates": "2.41.0",
+    "bpmn-js-properties-panel": "5.65.4",
+    "camunda-bpmn-js-behaviors": "1.18.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.2",
+    "zeebe-bpmn-moddle": "2.0.1"
+  }
+}

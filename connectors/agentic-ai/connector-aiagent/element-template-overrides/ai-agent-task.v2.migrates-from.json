@@ -46,11 +46,6 @@
           },
           "rules": [
             {
-              "to": "provider.anthropic.model.parameters.promptCaching.enabled",
-              "set": true,
-              "note": "Anthropic prompt caching is now enabled, and effort and thinking use the model default. v1 sent no caching or reasoning settings."
-            },
-            {
               "when": {
                 "path": "provider.anthropic.endpoint",
                 "exists": false
@@ -194,19 +189,6 @@
                   }
                 }
               ]
-            }
-          ]
-        },
-        {
-          "when": {
-            "path": "provider.type",
-            "equals": "bedrock"
-          },
-          "rules": [
-            {
-              "to": "provider.bedrock.model.parameters.promptCaching.enabled",
-              "set": true,
-              "note": "AWS Bedrock prompt caching is now enabled. v1 sent no caching settings."
             }
           ]
         },
