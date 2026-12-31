@@ -1354,7 +1354,9 @@ public class GenerateElementTemplate {
       case CREATE_OR_UPDATE_USER ->
           identified(
               "Create or update user needs an email address or an external ID",
-              List.of("id", "email", "external_id"),
+              // Not id: the operation does not name it as a key, although a schema of the spec
+              // does.
+              List.of("email", "external_id"),
               wrapped(
                   "user",
                   "email: email, external_id: string(externalId), name: string(name), phone:"

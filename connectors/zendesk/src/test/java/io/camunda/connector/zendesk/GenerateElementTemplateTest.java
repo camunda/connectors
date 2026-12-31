@@ -743,10 +743,13 @@ class GenerateElementTemplateTest {
         "additionalFields",
         Collections.singletonMap("external_id", null),
         message);
-    Map<String, Object> byId = new HashMap<>(variables);
-    byId.put("externalId", null);
-    byId.put("additionalFields", Map.of("id", 35436));
-    assertThat(body("create-or-update-user", byId)).containsKeys("id", "name");
+    Map<String, Object> withoutKey = new HashMap<>(variables);
+    withoutKey.put("externalId", null);
+    withoutKey.put("additionalFields", Map.of("email", "jane@example.com"));
+    assertThat(body("create-or-update-user", withoutKey)).containsKeys("email", "name");
+    // Zendesk does not document that it finds a user by ID, so an ID alone could create a new one.
+    assertBodyFails(
+        "create-or-update-user", withoutKey, "additionalFields", Map.of("id", 35436), message);
 
     variables.put("userFields", Map.of("plan", "gold"));
     assertThat(body("create-or-update-user", variables))
