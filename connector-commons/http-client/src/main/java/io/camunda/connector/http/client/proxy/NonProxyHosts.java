@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  * http.nonProxyHosts} and the {@code CONNECTOR_HTTP_NON_PROXY_HOSTS} environment variable.
  *
  * <p>Patterns are pipe-separated (e.g. {@code localhost|*.internal.com}) and support {@code *} as a
- * wildcard.
+ * wildcard. Matching ignores the case of the host name and of the patterns.
  */
 public class NonProxyHosts {
 
@@ -40,8 +40,7 @@ public class NonProxyHosts {
    * CONNECTOR_HTTP_NON_PROXY_HOSTS}.
    */
   public static boolean isNonProxyHost(String hostname) {
-    return getNonProxyHostsPatterns()
-        .anyMatch(nonProxyHostsPattern -> hostname.matches(toRegex(nonProxyHostsPattern)));
+    return getNonProxyHostRegexPatterns().anyMatch(hostname::matches);
   }
 
   /**
