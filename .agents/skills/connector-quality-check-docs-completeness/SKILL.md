@@ -16,6 +16,7 @@ Currency asks "is it correct". This step asks "is the important thing there at a
 5. **Errors.** Error codes the connector throws (`ConnectorException` codes, `bpmnError` usage) are listed with cause and fix, and the docs show how to handle them with `errorExpression`.
 6. **Pitfalls.** The most common failure modes (missing resource, wrong region, bad credentials, missing permission, invalid input) have a short troubleshooting note. Take them from the code and from `sections/` if an error-messages file already exists, but never wait for it.
 7. **Example.** At least one working end-to-end example for the most common operation.
+8. **Setup hurdles.** List the three hardest things a first-time user must do outside the connector (create the IAM role or OAuth app, get admin consent, enable an API, request a quota or approval). Check each is documented with where to click or what to run. If the functional-test step hit a setup problem (`sections/` or its BPMN notes), include it, but never wait for it. Anything that comes only from service knowledge follows the `verify` rule below.
 
 ## Report
 
