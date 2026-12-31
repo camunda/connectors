@@ -568,9 +568,90 @@ public class ApacheRequestFactoryTest {
       // then
       assertThat(httpRequest.getEntity()).isNotNull();
       assertThat(httpRequest.getEntity().getContentLength()).isGreaterThan(0);
-      assertThat(httpRequest.getEntity().getContentType())
-          .contains(
-              ContentType.MULTIPART_FORM_DATA.withCharset(StandardCharsets.ISO_8859_1).toString());
+      assertThat(httpRequest.getFirstHeader(HttpHeaders.CONTENT_TYPE)).isNull();
+      ContentType actualContentType = ContentType.parse(httpRequest.getEntity().getContentType());
+      assertThat(actualContentType.getMimeType())
+          .isEqualTo(ContentType.MULTIPART_FORM_DATA.getMimeType());
+      assertThat(actualContentType.getParameter("boundary")).isNotBlank();
+      assertThat(actualContentType.getCharset()).isNull();
+    }
+
+    @Test
+    public void shouldDeferContentTypeToEntity_whenMultipartMapBodyHasCustomBoundaryAndCharset() {
+      HttpClientRequest request = new HttpClientRequest();
+      request.setMethod(HttpMethod.POST);
+      request.setHeaders(
+          Map.of(
+              HttpHeaders.CONTENT_TYPE,
+              "multipart/form-data; charset=ISO-8859-1; boundary=custom-boundary"));
+      request.setBody(Map.of("language_code", "Grüße 日本"));
+      request.setUrl("http://localhost/upload");
+
+      ClassicHttpRequest httpRequest = ApacheRequestFactory.get().createHttpRequest(request);
+
+      assertThat(httpRequest.getFirstHeader(HttpHeaders.CONTENT_TYPE)).isNull();
+      ContentType actualContentType = ContentType.parse(httpRequest.getEntity().getContentType());
+      assertThat(actualContentType.getMimeType())
+          .isEqualTo(ContentType.MULTIPART_FORM_DATA.getMimeType());
+      assertThat(actualContentType.getParameter("boundary")).isEqualTo("custom-boundary");
+      assertThat(actualContentType.getCharset()).isNull();
+    }
+
+    @Test
+    public void shouldPreserveCustomBoundaryHeader_whenMultipartMapBodyHasNoCharset() {
+      String headerValue = "multipart/form-data; boundary=custom-boundary";
+      HttpClientRequest request = new HttpClientRequest();
+      request.setMethod(HttpMethod.POST);
+      request.setHeaders(Map.of(HttpHeaders.CONTENT_TYPE, headerValue));
+      request.setBody(Map.of("key", "value"));
+      request.setUrl("http://localhost/upload");
+
+      ClassicHttpRequest httpRequest = ApacheRequestFactory.get().createHttpRequest(request);
+
+      assertThat(httpRequest.getFirstHeader(HttpHeaders.CONTENT_TYPE).getValue())
+          .isEqualTo(headerValue);
+      ContentType actualContentType = ContentType.parse(httpRequest.getEntity().getContentType());
+      assertThat(actualContentType.getParameter("boundary")).isEqualTo("custom-boundary");
+      assertThat(actualContentType.getCharset()).isNull();
+    }
+
+    @Test
+    public void shouldPreserveCallerMultipartHeader_whenBodyIsRawStringWithBoundaryAndCharset() {
+      String headerValue = "multipart/form-data; charset=ISO-8859-1; boundary=raw-boundary";
+      HttpClientRequest request = new HttpClientRequest();
+      request.setMethod(HttpMethod.POST);
+      request.setHeaders(Map.of(HttpHeaders.CONTENT_TYPE, headerValue));
+      request.setBody("--raw-boundary--\r\n");
+      request.setUrl("http://localhost/upload");
+
+      ClassicHttpRequest httpRequest = ApacheRequestFactory.get().createHttpRequest(request);
+
+      assertThat(httpRequest.getFirstHeader(HttpHeaders.CONTENT_TYPE).getValue())
+          .isEqualTo(headerValue);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", ",", ";"})
+    public void shouldNotFail_whenContentTypeHeaderParsesToNull(String headerValue) {
+      HttpClientRequest getRequest = new HttpClientRequest();
+      getRequest.setMethod(HttpMethod.GET);
+      getRequest.setHeaders(Map.of(HttpHeaders.CONTENT_TYPE, headerValue));
+      getRequest.setUrl("http://localhost/resource");
+
+      ClassicHttpRequest httpGet = ApacheRequestFactory.get().createHttpRequest(getRequest);
+      assertThat(httpGet.getFirstHeader(HttpHeaders.CONTENT_TYPE).getValue())
+          .isEqualTo(headerValue);
+
+      HttpClientRequest postRequest = new HttpClientRequest();
+      postRequest.setMethod(HttpMethod.POST);
+      postRequest.setHeaders(Map.of(HttpHeaders.CONTENT_TYPE, headerValue));
+      postRequest.setBody(Map.of("key", "value"));
+      postRequest.setUrl("http://localhost/resource");
+
+      ClassicHttpRequest httpPost = ApacheRequestFactory.get().createHttpRequest(postRequest);
+      assertThat(httpPost.getFirstHeader(HttpHeaders.CONTENT_TYPE).getValue())
+          .isEqualTo(headerValue);
+      assertThat(httpPost.getEntity()).isNotNull();
     }
   }
 
