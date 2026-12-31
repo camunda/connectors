@@ -51,7 +51,6 @@ import java.io.File;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -299,7 +298,8 @@ class ZendeskTests {
   }
 
   @Test
-  void searchesWithTheApiTokenOfTheTask() {
+  void searchesForTicketsAndUsers() {
+    stubToken("search-token");
     wm.stubFor(
         get(urlPathEqualTo("/api/v2/search"))
             .willReturn(
@@ -315,7 +315,7 @@ class ZendeskTests {
     Map<String, ElementTemplate> tasks = new LinkedHashMap<>();
     tasks.put(
         "search",
-        apiTokenTemplate("search")
+        oauthTemplate("search", "search-client")
             .property("search_query", "=\"type:ticket external_id:\" + orderKey")
             .property("search_sortBy", "created_at")
             .property("search_sortOrder", "asc")
@@ -323,12 +323,12 @@ class ZendeskTests {
             .property("resultExpression", "={found: response.body.results[1].id}"));
     tasks.put(
         "byEmail",
-        apiTokenTemplate("search-users")
+        oauthTemplate("search-users", "search-client")
             .property("search-users_query", "jane+vip@example.com")
             .property("resultExpression", "={user: response.body.users[1].id}"));
     tasks.put(
         "byExternalId",
-        apiTokenTemplate("search-users")
+        oauthTemplate("search-users", "search-client")
             .property("search-users_searchBy", "externalId")
             .property("search-users_externalId", "=customer")
             .property("search-users_brandId", "all"));
@@ -348,7 +348,7 @@ class ZendeskTests {
         .hasVariable("found", TICKET_ID)
         .hasVariable("user", USER_ID);
     LoggedRequest search = onlyRequest(getRequestedFor(urlPathEqualTo("/api/v2/search")));
-    assertThat(search.getHeader("Authorization")).isEqualTo(basic("ada@example.com/token"));
+    assertThat(search.getHeader("Authorization")).isEqualTo("Bearer search-token");
     assertThat(search.getBody()).isEmpty();
     assertThat(query(search))
         .containsOnly(
@@ -365,22 +365,15 @@ class ZendeskTests {
   }
 
   @Test
-  void syncsAnOrganizationAndItsUserWithAnApiTokenCredential() {
+  void syncsAnOrganizationAndItsUserWithACredential() {
+    stubToken("sync-token");
     wm.stubFor(
         post(urlEqualTo("/api/v2/organizations/create_or_update"))
             .willReturn(jsonResponse("{\"organization\": {\"id\": 35436}}", 201)));
     wm.stubFor(
         post(urlEqualTo("/api/v2/users/create_or_update"))
             .willReturn(okJson("{\"user\": {\"id\": %d}}".formatted(USER_ID))));
-    String credential =
-        """
-        ={
-          parameters: {subdomain: "%s", email: "ada@example.com"},
-          baseUrl: "http://${subdomain}",
-          authentication: {type: "basic", username: "${email}/token", password: "api-token"}
-        }
-        """
-            .formatted(host());
+    String credential = oauthCredential("sync-client");
 
     Map<String, ElementTemplate> tasks = new LinkedHashMap<>();
     tasks.put(
@@ -409,7 +402,7 @@ class ZendeskTests {
     wm.verify(
         1,
         postRequestedFor(urlEqualTo("/api/v2/organizations/create_or_update"))
-            .withHeader("Authorization", equalTo(basic("ada@example.com/token")))
+            .withHeader("Authorization", equalTo("Bearer sync-token"))
             .withRequestBody(
                 equalToJson(
                     """
@@ -425,7 +418,7 @@ class ZendeskTests {
     wm.verify(
         1,
         postRequestedFor(urlEqualTo("/api/v2/users/create_or_update"))
-            .withHeader("Authorization", equalTo(basic("ada@example.com/token")))
+            .withHeader("Authorization", equalTo("Bearer sync-token"))
             .withRequestBody(
                 equalToJson(
                     """
@@ -446,6 +439,7 @@ class ZendeskTests {
 
   @Test
   void aRejectedTicketRaisesAnIncidentWithoutARetry() {
+    stubToken("rejected-token");
     wm.stubFor(
         post(urlEqualTo("/api/v2/tickets"))
             .willReturn(
@@ -458,7 +452,7 @@ class ZendeskTests {
             process(
                 Map.of(
                     "create",
-                    apiTokenTemplate("create-ticket")
+                    oauthTemplate("create-ticket", "rejected-client")
                         .property("create-ticket_comment", "Printer offline")
                         .property("create-ticket_requesterType", "apiUser")
                         .property("create-ticket_priority", "wrong"))))
@@ -468,7 +462,7 @@ class ZendeskTests {
     wm.verify(
         1,
         postRequestedFor(urlEqualTo("/api/v2/tickets"))
-            .withHeader("Authorization", equalTo(basic("ada@example.com/token")))
+            .withHeader("Authorization", equalTo("Bearer rejected-token"))
             .withHeader("Idempotency-Key", absent())
             .withRequestBody(
                 equalToJson(
@@ -484,6 +478,7 @@ class ZendeskTests {
 
   @Test
   void anUpdateOfAChangedTicketCanBeHandledInTheProcess() {
+    stubToken("conflict-token");
     wm.stubFor(
         put(urlEqualTo("/api/v2/tickets/35436"))
             .willReturn(
@@ -495,7 +490,7 @@ class ZendeskTests {
         run(
             Map.of(
                 "update",
-                apiTokenTemplate("update-ticket")
+                oauthTemplate("update-ticket", "conflict-client")
                     .property("update-ticket_ticketId", "35436")
                     .property("update-ticket_status", "open")
                     .property("update-ticket_safeUpdate", "true")
@@ -532,7 +527,7 @@ class ZendeskTests {
                 process(
                     Map.of(
                         "update",
-                        apiTokenTemplate("update-ticket")
+                        oauthTemplate("update-ticket", "unused-client")
                             .property("update-ticket_ticketId", "=unknownTicket")
                             .property("update-ticket_status", "solved"))))
             .createInstance()
@@ -576,16 +571,6 @@ class ZendeskTests {
         .property("authentication.clientSecret", "client-secret");
   }
 
-  private ElementTemplate apiTokenTemplate(String operationId) {
-    return ElementTemplate.from(ELEMENT_TEMPLATE_PATH)
-        .property("operationId", operationId)
-        .property("zendeskSubdomain", "acme")
-        .property("baseUrl", wm.baseUrl())
-        .property("zendeskAuthentication", "basic")
-        .property("zendeskEmail", "ada@example.com")
-        .property("authentication.password", "api-token");
-  }
-
   private ElementTemplate credentialTemplate(String operationId, String credential) {
     return ElementTemplate.from(ELEMENT_TEMPLATE_PATH)
         .property("operationId", operationId)
@@ -613,12 +598,6 @@ class ZendeskTests {
 
   private static String host() {
     return "localhost:" + wm.getPort();
-  }
-
-  private static String basic(String username) {
-    return "Basic "
-        + Base64.getEncoder()
-            .encodeToString((username + ":api-token").getBytes(StandardCharsets.UTF_8));
   }
 
   private static LoggedRequest onlyRequest(RequestPatternBuilder pattern) {

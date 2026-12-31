@@ -181,7 +181,6 @@ public class GenerateElementTemplate {
   static final String REST_CREDENTIAL_INPUT = "authenticationConfiguration";
 
   static final String OAUTH = "oauth-client-credentials-flow";
-  static final String BASIC = "basic";
 
   /** The scopes that the spec names for the operations. Only Search needs {@code read}. */
   static final String DEFAULT_SCOPES =
@@ -189,8 +188,6 @@ public class GenerateElementTemplate {
           + " read";
 
   private static final String OPERATION_PROPERTY_ID = "operationId";
-  private static final String AUTHENTICATION_TYPE_ID = "zendeskAuthentication";
-  private static final String CREDENTIAL_TYPE_ID = "authenticationType";
   private static final String REQUESTER_TYPE_PROPERTY_ID = CREATE_TICKET + "_requesterType";
   private static final String COMMENT_TYPE_PROPERTY_ID = UPDATE_TICKET + "_commentType";
   private static final String SAFE_UPDATE_PROPERTY_ID = UPDATE_TICKET + "_safeUpdate";
@@ -221,10 +218,6 @@ public class GenerateElementTemplate {
       "The first part of your Zendesk URL: <code>acme</code> for"
           + " <code>https://acme.zendesk.com</code>.";
 
-  private static final String AUTHENTICATION_TYPE_TOOLTIP =
-      "Zendesk recommends OAuth. API tokens are deprecated, and Zendesk plans to remove them as an"
-          + " authentication method on April 30, 2027.";
-
   private static final String CLIENT_ID_TOOLTIP =
       "The <b>Identifier</b> of an OAuth client with the client kind <b>Confidential</b>. Create it"
           + " in Zendesk Admin Center under <b>Apps and integrations</b> > <b>APIs</b> > <b>OAuth"
@@ -238,14 +231,6 @@ public class GenerateElementTemplate {
       "Space-separated scopes of the access token. The default covers every operation. <b>Search</b>"
           + " needs <code>read</code>, which gives read access to all of Zendesk: remove it if you"
           + " do not use that operation. If the OAuth client has allowed scopes, only use those.";
-
-  private static final String EMAIL_TOOLTIP =
-      "Email address of the Zendesk user that the requests act as, without the <code>/token</code>"
-          + " suffix.";
-
-  private static final String API_TOKEN_TOOLTIP =
-      "An API token from Zendesk Admin Center, under <b>Apps and integrations</b> > <b>APIs</b> >"
-          + " <b>API tokens</b>. Zendesk plans to remove API tokens on April 30, 2027.";
 
   private static final String ID_PLACEHOLDER = "35436";
 
@@ -507,8 +492,8 @@ public class GenerateElementTemplate {
   }
 
   /**
-   * The reusable credential chooser, then the subdomain and the OAuth client or API token entered
-   * on the task as a fallback, hidden once a credential is chosen.
+   * The reusable credential chooser, then the subdomain and the OAuth client entered on the task as
+   * a fallback, hidden once a credential is chosen.
    */
   private static List<Property> authenticationProperties() {
     return List.of(
@@ -559,41 +544,16 @@ public class GenerateElementTemplate {
             .binding(new ZeebeInput("baseUrl"))
             .condition(NO_CREDENTIAL)
             .build(),
-        DropdownProperty.builder()
-            .choices(authenticationTypes())
-            .id(AUTHENTICATION_TYPE_ID)
-            .label("Authentication")
-            .tooltip(AUTHENTICATION_TYPE_TOOLTIP)
-            .value(OAUTH)
-            .group("authentication")
-            .binding(new ZeebeInput(AUTHENTICATION_TYPE_ID))
-            .condition(NO_CREDENTIAL)
-            .build(),
-        inlineText("zendeskEmail", "Email", EMAIL_TOOLTIP, BASIC)
-            .placeholder("ada@example.com")
-            .build(),
         // Zeebe evaluates all authentication.* mappings as one context at the place of the first
         // one, so the inputs that they read must come before all of them.
-        HiddenProperty.builder()
-            .id("authentication.type")
-            .group("authentication")
-            .value("=" + AUTHENTICATION_TYPE_ID)
-            .binding(new ZeebeInput("authentication.type"))
-            .condition(NO_CREDENTIAL)
-            .build(),
-        inlineHidden("authentication.oauthTokenEndpoint", "=baseUrl + \"/oauth/tokens\"", OAUTH),
-        inlineText("authentication.clientId", "Client ID", CLIENT_ID_TOOLTIP, OAUTH).build(),
-        inlineText("authentication.clientSecret", "Client secret", CLIENT_SECRET_TOOLTIP, OAUTH)
+        inlineHidden("authentication.type", OAUTH),
+        inlineHidden("authentication.oauthTokenEndpoint", "=baseUrl + \"/oauth/tokens\""),
+        inlineText("authentication.clientId", "Client ID", CLIENT_ID_TOOLTIP).build(),
+        inlineText("authentication.clientSecret", "Client secret", CLIENT_SECRET_TOOLTIP)
             .secret(true)
             .build(),
-        inlineText("authentication.scopes", "Scopes", SCOPES_TOOLTIP, OAUTH)
-            .value(DEFAULT_SCOPES)
-            .build(),
-        inlineHidden("authentication.clientAuthentication", "credentialsBody", OAUTH),
-        inlineHidden("authentication.username", "=string(zendeskEmail) + \"/token\"", BASIC),
-        inlineText("authentication.password", "API token", API_TOKEN_TOOLTIP, BASIC)
-            .secret(true)
-            .build(),
+        inlineText("authentication.scopes", "Scopes", SCOPES_TOOLTIP).value(DEFAULT_SCOPES).build(),
+        inlineHidden("authentication.clientAuthentication", "credentialsBody"),
         // Without this mapping, a process variable named authentication would be read once a
         // credential is chosen.
         HiddenProperty.builder()
@@ -614,14 +574,8 @@ public class GenerateElementTemplate {
             .build());
   }
 
-  private static List<DropdownChoice> authenticationTypes() {
-    return List.of(
-        new DropdownChoice("OAuth client credentials", OAUTH),
-        new DropdownChoice("API token (deprecated)", BASIC));
-  }
-
   private static StringProperty.StringPropertyBuilder inlineText(
-      String id, String label, String tooltip, String type) {
+      String id, String label, String tooltip) {
     var builder = StringProperty.builder();
     builder
         .id(id)
@@ -631,24 +585,24 @@ public class GenerateElementTemplate {
         .binding(new ZeebeInput(id))
         .feel(FeelMode.optional)
         .constraints(required())
-        .condition(new AllMatch(NO_CREDENTIAL, new Equals(AUTHENTICATION_TYPE_ID, type)));
+        .condition(NO_CREDENTIAL);
     return builder;
   }
 
-  private static Property inlineHidden(String id, String value, String type) {
+  private static Property inlineHidden(String id, String value) {
     return HiddenProperty.builder()
         .id(id)
         .group("authentication")
         .value(value)
         .binding(new ZeebeInput(id))
-        .condition(new AllMatch(NO_CREDENTIAL, new Equals(AUTHENTICATION_TYPE_ID, type)))
+        .condition(NO_CREDENTIAL)
         .build();
   }
 
   /**
    * One credential type for Zendesk only, so the chooser offers only Zendesk credentials. It saves
    * into {@code ServiceAuthenticationConfiguration}, which replaces the {@code ${name}}
-   * placeholders in the base URL, the token endpoint and the username.
+   * placeholders in the base URL and the token endpoint.
    */
   static ConfigurationTemplate credentialType() {
     return new ConfigurationTemplate(
@@ -681,41 +635,22 @@ public class GenerateElementTemplate {
                 .value("https://${subdomain}.zendesk.com")
                 .binding(new ConfigurationTemplateProperty("baseUrl"))
                 .build(),
-            DropdownProperty.builder()
-                .choices(authenticationTypes())
-                .id(CREDENTIAL_TYPE_ID)
-                .label("Authentication")
-                .tooltip(AUTHENTICATION_TYPE_TOOLTIP)
-                .value(OAUTH)
-                .group("authentication")
-                .binding(new ConfigurationTemplateProperty("authentication.type"))
-                .constraints(required())
-                .build(),
+            credentialHidden("authentication.type", OAUTH),
             credentialHidden(
                 "authentication.oauthTokenEndpoint",
-                "https://${subdomain}.zendesk.com/oauth/tokens",
-                OAUTH),
-            credentialText("authentication.clientId", "Client ID", CLIENT_ID_TOOLTIP, OAUTH)
-                .build(),
-            credentialText(
-                    "authentication.clientSecret", "Client secret", CLIENT_SECRET_TOOLTIP, OAUTH)
+                "https://${subdomain}.zendesk.com/oauth/tokens"),
+            credentialText("authentication.clientId", "Client ID", CLIENT_ID_TOOLTIP).build(),
+            credentialText("authentication.clientSecret", "Client secret", CLIENT_SECRET_TOOLTIP)
                 .secret(true)
                 .build(),
-            credentialText("authentication.scopes", "Scopes", SCOPES_TOOLTIP, OAUTH)
+            credentialText("authentication.scopes", "Scopes", SCOPES_TOOLTIP)
                 .value(DEFAULT_SCOPES)
                 .build(),
-            credentialHidden("authentication.clientAuthentication", "credentialsBody", OAUTH),
-            credentialText("parameters.email", "Email", EMAIL_TOOLTIP, BASIC)
-                .placeholder("ada@example.com")
-                .build(),
-            credentialHidden("authentication.username", "${email}/token", BASIC),
-            credentialText("authentication.password", "API token", API_TOKEN_TOOLTIP, BASIC)
-                .secret(true)
-                .build()));
+            credentialHidden("authentication.clientAuthentication", "credentialsBody")));
   }
 
   private static StringProperty.StringPropertyBuilder credentialText(
-      String id, String label, String tooltip, String type) {
+      String id, String label, String tooltip) {
     var builder = StringProperty.builder();
     builder
         .id(id)
@@ -725,18 +660,16 @@ public class GenerateElementTemplate {
         .binding(new ConfigurationTemplateProperty(id))
         .constraints(required())
         // Credential values are literals or secret references, never FEEL.
-        .feel(FeelMode.disabled)
-        .condition(new Equals(CREDENTIAL_TYPE_ID, type));
+        .feel(FeelMode.disabled);
     return builder;
   }
 
-  private static Property credentialHidden(String id, String value, String type) {
+  private static Property credentialHidden(String id, String value) {
     return HiddenProperty.builder()
         .id(id)
         .group("authentication")
         .value(value)
         .binding(new ConfigurationTemplateProperty(id))
-        .condition(new Equals(CREDENTIAL_TYPE_ID, type))
         .build();
   }
 

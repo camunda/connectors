@@ -161,65 +161,8 @@
       "type" : "Hidden"
     },
     {
-      "id" : "zendeskAuthentication",
-      "label" : "Authentication",
-      "value" : "oauth-client-credentials-flow",
-      "group" : "authentication",
-      "binding" : {
-        "name" : "zendeskAuthentication",
-        "type" : "zeebe:input"
-      },
-      "condition" : {
-        "property" : "serviceAuthenticationConfiguration",
-        "isEmpty" : true,
-        "type" : "simple"
-      },
-      "tooltip" : "Zendesk recommends OAuth. API tokens are deprecated, and Zendesk plans to remove them as an authentication method on April 30, 2027.",
-      "type" : "Dropdown",
-      "choices" : [
-        {
-          "name" : "OAuth client credentials",
-          "value" : "oauth-client-credentials-flow"
-        },
-        {
-          "name" : "API token (deprecated)",
-          "value" : "basic"
-        }
-      ]
-    },
-    {
-      "id" : "zendeskEmail",
-      "label" : "Email",
-      "constraints" : {
-        "notEmpty" : true
-      },
-      "feel" : "optional",
-      "group" : "authentication",
-      "binding" : {
-        "name" : "zendeskEmail",
-        "type" : "zeebe:input"
-      },
-      "condition" : {
-        "allMatch" : [
-          {
-            "property" : "serviceAuthenticationConfiguration",
-            "isEmpty" : true,
-            "type" : "simple"
-          },
-          {
-            "property" : "zendeskAuthentication",
-            "equals" : "basic",
-            "type" : "simple"
-          }
-        ]
-      },
-      "tooltip" : "Email address of the Zendesk user that the requests act as, without the <code>/token</code> suffix.",
-      "placeholder" : "ada@example.com",
-      "type" : "String"
-    },
-    {
       "id" : "authentication.type",
-      "value" : "=zendeskAuthentication",
+      "value" : "oauth-client-credentials-flow",
       "group" : "authentication",
       "binding" : {
         "name" : "authentication.type",
@@ -241,18 +184,9 @@
         "type" : "zeebe:input"
       },
       "condition" : {
-        "allMatch" : [
-          {
-            "property" : "serviceAuthenticationConfiguration",
-            "isEmpty" : true,
-            "type" : "simple"
-          },
-          {
-            "property" : "zendeskAuthentication",
-            "equals" : "oauth-client-credentials-flow",
-            "type" : "simple"
-          }
-        ]
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
       },
       "type" : "Hidden"
     },
@@ -269,18 +203,9 @@
         "type" : "zeebe:input"
       },
       "condition" : {
-        "allMatch" : [
-          {
-            "property" : "serviceAuthenticationConfiguration",
-            "isEmpty" : true,
-            "type" : "simple"
-          },
-          {
-            "property" : "zendeskAuthentication",
-            "equals" : "oauth-client-credentials-flow",
-            "type" : "simple"
-          }
-        ]
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
       },
       "tooltip" : "The <b>Identifier</b> of an OAuth client with the client kind <b>Confidential</b>. Create it in Zendesk Admin Center under <b>Apps and integrations</b> > <b>APIs</b> > <b>OAuth clients</b>. Requests act as the user the client belongs to, and fail once that user is deleted or loses permissions.",
       "type" : "String"
@@ -298,18 +223,9 @@
         "type" : "zeebe:input"
       },
       "condition" : {
-        "allMatch" : [
-          {
-            "property" : "serviceAuthenticationConfiguration",
-            "isEmpty" : true,
-            "type" : "simple"
-          },
-          {
-            "property" : "zendeskAuthentication",
-            "equals" : "oauth-client-credentials-flow",
-            "type" : "simple"
-          }
-        ]
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
       },
       "tooltip" : "The <b>Secret</b> of the OAuth client. Zendesk shows it in full only once.",
       "type" : "String",
@@ -329,18 +245,9 @@
         "type" : "zeebe:input"
       },
       "condition" : {
-        "allMatch" : [
-          {
-            "property" : "serviceAuthenticationConfiguration",
-            "isEmpty" : true,
-            "type" : "simple"
-          },
-          {
-            "property" : "zendeskAuthentication",
-            "equals" : "oauth-client-credentials-flow",
-            "type" : "simple"
-          }
-        ]
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
       },
       "tooltip" : "Space-separated scopes of the access token. The default covers every operation. <b>Search</b> needs <code>read</code>, which gives read access to all of Zendesk: remove it if you do not use that operation. If the OAuth client has allowed scopes, only use those.",
       "type" : "String"
@@ -354,74 +261,11 @@
         "type" : "zeebe:input"
       },
       "condition" : {
-        "allMatch" : [
-          {
-            "property" : "serviceAuthenticationConfiguration",
-            "isEmpty" : true,
-            "type" : "simple"
-          },
-          {
-            "property" : "zendeskAuthentication",
-            "equals" : "oauth-client-credentials-flow",
-            "type" : "simple"
-          }
-        ]
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
       },
       "type" : "Hidden"
-    },
-    {
-      "id" : "authentication.username",
-      "value" : "=string(zendeskEmail) + \"/token\"",
-      "group" : "authentication",
-      "binding" : {
-        "name" : "authentication.username",
-        "type" : "zeebe:input"
-      },
-      "condition" : {
-        "allMatch" : [
-          {
-            "property" : "serviceAuthenticationConfiguration",
-            "isEmpty" : true,
-            "type" : "simple"
-          },
-          {
-            "property" : "zendeskAuthentication",
-            "equals" : "basic",
-            "type" : "simple"
-          }
-        ]
-      },
-      "type" : "Hidden"
-    },
-    {
-      "id" : "authentication.password",
-      "label" : "API token",
-      "constraints" : {
-        "notEmpty" : true
-      },
-      "feel" : "optional",
-      "group" : "authentication",
-      "binding" : {
-        "name" : "authentication.password",
-        "type" : "zeebe:input"
-      },
-      "condition" : {
-        "allMatch" : [
-          {
-            "property" : "serviceAuthenticationConfiguration",
-            "isEmpty" : true,
-            "type" : "simple"
-          },
-          {
-            "property" : "zendeskAuthentication",
-            "equals" : "basic",
-            "type" : "simple"
-          }
-        ]
-      },
-      "tooltip" : "An API token from Zendesk Admin Center, under <b>Apps and integrations</b> > <b>APIs</b> > <b>API tokens</b>. Zendesk plans to remove API tokens on April 30, 2027.",
-      "type" : "String",
-      "secret" : true
     },
     {
       "id" : "authenticationFromCredential",
@@ -3032,29 +2876,14 @@
           "type" : "Hidden"
         },
         {
-          "id" : "authenticationType",
-          "label" : "Authentication",
+          "id" : "authentication.type",
           "value" : "oauth-client-credentials-flow",
-          "constraints" : {
-            "notEmpty" : true
-          },
           "group" : "authentication",
           "binding" : {
             "name" : "authentication.type",
             "type" : "property"
           },
-          "tooltip" : "Zendesk recommends OAuth. API tokens are deprecated, and Zendesk plans to remove them as an authentication method on April 30, 2027.",
-          "type" : "Dropdown",
-          "choices" : [
-            {
-              "name" : "OAuth client credentials",
-              "value" : "oauth-client-credentials-flow"
-            },
-            {
-              "name" : "API token (deprecated)",
-              "value" : "basic"
-            }
-          ]
+          "type" : "Hidden"
         },
         {
           "id" : "authentication.oauthTokenEndpoint",
@@ -3063,11 +2892,6 @@
           "binding" : {
             "name" : "authentication.oauthTokenEndpoint",
             "type" : "property"
-          },
-          "condition" : {
-            "property" : "authenticationType",
-            "equals" : "oauth-client-credentials-flow",
-            "type" : "simple"
           },
           "type" : "Hidden"
         },
@@ -3082,11 +2906,6 @@
             "name" : "authentication.clientId",
             "type" : "property"
           },
-          "condition" : {
-            "property" : "authenticationType",
-            "equals" : "oauth-client-credentials-flow",
-            "type" : "simple"
-          },
           "tooltip" : "The <b>Identifier</b> of an OAuth client with the client kind <b>Confidential</b>. Create it in Zendesk Admin Center under <b>Apps and integrations</b> > <b>APIs</b> > <b>OAuth clients</b>. Requests act as the user the client belongs to, and fail once that user is deleted or loses permissions.",
           "type" : "String"
         },
@@ -3100,11 +2919,6 @@
           "binding" : {
             "name" : "authentication.clientSecret",
             "type" : "property"
-          },
-          "condition" : {
-            "property" : "authenticationType",
-            "equals" : "oauth-client-credentials-flow",
-            "type" : "simple"
           },
           "tooltip" : "The <b>Secret</b> of the OAuth client. Zendesk shows it in full only once.",
           "type" : "String",
@@ -3122,11 +2936,6 @@
             "name" : "authentication.scopes",
             "type" : "property"
           },
-          "condition" : {
-            "property" : "authenticationType",
-            "equals" : "oauth-client-credentials-flow",
-            "type" : "simple"
-          },
           "tooltip" : "Space-separated scopes of the access token. The default covers every operation. <b>Search</b> needs <code>read</code>, which gives read access to all of Zendesk: remove it if you do not use that operation. If the OAuth client has allowed scopes, only use those.",
           "type" : "String"
         },
@@ -3138,67 +2947,7 @@
             "name" : "authentication.clientAuthentication",
             "type" : "property"
           },
-          "condition" : {
-            "property" : "authenticationType",
-            "equals" : "oauth-client-credentials-flow",
-            "type" : "simple"
-          },
           "type" : "Hidden"
-        },
-        {
-          "id" : "parameters.email",
-          "label" : "Email",
-          "constraints" : {
-            "notEmpty" : true
-          },
-          "group" : "authentication",
-          "binding" : {
-            "name" : "parameters.email",
-            "type" : "property"
-          },
-          "condition" : {
-            "property" : "authenticationType",
-            "equals" : "basic",
-            "type" : "simple"
-          },
-          "tooltip" : "Email address of the Zendesk user that the requests act as, without the <code>/token</code> suffix.",
-          "placeholder" : "ada@example.com",
-          "type" : "String"
-        },
-        {
-          "id" : "authentication.username",
-          "value" : "${email}/token",
-          "group" : "authentication",
-          "binding" : {
-            "name" : "authentication.username",
-            "type" : "property"
-          },
-          "condition" : {
-            "property" : "authenticationType",
-            "equals" : "basic",
-            "type" : "simple"
-          },
-          "type" : "Hidden"
-        },
-        {
-          "id" : "authentication.password",
-          "label" : "API token",
-          "constraints" : {
-            "notEmpty" : true
-          },
-          "group" : "authentication",
-          "binding" : {
-            "name" : "authentication.password",
-            "type" : "property"
-          },
-          "condition" : {
-            "property" : "authenticationType",
-            "equals" : "basic",
-            "type" : "simple"
-          },
-          "tooltip" : "An API token from Zendesk Admin Center, under <b>Apps and integrations</b> > <b>APIs</b> > <b>API tokens</b>. Zendesk plans to remove API tokens on April 30, 2027.",
-          "type" : "String",
-          "secret" : true
         }
       ]
     }

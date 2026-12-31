@@ -252,19 +252,15 @@ class GenerateElementTemplateTest {
             "authentication.clientId",
             "authentication.clientSecret",
             "authentication.scopes",
-            "authentication.clientAuthentication",
-            "parameters.email",
-            "authentication.username",
-            "authentication.password");
+            "authentication.clientAuthentication");
     assertThat(credentialValue("baseUrl")).isEqualTo("https://${subdomain}.zendesk.com");
     assertThat(credentialValue("authentication.oauthTokenEndpoint"))
         .isEqualTo("https://${subdomain}.zendesk.com/oauth/tokens");
-    assertThat(credentialValue("authentication.username")).isEqualTo("${email}/token");
     assertThat(credentialValue("authentication.clientAuthentication")).isEqualTo("credentialsBody");
     assertThat(credential.properties())
         .filteredOn(p -> Boolean.TRUE.equals(p.getSecret()))
         .extracting(Property::getId)
-        .containsExactly("authentication.clientSecret", "authentication.password");
+        .containsExactly("authentication.clientSecret");
 
     assertThat(property(GenerateElementTemplate.CREDENTIAL_CHOOSER_ID))
         .isInstanceOfSatisfying(
@@ -281,19 +277,15 @@ class GenerateElementTemplateTest {
 
   @Test
   void theCredentialAndTheTaskOfferTheSameAuthentication() {
-    DropdownProperty inline = (DropdownProperty) property("zendeskAuthentication");
-    DropdownProperty credential =
-        (DropdownProperty)
-            template.configurationTemplates().getFirst().properties().stream()
-                .filter(p -> "authenticationType".equals(p.getId()))
-                .findFirst()
-                .orElseThrow();
-
-    assertThat(inline.getChoices()).isEqualTo(credential.getChoices());
-    assertThat(inline.getValue()).isEqualTo("oauth-client-credentials-flow");
-    assertThat(credential.getValue()).isEqualTo("oauth-client-credentials-flow");
-    assertThat(property("authentication.scopes").getValue())
-        .isEqualTo(credentialValue("authentication.scopes"));
+    for (String id :
+        List.of(
+            "authentication.type",
+            "authentication.scopes",
+            "authentication.clientAuthentication")) {
+      assertThat(property(id).getValue()).as(id).isEqualTo(credentialValue(id));
+    }
+    assertThat(property("authentication.type").getValue())
+        .isEqualTo("oauth-client-credentials-flow");
   }
 
   @Test
@@ -384,36 +376,23 @@ class GenerateElementTemplateTest {
             evaluateFeel(
                 "authentication.oauthTokenEndpoint", Map.of("baseUrl", "https://acme.zendesk.com")))
         .isEqualTo("https://acme.zendesk.com/oauth/tokens");
-    assertThat(evaluateFeel("authentication.username", Map.of("zendeskEmail", "ada@example.com")))
-        .isEqualTo("ada@example.com/token");
   }
 
   @Test
   void hidesTheInlineAuthenticationOnceACredentialIsBound() {
     for (String id :
-        List.of("zendeskSubdomain", "baseUrl", "zendeskAuthentication", "authentication.type")) {
+        List.of(
+            "zendeskSubdomain",
+            "baseUrl",
+            "authentication.type",
+            "authentication.oauthTokenEndpoint",
+            "authentication.clientId",
+            "authentication.clientSecret",
+            "authentication.scopes",
+            "authentication.clientAuthentication")) {
       assertThat(property(id).getCondition()).as(id).isEqualTo(NO_CREDENTIAL);
     }
-    Map<String, List<String>> fields =
-        Map.of(
-            "oauth-client-credentials-flow",
-            List.of(
-                "authentication.oauthTokenEndpoint",
-                "authentication.clientId",
-                "authentication.clientSecret",
-                "authentication.scopes",
-                "authentication.clientAuthentication"),
-            "basic",
-            List.of("zendeskEmail", "authentication.username", "authentication.password"));
-    fields.forEach((type, ids) ->
-        assertThat(ids)
-            .allSatisfy(id ->
-                assertThat(property(id).getCondition())
-                    .as(id)
-                    .isEqualTo(
-                        new AllMatch(NO_CREDENTIAL, new Equals("zendeskAuthentication", type)))));
     assertThat(property("authentication.clientSecret").getSecret()).isTrue();
-    assertThat(property("authentication.password").getSecret()).isTrue();
   }
 
   @Test
@@ -489,8 +468,7 @@ class GenerateElementTemplateTest {
     assertThat(checked).isGreaterThan(60);
     assertOrder("zendeskSubdomain", "baseUrl", "authentication.oauthTokenEndpoint");
     // Zeebe evaluates all authentication.* mappings at the place of the first one.
-    assertOrder("baseUrl", "zendeskAuthentication", "zendeskEmail", "authentication.type");
-    assertThat(property("authentication.type").getValue()).isEqualTo("=zendeskAuthentication");
+    assertOrder("baseUrl", "authentication.type");
     assertThat(properties.stream().map(Property::getId).filter(Objects::nonNull))
         .filteredOn(id -> id.startsWith("authentication."))
         .first()

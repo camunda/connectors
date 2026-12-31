@@ -40,7 +40,7 @@
     },
     {
       "target": "$.paths[*][*].security",
-      "description": "Each operation only declares OAuth's authorization code flow, which the runtime cannot use, and the OpenAPI generator skips operations with it. The credential type of the template offers OAuth client credentials and API tokens instead.",
+      "description": "Each operation only declares OAuth's authorization code flow, which the runtime cannot use, and the OpenAPI generator skips operations with it. The credential type of the template offers OAuth client credentials instead.",
       "remove": true
     },
     {

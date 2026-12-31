@@ -20,17 +20,15 @@ organizations in step with your own records. It has no runtime code: it runs as 
 ### Authentication
 
 Choose a reusable `io.camunda.connectors:zendesk-authentication:1` credential, or enter the same
-values on the task: the subdomain of your Zendesk account, and one of these.
+values on the task: the subdomain of your Zendesk account, and the identifier and secret of a
+confidential OAuth client from Zendesk Admin Center.
 
-- **OAuth client credentials** (default): the identifier and secret of a confidential OAuth client
-  from Zendesk Admin Center. Requests act as the user the client belongs to, and fail once that user
-  is deleted or loses permissions. The runtime gets an access token from
-  `https://<subdomain>.zendesk.com/oauth/tokens` with the scopes of the credential. The default
-  scopes cover every operation. Search needs `read`, which gives read access to all of Zendesk:
-  remove it if you do not use that operation.
-- **API token**: the email address of a Zendesk user and an API token, sent as basic authentication.
-  The template adds the `/token` suffix that Zendesk expects after the address. Zendesk has
-  deprecated API tokens and plans to remove them on April 30, 2027.
+Requests act as the user the client belongs to, and fail once that user is deleted or loses
+permissions. The runtime gets an access token from `https://<subdomain>.zendesk.com/oauth/tokens`
+with the scopes of the credential. The default scopes cover every operation. Search needs `read`,
+which gives read access to all of Zendesk: remove it if you do not use that operation.
+
+API tokens are not supported: Zendesk has deprecated them and plans to remove them on April 30, 2027.
 
 Access tokens from the authorization code flow are not supported: they expire, and the refresh token
 changes with every use.
