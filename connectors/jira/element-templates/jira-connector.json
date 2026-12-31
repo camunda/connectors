@@ -1,0 +1,2457 @@
+{
+  "$schema" : "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
+  "name" : "Jira Cloud Outbound Connector",
+  "id" : "io.camunda.connectors.Jira.v1",
+  "description" : "Create, update, find and link Jira issues, and move them through the workflow",
+  "keywords" : [
+    "Jira",
+    "Jira Cloud",
+    "Atlassian",
+    "issue",
+    "ticket",
+    "issue tracking",
+    "project management"
+  ],
+  "documentationRef" : "https://docs.camunda.io/docs/8.11/components/connectors/out-of-the-box-connectors/jira/",
+  "version" : 1,
+  "category" : {
+    "id" : "connectors",
+    "name" : "Connectors"
+  },
+  "appliesTo" : [
+    "bpmn:Task"
+  ],
+  "elementType" : {
+    "value" : "bpmn:ServiceTask"
+  },
+  "engines" : {
+    "camunda" : "^8.11"
+  },
+  "groups" : [
+    {
+      "id" : "operation",
+      "label" : "Operation"
+    },
+    {
+      "id" : "authentication",
+      "label" : "Authentication"
+    },
+    {
+      "id" : "parameters",
+      "label" : "Parameters"
+    },
+    {
+      "id" : "url",
+      "label" : "URL"
+    },
+    {
+      "id" : "timeout",
+      "label" : "Timeout"
+    },
+    {
+      "id" : "output",
+      "label" : "Output mapping"
+    },
+    {
+      "id" : "error",
+      "label" : "Error handling"
+    },
+    {
+      "id" : "retries",
+      "label" : "Retries"
+    }
+  ],
+  "properties" : [
+    {
+      "id" : "operationId",
+      "label" : "Operation",
+      "value" : "create-issue",
+      "group" : "operation",
+      "binding" : {
+        "name" : "operationId",
+        "type" : "zeebe:input"
+      },
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Create issue",
+          "value" : "create-issue"
+        },
+        {
+          "name" : "Get issue",
+          "value" : "get-issue"
+        },
+        {
+          "name" : "Edit issue",
+          "value" : "edit-issue"
+        },
+        {
+          "name" : "Search issues (JQL)",
+          "value" : "search-issues"
+        },
+        {
+          "name" : "Add comment",
+          "value" : "add-comment"
+        },
+        {
+          "name" : "Get transitions",
+          "value" : "get-transitions"
+        },
+        {
+          "name" : "Transition issue",
+          "value" : "transition-issue"
+        },
+        {
+          "name" : "Assign issue",
+          "value" : "assign-issue"
+        },
+        {
+          "name" : "Link issues",
+          "value" : "link-issues"
+        },
+        {
+          "name" : "Find users",
+          "value" : "find-users"
+        }
+      ]
+    },
+    {
+      "id" : "serviceAuthenticationConfiguration",
+      "label" : "Authentication credential",
+      "optional" : false,
+      "group" : "authentication",
+      "binding" : {
+        "name" : "serviceAuthenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "tooltip" : "Choose a reusable Jira credential, which holds the site URL and the API token, or enter both below.",
+      "type" : "Configuration",
+      "configurationTemplate" : "io.camunda.connectors:jira-authentication:1"
+    },
+    {
+      "id" : "siteUrl",
+      "label" : "Site URL",
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^(=(?!\\s*camunda[.]secrets[.]).*|https://[A-Za-z0-9.-]+(/ex/jira/[A-Za-z0-9-]+)?|[{][{]\\s*secrets[.][^\\s{}]+\\s*[}][}])$",
+          "message" : "Enter a URL like https://acme.atlassian.net without a trailing slash. A camunda.secrets reference does not work here."
+        }
+      },
+      "feel" : "optional",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "siteUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "The URL of your Jira Cloud site, without a trailing slash. For an API token with scopes, use <code>https://api.atlassian.com/ex/jira/&lt;cloudId&gt;</code> instead. Find the cloud ID at <code>https://acme.atlassian.net/_edge/tenant_info</code>.",
+      "placeholder" : "https://acme.atlassian.net",
+      "type" : "String"
+    },
+    {
+      "id" : "baseUrl",
+      "value" : "=if matches(string(siteUrl), \"^(https://[A-Za-z0-9.-]+(/ex/jira/[A-Za-z0-9-]+)?|[{][{]\\\\s*secrets[.][^\\\\s{}]+\\\\s*[}][}])$\") then string(siteUrl) else assert(null, false, \"Site URL is empty, a camunda.secrets reference, or not a URL like https://acme.atlassian.net without a trailing slash\")",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "baseUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "authentication.type",
+      "value" : "basic",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.type",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "authentication.username",
+      "label" : "Email address",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.username",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "Email address of the Atlassian account that the API token belongs to. Jira records every change as this user, and the user's permissions apply.",
+      "placeholder" : "jane@example.com",
+      "type" : "String"
+    },
+    {
+      "id" : "authentication.password",
+      "label" : "API token",
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication.password",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "tooltip" : "Create it in your Atlassian account settings under <a href='https://id.atlassian.com/manage-profile/security/api-tokens' target='_blank'>API tokens</a>. It expires after at most one year, and then every task fails with <code>401</code>. A token with scopes needs <code>read:jira-work</code>, <code>write:jira-work</code> and <code>read:jira-user</code>.",
+      "type" : "String",
+      "secret" : true
+    },
+    {
+      "id" : "authenticationFromCredential",
+      "value" : "=null",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authentication",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "authenticationConfiguration",
+      "value" : "=null",
+      "group" : "authentication",
+      "binding" : {
+        "name" : "authenticationConfiguration",
+        "type" : "zeebe:input"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-issue_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-issue_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "edit-issue_$method",
+      "value" : "PUT",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "assign-issue_$method",
+      "value" : "PUT",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "assign-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "add-comment_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "add-comment",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-transitions_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-transitions",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "transition-issue_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "transition-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "link-issues_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "link-issues",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search-issues_$method",
+      "value" : "POST",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-issues",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "find-users_$method",
+      "value" : "GET",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "method",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-issue_projectKey",
+      "label" : "Project key",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "projectKey",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Key of the project, which is the first part of its issue keys: <code>PROJ</code> for <code>PROJ-123</code>.",
+      "placeholder" : "PROJ",
+      "type" : "String"
+    },
+    {
+      "id" : "create-issue_issueType",
+      "label" : "Issue type",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "issueType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Name of an issue type of the project, or its ID. A number is sent as the ID.",
+      "placeholder" : "Task",
+      "type" : "String"
+    },
+    {
+      "id" : "create-issue_summary",
+      "label" : "Summary",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "summary",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Title of the issue, on one line.",
+      "placeholder" : "Set up a laptop for Jane Doe",
+      "type" : "String"
+    },
+    {
+      "id" : "create-issue_description",
+      "label" : "Description",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "description",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Plain text. Each line becomes a paragraph.",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-issue_descriptionAdf",
+      "label" : "Description (ADF)",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "descriptionAdf",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional. Rich text in the <a href='https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/' target='_blank'>Atlassian Document Format</a> as a FEEL context. It is used instead of <b>Description</b>.",
+      "placeholder" : "{type: \"doc\", version: 1, content: [{type: \"paragraph\", content: [{type: \"text\", text: \"Approved\", marks: [{type: \"strong\"}]}]}]}",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-issue_assigneeId",
+      "label" : "Assignee account ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "assigneeId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Account ID of the user, not the email address. <b>Find users</b> returns it as <code>accountId</code>.",
+      "placeholder" : "5b10ac8d82e05b22cc7d4ef5",
+      "type" : "String"
+    },
+    {
+      "id" : "create-issue_priority",
+      "label" : "Priority",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "priority",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Name of the priority, or its ID. A number is sent as the ID.",
+      "placeholder" : "High",
+      "type" : "String"
+    },
+    {
+      "id" : "create-issue_labels",
+      "label" : "Labels",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "labels",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Labels of the issue as a FEEL list. A label cannot contain spaces.",
+      "placeholder" : "[\"onboarding\", \"it\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "create-issue_dueDate",
+      "label" : "Due date",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "dueDate",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Date as <code>YYYY-MM-DD</code>.",
+      "placeholder" : "2026-01-31",
+      "type" : "String"
+    },
+    {
+      "id" : "create-issue_additionalFields",
+      "label" : "Additional fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "additionalFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Other fields of the issue as a FEEL context, such as custom fields. They override the fields above. Use <code>null</code> as the value to clear a field. <b>Get issue</b> with <code>names</code> in <b>Expand</b> shows the IDs of custom fields. Multi-line text fields need <a href='https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/' target='_blank'>Atlassian Document Format</a>.",
+      "placeholder" : "{customfield_10050: \"4711\", parent: {key: \"PROJ-1\"}}",
+      "type" : "Text"
+    },
+    {
+      "id" : "get-issue_issueIdOrKey",
+      "label" : "Issue ID or key",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "issueIdOrKey",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "<b>Create issue</b> returns them as <code>id</code> and <code>key</code>.",
+      "placeholder" : "PROJ-123",
+      "type" : "String"
+    },
+    {
+      "id" : "get-issue_fields",
+      "label" : "Fields",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "fields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Comma-separated fields to return, for example <code>summary,status</code>. Leave empty for all fields. A minus leaves a field out: <code>-comment</code>.",
+      "placeholder" : "summary,status,assignee",
+      "type" : "String"
+    },
+    {
+      "id" : "get-issue_expand",
+      "label" : "Expand",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "expand",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Comma-separated additional information to return: <code>names</code> for the names of custom fields, <code>renderedFields</code> for the description and comments as HTML, or <code>changelog</code>.",
+      "placeholder" : "renderedFields",
+      "type" : "String"
+    },
+    {
+      "id" : "edit-issue_issueIdOrKey",
+      "label" : "Issue ID or key",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "issueIdOrKey",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "<b>Create issue</b> returns them as <code>id</code> and <code>key</code>.",
+      "placeholder" : "PROJ-123",
+      "type" : "String"
+    },
+    {
+      "id" : "edit-issue_summary",
+      "label" : "Summary",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "summary",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "New title, on one line. Leave empty to keep the current one.",
+      "type" : "String"
+    },
+    {
+      "id" : "edit-issue_description",
+      "label" : "Description",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "description",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Plain text. Each line becomes a paragraph. Leave empty to keep the current one.",
+      "type" : "Text"
+    },
+    {
+      "id" : "edit-issue_descriptionAdf",
+      "label" : "Description (ADF)",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "descriptionAdf",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional. Rich text in the <a href='https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/' target='_blank'>Atlassian Document Format</a> as a FEEL context. It is used instead of <b>Description</b>.",
+      "placeholder" : "{type: \"doc\", version: 1, content: [{type: \"paragraph\", content: [{type: \"text\", text: \"Approved\", marks: [{type: \"strong\"}]}]}]}",
+      "type" : "Text"
+    },
+    {
+      "id" : "edit-issue_assigneeId",
+      "label" : "Assignee account ID",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "assigneeId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Account ID of the user, not the email address. <b>Find users</b> returns it as <code>accountId</code>. Leave empty to keep the current one.",
+      "placeholder" : "5b10ac8d82e05b22cc7d4ef5",
+      "type" : "String"
+    },
+    {
+      "id" : "edit-issue_priority",
+      "label" : "Priority",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "priority",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Name of the priority, or its ID. A number is sent as the ID. Leave empty to keep the current one.",
+      "placeholder" : "High",
+      "type" : "String"
+    },
+    {
+      "id" : "edit-issue_labels",
+      "label" : "Labels",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "labels",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "New labels as a FEEL list. They replace all current labels, and an empty list removes them. Leave empty to keep the current ones. A label cannot contain spaces.",
+      "placeholder" : "[\"onboarding\", \"it\"]",
+      "type" : "Text"
+    },
+    {
+      "id" : "edit-issue_dueDate",
+      "label" : "Due date",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "dueDate",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Date as <code>YYYY-MM-DD</code>. Leave empty to keep the current one.",
+      "placeholder" : "2026-01-31",
+      "type" : "String"
+    },
+    {
+      "id" : "edit-issue_additionalFields",
+      "label" : "Additional fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "additionalFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Other fields of the issue as a FEEL context, such as custom fields. They override the fields above. Use <code>null</code> as the value to clear a field. <b>Get issue</b> with <code>names</code> in <b>Expand</b> shows the IDs of custom fields. Multi-line text fields need <a href='https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/' target='_blank'>Atlassian Document Format</a>.",
+      "placeholder" : "{customfield_10050: \"4711\", parent: {key: \"PROJ-1\"}}",
+      "type" : "Text"
+    },
+    {
+      "id" : "search-issues_jql",
+      "label" : "JQL",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "jql",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-issues",
+        "type" : "simple"
+      },
+      "tooltip" : "Query in the <a href='https://confluence.atlassian.com/x/egORLQ' target='_blank'>Jira Query Language</a>. Jira rejects a query without a restriction, such as only <code>order by created</code>. An issue that was created or changed a moment ago can be missing: see <b>Issues to reconcile</b>.",
+      "placeholder" : "project = PROJ AND status = \"In Progress\"",
+      "type" : "String"
+    },
+    {
+      "id" : "search-issues_fields",
+      "label" : "Fields",
+      "optional" : false,
+      "value" : "summary,status,assignee,priority",
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "fields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-issues",
+        "type" : "simple"
+      },
+      "tooltip" : "Comma-separated fields to return for each issue. <code>*all</code> returns all fields. Leave empty to return only the issue IDs.",
+      "placeholder" : "summary,status,assignee,priority",
+      "type" : "String"
+    },
+    {
+      "id" : "search-issues_maxResults",
+      "label" : "Page size",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "maxResults",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-issues",
+        "type" : "simple"
+      },
+      "tooltip" : "Maximum number of issues to return, up to 5,000. Defaults to 50. Jira may return fewer if you request many fields.",
+      "placeholder" : "50",
+      "type" : "String"
+    },
+    {
+      "id" : "search-issues_nextPageToken",
+      "label" : "Next page token",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "nextPageToken",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-issues",
+        "type" : "simple"
+      },
+      "tooltip" : "Leave empty for the first page. If <code>isLast</code> of the response is <code>false</code>, use its <code>nextPageToken</code> for the next page.",
+      "type" : "String"
+    },
+    {
+      "id" : "search-issues_reconcileIssues",
+      "label" : "Issues to reconcile",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "reconcileIssues",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-issues",
+        "type" : "simple"
+      },
+      "tooltip" : "IDs, not keys, of up to 50 issues that the process has just created or changed, as a FEEL list. Jira then searches their latest state. <b>Create issue</b> returns the ID as <code>id</code>. Use the same list for every page.",
+      "placeholder" : "[10001, 10002]",
+      "type" : "Text"
+    },
+    {
+      "id" : "add-comment_issueIdOrKey",
+      "label" : "Issue ID or key",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "issueIdOrKey",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "add-comment",
+        "type" : "simple"
+      },
+      "tooltip" : "<b>Create issue</b> returns them as <code>id</code> and <code>key</code>.",
+      "placeholder" : "PROJ-123",
+      "type" : "String"
+    },
+    {
+      "id" : "add-comment_comment",
+      "label" : "Comment",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "comment",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "add-comment",
+        "type" : "simple"
+      },
+      "tooltip" : "Plain text. Each line becomes a paragraph. In a Jira Service Management project, customers can see the comment.",
+      "type" : "Text"
+    },
+    {
+      "id" : "add-comment_commentAdf",
+      "label" : "Comment (ADF)",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "commentAdf",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "add-comment",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional. Rich text in the <a href='https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/' target='_blank'>Atlassian Document Format</a> as a FEEL context. It is used instead of <b>Comment</b>.",
+      "placeholder" : "{type: \"doc\", version: 1, content: [{type: \"paragraph\", content: [{type: \"text\", text: \"Approved\", marks: [{type: \"strong\"}]}]}]}",
+      "type" : "Text"
+    },
+    {
+      "id" : "get-transitions_issueIdOrKey",
+      "label" : "Issue ID or key",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "issueIdOrKey",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-transitions",
+        "type" : "simple"
+      },
+      "tooltip" : "<b>Create issue</b> returns them as <code>id</code> and <code>key</code>.",
+      "placeholder" : "PROJ-123",
+      "type" : "String"
+    },
+    {
+      "id" : "get-transitions_screenFields",
+      "label" : "Screen fields",
+      "value" : "false",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "screenFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-transitions",
+        "type" : "simple"
+      },
+      "tooltip" : "Whether to return the fields of each transition's screen. Fields that are required there must be set in <b>Transition issue</b>.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "Leave out",
+          "value" : "false"
+        },
+        {
+          "name" : "Return",
+          "value" : "true"
+        }
+      ]
+    },
+    {
+      "id" : "transition-issue_issueIdOrKey",
+      "label" : "Issue ID or key",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "issueIdOrKey",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "transition-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "<b>Create issue</b> returns them as <code>id</code> and <code>key</code>.",
+      "placeholder" : "PROJ-123",
+      "type" : "String"
+    },
+    {
+      "id" : "transition-issue_transitionId",
+      "label" : "Transition ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "transitionId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "transition-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "ID of the transition, not the name of a status. It depends on the workflow and the current status. <b>Get transitions</b> returns it, for example with <code>=response.body.transitions[to.name = \"Done\"][1].id</code>.",
+      "placeholder" : "31",
+      "type" : "String"
+    },
+    {
+      "id" : "transition-issue_transitionFields",
+      "label" : "Screen fields",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "transitionFields",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "transition-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Fields of the transition's screen as a FEEL context. Jira rejects fields that are not on the screen, and the transition if a required one is missing.",
+      "placeholder" : "{resolution: {name: \"Done\"}}",
+      "type" : "Text"
+    },
+    {
+      "id" : "transition-issue_comment",
+      "label" : "Comment",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "comment",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "transition-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Plain text. Each line becomes a paragraph. Jira only saves it if the transition has a screen with a comment field. Otherwise use <b>Add comment</b>.",
+      "type" : "Text"
+    },
+    {
+      "id" : "transition-issue_commentAdf",
+      "label" : "Comment (ADF)",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "commentAdf",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "transition-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional. Rich text in the <a href='https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/' target='_blank'>Atlassian Document Format</a> as a FEEL context. It is used instead of <b>Comment</b>.",
+      "placeholder" : "{type: \"doc\", version: 1, content: [{type: \"paragraph\", content: [{type: \"text\", text: \"Approved\", marks: [{type: \"strong\"}]}]}]}",
+      "type" : "Text"
+    },
+    {
+      "id" : "assign-issue_issueIdOrKey",
+      "label" : "Issue ID or key",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "issueIdOrKey",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "assign-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "<b>Create issue</b> returns them as <code>id</code> and <code>key</code>.",
+      "placeholder" : "PROJ-123",
+      "type" : "String"
+    },
+    {
+      "id" : "assign-issue_assignTo",
+      "label" : "Assign to",
+      "value" : "user",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "assignTo",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "assign-issue",
+        "type" : "simple"
+      },
+      "tooltip" : "The new assignee. <b>Project default</b> follows the setting of the project.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "User",
+          "value" : "user"
+        },
+        {
+          "name" : "Project default",
+          "value" : "default"
+        },
+        {
+          "name" : "Nobody",
+          "value" : "nobody"
+        }
+      ]
+    },
+    {
+      "id" : "assign-issue_accountId",
+      "label" : "Account ID",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "accountId",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "allMatch" : [
+          {
+            "property" : "operationId",
+            "equals" : "assign-issue",
+            "type" : "simple"
+          },
+          {
+            "property" : "assign-issue_assignTo",
+            "equals" : "user",
+            "type" : "simple"
+          }
+        ]
+      },
+      "tooltip" : "Account ID of the user, not the email address. <b>Find users</b> returns it as <code>accountId</code>.",
+      "placeholder" : "5b10ac8d82e05b22cc7d4ef5",
+      "type" : "String"
+    },
+    {
+      "id" : "link-issues_linkType",
+      "label" : "Link type",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "linkType",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "link-issues",
+        "type" : "simple"
+      },
+      "tooltip" : "Name of the link type, or its ID. A number is sent as the ID.",
+      "placeholder" : "Blocks",
+      "type" : "String"
+    },
+    {
+      "id" : "link-issues_inwardIssue",
+      "label" : "Inward issue",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "inwardIssue",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "link-issues",
+        "type" : "simple"
+      },
+      "tooltip" : "ID or key of the issue that blocks, duplicates or causes the other one. With the type <code>Blocks</code>, this issue shows <b>blocks</b>.",
+      "placeholder" : "PROJ-123",
+      "type" : "String"
+    },
+    {
+      "id" : "link-issues_outwardIssue",
+      "label" : "Outward issue",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "outwardIssue",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "link-issues",
+        "type" : "simple"
+      },
+      "tooltip" : "ID or key of the other issue. With the type <code>Blocks</code>, this issue shows <b>is blocked by</b>.",
+      "placeholder" : "PROJ-124",
+      "type" : "String"
+    },
+    {
+      "id" : "link-issues_comment",
+      "label" : "Comment",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "comment",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "link-issues",
+        "type" : "simple"
+      },
+      "tooltip" : "Plain text. Each line becomes a paragraph. Jira adds the comment to one of the two issues only.",
+      "type" : "Text"
+    },
+    {
+      "id" : "link-issues_commentAdf",
+      "label" : "Comment (ADF)",
+      "optional" : false,
+      "feel" : "required",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "commentAdf",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "link-issues",
+        "type" : "simple"
+      },
+      "tooltip" : "Optional. Rich text in the <a href='https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/' target='_blank'>Atlassian Document Format</a> as a FEEL context. It is used instead of <b>Comment</b>.",
+      "placeholder" : "{type: \"doc\", version: 1, content: [{type: \"paragraph\", content: [{type: \"text\", text: \"Approved\", marks: [{type: \"strong\"}]}]}]}",
+      "type" : "Text"
+    },
+    {
+      "id" : "find-users_query",
+      "label" : "Query",
+      "optional" : false,
+      "constraints" : {
+        "notEmpty" : true
+      },
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "query",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "tooltip" : "Start of the name or email address. The response is a list with the active users that match. It is also empty if the user of the credential lacks the global permission <b>Browse users and groups</b>. Check that it holds exactly one user before you use an <code>accountId</code>.",
+      "placeholder" : "jane@example.com",
+      "type" : "String"
+    },
+    {
+      "id" : "find-users_maxResults",
+      "label" : "Page size",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "maxResults",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "tooltip" : "Maximum number of users to return. Defaults to 50.",
+      "placeholder" : "50",
+      "type" : "String"
+    },
+    {
+      "id" : "find-users_startAt",
+      "label" : "Start at",
+      "optional" : false,
+      "feel" : "optional",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "startAt",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "tooltip" : "Number of users to skip, for the next page. Defaults to 0.",
+      "placeholder" : "0",
+      "type" : "String"
+    },
+    {
+      "id" : "create-issue_$path",
+      "value" : "/rest/api/3/issue",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-issue_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-issue_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "create-issue_body",
+      "value" : "={fields: context merge([context(get entries({project: (if (projectKey = null or string(projectKey) = \"\") then assert(null, false, \"Project key is empty\") else {key: string(projectKey)}), issuetype: (if (issueType = null or string(issueType) = \"\") then assert(null, false, \"Issue type is empty\") else (if (issueType = null or string(issueType) = \"\") then null else if matches(string(issueType), \"^[0-9]+$\") then {id: string(issueType)} else {name: string(issueType)})), summary: (if (summary = null or string(summary) = \"\") then assert(null, false, \"Summary is empty\") else string(summary)), description: (if (descriptionAdf = null or string(descriptionAdf) = \"\") then (if (description = null or string(description) = \"\") then null else {type: \"doc\", version: 1, content: for line in split(string(description), \"\\r?\\n\") return {type: \"paragraph\", content: if line = \"\" then [] else [{type: \"text\", text: line}]}}) else (if (descriptionAdf = null or string(descriptionAdf) = \"\") then null else if descriptionAdf instance of context then descriptionAdf else assert(null, false, \"Description (ADF) is not a FEEL context\"))), assignee: if (assigneeId = null or string(assigneeId) = \"\") then null else {id: string(assigneeId)}, priority: (if (priority = null or string(priority) = \"\") then null else if matches(string(priority), \"^[0-9]+$\") then {id: string(priority)} else {name: string(priority)}), labels: (if (labels = null or string(labels) = \"\") then null else if some v in flatten([labels]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Labels contains an empty value\") else for v in flatten([labels]) return string(v)), duedate: string(dueDate)})[value != null and string(value) != \"\"]), (if (additionalFields = null or string(additionalFields) = \"\") then {} else if additionalFields instance of context then additionalFields else assert(null, false, \"Additional fields is not a FEEL context\"))])}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "create-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-issue_$path",
+      "value" : "=if matches(string(issueIdOrKey), \"^[A-Za-z0-9_-]+$\") then \"/rest/api/3/issue/\" + string(issueIdOrKey) else assert(null, false, \"Issue ID or key is empty or has characters other than letters, digits, _ and -\")",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-issue_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-issue_$queryParameters",
+      "value" : "=context(get entries({fields: (if (fields = null or string(fields) = \"\") then null else string join((if (fields = null or string(fields) = \"\") then null else if some v in flatten([fields]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Fields contains an empty value\") else for v in flatten([fields]) return string(v)), \",\")), expand: (if (expand = null or string(expand) = \"\") then null else string join((if (expand = null or string(expand) = \"\") then null else if some v in flatten([expand]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Expand contains an empty value\") else for v in flatten([expand]) return string(v)), \",\"))})[value != null and string(value) != \"\"])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-issue_body",
+      "value" : "=null",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "edit-issue_$path",
+      "value" : "=if matches(string(issueIdOrKey), \"^[A-Za-z0-9_-]+$\") then \"/rest/api/3/issue/\" + string(issueIdOrKey) else assert(null, false, \"Issue ID or key is empty or has characters other than letters, digits, _ and -\")",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "edit-issue_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "edit-issue_$queryParameters",
+      "value" : "={returnIssue: \"true\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "edit-issue_body",
+      "value" : "={request: {fields: context merge([context(get entries({summary: string(summary), description: (if (descriptionAdf = null or string(descriptionAdf) = \"\") then (if (description = null or string(description) = \"\") then null else {type: \"doc\", version: 1, content: for line in split(string(description), \"\\r?\\n\") return {type: \"paragraph\", content: if line = \"\" then [] else [{type: \"text\", text: line}]}}) else (if (descriptionAdf = null or string(descriptionAdf) = \"\") then null else if descriptionAdf instance of context then descriptionAdf else assert(null, false, \"Description (ADF) is not a FEEL context\"))), assignee: if (assigneeId = null or string(assigneeId) = \"\") then null else {id: string(assigneeId)}, priority: (if (priority = null or string(priority) = \"\") then null else if matches(string(priority), \"^[0-9]+$\") then {id: string(priority)} else {name: string(priority)}), labels: (if (labels = null or string(labels) = \"\") then null else if some v in flatten([labels]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Labels contains an empty value\") else for v in flatten([labels]) return string(v)), duedate: string(dueDate)})[value != null and string(value) != \"\"]), (if (additionalFields = null or string(additionalFields) = \"\") then {} else if additionalFields instance of context then additionalFields else assert(null, false, \"Additional fields is not a FEEL context\"))])}, checked: if count(get entries(request.fields)) = 0 then assert(null, false, \"Edit issue needs at least one field to change\") else request}.checked",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "edit-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search-issues_$path",
+      "value" : "/rest/api/3/search/jql",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-issues",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search-issues_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-issues",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search-issues_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-issues",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "search-issues_body",
+      "value" : "=context(get entries({jql: (if (jql = null or string(jql) = \"\") then assert(null, false, \"JQL is empty\") else string(jql)), fields: (if (fields = null or string(fields) = \"\") then null else for f in split((if (fields = null or string(fields) = \"\") then null else string join((if (fields = null or string(fields) = \"\") then null else if some v in flatten([fields]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Fields contains an empty value\") else for v in flatten([fields]) return string(v)), \",\")), \",\")[trim(item) != \"\"] return trim(f)), maxResults: (if (maxResults = null or string(maxResults) = \"\") then null else if matches(string(maxResults), \"^[0-9]+$\") then number(string(maxResults)) else assert(null, false, \"Page size is not a number\")), nextPageToken: nextPageToken, reconcileIssues: (if (reconcileIssues = null or string(reconcileIssues) = \"\") then null else if some v in flatten([reconcileIssues]) satisfies (v = null or string(v) = \"\") then assert(null, false, \"Issues to reconcile contains an empty value\") else for v in flatten([reconcileIssues]) return (if (v = null or string(v) = \"\") then null else if matches(string(v), \"^[0-9]+$\") then number(string(v)) else assert(null, false, \"An ID in Issues to reconcile is not a number\")))})[value != null and string(value) != \"\"])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "search-issues",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "add-comment_$path",
+      "value" : "=if matches(string(issueIdOrKey), \"^[A-Za-z0-9_-]+$\") then \"/rest/api/3/issue/\" + string(issueIdOrKey) + \"/comment\" else assert(null, false, \"Issue ID or key is empty or has characters other than letters, digits, _ and -\")",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "add-comment",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "add-comment_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "add-comment",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "add-comment_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "add-comment",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "add-comment_body",
+      "value" : "={content: (if (commentAdf = null or string(commentAdf) = \"\") then (if (comment = null or string(comment) = \"\") then null else {type: \"doc\", version: 1, content: for line in split(string(comment), \"\\r?\\n\") return {type: \"paragraph\", content: if line = \"\" then [] else [{type: \"text\", text: line}]}}) else (if (commentAdf = null or string(commentAdf) = \"\") then null else if commentAdf instance of context then commentAdf else assert(null, false, \"Comment (ADF) is not a FEEL context\"))), request: if content = null then assert(null, false, \"Add comment needs a comment\") else {body: content}}.request",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "add-comment",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-transitions_$path",
+      "value" : "=if matches(string(issueIdOrKey), \"^[A-Za-z0-9_-]+$\") then \"/rest/api/3/issue/\" + string(issueIdOrKey) + \"/transitions\" else assert(null, false, \"Issue ID or key is empty or has characters other than letters, digits, _ and -\")",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-transitions",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-transitions_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-transitions",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-transitions_$queryParameters",
+      "value" : "=if screenFields = \"true\" then {expand: \"transitions.fields\"} else {}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-transitions",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "get-transitions_body",
+      "value" : "=null",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "get-transitions",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "transition-issue_$path",
+      "value" : "=if matches(string(issueIdOrKey), \"^[A-Za-z0-9_-]+$\") then \"/rest/api/3/issue/\" + string(issueIdOrKey) + \"/transitions\" else assert(null, false, \"Issue ID or key is empty or has characters other than letters, digits, _ and -\")",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "transition-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "transition-issue_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "transition-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "transition-issue_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "transition-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "transition-issue_body",
+      "value" : "={content: (if (commentAdf = null or string(commentAdf) = \"\") then (if (comment = null or string(comment) = \"\") then null else {type: \"doc\", version: 1, content: for line in split(string(comment), \"\\r?\\n\") return {type: \"paragraph\", content: if line = \"\" then [] else [{type: \"text\", text: line}]}}) else (if (commentAdf = null or string(commentAdf) = \"\") then null else if commentAdf instance of context then commentAdf else assert(null, false, \"Comment (ADF) is not a FEEL context\"))), request: context(get entries({transition: (if matches(string(transitionId), \"^[0-9]+$\") then {id: string(transitionId)} else assert(null, false, \"Transition ID is empty or not a number\")), fields: (if (transitionFields = null or string(transitionFields) = \"\") then null else if transitionFields instance of context then transitionFields else assert(null, false, \"Screen fields is not a FEEL context\")), update: if content = null then null else {comment: [{add: {body: content}}]}})[value != null and string(value) != \"\"])}.request",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "transition-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "assign-issue_$path",
+      "value" : "=if matches(string(issueIdOrKey), \"^[A-Za-z0-9_-]+$\") then \"/rest/api/3/issue/\" + string(issueIdOrKey) + \"/assignee\" else assert(null, false, \"Issue ID or key is empty or has characters other than letters, digits, _ and -\")",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "assign-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "assign-issue_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "assign-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "assign-issue_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "assign-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "assign-issue_body",
+      "value" : "={accountId: if assignTo = \"user\" then (if (accountId = null or string(accountId) = \"\") then assert(null, false, \"Account ID is empty\") else string(accountId)) else if assignTo = \"default\" then \"-1\" else null}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "assign-issue",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "link-issues_$path",
+      "value" : "/rest/api/3/issueLink",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "link-issues",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "link-issues_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "link-issues",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "link-issues_$queryParameters",
+      "value" : "={}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "link-issues",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "link-issues_body",
+      "value" : "={content: (if (commentAdf = null or string(commentAdf) = \"\") then (if (comment = null or string(comment) = \"\") then null else {type: \"doc\", version: 1, content: for line in split(string(comment), \"\\r?\\n\") return {type: \"paragraph\", content: if line = \"\" then [] else [{type: \"text\", text: line}]}}) else (if (commentAdf = null or string(commentAdf) = \"\") then null else if commentAdf instance of context then commentAdf else assert(null, false, \"Comment (ADF) is not a FEEL context\"))), request: context(get entries({type: (if (linkType = null or string(linkType) = \"\") then assert(null, false, \"Link type is empty\") else (if (linkType = null or string(linkType) = \"\") then null else if matches(string(linkType), \"^[0-9]+$\") then {id: string(linkType)} else {name: string(linkType)})), inwardIssue: (if matches(string(inwardIssue), \"^[0-9]+$\") then {id: string(inwardIssue)} else if matches(string(inwardIssue), \"^[A-Za-z0-9_-]+$\") then {key: string(inwardIssue)} else assert(null, false, \"Inward issue is empty or has characters other than letters, digits, _ and -\")), outwardIssue: (if matches(string(outwardIssue), \"^[0-9]+$\") then {id: string(outwardIssue)} else if matches(string(outwardIssue), \"^[A-Za-z0-9_-]+$\") then {key: string(outwardIssue)} else assert(null, false, \"Outward issue is empty or has characters other than letters, digits, _ and -\")), comment: if content = null then null else {body: content}})[value != null and string(value) != \"\"])}.request",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "link-issues",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "find-users_$path",
+      "value" : "/rest/api/3/user/search",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "operationPath",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "find-users_$headers",
+      "value" : "={Accept: \"application/json\"}",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "headers",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "find-users_$queryParameters",
+      "value" : "=context(get entries({query: (if (query = null or string(query) = \"\") then assert(null, false, \"Query is empty\") else string(query)), startAt: (if (startAt = null or string(startAt) = \"\") then null else if matches(string(startAt), \"^[0-9]+$\") then number(string(startAt)) else assert(null, false, \"Start at is not a number\")), maxResults: (if (maxResults = null or string(maxResults) = \"\") then null else if matches(string(maxResults), \"^[0-9]+$\") then number(string(maxResults)) else assert(null, false, \"Page size is not a number\"))})[value != null and string(value) != \"\"])",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "queryParameters",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "find-users_body",
+      "value" : "=null",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "body",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "find-users",
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "url",
+      "value" : "= baseUrl + operationPath",
+      "group" : "url",
+      "binding" : {
+        "name" : "url",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "relativeUrl",
+      "value" : "=operationPath",
+      "group" : "url",
+      "binding" : {
+        "name" : "relativeUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "urlFromCredential",
+      "value" : "=null",
+      "group" : "url",
+      "binding" : {
+        "name" : "url",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : false,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "relativeUrlWithoutCredential",
+      "value" : "=null",
+      "group" : "url",
+      "binding" : {
+        "name" : "relativeUrl",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "serviceAuthenticationConfiguration",
+        "isEmpty" : true,
+        "type" : "simple"
+      },
+      "type" : "Hidden"
+    },
+    {
+      "id" : "connectionTimeoutInSeconds",
+      "label" : "Connection timeout in seconds",
+      "optional" : false,
+      "value" : 20,
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^\\d+$",
+          "message" : "Must be a number"
+        }
+      },
+      "feel" : "static",
+      "group" : "timeout",
+      "binding" : {
+        "name" : "connectionTimeoutInSeconds",
+        "type" : "zeebe:input"
+      },
+      "tooltip" : "Time to establish the connection. Use 0 for an infinite timeout.",
+      "type" : "Number"
+    },
+    {
+      "id" : "readTimeoutInSeconds",
+      "label" : "Read timeout in seconds",
+      "optional" : false,
+      "value" : 20,
+      "constraints" : {
+        "notEmpty" : true,
+        "pattern" : {
+          "value" : "^\\d+$",
+          "message" : "Must be a number"
+        }
+      },
+      "feel" : "static",
+      "group" : "timeout",
+      "binding" : {
+        "name" : "readTimeoutInSeconds",
+        "type" : "zeebe:input"
+      },
+      "tooltip" : "Time to wait for the response. Increase it for searches that return many issues. After a timeout of a write, Jira may have saved the change although the task fails. Use 0 for an infinite timeout.",
+      "type" : "Number"
+    },
+    {
+      "id" : "resultVariable",
+      "label" : "Result variable",
+      "description" : "Name of variable to store the response in. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-variable\" target=\"_blank\">documentation</a>.",
+      "group" : "output",
+      "binding" : {
+        "key" : "resultVariable",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "resultExpression",
+      "label" : "Result expression",
+      "description" : "Expression to map the response into process variables. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/#result-expression\" target=\"_blank\">documentation</a>.",
+      "feel" : "required",
+      "group" : "output",
+      "binding" : {
+        "key" : "resultExpression",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "Text"
+    },
+    {
+      "id" : "errorExpression",
+      "label" : "Error expression",
+      "description" : "Expression to handle errors. Details in the <a href=\"https://docs.camunda.io/docs/8.10/components/connectors/use-connectors/\" target=\"_blank\">documentation</a>.",
+      "feel" : "required",
+      "group" : "error",
+      "binding" : {
+        "key" : "errorExpression",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "Text"
+    },
+    {
+      "id" : "retryCount",
+      "label" : "Retries",
+      "description" : "Number of retries",
+      "value" : "3",
+      "feel" : "optional",
+      "group" : "retries",
+      "binding" : {
+        "property" : "retries",
+        "type" : "zeebe:taskDefinition"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "oneOf" : [
+          "get-issue",
+          "edit-issue",
+          "search-issues",
+          "get-transitions",
+          "assign-issue",
+          "find-users"
+        ],
+        "type" : "simple"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "retryCountNotIdempotent",
+      "label" : "Retries",
+      "value" : "0",
+      "feel" : "optional",
+      "group" : "retries",
+      "binding" : {
+        "property" : "retries",
+        "type" : "zeebe:taskDefinition"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "oneOf" : [
+          "create-issue",
+          "add-comment",
+          "transition-issue",
+          "link-issues"
+        ],
+        "type" : "simple"
+      },
+      "tooltip" : "Number of retries. Defaults to 0: Jira has no idempotency key, so a repeated request may create a second issue or comment, or run a transition twice. Even with 0, the request is sent once more if Jira answers 429 or 503.",
+      "type" : "String"
+    },
+    {
+      "id" : "retryBackoff",
+      "label" : "Retry backoff",
+      "description" : "ISO-8601 duration to wait between retries",
+      "value" : "PT30S",
+      "group" : "retries",
+      "binding" : {
+        "key" : "retryBackoff",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "id" : "jobTimeout",
+      "label" : "Job timeout",
+      "description" : "ISO-8601 duration after which Zeebe considers this job timed out if not yet completed. Leave empty to use the default timeout",
+      "optional" : true,
+      "group" : "retries",
+      "binding" : {
+        "key" : "jobTimeout",
+        "type" : "zeebe:taskHeader"
+      },
+      "type" : "String"
+    },
+    {
+      "value" : "io.camunda:http-json:1",
+      "binding" : {
+        "property" : "type",
+        "type" : "zeebe:taskDefinition"
+      },
+      "type" : "Hidden"
+    }
+  ],
+  "steps" : [
+    {
+      "name" : "Create issue",
+      "description" : "Open an issue in a Jira project",
+      "keywords" : [
+        "create issue",
+        "create ticket",
+        "open issue",
+        "task",
+        "bug",
+        "incident"
+      ],
+      "presetId" : "create-issue"
+    },
+    {
+      "name" : "Get issue",
+      "description" : "Read a Jira issue, for example to branch on its status",
+      "keywords" : [
+        "get issue",
+        "read issue",
+        "issue status",
+        "show issue"
+      ],
+      "presetId" : "get-issue"
+    },
+    {
+      "name" : "Edit issue",
+      "description" : "Change the summary, description, labels or other fields of a Jira issue",
+      "keywords" : [
+        "edit issue",
+        "update issue",
+        "change issue",
+        "set field",
+        "labels"
+      ],
+      "presetId" : "edit-issue"
+    },
+    {
+      "name" : "Search issues (JQL)",
+      "description" : "Find Jira issues by project, status, label or any other field",
+      "keywords" : [
+        "search issues",
+        "find issue",
+        "JQL",
+        "query",
+        "filter"
+      ],
+      "presetId" : "search-issues"
+    },
+    {
+      "name" : "Add comment",
+      "description" : "Add a comment to a Jira issue",
+      "keywords" : [
+        "add comment",
+        "comment",
+        "note",
+        "reply"
+      ],
+      "presetId" : "add-comment"
+    },
+    {
+      "name" : "Get transitions",
+      "description" : "Find the ID of the transition that moves a Jira issue to a status",
+      "keywords" : [
+        "get transitions",
+        "transition ID",
+        "workflow",
+        "next status"
+      ],
+      "presetId" : "get-transitions"
+    },
+    {
+      "name" : "Transition issue",
+      "description" : "Move a Jira issue to another status of its workflow",
+      "keywords" : [
+        "transition issue",
+        "change status",
+        "move issue",
+        "close issue",
+        "resolve issue"
+      ],
+      "presetId" : "transition-issue"
+    },
+    {
+      "name" : "Assign issue",
+      "description" : "Hand a Jira issue to a person, or remove its assignee",
+      "keywords" : [
+        "assign issue",
+        "assignee",
+        "unassign",
+        "hand over"
+      ],
+      "presetId" : "assign-issue"
+    },
+    {
+      "name" : "Link issues",
+      "description" : "Relate two Jira issues, for example a change and its incident",
+      "keywords" : [
+        "link issues",
+        "issue link",
+        "relate",
+        "blocks",
+        "duplicate"
+      ],
+      "presetId" : "link-issues"
+    },
+    {
+      "name" : "Find users",
+      "description" : "Find the account ID of a Jira user by name or email address",
+      "keywords" : [
+        "find users",
+        "search users",
+        "account ID",
+        "lookup",
+        "email"
+      ],
+      "presetId" : "find-users"
+    }
+  ],
+  "presets" : [
+    {
+      "id" : "create-issue",
+      "properties" : {
+        "operationId" : "create-issue"
+      }
+    },
+    {
+      "id" : "get-issue",
+      "properties" : {
+        "operationId" : "get-issue"
+      }
+    },
+    {
+      "id" : "edit-issue",
+      "properties" : {
+        "operationId" : "edit-issue"
+      }
+    },
+    {
+      "id" : "search-issues",
+      "properties" : {
+        "operationId" : "search-issues"
+      }
+    },
+    {
+      "id" : "add-comment",
+      "properties" : {
+        "operationId" : "add-comment"
+      }
+    },
+    {
+      "id" : "get-transitions",
+      "properties" : {
+        "operationId" : "get-transitions"
+      }
+    },
+    {
+      "id" : "transition-issue",
+      "properties" : {
+        "operationId" : "transition-issue"
+      }
+    },
+    {
+      "id" : "assign-issue",
+      "properties" : {
+        "operationId" : "assign-issue"
+      }
+    },
+    {
+      "id" : "link-issues",
+      "properties" : {
+        "operationId" : "link-issues"
+      }
+    },
+    {
+      "id" : "find-users",
+      "properties" : {
+        "operationId" : "find-users"
+      }
+    }
+  ],
+  "configurationTemplates" : [
+    {
+      "id" : "io.camunda.connectors:jira-authentication:1",
+      "kind" : "CREDENTIAL",
+      "version" : 1,
+      "name" : "Jira Authentication",
+      "properties" : [
+        {
+          "id" : "baseUrl",
+          "label" : "Site URL",
+          "constraints" : {
+            "notEmpty" : true,
+            "pattern" : {
+              "value" : "^(https://[A-Za-z0-9.-]+(/ex/jira/[A-Za-z0-9-]+)?|camunda\\.secrets\\.[A-Za-z0-9_-]+)$",
+              "message" : "Enter a URL like https://acme.atlassian.net without a trailing slash, or a secret reference camunda.secrets.NAME."
+            }
+          },
+          "group" : "authentication",
+          "binding" : {
+            "name" : "baseUrl",
+            "type" : "property"
+          },
+          "tooltip" : "The URL of your Jira Cloud site, without a trailing slash. For an API token with scopes, use <code>https://api.atlassian.com/ex/jira/&lt;cloudId&gt;</code> instead. Find the cloud ID at <code>https://acme.atlassian.net/_edge/tenant_info</code>.",
+          "placeholder" : "https://acme.atlassian.net",
+          "type" : "String"
+        },
+        {
+          "id" : "authentication.type",
+          "value" : "basic",
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.type",
+            "type" : "property"
+          },
+          "type" : "Hidden"
+        },
+        {
+          "id" : "authentication.username",
+          "label" : "Email address",
+          "constraints" : {
+            "notEmpty" : true
+          },
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.username",
+            "type" : "property"
+          },
+          "tooltip" : "Email address of the Atlassian account that the API token belongs to. Jira records every change as this user, and the user's permissions apply.",
+          "placeholder" : "jane@example.com",
+          "type" : "String"
+        },
+        {
+          "id" : "authentication.password",
+          "label" : "API token",
+          "constraints" : {
+            "notEmpty" : true
+          },
+          "group" : "authentication",
+          "binding" : {
+            "name" : "authentication.password",
+            "type" : "property"
+          },
+          "tooltip" : "Create it in your Atlassian account settings under <a href='https://id.atlassian.com/manage-profile/security/api-tokens' target='_blank'>API tokens</a>. It expires after at most one year, and then every task fails with <code>401</code>. A token with scopes needs <code>read:jira-work</code>, <code>write:jira-work</code> and <code>read:jira-user</code>.",
+          "type" : "String",
+          "secret" : true
+        }
+      ]
+    }
+  ],
+  "icon" : {
+    "contents" : "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDI0IDI0Ij48cGF0aCBmaWxsPSIjMTg2OGRiIiBkPSJNMCA2YTYgNiAwIDAgMSA2LTZoMTJhNiA2IDAgMCAxIDYgNnYxMmE2IDYgMCAwIDEtNiA2SDZhNiA2IDAgMCAxLTYtNnoiLz48cGF0aCBmaWxsPSIjZmZmIiBkPSJNOS4wNTEgMTUuNDM0SDcuNzM0Yy0xLjk4OCAwLTMuNDEzLTEuMjE4LTMuNDEzLTNoNy4wODVjLjM2NyAwIC42MDUuMjYuNjA1LjYzdjcuMTNjLTEuNzcyIDAtMi45Ni0xLjQzNS0yLjk2LTMuNDM0em0zLjUtMy41NDNoLTEuMzE4Yy0xLjk4NyAwLTMuNDEzLTEuMTk2LTMuNDEzLTIuOTc4aDcuMDg1Yy4zNjcgMCAuNjI3LjIzOS42MjcuNjA4djcuMTNjLTEuNzcyIDAtMi45ODEtMS40MzUtMi45ODEtMy40MzR6bTMuNTItMy41MjJoLTEuMzE3Yy0xLjk4NyAwLTMuNDEzLTEuMjE3LTMuNDEzLTNoNy4wODVjLjM2NyAwIC42MDUuMjYyLjYwNS42MXY3LjEyOWMtMS43NzEgMC0yLjk2LTEuNDM1LTIuOTYtMy40MzR6Ii8+PC9zdmc+Cg=="
+  }
+}
