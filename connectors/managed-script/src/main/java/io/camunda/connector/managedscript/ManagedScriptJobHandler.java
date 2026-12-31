@@ -25,7 +25,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -37,9 +36,9 @@ import org.slf4j.LoggerFactory;
  * executor of its language. Returns the job outcome instead of completing or failing the job, which
  * the connector runtime does.
  *
- * <p>A job waits for the executor of its language up to the provisioning timeout, which also covers
- * making it ready again once after it was reported missing. Logs never contain the script, its
- * input or its output, nor failure messages, which can quote them.
+ * <p>Cloud jobs retry while provisioning runs. For a runtime provider the job waits up to the
+ * provisioning timeout, including recovery of a missing executor. Logs never contain the script,
+ * its input or its output, nor failure messages, which can quote them.
  *
  * <p>A job beyond the scripts its tenant may run at once fails with {@code CONCURRENCY_LIMITED},
  * and a job whose executor is throttled with {@code PLATFORM_THROTTLED}; both keep their retries,
@@ -72,9 +71,6 @@ final class ManagedScriptJobHandler {
   private final Duration executionTimeout;
   private final Duration retryBackoff;
   private final TenantLimiter tenants;
-
-  /** Since when the executor of each language has been throttled, without a call in between. */
-  private final Map<ScriptLanguage, Long> throttledSinceNanos = new ConcurrentHashMap<>();
 
   ManagedScriptJobHandler(
       ManagedCodeProvider provider,
@@ -199,10 +195,13 @@ final class ManagedScriptJobHandler {
             executionTimeout.toMillis());
     // One budget for the job, so that a missing executor does not double its wait.
     final long deadline = System.nanoTime() + provisioningTimeout.toNanos();
-    var ready = readiness.start(language);
+    var ready = readiness.startForJob(language);
     awaitExecutor(language, ready, deadline);
     var response = invoke(language, request);
-    if (response != null && response.isDeploymentMissing()) {
+    boolean missing = response != null && response.isDeploymentMissing();
+    if (readiness.isCloudEnvironment()) {
+      readiness.recordCloudInvocation(language, ready, missing);
+    } else if (missing) {
       // Made ready again once within the job; missing again, it consumes a retry.
       ready = readiness.restart(language, ready);
       awaitExecutor(language, ready, deadline);
@@ -217,11 +216,11 @@ final class ManagedScriptJobHandler {
     try {
       response = provider.execute(language, request);
     } catch (RuntimeException e) {
-      throttledSinceNanos.remove(language);
+      readiness.clearThrottle(language);
       throw e;
     }
     if (!isThrottled(response)) {
-      throttledSinceNanos.remove(language);
+      readiness.clearThrottle(language);
     }
     return response;
   }
@@ -295,21 +294,10 @@ final class ManagedScriptJobHandler {
           null,
           language);
     }
-    if (throttled && !throttlingLasts(language)) {
+    if (throttled && !readiness.throttlingLasts(language, provisioningTimeout.multipliedBy(2))) {
       return failed(job, code.get(), error.message(), null, language, Retries.UNCHANGED);
     }
     return failed(job, code.get(), error.message(), error.stackTrace(), language);
-  }
-
-  /**
-   * Whether the executor of the language has been throttled for longer than twice the provisioning
-   * timeout, with no call answered otherwise in between. A cap reached under a burst frees up as
-   * scripts end; one reached for that long is too low for the load.
-   */
-  private boolean throttlingLasts(ScriptLanguage language) {
-    final long now = System.nanoTime();
-    final long since = throttledSinceNanos.computeIfAbsent(language, key -> now);
-    return now - since > provisioningTimeout.multipliedBy(2).toNanos();
   }
 
   /** Fails the job with the retries that the error code calls for. */

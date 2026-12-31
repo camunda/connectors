@@ -212,4 +212,9 @@ public class CreateCommandDummy
   public CreateProcessInstanceCommandStep3 businessId(String businessId) {
     return this;
   }
+
+  @Override
+  public CreateProcessInstanceCommandStep3 stubCallActivities(String... processDefinitionIds) {
+    return this;
+  }
 }

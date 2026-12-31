@@ -88,6 +88,44 @@ class ExecutorReadinessTest {
   }
 
   @Test
+  void replacingCloudClientsDoesNotRestartTheFailureOrGrantWindow() {
+    var history = new ExecutorReadiness.History();
+    var failure = new ProvisioningException(ErrorCode.PLATFORM_UNAVAILABLE, "unavailable");
+    var provider =
+        new FakeProvider() {
+          @Override
+          public void ensureExecutors(ScriptLanguage language) {
+            super.ensureExecutors(language);
+            throw failure;
+          }
+        };
+    try (var first = new ExecutorReadiness(provider, BACKOFF, WINDOW, now::get, history, WINDOW)) {
+      var attempt = first.start(ScriptLanguage.PYTHON);
+      awaitCalls(provider, 2);
+      now.addAndGet(WINDOW.plusSeconds(1).toNanos());
+      assertThat(failureOf(attempt)).isSameAs(failure);
+      assertThat(first.canEvict()).isTrue();
+    }
+    var replacement = new FakeProvider().failEnsure(failure);
+    readiness = new ExecutorReadiness(replacement, BACKOFF, WINDOW, now::get, history, WINDOW);
+    assertThat(failureOf(readiness.start(ScriptLanguage.PYTHON))).isSameAs(failure);
+    assertThat(readiness.withinGrantPropagationWindow()).isFalse();
+    assertThat(replacement.ensureCalls()).isOne();
+  }
+
+  @Test
+  void releasesAnUnclaimedCloudExecutorAfterTwoBackoffs() throws Exception {
+    readiness =
+        new ExecutorReadiness(
+            new FakeProvider(), BACKOFF, WINDOW, now::get, new ExecutorReadiness.History(), WINDOW);
+    readiness.start(ScriptLanguage.PYTHON).get(5, TimeUnit.SECONDS);
+    now.addAndGet(BACKOFF.toNanos());
+    assertThat(readiness.canEvict()).isFalse();
+    now.addAndGet(BACKOFF.toNanos());
+    assertThat(readiness.canEvict()).isTrue();
+  }
+
+  @Test
   void restartsOnlyTheAttemptTheJobWaitedFor() throws Exception {
     final var provider = new FakeProvider();
     readiness = new ExecutorReadiness(provider, BACKOFF, WINDOW, now::get);

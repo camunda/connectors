@@ -18,8 +18,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param deploymentNamePrefix prefix of every executor name, one per cluster; the identity of the
  *     runtime may only manage executors whose name starts with it (default {@code camunda-ms-})
  * @param executionTimeout how long a script may run before the executor stops it (default 30s)
- * @param provisioningTimeout how long a job waits for the executor of its language before it fails
- *     with {@code PROVISIONING_PENDING}, its retries unchanged (default 2m)
+ * @param provisioningTimeout wait budget for a runtime provider (default 2m). Cloud jobs retry
+ *     immediately with backoff; twice this duration bounds transient provisioning failures.
  * @param grantPropagationWindow how long after the first attempt of the runtime a permission denial
  *     is taken for grants that still propagate, and tried again (default 2m)
  * @param provisioningRetryBackoff backoff of a job that failed because of the platform and keeps

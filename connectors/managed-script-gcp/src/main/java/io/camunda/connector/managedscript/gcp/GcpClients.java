@@ -29,12 +29,6 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/**
- * The GCP clients of the provider. Credentials come from the application default credentials only:
- * the file of {@code GOOGLE_APPLICATION_CREDENTIALS}, which may be a service account key or a
- * workload identity federation configuration, the gcloud credentials, then the metadata server. The
- * runtime therefore needs no key in its configuration, and works without a metadata server.
- */
 final class GcpClients {
 
   private static final String CLOUD_PLATFORM_SCOPE =

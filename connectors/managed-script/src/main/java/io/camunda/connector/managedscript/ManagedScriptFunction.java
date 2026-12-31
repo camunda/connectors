@@ -16,23 +16,24 @@ import io.camunda.connector.runtime.tenant.PhysicalTenantClientSelector;
 
 /**
  * Runs a linked Python or JavaScript script in an isolated provider. The function is served by the
- * connector runtime like any outbound connector: the runtime activates the job, fetches only the
- * script input variable, resolves the secrets in it and completes or fails the job.
+ * connector runtime like any outbound connector. Only scriptInput reaches the script.
  */
 @OutboundConnector(
     name = ManagedScriptFunction.NAME,
-    inputVariables = {ManagedScriptFunction.INPUT_VARIABLE},
+    inputVariables = {ManagedScriptFunction.INPUT_VARIABLE, "configuration", "inline"},
     type = ManagedScriptFunction.JOB_TYPE,
     withLease = true)
 @ElementTemplate(
     id = "io.camunda.connectors.ManagedScript.v1",
     name = "Managed script",
-    version = 1,
+    version = 2,
     description = "Run a Python or JavaScript script without operating a job worker",
     engineVersion = "^8.11",
     icon = "icon.svg",
     inputDataClass = ManagedScriptRequest.class,
+    configurations = {ExecutionConfiguration.class},
     propertyGroups = {
+      @PropertyGroup(id = "execution", label = "Execution environment"),
       @PropertyGroup(id = "script", label = "Script"),
       @PropertyGroup(id = "input", label = "Input")
     })
@@ -51,10 +52,19 @@ public class ManagedScriptFunction implements OutboundConnectorFunction {
 
   private final ManagedScriptJobHandler handler;
   private final PhysicalTenantClientSelector clients;
+  private final CloudEnvironments environments;
 
   ManagedScriptFunction(ManagedScriptJobHandler handler, PhysicalTenantClientSelector clients) {
+    this(handler, clients, null);
+  }
+
+  ManagedScriptFunction(
+      ManagedScriptJobHandler handler,
+      PhysicalTenantClientSelector clients,
+      CloudEnvironments environments) {
     this.handler = handler;
     this.clients = clients;
+    this.environments = environments;
   }
 
   @Override
@@ -64,7 +74,9 @@ public class ManagedScriptFunction implements OutboundConnectorFunction {
     final var physicalTenantId =
         job.getPhysicalTenantId() == null ? NO_PHYSICAL_TENANT : job.getPhysicalTenantId();
     final var outcome =
-        handler.handle(clients.forJob(job), physicalTenantId, job, request.scriptInput());
+        handler == null
+            ? environments.handle(clients.forJob(job), physicalTenantId, job, request)
+            : handler.handle(clients.forJob(job), physicalTenantId, job, request.scriptInput());
     return switch (outcome) {
       case ManagedScriptJobHandler.Outcome.Completed completed -> completed.variables();
       case ManagedScriptJobHandler.Outcome.Failed failed ->

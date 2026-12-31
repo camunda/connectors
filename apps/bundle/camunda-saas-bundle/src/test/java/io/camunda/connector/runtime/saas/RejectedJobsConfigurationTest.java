@@ -35,7 +35,7 @@ public class RejectedJobsConfigurationTest {
   public record Entry(String jobType, String reason) {}
 
   @Test
-  void rejectsManagedScriptJobsWithAReasonPointingToHybrid() throws IOException {
+  void enablesManagedScriptJobsWithSaasIdentityRestrictions() throws IOException {
     var properties =
         PropertiesLoaderUtils.loadProperties(
             new FileSystemResource("src/main/resources/application.properties"));
@@ -43,13 +43,10 @@ public class RejectedJobsConfigurationTest {
     var rejectedJobs =
         new Binder(new MapConfigurationPropertySource(properties))
             .bind("camunda.connector.rejected-jobs", Bindable.listOf(Entry.class))
-            .get();
+            .orElse(java.util.List.of());
 
-    assertThat(rejectedJobs)
-        .singleElement()
-        .satisfies(rejectedJob -> {
-          assertThat(rejectedJob.jobType()).isEqualTo("io.camunda:managed-script:1");
-          assertThat(rejectedJob.reason()).contains("hybrid");
-        });
+    assertThat(rejectedJobs).noneMatch(job -> job.jobType().equals("io.camunda:managed-script:1"));
+    assertThat(properties.getProperty("camunda.connector.managed-code.enabled")).isEqualTo("true");
+    assertThat(properties.getProperty("camunda.connector.runtime.saas")).isEqualTo("true");
   }
 }

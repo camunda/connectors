@@ -8,10 +8,14 @@ package io.camunda.connector.managedscript;
 
 import io.camunda.client.annotation.customizer.JobWorkerValueCustomizer;
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
+import io.camunda.connector.managedscript.api.CloudProviderFactory;
 import io.camunda.connector.managedscript.api.ManagedCodeProvider;
 import io.camunda.connector.managedscript.local.LocalManagedCodeConfiguration;
 import io.camunda.connector.runtime.tenant.PhysicalTenantClientSelector;
+import java.util.Map;
+import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.boot.actuate.autoconfigure.endpoint.condition.ConditionalOnAvailableEndpoint;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -36,6 +40,7 @@ public class ManagedCodeAutoConfiguration {
 
   /** Closed with the context, which stops its threads. */
   @Bean
+  @ConditionalOnProperty("camunda.connector.managed-code.provider")
   ExecutorReadiness managedCodeExecutorReadiness(
       ObjectProvider<ManagedCodeProvider> providers, ManagedCodeProperties properties) {
     return new ExecutorReadiness(
@@ -46,12 +51,14 @@ public class ManagedCodeAutoConfiguration {
 
   /** Once the runtime is ready, so that a slow provider does not hold back its startup. */
   @Bean
+  @ConditionalOnProperty("camunda.connector.managed-code.provider")
   ApplicationListener<ApplicationReadyEvent> managedCodeExecutorsOnReady(
       ExecutorReadiness readiness) {
     return event -> readiness.startAll();
   }
 
   @Bean
+  @ConditionalOnProperty("camunda.connector.managed-code.provider")
   ManagedScriptJobHandler managedScriptJobHandler(
       ObjectProvider<ManagedCodeProvider> providers,
       ExecutorReadiness readiness,
@@ -65,6 +72,17 @@ public class ManagedCodeAutoConfiguration {
         properties.executionTimeout(),
         properties.provisioningRetryBackoff(),
         new TenantLimiter(properties.maxConcurrentScriptsPerTenant()));
+  }
+
+  @Bean
+  CloudEnvironments managedScriptEnvironments(
+      Optional<Map<String, CloudProviderFactory>> factories,
+      ManagedCodeProperties properties,
+      @Value("${camunda.connector.runtime.saas:false}") boolean saas) {
+    return new CloudEnvironments(
+        factories.orElseGet(Map::of),
+        properties,
+        saas || System.getenv().containsKey("CAMUNDA_CONNECTOR_RUNTIME_SAAS"));
   }
 
   /**
@@ -86,16 +104,19 @@ public class ManagedCodeAutoConfiguration {
   @Bean
   @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public ManagedScriptFunction managedScriptFunction(
-      ManagedScriptJobHandler handler, PhysicalTenantClientSelector clients) {
-    return new ManagedScriptFunction(handler, clients);
+      ObjectProvider<ManagedScriptJobHandler> handler,
+      PhysicalTenantClientSelector clients,
+      CloudEnvironments environments) {
+    return new ManagedScriptFunction(handler.getIfAvailable(), clients, environments);
   }
 
   /**
-   * Reports the executors in use on the management port, once exposed with {@code
-   * management.endpoints.web.exposure.include}: the SaaS bundle exposes it for Controller.
+   * Only a fixed provider can report every executor. A cache miss must not be interpreted as
+   * permission to delete a customer's functions.
    */
   @Bean
   @ConditionalOnAvailableEndpoint
+  @ConditionalOnProperty("camunda.connector.managed-code.provider")
   ManagedCodeEndpoint managedCodeEndpoint(
       ObjectProvider<ManagedCodeProvider> providers, ManagedCodeProperties properties) {
     return new ManagedCodeEndpoint(

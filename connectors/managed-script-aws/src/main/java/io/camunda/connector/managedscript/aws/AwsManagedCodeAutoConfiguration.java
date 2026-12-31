@@ -7,45 +7,46 @@
 package io.camunda.connector.managedscript.aws;
 
 import io.camunda.connector.jackson.ConnectorsObjectMapperSupplier;
-import io.camunda.connector.managedscript.api.ManagedCodeSettings;
+import io.camunda.connector.managedscript.api.CloudProviderFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
-import org.springframework.core.env.Environment;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 
-/**
- * Registers the {@code aws} provider when managed code is enabled with it. The module is not in the
- * default bundle: a distribution that offers managed scripts on AWS adds it to the classpath.
- */
 @AutoConfiguration(beforeName = "io.camunda.connector.managedscript.ManagedCodeAutoConfiguration")
 @ConditionalOnBooleanProperty("camunda.connector.managed-code.enabled")
-@ConditionalOnProperty(
-    prefix = "camunda.connector.managed-code",
-    name = "provider",
-    havingValue = AwsLambdaManagedCodeProvider.NAME)
-@EnableConfigurationProperties(AwsManagedCodeProperties.class)
 public class AwsManagedCodeAutoConfiguration {
 
-  @Bean
-  AwsLambdaManagedCodeProvider awsLambdaManagedCodeProvider(
-      Environment environment, AwsManagedCodeProperties aws) {
-    // Bound here, not taken from the connector, which this module does not depend on.
-    final var shared =
-        Binder.get(environment).bindOrCreate(ManagedCodeSettings.PREFIX, ManagedCodeSettings.class);
-    final var functionTimeoutSeconds =
-        AwsLambdaManagedCodeProvider.functionTimeoutSeconds(shared.executionTimeout());
-    final var credentials = AwsClients.credentials();
-    return new AwsLambdaManagedCodeProvider(
-        AwsClients.lambda(aws.region(), credentials),
-        AwsClients.invoker(aws.region(), functionTimeoutSeconds, credentials),
-        credentials,
-        AwsClients.logs(aws.region(), credentials),
-        ConnectorsObjectMapperSupplier.getCopy(),
-        shared.deploymentNamePrefix(),
-        aws,
-        shared.executionTimeout());
+  @Bean("managedScript.aws")
+  CloudProviderFactory awsLambdaProviderFactory() {
+    return (shared, region, config) -> {
+      final var aws =
+          new AwsManagedCodeProperties(
+              region,
+              config.executionRoleArn(),
+              config.memoryMb(),
+              config.logRetentionDays(),
+              config.reservedConcurrency());
+      final var functionTimeoutSeconds =
+          AwsLambdaManagedCodeProvider.functionTimeoutSeconds(shared.executionTimeout());
+      final var credentials =
+          switch (config.authentication()) {
+            case "awsDefault" -> AwsClients.credentials();
+            case "awsKeys" ->
+                StaticCredentialsProvider.create(
+                    AwsBasicCredentials.create(config.accessKeyId(), config.secretAccessKey()));
+            default -> throw new IllegalArgumentException("Unsupported AWS authentication");
+          };
+      return new AwsLambdaManagedCodeProvider(
+          AwsClients.lambda(aws.region(), credentials),
+          AwsClients.invoker(aws.region(), functionTimeoutSeconds, credentials),
+          credentials,
+          AwsClients.logs(aws.region(), credentials),
+          ConnectorsObjectMapperSupplier.getCopy(),
+          shared.deploymentNamePrefix(),
+          aws,
+          shared.executionTimeout());
+    };
   }
 }

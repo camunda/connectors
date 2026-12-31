@@ -12,6 +12,7 @@ import io.camunda.connector.managedscript.api.ProvisioningException;
 import io.camunda.connector.managedscript.api.ScriptLanguage;
 import java.time.Duration;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -30,11 +31,11 @@ import org.slf4j.LoggerFactory;
  * does not hold back the others.
  *
  * <p>A retryable failure, such as throttling, is tried again with a jittered backoff that doubles
- * up to 1 minute, until it succeeds. A permission denial counts as retryable while the grants of a
- * new cluster propagate: within the grant-propagation window from the first attempt of this
- * runtime. A permanent failure completes the attempt exceptionally, and the first job after the
- * backoff starts a new one, so that a fix is picked up without a restart and a burst of jobs does
- * not repeat the attempt.
+ * up to 1 minute, until it succeeds or the cloud retry limit expires. A permission denial counts as
+ * retryable while the grants of a new cluster propagate: within the grant-propagation window from
+ * the first attempt of this runtime. A permanent failure completes the attempt exceptionally, and
+ * the first job after the backoff starts a new one, so that a fix is picked up without a restart
+ * and a burst of jobs does not repeat the attempt.
  */
 final class ExecutorReadiness implements AutoCloseable {
 
@@ -48,10 +49,20 @@ final class ExecutorReadiness implements AutoCloseable {
   private final ScheduledExecutorService scheduler;
   private final Map<ScriptLanguage, Attempts> languages = new EnumMap<>(ScriptLanguage.class);
 
-  /**
-   * When this runtime first tried to make an executor ready; the window is never measured again.
-   */
-  private Long firstAttemptNanos;
+  // Never retain provider messages, exceptions, clients or credentials across eviction.
+  static final class History {
+    private Long firstAttemptNanos;
+    private final Map<ScriptLanguage, Long> failingSince = new EnumMap<>(ScriptLanguage.class);
+    private final Map<ScriptLanguage, Long> throttledSince = new EnumMap<>(ScriptLanguage.class);
+    private final Map<ScriptLanguage, TerminalFailure> failures =
+        new EnumMap<>(ScriptLanguage.class);
+    private final EnumSet<ScriptLanguage> recovering = EnumSet.noneOf(ScriptLanguage.class);
+  }
+
+  private record TerminalFailure(ErrorCode code, long atNanos, boolean reported) {}
+
+  private final History history;
+  private final Duration cloudRetryLimit;
 
   private volatile boolean closed;
 
@@ -69,6 +80,18 @@ final class ExecutorReadiness implements AutoCloseable {
       Duration retryBackoff,
       Duration grantPropagationWindow,
       LongSupplier nanoTime) {
+    this(provider, retryBackoff, grantPropagationWindow, nanoTime, new History(), null);
+  }
+
+  ExecutorReadiness(
+      ManagedCodeProvider provider,
+      Duration retryBackoff,
+      Duration grantPropagationWindow,
+      LongSupplier nanoTime,
+      History history,
+      Duration cloudRetryLimit) {
+    this.history = history;
+    this.cloudRetryLimit = cloudRetryLimit;
     this.provider = provider;
     this.retryBackoff = retryBackoff;
     this.grantPropagationWindow = grantPropagationWindow;
@@ -96,6 +119,39 @@ final class ExecutorReadiness implements AutoCloseable {
     }
   }
 
+  boolean isCloudEnvironment() {
+    return cloudRetryLimit != null;
+  }
+
+  synchronized CompletableFuture<Void> startForJob(ScriptLanguage language) {
+    // The first job after eviction may arrive after the backoff and must still see the failure.
+    var failure = history.failures.get(language);
+    if (failure != null) {
+      if (!failure.reported()
+          || nanoTime.getAsLong() - failure.atNanos() < retryBackoff.toNanos()) {
+        history.failures.put(
+            language, new TerminalFailure(failure.code(), failure.atNanos(), true));
+        var ready = languages.get(language).ready;
+        if (ready != null) {
+          return ready;
+        }
+        throw new ProvisioningException(failure.code(), "Cloud executor provisioning failed");
+      }
+      history.failures.remove(language);
+    }
+    var ready = start(language);
+    if (isCloudEnvironment() && !ready.isDone()) {
+      throw lastingFailure(language, cloudRetryLimit).orElseGet(ExecutorReadiness::pending);
+    }
+    languages.get(language).unclaimedSince = null;
+    return ready;
+  }
+
+  private static ProvisioningException pending() {
+    return new ProvisioningException(
+        ErrorCode.PROVISIONING_PENDING, "provisioning in progress; the job will be retried");
+  }
+
   /**
    * Starts making the executor of the language ready, unless that is running or done. An attempt
    * that failed permanently is started again once the backoff has passed.
@@ -112,12 +168,32 @@ final class ExecutorReadiness implements AutoCloseable {
     }
     if (attempts.ready == null) {
       attempts.ready = new CompletableFuture<>();
-      if (firstAttemptNanos == null) {
-        firstAttemptNanos = nanoTime.getAsLong();
+      if (history.firstAttemptNanos == null) {
+        history.firstAttemptNanos = nanoTime.getAsLong();
       }
       schedule(language, attempts.ready, Duration.ZERO, retryBackoff);
     }
     return attempts.ready;
+  }
+
+  /** Cloud recovery spans activations. A second missing deployment must cost a retry. */
+  synchronized void recordCloudInvocation(
+      ScriptLanguage language, CompletableFuture<Void> invoked, boolean missing) {
+    var attempts = languages.get(language);
+    if (attempts.ready != invoked) {
+      if (missing) {
+        throw pending();
+      }
+      return;
+    }
+    if (missing) {
+      restart(language, invoked);
+      if (history.recovering.add(language)) {
+        throw pending();
+      }
+    } else {
+      history.recovering.remove(language);
+    }
   }
 
   /**
@@ -144,11 +220,36 @@ final class ExecutorReadiness implements AutoCloseable {
     final var attempts = languages.get(language);
     final var failure = attempts.lastFailure;
     if (failure == null
-        || nanoTime.getAsLong() - attempts.failingSinceNanos <= longerThan.toNanos()
+        || nanoTime.getAsLong() - history.failingSince.get(language) <= longerThan.toNanos()
         || failure.permissionDenied() && withinGrantPropagationWindow()) {
       return Optional.empty();
     }
+
     return Optional.of(failure);
+  }
+
+  synchronized boolean canEvict() {
+    long now = nanoTime.getAsLong();
+    // Allow a delayed activation to claim the executor, but don't pin abandoned jobs forever.
+    long grace = retryBackoff.multipliedBy(2).toNanos();
+    for (var attempt : languages.values()) {
+      if (attempt.ready != null && !attempt.ready.isDone()) {
+        return false;
+      }
+      if (attempt.unclaimedSince != null && now - attempt.unclaimedSince < grace) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  synchronized void clearThrottle(ScriptLanguage language) {
+    history.throttledSince.remove(language);
+  }
+
+  synchronized boolean throttlingLasts(ScriptLanguage language, Duration limit) {
+    long now = nanoTime.getAsLong();
+    return now - history.throttledSince.computeIfAbsent(language, ignored -> now) > limit.toNanos();
   }
 
   /** Completes the attempts that are still running, so that no job waits for them. */
@@ -219,17 +320,27 @@ final class ExecutorReadiness implements AutoCloseable {
   /** Records the failure, and whether to try again. */
   private synchronized boolean isRetryable(ScriptLanguage language, ProvisioningException failure) {
     final var attempts = languages.get(language);
-    if (attempts.lastFailure == null) {
-      attempts.failingSinceNanos = nanoTime.getAsLong();
-    }
+    long since = history.failingSince.computeIfAbsent(language, ignored -> nanoTime.getAsLong());
     attempts.lastFailure = failure;
-    return failure.code().retryable()
-        || failure.permissionDenied() && withinGrantPropagationWindow();
+    if (failure.permissionDenied() && withinGrantPropagationWindow()) {
+      return true;
+    }
+    if (!failure.code().retryable()) {
+      attempts.lastFailure = null;
+      history.failingSince.remove(language);
+      return false;
+    }
+    // A permanently unavailable cloud must not occupy a cache slot indefinitely.
+    return cloudRetryLimit == null || nanoTime.getAsLong() - since <= cloudRetryLimit.toNanos();
   }
 
   private synchronized void succeeded(ScriptLanguage language, CompletableFuture<Void> ready) {
     final var attempts = languages.get(language);
+    history.failingSince.remove(language);
     attempts.lastFailure = null;
+    if (isCloudEnvironment()) {
+      attempts.unclaimedSince = nanoTime.getAsLong();
+    }
     LOG.info(
         "The managed-code executor of {} is ready on provider '{}'",
         language.language(),
@@ -241,7 +352,10 @@ final class ExecutorReadiness implements AutoCloseable {
       ScriptLanguage language, CompletableFuture<Void> ready, ProvisioningException failure) {
     final var attempts = languages.get(language);
     attempts.failedAtNanos = nanoTime.getAsLong();
-    // The next attempt is a new episode: a lasting failure is measured from its start.
+    if (isCloudEnvironment()) {
+      history.failures.put(
+          language, new TerminalFailure(failure.code(), attempts.failedAtNanos, false));
+    }
     attempts.lastFailure = null;
     ready.completeExceptionally(failure);
   }
@@ -251,8 +365,8 @@ final class ExecutorReadiness implements AutoCloseable {
    * the first attempt of this runtime, which no later attempt renews.
    */
   synchronized boolean withinGrantPropagationWindow() {
-    return firstAttemptNanos != null
-        && nanoTime.getAsLong() - firstAttemptNanos < grantPropagationWindow.toNanos();
+    return history.firstAttemptNanos != null
+        && nanoTime.getAsLong() - history.firstAttemptNanos < grantPropagationWindow.toNanos();
   }
 
   private static ProvisioningException stopped() {
@@ -272,8 +386,8 @@ final class ExecutorReadiness implements AutoCloseable {
   /** The current attempt of a language and its failures. */
   private static final class Attempts {
     private CompletableFuture<Void> ready;
+    private Long unclaimedSince;
     private long failedAtNanos;
-    private long failingSinceNanos;
     private ProvisioningException lastFailure;
   }
 }
