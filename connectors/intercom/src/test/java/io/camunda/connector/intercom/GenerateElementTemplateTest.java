@@ -103,7 +103,7 @@ class GenerateElementTemplateTest {
             "Get conversation",
             "Search conversations",
             "Reply to conversation",
-            "Assign or close conversation",
+            "Manage conversation",
             "Create ticket",
             "Get ticket",
             "Update ticket");
@@ -294,14 +294,22 @@ class GenerateElementTemplateTest {
   }
 
   @Test
-  void sendsNoQueryParametersExceptPlainTextForGetConversation() {
+  void sendsOnlyTheMessageFormatAndTheEscapingChoiceAsQueryParameters() {
     assertThat(template.properties())
         .filteredOn(p -> new ZeebeInput("queryParameters").equals(p.getBinding()))
         .hasSize(GenerateElementTemplate.OPERATION_IDS.size())
         .allSatisfy(p -> assertThat(p).isInstanceOf(HiddenProperty.class))
         .filteredOn(p -> !"={}".equals(p.getValue()))
         .extracting(Property::getId)
-        .containsExactly("retrieveConversation_$queryParameters");
+        .containsExactlyInAnyOrder(
+            "retrieveConversation_$queryParameters", "SearchContacts_$queryParameters");
+
+    // Search contacts returns names and emails as stored by default, so they can be sent back.
+    assertThat(property("SearchContacts_escapeIdentity").getValue()).isEqualTo("false");
+    assertThat(evaluate("SearchContacts_$queryParameters", Map.of("escapeIdentity", "false")))
+        .isEqualTo(json("{\"escape_identity\": \"false\"}"));
+    assertThat(evaluate("SearchContacts_$queryParameters", Map.of("escapeIdentity", "true")))
+        .isEqualTo(json("{\"escape_identity\": \"true\"}"));
 
     String query = "retrieveConversation_$queryParameters";
     assertThat(evaluate(query, Map.of("displayAs", "plaintext")))
@@ -417,8 +425,6 @@ class GenerateElementTemplateTest {
             "email",
             "adminId",
             "991267459",
-            "recipientType",
-            "user",
             "recipientId",
             "6762f0ad1bb69f9f2193bb62",
             "subject",
@@ -431,7 +437,7 @@ class GenerateElementTemplateTest {
     assertThat(evaluate("createMessage_body", email))
         .isEqualTo(
             json(
-                "{\"message_type\": \"email\", \"from\": {\"type\": \"admin\", \"id\": 991267459},"
+                "{\"message_type\": \"email\", \"from\": {\"type\": \"admin\", \"id\": \"991267459\"},"
                     + " \"to\": {\"type\": \"user\", \"id\": \"6762f0ad1bb69f9f2193bb62\"},"
                     + " \"subject\": \"Welcome\", \"template\": \"plain\", \"body\": \"Hello\"}"));
 
@@ -439,10 +445,14 @@ class GenerateElementTemplateTest {
     // must not read process variables of those names.
     var inApp = new HashMap<>(email);
     inApp.put("messageType", "in_app");
+    // The role is always "user": Intercom finds the recipient by ID. A recipientType process
+    // variable is not read. The sender ID is sent as a string, also from a number variable.
+    inApp.put("recipientType", "lead");
+    inApp.put("adminId", 991267459);
     assertThat(evaluate("createMessage_body", inApp))
         .isEqualTo(
             json(
-                "{\"message_type\": \"in_app\", \"from\": {\"type\": \"admin\", \"id\": 991267459},"
+                "{\"message_type\": \"in_app\", \"from\": {\"type\": \"admin\", \"id\": \"991267459\"},"
                     + " \"to\": {\"type\": \"user\", \"id\": \"6762f0ad1bb69f9f2193bb62\"},"
                     + " \"body\": \"Hello\"}"));
   }
@@ -462,7 +472,8 @@ class GenerateElementTemplateTest {
   @Test
   void manageConversationSendsOnlyTheFieldsOfTheChosenAction() {
     // Every field is set, as process variables of hidden fields would be: each action must read
-    // only its own.
+    // only its own. assigneeType is no field any more and must never be read: type is always
+    // admin, as Intercom tells admin from team by the assignee ID.
     var all =
         variables(
             "adminId",
@@ -480,7 +491,7 @@ class GenerateElementTemplateTest {
     assertThat(evaluate("manageConversation_body", all))
         .isEqualTo(
             json(
-                "{\"message_type\": \"assignment\", \"type\": \"team\", \"admin_id\":"
+                "{\"message_type\": \"assignment\", \"type\": \"admin\", \"admin_id\":"
                     + " \"991267459\", \"assignee_id\": \"814860\", \"body\": \"Over to"
                     + " billing\"}"));
     all.put("action", "close");
@@ -519,6 +530,11 @@ class GenerateElementTemplateTest {
 
     assertThat(evaluate("updateTicket_body", variables))
         .isEqualTo(json("{\"ticket_state_id\": \"7493\", \"admin_id\": 991267459}"));
+
+    // Intercom rejects a string admin_id here, so it stays a number. A value that is not a number
+    // is sent as it is, so Intercom rejects it instead of it being dropped.
+    assertThat(evaluate("updateTicket_body", variables("adminId", "abc")))
+        .isEqualTo(json("{\"admin_id\": \"abc\"}"));
   }
 
   @Test
@@ -623,6 +639,38 @@ class GenerateElementTemplateTest {
             assertThat(conditionProperties(p.getCondition()))
                 .as(p.getId())
                 .allSatisfy(name -> assertThat(ids).contains(name)));
+  }
+
+  @Test
+  void pathParametersAreJoinedAsStringsSoANumberIdKeepsTheUrl() {
+    // Seen live: "/conversations/" + conversation_id with a number gave a null URL.
+    List<Property> paths =
+        template.properties().stream()
+            .filter(p -> new ZeebeInput("operationPath").equals(p.getBinding()))
+            .filter(p -> ((String) p.getValue()).contains("+"))
+            .toList();
+    assertThat(paths)
+        .hasSize(7)
+        .allSatisfy(p -> assertThat((String) p.getValue()).contains("+string("));
+    assertThat(evaluate("retrieveConversation_$path", variables()).isNull()).isTrue();
+    var numberId = variables();
+    numberId.put("conversation_id", new java.math.BigDecimal("215477537430573"));
+    assertThat(evaluate("retrieveConversation_$path", numberId).asText())
+        .isEqualTo("/conversations/215477537430573");
+    assertThat(evaluate("createNote_$path", variables("contact_id", "abc")).asText())
+        .isEqualTo("/contacts/abc/notes");
+  }
+
+  @Test
+  void snoozeExampleGivesUnixSecondsOneDayAhead() {
+    var result =
+        FEEL.evaluateExpression(GenerateElementTemplate.SNOOZE_EXAMPLE.substring(1), Map.of());
+    assertThat(result.isSuccess()).as(String.valueOf(result.failure())).isTrue();
+    long seconds = ((Number) result.result()).longValue();
+    long tomorrow = System.currentTimeMillis() / 1000 + 86400;
+    assertThat(seconds).isBetween(tomorrow - 60, tomorrow + 60);
+    assertThat(property("manageConversation_snoozedUntil").getTooltip())
+        .contains("floor((now() + duration(&quot;P1D&quot;)");
   }
 
   @Test

@@ -133,6 +133,7 @@ class IntercomTests {
   void searchUpdateAndNoteAContactWithTheReusableCredential() {
     wm.stubFor(
         intercom(post(urlPathEqualTo("/contacts/search")), CREDENTIAL_TOKEN)
+            .withQueryParam("escape_identity", equalTo("false"))
             .withRequestBody(
                 equalToJson(
                     """
@@ -218,7 +219,7 @@ class IntercomTests {
                     """
                     {
                       "message_type": "email",
-                      "from": {"type": "admin", "id": %s},
+                      "from": {"type": "admin", "id": "%s"},
                       "to": {"type": "user", "id": "%s"},
                       "subject": "Your order shipped",
                       "template": "personal",
@@ -371,7 +372,7 @@ class IntercomTests {
             .withRequestBody(
                 equalToJson(
                     """
-                    {"message_type": "assignment", "type": "team", "admin_id": "%s",
+                    {"message_type": "assignment", "type": "admin", "admin_id": "%s",
                      "assignee_id": "814860", "body": "Over to billing"}\
                     """
                         .formatted(ADMIN_ID)))
@@ -385,15 +386,17 @@ class IntercomTests {
             .property("manageConversation_path_conversation_id", CONVERSATION_ID)
             .property("manageConversation_action", "assignment")
             .property("manageConversation_adminId", ADMIN_ID)
-            .property("manageConversation_assigneeType", "team")
             .property("manageConversation_assigneeId", "814860")
             .property("manageConversation_messageText", "Over to billing")
             .property("resultExpression", "={teamId: response.body.team_assignee_id}")
             .writeTo(new File(tempDir, "assign.json"));
 
-    // A snoozedUntil process variable must not be sent with an assignment.
+    // A snoozedUntil process variable must not be sent with an assignment, and an assigneeType
+    // one must not change the type: Intercom tells admin from team by the assignee ID.
     var test =
-        run(apply(singleTask("assign"), assign, "assign"), Map.of("snoozedUntil", 1767225600));
+        run(
+            apply(singleTask("assign"), assign, "assign"),
+            Map.of("snoozedUntil", 1767225600, "assigneeType", "team"));
 
     assertThat(test.getProcessInstanceEvent()).hasVariable("teamId", 814860);
   }

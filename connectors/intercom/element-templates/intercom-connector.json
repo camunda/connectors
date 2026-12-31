@@ -102,7 +102,7 @@
           "value" : "replyConversation"
         },
         {
-          "name" : "Assign or close conversation",
+          "name" : "Manage conversation",
           "value" : "manageConversation"
         },
         {
@@ -249,7 +249,7 @@
     },
     {
       "id" : "createNote_$path",
-      "value" : "=\"/contacts/\"+contact_id+\"/notes\"",
+      "value" : "=\"/contacts/\"+string(contact_id)+\"/notes\"",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -316,7 +316,7 @@
     },
     {
       "id" : "UpdateContact_$path",
-      "value" : "=\"/contacts/\"+contact_id",
+      "value" : "=\"/contacts/\"+string(contact_id)",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -473,7 +473,7 @@
     },
     {
       "id" : "retrieveConversation_$path",
-      "value" : "=\"/conversations/\"+conversation_id",
+      "value" : "=\"/conversations/\"+string(conversation_id)",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -585,7 +585,7 @@
     },
     {
       "id" : "replyConversation_$path",
-      "value" : "=\"/conversations/\"+conversation_id+\"/reply\"",
+      "value" : "=\"/conversations/\"+string(conversation_id)+\"/reply\"",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -652,7 +652,7 @@
     },
     {
       "id" : "manageConversation_$path",
-      "value" : "=\"/conversations/\"+conversation_id+\"/parts\"",
+      "value" : "=\"/conversations/\"+string(conversation_id)+\"/parts\"",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -809,7 +809,7 @@
     },
     {
       "id" : "getTicket_$path",
-      "value" : "=\"/tickets/\"+ticket_id",
+      "value" : "=\"/tickets/\"+string(ticket_id)",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -876,7 +876,7 @@
     },
     {
       "id" : "updateTicket_$path",
-      "value" : "=\"/tickets/\"+ticket_id",
+      "value" : "=\"/tickets/\"+string(ticket_id)",
       "group" : "parameters",
       "binding" : {
         "name" : "operationPath",
@@ -961,7 +961,7 @@
         "equals" : "CreateContact",
         "type" : "simple"
       },
-      "tooltip" : "Email address of the contact. A user needs an email or an external ID.",
+      "tooltip" : "Email address of the contact. A user needs an email or an external ID. The response returns it HTML-escaped (<code>&amp;</code> as <code>&amp;amp;</code>): do not send that value back, as Intercom stores it as text.",
       "placeholder" : "ada@example.com",
       "type" : "String"
     },
@@ -1007,7 +1007,7 @@
         "equals" : "CreateContact",
         "type" : "simple"
       },
-      "tooltip" : "Full name of the contact.",
+      "tooltip" : "Full name of the contact. The response returns it HTML-escaped (<code>&amp;</code> as <code>&amp;amp;</code>): do not send that value back, as Intercom stores it as text.",
       "type" : "String"
     },
     {
@@ -1065,7 +1065,7 @@
         "equals" : "SearchContacts",
         "type" : "simple"
       },
-      "tooltip" : "The search query as a FEEL context: a filter with <code>field</code>, <code>operator</code> and <code>value</code>, or <code>operator: \"AND\"</code> or <code>\"OR\"</code> with a list of filters as <code>value</code>. See the <a href='https://developers.intercom.com/docs/references/rest-api/api.intercom.io/contacts/searchcontacts' target='_blank'>API reference</a> for the fields and operators. Intercom's search index can lag by a few minutes, so a contact created or changed just before may be missing. Exact matches (<code>=</code>) on <code>email</code>, <code>external_id</code> or <code>id</code> find it at once.",
+      "tooltip" : "The search query as a FEEL context: a filter with <code>field</code>, <code>operator</code> and <code>value</code>, or <code>operator: \"AND\"</code> or <code>\"OR\"</code> with a list of filters as <code>value</code>. See the <a href='https://developers.intercom.com/docs/references/rest-api/api.intercom.io/contacts/searchcontacts' target='_blank'>API reference</a> for the fields and operators. Intercom's search index can lag by a few minutes, so a contact created or changed just before may be missing. Exact matches (<code>=</code>) on <code>email</code>, <code>external_id</code> or <code>id</code> find it at once. To read one contact, search by <code>id</code> or <code>external_id</code>.",
       "placeholder" : "{field: \"email\", operator: \"=\", value: customerEmail}",
       "type" : "Text"
     },
@@ -1106,6 +1106,33 @@
       "type" : "String"
     },
     {
+      "id" : "SearchContacts_escapeIdentity",
+      "label" : "Names and emails",
+      "value" : "false",
+      "group" : "parameters",
+      "binding" : {
+        "name" : "escapeIdentity",
+        "type" : "zeebe:input"
+      },
+      "condition" : {
+        "property" : "operationId",
+        "equals" : "SearchContacts",
+        "type" : "simple"
+      },
+      "tooltip" : "<b>As stored</b> returns names and emails exactly as saved, so they can be sent back to Intercom or to another system unchanged. <b>HTML-escaped</b> is Intercom's default: it returns <code>&amp;</code> as <code>&amp;amp;</code>, ready to put into an HTML message body. Do not send an escaped value back: Intercom stores it as text.",
+      "type" : "Dropdown",
+      "choices" : [
+        {
+          "name" : "As stored",
+          "value" : "false"
+        },
+        {
+          "name" : "HTML-escaped",
+          "value" : "true"
+        }
+      ]
+    },
+    {
       "id" : "UpdateContact_email",
       "label" : "Email",
       "optional" : false,
@@ -1120,7 +1147,7 @@
         "equals" : "UpdateContact",
         "type" : "simple"
       },
-      "tooltip" : "Email address of the contact. Intercom does not check that the email is unique: another user may already have it. Leave empty to keep the current value.",
+      "tooltip" : "Email address of the contact. Intercom does not check that the email is unique: another user may already have it. Leave empty to keep the current value. The response returns it HTML-escaped (<code>&amp;</code> as <code>&amp;amp;</code>): do not send that value back, as Intercom stores it as text.",
       "placeholder" : "ada@example.com",
       "type" : "String"
     },
@@ -1157,7 +1184,7 @@
         "equals" : "UpdateContact",
         "type" : "simple"
       },
-      "tooltip" : "Full name of the contact. Leave empty to keep the current value.",
+      "tooltip" : "Full name of the contact. Leave empty to keep the current value. The response returns it HTML-escaped (<code>&amp;</code> as <code>&amp;amp;</code>): do not send that value back, as Intercom stores it as text.",
       "type" : "String"
     },
     {
@@ -1233,7 +1260,7 @@
         "equals" : "createNote",
         "type" : "simple"
       },
-      "tooltip" : "Optional ID of the admin shown as the note's author.",
+      "tooltip" : "Optional ID of the admin shown as the note's author. Defaults to the admin the access token belongs to.",
       "placeholder" : "991267459",
       "type" : "String"
     },
@@ -1287,33 +1314,6 @@
       "type" : "String"
     },
     {
-      "id" : "createMessage_recipientType",
-      "label" : "Recipient role",
-      "value" : "user",
-      "group" : "parameters",
-      "binding" : {
-        "name" : "recipientType",
-        "type" : "zeebe:input"
-      },
-      "condition" : {
-        "property" : "operationId",
-        "equals" : "createMessage",
-        "type" : "simple"
-      },
-      "tooltip" : "Whether the recipient is a user or a lead.",
-      "type" : "Dropdown",
-      "choices" : [
-        {
-          "name" : "User",
-          "value" : "user"
-        },
-        {
-          "name" : "Lead",
-          "value" : "lead"
-        }
-      ]
-    },
-    {
       "id" : "createMessage_recipientId",
       "label" : "Recipient contact ID",
       "optional" : false,
@@ -1331,7 +1331,7 @@
         "equals" : "createMessage",
         "type" : "simple"
       },
-      "tooltip" : "Intercom ID of the contact to send the message to.",
+      "tooltip" : "Intercom ID of the contact to send the message to, a user or a lead.",
       "placeholder" : "6762f0ad1bb69f9f2193bb62",
       "type" : "String"
     },
@@ -1635,42 +1635,6 @@
       "type" : "String"
     },
     {
-      "id" : "manageConversation_assigneeType",
-      "label" : "Assign to",
-      "value" : "admin",
-      "group" : "parameters",
-      "binding" : {
-        "name" : "assigneeType",
-        "type" : "zeebe:input"
-      },
-      "condition" : {
-        "allMatch" : [
-          {
-            "property" : "operationId",
-            "equals" : "manageConversation",
-            "type" : "simple"
-          },
-          {
-            "property" : "manageConversation_action",
-            "equals" : "assignment",
-            "type" : "simple"
-          }
-        ]
-      },
-      "tooltip" : "Whether to assign the conversation to an admin or a team.",
-      "type" : "Dropdown",
-      "choices" : [
-        {
-          "name" : "Admin",
-          "value" : "admin"
-        },
-        {
-          "name" : "Team",
-          "value" : "team"
-        }
-      ]
-    },
-    {
       "id" : "manageConversation_assigneeId",
       "label" : "Assignee ID",
       "optional" : false,
@@ -1697,7 +1661,7 @@
           }
         ]
       },
-      "tooltip" : "ID of the admin or team to assign the conversation to. Use 0 to unassign it.",
+      "tooltip" : "ID of an admin or a team: Intercom tells which from the ID. Assigning a team removes the assigned admin; assigning an admin keeps the team. Use 0 to unassign both.",
       "placeholder" : "814860",
       "type" : "String"
     },
@@ -1728,7 +1692,7 @@
           }
         ]
       },
-      "tooltip" : "When the conversation opens again, as a Unix timestamp in seconds, for example 1767225600.",
+      "tooltip" : "When the conversation opens again, as a Unix timestamp in seconds, for example 1767225600. For one day from now, use <code>=floor((now() + duration(&quot;P1D&quot;) - date and time(&quot;1970-01-01T00:00:00Z&quot;)) / duration(&quot;PT1S&quot;))</code>.",
       "type" : "Number"
     },
     {
@@ -1817,7 +1781,7 @@
         "equals" : "createTicket",
         "type" : "simple"
       },
-      "tooltip" : "Optional ticket attributes as a FEEL context, keyed by attribute name. Set the title and description as <code>_default_title_</code> and <code>_default_description_</code>. A list attribute takes the ID of the list item.",
+      "tooltip" : "Optional ticket attributes as a FEEL context, keyed by attribute name. Set the title and description as <code>_default_title_</code> and <code>_default_description_</code>. A list attribute takes the label or the ID of an option. Intercom ignores a value that matches neither, without an error.",
       "placeholder" : "{\"_default_title_\": \"Refund for order \" + orderId, \"_default_description_\": reason}",
       "type" : "Text"
     },
@@ -1836,7 +1800,7 @@
         "equals" : "updateTicket",
         "type" : "simple"
       },
-      "tooltip" : "Optional ID of the new ticket state. The ticket type lists its states.",
+      "tooltip" : "Optional ID of the new ticket state. The ticket type lists its states. Setting the state the ticket already has fails.",
       "placeholder" : "7493",
       "type" : "String"
     },
@@ -1855,7 +1819,7 @@
         "equals" : "updateTicket",
         "type" : "simple"
       },
-      "tooltip" : "Optional ticket attributes as a FEEL context, keyed by attribute name. Set the title and description as <code>_default_title_</code> and <code>_default_description_</code>. A list attribute takes the ID of the list item.",
+      "tooltip" : "Optional ticket attributes as a FEEL context, keyed by attribute name. Set the title and description as <code>_default_title_</code> and <code>_default_description_</code>. A list attribute takes the label or the ID of an option. Intercom ignores a value that matches neither, without an error.",
       "placeholder" : "{\"_default_title_\": \"Refund for order \" + orderId, \"_default_description_\": reason}",
       "type" : "Text"
     },
@@ -1874,7 +1838,7 @@
         "equals" : "updateTicket",
         "type" : "simple"
       },
-      "tooltip" : "Optional ID of the admin or team to assign the ticket to. Use 0 to unassign it.",
+      "tooltip" : "Optional ID of an admin or a team: Intercom tells which from the ID. Assigning a team removes the assigned admin; assigning an admin keeps the team. Use 0 to unassign both.",
       "placeholder" : "814860",
       "type" : "String"
     },
@@ -1914,7 +1878,7 @@
     },
     {
       "id" : "SearchContacts_$queryParameters",
-      "value" : "={}",
+      "value" : "={escape_identity: escapeIdentity}",
       "group" : "parameters",
       "binding" : {
         "name" : "queryParameters",
@@ -2139,7 +2103,7 @@
     },
     {
       "id" : "createMessage_body",
-      "value" : "=context(get entries({message_type: messageType, from: {type: \"admin\", id: (if adminId = null then null else number(string(adminId)))}, to: {type: recipientType, id: recipientId}, subject: if messageType = \"email\" then subject else null, template: if messageType = \"email\" then emailTemplate else null, body: messageText})[value != null])",
+      "value" : "=context(get entries({message_type: messageType, from: {type: \"admin\", id: (if adminId = null then null else string(adminId))}, to: {type: \"user\", id: recipientId}, subject: if messageType = \"email\" then subject else null, template: if messageType = \"email\" then emailTemplate else null, body: messageText})[value != null])",
       "group" : "parameters",
       "binding" : {
         "name" : "body",
@@ -2184,7 +2148,7 @@
     },
     {
       "id" : "manageConversation_body",
-      "value" : "=context(get entries({message_type: action, type: if action = \"assignment\" then assigneeType else if action = \"close\" then \"admin\" else null, admin_id: (if adminId = null then null else string(adminId)), assignee_id: if action = \"assignment\" then (if assigneeId = null then null else string(assigneeId)) else null, snoozed_until: if action = \"snoozed\" then snoozedUntil else null, body: if action = \"assignment\" or action = \"close\" then messageText else null})[value != null])",
+      "value" : "=context(get entries({message_type: action, type: if action = \"assignment\" or action = \"close\" then \"admin\" else null, admin_id: (if adminId = null then null else string(adminId)), assignee_id: if action = \"assignment\" then (if assigneeId = null then null else string(assigneeId)) else null, snoozed_until: if action = \"snoozed\" then snoozedUntil else null, body: if action = \"assignment\" or action = \"close\" then messageText else null})[value != null])",
       "group" : "parameters",
       "binding" : {
         "name" : "body",
@@ -2214,7 +2178,7 @@
     },
     {
       "id" : "updateTicket_body",
-      "value" : "=context(get entries({ticket_state_id: (if ticketStateId = null then null else string(ticketStateId)), ticket_attributes: ticketAttributes, assignee_id: (if assigneeId = null then null else string(assigneeId)), admin_id: (if adminId = null then null else number(string(adminId)))})[value != null])",
+      "value" : "=context(get entries({ticket_state_id: (if ticketStateId = null then null else string(ticketStateId)), ticket_attributes: ticketAttributes, assignee_id: (if assigneeId = null then null else string(assigneeId)), admin_id: (if adminId = null then null else if number(string(adminId)) = null then adminId else number(string(adminId)))})[value != null])",
       "group" : "parameters",
       "binding" : {
         "name" : "body",
@@ -2368,7 +2332,7 @@
     },
     {
       "name" : "Search contacts",
-      "description" : "Find Intercom contacts by email, external ID or another attribute",
+      "description" : "Find Intercom contacts by ID, email, external ID or another attribute",
       "keywords" : [
         "search contacts",
         "find contact",
@@ -2447,7 +2411,7 @@
       "presetId" : "replyConversation"
     },
     {
-      "name" : "Assign or close conversation",
+      "name" : "Manage conversation",
       "description" : "Assign an Intercom conversation to an admin or team, or close, snooze or reopen it",
       "keywords" : [
         "assign",

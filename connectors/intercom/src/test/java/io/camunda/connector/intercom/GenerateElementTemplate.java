@@ -107,7 +107,7 @@ public class GenerateElementTemplate {
           new Operation(
               SEARCH_CONTACTS,
               "Search contacts",
-              "Find Intercom contacts by email, external ID or another attribute",
+              "Find Intercom contacts by ID, email, external ID or another attribute",
               List.of("search contacts", "find contact", "lookup", "email", "external ID")),
           new Operation(
               UPDATE_CONTACT,
@@ -141,7 +141,7 @@ public class GenerateElementTemplate {
               List.of("reply", "answer", "respond", "internal note", "support")),
           new Operation(
               MANAGE_CONVERSATION,
-              "Assign or close conversation",
+              "Manage conversation",
               "Assign an Intercom conversation to an admin or team, or close, snooze or reopen it",
               List.of("assign", "close", "snooze", "reopen", "route", "conversation state")),
           new Operation(
@@ -212,6 +212,13 @@ public class GenerateElementTemplate {
           + " hosted there: its address is then app.eu.intercom.com or app.au.intercom.com.";
 
   private static final String ADMIN_ID_PLACEHOLDER = "991267459";
+
+  /** FEEL for one day from now as Unix seconds, shown in the Snooze until tooltip. */
+  static final String SNOOZE_EXAMPLE =
+      "=floor((now() + duration(\"P1D\") - date and time(\"1970-01-01T00:00:00Z\"))"
+          + " / duration(\"PT1S\"))";
+
+  private static final String SNOOZE_EXAMPLE_HTML = SNOOZE_EXAMPLE.replace("\"", "&quot;");
   private static final String CONTACT_ID_PLACEHOLDER = "6762f0ad1bb69f9f2193bb62";
 
   private static final String CUSTOM_ATTRIBUTES_TOOLTIP =
@@ -479,10 +486,31 @@ public class GenerateElementTemplate {
           .constraints(required())
           .build();
     }
-    if (id.equals(operation + "_$path") || id.equals(operation + "_$method")) {
+    if (id.equals(operation + "_$path")) {
+      return property.toBuilder().value(stringPathParameters((String) property.getValue())).build();
+    }
+    if (id.equals(operation + "_$method")) {
       return property;
     }
     throw new IllegalStateException("Unexpected generated property " + id);
+  }
+
+  /**
+   * Wraps each path parameter of the generated path in {@code string()}. The generator joins the
+   * path with {@code +}, and in FEEL a string plus a number is null: a process that holds an ID as
+   * a number, such as an all-digit conversation ID, would lose the whole URL. Seen live: a
+   * conversation ID from a number variable gave a null URL.
+   */
+  static String stringPathParameters(String path) {
+    String result = path;
+    for (String key : PATH_PARAMETERS.keySet()) {
+      String name = key.substring("path_".length());
+      result = result.replaceAll("\\+" + name + "(?=\\+|$)", "+string(" + name + ")");
+    }
+    if (result.matches(".*\\+(?!string\\(|\")[a-z_]+.*")) {
+      throw new IllegalStateException("Path parameter without string(): " + result);
+    }
+    return result;
   }
 
   private static String operationOf(Property property) {
@@ -670,8 +698,27 @@ public class GenerateElementTemplate {
             " Intercom's search index can lag by a few minutes, so a contact created or changed"
                 + " just before may be missing. Exact matches (<code>=</code>) on"
                 + " <code>email</code>, <code>external_id</code> or <code>id</code> find it at"
-                + " once."));
+                + " once. To read one contact, search by <code>id</code> or"
+                + " <code>external_id</code>."));
     properties.addAll(pagination(SEARCH_CONTACTS));
+    // Seen live: Intercom HTML-escapes names and emails in responses by default, and a value sent
+    // back escaped is stored as text (&amp;). escape_identity=false, documented on Search
+    // contacts, returns them as stored. Both are useful, so the builder picks; the default keeps
+    // data that can be sent back unchanged.
+    properties.add(
+        dropdown(
+                SEARCH_CONTACTS,
+                "escapeIdentity",
+                "Names and emails",
+                "<b>As stored</b> returns names and emails exactly as saved, so they can be sent"
+                    + " back to Intercom or to another system unchanged. <b>HTML-escaped</b> is"
+                    + " Intercom's default: it returns <code>&amp;</code> as <code>&amp;amp;</code>,"
+                    + " ready to put into an HTML message body. Do not send an escaped value back:"
+                    + " Intercom stores it as text.",
+                List.of(
+                    new DropdownChoice("As stored", "false"),
+                    new DropdownChoice("HTML-escaped", "true")))
+            .build());
 
     properties.addAll(contactFields(UPDATE_CONTACT));
 
@@ -684,7 +731,9 @@ public class GenerateElementTemplate {
                 ADD_CONTACT_NOTE,
                 "adminId",
                 "Author admin ID",
-                "Optional ID of the admin shown as the note's author.")
+                // Seen live: without it, the note's author is the token's admin (GET /me).
+                "Optional ID of the admin shown as the note's author. Defaults to the admin the"
+                    + " access token belongs to.")
             .placeholder(ADMIN_ID_PLACEHOLDER)
             .build());
 
@@ -700,19 +749,11 @@ public class GenerateElementTemplate {
             .build());
     properties.add(adminId(SEND_MESSAGE, "Sender admin ID", "ID of the admin who sends it."));
     properties.add(
-        dropdown(
-                SEND_MESSAGE,
-                "recipientType",
-                "Recipient role",
-                "Whether the recipient is a user or a lead.",
-                List.of(new DropdownChoice("User", "user"), new DropdownChoice("Lead", "lead")))
-            .build());
-    properties.add(
         field(
                 SEND_MESSAGE,
                 "recipientId",
                 "Recipient contact ID",
-                "Intercom ID of the contact to send the message to.")
+                "Intercom ID of the contact to send the message to, a user or a lead.")
             .placeholder(CONTACT_ID_PLACEHOLDER)
             .constraints(required())
             .build());
@@ -801,20 +842,16 @@ public class GenerateElementTemplate {
             new Equals(OPERATION_PROPERTY_ID, MANAGE_CONVERSATION),
             new Equals(MANAGE_CONVERSATION + "_action", "assignment"));
     properties.add(
-        dropdown(
-                MANAGE_CONVERSATION,
-                "assigneeType",
-                "Assign to",
-                "Whether to assign the conversation to an admin or a team.",
-                List.of(new DropdownChoice("Admin", "admin"), new DropdownChoice("Team", "team")))
-            .condition(assign)
-            .build());
-    properties.add(
         field(
                 MANAGE_CONVERSATION,
                 "assigneeId",
                 "Assignee ID",
-                "ID of the admin or team to assign the conversation to. Use 0 to unassign it.")
+                // Seen live: Intercom tells admin from team by the ID, whatever the type: a team
+                // ID sent with type admin assigned the team. Assigning a team set the admin
+                // assignee to 0, assigning an admin kept the team, and 0 cleared both.
+                "ID of an admin or a team: Intercom tells which from the ID. Assigning a team"
+                    + " removes the assigned admin; assigning an admin keeps the team. Use 0 to"
+                    + " unassign both.")
             .placeholder("814860")
             .condition(assign)
             .constraints(required())
@@ -824,8 +861,13 @@ public class GenerateElementTemplate {
                 MANAGE_CONVERSATION,
                 "snoozedUntil",
                 "Snooze until",
+                // Seen live: a FEEL date-time is sent as a date string, and Intercom answers 422
+                // "snoozed_until must be a valid epoch time". The example is checked by
+                // GenerateElementTemplateTest.
                 "When the conversation opens again, as a Unix timestamp in seconds, for example"
-                    + " 1767225600.")
+                    + " 1767225600. For one day from now, use <code>"
+                    + SNOOZE_EXAMPLE_HTML
+                    + "</code>.")
             .condition(
                 new AllMatch(
                     new Equals(OPERATION_PROPERTY_ID, MANAGE_CONVERSATION),
@@ -872,7 +914,10 @@ public class GenerateElementTemplate {
                 UPDATE_TICKET,
                 "ticketStateId",
                 "Ticket state ID",
-                "Optional ID of the new ticket state. The ticket type lists its states.")
+                // Seen live: setting the current state again answers 400 "Cannot transition ticket
+                // to the same state".
+                "Optional ID of the new ticket state. The ticket type lists its states. Setting the"
+                    + " state the ticket already has fails.")
             .placeholder("7493")
             .build());
     properties.add(ticketAttributes(UPDATE_TICKET));
@@ -881,7 +926,11 @@ public class GenerateElementTemplate {
                 UPDATE_TICKET,
                 "assigneeId",
                 "Assignee ID",
-                "Optional ID of the admin or team to assign the ticket to. Use 0 to unassign it.")
+                // Seen live: a team ID assigned the team and cleared the admin, with no type field;
+                // assigning the admin then kept the team.
+                "Optional ID of an admin or a team: Intercom tells which from the ID. Assigning a"
+                    + " team removes the assigned admin; assigning an admin keeps the team. Use 0 to"
+                    + " unassign both.")
             .placeholder("814860")
             .build());
     properties.add(
@@ -911,7 +960,9 @@ public class GenerateElementTemplate {
               .value(
                   GET_CONVERSATION.equals(operation.id())
                       ? "=if displayAs = \"plaintext\" then {display_as: \"plaintext\"} else {}"
-                      : "={}")
+                      : SEARCH_CONTACTS.equals(operation.id())
+                          ? "={escape_identity: escapeIdentity}"
+                          : "={}")
               .binding(new ZeebeInput("queryParameters"))
               .condition(new Equals(OPERATION_PROPERTY_ID, operation.id()))
               .build());
@@ -939,9 +990,13 @@ public class GenerateElementTemplate {
             SEND_MESSAGE,
             withoutNulls(
                 "message_type: messageType,"
+                    // Seen live: Intercom accepts the sender ID as a string, so a non-number
+                    // reaches
+                    // it instead of being dropped. It finds the recipient by ID alone, whatever the
+                    // role: a lead addressed as "user" got the message. The spec requires to.type.
                     + " from: {type: \"admin\", id: "
-                    + asNumber("adminId")
-                    + "}, to: {type: recipientType, id: recipientId},"
+                    + asString("adminId")
+                    + "}, to: {type: \"user\", id: recipientId},"
                     + " subject: if messageType = \"email\" then subject else null,"
                     + " template: if messageType = \"email\" then emailTemplate else null,"
                     + " body: messageText")));
@@ -957,8 +1012,10 @@ public class GenerateElementTemplate {
             MANAGE_CONVERSATION,
             withoutNulls(
                 "message_type: action,"
-                    + " type: if action = \"assignment\" then assigneeType"
-                    + " else if action = \"close\" then \"admin\" else null,"
+                    // The spec requires type for an assignment and a close. Intercom ignores it
+                    // for an assignment (seen live), so the template always sends admin.
+                    + " type: if action = \"assignment\" or action = \"close\" then \"admin\""
+                    + " else null,"
                     + " admin_id: "
                     + asString("adminId")
                     + ", assignee_id: if action = \"assignment\" then "
@@ -997,7 +1054,19 @@ public class GenerateElementTemplate {
 
   /** A FEEL expression for a field as a number, for the fields that the spec types as integers. */
   static String asNumber(String field) {
-    return "(if " + field + " = null then null else number(string(" + field + ")))";
+    // A value that is not a number is sent as it is, so Intercom rejects it instead of the field
+    // being dropped without an error. Seen live on Update ticket: admin_id "abc" was dropped, and
+    // sent as it is Intercom answers 400 "Invalid admin_id provided. Id must be an integer."
+    String number = "number(string(" + field + "))";
+    return "(if "
+        + field
+        + " = null then null else if "
+        + number
+        + " = null then "
+        + field
+        + " else "
+        + number
+        + ")";
   }
 
   private static String withoutNulls(String entries) {
@@ -1017,6 +1086,11 @@ public class GenerateElementTemplate {
   private static List<Property> contactFields(String operation) {
     String keepNote =
         UPDATE_CONTACT.equals(operation) ? " Leave empty to keep the current value." : "";
+    // Seen live: Create and Update contact return names and emails HTML-escaped, and the spec
+    // documents no way to turn that off for them.
+    String escapedNote =
+        " The response returns it HTML-escaped (<code>&amp;</code> as <code>&amp;amp;</code>):"
+            + " do not send that value back, as Intercom stores it as text.";
     // Intercom rejects a user with neither: either_email_or_user_id_present validation failed.
     String userNote =
         CREATE_CONTACT.equals(operation) ? " A user needs an email or an external ID." : "";
@@ -1036,7 +1110,7 @@ public class GenerateElementTemplate {
                 operation,
                 "email",
                 "Email",
-                "Email address of the contact." + userNote + emailNote + keepNote)
+                "Email address of the contact." + userNote + emailNote + keepNote + escapedNote)
             .placeholder("ada@example.com")
             .build(),
         field(
@@ -1055,7 +1129,8 @@ public class GenerateElementTemplate {
                         new Equals(CREATE_CONTACT + "_role", "user"))
                     : new Equals(OPERATION_PROPERTY_ID, operation))
             .build(),
-        field(operation, "name", "Name", "Full name of the contact." + keepNote).build(),
+        field(operation, "name", "Name", "Full name of the contact." + keepNote + escapedNote)
+            .build(),
         field(operation, "phone", "Phone", "Phone number of the contact." + keepNote).build(),
         feelField(operation, "customAttributes", "Custom attributes", CUSTOM_ATTRIBUTES_TOOLTIP)
             .placeholder("{onboarding_status: \"completed\", plan: plan}")
@@ -1114,10 +1189,13 @@ public class GenerateElementTemplate {
             operation,
             "ticketAttributes",
             "Ticket attributes",
+            // Seen live: a list attribute took both the option's label and its ID, and an unknown
+            // value returned 200 with the attribute left empty.
             "Optional ticket attributes as a FEEL context, keyed by attribute name. Set the title"
                 + " and description as <code>_default_title_</code> and"
-                + " <code>_default_description_</code>. A list attribute takes the ID of the list"
-                + " item.")
+                + " <code>_default_description_</code>. A list attribute takes the label or the ID"
+                + " of an option. Intercom ignores a value that matches neither, without an"
+                + " error.")
         .placeholder(
             "{\"_default_title_\": \"Refund for order \" + orderId,"
                 + " \"_default_description_\": reason}")

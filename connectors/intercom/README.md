@@ -16,7 +16,7 @@ process. It has no runtime code: it runs as the [REST Connector](./../http/rest)
 | Get conversation | `GET /conversations/{conversation_id}` | Read a conversation for routing or AI triage |
 | Search conversations | `POST /conversations/search` | Find open conversations by contact or state |
 | Reply to conversation | `POST /conversations/{conversation_id}/reply` | Answer the customer or add an internal note |
-| Assign or close conversation | `POST /conversations/{conversation_id}/parts` | Route to an admin or team, or close, snooze or open |
+| Manage conversation | `POST /conversations/{conversation_id}/parts` | Route to an admin or team, or close, snooze or open |
 | Create ticket | `POST /tickets` | Open a tracked case for back-office work |
 | Get ticket | `GET /tickets/{ticket_id}` | Check the ticket state to branch |
 | Update ticket | `PUT /tickets/{ticket_id}` | Set the state, assignee or attributes |
@@ -44,19 +44,38 @@ process. It has no runtime code: it runs as the [REST Connector](./../http/rest)
 - Search contacts: Intercom's search index can lag by a few minutes. Exact matches (`=`) on
   `email`, `external_id` or `id` find a new contact at once; other searches may miss it until the
   index catches up.
+- Path IDs are joined as strings, so an ID held as a number, such as an all-digit conversation ID,
+  keeps the URL. Snooze until takes Unix seconds; its tooltip shows the FEEL for one day from now.
+- Ticket attributes: a list attribute takes the label or the ID of an option. Intercom ignores a
+  value that matches neither, without an error, and `null` clears an attribute.
+- Update ticket sends the admin ID as a number, because Intercom rejects it as a string there. A
+  value that is not a number is sent as it is, so Intercom rejects it. Setting the state a ticket
+  already has fails with `400 Cannot transition ticket to the same state`.
 - Results per page and Snooze until are number fields. A FEEL expression that gives a non-number
   is sent as it is, so Intercom rejects it instead of the value being dropped.
 - The admin who sends a message, replies, or assigns or closes a conversation is a task field, not
   part of the credential.
 - Search contacts and Search conversations take the query as a FEEL context with `field`,
   `operator` and `value`, or a list of filters joined with `AND` or `OR`.
+- Send message by email needs a production workspace. Intercom developer workspaces cannot send
+  email: Intercom answers `400 This email was not sent`, whatever the recipient.
+- Send message has no recipient role: Intercom finds the contact by ID, a user or a lead, and the
+  template always sends `to.type: "user"`, which the spec requires.
 - Send message supports in-app messages and emails. WhatsApp messages are not offered: they need a
   WhatsApp template and its components.
 - Replies are written as an admin. Replies on behalf of a contact are not offered.
-- Assign or close conversation is one operation with an **Action** dropdown: Assign, Close,
-  Snooze or Open.
+- Manage conversation is one operation with an **Action** dropdown: Assign, Close,
+  Snooze or Open. Assign takes the ID of an admin or a team, and Intercom tells which from the ID,
+  so the template always sends `type: "admin"`. Assigning a team removes the assigned admin;
+  assigning an admin keeps the team; `0` unassigns both.
 - Get conversation can return the messages as plain text, for example to pass them to an AI agent.
-  The other query parameters of the spec are not offered.
+- Search contacts has a **Names and emails** dropdown (`escape_identity`). **As stored**, the
+  default, returns names and emails exactly as saved, so they can be sent back unchanged.
+  **HTML-escaped**, Intercom's own default, returns `&` as `&amp;`, ready for an HTML message body.
+  Create contact, Update contact and Get ticket always return them escaped: the spec documents no
+  way to turn that off for them, and an escaped value sent back is stored as text. To read one
+  contact, search by `id` or `external_id`.
+- The other query parameters of the spec are not offered.
 - Empty fields are left out of the request. Fields that a dropdown hides, such as the subject of an
   in-app message, are never sent, even when a process variable has the same name.
 - Retries default to 0: creating contacts and tickets, sending messages, replying and adding notes
