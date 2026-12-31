@@ -50,9 +50,9 @@ public class WebhookConnectorAutoConfiguration {
   // accounted for; an app-wide HTTP converter is different; it accepts an arbitrary request body
   // for ANY current or future @RequestBody-bound field, with no way to know in general whether
   // whatever consumes that field guards against live dispatch. Reusing it here let ANY
-  // @RequestBody binding in the app (e.g. ConfigurationValidationRestController's credentialRef, a
-  // plain String field) dispatch an arbitrary registered intrinsic function during JSON binding,
-  // before any application code -- let alone an allow-list check -- ever ran
+  // @RequestBody binding in the app (even a plain String field) dispatch an arbitrary registered
+  // intrinsic function during JSON binding, before any application code -- let alone an
+  // allow-list check -- ever ran
   // (security-testing-findings#275's exact bypass, on a third path). This bean only ever needed
   // document *serialization* for response bodies, so it builds its own mapper with just that,
   // rather than reusing a mapper built for a different, allow-list-protected purpose.

@@ -21,8 +21,8 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import io.camunda.connector.api.validation.ConfigurationValidationResult;
 
 /**
- * HTTP response of the configuration validation endpoint. {@code code} and {@code message} are
- * omitted when absent, so a success serializes to {@code {"status":"SUCCESS"}}.
+ * Answer data of a configuration validation probe. {@code code} and {@code message} are omitted
+ * when absent, so a success serializes to {@code {"status":"SUCCESS"}}.
  */
 @JsonInclude(Include.NON_NULL)
 public record ConfigurationValidationResponse(

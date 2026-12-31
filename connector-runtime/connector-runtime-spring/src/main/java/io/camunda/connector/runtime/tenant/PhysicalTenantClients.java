@@ -29,13 +29,13 @@ import org.springframework.beans.factory.ObjectProvider;
 
 /**
  * Physical-tenant resolution helpers shared by the direction-agnostic {@code @Configuration}
- * classes that build a per-physical-tenant map from a {@link CamundaClientRegistry} ({@code
- * OutboundConnectorRuntimeConfiguration}, {@code ConfigurationValidationConfiguration}).
+ * classes that build a per-physical-tenant map from a {@link CamundaClientRegistry} (for example
+ * {@code OutboundConnectorRuntimeConfiguration}).
  *
  * <p>Unlike the inbound-side {@code PhysicalTenantIds}, these tolerate a completely absent {@link
- * CamundaClientRegistry}: both consumers are reachable from minimal/test contexts that wire a raw
- * {@code CamundaClient} bean without the full {@code camunda-spring-boot-starter} auto-config chain
- * that would normally register a registry.
+ * CamundaClientRegistry}: consumers are reachable from minimal/test contexts that wire a raw {@code
+ * CamundaClient} bean without the full {@code camunda-spring-boot-starter} auto-config chain that
+ * would normally register a registry.
  *
  * <p>Plain static methods, deliberately not {@code @Bean}-produced: no consumer may declare a
  * {@code Map<String, X>}-typed {@code @Bean} parameter, since Spring's dependency resolution

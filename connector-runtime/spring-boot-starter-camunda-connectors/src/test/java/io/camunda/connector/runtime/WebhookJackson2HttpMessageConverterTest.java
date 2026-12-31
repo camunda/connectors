@@ -16,64 +16,73 @@
  */
 package io.camunda.connector.runtime;
 
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.camunda.connector.runtime.app.TestConnectorRuntimeApplication;
-import io.camunda.connector.runtime.configuration.ConfigurationValidationConfiguration;
-import io.camunda.connector.runtime.core.configuration.ConfigurationValidationService;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * PR review thread on #8991 (PRRT_kwDOIGZYus6j3xS-): {@link WebhookConnectorAutoConfiguration}'s
  * {@code MappingJackson2HttpMessageConverter} is the only one Spring MVC has for {@code
- * application/json} in this app, so it also governs every unrelated controller's
- * {@code @RequestBody} binding -- currently just {@code ConfigurationValidationRestController},
- * since the webhook controller itself reads its own payload as raw bytes and never goes through
- * this converter. Confirms a discriminator-shaped {@code credentialRef} (a plain {@code String}
- * field) is bound as inert text, not live-dispatched, closing the bypass this converter previously
- * opened by reusing a mapper built for a different, allow-list-protected purpose
- * (security-testing-findings#275).
+ * application/json} in this app, so it also governs every other controller's {@code @RequestBody}
+ * binding, while the webhook controller itself reads its own payload as raw bytes and never goes
+ * through this converter. Confirms a discriminator-shaped value for a plain {@code String} field is
+ * not live-dispatched during binding, closing the bypass this converter previously opened by
+ * reusing a mapper built for a different, allow-list-protected purpose
+ * (security-testing-findings#275). No production controller binds a request body today, so the test
+ * binds through its own.
  */
 @SpringBootTest(
-    classes = {TestConnectorRuntimeApplication.class, ConfigurationValidationConfiguration.class})
+    classes = {
+      TestConnectorRuntimeApplication.class,
+      WebhookJackson2HttpMessageConverterTest.EchoController.class
+    })
 @AutoConfigureMockMvc
 class WebhookJackson2HttpMessageConverterTest {
 
   @Autowired private MockMvc mockMvc;
 
-  @MockitoBean private ConfigurationValidationService service;
-
   @Test
   void aDiscriminatorShapedRequestBodyFieldIsNotLiveDispatchedDuringHttpBinding() throws Exception {
-    // Before the fix, this bound credentialRef as "dGVzdA==" -- base64("test") -- proving the
-    // intrinsic function executed during Spring MVC's own @RequestBody binding, before
-    // ConfigurationValidationRestController's method body (let alone
-    // ConfigurationValidationService)
-    // ever ran. A plain String field can't structurally accept a JSON object at all once the
-    // converter's mapper no longer registers a dispatching deserializer for String.class, so
-    // binding now fails outright (a type-mismatch 5xx here, not the 400 a nicer error-handling
-    // setup
-    // would give -- orthogonal to this security property and out of this fix's scope) instead of
-    // ever reaching the executor.
+    // A dispatching mapper would bind value as "dGVzdA==" -- base64("test") -- before the
+    // controller ran. A plain String field cannot accept a JSON object once the converter's mapper
+    // registers no dispatching deserializer for String.class, so binding fails outright (a
+    // type-mismatch 5xx here) instead of ever reaching the executor.
     String body =
         """
-        {"credentialId":"probe","credentialRef":{"camunda.function.type":"base64","params":["test"]},\
-        "tenantId":"acme"}\
+        {"value":{"camunda.function.type":"base64","params":["test"]}}\
         """;
 
     mockMvc
-        .perform(
-            post("/configurations/validate").contentType(MediaType.APPLICATION_JSON).content(body))
+        .perform(post(EchoController.PATH).contentType(MediaType.APPLICATION_JSON).content(body))
         .andExpect(status().is5xxServerError());
 
-    verifyNoInteractions(service);
+    assertThat(EchoController.CALLED).isFalse();
+  }
+
+  @RestController
+  static class EchoController {
+
+    static final String PATH = "/test/request-body-binding";
+    static final AtomicBoolean CALLED = new AtomicBoolean();
+
+    record Payload(String value) {}
+
+    @PostMapping(PATH)
+    String echo(@RequestBody Payload payload) {
+      CALLED.set(true);
+      return payload.value();
+    }
   }
 }

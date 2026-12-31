@@ -187,12 +187,8 @@ public class ConnectorsAutoConfiguration {
    * {@link LegacySecretMode#OFF} none of the configured providers is consulted and every lookup
    * fails instead.
    *
-   * <p>The configuration validation route is not one of those paths and this setting does not reach
-   * it: it never resolves the legacy syntax under any mode, and rejects a configuration still
-   * carrying it ({@code LegacySecretSyntaxRejectingProcessor}, installed on its own evaluator). See
-   * {@code ConfigurationValidationService} for why — replacement there would have to run over an
-   * evaluation result, where a name a configuration declared is indistinguishable from one that
-   * arrived as data. Configuration validation probes do not resolve it either ({@code
+   * <p>Configuration validation probes are not one of those paths: the cluster injects their secret
+   * values, and the runtime resolves no legacy reference for them ({@code
    * ConfigurationValidationProbeHandler}).
    *
    * <p>This has no effect on {@code camunda.secrets.<name>} resolution, which reads the
