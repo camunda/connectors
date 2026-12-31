@@ -205,11 +205,13 @@ class JobHandlerContextTest {
   }
 
   @Test
-  void bindVariables_secretContextCarriesTheJobsPhysicalTenantId() {
+  void bindVariables_secretContextCarriesTheJobsScope() {
     stubVariables("{ \"integer\": \"{{secrets.FOO}}\" }");
     when(activatedJob.getTenantId()).thenReturn("my-tenant");
     when(activatedJob.getBpmnProcessId()).thenReturn("my-process");
     when(activatedJob.getPhysicalTenantId()).thenReturn("engine-1");
+    when(activatedJob.getProcessInstanceKey()).thenReturn(20L);
+    when(activatedJob.getRootProcessInstanceKey()).thenReturn(10L);
     when(secretProvider.getSecret(eq("FOO"), any())).thenReturn("1");
 
     jobHandlerContext.bindVariables(TestClass.class);
@@ -217,7 +219,24 @@ class JobHandlerContextTest {
     var secretContext = ArgumentCaptor.forClass(SecretContext.class);
     verify(secretProvider).getSecret(eq("FOO"), secretContext.capture());
     assertThat(secretContext.getValue())
-        .isEqualTo(new SecretContext("my-tenant", "my-process", "engine-1"));
+        .isEqualTo(new SecretContext("my-tenant", "my-process", "engine-1", 20L, 10L));
+  }
+
+  @Test
+  void bindVariables_secretContextHasNoRootProcessInstanceKeyWhenTheJobReportsNone() {
+    // the client reports no root key for jobs received over gRPC; the runtime must pass that on
+    // rather than substitute the job's own instance, which may be a called one
+    stubVariables("{ \"integer\": \"{{secrets.FOO}}\" }");
+    when(activatedJob.getProcessInstanceKey()).thenReturn(20L);
+    when(activatedJob.getRootProcessInstanceKey()).thenReturn(null);
+    when(secretProvider.getSecret(eq("FOO"), any())).thenReturn("1");
+
+    jobHandlerContext.bindVariables(TestClass.class);
+
+    var secretContext = ArgumentCaptor.forClass(SecretContext.class);
+    verify(secretProvider).getSecret(eq("FOO"), secretContext.capture());
+    assertThat(secretContext.getValue().processInstanceKey()).isEqualTo(20L);
+    assertThat(secretContext.getValue().rootProcessInstanceKey()).isNull();
   }
 
   @Test

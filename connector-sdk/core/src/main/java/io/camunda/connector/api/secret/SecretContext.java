@@ -26,9 +26,21 @@ import org.jspecify.annotations.Nullable;
  * @param physicalTenantId identifies the orchestration cluster (engine) the process runs on, so
  *     that secrets can be resolved per engine in multi-engine deployments. {@code null} when the
  *     runtime could not determine it, e.g. against a cluster that predates multi-engine support.
+ * @param processInstanceKey the process instance the secret is resolved for. Inside a call activity
+ *     this is the called (child) instance. {@code null} for inbound connectors, which resolve
+ *     secrets for a process definition rather than for a running instance.
+ * @param rootProcessInstanceKey the top-level process instance of the call hierarchy, equal to
+ *     {@code processInstanceKey} outside of call activities. {@code null} for inbound connectors,
+ *     and whenever the job does not report it: jobs received over gRPC, which includes all streamed
+ *     jobs, and process instances started before 8.9. A provider that restricts access by this key
+ *     must refuse the secret when it is {@code null}, not fall back to a weaker check.
  */
 public record SecretContext(
-    String tenantId, String processDefinitionId, @Nullable String physicalTenantId) {
+    String tenantId,
+    String processDefinitionId,
+    @Nullable String physicalTenantId,
+    @Nullable Long processInstanceKey,
+    @Nullable Long rootProcessInstanceKey) {
 
   public SecretContext {
     // clients report an unset physical tenant as an empty string (protobuf/REST default);
@@ -44,5 +56,14 @@ public record SecretContext(
    */
   public SecretContext(String tenantId, String processDefinitionId) {
     this(tenantId, processDefinitionId, null);
+  }
+
+  /**
+   * Creates a context that is not tied to a process instance, as for inbound connectors. Also
+   * retains the constructor signature that predates the instance keys.
+   */
+  public SecretContext(
+      String tenantId, String processDefinitionId, @Nullable String physicalTenantId) {
+    this(tenantId, processDefinitionId, physicalTenantId, null, null);
   }
 }

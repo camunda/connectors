@@ -49,4 +49,12 @@ class SecretContextTest {
     assertThat(context.processDefinitionId()).isEqualTo("process");
     assertThat(context.physicalTenantId()).isNull();
   }
+
+  @Test
+  void contextsWithoutAProcessInstanceLeaveTheInstanceKeysUnset() {
+    var context = new SecretContext("tenant", "process", "engine-1");
+
+    assertThat(context.processInstanceKey()).isNull();
+    assertThat(context.rootProcessInstanceKey()).isNull();
+  }
 }

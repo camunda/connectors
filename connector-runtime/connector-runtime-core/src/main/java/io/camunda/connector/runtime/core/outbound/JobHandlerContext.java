@@ -36,7 +36,6 @@ import io.camunda.connector.api.document.DocumentReturnFormat;
 import io.camunda.connector.api.error.ConnectorInputException;
 import io.camunda.connector.api.outbound.JobContext;
 import io.camunda.connector.api.outbound.OutboundConnectorContext;
-import io.camunda.connector.api.secret.SecretContext;
 import io.camunda.connector.api.secret.SecretProvider;
 import io.camunda.connector.api.validation.ValidationProvider;
 import io.camunda.connector.runtime.core.AbstractConnectorContext;
@@ -100,12 +99,7 @@ public class JobHandlerContext extends AbstractConnectorContext
 
   private JsonNode getJsonReplacedWithSecrets() {
     if (jsonWithSecrets == null) {
-      var replaced =
-          getSecretHandler()
-              .replaceSecrets(
-                  parseVariables(),
-                  new SecretContext(
-                      job.getTenantId(), job.getBpmnProcessId(), job.getPhysicalTenantId()));
+      var replaced = getSecretHandler().replaceSecrets(parseVariables(), JobSecretContext.of(job));
       IntrinsicFunctionUtil.verifyAgainstAllowList(replaced, intrinsicFunctionAllowList);
       jsonWithSecrets = replaced;
     }
