@@ -30,6 +30,7 @@ import io.camunda.connector.generator.dsl.PropertyCondition.OneOf;
 import io.camunda.connector.generator.java.annotation.FeelMode;
 import io.camunda.connector.generator.java.json.ElementTemplateModule;
 import io.camunda.connector.generator.openapi.OpenApiOutboundTemplateGenerator;
+import java.lang.module.ModuleDescriptor;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -145,7 +146,10 @@ class GenerateElementTemplateTest {
     assertThat(versions).isNotEmpty();
     String latest = null;
     for (JsonNode version : versions) {
-      if (latest == null || compareVersions(version.asText(), latest) > 0) {
+      if (latest == null
+          || ModuleDescriptor.Version.parse(version.asText())
+                  .compareTo(ModuleDescriptor.Version.parse(latest))
+              > 0) {
         latest = version.asText();
       }
     }
@@ -700,7 +704,10 @@ class GenerateElementTemplateTest {
         .filter(p -> !(p instanceof HiddenProperty))
         .filter(p -> "parameters".equals(p.getGroup()))
         .forEach(p -> variables.put(((ZeebeInput) p.getBinding()).name(), null));
-    for (int i = 0; i < entries.length; i += 2) {
+    if (entries.length % 2 != 0) {
+      throw new IllegalArgumentException("Expected name and value pairs, got " + entries.length);
+    }
+    for (int i = 0; i + 1 < entries.length; i += 2) {
       variables.put((String) entries[i], entries[i + 1]);
     }
     return variables;
@@ -712,13 +719,6 @@ class GenerateElementTemplateTest {
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  private static int compareVersions(String a, String b) {
-    String[] x = a.split("\\.");
-    String[] y = b.split("\\.");
-    int major = Integer.compare(Integer.parseInt(x[0]), Integer.parseInt(y[0]));
-    return major != 0 ? major : Integer.compare(Integer.parseInt(x[1]), Integer.parseInt(y[1]));
   }
 
   private static List<String> conditionProperties(PropertyCondition condition) {

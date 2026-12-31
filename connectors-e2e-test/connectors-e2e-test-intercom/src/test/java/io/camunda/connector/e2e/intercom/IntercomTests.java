@@ -70,6 +70,7 @@ class IntercomTests {
   private static final String CONTACT_ID = "6762f0ad1bb69f9f2193bb62";
   private static final String CONVERSATION_ID = "215467493583812";
   private static final String ADMIN_ID = "991267459";
+  private static final long ADMIN_ID_NUMBER = 991267459L;
 
   @RegisterExtension
   static WireMockExtension wm =
@@ -199,7 +200,7 @@ class IntercomTests {
                 "customerEmail",
                 "ada@example.com",
                 "adminId",
-                Long.parseLong(ADMIN_ID),
+                ADMIN_ID_NUMBER,
                 "url",
                 "https://example.com/elsewhere",
                 "body",
