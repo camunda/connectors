@@ -87,3 +87,6 @@ targets:
   - type: maven
     path: parent/
     target: io.camunda.connector:connectors-e2e-test-snowflake
+  - type: maven
+    path: parent/
+    target: io.camunda.connector:connectors-e2e-test-jira

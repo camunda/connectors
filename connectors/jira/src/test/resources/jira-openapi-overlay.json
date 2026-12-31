@@ -1,0 +1,55 @@
+{
+  "overlay": "1.0.0",
+  "info": {
+    "title": "Camunda additions to the Jira Cloud platform API spec",
+    "version": "1.0.0"
+  },
+  "actions": [
+    {
+      "target": "$.paths['/rest/api/3/issue'].post",
+      "description": "The operation IDs become template property IDs, so this and the following actions give them the form of the other connectors.",
+      "update": { "operationId": "create-issue" }
+    },
+    {
+      "target": "$.paths['/rest/api/3/issue/{issueIdOrKey}'].get",
+      "update": { "operationId": "get-issue" }
+    },
+    {
+      "target": "$.paths['/rest/api/3/issue/{issueIdOrKey}'].put",
+      "update": { "operationId": "edit-issue" }
+    },
+    {
+      "target": "$.paths['/rest/api/3/search/jql'].post",
+      "update": { "operationId": "search-issues" }
+    },
+    {
+      "target": "$.paths['/rest/api/3/issue/{issueIdOrKey}/comment'].post",
+      "update": { "operationId": "add-comment" }
+    },
+    {
+      "target": "$.paths['/rest/api/3/issue/{issueIdOrKey}/transitions'].get",
+      "update": { "operationId": "get-transitions" }
+    },
+    {
+      "target": "$.paths['/rest/api/3/issue/{issueIdOrKey}/transitions'].post",
+      "update": { "operationId": "transition-issue" }
+    },
+    {
+      "target": "$.paths['/rest/api/3/issue/{issueIdOrKey}/assignee'].put",
+      "update": { "operationId": "assign-issue" }
+    },
+    {
+      "target": "$.paths['/rest/api/3/issueLink'].post",
+      "update": { "operationId": "link-issues" }
+    },
+    {
+      "target": "$.paths['/rest/api/3/user/search'].get",
+      "update": { "operationId": "find-users" }
+    },
+    {
+      "target": "$.paths[*][*].security",
+      "description": "Each operation also declares OAuth's authorization code flow, which the runtime cannot use, and the OpenAPI generator skips operations with it. The credential type of the template offers basic authentication instead.",
+      "remove": true
+    }
+  ]
+}
