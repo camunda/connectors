@@ -25,7 +25,7 @@
 
   <properties>
     <!-- This value replaces the Spring Boot 3 BOM that the parent imports. -->
-    <version.spring-boot>4.0.10</version.spring-boot>
+    <version.spring-boot>4.0.11</version.spring-boot>
     <!-- Spring Framework 7 (from Spring Boot 4) needs JUnit 6. -->
     <version.junit-jupiter>6.0.3</version.junit-jupiter>
   </properties>
