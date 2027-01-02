@@ -1,17 +1,38 @@
 ---
 # Web Modeler PostgreSQL for the C8SM Connectors preview environment.
-#
-# Preview-only throwaway credentials.
-apiVersion: v1
-kind: Secret
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
 metadata:
   name: web-modeler-postgresql-db
   labels: {{ include "commonLabels" $ | nindent 4 }}
   annotations: {{ include "commonAnnotations" $ | nindent 4 }}
-type: kubernetes.io/basic-auth
-stringData:
-  username: web-modeler
-  password: web-modeler
+spec:
+  length: 32
+  symbols: 0
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: web-modeler-postgresql-db
+  labels: {{ include "commonLabels" $ | nindent 4 }}
+  annotations: {{ include "commonAnnotations" $ | nindent 4 }}
+spec:
+  refreshPolicy: CreatedOnce
+
+  target:
+    name: web-modeler-postgresql-db
+    template:
+      type: kubernetes.io/basic-auth
+      data:
+        username: web-modeler
+        password: "{{ "{{ .password }}" }}"
+
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: Password
+        name: web-modeler-postgresql-db
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
