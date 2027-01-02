@@ -54,10 +54,13 @@ public class McpSdkMcpClientDelegate implements McpClientDelegate {
   @Override
   public McpClientCallToolResult callTool(
       Map<String, Object> params, AllowDenyList filter, Map<String, Object> meta) {
-    // the request turns every failure into an error result
+    // only a failed request runs again, not one that returned an error result of the server
     return execute(
-        client -> new ToolCallRequest(clientId, objectMapper).execute(client, filter, params, meta),
-        result -> Boolean.TRUE.equals(result.isError()));
+            client ->
+                new ToolCallRequest(clientId, objectMapper)
+                    .executeForOutcome(client, filter, params, meta),
+            outcome -> outcome instanceof ToolCallRequest.Outcome.FailedRequest)
+        .result();
   }
 
   @Override

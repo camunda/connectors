@@ -92,9 +92,11 @@ Each operation is implemented by a package-private request class in the `rpc` su
   `McpSchema.CallToolRequest` built via `.meta(meta)`. Maps response
   content: `TextContent` → `McpTextContent`, `ImageContent`/`AudioContent` → `McpBlobContent` (Base64 decoded),
   `EmbeddedResource` → `McpEmbeddedResourceContent`, `ResourceLink` → `McpResourceLinkContent`,
-  `structuredContent` → `McpObjectContent`. Failures during the MCP call or response mapping are caught and returned as
-  `McpClientCallToolResult` with `isError = true`; earlier validation/argument parsing failures (e.g.,
-  `ConnectorException(MCP_CLIENT_INVALID_PARAMS)` or null tool name) propagate as exceptions to the caller.
+  `structuredContent` → `McpObjectContent`. The `isError` flag of the server's result is passed on, and the default
+  text of a result without content says whether the tool succeeded or failed. Failures during the MCP call or response
+  mapping are caught and returned as `McpClientCallToolResult` with `isError = true`; earlier validation/argument
+  parsing failures (e.g., `ConnectorException(MCP_CLIENT_INVALID_PARAMS)` or null tool name) propagate as exceptions
+  to the caller.
 
 The `meta` parameter is forwarded unmodified into the corresponding MCP SDK request object for every operation:
 `CallToolRequest.builder(...).meta(meta)`, `ReadResourceRequest(uri, meta)`, `GetPromptRequest(name, arguments, meta)`,
@@ -234,7 +236,7 @@ Jackson polymorphic on `type` property:
 - **STDIO**: `StdioClientTransport(ServerParameters.builder(command).args(args).build())`
 - **Streamable HTTP**: `HttpClientStreamableHttpTransport.builder(url)` with custom headers supplier
 - **SSE**: `HttpClientSseClientTransport.builder(url)` with custom headers supplier
-  - The SDK does not recover an SSE client after the server lost its session, for example after a restart: the client keeps posting to the old session endpoint and every request fails with `404`. `McpSdkClientFactory` wraps the transport (`SessionLostAwareTransport`), and `McpSyncClientHolder` replaces the SDK client with a new one when the server answers a send with `404`. `McpSdkMcpClientDelegate` runs the request that met the lost session once more on the new client. The server rejected that request, so it did not run it. The loss is tracked per client, so a request that fails on the same client at the same time, for example because the restart closed its event stream, runs again too, and the server may have run it before. A second failure is not retried. Other send failures leave the client in place.
+  - The SDK does not recover an SSE client after the server lost its session, for example after a restart: the client keeps posting to the old session endpoint and every request fails with `404`. `McpSdkClientFactory` wraps the transport (`SessionLostAwareTransport`), and `McpSyncClientHolder` replaces the SDK client with a new one when the server answers a send with `404`. `McpSdkMcpClientDelegate` runs the request that met the lost session once more on the new client. The server rejected that request, so it did not run it. The loss is tracked per client, so a request that fails on the same client at the same time, for example because the restart closed its event stream, runs again too, and the server may have run it before. A tool call whose server result was mapped does not run again, also when that result reports a failed tool execution (`isError`). A second failure is not retried. Other send failures leave the client in place.
 
 ### McpRemoteClientTransportConfiguration (sealed interface)
 

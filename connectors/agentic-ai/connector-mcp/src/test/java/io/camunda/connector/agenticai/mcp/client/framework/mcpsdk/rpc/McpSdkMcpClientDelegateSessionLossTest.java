@@ -76,6 +76,24 @@ class McpSdkMcpClientDelegateSessionLossTest {
   }
 
   @Test
+  void doesNotRetryAToolCallWithAnErrorThatTheServerReportedAfterTheSessionWasLost() {
+    final var testee =
+        delegate(
+            (client, sessionLost) ->
+                reportToolErrorWithLostSession(client, sessionLost, "File not found"),
+            (client, sessionLost) ->
+                when(client.callTool(any(McpSchema.CallToolRequest.class)))
+                    .thenReturn(toolResult("done")));
+
+    assertThat(testee.callTool(TOOL_CALL, EVERYTHING, Map.of()))
+        .isEqualTo(
+            new McpClientCallToolResult("tool", List.of(textContent("File not found")), true));
+
+    assertThat(clients).hasSize(1);
+    verify(clients.get(0)).callTool(any(McpSchema.CallToolRequest.class));
+  }
+
+  @Test
   void doesNotRetryAThrowingRequestWhenTheSessionWasNotLost() {
     final var testee =
         delegate((client, sessionLost) ->
@@ -149,6 +167,19 @@ class McpSdkMcpClientDelegateSessionLossTest {
               sessionLost.run();
               throw new McpTransportException(
                   "Sending message failed with a non-OK HTTP code: 404");
+            })
+        .when(client)
+        .callTool(any(McpSchema.CallToolRequest.class));
+  }
+
+  /** The server answers the tool call with an error result while the client loses the session. */
+  private static void reportToolErrorWithLostSession(
+      McpSyncClient client, Runnable sessionLost, String text) {
+    doAnswer(
+            invocation -> {
+              sessionLost.run();
+              return new McpSchema.CallToolResult(
+                  List.of(McpSchema.TextContent.builder(text).build()), true, null, null);
             })
         .when(client)
         .callTool(any(McpSchema.CallToolRequest.class));
