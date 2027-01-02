@@ -85,7 +85,7 @@ jobs:
           private-key: ${{ steps.vault-secrets.outputs.GITHUB_APP_PRIVATE_KEY }}
 
       - name: Create pull request to main branch
-        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8
+        uses: peter-evans/create-pull-request@9f65713476493cc4f5e5936bffc153e912e103d6 # v8
         with:
           token: ${{ steps.app-token.outputs.token }}
           branch: chore/bump-npm-package-version
