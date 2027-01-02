@@ -26,6 +26,17 @@ Version bumps are required whenever non-cosmetic updates are shipped with the te
 
 This includes adding new properties, changing the template icon, or changing default property bindings.
 
+## Which `engines.camunda` range?
+
+`engines.camunda` is the lowest Camunda runtime that can execute everything in the template. Raise it
+only when the template uses something an older runtime can't run, not to mark the release a
+template version first shipped in.
+
+Hub and the Modeler pick the highest template `version` whose `engines.camunda` range matches the
+cluster, and a template can only move to an environment whose cluster is in that range. A range that
+is higher than needed stops a template from being tested on, or moved to, a cluster that could run
+it.
+
 ## Explaining a bump
 
 If users should know why to update, e.g. a fix for a broken version, add an `updatePaths` entry with `beforeVersion` set to the new version on `@ElementTemplate`. Camunda Modeler shows its `changes` when users review the update. See [Update paths](../element-template-generator/annotations/README.md#update-paths).
